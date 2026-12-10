@@ -150,6 +150,33 @@ export function dimensionsFromText(text: string): Partial3 {
   return out;
 }
 
+/**
+ * The size of an object its record measures without a height, where no rule above finds one (work unit 34): a coffin, sarcophagus or mummy measured
+ * length, width and depth lies along its length, so its length is shown across, its width front to back and its depth is its height; a round object
+ * measured by its diameter alone (a shield, a plate, a medallion) stands on edge, its diameter its height and width, its depth the record's or 5% of
+ * it. From the measurements first, then the dimensions text ("L. 197.3 × W. 63 × D. 57 cm", "Diam. 24 5/8 in. (62.53 cm)"). Null when neither fits.
+ */
+export function noHeightAxes(record: MetRecord): { readonly axes: Required<Partial3>; readonly from: SizeSource; readonly element: string } | null {
+  const elements = (record.measurements ?? []).filter((e) => spatial(e) && !SUPERSEDED.test(label(e)) && (PROPER.test(label(e)) || !NOT_THE_OBJECT.test(label(e))));
+  for (const e of elements) {
+    const m = e.elementMeasurements;
+    const [l, w, d, diam] = [m['Length'], m['Width'], m['Depth'], m['Diameter']];
+    if (Number.isFinite(m['Height'])) return null;
+    if (l !== undefined && w !== undefined && d !== undefined) return { axes: { h: cmToM(d), w: cmToM(l), d: cmToM(w) }, from: 'measurements', element: `${label(e)}, lying: its depth as its height` };
+    if (diam !== undefined && l === undefined && w === undefined) return { axes: { h: cmToM(diam), w: cmToM(diam), d: cmToM(d ?? diam * 0.05) }, from: 'measurements', element: `${label(e)}, on edge: its diameter as its height` };
+  }
+  const text = record.dimensions;
+  const lying = /\bL\.\s*(\d+(?:\.\d+)?)\s*(?:cm\s*)?×\s*W\.\s*(\d+(?:\.\d+)?)\s*(?:cm\s*)?×\s*D\.\s*(\d+(?:\.\d+)?)\s*cm\b/.exec(text);
+  if (lying) return { axes: { h: cmToM(Number(lying[3])), w: cmToM(Number(lying[1])), d: cmToM(Number(lying[2])) }, from: 'dimensions', element: 'dimensions text, lying: its depth as its height' };
+  const round = /^\s*Diam\.[^;()]*?\((\d+(?:\.\d+)?)\s*cm\)/.exec(text);
+  if (round && !/\b[HWL]\.\s/.test(text)) {
+    const depth = /\bD\.[^;()]*?\((\d+(?:\.\d+)?)\s*cm\)/.exec(text);
+    const diam = Number(round[1]);
+    return { axes: { h: cmToM(diam), w: cmToM(diam), d: cmToM(depth ? Number(depth[1]) : diam * 0.05) }, from: 'dimensions', element: 'dimensions text, on edge: its diameter as its height' };
+  }
+  return null;
+}
+
 /** Width and depth of a kind where the record gives only its height (and perhaps one of them): an estimate, marked so. */
 function estimate(kind: ArtKind, axis: 'w' | 'd', h: number, w: number | undefined, d: number | undefined): number {
   const r = (x: number): number => Math.round(x * 1000) / 1000;
@@ -205,6 +232,17 @@ export function sizeOf(record: MetRecord, kind: ArtKind | null, pick: Pick): Siz
     if (value !== undefined) {
       axes[axis] = value;
       sources[axis] = 'pick';
+    }
+  }
+  if (axes.h === undefined) {
+    const flat = noHeightAxes(record);
+    if (flat !== null) {
+      for (const axis of ['h', 'w', 'd'] as const) {
+        if (pick.size?.[axis] !== undefined) continue;
+        axes[axis] = flat.axes[axis];
+        sources[axis] = flat.from;
+      }
+      element = flat.element;
     }
   }
   const h = axes.h;

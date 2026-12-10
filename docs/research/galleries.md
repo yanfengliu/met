@@ -30,3 +30,13 @@ Read by eye on 2026-12-09: floors 1 and 2 drawn from the data, galleries numbere
 ## Terms
 
 The map is The Met's. As `interior.md` already does for the spaces it measured, the model keeps derived geometry (outlines in metres in its own frame, gallery numbers and headings), not the tiles: they stay in the ignored cache, `research/cache/floormap/`.
+
+## Objects
+
+Which real objects go in each gallery: `npm run met-galleries` (`scripts/met-galleries.ts`, rules in `scripts/met-galleries-rules.ts`), run by hand, writes `src/model/galleries/objects-*.ts` and `objects.ts` all at once or nothing.
+
+- Source: The Met's Open Access CSV, https://media.githubusercontent.com/media/metmuseum/openaccess/master/MetObjects.csv (CC0; 341 MB on 2026-12-10), fetched once into the ignored `research/cache/openaccess/`. Its `Gallery Number` column places an object in a gallery; its `Is Highlight`, `Is Timeline Work`, `Is Public Domain` and `Dimensions` columns rank it.
+- Galleries asked for: every numbered gallery of the floor map but those the collection's hand-built spaces fit out (`src/model/collection/picks.ts`, 19 galleries).
+- Ranking (owner, 2026-12-09: "up to ~15 per gallery, biggest and most notable first"): highlights, then timeline works, then public domain, then the largest dimension the CSV's text gives, then the lowest object ID; at most 30 candidates a gallery.
+- Confirmation: each candidate's Collection API record, one request a second through the catalogue's cache (`research/cache/met-api/`), must place it in that gallery (`GalleryNumber`) and give it a size by the catalogue's rules (`scripts/met-catalogue-rules.ts`, `docs/research/collection.md`); the first 15 that do are kept. A record with no height but length, width and depth lies along its length (a sarcophagus), and one measured by a diameter alone stands on edge (a shield) (`noHeightAxes`, `scripts/met-catalogue-size.test.ts`). A public-domain image is sampled for colour as the catalogue's are.
+- Trial of 2026-12-09 on galleries 133, 304, 374, 521, 609 and 822: 82 objects, 170 requests; 822 holds Van Gogh's Wheat Field with Cypresses and Monet's Water Lilies, 374 Henry II's armour and shield. Known gap: an armour whose record measures one of its parts first takes that part's size (24671, Henry II's armour, 0.36 m), to be ruled in work unit 34's forms milestone.

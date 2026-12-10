@@ -63,6 +63,13 @@ import { firstSurface } from './surface.js';
 const EYE = BODY.eye;
 /** How far a walk coasts once its keys go up (src/walk/walker.ts MOTION). */
 const WALK_COAST = MOTION.walk * MOTION.groundTau;
+/**
+ * Where `throughAndShut` lets W go: this far past a walk's coast before the stretch it must rest on. The coast is an exponential decay that only reaches
+ * `WALK_COAST` in the limit, so a walker let go exactly a coast before the stretch comes to rest a fraction of a millimetre short of it; on the Windows
+ * machine the key's lag carried it the rest of the way, and on an Apple M5 (work unit 34, 2026-12-09) it rested 0.95 m out where the stretch began at
+ * 0.95 m. One centimetre covers the decay's tail with no lag at all, and the stretch runs on 1.3 m past its start.
+ */
+const COAST_MARGIN = 0.01;
 /** The share of an open leaf's width, out from its hinge, the eye looks at to shut it: near its free edge, nearest a walker who walked through. */
 const OPEN_SHARE = 0.9;
 /** The Dendur hall's places: the dais's south flight's line; the middle of the gate's passage; the terrace's line 2.84 m off the gate slabs. */
@@ -148,9 +155,9 @@ async function throughAndShut(page: Page, door: DoorPlan, side: 'front' | 'back'
   const out = outOf(door, side);
   const stretch = useStretch(door, side, OPEN_SHARE);
   const face0 = alongXZ(axisPoint(door, side, 0), out);
-  const at = await holdPast(page, way, ['KeyW'], out, alongXZ(axisPoint(door, side, stretch.near - WALK_COAST), out), samples);
+  const at = await holdPast(page, way, ['KeyW'], out, alongXZ(axisPoint(door, side, stretch.near - WALK_COAST + COAST_MARGIN), out), samples);
   const d = along(at.eye, out) - face0;
-  const went = d - (stretch.near - WALK_COAST);
+  const went = d - (stretch.near - WALK_COAST + COAST_MARGIN);
   expect(d >= stretch.near && d <= stretch.far, `${way}: at rest ${d.toFixed(2)} m out from the leaves at ${fmt(at.eye)}, where it can shut the door from ${stretch.near.toFixed(2)} to ${stretch.far.toFixed(2)} m out; it went on ${went.toFixed(2)} m past where W was let go, ${((went - WALK_COAST) / MOTION.walk).toFixed(2)} s of walking after its coast`).toBe(true);
   expect(clearOfSwing(at.eye, door), `${way}: metres the body at ${fmt(at.eye)} keeps clear of all the leaves sweep`).toBeGreaterThan(0);
   await face(page, toward(at.eye, ...stretch.leaf));

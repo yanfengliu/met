@@ -22,6 +22,7 @@
     "sweep": "node scripts/capture.ts sweep",
     "met-catalogue": "node scripts/met-catalogue.ts",
     "met-floormap": "node scripts/met-floormap.ts",
+    "met-galleries": "node scripts/met-galleries.ts",
     "audit:runtime": "npm audit --omit=dev --audit-level=high",
     "audit:full": "npm audit --audit-level=high"
   },

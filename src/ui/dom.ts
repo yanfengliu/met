@@ -21,7 +21,12 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, options: Eleme
   return element;
 }
 
-/** A button with an accessible name. A pointer click leaves focus on the page, so Space keeps meaning jump while walking; keyboard activation keeps focus. */
+/**
+ * A button with an accessible name. A pointer click leaves focus on the page, so Space keeps meaning jump while walking; keyboard activation keeps focus.
+ * While the pointer is locked a pointer's click does nothing, so the buttons answer only the keyboard (docs/design/spec.md, Walk mode: Looking: a locked
+ * pointer reaches no control). The page holds that itself: Chrome dropped a finger's tap under the mouse's lock only as its frame timing allowed, and on
+ * a fast machine the tap clicked the Walk toggle (tests/e2e/mouse-look.spec.ts, work unit 34). A keyboard's activation has `detail` 0 and always acts.
+ */
 export function button(label: string, testid: string, onActivate: () => void, options: { readonly icon?: string; readonly text?: string; readonly className?: string } = {}): HTMLButtonElement {
   const element = el('button', {
     className: options.className ?? (options.icon !== undefined ? 'met-button met-icon' : 'met-button'),
@@ -31,6 +36,7 @@ export function button(label: string, testid: string, onActivate: () => void, op
   if (options.icon !== undefined) element.innerHTML = options.icon;
   if (options.text !== undefined) element.append(options.text);
   element.addEventListener('click', (event) => {
+    if (event.detail > 0 && document.pointerLockElement !== null) return;
     onActivate();
     if (event.detail > 0) element.blur();
   });
