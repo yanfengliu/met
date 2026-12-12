@@ -3,7 +3,7 @@
 Status: active
 Owner: Codex on main, continuing the museum-realism work
 Created: 2026-12-10
-Updated: 2026-12-11
+Updated: 2026-12-12
 
 ## Problem and outcome
 
@@ -51,7 +51,7 @@ Then the model:
 - [ ] Every room the data gives objects holds up to 15 of them, each confirmed in that gallery by its API record; a test holds each placed object's gallery against its room's number.
 - [ ] Each object stands on its floor or hangs on its wall, clear of routes, doorways and other solids (`placement.test.ts`'s rules, extended to every room), and the walker reaches every room that holds objects (`reach.test.ts`).
 - [ ] Each object's form follows its kind; armour, arms, paintings, sculpture and vessels each read as what they are at walking distance (renders read at native size, recorded with the reference images compared).
-- [ ] Paintings show 128 × 128 samples.
+- [x] Paintings show 128 × 128 samples.
 - [ ] The lighting and materials pass at native size from the standard shots and a seeded sweep, inside and out.
 - [ ] Visitors walk the galleries without passing through walls or objects.
 - [ ] `npm run verify` and `npm run budgets` pass on each landing's merged tree; the walking frame budget holds on this machine.
@@ -71,7 +71,9 @@ The first placement pass combines the parts of M3–M6 needed to see the works, 
 
 ## Outcome
 
-The next rendering pass starts at `2419732bce7c102591fb7a60f564e3a340b91784`. Codex owns contact shading, surfaces and verification. The paint sampling worker handles the original collection's 18 paintings and two reliefs. The ceramics worker handles the five Great Hall flower arrangements. The furniture worker handles 17 sculptures in the Petrie and Roman courts. Compare the Great Hall, Gallery 600, Dendur, the Roman and Petrie courts, the facade and the fountain against interior images P1, P4, P6, 33 and 42 and exterior images 2 and 5. Check the full set, seeded cameras, anchored placement, walking speed, section colours and the offline build.
+The lighting and materials pass landed in `4c8875b2c70f4d82153a7b36475ffcbc2f1e56ff`. Codex integrated the contact shading, finishes, lighting and fountain with the sampling worker’s 18 paintings and two reliefs, the ceramics worker’s five branching Great Hall arrangements and the furniture worker’s seven poses for 17 sculptures in the Petrie and Roman courts. The comparison used interior photographs P1, P4, P6, 33 and 42 and exterior photographs 2 and 5. Seven matched 1600 × 900 previews cover Gallery 600, the Great Hall, both sculpture courts, Dendur, the fountain and Fifth Avenue. The seasonal flowers, stone patterns, poses and drapery are interpretations. The new shading runs in uncut views within the drawing buffer and GPU limits in the [design](../../design/spec.md).
+
+The [rendering review](reviews/3_implementation.md) found a fog seam and a half-float allocation on unsupported hardware. The wing test caught a triangle overrun. The [repair review](reviews/4_implementation.md) confirmed the fixes and found that working half-float reflections could be lost. The [last check](reviews/5_implementation.md) confirmed the support matrix and records the full verification, timing and walk results. The courts still have the same 17 figures after tessellation changes brought the MMW wing down to 493,565 triangles. The complete model has 887 meshes and 2,560,545 triangles. The work preserves the existing placements and tags. Open gallery boundaries and simplified figures and blocks, including the pieces near Dendur, remain visible.
 
 The first display pass landed in `6df073c416751d88e41209fe1c37454bba898eab`. The [first review attempt](reviews/0_implementation.md) returned no verdict. The [independent review](reviews/1_implementation.md) found floating displays when the last chapter was built in isolation. The [repair check](reviews/2_implementation.md) confirmed that the displays now require the complete building. The final checks include the View menu's original keyboard order, all 355 gallery visits in the walking model, the Chrome suite, the timing checks and three route runs at each speed. Only the generated data omits local inline source maps, which had more than doubled its transfer size.
 
