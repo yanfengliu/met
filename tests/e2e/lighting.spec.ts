@@ -51,6 +51,46 @@ test('a frame shades its wall, also after resize, and the same scene draws witho
   errors.expectClean();
 });
 
+test('tree crowns retain leaf detail in more than one direction on sloping faces', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await open(page, 'shot=1&noui=1&view=ref-park-south');
+  const patches = await page.evaluate(() => {
+    const source = document.querySelector('canvas');
+    const copy = document.createElement('canvas');
+    copy.width = 1600;
+    copy.height = 900;
+    const ctx = copy.getContext('2d');
+    if (!source || !ctx) throw new Error('Missing tree view.');
+    ctx.drawImage(source, 0, 0, copy.width, copy.height);
+    // The old projections stretched the grain across these three facets. The ratio of
+    // the difference to the sum of the two structure tensor eigenvalues approaches 1
+    // for parallel stripes at any angle. Measure the green channel inside each face.
+    const regions = [[752, 65, 70], [541, 193, 40], [410, 3, 34]] as const;
+    return regions.map(([x, y, side]) => {
+      const width = side + 2;
+      const { data } = ctx.getImageData(x - 1, y - 1, width, width);
+      let xx = 0, xy = 0, yy = 0;
+      for (let j = 1; j <= side; j++) {
+        for (let i = 1; i <= side; i++) {
+          const k = (j * width + i) * 4 + 1;
+          const dx = (data[k + 4] ?? 0) - (data[k - 4] ?? 0);
+          const dy = (data[k + 4 * width] ?? 0) - (data[k - 4 * width] ?? 0);
+          xx += dx * dx;
+          xy += dx * dy;
+          yy += dy * dy;
+        }
+      }
+      return { x, detail: Math.sqrt(xx + yy) / side, directionality: Math.hypot(xx - yy, 2 * xy) / (xx + yy) };
+    });
+  });
+  for (const patch of patches) {
+    expect(patch.detail, String(patch.x)).toBeGreaterThan(4);
+    expect(patch.directionality, String(patch.x)).toBeLessThan(.7);
+  }
+  errors.expectClean();
+});
+
 test('Gallery 600 shows picture detail, the deep blue partition and parquet at walking scale', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page, 'view=int-european-paintings-600&shot=1&noui=1');

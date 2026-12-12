@@ -83,10 +83,14 @@ const finish = {
     diffuseColor.rgb *= 1. + .28 * cloud + .31 * fleck + .14 * strata + vBlock * vec3(.36, .4, .46);
   `,
   foliage: /* glsl */ `
-    // Two oblique projections break up the broad facets of the tree crowns.
-    vec4 leaves = texture(finishGrain, (p.xy + p.z * vec2(.32, -.64)) * vec2(.23, .34));
-    vec4 clusters = texture(finishGrain, (p.zy + p.x * vec2(.6, .24)) * .16);
-    float shade = 1.4 * (leaves.r - .5) + .9 * (clusters.r - .5) + .75 * (leaves.b - .5);
+    // Fade each projection as it turns edge-on. Fixed oblique projections stretched
+    // the grain into long stripes on the underside of a canopy.
+    vec3 weights = axis * axis;
+    vec3 q = p * .27;
+    vec4 leaves = weights.x * texture(finishGrain, q.yz)
+                + weights.y * texture(finishGrain, q.zx)
+                + weights.z * texture(finishGrain, q.xy);
+    float shade = 1.9 * (leaves.r - .5) + .95 * (leaves.b - .5);
     float tips = smoothstep(.08, .39, shade);
     diffuseColor.rgb *= clamp(.86 + shade + tips * vec3(.52, .32, .16), .17, 2.3);
     polish = -.14 * tips;
