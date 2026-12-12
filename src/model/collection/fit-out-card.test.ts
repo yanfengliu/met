@@ -36,6 +36,8 @@ import { artworkPiecesIn } from '../../viewer/art-pieces.js';
 import { ModelPicker } from '../../viewer/pick.js';
 import type { PickHit } from '../../viewer/pick.js';
 import { GeometryBvhs } from '../../walk/bvh-cache.js';
+import { GALLERY_OBJECTS } from '../galleries/objects.js';
+import { GALLERY_LEFT } from '../galleries/placements.js';
 import { CATALOGUE } from './catalogue.js';
 import { FIT_OUT, FIT_OUT_PIECES } from './fit-out.js';
 import { DENDUR_FEET, FIT_OUT_VIEWS, orbitPosition } from './fit-out-testing.js';
@@ -182,7 +184,10 @@ describe('a clicked artwork’s card against what the camera draws of it, in the
         });
       });
     }
-    expect(held.size, 'every catalogue entry is an artwork of the sequence').toBe(CATALOGUE.length);
+    const unplaced = new Set(GALLERY_LEFT);
+    const expected = [...CATALOGUE, ...GALLERY_OBJECTS.filter((e) => !unplaced.has(e.id))];
+    expect(held.size, 'each catalogue entry and every placed gallery record has its own tag').toBe(expected.length);
+    expect([...held.keys()].sort()).toEqual(expected.map((e) => String(e.id)).sort());
     const several = [...held].filter(([, of]) => of.steps.size > 1).map(([id, of]) => `${id}: ${[...of.steps.keys()].sort().join(', ')}`);
     expect(several, 'the artworks built by more than one step are the fit-out pieces declared with more than one part').toEqual(FIT_OUT_PIECES.filter((piece) => piece.parts.length > 1).map((piece) => `${String(piece.id)}: ${piece.parts.map((part) => part.step).sort().join(', ')}`));
     expect(several).toEqual([`${TEMPLE}: dendur-gate, dendur-temple`]);

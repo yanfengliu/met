@@ -8,6 +8,7 @@ import { greatHallDesk1970Steps, huntSteps } from '../model/hunt/index.js';
 import { astorCourt1981Steps, greekRomanCourt2007Steps, mmwSteps, northWallsRaised1978Steps, southWallsRaised1990Steps } from '../model/mmw/index.js';
 import { americanWing1924Steps, rocheNorthSteps } from '../model/roche-north/index.js';
 import { lehmanSteps, rocheSouthSteps } from '../model/roche-south/index.js';
+import { galleryObjectSteps } from '../model/galleries/steps.js';
 import { frontSteps1970, plaza2014Steps, siteSteps } from '../model/site/index.js';
 import { CHAPTERS } from './chapters.js';
 import type { ChapterId } from './chapters.js';
@@ -23,7 +24,7 @@ export const COMPOSITION: { readonly [K in ChapterId]: readonly (readonly StepDe
   'roche-steps-lehman-1975': [frontSteps1970, greatHallDesk1970Steps, lehmanSteps],
   'roche-north-1980': [northWallsRaised1978Steps, rocheNorthSteps, astorCourt1981Steps],
   'roche-south-1990': [southWallsRaised1990Steps, rocheSouthSteps],
-  'koch-plaza-2014': [greekRomanCourt2007Steps, plaza2014Steps, europeanPaintingsGlazing2023Steps],
+  'koch-plaza-2014': [greekRomanCourt2007Steps, plaza2014Steps, europeanPaintingsGlazing2023Steps, galleryObjectSteps],
 };
 
 export const SEQUENCE: readonly StepDef[] = CHAPTERS.flatMap((chapter) => COMPOSITION[chapter.id].flat());

@@ -17,7 +17,8 @@ import { boxAt, facingMatrix, merge } from './shapes.js';
 
 const CHAPTER = 'mckim-mead-white-1926';
 const STOREY = 4.9;
-const LEVELS: readonly number[] = [MAIN_FLOOR_Y, MAIN_FLOOR_Y + STOREY, MAIN_FLOOR_Y + 2 * STOREY];
+export const PERIOD_ROOMS_SECOND_Y = MAIN_FLOOR_Y + STOREY;
+const LEVELS: readonly number[] = [MAIN_FLOOR_Y, PERIOD_ROOMS_SECOND_Y, MAIN_FLOOR_Y + 2 * STOREY];
 /** The 1924 roof slab's top and the parapet round it. */
 export const AW1924_ROOF_Y = MAIN_FLOOR_Y + 3 * STOREY;
 export const AW1924_PARAPET_Y = AW1924_ROOF_Y + 0.8;

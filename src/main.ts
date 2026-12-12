@@ -8,6 +8,8 @@ import { chapterRanges, selectSteps } from './build/select.js';
 import { SEQUENCE } from './build/sequence.js';
 import { Timeline } from './build/timeline.js';
 import { CATALOGUE } from './model/collection/catalogue.js';
+import { displayOf } from './model/galleries/display.js';
+import { GALLERY_OBJECTS } from './model/galleries/objects.js';
 import { DOORS } from './model/doors.js';
 import { doorLeavesOf } from './model/lib/window.js';
 import { cardContent } from './ui/art-card.js';
@@ -29,6 +31,7 @@ import { publishFacts, snapshot } from './viewer/facts.js';
 import { FloorMode } from './viewer/floor-mode.js';
 import { FloorView } from './viewer/floor-view.js';
 import { ALL_FLOORS, FLOORS, floorById, floorPose, floorStep, startFloor } from './viewer/floors.js';
+import { galleryById, galleryOptions, gallerySpawn } from './viewer/gallery-views.js';
 import { orbitKeyMove, orbitKeys } from './viewer/orbit-keys.js';
 import { ModelPicker } from './viewer/pick.js';
 import { DEFAULT_FOV, DEFAULT_PRESET, PRESETS, presetById, resolvePreset } from './viewer/presets.js';
@@ -89,7 +92,17 @@ function boot(): void {
   // The doors that open are solid where the door layer stands them, and swing in the walker's physics steps while walking (src/walk/door-world.ts).
   const walk = new WalkMode({ canvas: viewer.renderer.domElement, rig, steps: timeline.steps, floorY: viewer.env.groundY, bvhs, hit: (ray, query) => picker.hit(ray, query), doors }, (message) => { console.warn(message); });
   // The artworks' cards (docs/design/spec.md, Collection: Labels): the look target's artwork while walking, the one a click meets in the orbit view.
+  const records = new Map(GALLERY_OBJECTS.map((e) => [String(e.id), e]));
   const cards = new Map<string, ArtCardContent>(CATALOGUE.map((entry) => [String(entry.id), cardContent(entry)]));
+  const cardFor = (id: string): ArtCardContent | null => {
+    const existing = cards.get(id);
+    if (existing) return existing;
+    const entry = records.get(id);
+    if (!entry) return null;
+    const card = cardContent(displayOf(entry).entry);
+    cards.set(id, card);
+    return card;
+  };
   // A click's card keeps to what the camera draws of its artwork, every piece of it (src/viewer/art-label.ts), in whichever steps build them: the
   // Temple of Dendur and its gate are one artwork in two steps (src/viewer/art-pieces.ts).
   const artLabel = new ArtLabel(artworkPiecesIn(timeline.steps));
@@ -108,12 +121,15 @@ function boot(): void {
   /** The door the walking eye looks at within reach, as the look target last changed (`onLookTarget`), for the prompt under the crosshair. */
   let doorInView: string | null = null;
   walk.onLookTarget((target) => { doorInView = target?.kind === 'door' ? target.id : null; });
+  const available = steps.length === SEQUENCE.length;
   const presetPose = (id: string): CameraPose | null => {
+    const visit = available ? galleryById.get(id) : undefined;
+    if (visit) return { position: new Vector3(...visit.eye), target: new Vector3(...visit.target), fov: 55 };
     const preset = presetById(id);
     return preset === undefined ? null : resolvePreset(preset, timeline.bounds, rig.camera.aspect);
   };
   // A view= that names no preset is ignored, as if absent: the default preset.
-  const namedView = query.view !== null && presetById(query.view) !== undefined ? query.view : null;
+  const namedView = query.view !== null && (presetById(query.view) !== undefined || (available && galleryById.has(query.view))) ? query.view : null;
   if (query.view !== null && namedView === null) {
     warnings.push(`Query parameter view="${query.view}" names no preset; use one of ${PRESETS.map((p) => p.id).join(', ')}. It is ignored.`);
   }
@@ -198,6 +214,7 @@ function boot(): void {
     app,
     {
       presets: PRESETS,
+      galleries: available ? galleryOptions : [],
       spawns: SPAWNS.map((spawn) => ({ id: spawn.id, label: spawn.label })),
       cutMax,
       floors: [{ id: ALL_FLOORS, label: 'All', name: 'All floors' }, ...[...FLOORS].reverse().map((f) => ({ id: f.id, label: f.label, name: f.name }))],
@@ -210,6 +227,11 @@ function boot(): void {
         // while the preset stayed marked as in view, to be fitted again over the camera on the next resize.
         if (walk.active) walk.exit();
         // A preset is a new view: the card of an artwork clicked in the last one goes with it (docs/design/spec.md, Collection: Labels).
+        if (galleryById.has(id)) {
+          floors.leaveForCut();
+          viewer.cut.set(false, viewer.cut.height);
+          cutChanged();
+        }
         artLabel.dismiss();
         rig.setPose(pose);
         view = id;
@@ -228,7 +250,7 @@ function boot(): void {
       floorDown: () => { stepFloor(-1); },
       toggleWalk: () => {
         if (walk.active) walk.exit();
-        else enterWalk(null);
+        else enterWalk(gallerySpawn(view));
         needsRender = true;
       },
       walkFrom: (spawn: string) => { enterWalk(spawn); },
@@ -258,7 +280,7 @@ function boot(): void {
     // A spawn's id, or a place of the query's own (src/walk/spawns.ts `startOf`).
     const start = startOf(query.spawn);
     if (start.warning !== null) warnings.push(start.warning);
-    enterWalk(start.spawn);
+    enterWalk(query.spawn === null ? gallerySpawn(view) : start.spawn);
     // Capture mode shows the walker's view from its first frame.
     if (query.shot) walk.prepareNow();
     if (query.shot) performance.mark('met:walk-placed');
@@ -316,7 +338,7 @@ function boot(): void {
     }
     if (rig.update()) needsRender = true;
     artLabel.frame(walk.active, drawnView);
-    shownArt = artLabel.id === null ? null : (cards.get(artLabel.id) ?? null);
+    shownArt = artLabel.id === null ? null : cardFor(artLabel.id);
     ui.sync(state());
     if (needsRender || frames < READY_FRAMES) {
       viewer.render();

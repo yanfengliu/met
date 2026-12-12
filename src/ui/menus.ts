@@ -60,16 +60,29 @@ export interface ViewState {
 export class ViewMenu {
   readonly disclosure: Disclosure;
   private readonly presets = new Map<string, HTMLButtonElement>();
+  private readonly gallery = el('select', { className: 'met-gallery', testid: 'gallery-picker', attrs: { 'aria-label': 'Visit a gallery' } });
   private readonly cutToggle: HTMLButtonElement;
   private readonly cutSlider: HTMLInputElement;
   private readonly cutValue: HTMLOutputElement;
   private state: ViewState;
 
-  constructor(presets: readonly PresetEntry[], spawns: readonly SpawnEntry[], cutMax: number, initial: ViewState, actions: ViewActions) {
+  constructor(presets: readonly PresetEntry[], galleries: readonly SpawnEntry[], spawns: readonly SpawnEntry[], cutMax: number, initial: ViewState, actions: ViewActions) {
     this.state = initial;
     this.disclosure = new Disclosure('View', 'view-menu', 'View', 'group');
     const panel = this.disclosure.panel;
+    if (galleries.length) {
+      this.gallery.add(new Option('Choose a gallery…', ''));
+      for (const g of galleries) this.gallery.add(new Option(g.label, g.id));
+      this.gallery.addEventListener('change', () => {
+        if (!this.gallery.value) return;
+        actions.applyPreset(this.gallery.value);
+        this.disclosure.setOpen(false);
+        this.disclosure.trigger.focus();
+      });
+    }
     for (const group of ['exterior', 'interior'] as const) {
+      // Keep a preset first. With the pointer locked, Tab and Enter on that item leave walk mode.
+      if (group === 'interior' && galleries.length) panel.append(el('h2', { text: 'Galleries' }), this.gallery);
       const entries = presets.filter((p) => p.group === group);
       if (entries.length === 0) continue;
       panel.appendChild(el('h2', { text: group === 'exterior' ? 'Exterior' : 'Interior' }));
@@ -103,6 +116,9 @@ export class ViewMenu {
   }
 
   sync(state: ViewState): void {
+    if (this.state.preset !== state.preset || this.gallery.selectedIndex === 0 && state.preset?.startsWith('gallery-')) {
+      this.gallery.value = state.preset?.startsWith('gallery-') ? state.preset : '';
+    }
     this.state = state;
     for (const [id, item] of this.presets) setAttr(item, 'aria-pressed', String(id === state.preset));
     setAttr(this.cutToggle, 'aria-pressed', String(state.cutEnabled));

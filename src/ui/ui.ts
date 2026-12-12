@@ -16,6 +16,7 @@ import { WalkStrip } from './walk-strip.js';
 
 export interface UiInfo {
   readonly presets: readonly PresetEntry[];
+  readonly galleries: readonly SpawnEntry[];
   readonly spawns: readonly SpawnEntry[];
   /** Top of the section-cut slider, in metres. */
   readonly cutMax: number;
@@ -74,7 +75,7 @@ const WALK_STATUS: Readonly<Record<WalkStatus, string>> = {
 export function createUi(root: HTMLElement, info: UiInfo, actions: UiActions, initial: UiState, walking: () => boolean): Ui {
   installStyles();
   const strip = new WalkStrip(() => { actions.toggleWalk(); });
-  const view = new ViewMenu(info.presets, info.spawns, info.cutMax, initial, actions);
+  const view = new ViewMenu(info.presets, info.galleries, info.spawns, info.cutMax, initial, actions);
   const floors = new FloorPicker(info.floors, (id) => { actions.chooseFloor(id); });
   const menus = document.createElement('div');
   menus.className = 'met-menus';

@@ -10,6 +10,13 @@ import type { ChapterId } from './chapters.js';
 export type Vec3 = readonly [number, number, number];
 
 /**
+ * A piece's own colour, linear RGB from 0 to 1 (docs/design/spec.md, Build-step API: Instance colours): its instanced mesh holds it per instance
+ * (`InstancedMesh.instanceColor`), and a material that reads instance colours (three.js multiplies its colour by it) draws each piece in its own. Within
+ * one mesh every piece has a colour or none does.
+ */
+export type InstanceColour = readonly [number, number, number];
+
+/**
  * What a tagged piece is part of, for the page to find it by (docs/design/spec.md, Build-step API: Piece tags): a door or an artwork, and its id,
  * stable and unique within its kind (a door's own id; an artwork's Met object ID).
  */
@@ -25,12 +32,12 @@ export interface PieceTag {
  */
 export interface Kit {
   /** One piece: a shared geometry, a shared material and its final world matrix. */
-  add(geometry: BufferGeometry, material: Material, matrix: Matrix4): void;
+  add(geometry: BufferGeometry, material: Material, matrix: Matrix4, colour?: InstanceColour): void;
   /**
    * One piece of a door or an artwork, as `add` but tagged: the timeline keeps the tag with the piece's instance (`Timeline.tagOf`), and the look
    * target and the hit query report it. A door's pieces get meshes of their own, one door per mesh; an artwork's batch as untagged pieces do.
    */
-  addTagged(geometry: BufferGeometry, material: Material, matrix: Matrix4, tag: PieceTag): void;
+  addTagged(geometry: BufferGeometry, material: Material, matrix: Matrix4, tag: PieceTag, colour?: InstanceColour): void;
   /** A light the step adds, shining at its own intensity; at most 8 in the whole sequence, never shadow-casting. */
   light(light: PointLight | SpotLight): void;
 }
@@ -46,6 +53,8 @@ export interface StepDef {
   readonly detail?: string;
   /** When it was built, inside its chapter's years, e.g. '1975'. */
   readonly year?: string;
+  /** Omit a step that depends on the whole building when viewing one chapter in isolation. */
+  readonly requiresCompleteBuilding?: boolean;
   /** Adds this step's pieces. Called once, when the timeline is built. */
   build(kit: Kit): void;
 }

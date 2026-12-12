@@ -37,11 +37,11 @@ export function fitOutEntryOf(id: number): FitOutEntry {
 export function artworkKit(kit: Kit, id: number): Kit {
   const tag = artworkTag(fitOutEntryOf(id).id);
   return {
-    add(geometry, material, matrix) {
-      kit.addTagged(geometry, material, matrix, tag);
+    add(geometry, material, matrix, colour) {
+      kit.addTagged(geometry, material, matrix, tag, colour);
     },
-    addTagged(geometry, material, matrix, own) {
-      kit.addTagged(geometry, material, matrix, own);
+    addTagged(geometry, material, matrix, own, colour) {
+      kit.addTagged(geometry, material, matrix, own, colour);
     },
     light(light) {
       kit.light(light);

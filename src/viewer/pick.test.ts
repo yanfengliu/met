@@ -42,6 +42,29 @@ describe('ModelPicker.distance, the zoom’s pick', () => {
     expect(picker.distance(ray)).toBeCloseTo(9, 9);
   });
 
+  it('finds the original instance slot across groups and a partial tail, respecting the visible count and cut', () => {
+    const g = new BoxGeometry(2, 2, 2);
+    g.computeBoundingBox();
+    const mesh = new InstancedMesh(g, new MeshStandardMaterial(), 67);
+    for (let i = 0; i < 67; i++) mesh.setMatrixAt(i, new Matrix4().makeTranslation(10 + i, 1, -5));
+    mesh.setMatrixAt(31, new Matrix4().makeTranslation(0, 1, -9));
+    mesh.setMatrixAt(66, new Matrix4().makeTranslation(0, 1, -4));
+    const cut = { enabled: false, height: 0.5 };
+    const picker = new ModelPicker([mesh], new GeometryBvhs(), -5, cut, new Layers());
+    mesh.count = 64;
+    expect(picker.hit(ray)?.instance).toBe(31);
+    mesh.count = 67;
+    expect(picker.hit(ray)?.instance).toBe(66);
+    expect(picker.distance(ray)).toBeCloseTo(3);
+    cut.enabled = true;
+    expect(picker.hit(ray)).toBeNull();
+    mesh.setMatrixAt(66, new Matrix4().makeTranslation(90, 1, -4));
+    mesh.setMatrixAt(36, new Matrix4().makeTranslation(0, 1, -3));
+    mesh.instanceMatrix.needsUpdate = true;
+    cut.enabled = false;
+    expect(picker.hit(ray)?.instance).toBe(36);
+  });
+
   it('passes through a piece above the section cut, as the eye does', () => {
     const mesh = boxAhead();
     const picker = new ModelPicker([mesh], new GeometryBvhs(), -5, { enabled: true, height: 0.5 }, new Layers());

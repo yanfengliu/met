@@ -43,7 +43,7 @@ async function controlBoxes(page: Page, scope: string): Promise<Box[]> {
   return page.evaluate((selector) => {
     const root = document.querySelector(selector);
     if (root === null) return [];
-    return Array.from(root.querySelectorAll<HTMLElement>('button[data-testid], input[data-testid], output[data-testid]'))
+    return Array.from(root.querySelectorAll<HTMLElement>('button[data-testid], input[data-testid], select[data-testid], output[data-testid]'))
       .filter((e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden')
       .map((e) => {
         const r = e.getBoundingClientRect();
@@ -74,7 +74,7 @@ function expectLaidOut(boxes: readonly Box[], viewport: { width: number; height:
 function requiredControls(f: Facts): { readonly closed: readonly string[]; readonly 'view-menu': readonly string[] } {
   return {
     closed: ['walk-toggle', 'view-menu-button', 'floor-all', ...f.floors.map((floor) => `floor-${floor.id}`)],
-    'view-menu': [...f.presets.map((p) => `preset-${p.id}`), ...f.walk.spawns.map((id) => `walk-spawn-${id}`), 'cut-toggle', 'cut-slider', 'cut-value'],
+    'view-menu': ['gallery-picker', ...f.presets.map((p) => `preset-${p.id}`), ...f.walk.spawns.map((id) => `walk-spawn-${id}`), 'cut-toggle', 'cut-slider', 'cut-value'],
   };
 }
 

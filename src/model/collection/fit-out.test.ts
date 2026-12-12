@@ -32,6 +32,8 @@ import { SEQUENCE } from '../../build/sequence.js';
 import { firstDifference, snapshot } from '../../build/testing.js';
 import { Timeline } from '../../build/timeline.js';
 import type { Kit, PieceTag, StepDef } from '../../build/types.js';
+import { GALLERY_OBJECTS } from '../galleries/objects.js';
+import { galleryObjectSteps } from '../galleries/steps.js';
 import { CATALOGUE } from './catalogue.js';
 import { FIT_OUT, FIT_OUT_PIECES, artworkKit, fitOutEntryOf } from './fit-out.js';
 import { artworkTag, entryOf, stepArtworks } from './place.js';
@@ -63,10 +65,10 @@ function untagged(step: StepDef): StepDef {
     ...step,
     build(kit: Kit) {
       step.build({
-        add: (geometry, material, matrix) => { kit.add(geometry, material, matrix); },
-        addTagged: (geometry, material, matrix, tag) => {
-          if (tag.kind === 'artwork') kit.add(geometry, material, matrix);
-          else kit.addTagged(geometry, material, matrix, tag);
+        add: (...args) => { kit.add(...args); },
+        addTagged: (geometry, material, matrix, tag, colour) => {
+          if (tag.kind === 'artwork') kit.add(geometry, material, matrix, colour);
+          else kit.addTagged(geometry, material, matrix, tag, colour);
         },
         light: (light) => { kit.light(light); },
       });
@@ -120,9 +122,14 @@ describe('the fit-out pieces’ tags', () => {
   it('gives every artwork tag of the whole sequence a catalogue entry: a placeholder’s in a collection step, a fit-out record’s in its own steps alone', () => {
     const problems: string[] = [];
     const built = new Set<string>();
+    const galleryIds = new Set(GALLERY_OBJECTS.map((entry) => String(entry.id)));
     for (const step of tagged.steps) {
       const ids = new Set(step.tags.flatMap((list) => (list ?? []).flatMap((tag) => artworkOf(tag) ?? [])));
       for (const id of ids) {
+        if (galleryObjectSteps.includes(step.def)) {
+          if (!galleryIds.has(id)) problems.push(`${step.def.id}: artwork ${id} has no gallery record`);
+          continue;
+        }
         const entry = CATALOGUE.find((e) => String(e.id) === id);
         if (entry === undefined) problems.push(`${step.def.id}: artwork ${id} is tagged but the catalogue holds no entry, so the page has no card for it`);
         else if (entry.display === 'fit-out') {
@@ -182,6 +189,15 @@ describe('artworkKit', () => {
     })).pieces;
     expect(through.map((p) => [p.geometry === cube, p.material === stone, p.matrix.elements[12]])).toEqual(direct.map((p) => [p.geometry === cube, p.material === stone, p.matrix.elements[12]]));
     expect(through.map((p) => p.tag)).toEqual([null, artworkTag(FIT_OUT.diana), artworkTag(FIT_OUT.diana)]);
+  });
+
+  it('forwards per-instance colours through the wrapper for both sorts of tag', () => {
+    const pieces = collectStep(step((kit) => {
+      const wrapped = artworkKit(kit, FIT_OUT.diana);
+      wrapped.add(cube, stone, at(0), [0.2, 0.4, 0.6]);
+      wrapped.addTagged(cube, stone, at(1), artworkTag(7), [0, 0.5, 1]);
+    })).pieces;
+    expect(pieces.map((p) => p.colour)).toEqual([[0.2, 0.4, 0.6], [0, 0.5, 1]]);
   });
 
   it('keeps a tag the builder gives a piece itself, and passes a light through', () => {

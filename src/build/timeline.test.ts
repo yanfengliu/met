@@ -30,13 +30,13 @@ function recording(steps: readonly StepDef[]): { readonly steps: StepDef[]; read
     ...step,
     build(kit) {
       step.build({
-        add(geometry, material, matrix) {
+        add(geometry, material, matrix, colour) {
           added[i]?.push({ geometry, material, matrix: matrix.clone(), door: '' });
-          kit.add(geometry, material, matrix);
+          kit.add(geometry, material, matrix, colour);
         },
-        addTagged(geometry, material, matrix, tag) {
+        addTagged(geometry, material, matrix, tag, colour) {
           added[i]?.push({ geometry, material, matrix: matrix.clone(), door: tag.kind === 'door' ? tag.id : '' });
-          kit.addTagged(geometry, material, matrix, tag);
+          kit.addTagged(geometry, material, matrix, tag, colour);
         },
         light(light) {
           kit.light(light);
@@ -169,6 +169,23 @@ describe('batching', () => {
     ]);
     // Each mesh holds the matrices given with its own pair, in the order they were added: X of each instance's translation.
     expect(meshes.map((m) => Array.from({ length: m.instanceMatrix.count }, (_, s) => m.instanceMatrix.array[s * 16 + 12]))).toEqual([[0, 2, 8], [4], [6]]);
+  });
+
+  it('holds each piece’s colour per instance, in slot order, and refuses a mesh that mixes coloured and uncoloured pieces or a colour out of range', () => {
+    const timeline = new Timeline([
+      step('coloured', (kit) => {
+        kit.add(cube, a, at(0), [1, 0, 0]);
+        kit.add(cube, b, at(1));
+        kit.addTagged(cube, a, at(2), { kind: 'artwork', id: '7' }, [0, 0.5, 1]);
+      }),
+    ]);
+    const [red, plain] = timeline.steps[0]?.meshes ?? [];
+    expect(Array.from(red?.instanceColor?.array ?? [])).toEqual([1, 0, 0, 0, 0.5, 1]);
+    expect(plain?.instanceColor).toBeNull();
+    expect(firstDifference(snapshot(timeline), snapshot(new Timeline([step('coloured', (kit) => { kit.add(cube, a, at(0), [1, 0, 0]); kit.add(cube, b, at(1)); kit.addTagged(cube, a, at(2), { kind: 'artwork', id: '7' }, [0, 0.5, 1]); })])))).toBeNull();
+    expect(firstDifference(snapshot(timeline), snapshot(new Timeline([step('coloured', (kit) => { kit.add(cube, a, at(0), [1, 0, 0]); kit.add(cube, b, at(1)); kit.addTagged(cube, a, at(2), { kind: 'artwork', id: '7' }, [0, 0.5, 0.9]); })])))).toMatch(/instance colour bytes differ/);
+    expect(() => new Timeline([step('mixed', (kit) => { kit.add(cube, a, at(0), [1, 0, 0]); kit.add(cube, a, at(1)); })])).toThrow(/Step "mixed": mesh mixed#0 has 1 pieces with a colour and 1 without/);
+    expect(() => new Timeline([step('bright', (kit) => { kit.add(cube, a, at(0), [2, 0, 0]); })])).toThrow(/Step "bright": piece 0 has a colour that is not three linear RGB numbers from 0 to 1/);
   });
 
   it('never shares a mesh between steps, even for the same geometry and material', () => {

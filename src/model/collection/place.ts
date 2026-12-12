@@ -94,9 +94,8 @@ export function frameBorder(entry: PlaceholderEntry): number {
 }
 
 /** Every piece of one artwork at its placement; the first is the object itself, whose translation the material keys its colour on. */
-export function artworkPieces(entry: PlaceholderEntry, at: Placement): ArtPiece[] {
+export function artworkPieces(entry: PlaceholderEntry, at: Placement, form = formOf(entry)): ArtPiece[] {
   const { h, w, d } = entry.size;
-  const form = formOf(entry);
   const box = unitBox();
   if (entry.display === 'wall') {
     const normal = new Vector3(Math.sin(at.facing), 0, Math.cos(at.facing));

@@ -17,7 +17,7 @@
  * Each candidate instance is found by its bounding sphere, the ray taken into its frame and cast against its geometry's BVH (src/walk/bvh-cache.ts).
  * Reads the scene only.
  */
-import { DoubleSide, Matrix4, Ray, Sphere, Vector3 } from 'three';
+import { Box3, DoubleSide, Matrix4, Ray, Sphere, Vector3 } from 'three';
 import type { BufferGeometry, Intersection, InstancedMesh, Layers, Material } from 'three';
 
 import type { PieceTag } from '../build/types.js';
@@ -61,7 +61,10 @@ const acceptAll = (): boolean => true;
  */
 const passes = (tag: PieceTag | null, material: Material, through: boolean): boolean => through && tag === null && material.transparent;
 
+const GROUP = 16;
+
 export class ModelPicker {
+  private readonly groups = new WeakMap<InstancedMesh, { version: number; bounds: Sphere[] }>();
   private readonly spheres = new WeakMap<BufferGeometry, Sphere>();
   private readonly matrix = new Matrix4();
   private readonly inverse = new Matrix4();
@@ -157,14 +160,42 @@ export class ModelPicker {
     const local = this.localSphere(geometry);
     const clipped = this.cut.enabled && cutBySection(material);
     const array = mesh.instanceMatrix.array;
-    for (let i = 0; i < mesh.count; i += 1) {
-      this.matrix.fromArray(array, i * 16);
-      this.sphere.copy(local).applyMatrix4(this.matrix);
-      const before = limit();
-      if (!this.reaches(ray, this.sphere, before)) continue;
-      const t = this.castInstance(ray, geometry, clipped, before);
-      if (t < before) visit(mesh, i, t, material);
+    // Timeline instances are immutable and the hang is in room order. Skip distant rooms before
+    // transforming individual instances. A moving door registered later always uses its live matrices.
+    const groups = mesh.count >= GROUP * 2 && geometry.boundingBox && !this.registered.has(mesh)
+      ? this.groupBounds(mesh, geometry.boundingBox) : undefined;
+    for (let first = 0; first < mesh.count; first += GROUP) {
+      const group = groups?.[first / GROUP];
+      if (group && !this.reaches(ray, group, limit())) continue;
+      const end = Math.min(first + GROUP, mesh.count);
+      for (let i = first; i < end; i++) {
+        this.matrix.fromArray(array, i * 16);
+        this.sphere.copy(local).applyMatrix4(this.matrix);
+        const before = limit();
+        if (!this.reaches(ray, this.sphere, before)) continue;
+        const t = this.castInstance(ray, geometry, clipped, before);
+        if (t < before) visit(mesh, i, t, material);
+      }
     }
+  }
+
+  private groupBounds(mesh: InstancedMesh, box: Box3): Sphere[] {
+    const { version, count } = mesh.instanceMatrix;
+    const saved = this.groups.get(mesh);
+    if (saved?.version === version) return saved.bounds;
+    const bounds: Sphere[] = [];
+    const piece = new Box3();
+    const group = new Box3();
+    for (let i = 0; i < count; i++) {
+      mesh.getMatrixAt(i, this.matrix);
+      group.union(piece.copy(box).applyMatrix4(this.matrix));
+      if ((i + 1) % GROUP === 0 || i === count - 1) {
+        bounds.push(group.getBoundingSphere(new Sphere()));
+        group.makeEmpty();
+      }
+    }
+    this.groups.set(mesh, { version, bounds });
+    return bounds;
   }
 
   /** Whether `ray` passes through `sphere` with some of it nearer than `limit`. */

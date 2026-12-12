@@ -9,6 +9,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import * as core from '../model/core/index.js';
 import { SITE_MAX_X, SITE_MAX_Z, SITE_MIN_X, SITE_MIN_Z } from '../model/frame.js';
+import * as galleries from '../model/galleries/steps.js';
 import * as hunt from '../model/hunt/index.js';
 import * as mmw from '../model/mmw/index.js';
 import * as rocheNorth from '../model/roche-north/index.js';
@@ -27,7 +28,7 @@ const KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const finite = (values: readonly number[]): boolean => values.every(Number.isFinite);
 const SITE_BOUNDS = { min: [SITE_MIN_X, -30, SITE_MIN_Z], max: [SITE_MAX_X, 120, SITE_MAX_Z] } as const;
 /** The area modules (docs/design/spec.md, Build-step API) by folder. */
-const AREAS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = { site, core, hunt, mmw, 'roche-north': rocheNorth, 'roche-south': rocheSouth };
+const AREAS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = { site, core, hunt, mmw, 'roche-north': rocheNorth, 'roche-south': rocheSouth, galleries };
 
 /** Whether `value` is a non-empty array of step definitions (an id and a build function each). */
 function isStepArray(value: unknown): value is readonly StepDef[] {
@@ -95,11 +96,12 @@ describe('sequence integrity', () => {
     expect(compositionMismatches({ [SITE_CHAPTER]: [[stray]], [other]: [[], [stray]] })).toEqual([`step "stray" names chapter "${SITE_CHAPTER}" but is composed into "${other}"`]);
   });
 
-  it('builds solo selections that keep only that chapter and the site', () => {
+  it('keeps all steps of the isolated chapter and site except displays supported by the complete building', () => {
+    expect(galleries.galleryObjectSteps.length).toBeGreaterThan(0);
     for (const chapter of CHAPTERS) {
       const steps = selectSteps(SEQUENCE, chapter.id) ?? [];
-      expect(steps.length).toBe(SEQUENCE.filter((s) => s.chapter === chapter.id || s.chapter === SITE_CHAPTER).length);
-      expect(steps.every((s) => s.chapter === chapter.id || s.chapter === SITE_CHAPTER)).toBe(true);
+      const chapterSteps = SEQUENCE.filter((s) => s.chapter === chapter.id || s.chapter === SITE_CHAPTER);
+      expect(steps).toEqual(chapterSteps.filter((s) => !galleries.galleryObjectSteps.includes(s)));
     }
     expect(selectSteps(SEQUENCE, 'no-such-chapter')).toBeNull();
     expect(selectSteps(SEQUENCE, null)).toBe(SEQUENCE);

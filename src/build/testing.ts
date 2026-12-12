@@ -58,7 +58,7 @@ export function fixtureSteps(): StepDef[] {
 
 /** What a timeline's meshes and lights hold: per mesh its count, visibility and the bytes of every instance matrix; per light its intensity and visibility. */
 export interface Snapshot {
-  readonly meshes: readonly { readonly name: string; readonly count: number; readonly visible: boolean; readonly matrices: Uint8Array }[];
+  readonly meshes: readonly { readonly name: string; readonly count: number; readonly visible: boolean; readonly matrices: Uint8Array; readonly colours: Uint8Array | null }[];
   readonly lights: readonly { readonly step: string; readonly intensity: number; readonly visible: boolean }[];
 }
 
@@ -73,6 +73,7 @@ export function snapshot(timeline: Timeline): Snapshot {
       count: mesh.count,
       visible: mesh.visible,
       matrices: bytes(mesh.instanceMatrix.array as Float32Array),
+      colours: mesh.instanceColor === null ? null : bytes(mesh.instanceColor.array as Float32Array),
     })),
   );
   const lights = timeline.steps.flatMap((step) => step.lights.map((light) => ({ step: step.def.id, intensity: light.intensity, visible: light.visible })));
@@ -88,6 +89,9 @@ export function firstDifference(a: Snapshot, b: Snapshot): string | null {
     if (ma.count !== mb.count || ma.visible !== mb.visible) return `${ma.name}: count/visible ${String(ma.count)}/${String(ma.visible)} vs ${String(mb.count)}/${String(mb.visible)}`;
     const m = ma.matrices.findIndex((value, k) => value !== mb.matrices[k]);
     if (m !== -1 || ma.matrices.length !== mb.matrices.length) return `${ma.name}: instance matrix bytes differ at byte ${String(m)} (instance ${String(Math.floor(m / 64))})`;
+    if ((ma.colours === null) !== (mb.colours === null)) return `${ma.name}: instance colours ${ma.colours === null ? 'absent' : 'present'} vs ${mb.colours === null ? 'absent' : 'present'}`;
+    const c = ma.colours?.findIndex((value, k) => value !== mb.colours?.[k]) ?? -1;
+    if (c !== -1 || (ma.colours?.length ?? 0) !== (mb.colours?.length ?? 0)) return `${ma.name}: instance colour bytes differ at byte ${String(c)} (instance ${String(Math.floor(c / 12))})`;
   }
   for (const [i, la] of a.lights.entries()) {
     const lb = b.lights[i];

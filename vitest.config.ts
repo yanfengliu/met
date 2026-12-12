@@ -10,6 +10,8 @@ const asserted = budgetsAsserted();
 export default defineConfig({
   test: {
     environment: 'node',
+    // Several suites build a complete museum. Limit simultaneous copies of the model and the colour grids.
+    maxWorkers: 3,
     include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],
     // GitHub's runner ran the heaviest tests up to 2.8 times slower than the local machine (2026-10-28): the slowest, 6.4 s there, gets nine times that, and a test here gets 10 s under the headroom check.
     testTimeout: 60_000,

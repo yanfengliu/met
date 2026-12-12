@@ -12,11 +12,11 @@ export interface ChapterRange {
   readonly count: number;
 }
 
-/** Steps to build: every step, or with `solo` that chapter's steps plus the site chapter's. Returns null for an unknown chapter id. */
+/** Solo builds that chapter and the site, without steps that require the whole building. Returns null for an unknown chapter id. */
 export function selectSteps(sequence: readonly StepDef[], solo: string | null): readonly StepDef[] | null {
   if (solo === null) return sequence;
   if (!CHAPTERS.some((chapter) => chapter.id === solo)) return null;
-  return sequence.filter((step) => step.chapter === solo || step.chapter === SITE_CHAPTER);
+  return sequence.filter((step) => !step.requiresCompleteBuilding && (step.chapter === solo || step.chapter === SITE_CHAPTER));
 }
 
 /**

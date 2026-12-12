@@ -6,7 +6,6 @@
  * once the cut had taken the temple, while the gate was still drawn (work unit 29, review 0, F1).
  */
 import type { BuiltStep } from '../build/timeline.js';
-import { artworkInstances } from './art-label.js';
 import type { ArtInstance } from './art-label.js';
 import type { PickHit } from './pick.js';
 
@@ -16,8 +15,20 @@ import type { PickHit } from './pick.js';
  * the timeline's; none carries an artwork's tag today) is added after the steps' own, so the pieces are never none.
  */
 export function artworkPiecesIn(steps: readonly BuiltStep[]): (hit: PickHit, id: string) => readonly ArtInstance[] {
+  // Thousands of works share gallery meshes. Index their immutable instance tags once, in step and slot order.
+  const byId = new Map<string, ArtInstance[]>();
+  for (const step of steps) {
+    step.meshes.forEach((mesh, m) => {
+      step.tags[m]?.forEach((tag, instance) => {
+        if (tag?.kind !== 'artwork') return;
+        const pieces = byId.get(tag.id) ?? [];
+        pieces.push({ mesh, instance });
+        byId.set(tag.id, pieces);
+      });
+    });
+  }
   return (hit, id) => {
-    const pieces = steps.flatMap((step) => artworkInstances(step, id));
+    const pieces = byId.get(id) ?? [];
     return pieces.some((piece) => piece.mesh === hit.mesh && piece.instance === hit.instance) ? pieces : [...pieces, { mesh: hit.mesh, instance: hit.instance }];
   };
 }

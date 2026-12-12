@@ -3,7 +3,7 @@
  * hold each piece at its final matrix. Nothing it builds changes afterwards: every mesh shows all its pieces, and every step light shines at its own
  * intensity. Piece tags (`Kit.addTagged`) are kept per instance slot for `tagOf`.
  */
-import { Box3, Group, Matrix4, SpotLight } from 'three';
+import { Box3, Group, InstancedBufferAttribute, Matrix4, SpotLight } from 'three';
 import type { InstancedMesh, Material, PointLight } from 'three';
 
 import { batchPieces, setCullBounds } from './batch.js';
@@ -149,6 +149,7 @@ export class Timeline {
     const finals = new Float64Array(count * 16);
     const meshBoxes = meshes.map(() => new Box3());
     const tags = meshes.map((): (PieceTag | null)[] | null => null);
+    const coloured = meshes.map(() => 0);
     pieces.forEach((piece, j) => {
       const m = meshOf[j] ?? 0;
       const s = slotOf[j] ?? 0;
@@ -158,7 +159,18 @@ export class Timeline {
       const target = meshes[m];
       if (target === undefined) return;
       target.instanceMatrix.array.set(piece.matrix.elements, s * 16);
+      if (piece.colour !== null) {
+        target.instanceColor ??= new InstancedBufferAttribute(new Float32Array(target.instanceMatrix.count * 3), 3);
+        target.instanceColor.array.set(piece.colour, s * 3);
+        coloured[m] = (coloured[m] ?? 0) + 1;
+      }
       if (piece.tag !== null) (tags[m] ??= new Array<PieceTag | null>(target.instanceMatrix.count).fill(null))[s] = piece.tag;
+    });
+    coloured.forEach((n, i) => {
+      const m = meshes[i];
+      if (m !== undefined && n !== 0 && n !== m.instanceMatrix.count) {
+        throw new Error(`Step "${def.id}": mesh ${m.name} has ${String(n)} pieces with a colour and ${String(m.instanceMatrix.count - n)} without; within one mesh (one geometry and material) every piece has a colour or none does (docs/design/spec.md, Build-step API: Instance colours).`);
+      }
     });
     tags.forEach((list, i) => {
       const m = meshes[i];

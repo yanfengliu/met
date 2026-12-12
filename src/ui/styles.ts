@@ -24,7 +24,7 @@ const CSS = /* css */ `
   border: 1px solid var(--met-line); background: rgba(255, 255, 255, 0.06); cursor: pointer;
 }
 .met-button:hover { background: rgba(255, 255, 255, 0.13); }
-.met-button:focus-visible, .met-ui input:focus-visible { outline: 2px solid var(--met-accent); outline-offset: 2px; }
+.met-button:focus-visible, .met-gallery:focus-visible, .met-ui input:focus-visible { outline: 2px solid var(--met-accent); outline-offset: 2px; }
 .met-button[aria-pressed="true"] { background: var(--met-accent); color: var(--met-accent-ink); border-color: var(--met-accent); }
 .met-button svg { width: 20px; height: 20px; fill: currentColor; flex: none; }
 .met-icon { padding: 0; width: 40px; }
@@ -42,6 +42,10 @@ const CSS = /* css */ `
 .met-panel[hidden] { display: none; }
 .met-panel h2, .met-panel .met-heading { margin: 10px 8px 4px; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--met-dim); }
 .met-panel > h2:first-child { margin-top: 4px; }
+.met-gallery {
+  display: block; width: calc(100% - 12px); padding: 8px; margin: 6px; border-radius: 6px; border: 1px solid var(--met-line);
+  color: inherit; background: rgba(255,255,255,0.07); font: inherit; cursor: pointer; color-scheme: dark;
+}
 .met-item {
   display: flex; width: 100%; align-items: baseline; justify-content: space-between; gap: 12px; text-align: left;
   padding: 9px 10px; border: 0; border-radius: 7px; background: transparent; cursor: pointer;

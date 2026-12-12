@@ -1,7 +1,7 @@
 # Real objects in their real galleries, and a realistic look inside and out
 
 Status: active
-Owner: antigravity/museum-realism
+Owner: Codex on main, continuing the museum-realism work
 Created: 2026-12-10
 Updated: 2026-12-11
 
@@ -58,17 +58,21 @@ Then the model:
 
 ## Implementation steps
 
-Each milestone lands on main on its own.
+The first placement pass combines the parts of M3–M6 needed to see the works, visit each populated room and check the result on the complete model.
 
 - [x] M1. Rooms data: the floor map decoded into the generated rooms files, with their tests (421 numbered galleries on floors G, 1, 1M and 2).
 - [x] M2. Objects data: the per-gallery picks and catalogue shards, with their tests (4,626 objects in 357 galleries, run of 2026-12-11).
 - [ ] M3. Gallery rooms built from the rooms data, walked and reached.
-- [ ] M4. Placement by rule and rendering at scale; the budgets raised in the spec.
+- [x] M4. Placement by rule and rendering at scale within the original model budgets.
 - [ ] M5. Forms by kind, armour and arms first.
-- [ ] M6. Paintings at 128 × 128.
+- [ ] M6. The numbered galleries use 128 × 128 colour samples. The earlier hand-picked paintings still use their original grids.
 - [ ] M7. Lighting and materials inside and out.
 - [ ] M8. Visitors from Form Foundry.
 
 ## Outcome
 
-Pending.
+M1 and M2 landed on main at 4469eb29cfdf6da6593f64b1ae8bd90eca77a43f. This pass adapted the earlier instance colour work at 86378c29d2878cba619c53550085066e5d195411 and the unfinished placement, clearance and rendering draft in the shared primary checkout. The older museum-realism checkout remains untouched. Codex owns integration, placement, gallery visits, labels, material details and verification. The furniture, ceramics and paint sampling workers supplied the forms, the Boscoreale room and offline colour grids.
+
+The numbered galleries now show 4,026 additional works from 355 galleries. The object ID and gallery are from the existing Collection API records. The floor and gallery outlines come from the map. The distribution on walls, panels and stands is inferred. The [research notes](../../research/galleries.md) give the references and the reproduction commands. The full model fits in 878 meshes and about 2.5 million triangles. Gallery 165 is a walk-in object. The selected artwork view in each room starts a walk there. Tests check support and clearance from the actual build and all 355 sightlines. The Petrie Court walking test caught an object clipping the walking lane beyond a doorway, so the placement rule now reserves the full approaches to both bays of each columned doorway.
+
+The next architectural work is still M3. Some rooms have a shared open plate, and the picker proves a local starting point in each new gallery. A continuous walk from the Great Hall to every new room remains unproven. Of the 600 unplaced records, all 15 in gallery 302 and all 15 in 705 await building work. The space under the Grand Staircase is occupied by its solid structure. Changing it requires separate approval. Gallery 705 lacks its upper slab. M5 is partial, with distinct shapes for furniture and vessels and several individual objects. Many other forms are still placeholders. Broader lighting, materials and visitors remain open.

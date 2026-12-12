@@ -5,7 +5,7 @@
  */
 import { BufferGeometry, Material, Matrix4, PointLight, SpotLight } from 'three';
 
-import type { Kit, PieceTag, StepDef } from './types.js';
+import type { InstanceColour, Kit, PieceTag, StepDef } from './types.js';
 
 export interface CollectedPiece {
   readonly geometry: BufferGeometry;
@@ -14,6 +14,8 @@ export interface CollectedPiece {
   readonly matrix: Matrix4;
   /** A frozen copy of the tag `kit.addTagged` was given, or null for `kit.add`. */
   readonly tag: PieceTag | null;
+  /** A frozen copy of the colour the piece was given, or null (types.ts `InstanceColour`). */
+  readonly colour: InstanceColour | null;
 }
 
 export interface CollectedStep {
@@ -50,11 +52,20 @@ function checkTag(step: StepDef, index: number, tag: unknown): PieceTag {
   return Object.freeze({ kind: kind as PieceTag['kind'], id });
 }
 
+/** A frozen copy of `colour`, or a failure naming what is wrong with it. */
+function checkColour(step: StepDef, index: number, colour: unknown): InstanceColour | null {
+  if (colour === undefined) return null;
+  if (!Array.isArray(colour) || colour.length !== 3 || ![colour[0], colour[1], colour[2]].every((c) => typeof c === 'number' && Number.isFinite(c) && c >= 0 && c <= 1)) {
+    fail(step, `piece ${String(index)} has a colour that is not three linear RGB numbers from 0 to 1 (${JSON.stringify(colour)}).`);
+  }
+  return Object.freeze([colour[0], colour[1], colour[2]] as const);
+}
+
 /** Runs `step.build` against a recording kit and returns what it added. Throws if the step adds no piece. */
 export function collectStep(step: StepDef): CollectedStep {
   const pieces: CollectedPiece[] = [];
   const lights: (PointLight | SpotLight)[] = [];
-  const piece = (geometry: BufferGeometry, material: Material, matrix: Matrix4, tag: PieceTag | null): void => {
+  const piece = (geometry: BufferGeometry, material: Material, matrix: Matrix4, tag: PieceTag | null, colour: unknown): void => {
     const index = pieces.length;
     if (!(geometry instanceof BufferGeometry) || !geometry.hasAttribute('position')) {
       fail(step, `piece ${String(index)} has no BufferGeometry with a position attribute; pass a geometry from src/model/lib/ or THREE.`);
@@ -62,14 +73,14 @@ export function collectStep(step: StepDef): CollectedStep {
     if (!(material instanceof Material)) {
       fail(step, `piece ${String(index)} has no single THREE.Material; a piece of several materials is several add calls at the same matrix.`);
     }
-    pieces.push({ geometry, material, matrix: checkMatrix(step, index, matrix), tag });
+    pieces.push({ geometry, material, matrix: checkMatrix(step, index, matrix), tag, colour: checkColour(step, index, colour) });
   };
   const kit: Kit = {
-    add(geometry: BufferGeometry, material: Material, matrix: Matrix4): void {
-      piece(geometry, material, matrix, null);
+    add(geometry: BufferGeometry, material: Material, matrix: Matrix4, colour?: InstanceColour): void {
+      piece(geometry, material, matrix, null, colour);
     },
-    addTagged(geometry: BufferGeometry, material: Material, matrix: Matrix4, tag: PieceTag): void {
-      piece(geometry, material, matrix, checkTag(step, pieces.length, tag));
+    addTagged(geometry: BufferGeometry, material: Material, matrix: Matrix4, tag: PieceTag, colour?: InstanceColour): void {
+      piece(geometry, material, matrix, checkTag(step, pieces.length, tag), colour);
     },
     light(light: PointLight | SpotLight): void {
       if (!(light instanceof PointLight) && !(light instanceof SpotLight)) {

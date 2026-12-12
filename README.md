@@ -14,6 +14,8 @@ The steps fall in nine chapters, from the bare site to the 2014 plaza, and each 
 
 Inside, it models the major public spaces: the Great Hall and Grand Staircase, the Temple of Dendur gallery, the American Wing's Charles Engelhard Court, the Greek and Roman court, the Arms and Armor court, the Medieval Sculpture Hall, the Lehman Wing court, the Petrie Court, the Astor Court and the skylights of the European Paintings galleries. It does not model every gallery. In ten spaces, 94 placeholders stand for real objects on view there: plain forms at each object's real size, coloured from The Met's open-access collection data, each with a card that gives its title, maker, date and a link to its page (see Artwork cards). Four pieces of the building's own fit-out that are themselves objects of the collection show the same card: the Temple of Dendur with its gate, Saint-Gaudens's Diana, the loggia from Laurelton Hall and the choir screen from Valladolid. The three doorways of the Fifth Avenue entrance and Weston's 1888 door in the Petrie Court open and close.
 
+The numbered galleries add 4,026 works in 355 rooms. Choose **View → Galleries** and select a number. Try 165 for the painted bedroom from Boscoreale, 157 for the Berlin Painter’s amphora or 822 for Van Gogh’s *Wheat Field with Cypresses*. Click a work to see The Met’s record, or press F to walk from that view. Gallery assignments come from The Met. The models, mounts and positions within each gallery are approximations. Some boundaries on the floor map still share an open space in the model.
+
 ## Run it
 
 You need Node 24 (see `.nvmrc`), npm and a browser with WebGL 2.
@@ -31,7 +33,7 @@ The page opens on the finished building. Press F, or the Walk button, to walk.
 
 ## Controls
 
-The Walk button at the bottom right switches walk mode on or off (see Walk mode below). The View menu at the top right holds the camera presets, the walk spawns and the section cut, and the floor picker sits at the left.
+The Walk button at the bottom right switches walk mode on or off (see Walk mode below). The View menu at the top right holds the gallery picker, the camera presets, the walk spawns and the section cut, and the floor picker sits at the left.
 
 ### Keyboard
 
@@ -53,6 +55,8 @@ The keys work in two modes. W, A, S, D, Q, E and F are physical keys, so they si
 In the orbit view, W, A, S, D, Q and E move the camera and the point it orbits together. They move faster the farther the camera is from that point. A focused button keeps Space and Enter for itself, a focused slider keeps its arrow keys, Home, End, Page Up and Page Down, and a text field keeps every key.
 
 ### View menu
+
+- **Galleries** lists the populated numbered galleries in order. Start typing a room number with the picker focused. Visiting a gallery ends the section cut and leaves walk mode. Press F or Walk to start there.
 
 - **Exterior** and **Interior**: camera presets. The ids for `view=` are in the tables below. The page opens on `aerial-ne`; a `view=` that names no preset is ignored.
 - **Walk**: walk from the plaza, the Great Hall or the top of the Grand Staircase.
@@ -135,9 +139,10 @@ The first four are fitted to the model's bounds. The `ref-` presets are cameras 
 | Parameter | Effect |
 |---|---|
 | `view=<preset id>` | Open on that camera preset. |
+| `view=gallery-<number>` | Visit a numbered gallery, for example `?view=gallery-822`. Add `&walk=1` to begin walking there. An explicit `spawn=` takes priority. |
 | `cam=px,py,pz,tx,ty,tz` | Open with this camera position and target, in metres. |
 | `cut=<metres>` | Switch the section cut on at this height. |
-| `solo=<chapter id>` | Build only that chapter, plus `site`. |
+| `solo=<chapter id>` | Build only that chapter and `site`, without the displays that depend on the complete building. |
 | `walk=1` | Start in walk mode. |
 | `spawn=<id>` or `spawn=x,y,z,tx,ty,tz` | With `walk=1`, where to start walking: `plaza` (the default), `great-hall` or `second-floor`, or with your feet at (x, y, z), in metres, looking at (tx, ty, tz). |
 | `doors=open` or `doors=closed` | The state every door that opens takes at load; closed is the default. Locked doors stay shut. |
@@ -184,7 +189,7 @@ The list is in `src/build/chapters.ts`. `src/build/sequence.ts` composes each ch
 ## Where things are
 
 - `src/build/`: the build engine: step types, batching into instanced meshes, the timeline that builds the model from them, the chapter list and the composed sequence.
-- `src/model/`: the model. `frame.ts` holds the world-frame constants, each with its source, `palette.ts` the shared materials, `lib/` the parametric parts, and `site`, `core`, `hunt`, `mmw`, `roche-north` and `roche-south` the six modelling areas. `collection/` holds the 94 artworks: the picks, the catalogue generated from them and the placeholders' forms.
+- `src/model/`: the model. `frame.ts` holds the world-frame constants, each with its source, `palette.ts` the shared materials, `lib/` the parametric parts, and `site`, `core`, `hunt`, `mmw`, `roche-north` and `roche-south` the six architectural areas. `collection/` holds the hand-picked catalogue and its forms. `galleries/` holds the floor map, gallery records, colour samples and generated placements. See [Galleries research](docs/research/galleries.md) for the offline generation steps.
 - `src/viewer/`: renderer, camera, zoom, presets, section cut, floors and the floor view, the doors, the artwork labels, and URL parsing. `src/walk/`: the walk mode, its walker, its collision and the look target. `src/ui/`: the View menu, the Walk button, floor picker, keys and the artwork card. `src/parts/`: the gallery page.
 - `scripts/`: capture tooling, and `met-catalogue.ts`, which regenerates the artworks' catalogue from The Met's Collection API when the picks change (`npm run met-catalogue`, run by hand, never in the build). `tests/e2e/`: Playwright tests.
 - `docs/design/spec.md`: the contract for the world frame, the build-step API, the page and the budgets.
