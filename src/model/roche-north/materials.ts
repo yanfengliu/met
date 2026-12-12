@@ -6,6 +6,8 @@
  */
 import { Color, DoubleSide, MeshPhysicalMaterial, MeshStandardMaterial } from 'three';
 
+import { surfaced } from '../finishes.js';
+
 function stone(name: string, colour: string, roughness: number): MeshStandardMaterial {
   return new MeshStandardMaterial({ name, color: new Color(colour), roughness, metalness: 0 });
 }
@@ -32,19 +34,19 @@ export const areaMaterials = Object.freeze({
     return material;
   })(),
   /** The Dendur back wall's light ashlar (interior.md: #b2aca2). */
-  ashlar: stone('rn-ashlar', '#b9b1a3', 0.9),
+  ashlar: surfaced(stone('rn-ashlar', '#b9b1a3', 0.9), 'sandstone'),
   /** The grey granite facing of the Dendur platform and pool walls (interior.md: #5a524c, lifted toward the lit photographs). */
-  platformGranite: stone('rn-platformGranite', '#7a716a', 0.55),
+  platformGranite: surfaced(stone('rn-platformGranite', '#7a716a', 0.55), 'granite'),
   /** The Dendur gallery floor (interior.md: #8e7d70; P4 reads lighter in daylight). */
-  galleryFloor: stone('rn-galleryFloor', '#a69584', 0.45),
+  galleryFloor: surfaced(stone('rn-galleryFloor', '#958372', 0.45), 'sandstone'),
   /** Worn sandstone flagstones of the gate and forecourt, lighter than the temple's walls (Haklai 2012). */
-  oldPaving: stone('rn-oldPaving', '#b9a68a', 0.9),
+  oldPaving: surfaced(stone('rn-oldPaving', '#b9a68a', 0.9), 'sandstone'),
   /** Rough-hewn pale blocks at the platform's west end, suggesting the cliff (P4). */
-  roughStone: stone('rn-roughStone', '#c9c1b2', 0.95),
+  roughStone: surfaced(stone('rn-roughStone', '#c9c1b2', 0.95), 'sandstone'),
   /** Grey-white marble of the Branch Bank facade (interior.md: #c8c8c4). */
-  bankMarble: stone('rn-bankMarble', '#cfcfca', 0.6),
+  bankMarble: surfaced(stone('rn-bankMarble', '#cfcfca', 0.6), 'marble'),
   /** White marble sculpture and pedestals in the court (P5). */
-  whiteMarble: stone('rn-whiteMarble', '#ecebe6', 0.4),
+  whiteMarble: surfaced(stone('rn-whiteMarble', '#ecebe6', 0.4), 'marble'),
   /** Verdigris cast-iron lamp standards (interior.md: #3d5a4a by eye). */
   verdigris: new MeshStandardMaterial({ name: 'rn-verdigris', color: new Color('#3f5e4d'), roughness: 0.55, metalness: 0.5 }),
   /** Saint-Gaudens' Diana, gilded (interior.md: #c49a4a by eye). */
@@ -54,7 +56,7 @@ export const areaMaterials = Object.freeze({
   /** Concrete of foundations and structural slabs, below the finishes. */
   concrete: stone('rn-concrete', '#9a958c', 0.92),
   /** Interior plaster partitions of the period rooms. */
-  roomPlaster: stone('rn-roomPlaster', '#e6ded0', 0.92),
+  roomPlaster: surfaced(stone('rn-roomPlaster', '#e6ded0', 0.92), 'plaster'),
   /** The 1924 wing's plain buff walls above the bank facade (P5: a light wall behind the facade). */
-  buffWall: stone('rn-buffWall', '#ddd3c2', 0.9),
+  buffWall: surfaced(stone('rn-buffWall', '#ddd3c2', 0.9), 'plaster'),
 });

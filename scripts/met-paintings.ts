@@ -1,5 +1,6 @@
 /**
- * Run after met-galleries. Read only that run's cached public-domain sources. A matching object ID and image digest
+ * Run after met-galleries, or pass --collection after met-catalogue for the hand-picked works.
+ * Read only that run's cached public-domain sources. A matching object ID and image digest
  * can reuse its existing grid. Pass --resample to refresh every grid after changing the sampler.
  * Keep paintings and other wall works in separate shards so neither renumbers the other.
  */
@@ -10,12 +11,14 @@ import { pathToFileURL } from 'node:url';
 import { chromium } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
 
+import type * as Catalogue from '../src/model/collection/catalogue.js';
 import type { PlaceholderEntry } from '../src/model/collection/types.js';
 import type * as Io from './met-api-io.js';
 import type * as Codec from './met-paintings-codec.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
-const GALLERIES = join(ROOT, 'src', 'model', 'galleries');
+const collection = process.argv.includes('--collection');
+const directory = join(ROOT, 'src', 'model', collection ? 'collection' : 'galleries');
 const io = await import(new URL('./met-api-io.ts', import.meta.url).href) as typeof Io;
 const codec = await import(new URL('./met-paintings-codec.ts', import.meta.url).href) as typeof Codec;
 const cache = io.diskStore(join(ROOT, 'research', 'cache', 'met-api'));
@@ -24,16 +27,19 @@ const SHARD = 86;
 type Row = readonly [number, string, string];
 
 async function loadRows<T>(pattern: RegExp): Promise<T[]> {
-  const files = readdirSync(GALLERIES).filter((file) => pattern.test(file));
+  const files = readdirSync(directory).filter((file) => pattern.test(file));
   const rows: T[] = [];
   for (const file of files) {
-    const mod = await import(pathToFileURL(join(GALLERIES, file)).href) as Record<string, readonly T[]>;
+    const mod = await import(pathToFileURL(join(directory, file)).href) as Record<string, readonly T[]>;
     for (const records of Object.values(mod)) rows.push(...records);
   }
   return rows;
 }
 
-const entries = (await loadRows<PlaceholderEntry>(/^objects-\d+\.ts$/)).sort((a, b) => a.id - b.id);
+const entries = collection
+  ? (await import(pathToFileURL(join(directory, 'catalogue.ts')).href) as typeof Catalogue).CATALOGUE.filter((e) => e.display !== 'fit-out')
+  : await loadRows<PlaceholderEntry>(/^objects-\d+\.ts$/);
+entries.sort((a, b) => a.id - b.id);
 const frames = entries.filter((e) => e.grid !== undefined);
 const mounted = entries.filter(codec.sampledWallWork);
 if (!frames.length || !mounted.length || new Set(entries.map((e) => e.id)).size !== entries.length) throw new Error('Expected a non-empty catalogue of distinct works.');
@@ -76,15 +82,19 @@ async function render(group: readonly PlaceholderEntry[], prefix: string, symbol
 }
 
 try {
-  await render(frames, 'samples', 'PAINTING_SAMPLES');
-  await render(mounted, 'samples-wall', 'WALL_SAMPLES');
+  if (collection) {
+    await render(entries.filter((e) => e.grid !== undefined || codec.sampledWallWork(e)), 'samples', 'COLLECTION_SAMPLES');
+  } else {
+    await render(frames, 'samples', 'PAINTING_SAMPLES');
+    await render(mounted, 'samples-wall', 'WALL_SAMPLES');
+  }
 } finally {
   await session.browser?.close();
 }
 
 const changed: string[] = [];
 for (const [file, text] of rendered) {
-  const path = join(GALLERIES, `${file}.ts`);
+  const path = join(directory, `${file}.ts`);
   if (existsSync(path) && readFileSync(path, 'utf8') === text) continue;
   writeFileSync(`${path}.tmp`, text);
   changed.push(path);

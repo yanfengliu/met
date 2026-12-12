@@ -1,0 +1,124 @@
+/**
+ * Read the rendered surface, including the direct renderer on hardware without multisampled HDR.
+ * The samples are inside the named views' frame, floor and wall at 16:9. They check local contrast
+ * and hue, allowing for differences in shadows and filtering between GPUs.
+ */
+import { expect, test, type Page } from '@playwright/test';
+
+import { lumaGrid, open, settle, watchErrors } from './helpers.js';
+
+async function frameShadow(page: Page): Promise<number> {
+  const cells = await lumaGrid(page, 16, 90);
+  // Across the centre of the frame. The top rail starts at 19.5% of the image height.
+  const wall = (row: number): number => cells.slice(row * 16 + 6, row * 16 + 10).reduce((a, b) => a + b) / 4;
+  expect(wall(10), 'lit plaster').toBeGreaterThan(85);
+  return wall(10) - wall(16);
+}
+
+test('a frame shades its wall, also after resize, and the same scene draws without multisampled float colour', async ({ page }) => {
+  const errors = watchErrors(page);
+  const query = 'shot=1&noui=1&view=gallery-822';
+  await open(page, query);
+  const capable = await page.evaluate(() => {
+    const gl = document.querySelector('canvas')?.getContext('webgl2');
+    if (!gl?.getExtension('EXT_color_buffer_float')) return false;
+    return [gl.RGBA16F, gl.DEPTH_COMPONENT24].every((format) => {
+      const counts: unknown = gl.getInternalformatParameter(gl.RENDERBUFFER, format, gl.SAMPLES);
+      return counts instanceof Int32Array && counts.includes(4);
+    });
+  });
+  const regular = await frameShadow(page);
+  await page.setViewportSize({ width: 1119, height: 629 });
+  await settle(page);
+  const resized = await frameShadow(page);
+  await page.addInitScript(() => {
+    const proto = WebGL2RenderingContext.prototype;
+    const original = Reflect.get(proto, 'getInternalformatParameter');
+    proto.getInternalformatParameter = function (this: WebGL2RenderingContext, target, format, pname): unknown {
+      if (format === this.RGBA16F && pname === this.SAMPLES) return new Int32Array();
+      return Reflect.apply(original, this, [target, format, pname]) as unknown;
+    };
+  });
+  await open(page, query);
+  const direct = await frameShadow(page);
+  expect(Math.abs(direct), 'the fallback keeps the wall evenly lit').toBeLessThan(5);
+  if (capable) {
+    expect(regular - direct, 'shadow above the top rail').toBeGreaterThan(8);
+    expect(resized - direct, 'same shadow on an odd-sized canvas').toBeGreaterThan(8);
+  } else {
+    expect(Math.abs(resized - direct)).toBeLessThan(2);
+  }
+  errors.expectClean();
+});
+
+test('Gallery 600 shows picture detail, the deep blue partition and parquet at walking scale', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page, 'view=int-european-paintings-600&shot=1&noui=1');
+  const values = await page.evaluate(() => {
+    const canvas = document.querySelector('canvas');
+    if (!canvas) throw new Error('Missing drawing');
+    const copy = document.createElement('canvas');
+    copy.width = 1600;
+    copy.height = 900;
+    const ctx = copy.getContext('2d');
+    if (!ctx) throw new Error('Cannot read drawing');
+    ctx.drawImage(canvas, 0, 0, copy.width, copy.height);
+    const sample = (x: number, y: number, w: number, h: number): { blue: number; detail: number } => {
+      const data = ctx.getImageData(x, y, w + 2, h).data;
+      let blue = 0;
+      let detail = 0;
+      for (let j = 0; j < h; j++) {
+        for (let i = 0; i < w; i++) {
+          const k = 4 * (j * (w + 2) + i);
+          blue += (data[k + 2] ?? 0) - (data[k] ?? 0);
+          detail += Math.abs((data[k + 1] ?? 0) - (data[k + 9] ?? 0));
+        }
+      }
+      return { blue: blue / (w * h), detail: detail / (w * h) };
+    };
+    return { wall: sample(545, 380, 20, 150), canvas: sample(585, 380, 140, 140), floor: sample(360, 740, 810, 120) };
+  });
+  expect(values.wall.blue).toBeGreaterThan(20);
+  expect(values.canvas.detail).toBeGreaterThan(5);
+  expect(values.floor.detail).toBeGreaterThan(0.9);
+  errors.expectClean();
+});
+
+test('the workspace ground fades to the sky colour at the horizon', async ({ page }) => {
+  const errors = watchErrors(page);
+  const f = await open(page, 'shot=1&noui=1&cam=0,900,0,0,900,-1000');
+  // Look level. At 12 km the ground still fills the width of this small patch and the haze is 99.99% opaque.
+  const offset = 900 / (12_000 * 2 * Math.tan(f.camera.fov * Math.PI / 360));
+  const ground = await page.evaluate((dy) => {
+    const gl = document.querySelector('canvas')?.getContext('webgl2');
+    if (!gl) throw new Error('Missing WebGL canvas');
+    const px = new Uint8Array(4);
+    gl.readPixels(Math.floor(gl.drawingBufferWidth / 2), Math.floor((.5 - dy) * gl.drawingBufferHeight), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    return Array.from(px);
+  }, offset);
+  // environment.ts HORIZON is #d3dbe2 in sRGB.
+  for (const [i, expected] of [211, 219, 226].entries()) expect(Math.abs((ground[i] ?? 0) - expected), String(ground)).toBeLessThan(3);
+  errors.expectClean();
+});
+
+test('without float colour attachments the museum renders without a half-float reflection target', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.addInitScript(() => {
+    const proto = WebGL2RenderingContext.prototype;
+    const extension = Reflect.get(proto, 'getExtension');
+    Reflect.set(proto, 'getExtension', function (this: WebGL2RenderingContext, name: string): unknown {
+      if (/^EXT_color_buffer_(half_)?float$/.test(name)) return null;
+      return Reflect.apply(extension, this, [name]) as unknown;
+    });
+    // A capable browser may have enabled the extension internally. Catch the actual allocation
+    // too, so a framebuffer that works by accident on this GPU cannot pass.
+    const allocate = Reflect.get(proto, 'texImage2D');
+    Reflect.set(proto, 'texImage2D', function (this: WebGL2RenderingContext, ...args: unknown[]): void {
+      if (args[2] === this.RGBA16F && args[8] === null) console.error('Allocated an unsupported half-float target');
+      Reflect.apply(allocate, this, args);
+    });
+  });
+  await open(page, 'shot=1&noui=1&view=gallery-822');
+  expect(Math.abs(await frameShadow(page))).toBeLessThan(5);
+  errors.expectClean();
+});

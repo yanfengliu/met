@@ -65,11 +65,13 @@ The first placement pass combines the parts of M3–M6 needed to see the works, 
 - [ ] M3. Gallery rooms built from the rooms data, walked and reached.
 - [x] M4. Placement by rule and rendering at scale within the original model budgets.
 - [ ] M5. Forms by kind, armour and arms first.
-- [ ] M6. The numbered galleries use 128 × 128 colour samples. The earlier hand-picked paintings still use their original grids.
-- [ ] M7. Lighting and materials inside and out.
+- [x] M6. The numbered galleries and the hand-picked paintings and reliefs use 128 × 128 colour samples.
+- [x] M7. Contact shading, exhibit lighting, procedural stone, wood, plaster and vegetation, and fountain water.
 - [ ] M8. Visitors from Form Foundry.
 
 ## Outcome
+
+The next rendering pass starts at `2419732bce7c102591fb7a60f564e3a340b91784`. Codex owns contact shading, surfaces and verification. The paint sampling worker handles the original collection's 18 paintings and two reliefs. The ceramics worker handles the five Great Hall flower arrangements. The furniture worker handles 17 sculptures in the Petrie and Roman courts. Compare the Great Hall, Gallery 600, Dendur, the Roman and Petrie courts, the facade and the fountain against interior images P1, P4, P6, 33 and 42 and exterior images 2 and 5. Check the full set, seeded cameras, anchored placement, walking speed, section colours and the offline build.
 
 The first display pass landed in `6df073c416751d88e41209fe1c37454bba898eab`. The [first review attempt](reviews/0_implementation.md) returned no verdict. The [independent review](reviews/1_implementation.md) found floating displays when the last chapter was built in isolation. The [repair check](reviews/2_implementation.md) confirmed that the displays now require the complete building. The final checks include the View menu's original keyboard order, all 355 gallery visits in the walking model, the Chrome suite, the timing checks and three route runs at each speed. Only the generated data omits local inline source maps, which had more than doubled its transfer size.
 
@@ -79,4 +81,4 @@ The numbered galleries now show 4,026 additional works from 355 galleries. The o
 
 A random visit to Gallery 102 showed a featureless stone surface even though the correct card opened. A scan of the 355 visits found the same problem in 127. Raemkai’s chapel now has a recessed false door and carved registers, and 101 displayed reliefs and panels have colour samples. The camera favours a clear view of the corners as well as the centre. In the production scan, brightness ranges rose from 13 to 166 in 102 and from 6 to 184 in 127 on a scale of 255. The Chrome test now checks every numbered view through the menu.
 
-The next architectural work is still M3. Some rooms have a shared open plate, and the picker proves a local starting point in each new gallery. A continuous walk from the Great Hall to every new room remains unproven. Of the 600 unplaced records, all 15 in gallery 302 and all 15 in 705 await building work. The space under the Grand Staircase is occupied by its solid structure. Changing it requires separate approval. Gallery 705 lacks its upper slab. M5 is partial, with distinct shapes for furniture and vessels and several individual objects. Many other forms are still placeholders. Broader lighting, materials and visitors remain open.
+The next architectural work is still M3. Some rooms have a shared open plate, and the picker proves a local starting point in each new gallery. A continuous walk from the Great Hall to every new room remains unproven. Of the 600 unplaced records, all 15 in gallery 302 and all 15 in 705 await building work. The space under the Grand Staircase is occupied by its solid structure. Changing it requires separate approval. Gallery 705 lacks its upper slab. M5 is partial, with distinct shapes for furniture and vessels and several individual objects. Many other forms are still placeholders. Visitors remain open.

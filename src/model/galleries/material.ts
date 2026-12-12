@@ -9,6 +9,7 @@
 import { Color, DataTexture, LinearFilter, MeshStandardMaterial, RGBAFormat, SRGBColorSpace, UnsignedByteType } from 'three';
 
 import type { InstanceColour } from '../../build/types.js';
+import { exhibitLight } from '../collection/exhibit-light.js';
 import { finishOf } from '../collection/material.js';
 import type { PlaceholderEntry } from '../collection/types.js';
 import { SAMPLE_SIDE, writeSamples } from './samples-decode.js';
@@ -32,6 +33,10 @@ export function finishMaterial(medium: string, kind: string): MeshStandardMateri
   if (material === undefined) {
     material = new MeshStandardMaterial({ color: 0xffffff, roughness, metalness });
     material.name = `gallery-finish-${key}`;
+    material.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + exhibitLight);
+    };
+    material.customProgramCacheKey = () => 'met-gallery-finish';
     finishes.set(key, material);
   }
   return material;

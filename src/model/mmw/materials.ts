@@ -5,6 +5,8 @@
  */
 import { Color, DoubleSide, MeshStandardMaterial } from 'three';
 
+import { surfaced } from '../finishes.js';
+
 function standard(name: string, colour: string, roughness: number, metalness = 0): MeshStandardMaterial {
   return new MeshStandardMaterial({ name, color: new Color(colour), roughness, metalness });
 }
@@ -30,17 +32,17 @@ function twoSided(material: MeshStandardMaterial): MeshStandardMaterial {
 
 export const mmwMaterials = Object.freeze({
   /** Greek and Roman court floor: dark polished marble (interior.md, P6: #2e3236). */
-  marbleDark: standard('mmwMarbleDark', '#2e3236', 0.22),
+  marbleDark: surfaced(standard('mmwMarbleDark', '#2e3236', 0.22), 'marble'),
   /** The court floor's central field of green marble (interior.md, P6: #2f4a3f). */
-  marbleGreen: standard('mmwMarbleGreen', '#2f4a3f', 0.24),
+  marbleGreen: surfaced(standard('mmwMarbleGreen', '#2f4a3f', 0.24), 'marble'),
   /** White marble inlay and borders (interior.md, P6: #dcd8cf). */
-  marbleWhite: standard('mmwMarbleWhite', '#dcd8cf', 0.3),
+  marbleWhite: surfaced(standard('mmwMarbleWhite', '#dcd8cf', 0.3), 'marble'),
   /** Dark grey pedestals (interior.md, P6: #5b5f63). */
   pedestalGrey: standard('mmwPedestalGrey', '#5b5f63', 0.5),
   /** Arms and Armor Court floor, warm brown (interior.md, P7: #a88a6a). */
-  armorFloor: standard('mmwArmorFloor', '#a88a6a', 0.7),
+  armorFloor: surfaced(standard('mmwArmorFloor', '#a88a6a', 0.7), 'paving'),
   /** Flat plaster ceilings of the courts' porticoes, with the same bounce light as the vault. */
-  ceilingPlaster: ceiling('mmwCeilingPlaster', '#e4dccd', 0.45),
+  ceilingPlaster: surfaced(ceiling('mmwCeilingPlaster', '#e4dccd', 0.45), 'plaster'),
   /** Arms and Armor Court vault, cream-white (interior.md, P7: vault #ece6da; Robinson 1910). */
   vaultCream: twoSided(ceiling('mmwVaultCream', '#ece6da', 0.62)),
   /** The low platform under the mounted figures (interior.md, P7: edge #4a3a2c). */
@@ -60,7 +62,7 @@ export const mmwMaterials = Object.freeze({
   /** Astor Court: dark lacquered nanmu timber of columns, beams and lattices. */
   timber: standard('mmwTimber', '#5a3324', 0.6),
   /** Astor Court: grey stone paving of the courtyard. */
-  pavingGrey: standard('mmwPavingGrey', '#8f8b83', 0.85),
+  pavingGrey: surfaced(standard('mmwPavingGrey', '#8f8b83', 0.85), 'paving'),
   /** Astor Court: grey Taihu rockery. */
   rock: standard('mmwRock', '#9a9890', 0.95),
   /** Flat roof decks: light grey membrane and pavers (NYC orthophoto 2018). */

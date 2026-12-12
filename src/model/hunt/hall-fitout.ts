@@ -9,38 +9,19 @@ import type { StepDef } from '../../build/types.js';
 import { palette } from '../palette.js';
 import { lathe, MeshBuilder, ProfilePen, urn } from '../lib/index.js';
 import { MAIN, NAVE_EAST_Z, NAVE_MID_Z, NAVE_WEST_Z, SECOND, SLAB } from './dims.js';
+import { bouquet } from './flowers.js';
 import { HALL_NICHE } from './hall.js';
 import { hunt } from './materials.js';
-import { at, scaled } from './shapes.js';
+import { at } from './shapes.js';
 
 const lazy = <T>(make: () => T): (() => T) => {
   let value: T | undefined;
   return () => (value ??= make());
 };
 
-/** A rounded mass of flowers: a lumpy ellipsoid (deterministic ripple), origin at its bottom centre, `width` across and `height` tall. */
-function bouquet(width: number, height: number): THREE.BufferGeometry {
-  const b = new MeshBuilder();
-  const rows: THREE.Vector3[][] = [];
-  const nv = 9;
-  const nu = 18;
-  for (let j = 0; j <= nv; j++) {
-    const phi = -Math.PI / 2 + (j / nv) * Math.PI;
-    const row: THREE.Vector3[] = [];
-    for (let i = 0; i <= nu; i++) {
-      const theta = (i / nu) * Math.PI * 2;
-      const ripple = 1 + 0.09 * Math.sin(5 * theta + 3 * phi) * Math.cos(3 * theta - 2 * phi);
-      const r = (width / 2) * Math.cos(phi) * ripple;
-      row.push(new THREE.Vector3(r * Math.cos(theta), height / 2 + (height / 2) * Math.sin(phi) * ripple, -r * Math.sin(theta)));
-    }
-    rows.push(row);
-  }
-  b.grid(rows);
-  return b.build();
-}
-
-const nicheFlowers = lazy(() => bouquet(1.1, 1.5));
-const deskFlowers = lazy(() => bouquet(1.3, 2.7));
+// The inside floor of each urn is at 0.86 of its height (lib/fittings.ts). Sink the cut ends just into that floor.
+const nicheFlowers = lazy(() => bouquet('niche', 1.1, 1.5, HALL_NICHE.depth - 0.02));
+const deskFlowers = lazy(() => bouquet('desk', 1.3, 2.74, 1.3));
 
 /** The desk: a ring counter round a raised round core (P1), outer radius 3.0 m. */
 const deskBody = lazy(() => {
@@ -79,7 +60,7 @@ export const fitoutSteps: readonly StepDef[] = [
         for (const x of [-8.64, 8.64]) {
           const zz = z + out * (HALL_NICHE.depth / 2);
           kit.add(vase.urn, palette.limestone, at(x, MAIN + HALL_NICHE.sill, zz));
-          kit.add(nicheFlowers(), hunt.flowers, at(x, MAIN + HALL_NICHE.sill + 0.85, zz));
+          kit.add(nicheFlowers(), hunt.flowers, at(x, MAIN + HALL_NICHE.sill + 0.85, zz, x < 0 ? Math.PI : 0));
         }
       }
       for (const s of [-1, 1]) {
@@ -90,7 +71,7 @@ export const fitoutSteps: readonly StepDef[] = [
         }
       }
       for (const x of [-13, 13]) {
-        const light = new THREE.PointLight(new THREE.Color('#ffe2b8'), 650, 70, 2);
+        const light = new THREE.PointLight(new THREE.Color('#ffe2b8'), 405, 70, 2);
         light.position.set(x, 13.5, NAVE_MID_Z);
         kit.light(light);
       }
@@ -113,7 +94,7 @@ export const greatHallDesk1970Steps: readonly StepDef[] = [
       kit.add(deskTop(), palette.wood, at(0, MAIN, z));
       const vase = urn({ height: 1.3, flowers: false, detail: 'medium' });
       kit.add(vase.urn, palette.limestone, at(0, MAIN + 1.7, z));
-      kit.add(deskFlowers(), hunt.flowers, scaled(0, MAIN + 1.7 + 1.15, z, 1, 1, 1));
+      kit.add(deskFlowers(), hunt.flowers, at(0, MAIN + 1.7 + 1.11, z));
     },
   },
 ];

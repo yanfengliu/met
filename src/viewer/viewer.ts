@@ -8,6 +8,7 @@ import type { Box3, InstancedMesh, Material, Object3D } from 'three';
 
 import { CameraRig } from './camera-rig.js';
 import { CapPass } from './cap-pass.js';
+import { ContactShading, supportsContactShading } from './contact-shading.js';
 import { createEnvironment } from './environment.js';
 import type { Environment } from './environment.js';
 import { RendererError, rendererFailureMessage } from './renderer-error.js';
@@ -40,6 +41,7 @@ export class Viewer {
   readonly cut = new SectionCut();
   readonly env: Environment;
   private readonly capPass: CapPass;
+  private readonly contacts: ContactShading | null;
   private shadowsDirty = true;
 
   constructor(
@@ -62,6 +64,7 @@ export class Viewer {
     container.appendChild(r.domElement);
 
     this.env = createEnvironment(r, this.scene, model.bounds, model.casterBounds);
+    this.contacts = supportsContactShading(r) ? new ContactShading() : null;
     this.cut.attach(model.materials);
     this.capPass = new CapPass(model.capped, this.cut.capMaterial);
     this.scene.add(model.root);
@@ -88,8 +91,11 @@ export class Viewer {
       renderer.shadowMap.needsUpdate = true;
       this.shadowsDirty = false;
     }
-    renderer.render(scene, rig.camera);
-    if (this.cut.enabled) this.renderCap();
+    if (this.contacts && !this.cut.enabled) this.contacts.render(renderer, scene, rig.camera);
+    else {
+      renderer.render(scene, rig.camera);
+      if (this.cut.enabled) this.renderCap();
+    }
   }
 
   /** Renders `frames` frames, each with a shadow update and a GPU sync, and returns the mean milliseconds per frame. Changes no model state. */

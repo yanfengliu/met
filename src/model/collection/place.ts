@@ -16,6 +16,7 @@ import { CATALOGUE } from './catalogue.js';
 import { block, bust, canvas, dish, figureGroup, jar, recumbentFigure, slab, standingFigure, unitBox } from './kinds.js';
 import { artMaterial, finishOf, giltMaterial, plinthMaterial, vitrineGlass } from './material.js';
 import type { ArtSurface } from './material.js';
+import { courtFigure } from './sculptures.js';
 import type { PlaceholderEntry } from './types.js';
 
 /** Where one artwork stands or hangs. */
@@ -57,7 +58,7 @@ export function formOf(entry: PlaceholderEntry): BufferGeometry {
   const { h, w, d } = entry.size;
   switch (entry.kind) {
     case 'figure':
-      return Math.max(w, d) > 1.15 * h ? recumbentFigure() : w > 0.7 * h ? figureGroup() : standingFigure();
+      return courtFigure(entry) ?? (Math.max(w, d) > 1.15 * h ? recumbentFigure() : w > 0.7 * h ? figureGroup() : standingFigure());
     case 'bust':
       return bust();
     case 'vessel':
@@ -185,7 +186,7 @@ export function stepArtworks(def: CollectionStepDef): { readonly pieces: readonl
   const surfaces = def.placements.map((at, i) => {
     const entry = entryOf(at.id);
     const origin = new Vector3().setFromMatrixPosition(pieces[i]?.[0]?.matrix ?? new Matrix4());
-    return { x: origin.x, z: origin.z, colour: entry.colour, ...(entry.grid === undefined ? {} : { grid: entry.grid }), ...finishOf(entry.medium, entry.kind) };
+    return { x: origin.x, z: origin.z, entry, ...finishOf(entry.medium, entry.kind) };
   });
   return { pieces, surfaces };
 }

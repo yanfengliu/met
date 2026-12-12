@@ -113,11 +113,11 @@ export function vauxIronFrame(kit: Kit): void {
   for (const x of [-HALL_PIER_X, HALL_PIER_X]) for (const z of HALL_PIER_Z) kit.add(column, iron, placed(x, L1, z, 0, [0.32, L2 - SLAB - L1, 0.32]));
   for (const x of [-3.0, 3.0]) kit.add(column, iron, placed(x, L1, -75.06, 0, [0.32, L2 - SLAB - L1, 0.32]));
   // Second floor: the pavilions round the stair wells, and the aisle galleries beside the hall's nave.
-  const wood = palette.wood;
+  const wood = palette.parquet;
   const westEnd = VAUX_HALL_WEST_Z - VAUX_HALL_WALL;
   addBox(kit, wood, AX0, L2 - SLAB, -130.0, AX1, L2, westEnd);
   addBox(kit, wood, -9.2, L2 - SLAB, INNER_WEST_Z, 9.2, L2, -130.0);
-  addBox(kit, wood, AX0, L2 - SLAB, VAUX_HALL_EAST_Z + VAUX_HALL_WALL, AX1, L2, INNER_EAST_Z);
+  addBox(kit, core.darkParquet, AX0, L2 - SLAB, VAUX_HALL_EAST_Z + VAUX_HALL_WALL, AX1, L2, INNER_EAST_Z);
   // Over the hall's aisles the floor is plaster below and seen from the hall, so it is plaster.
   addBox(kit, palette.plaster, AX0, L2 - SLAB, VAUX_HALL_WEST_Z, -NAVE_OUTER_X, L2, VAUX_HALL_EAST_Z);
   addBox(kit, palette.plaster, NAVE_OUTER_X, L2 - SLAB, VAUX_HALL_WEST_Z, AX1, L2, VAUX_HALL_EAST_Z);

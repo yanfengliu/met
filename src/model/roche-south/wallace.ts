@@ -74,7 +74,7 @@ function structure(kit: Kit): void {
     [-128.89, -134.42],
     [-139.94, -134.41],
   ];
-  kit.add(prism(mezzanine, [], WALLACE_MEZZANINE_Y - 0.5, WALLACE_MEZZANINE_Y), palette.wood, at(0, 0, 0));
+  kit.add(prism(mezzanine, [], WALLACE_MEZZANINE_Y - 0.5, WALLACE_MEZZANINE_Y), palette.parquet, at(0, 0, 0));
   // The second floor, open over the tall gallery behind the park face.
   const vista: P2[] = [
     [WEST_GLASS_X0, Z_IN_WEST + 0.05],
@@ -82,7 +82,7 @@ function structure(kit: Kit): void {
     [WEST_GLASS_X1, -148.03],
     [WEST_GLASS_X0, -148.03],
   ];
-  kit.add(prism(WALLACE_INNER, [vista], WALLACE_SECOND_Y - SLAB, WALLACE_SECOND_Y), palette.wood, at(0, 0, 0));
+  kit.add(prism(WALLACE_INNER, [vista], WALLACE_SECOND_Y - SLAB, WALLACE_SECOND_Y), palette.parquet, at(0, 0, 0));
 }
 
 /** The park face: one wall with the opening for the tall gallery's glass, its front to the park (−Z). */

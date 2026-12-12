@@ -92,7 +92,7 @@ function structure(kit: Kit): void {
   kit.add(UNIT_BOX, palette.stoneFloor, boxAt([X0, MAIN_FLOOR_Y - SLAB, Z_IN], [COURT_X0, MAIN_FLOOR_Y, Z_EAST]));
   kit.add(UNIT_BOX, palette.stoneFloor, boxAt([COURT_X0, MAIN_FLOOR_Y - SLAB, Z_IN], [X1 - OLD_FRONT_CLEAR, MAIN_FLOOR_Y - FINISH, Z_EAST]));
   // The second floor covers the galleries south of the court; the court rises open to its roof (map Floor 2 vista).
-  kit.add(UNIT_BOX, palette.wood, boxAt([X0, ROCHE_SECOND_FLOOR_Y - SLAB, Z_IN], [COURT_X0 - COURT_WALL, ROCHE_SECOND_FLOOR_Y, Z_EAST]));
+  kit.add(UNIT_BOX, palette.parquet, boxAt([X0, ROCHE_SECOND_FLOOR_Y - SLAB, Z_IN], [COURT_X0 - COURT_WALL, ROCHE_SECOND_FLOOR_Y, Z_EAST]));
 }
 
 /** The park face: stone over the galleries with a band of windows for the café, open full height at the court's west end. */

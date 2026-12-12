@@ -122,6 +122,11 @@ export interface Environment {
   readonly groundY: number;
 }
 
+/** PMREM only needs a single-sample RGBA16F colour attachment. Both extensions provide it. */
+export function supportsRoomReflections(extensions: Pick<WebGLRenderer['extensions'], 'has'>): boolean {
+  return extensions.has('EXT_color_buffer_float') || extensions.has('EXT_color_buffer_half_float');
+}
+
 /** Adds sky, haze, lights, reflections and the workspace ground to `scene`, with the sun's shadow camera fitted to `casters`. */
 export function createEnvironment(renderer: WebGLRenderer, scene: Scene, bounds: Box3, casters: Box3): Environment {
   const toSun = sunDirection(SUN_AZIMUTH_DEG, SUN_ELEVATION_DEG);
@@ -132,12 +137,17 @@ export function createEnvironment(renderer: WebGLRenderer, scene: Scene, bounds:
   const sky = skyDome(toSun);
   scene.add(sky);
 
-  const pmrem = new PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.35;
-  pmrem.dispose();
+  // PMREM itself renders to RGBA16F. WebGL 2 alone only guarantees sampling it.
+  // Without that target, let the hemisphere supply the missing diffuse room light.
+  const reflections = supportsRoomReflections(renderer.extensions);
+  if (reflections) {
+    const pmrem = new PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environmentIntensity = 0.35;
+    pmrem.dispose();
+  }
 
-  scene.add(new HemisphereLight(new Color('#cfdfff'), new Color('#8a7f6d'), 0.75));
+  scene.add(new HemisphereLight(new Color('#cfdfff'), new Color('#8a7f6d'), reflections ? 0.75 : 1.95));
 
   const sun = new DirectionalLight(SUN_COLOUR, 2.7);
   sun.name = 'sun';

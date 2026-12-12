@@ -9,6 +9,7 @@
 import { Color, MeshStandardMaterial } from 'three';
 import type { Material } from 'three';
 
+import { surfaced } from '../finishes.js';
 import { palette } from '../palette.js';
 
 function stone(name: string, colour: string, roughness: number): MeshStandardMaterial {
@@ -38,19 +39,19 @@ function shadowless<T extends Material>(material: T): T {
 
 export const hunt = Object.freeze({
   /** Warm-toned Indiana limestone of the Great Hall's walls and piers (suggested base #c8bca4). */
-  hallStone: stone('huntHallStone', '#c8bca4', 0.84),
+  hallStone: surfaced(stone('huntHallStone', '#c8bca4', 0.84), 'ashlar'),
   /** Pendentives and the saucer domes (suggested base #c4b9a0). */
-  domeStone: stone('huntDomeStone', '#cdc2a8', 0.88),
+  domeStone: surfaced(stone('huntDomeStone', '#cdc2a8', 0.88), 'plaster'),
   /** The painted half-domes over the end bays (suggested base #b0663a). */
-  halfDome: stone('huntHalfDome', '#b0663a', 0.8),
+  halfDome: surfaced(stone('huntHalfDome', '#b0663a', 0.8), 'plaster'),
   /** The darker marble bands framing the floor's fields (Heckscher: strips of yellow marble; P1 shows them a darker buff than the field). */
-  floorBand: new MeshStandardMaterial({ name: 'huntFloorBand', color: new Color('#9a8a70'), roughness: 0.3, metalness: 0 }),
+  floorBand: surfaced(new MeshStandardMaterial({ name: 'huntFloorBand', color: new Color('#9a8a70'), roughness: 0.3, metalness: 0 }), 'marble'),
   /** Grey stone of the Grand Staircase's walls and columns (suggested base #a8a49c). */
-  stairStone: stone('huntStairStone', '#b4afa5', 0.8),
+  stairStone: surfaced(stone('huntStairStone', '#b4afa5', 0.8), 'ashlar'),
   /** Foundations and footings below grade. */
   concrete: stone('huntConcrete', '#8f8a82', 0.95),
   /** The flower arrangements in the pier niches and the desk urn. */
-  flowers: stone('huntFlowers', '#b9878f', 0.9),
+  flowers: new MeshStandardMaterial({ name: 'huntFlowers', vertexColors: true, roughness: 0.9 }),
   /** Lantern globes, lit from within. */
   lanternGlow: new MeshStandardMaterial({ name: 'huntLanternGlow', color: new Color('#f3e2c0'), emissive: new Color('#ffd9a0'), emissiveIntensity: 0.9, roughness: 0.5 }),
   /** The central doors' bronze frames and bars, and their transom lights' glass: the palette's bronze and dark glass, passable (see the header). */

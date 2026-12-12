@@ -98,7 +98,7 @@ function walls(kit: Kit): void {
 function floors(kit: Kit): void {
   // Main floor out to the glass; second floor set back 5.5 m from the south face (map: floor 2 starts at X −144.9), leaving the hall behind the glass two storeys high.
   kit.add(UNIT_BOX, palette.stoneFloor, boxAt([X0 + 0.4, MAIN_FLOOR_Y - SLAB, Z_IN], [X1, MAIN_FLOOR_Y, Z_EAST]));
-  kit.add(UNIT_BOX, palette.wood, boxAt([-144.9, ROCHE_SECOND_FLOOR_Y - SLAB, Z_IN], [X1, ROCHE_SECOND_FLOOR_Y, Z_EAST]));
+  kit.add(UNIT_BOX, palette.parquet, boxAt([-144.9, ROCHE_SECOND_FLOOR_Y - SLAB, Z_IN], [X1, ROCHE_SECOND_FLOOR_Y, Z_EAST]));
 }
 
 /** Main-floor galleries (map, rectangular rooms only): Oceania along the glass, Africa and the Americas behind. */

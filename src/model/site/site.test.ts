@@ -13,6 +13,7 @@ import { Timeline } from '../../build/timeline.js';
 import type { StepDef } from '../../build/types.js';
 import { ALLEE_TREES_PER_ROW, FOOTPRINT_AREA_M2, LANDING_Y, STEP_RISER, STEP_TREAD, STEPS_BOTTOM_Z, STEPS_HALF_WIDTH, STEPS_TOP_Z } from '../frame.js';
 import { insideFootprint } from './footprint.js';
+import { fountainParts, JET_LANDING, NOZZLE_RADIUS } from './fountain.js';
 import { PAD_Y, groundGeometry } from './grid.js';
 import { frontSteps1970, plaza2014Steps, siteSteps } from './index.js';
 import { siteMaterials } from './materials.js';
@@ -170,6 +171,29 @@ describe('plaza', () => {
 });
 
 describe('site budget', () => {
+  it('has high and low arcs, each running from the rim to the ring of spray in the basin', () => {
+    const jets = Array.from({ length: 48 }, () => ({ peak: 0, rim: 0, landing: Infinity }));
+    const p = fountainParts().jets.getAttribute('position');
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i);
+      const y = p.getY(i);
+      const z = p.getZ(i);
+      const sector = Math.floor((Math.atan2(z, x) / (2 * Math.PI) + 1) * jets.length) % jets.length;
+      const arc = jets[sector];
+      if (!arc) throw new Error('Missing fountain arc.');
+      arc.peak = Math.max(arc.peak, y);
+      if (y < .15) arc.rim = Math.max(arc.rim, Math.hypot(x, z));
+      if (y < 0) arc.landing = Math.min(arc.landing, Math.hypot(x, z));
+    }
+    for (const { peak, rim, landing } of jets) {
+      expect(peak).toBeGreaterThan(.8);
+      expect(Math.abs(rim - NOZZLE_RADIUS)).toBeLessThan(.04);
+      expect(Math.abs(landing - JET_LANDING)).toBeLessThan(.08);
+    }
+    expect(Math.min(...jets.map((arc) => arc.peak))).toBeLessThan(1.1);
+    expect(Math.max(...jets.map((arc) => arc.peak))).toBeGreaterThan(2.6);
+  });
+
   it(`stays within ${String(MAX_TRIANGLES)} triangles, ${String(MAX_MESHES)} instanced meshes and no step lights`, () => {
     const stats = new Timeline(ALL).stats();
     expect(stats.triangles).toBeLessThanOrEqual(MAX_TRIANGLES);

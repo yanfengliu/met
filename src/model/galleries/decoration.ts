@@ -5,6 +5,8 @@
  */
 import { DataTexture, LinearFilter, MeshStandardMaterial, RedFormat } from 'three';
 
+import { exhibitLight } from '../collection/exhibit-light.js';
+
 export const gilt = new MeshStandardMaterial({ name: 'gallery-frame', color: 0xd8ad63, roughness: 0.47, metalness: 0.26 });
 gilt.customProgramCacheKey = () => 'met-gallery-gilt';
 gilt.onBeforeCompile = (shader) => {
@@ -70,6 +72,7 @@ function slip(): DataTexture {
 export const amphora = new MeshStandardMaterial({ name: 'gallery-berlin-painter', roughness: 0.31 });
 amphora.customProgramCacheKey = () => 'met-gallery-berlin-painter';
 amphora.onBeforeCompile = (shader) => {
+  shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + exhibitLight);
   shader.uniforms['pigment'] = { value: slip() };
   shader.vertexShader = 'varying vec3 vClay;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvClay = position;');
   shader.fragmentShader = 'varying vec3 vClay;\nuniform sampler2D pigment;\n' + shader.fragmentShader.replace('#include <color_fragment>', `

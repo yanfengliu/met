@@ -21,7 +21,7 @@ export function verifiedSource(entry: PlaceholderEntry, cached: Cached | null): 
   const { image, id } = entry;
   if (!entry.publicDomain || !image || (!(entry.kind === 'frame' && entry.grid) && !sampledWallWork(entry))) throw new Error(`Object ${String(id)} has no eligible public-domain painting.`);
   if (cached === null || cached.status !== 200 || cached.url !== image.url || createHash('sha256').update(cached.body).digest('hex').slice(0, 16) !== image.sha256) {
-    throw new Error(`Object ${String(id)} has no matching cached source. Check the met-galleries cache.`);
+    throw new Error(`Object ${String(id)} has no matching cached source. Check research/cache/met-api.`);
   }
   return cached;
 }

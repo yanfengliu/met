@@ -15,6 +15,8 @@
 import { Color, DoubleSide, MeshPhysicalMaterial, MeshStandardMaterial } from 'three';
 import type { Material } from 'three';
 
+import { surfaced } from './finishes.js';
+
 interface Surface {
   readonly colour: string;
   readonly roughness: number;
@@ -81,21 +83,21 @@ water.userData['solid'] = false;
 
 export const palette = Object.freeze({
   /** Indiana limestone, the Hunt and McKim, Mead & White facades: [C1] attic wall #E4E0D7 overcast, piers #D5D4CF, shafts #CBC8C2..#D0CBC4; calibrated as the header says. */
-  limestone: standard('limestone', { colour: '#c2bbad', roughness: 0.82 }),
+  limestone: surfaced(standard('limestone', { colour: '#c2bbad', roughness: 0.82 }), 'ashlar'),
   /** Weathered or shaded limestone: plinths, string courses, cresting ([C3] weathered cresting #89857D); scaled with limestone. */
-  limestoneDark: standard('limestoneDark', { colour: '#928c81', roughness: 0.86 }),
+  limestoneDark: surfaced(standard('limestoneDark', { colour: '#928c81', roughness: 0.86 }), 'ashlar'),
   /** Grey granite: steps, pedestals, landing edges ([C2] #918B81, #8C867D); scaled with limestone. */
-  granite: standard('granite', { colour: '#837c70', roughness: 0.66 }),
+  granite: surfaced(standard('granite', { colour: '#837c70', roughness: 0.66 }), 'granite'),
   /** Red brick of the 1888 and 1894 wings ([C7] about #9A4B3A); the 1880 building's own is core/materials.ts vauxBrick, calibrated to its photographs. */
-  brick: standard('brick', { colour: '#9a4b3a', roughness: 0.9 }),
+  brick: surfaced(standard('brick', { colour: '#9a4b3a', roughness: 0.9 }), 'brick'),
   /** Sandstone: the Temple of Dendur (interior.md, Dendur: suggested base #a07a58). */
-  sandstone: standard('sandstone', { colour: '#a07a58', roughness: 0.85 }),
-  /** Polished marble floors (the Great Hall). */
-  marbleFloor,
+  sandstone: surfaced(standard('sandstone', { colour: '#896448', roughness: 0.85 }), 'sandstone'),
+  /** Polished aggregate field inside the Great Hall's marble bands. */
+  marbleFloor: surfaced(marbleFloor, 'terrazzo'),
   /** Light buff stone paving indoors (interior.md, Engelhard Court floor: suggested base #c4b8a0). */
-  stoneFloor: standard('stoneFloor', { colour: '#c4b8a0', roughness: 0.6 }),
+  stoneFloor: surfaced(standard('stoneFloor', { colour: '#c4b8a0', roughness: 0.6 }), 'paving'),
   /** Interior plaster walls and vaults (interior.md: Grand Staircase vault #e6dccb, Medieval Hall #dcd8d0, Arms and Armor vault #ece6da). */
-  plaster: standard('plaster', { colour: '#e4dccd', roughness: 0.92 }),
+  plaster: surfaced(standard('plaster', { colour: '#e4dccd', roughness: 0.92 }), 'plaster'),
   /** Clear glazing: skylights and park-side glass walls ([C6] blue-grey, about #6F8FA8 and #7A93A6 as seen). Never casts shadows. */
   glass: glass('glass', '#a9bccb', 0.3, 0.04),
   /** Tinted or dark glazing: door glazing ([C4] #3B4346). Never casts shadows. */
@@ -108,18 +110,20 @@ export const palette = Object.freeze({
   roofLead: standard('roofLead', { colour: '#8a7867', roughness: 0.7, metalness: 0.1 }),
   /** Weathered copper (verdigris). */
   copperGreen: standard('copperGreen', { colour: '#6e9e89', roughness: 0.6, metalness: 0.1 }),
-  /** Wood doors, benches, floors. */
+  /** Oak gallery floors, with a visible herringbone pattern on their upper faces. */
+  parquet: surfaced(standard('parquet', { colour: '#926b4a', roughness: 0.39 }), 'parquet'),
+  /** Wood doors and benches. */
   wood: standard('wood', { colour: '#8b5c39', roughness: 0.62 }),
   /** Fountain basins and pools. Never casts shadows; walked through. */
   water,
   /** Lawns. Never casts shadows; landscape, so the section cut leaves it whole. */
   grass: standard('grass', { colour: '#5a7a39', roughness: 1, castShadow: false, sectionCut: false }),
   /** Roadway ([C5] asphalt photographed #67757B in daylight; base darker). Never casts shadows; landscape, so the section cut leaves it whole. */
-  asphalt: standard('asphalt', { colour: '#4f585c', roughness: 0.95, castShadow: false, sectionCut: false }),
+  asphalt: surfaced(standard('asphalt', { colour: '#4f585c', roughness: 0.95, castShadow: false, sectionCut: false }), 'granite'),
   /** Sidewalk and plaza paving ([C5] sidewalk concrete photographed #787878; base lifted for the sunlit render). Never casts shadows. */
-  sidewalk: standard('sidewalk', { colour: '#9a9895', roughness: 0.9, castShadow: false }),
+  sidewalk: surfaced(standard('sidewalk', { colour: '#9a9895', roughness: 0.9, castShadow: false }), 'paving'),
   /** Tree crowns and hedges. Walked through. */
-  foliage: standard('foliage', { colour: '#46702e', roughness: 0.9, solid: false }),
+  foliage: surfaced(standard('foliage', { colour: '#46702e', roughness: 0.9, solid: false }), 'foliage'),
   /** Tree trunks. */
   bark: standard('bark', { colour: '#4c3a2a', roughness: 1 }),
 } satisfies Record<string, Material>);

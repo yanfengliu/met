@@ -7,6 +7,7 @@
 import { Color, DoubleSide, MeshStandardMaterial } from 'three';
 import type { Material } from 'three';
 
+import { surfaced } from '../finishes.js';
 import { palette } from '../palette.js';
 
 function standard(name: string, colour: string, roughness: number, metalness = 0): MeshStandardMaterial {
@@ -23,20 +24,23 @@ function named<T extends Material>(source: T, name: string): T {
 }
 
 export const core = Object.freeze({
+  /** Gallery 600 in interior-images.md #42, with the dark floor and deep blue wall behind Tiepolo. */
+  tiepoloBlue: surfaced(standard('core.tiepoloBlue', '#344e64', .87), 'plaster'),
+  darkParquet: surfaced(standard('core.darkParquet', '#60574c', .34), 'parquet'),
   /** The Vaux front's grey-white granite bands, voussoirs and trim ([C7] about #B9B4AA). */
-  granite: standard('core.granite', '#b9b4aa', 0.72),
+  granite: surfaced(standard('core.granite', '#b9b4aa', 0.72), 'granite'),
   /**
    * The rock-faced dark grey granite of the Vaux voussoirs that alternate with the light ones ([C7]): the light granite's colour times 0.72, which
    * renders at about 0.62 of the light granite seen from the Lehman court, as five photographs read the dark stones against the light, 0.63 on average.
    */
-  graniteDark: standard('core.graniteDark', '#85827a', 0.85),
+  graniteDark: surfaced(standard('core.graniteDark', '#85827a', 0.85), 'granite'),
   /**
    * The 1880 building's red brick, duller than the palette's (the 1888 and 1894 wings keep that): calibrated so its render from the Lehman court reads
    * against the light granite as the west front's photographs read it, a mean of (0.75, 0.55, 0.55) a channel (exterior.md [C7]).
    */
-  vauxBrick: standard('core.vauxBrick', '#9a7971', 0.9),
+  vauxBrick: surfaced(standard('core.vauxBrick', '#9a7971', 0.9), 'brick'),
   /** Weston's light grey stone base, piers, arches and cornice (Petrie Court photo). */
-  westonStone: standard('core.westonStone', '#c4c0b7', 0.78),
+  westonStone: surfaced(standard('core.westonStone', '#c4c0b7', 0.78), 'ashlar'),
   /**
    * The dark granite of the shafts of Weston's end blocks' columns (weston-ends.ts): about 0.37 of the light stone's value and warm grey, as
    * interior-images.md #33 and #35 read them (two shafts in #33 sampled at 3c3733 and 38322d against the stone's a4a1a0; 0.37 in #35); polished, so
@@ -44,9 +48,9 @@ export const core = Object.freeze({
    */
   westonGranite: standard('core.westonGranite', '#4a4540', 0.45),
   /** The Medieval Sculpture Hall's plaster walls and vault (interior.md #dcd8d0). */
-  hallPlaster: standard('core.hallPlaster', '#dcd8d0', 0.9),
+  hallPlaster: surfaced(standard('core.hallPlaster', '#dcd8d0', 0.9), 'plaster'),
   /** Dark marble and slate of the hall floor pattern. */
-  slate: standard('core.slate', '#3d3b3a', 0.35),
+  slate: surfaced(standard('core.slate', '#3d3b3a', 0.35), 'marble'),
   /** Wrought iron of the choir screen (interior.md #1e1c1a). */
   screenIron,
   /** Gilded friezes and cresting of the choir screen (interior.md #b08a3e). */

@@ -1,0 +1,170 @@
+/**
+ * Surface details in world metres. See docs/research/interior-images.md #P1, #P4, #P6, #33 and #42
+ * for the hall, sandstone, marble, court paving and deep blue gallery. See exterior-images.md #2 and #5
+ * for the limestone and planting. Joint spacing, stone veining and the flooring patterns are estimates.
+ * A material takes one finish, including on all its instances. No changes to the mesh or its groups.
+ */
+import type { MeshStandardMaterial } from 'three';
+
+import { grainTile } from './finish-grain.js';
+
+const varying = /* glsl */ `
+  varying vec3 vBuildingPosition;
+  varying vec3 vBuildingNormal;
+  flat varying float vBlock;
+`;
+
+const coordinates = /* glsl */ `
+  vec4 buildingLocal = vec4(transformed, 1.);
+  vBlock = 0.;
+  #ifdef USE_INSTANCING
+    buildingLocal = instanceMatrix * buildingLocal;
+    vBlock = fract(dot(instanceMatrix[3].xyz, vec3(.4357, 2.0783, .6571))) - .5;
+  #endif
+  vBuildingPosition = (modelMatrix * buildingLocal).xyz;
+  vBuildingNormal = inverseTransformDirection(transformedNormal, viewMatrix);
+`;
+
+const functions = /* glsl */ `
+  uniform sampler2D finishGrain;
+  uniform int finishKind;
+
+  float stoneSeed(vec2 block) {
+    vec3 q = fract(block.xyx * vec3(.1031, .103, .0973));
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+  }
+
+  // Keep sub-pixel joints proportional to their screen coverage. Width is a half-width
+  // in metres. Pass the derivatives of the continuous coordinates before the bond offset.
+  float joint(vec2 q, vec2 size, vec2 footprint, float width) {
+    vec2 d = abs(fract(q - .5) - .5) * size;
+    vec2 aa = max(footprint * .6, vec2(.0001));
+    vec2 cover = (1. - smoothstep(max(vec2(0.), width - aa), width + aa, d)) * min(vec2(1.), width / aa);
+    return max(cover.x, cover.y);
+  }
+`;
+
+const setup = /* glsl */ `
+  vec3 p = vBuildingPosition;
+  vec3 axis = abs(normalize(vBuildingNormal));
+  vec2 uv = axis.y > .65 ? p.xz : vec2(axis.x > axis.z ? p.z : p.x, p.y);
+  vec2 footprint = fwidth(uv);
+  float pitch = max(footprint.x, footprint.y);
+  vec4 grain = texture(finishGrain, uv * .54);
+  float cloud = grain.r - .5;
+  float fleck = grain.b - .5;
+  float polish = 0.;
+`;
+
+/** Dress broad vertical faces. Curved column shafts and small mouldings keep their unbroken profiles. */
+const courses = /* glsl */ `
+  float vertical = 1. - smoothstep(.001, .02, axis.y);
+  float flatWall = smoothstep(.9998, 1., max(axis.x, axis.z));
+  vec2 q = uv / blockSize;
+  q.x += .5 * mod(floor(q.y), 2.);
+  float near = 1. - smoothstep(.15, .6, pitch / blockSize.y);
+  float joints = joint(q, blockSize, footprint, jointWidth);
+  float stone = stoneSeed(floor(q)) - .5;
+  diffuseColor.rgb *= 1. + cloud * .15 + fleck * .16
+    + near * vertical * flatWall * (stone * spread + joints * mortar);
+`;
+
+const finish = {
+  ashlar: `vec2 blockSize = vec2(1.34, .53); float jointWidth = .005; float spread = .094; float mortar = -.38;` + courses,
+  brick: `vec2 blockSize = vec2(.224, .077); float jointWidth = .004; float spread = .29; float mortar = .67;` + courses,
+  plaster: /* glsl */ `
+    diffuseColor.rgb *= 1. + .054 * cloud + .08 * fleck;
+  `,
+  // At Dendur (#P4), both the paving and the wall blocks are separate pieces.
+  // Follow the bedding of the stone and vary the blocks without drawing a second grid.
+  sandstone: /* glsl */ `
+    float strata = texture(finishGrain, uv * vec2(.22, 1.24)).r - .5;
+    diffuseColor.rgb *= 1. + .28 * cloud + .31 * fleck + .14 * strata + vBlock * vec3(.36, .4, .46);
+  `,
+  foliage: /* glsl */ `
+    // Two oblique projections break up the broad facets of the tree crowns.
+    vec4 leaves = texture(finishGrain, (p.xy + p.z * vec2(.32, -.64)) * vec2(.23, .34));
+    vec4 clusters = texture(finishGrain, (p.zy + p.x * vec2(.6, .24)) * .16);
+    float shade = 1.4 * (leaves.r - .5) + .9 * (clusters.r - .5) + .75 * (leaves.b - .5);
+    float tips = smoothstep(.08, .39, shade);
+    diffuseColor.rgb *= clamp(.86 + shade + tips * vec3(.52, .32, .16), .17, 2.3);
+    polish = -.14 * tips;
+  `,
+  granite: /* glsl */ `
+    diffuseColor.rgb *= 1. + .15 * cloud + .42 * fleck + .23 * (texture(finishGrain, 1.8 * uv).b - .5);
+  `,
+  paving: /* glsl */ `
+    vec2 size = vec2(1.2, .8);
+    vec2 tile = uv / size;
+    float seam = joint(tile, size, footprint, .0045);
+    float tint = stoneSeed(floor(tile)) - .5;
+    float floorMask = smoothstep(.97, 1., axis.y) * (1. - smoothstep(.08, .5, pitch));
+    diffuseColor.rgb *= 1. + .2 * cloud + .25 * fleck + floorMask * (vec3(.19, .24, .32) * tint - .51 * seam);
+    polish = .09 * cloud + .17 * floorMask * seam;
+  `,
+  terrazzo: /* glsl */ `
+    vec4 chips = texture(finishGrain, uv * .39);
+    float fragments = smoothstep(.17, .29, abs(chips.b - .5));
+    float aggregate = (chips.b - .5) * (.4 + .8 * fragments);
+    diffuseColor.rgb *= .985 + .23 * cloud + .16 * fleck + aggregate;
+    polish = .075 + .065 * cloud + .08 * aggregate;
+  `,
+  marble: /* glsl */ `
+    vec2 size = vec2(1.02, 1.02);
+    vec2 tile = uv / size;
+    float t = stoneSeed(floor(tile));
+    float seam = joint(tile, size, footprint, .003);
+    vec2 q = vec2(uv.x + .35 * uv.y, uv.y - .19 * uv.x) * .36;
+    vec4 mineral = textureGrad(finishGrain, q + vec2(t, t * 3.), dFdx(q), dFdy(q));
+    float fade = 1. - smoothstep(.1, .45, pitch);
+    float vein = mineral.g - .094;
+    diffuseColor.rgb *= 1. + .33 * (mineral.r - .5) + .23 * fleck + .88 * vein
+                       + fade * (.12 * (t - .5) - .58 * seam);
+    polish = .075 * (mineral.r - .5) + .18 * seam;
+  `,
+  parquet: /* glsl */ `
+    // Five board widths per stave. In diagonal coordinates each band alternates direction.
+    // Move the origin to the short end of each board before sampling its grain.
+    vec2 q = mat2(.70710678, -.70710678, .70710678, .70710678) * uv / .115;
+    vec2 cell = floor(q);
+    float phase = mod(cell.x - cell.y, 10.);
+    bool across = phase < 5.;
+    vec2 origin = across ? cell - vec2(phase, 0.) : cell - vec2(0., 9. - phase);
+    vec2 local = q - origin;
+    vec2 st = across ? local : local.yx;
+    vec2 dx = dFdx(q), dy = dFdy(q);
+    vec2 unit = vec2(.14, .36);
+    float seed = stoneSeed(origin);
+    vec2 grainUV = st * unit + vec2(seed * 5., seed * 1.6);
+    float fibre = textureGrad(finishGrain, grainUV, (across ? dx : dx.yx) * unit, (across ? dy : dy.yx) * unit).a;
+    vec2 size = vec2(5., 1.);
+    vec2 aa = abs(dx) + abs(dy);
+    float seam = joint(st / size, size, across ? aa : aa.yx, .0095);
+    float fade = smoothstep(.98, 1., vBuildingNormal.y) * (1. - smoothstep(.025, .18, pitch));
+    float tone = .42 * (seed - .5) + .58 * (fibre - .5);
+    diffuseColor.rgb *= 1. + .14 * cloud + fade * (tone * vec3(.84, 1., 1.12) - .52 * seam);
+    polish = fade * (.13 * tone + .25 * seam);
+  `,
+} as const;
+
+export type Finish = keyof typeof finish;
+
+// A uniform per material lets the GPU compile the scene's lighting loop once for all
+// the finishes. It is constant across a draw, including across derivative groups.
+const kinds = Object.keys(finish) as Finish[];
+const chooseFinish = kinds.map((name, id) => `if (finishKind == ${String(id)}) {\n${finish[name]}\n}`).join(' else ');
+
+/** Attach only at creation. All finishes share a program and one mipmapped tile. */
+export function surfaced<T extends MeshStandardMaterial>(material: T, kind: Finish): T {
+  material.customProgramCacheKey = () => 'met-surface';
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms['finishGrain'] = { value: grainTile() };
+    shader.uniforms['finishKind'] = { value: kinds.indexOf(kind) };
+    shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + coordinates);
+    shader.fragmentShader = varying + functions + shader.fragmentShader
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + setup + chooseFinish)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + polish, .12, 1.);');
+  };
+  return material;
+}

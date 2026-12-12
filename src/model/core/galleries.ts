@@ -7,6 +7,7 @@ import type { Kit } from '../../build/types.js';
 import { palette } from '../palette.js';
 import { GALLERY_CEILING_Y, L1, L2, PARTITION, ROOF_Y, SLAB, VAUX_HALL_EAST_Z, VAUX_HALL_WALL, VAUX_HALL_WEST_Z } from './constants.js';
 import { INTERIOR, LIGHT_WELLS, galleriesIn, intersect, subtractRects, type BlockId, type Rect } from './layout.js';
+import { core } from './materials.js';
 import { GALLERY_RUNS, MAIN_FLOOR_RUNS, type Run } from './plan-data.js';
 import { laylightFrame, laylightGlass, skylightFrames, skylightGlass } from './skylights.js';
 import { addBox, runsBetween } from './shapes.js';
@@ -39,10 +40,13 @@ function nearHallEnds(r: Rect): boolean {
 
 /** Second-floor gallery walls of a block, from the floor to the laylight ceiling (plaster). */
 export function galleryWalls(kit: Kit, block: BlockId): void {
+  const tiepolo = galleriesIn(block).find((room) => room.number === 600);
   for (const run of GALLERY_RUNS) {
     for (const r of runRects(run, block)) {
       if (block === 'a' && nearHallEnds(r)) continue;
-      addBox(kit, palette.plaster, r[0], L2, r[1], r[2], GALLERY_CEILING_Y, r[3]);
+      // The axial partition and the shorter freestanding runs that frame it (interior-images.md #42).
+      const paint = tiepolo && intersect(r, tiepolo.rect) ? core.tiepoloBlue : palette.plaster;
+      addBox(kit, paint, r[0], L2, r[1], r[2], GALLERY_CEILING_Y, r[3]);
     }
   }
 }

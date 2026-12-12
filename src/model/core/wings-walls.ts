@@ -180,7 +180,7 @@ export function wingFloors(kit: Kit): void {
     // The main floor runs under the light wells too: they are open courts from it to the sky.
     addBox(kit, palette.stoneFloor, x0, L1 - SLAB, z0, x1, L1, z1);
     const holes = block === 'c' ? [C_STAIR] : [];
-    for (const r of slabRects(block, holes)) addBox(kit, palette.wood, r[0], L2 - SLAB, r[1], r[2], L2, r[3]);
+    for (const r of slabRects(block, holes)) addBox(kit, palette.parquet, r[0], L2 - SLAB, r[1], r[2], L2, r[3]);
   }
   const risers = 38;
   const flight = stairFlight({ width: C_STAIR[3] - C_STAIR[1] - 0.2, steps: risers, riser: (L2 - L1) / risers, tread: 0.245, cheeks: { width: 0.15, height: 0.95 } });

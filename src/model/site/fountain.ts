@@ -21,9 +21,9 @@ const FLOOR_DROP = WATER_DROP + 0.05;
 const DOME_RADIUS = 2.6;
 const DOME_RISE = 0.14;
 /** Jets: from nozzles on the rim, peaking about 2.8 m up and landing about 2.2 m from the centre (Hałun 2023, E). */
-const NOZZLE_RADIUS = 5.75;
+export const NOZZLE_RADIUS = 5.75;
 const JET_PEAK = 2.8;
-const JET_LANDING = 2.2;
+export const JET_LANDING = 2.2;
 const SEGMENTS = 64;
 
 /** Points round a circle of `radius` at height y, counter-clockwise seen from above. */
@@ -96,19 +96,21 @@ function buildWater(): BufferGeometry {
 
 function buildJets(): BufferGeometry {
   const b = new MeshBuilder();
-  const steps = 10;
+  const steps = 18;
   const sides = 4;
-  const width = 0.07;
+  const width = 0.026;
   for (let k = 0; k < FOUNTAIN_JETS; k += 1) {
     const a = (2 * Math.PI * (k + 0.5)) / FOUNTAIN_JETS;
     const c = Math.cos(a);
     const s = Math.sin(a);
-    // A parabola in the vertical plane through the centre, from the nozzle to the landing, peaking at JET_PEAK.
+    // Ranks of high and low arcs, as in exterior-images.md #5. From the nozzle to the
+    // surface of the water, following a parabola in the vertical plane through the centre.
+    const lift = JET_PEAK * (0.32 + 0.68 * Math.pow(Math.cos(2 * a), 2));
     const path: Vector3[] = [];
     for (let i = 0; i <= steps; i += 1) {
       const t = i / steps;
       const r = NOZZLE_RADIUS + (JET_LANDING - NOZZLE_RADIUS) * t;
-      const y = FOUNTAIN_TOP + 0.08 + 4 * (JET_PEAK - 0.08) * t * (1 - t) * (1 - 0.15 * t);
+      const y = FOUNTAIN_TOP + .08 * (1 - t) - WATER_DROP * t + 4 * (lift - .08) * t * (1 - t);
       path.push(new Vector3(r * c, y, -r * s));
     }
     const side = new Vector3(-s, 0, -c);
@@ -117,8 +119,8 @@ function buildJets(): BufferGeometry {
       const prev = path[Math.max(0, i - 1)] ?? p;
       const tangent = next.clone().sub(prev).normalize();
       const up = new Vector3().crossVectors(side, tangent).normalize();
-      // The stream thins as it falls.
-      const w = width * (1 - 0.5 * (i / steps));
+      // The solid stream spreads into spray as it falls.
+      const w = width * (1 + 1.25 * (i / steps) ** 2);
       return Array.from({ length: sides }, (_, j) => {
         const q = (2 * Math.PI * j) / sides;
         return p.clone().addScaledVector(side, w * Math.cos(q)).addScaledVector(up, w * Math.sin(q));

@@ -1,41 +1,76 @@
 /**
  * Materials of the collection (docs/design/spec.md, Collection). Every artwork of a step shares one material, so its pieces batch by form whatever their
  * colours: the material's vertex shader finds which artwork an instance is by the instance's plan position (the translation of its matrix) in a small
- * table of the step's artworks, and takes that artwork's colour, roughness and metalness, and
- * for a painting's canvas its 8 × 8 colour grid on the front face, blended bilinearly between cell centres (four texelFetch reads, so no float
- * filtering is needed and no other row bleeds in). The table is a float DataTexture read with texelFetch. Colours are the catalogue's sRGB values,
- * converted to linear for the table.
- * Rows: 0 holds each artwork's plan position (x, z); 1 its linear colour; 2 its roughness, metalness and the first row of its grid (−1 for none);
- * from row 3, 8 rows of 8 cells per painting, top row first.
+ * table of the step's artworks. Row 0 holds each artwork's plan position (x, z) and the scale to sample its front face. Row 1 holds
+ * its linear colour. Row 2 holds its roughness, metalness and slot in the collection's shared atlas (−1 for none). The float table
+ * uses texelFetch. The atlas of 128 × 128 sRGB colour grids uses native filtering between cell centres, as in the numbered galleries.
  * Bound: an instance takes the colour of the artwork nearest it in plan, so two artworks of one step must stand apart in plan (the placement test checks
  * 5 cm or more); the shadow, cap and pick passes do not read the table, and need no colour.
  */
-import { Color, DataTexture, FloatType, MeshStandardMaterial, NearestFilter, RGBAFormat } from 'three';
+import { Color, DataTexture, FloatType, LinearFilter, MeshStandardMaterial, NearestFilter, RGBAFormat, SRGBColorSpace, UnsignedByteType } from 'three';
 import type { Material } from 'three';
+
+import { surfaced } from '../finishes.js';
+import { SAMPLE_SIDE, writeSamples } from '../galleries/samples-decode.js';
+import { sampledPanel } from '../galleries/wall-work.js';
+import { exhibitLight } from './exhibit-light.js';
+import { COLLECTION_SAMPLES } from './samples.js';
+import type { PlaceholderEntry } from './types.js';
 
 /** One artwork as its material draws it. */
 export interface ArtSurface {
   /** Where its object piece stands in plan: the translation of the piece's matrix, X and Z. */
   readonly x: number;
   readonly z: number;
-  /** sRGB '#rrggbb'. */
-  readonly colour: string;
-  /** 64 sRGB cells, row by row from the top, for a painting's canvas. */
-  readonly grid?: readonly string[];
+  readonly entry: PlaceholderEntry;
   readonly roughness: number;
   readonly metalness: number;
 }
 
 /** The most artworks one step's material holds (the shader's loop bound). */
 export const MAX_ARTWORKS = 64;
-const GRID = 8;
+const samples = new Map(COLLECTION_SAMPLES.map(([id, digest], slot) => [id, { slot, digest }]));
 
-/** The table the shader reads: a float RGBA texture as wide as the step has artworks (at least 8), 3 rows plus 8 for each painting. */
+/** One row of grids, decoded only for rendering. Every collection step shares this texture. */
+let atlas: DataTexture | undefined;
+function makeAtlas(): DataTexture {
+  const width = SAMPLE_SIDE * COLLECTION_SAMPLES.length;
+  if (width > 8192) throw new Error('Too many hand-picked works for a single row of samples.');
+  const data = new Uint8Array(width * SAMPLE_SIDE * 4);
+  const view = new DataView(data.buffer);
+  COLLECTION_SAMPLES.forEach(([, , packed], slot) => {
+    writeSamples(packed, view, width, slot, 0);
+  });
+  const texture = new DataTexture(data, width, SAMPLE_SIDE, RGBAFormat, UnsignedByteType);
+  texture.colorSpace = SRGBColorSpace;
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** Fit the complete work inside its existing face, including both portraits of Memling's pair (437056).
+ * A slab's raised field spans 86% of both axes (kinds.ts). Keep the catalogue colour outside the image. */
+function gridOf(entry: PlaceholderEntry): readonly [number, number, number] {
+  const relief = sampledPanel(entry);
+  if (!relief && entry.grid === undefined) return [-1, 0, 0];
+  const row = samples.get(entry.id);
+  const { image, size } = entry;
+  if (!entry.publicDomain || !image || row?.digest !== image.sha256) {
+    throw new Error(`Missing samples for object ${String(entry.id)}. Run npm run met-paintings -- --collection.`);
+  }
+  const ratio = (size.w * image.height) / (size.h * image.width);
+  // In DP250556 the marble itself reaches y=52..415 of 470. Stay just inside it to exclude the wall and cast shadow.
+  const height = entry.id === 231004 && image.sha256 === 'b72d9a01061b70a9' ? 0.76 : Math.max(1, 1 / ratio);
+  const scale = height / (relief ? 0.86 : 1);
+  return [row.slot, scale * ratio, scale];
+}
+
+/** A float RGBA texture three rows high, with one column per artwork in the step. */
 export function artTable(surfaces: readonly ArtSurface[]): DataTexture {
   if (surfaces.length === 0 || surfaces.length > MAX_ARTWORKS) throw new Error(`artTable: a step holds 1 to ${String(MAX_ARTWORKS)} artworks; got ${String(surfaces.length)}.`);
-  const width = Math.max(GRID, surfaces.length);
-  const painted = surfaces.filter((s) => s.grid !== undefined);
-  const height = 3 + GRID * painted.length;
+  const width = surfaces.length;
+  const height = 3;
   const data = new Float32Array(width * height * 4);
   const set = (col: number, row: number, values: readonly number[]): void => {
     data.set(values, (row * width + col) * 4);
@@ -44,20 +79,11 @@ export function artTable(surfaces: readonly ArtSurface[]): DataTexture {
     const c = new Color(hex);
     return [c.r, c.g, c.b, 1];
   };
-  let next = 3;
   surfaces.forEach((s, i) => {
-    set(i, 0, [s.x, s.z, 0, 1]);
-    set(i, 1, linear(s.colour));
-    let gridRow = -1;
-    if (s.grid !== undefined) {
-      if (s.grid.length !== GRID * GRID) throw new Error(`artTable: a painting's grid has ${String(GRID * GRID)} cells; artwork ${String(i)} has ${String(s.grid.length)}.`);
-      gridRow = next;
-      s.grid.forEach((cell, k) => {
-        set(k % GRID, gridRow + Math.floor(k / GRID), linear(cell));
-      });
-      next += GRID;
-    }
-    set(i, 2, [s.roughness, s.metalness, gridRow, 0]);
+    const [slot, sx, sy] = gridOf(s.entry);
+    set(i, 0, [s.x, s.z, sx, sy]);
+    set(i, 1, linear(s.entry.colour));
+    set(i, 2, [s.roughness, s.metalness, slot, 0]);
   });
   const texture = new DataTexture(data, width, height, RGBAFormat, FloatType);
   texture.magFilter = NearestFilter;
@@ -72,8 +98,8 @@ uniform highp sampler2D artTable;
 uniform int artCount;
 varying vec3 vArtColour;
 varying vec2 vArtSurface;
-flat varying int vArtGrid;
-varying vec3 vArtLocal;
+flat varying float vArtSlot;
+varying vec2 vArtUV;
 `;
 
 const VERTEX_MAIN = /* glsl */ `
@@ -96,30 +122,28 @@ const VERTEX_MAIN = /* glsl */ `
   vArtColour = texelFetch(artTable, ivec2(artBest, 1), 0).rgb;
   vec4 artSurface = texelFetch(artTable, ivec2(artBest, 2), 0);
   vArtSurface = artSurface.xy;
-  vArtGrid = int(artSurface.z);
-  vArtLocal = position;
+  // Only the frontmost +Z face. A relief also has a recessed +Z face and vertical sides.
+  vArtSlot = normal.z > 0.5 && position.z > 0.499 ? artSurface.z : -1.0;
+  vec2 artScale = texelFetch(artTable, ivec2(artBest, 0), 0).zw;
+  vArtUV = vec2(position.x, 0.5 - position.y) * artScale + 0.5;
 `;
 
 const FRAGMENT_PARS = /* glsl */ `
-uniform highp sampler2D artTable;
+uniform highp sampler2D artAtlas;
 varying vec3 vArtColour;
 varying vec2 vArtSurface;
-flat varying int vArtGrid;
-varying vec3 vArtLocal;
+flat varying float vArtSlot;
+varying vec2 vArtUV;
 `;
 
 const FRAGMENT_COLOUR = /* glsl */ `
   vec3 artColour = vArtColour;
-  if (vArtGrid >= 0 && vArtLocal.z > 0.499) {
-    // The canvas's grid, bilinear between cell centres (rows from the top), held flat beyond the outer centres.
-    vec2 artCell = vec2((vArtLocal.x + 0.5) * 8.0, (1.0 - vArtLocal.y) * 8.0) - 0.5;
-    vec2 artFloor = floor(artCell);
-    vec2 artMix = artCell - artFloor;
-    ivec2 artLo = clamp(ivec2(artFloor), ivec2(0), ivec2(7));
-    ivec2 artHi = clamp(ivec2(artFloor) + 1, ivec2(0), ivec2(7));
-    vec3 artTop = mix(texelFetch(artTable, ivec2(artLo.x, vArtGrid + artLo.y), 0).rgb, texelFetch(artTable, ivec2(artHi.x, vArtGrid + artLo.y), 0).rgb, artMix.x);
-    vec3 artBottom = mix(texelFetch(artTable, ivec2(artLo.x, vArtGrid + artHi.y), 0).rgb, texelFetch(artTable, ivec2(artHi.x, vArtGrid + artHi.y), 0).rgb, artMix.x);
-    artColour = mix(artTop, artBottom, artMix.y);
+  if (vArtSlot >= 0.0 && all(lessThanEqual(abs(vArtUV - 0.5), vec2(0.5)))) {
+    // Filter only between this work's outer cell centres. Match the numbered galleries' picture lighting.
+    float artSide = ${SAMPLE_SIDE.toFixed(1)};
+    vec2 artCell = clamp(vArtUV * artSide, vec2(0.5), vec2(artSide - 0.5));
+    artCell.x += vArtSlot * artSide;
+    artColour = 1.65 * texture(artAtlas, artCell / vec2(textureSize(artAtlas, 0))).rgb;
   }
   diffuseColor.rgb *= artColour;
 `;
@@ -138,6 +162,8 @@ export function artMaterial(name: string, surfaces: readonly ArtSurface[]): Mesh
   const table = artTable(surfaces);
   TABLES.set(material, table);
   material.onBeforeCompile = (shader) => {
+    atlas ??= makeAtlas();
+    shader.uniforms['artAtlas'] = { value: atlas };
     shader.uniforms['artTable'] = { value: table };
     shader.uniforms['artCount'] = { value: surfaces.length };
     shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${VERTEX_PARS}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERTEX_MAIN}`);
@@ -145,17 +171,18 @@ export function artMaterial(name: string, surfaces: readonly ArtSurface[]): Mesh
       .replace('#include <common>', `#include <common>\n${FRAGMENT_PARS}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAGMENT_COLOUR}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = vArtSurface.x;')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  metalnessFactor = vArtSurface.y;');
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  metalnessFactor = vArtSurface.y;')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nif (vArtSlot < 0.) { ${exhibitLight} }`);
   };
-  material.customProgramCacheKey = () => 'met-collection-art-1';
+  material.customProgramCacheKey = () => 'met-collection-art-2';
   return material;
 }
 
 /** The plinths and vitrine bases: a painted, pale stone-grey finish. */
-export const plinthMaterial = new MeshStandardMaterial({ name: 'collectionPlinth', color: new Color('#d3cfc6'), roughness: 0.85, metalness: 0 });
+export const plinthMaterial = surfaced(new MeshStandardMaterial({ name: 'collectionPlinth', color: new Color('#d3cfc6'), roughness: 0.85, metalness: 0 }), 'plaster');
 
-/** The gilt frames of the paintings. */
-export const giltMaterial = new MeshStandardMaterial({ name: 'collectionGilt', color: new Color('#a8843f'), roughness: 0.35, metalness: 0.9 });
+/** The same unit-box rails and beaded finish as the numbered galleries (interior-images.md #30). */
+export { gilt as giltMaterial } from '../galleries/decoration.js';
 
 /** The vitrines' glass: clear, never casting shadows (transparent), solid to a walker. */
 export const vitrineGlass = (() => {
