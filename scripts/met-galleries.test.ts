@@ -84,4 +84,9 @@ describe('the generated files', () => {
   it('writes an index that spreads every shard in order', () => {
     expect(renderIndex(3, source)).toContain('export const GALLERY_OBJECTS: readonly PlaceholderEntry[] = [...GALLERY_OBJECTS_0, ...GALLERY_OBJECTS_1, ...GALLERY_OBJECTS_2];');
   });
+
+  it('keeps a shard of small entries under 500 lines, one entry a line at worst', () => {
+    const entries = Array.from({ length: 2000 }, (_, i) => entry(i, 1990));
+    for (const [k, s] of shardsOf(entries).entries()) expect(renderShard(k, s, source).split('\n').length, `shard ${String(k)}`).toBeLessThan(500);
+  });
 });

@@ -3,7 +3,7 @@
 Status: active
 Owner: antigravity/museum-realism
 Created: 2026-12-10
-Updated: 2026-12-10
+Updated: 2026-12-11
 
 ## Problem and outcome
 
@@ -60,8 +60,8 @@ Then the model:
 
 Each milestone lands on main on its own.
 
-- [ ] M1. Rooms data: the floor map decoded into the generated rooms files, with their tests.
-- [ ] M2. Objects data: the per-gallery picks and catalogue shards, with their tests.
+- [x] M1. Rooms data: the floor map decoded into the generated rooms files, with their tests (421 numbered galleries on floors G, 1, 1M and 2).
+- [x] M2. Objects data: the per-gallery picks and catalogue shards, with their tests (4,626 objects in 357 galleries, run of 2026-12-11).
 - [ ] M3. Gallery rooms built from the rooms data, walked and reached.
 - [ ] M4. Placement by rule and rendering at scale; the budgets raised in the spec.
 - [ ] M5. Forms by kind, armour and arms first.

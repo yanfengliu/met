@@ -134,16 +134,18 @@ export const gallerySpace = (gallery: string): string => `gallery-${gallery}`;
 
 /** Each shard under this many characters, well under the 1 MiB a file may hold (AGENTS.md, R23), and its lines packed under PACK characters. */
 export const SHARD_CHARS = 800_000;
+/** And at most this many entries, so a shard keeps under the 500 lines src/repo-conventions.test.ts allows even with one entry a line. */
+export const SHARD_ENTRIES = 440;
 const PACK = 2000;
 
-/** The entries in shards, in gallery-number and then rank order, each under SHARD_CHARS when written. */
+/** The entries in shards, in gallery-number and then rank order, each under SHARD_CHARS when written and of at most SHARD_ENTRIES. */
 export function shardsOf(entries: readonly PlaceholderEntry[]): PlaceholderEntry[][] {
   const shards: PlaceholderEntry[][] = [];
   let current: PlaceholderEntry[] = [];
   let size = 0;
   for (const e of entries) {
     const n = JSON.stringify(e).length + 2;
-    if (current.length > 0 && size + n > SHARD_CHARS) {
+    if (current.length > 0 && (size + n > SHARD_CHARS || current.length >= SHARD_ENTRIES)) {
       shards.push(current);
       current = [];
       size = 0;

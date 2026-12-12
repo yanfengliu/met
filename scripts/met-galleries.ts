@@ -35,6 +35,11 @@ const USER_AGENT = 'met-model-galleries/1 (a procedural model of The Met; one re
 const SAMPLER = 'met-catalogue sampler 1: each image decoded by the system Chrome (createImageBitmap, canvas 2D getImageData, sRGB) into 64 × 64 bins of summed pixels';
 
 const load = async <T>(path: string): Promise<T> => (await import(new URL(path, import.meta.url).href)) as T;
+
+/** The image sampler failed in a fresh page too: the run stops, writing nothing, rather than taking every later object for refused. */
+class SamplerError extends Error {
+  override readonly name = 'SamplerError';
+}
 const io = await load<typeof IoModule>('./met-api-io.ts');
 const rules = await load<typeof RulesModule>('./met-catalogue-rules.ts');
 const runner = await load<typeof RunModule>('./met-catalogue-run.ts');
@@ -87,13 +92,15 @@ async function main(args: readonly string[]): Promise<number> {
   const maps = await Promise.all(['g', '1', '1m', '2'].map(async (f) => Object.values(await load<Record<string, FloorMap>>(`../src/model/galleries/floormap-${f}.ts`))[0] as FloorMap));
   const { SPACES } = await load<{ SPACES: readonly SpacePicks[] }>('../src/model/collection/picks.ts');
   const fitted = new Set(SPACES.flatMap((s) => s.galleries));
+  // An object the catalogue already holds (a placeholder, or a fit-out piece such as the Laurelton Hall loggia, 133) is never placed again in a gallery.
+  const catalogued = new Set(SPACES.flatMap((s) => [...s.picks, ...(s.fitOut ?? [])].map((p) => p.id)));
   const numbered = /^\d{3}[a-z]?$/i;
   const all = new Set(maps.flatMap((m) => m.rooms.filter((r) => r.type === 'gallery' && r.name !== null && numbered.test(r.name)).map((r) => r.name as string)));
   const galleries = new Set([...all].filter((n) => !fitted.has(n) && (only === null || only.has(n))));
   console.log(`Galleries: ${String(all.size)} on the map, ${String(fitted.size)} the collection's spaces fit out; asking for ${String(galleries.size)}.`);
 
   const csv = await csvFile();
-  const ranked = g.rankedByGallery(await candidatesFrom(csv.file, galleries));
+  const ranked = g.rankedByGallery((await candidatesFrom(csv.file, galleries)).filter((c) => !catalogued.has(c.id)));
   console.log(`The CSV places objects in ${String(ranked.size)} of them.`);
 
   const fetcher = new runner.Fetcher({
@@ -107,7 +114,25 @@ async function main(args: readonly string[]): Promise<number> {
   let browser: Browser | null = null;
   try {
     browser = await chromium.launch({ channel: 'chrome', headless: true });
-    const page = await browser.newPage();
+    const live = browser;
+    let page = await live.newPage();
+    /**
+     * An image sampled in the page, which is opened again once if it fails: on 2026-12-10 the page gave out after about 1,500 images and every later
+     * sample threw, which the run took for refused objects, leaving 220 galleries empty. A second failure stops the run (`SamplerError`).
+     */
+    const sampleOrStop = async (body: Uint8Array, type: string): Promise<Awaited<ReturnType<typeof io.sampleImage>>> => {
+      try {
+        return await io.sampleImage(page, body, type, rules.SAMPLER_BINS);
+      } catch {
+        await page.close().catch(() => undefined);
+        page = await live.newPage();
+        try {
+          return await io.sampleImage(page, body, type, rules.SAMPLER_BINS);
+        } catch (again) {
+          throw new SamplerError(`the image sampler failed twice, the second time in a fresh page: ${again instanceof Error ? again.message : String(again)}`);
+        }
+      }
+    };
     const entries: PlaceholderEntry[] = [];
     const short: string[] = [];
     const today = new Date().toISOString().slice(0, 10);
@@ -134,17 +159,18 @@ async function main(args: readonly string[]): Promise<number> {
           let image: { url: string; sha256: string; bins: Awaited<ReturnType<typeof io.sampleImage>> } | undefined;
           if (record.GalleryNumber === gallery && rules.sampleable(record)) {
             const img = await fetcher.get(record.primaryImageSmall);
-            image = { url: record.primaryImageSmall, sha256: createHash('sha256').update(img.body).digest('hex'), bins: await io.sampleImage(page, img.body, img.contentType, rules.SAMPLER_BINS) };
+            image = { url: record.primaryImageSmall, sha256: createHash('sha256').update(img.body).digest('hex'), bins: await sampleOrStop(img.body, img.contentType) };
           }
           const entry = rules.catalogueEntry({ record, pick: { id: c.id }, space, fetched: got.fetched.slice(0, 10), sha256: createHash('sha256').update(got.body).digest('hex'), ...(image ? { image } : {}) });
           kept.push(entry);
         } catch (error) {
+          if (error instanceof SamplerError || error instanceof runner.BlockedError) throw error;
           refused.push(`${String(c.id)}: ${error instanceof Error ? error.message.slice(0, 140) : String(error)}`);
         }
       }
       entries.push(...kept);
       if (kept.length < g.PER_GALLERY) short.push(`${gallery} ${String(kept.length)}`);
-      console.log(`${gallery}: ${String(kept.length)} kept, ${String(refused.length)} refused${refused.length > 0 && only !== null ? `\n    ${refused.join('\n    ')}` : ''}`);
+      console.log(`${gallery}: ${String(kept.length)} kept, ${String(refused.length)} refused${refused.length > 0 && (only !== null || kept.length === 0) ? `\n    ${refused.join('\n    ')}` : ''}`);
     }
     console.log(`${String(entries.length)} objects in ${String(new Set(entries.map((e) => e.gallery)).size)} galleries; short of ${String(g.PER_GALLERY)}: ${short.join(', ') || 'none'}.`);
     console.log(`Network requests: ${String(fetcher.requests)}; cache hits: ${String(fetcher.hits)}.`);
