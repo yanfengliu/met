@@ -85,6 +85,7 @@ for (const viewport of VIEWPORTS) {
       expect(await stripHolds(page), 'the walk strip in the orbit view').toEqual(['walk-toggle']);
       await press(page, 'walk-toggle');
       await walking(page);
+      await expect(page.getByTestId('touch-walk')).toHaveCount(0);
       await expect(page.getByTestId('walk-toggle')).toHaveAttribute('aria-pressed', 'true');
       expect(await shown(page, all), 'what walking shows').toEqual([...ALWAYS, 'crosshair', 'walk-status'].sort());
       expect(await stripHolds(page), 'the walk strip while walking: the Walk toggle alone').toEqual(['walk-toggle']);

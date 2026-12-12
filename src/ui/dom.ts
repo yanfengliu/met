@@ -36,7 +36,8 @@ export function button(label: string, testid: string, onActivate: () => void, op
   if (options.icon !== undefined) element.innerHTML = options.icon;
   if (options.text !== undefined) element.append(options.text);
   element.addEventListener('click', (event) => {
-    if (event.detail > 0 && document.pointerLockElement !== null) return;
+    // Touch browsers without the pointer lock API have no pointerLockElement property.
+    if (event.detail > 0 && document.pointerLockElement != null) return;
     onActivate();
     if (event.detail > 0) element.blur();
   });

@@ -79,7 +79,9 @@ Drag to orbit, right-drag to pan, and use the wheel, a pinch or a middle-button 
 
 ### Walk mode
 
-Press F or the Walk button, or choose a place under Walk in the View menu, to stand in the model in first person. The pointer locks to the view, and the mouse looks around as it moves, with no button held. W, A, S, D or the arrow keys walk, Shift runs and Space jumps. Esc, F or the Walk button goes back to the orbit view, with the camera where you stood. So does anything else that frees the pointer, such as switching to another window. F then walks on from the same place. A page opened with `walk=1` leaves the pointer free until you click the view. Where the browser gives no lock, and on a touch screen, drag to look. Walking needs a keyboard: a touch screen can look around but not move.
+On a phone or tablet, tap **Walk**. Hold a translucent arrow to move and drag the view with another finger to look around. Combine two arrows to move diagonally. Tap **Run** to switch speeds or **Jump** to jump. Tap **Walk** again to leave.
+
+On a computer, press F or the Walk button, or choose a place under Walk in the View menu, to stand in the model in first person. The pointer locks to the view, and the mouse looks around as it moves, with no button held. W, A, S, D or the arrow keys walk, Shift runs and Space jumps. Esc, F or the Walk button goes back to the orbit view, with the camera where you stood. So does anything else that frees the pointer, such as switching to another window. F then walks on from the same place. A page opened with `walk=1` leaves the pointer free until you click the view. Where the browser gives no lock, drag to look.
 
 While you walk, a crosshair marks the middle of the view. While the pointer is locked the mouse reaches no button: use Tab and Enter, or leave walk mode with Esc.
 
@@ -87,11 +89,11 @@ Walls, columns and closed doors stop you, and you slide along them. You climb st
 
 ### Doors
 
-Look at a door within 2 m while walking, and the crosshair turns gold, with E Open, E Close or Locked under it. E, or a click while the pointer is locked, swings the door open away from you, or shut. The three doorways of the Fifth Avenue entrance open either way, and Weston's door in the Petrie Court opens into the building only. The doors of the McKim, Mead & White links and the bank door in the American Wing court stay locked. A closed door stops you, and a door never shuts on you: one that would waits until you step clear. `doors=open` in the URL opens every door that opens at load.
+Look at a door within 2 m while walking and the crosshair turns gold. Tap **Open** or **Close** under it, press E or click with the pointer locked to swing the door. A locked door shows **Locked**. The three doorways of the Fifth Avenue entrance open either way, and Weston's door in the Petrie Court opens into the building only. The doors of the McKim, Mead & White links and the bank door in the American Wing court stay locked. A closed door stops you, and a door never shuts on you: one that would waits until you step clear. `doors=open` in the URL opens every door that opens at load.
 
 ### Artwork cards
 
-Look at an artwork within 6 m while walking, or click it in the orbit view, and a card at the bottom left gives its title, maker, date, medium, gallery and size, with any measurement the record lacks marked as estimated. It ends with a link to the object's page on metmuseum.org, which opens in a new tab, and the credit for The Met's data. While the pointer is locked, the card says "Press Esc, then click the link": Esc leaves walk mode and keeps the card. In the orbit view, Esc, a click on anything else or a camera preset hides it. The page itself asks nothing of metmuseum.org.
+Look at an artwork within 6 m while walking, or click it in the orbit view, and a card gives its title, maker, date, medium, gallery and size, with any measurement the record lacks marked as estimated. It ends with a link to the object's page on metmuseum.org, which opens in a new tab, and the credit for The Met's data. While the pointer is locked, the card says "Press Esc, then click the link": Esc leaves walk mode and keeps the card. In the orbit view, Esc, a click on anything else or a camera preset hides it. The page itself asks nothing of metmuseum.org.
 
 ### Exterior presets
 

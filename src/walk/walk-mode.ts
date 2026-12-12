@@ -247,7 +247,7 @@ export class WalkMode {
   }
 
   /**
-   * One frame of `seconds` with the physical keys `held`: prepares, moves the walker, poses the camera and finds the look target. Returns whether the
+   * One frame of `seconds` with keys and touch arrows `held`: prepares, moves the walker, poses the camera and finds the look target. Returns whether the
    * view changed.
    */
   frame(seconds: number, held: ReadonlySet<string>): boolean {
@@ -399,8 +399,9 @@ export class WalkMode {
     });
     canvas.addEventListener('pointerdown', (event) => {
       if (!this.on || this.lockedMouse(event) || this.drag !== null) return;
-      this.drag = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: 0, frozen: document.pointerLockElement !== null };
-      if (document.pointerLockElement === null) canvas.setPointerCapture(event.pointerId);
+      // Without the pointer lock API the property is absent and the finger is always free.
+      this.drag = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: 0, frozen: document.pointerLockElement != null };
+      if (!this.drag.frozen) canvas.setPointerCapture(event.pointerId);
     });
     document.addEventListener('pointermove', (event) => {
       if (!this.on || this.prepare) return;
@@ -412,7 +413,7 @@ export class WalkMode {
       if (drag?.id !== event.pointerId) return;
       // While the document holds pointer lock the browser gives every pointer the lock's place, and its travel in movementX and movementY (Chrome 156).
       // A lock that goes mid-drag leaves the last place the lock's: the drag picks up from where the pointer is, turning nothing (review 1, F14).
-      const frozen = document.pointerLockElement !== null;
+      const frozen = document.pointerLockElement != null;
       const unfrozen = drag.frozen && !frozen;
       drag.frozen = frozen;
       const dx = frozen ? event.movementX : unfrozen ? 0 : event.clientX - drag.x;

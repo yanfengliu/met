@@ -17,8 +17,9 @@ export class WalkStrip {
   }
 
   /** Shows whether walk mode is on (or being prepared). */
-  sync(walking: boolean): void {
+  sync(walking: boolean, touch: boolean): void {
     setAttr(this.walk, 'aria-pressed', String(walking));
-    setAttr(this.walk, 'title', walking ? 'Leave walk mode (F)' : 'Walk in first person (F)');
+    const title = walking ? 'Leave walk mode' : 'Walk in first person';
+    setAttr(this.walk, 'title', touch ? title : `${title} (F)`);
   }
 }

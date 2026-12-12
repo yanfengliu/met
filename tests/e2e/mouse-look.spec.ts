@@ -208,6 +208,7 @@ test.describe('by touch at 390×844', () => {
     // A mouse's click of the view locks the pointer; a finger still drags to look, the browser refusing it pointer capture under the lock (F0).
     await page.mouse.click(300, 300);
     await lockedIs(page, true);
+    await expect(page.getByTestId('touch-walk')).toBeHidden();
     const locked = await angles(page);
     await swipe(100, 500, 80, 0);
     const swiped = await angles(page);

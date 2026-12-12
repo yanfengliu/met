@@ -12,7 +12,9 @@ import { ViewMenu, closeOnOutside } from './menus.js';
 import type { PresetEntry, SpawnEntry, ViewActions, ViewState } from './menus.js';
 import { el, setAttr, setText } from './dom.js';
 import { installStyles } from './styles.js';
+import { TouchWalk } from './touch-walk.js';
 import { WalkStrip } from './walk-strip.js';
+import type { DoorPrompt } from '../viewer/doors.js';
 
 export interface UiInfo {
   readonly presets: readonly PresetEntry[];
@@ -28,7 +30,7 @@ export interface UiActions extends ViewActions {
   /** The Walk toggle, F and Esc while walking: into walk mode, or back to the orbit view. */
   toggleWalk(): void;
   jump(): void;
-  /** E while walking: opens or closes the door the walking eye looks at (docs/design/spec.md, Doors). */
+  /** E or a tap on a door's action while walking opens or closes it (docs/design/spec.md, Doors). */
   act(): void;
   /** Chooses a floor picker entry by id. */
   chooseFloor(id: string): void;
@@ -48,7 +50,7 @@ export type UiState = ViewState & {
   /** The kind of tagged piece the walking eye looks at within reach (src/walk/look.ts), or null. */
   readonly walkTarget: string | null;
   /** What the prompt under the crosshair says for the door the walking eye looks at ("E Open", "E Close" or "Locked"; src/viewer/doors.ts), or null. */
-  readonly walkPrompt: string | null;
+  readonly walkPrompt: DoorPrompt | null;
   /** The floor picker's entry in view. */
   readonly floor: string;
   /** The artwork's card to show (src/ui/art-card.ts), or null. */
@@ -57,7 +59,7 @@ export type UiState = ViewState & {
 
 export interface Ui {
   sync(state: UiState): void;
-  /** The physical keys held now (src/ui/keyboard.ts). */
+  /** Physical keys plus the corresponding touch controls while walking. */
   readonly held: ReadonlySet<string>;
 }
 
@@ -75,6 +77,9 @@ const WALK_STATUS: Readonly<Record<WalkStatus, string>> = {
 export function createUi(root: HTMLElement, info: UiInfo, actions: UiActions, initial: UiState, walking: () => boolean): Ui {
   installStyles();
   const strip = new WalkStrip(() => { actions.toggleWalk(); });
+  const touch = navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches
+    ? new TouchWalk(() => { actions.jump(); }, () => { actions.act(); })
+    : null;
   const view = new ViewMenu(info.presets, info.galleries, info.spawns, info.cutMax, initial, actions);
   const floors = new FloorPicker(info.floors, (id) => { actions.chooseFloor(id); });
   const menus = document.createElement('div');
@@ -88,6 +93,7 @@ export function createUi(root: HTMLElement, info: UiInfo, actions: UiActions, in
   // The crosshair marks the eye's ray: the canvas's centre, where walk mode's projection is centred.
   const crosshair = el('div', { className: 'met-crosshair', testid: 'crosshair', attrs: { 'aria-hidden': 'true' } });
   crosshair.hidden = true;
+  if (touch !== null) ui.append(touch.element);
   ui.append(crosshair, menus, status, floors.element, strip.element);
   // The artwork's card comes after the floor picker and the strip, whose places its own follows (src/ui/styles.ts).
   const card = new ArtCard();
@@ -116,7 +122,9 @@ export function createUi(root: HTMLElement, info: UiInfo, actions: UiActions, in
   /** The walk status the last sync showed, so a menu closes when the pointer locks and not after. */
   let shownStatus = initial.walkStatus;
   const sync = (state: UiState): void => {
-    strip.sync(state.walking);
+    const byTouch = touch !== null && state.walkStatus === 'free';
+    touch?.sync(byTouch, state.walkPrompt);
+    strip.sync(state.walking, touch !== null && state.walkStatus !== 'locked');
     view.sync(state);
     floors.sync(state);
     // A menu open when the pointer locks closes: the locked pointer cannot reach it, and the browser keeps the Esc that would (review 0, F6). One
@@ -125,17 +133,18 @@ export function createUi(root: HTMLElement, info: UiInfo, actions: UiActions, in
     shownStatus = state.walkStatus;
     // The status line says "Preparing walk mode…", then shows how to look, move and leave only while the hint lasts.
     const shown = state.walkStatus === 'preparing' || (state.walkHint && state.walkStatus !== 'off');
-    setText(status, shown ? WALK_STATUS[state.walkStatus] : '');
+    const hint = byTouch ? 'Hold an arrow to move. Drag to look. Tap Walk to exit.' : WALK_STATUS[state.walkStatus];
+    setText(status, shown ? hint : '');
     if (status.hidden !== !shown) status.hidden = !shown;
     const aiming = state.walkStatus === 'free' || state.walkStatus === 'locked';
     if (crosshair.hidden !== !aiming) crosshair.hidden = !aiming;
     if (state.walkTarget === null) crosshair.removeAttribute('data-target');
     else setAttr(crosshair, 'data-target', state.walkTarget);
     card.sync(state.artCard, state.walkStatus === 'locked');
-    const words = aiming ? (state.walkPrompt ?? '') : '';
+    const words = aiming && (!byTouch || state.walkPrompt === 'Locked') ? (state.walkPrompt ?? '') : '';
     setText(prompt, words);
     if (prompt.hidden !== (words === '')) prompt.hidden = words === '';
   };
   sync(initial);
-  return { sync, held };
+  return { sync, get held() { return touch !== null && walking() ? touch.withKeys(held) : held; } };
 }

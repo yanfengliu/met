@@ -29,7 +29,7 @@ const OUT = join(ROOT, '.shots');
 const MODEL_VIEWPORT = { width: 1600, height: 900 };
 const UI_VIEWPORTS = [
   { name: 'desktop-1280x720', width: 1280, height: 720 },
-  { name: 'mobile-390x844', width: 390, height: 844 },
+  { name: 'mobile-390x844', width: 390, height: 844, touch: true },
 ] as const;
 const READY_TIMEOUT_MS = 90_000;
 /**
@@ -54,7 +54,7 @@ interface Facts {
 interface Shot {
   readonly name: string;
   readonly query: string;
-  readonly viewport: { readonly width: number; readonly height: number };
+  readonly viewport: { readonly width: number; readonly height: number; readonly touch?: boolean };
 }
 
 /** Deterministic pseudo-random numbers in [0, 1) (mulberry32): the same seed gives the same cameras. */
@@ -160,9 +160,9 @@ async function start(): Promise<string> {
 
 const problems: string[] = [];
 
-async function open(origin: string, query: string, viewport: Shot['viewport']): Promise<Page> {
+async function open(origin: string, query: string, { width, height, touch = false }: Shot['viewport']): Promise<Page> {
   if (browser === null) throw new Error('The browser is not running.');
-  const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
+  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: touch, isMobile: touch });
   page.on('console', (message) => {
     if (message.type() === 'error') problems.push(`?${query}: console error: ${message.text()}`);
   });

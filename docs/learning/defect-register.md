@@ -2,6 +2,12 @@
 
 Defects the owner reported, each with the symptom as they saw it, what the investigation found, the cause, and the check that covers the defect's class from now on. An entry stays after its gate lands: this is the list of what the gates could not see, which is where the next defect comes from.
 
+## Walking on a phone required a keyboard (2026-12-12)
+
+The owner pointed out that a visitor on a phone could not walk with WASD. A finger could turn the camera, but the walker read movement only from physical keys and the door prompt required E or a locked mouse. The narrow viewport tests still used a keyboard. A browser with no pointer lock API could also have taps discarded because the missing property was treated as a lock.
+
+Translucent controls now drive the same walker and door actions on touch screens. `tests/e2e/touch-walk.spec.ts` sends real Chrome touch points, including two fingers at once, interruption and release away from a button. It checks movement, looking, jumping, doors, rotation and a browser with no pointer lock API. The standard phone captures enable touch as well.
+
 ## The browser tests move the owner's mouse (2026-11-04)
 
 **Reported symptom:** The owner asked "What keeps moving my mouse? It is teleporting my mouse.", then said "It is definitely something claude is doing".

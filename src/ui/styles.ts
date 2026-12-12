@@ -137,6 +137,53 @@ const CSS = /* css */ `
   .met-crosshair:not([hidden]) ~ .met-art-card { max-height: calc(50% - 88px - var(--met-strip-h) - 16px); }
   .met-art-title { font-size: 14px; }
 }
+
+/* Keep the space between buttons open for a second finger to look around. */
+.met-touch {
+  position: absolute; inset: 0; pointer-events: none;
+  --key: clamp(48px, 14vw, 58px);
+  --gap: 8px;
+  --edge: max(16px, env(safe-area-inset-bottom));
+}
+.met-arrows, .met-actions {
+  position: absolute; z-index: 2; display: grid; gap: var(--gap); pointer-events: none;
+}
+.met-arrows { left: max(14px, env(safe-area-inset-left)); bottom: var(--edge); grid-template-columns: repeat(3, var(--key)); }
+.met-arrows > :first-child { grid-column: 2; }
+.met-arrows > :nth-child(2) { grid-column: 1; }
+.met-actions {
+  right: max(14px, env(safe-area-inset-right)); bottom: calc(var(--edge) + var(--key) + var(--gap)); grid-auto-flow: column;
+}
+.met-ui .met-touch-key {
+  display: grid; place-items: center; box-sizing: border-box; width: var(--key); height: var(--key); padding: 0;
+  color: white; font-size: 13px; font-weight: 600; border-radius: 50%;
+  background: rgba(16, 18, 22, 0.44); border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18), inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7); pointer-events: auto; cursor: pointer;
+  touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+}
+.met-touch-key svg { width: 52%; fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.met-ui .met-touch-key.met-door-prompt {
+  width: auto; height: 46px; padding: 0 22px; border-radius: 24px; background: rgba(16, 18, 22, 0.72); border-color: var(--met-accent);
+}
+.met-ui .met-touch-key[hidden] { display: none; }
+.met-ui .met-touch-key:active, .met-ui .met-touch-key[aria-pressed="true"] {
+  background: rgba(240, 192, 99, 0.85); color: var(--met-accent-ink); border-color: #ffe2a6; text-shadow: none;
+}
+.met-touch-key:focus-visible { outline: 2px solid var(--met-accent); outline-offset: 2px; }
+.met-touch:not([hidden]) ~ .met-strip {
+  right: max(14px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom));
+}
+.met-touch-key, .met-walk { -webkit-tap-highlight-color: transparent; }
+.met-touch:not([hidden]) ~ .met-walk-status { z-index: 2; max-width: min(390px, calc(100vw - 100px)); text-wrap: balance; }
+.met-touch:not([hidden]) ~ .met-art-card { top: 68px; bottom: auto; max-height: calc(50% - 86px); }
+/* Short landscape screens have more room beside the crosshair than above it. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .met-touch:not([hidden]) ~ .met-art-card {
+    top: 12px; width: min(360px, calc(50% - 32px)); max-height: calc(100% - 148px - max(16px, env(safe-area-inset-bottom)));
+  }
+  .met-touch:not([hidden]) ~ .met-walk-status:has(~ .met-art-card:not([hidden])) { left: 50%; max-width: calc(50% - 90px); }
+}
 `;
 
 /** Installs the page styles once; later calls do nothing. Call before measuring any element. */
