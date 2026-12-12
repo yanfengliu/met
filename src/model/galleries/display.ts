@@ -6,6 +6,7 @@ import { artworkPieces } from '../collection/place.js';
 import type { ArtPiece, Placement } from '../collection/place.js';
 import type { PlaceholderEntry } from '../collection/types.js';
 import { facade, PERNEB } from './perneb.js';
+import { chapel, RAEMKAI } from './raemkai.js';
 import { wallWork } from './wall-work.js';
 import { ceramicOf } from './ceramics.js';
 import { furnitureOf } from './furniture.js';
@@ -18,6 +19,7 @@ export interface Display {
 /** The fallback for an unfamiliar object name in the generated data is a block. Show furniture on its feet
  * and works on paper in frames. An estimated block depth is replaced by the depth of a mounting board. */
 export function displayOf(entry: PlaceholderEntry): Display {
+  if (entry.id === RAEMKAI) return { entry, form: chapel };
   if (entry.id === PERNEB) {
     const size = { ...entry.size, w: entry.sizeFrom.w === 'estimate' ? 6.75 : entry.size.w };
     return { entry: { ...entry, display: 'floor', size }, form: facade };

@@ -19,6 +19,7 @@ import type { GalleryPlacement } from './display.js';
 import { atlasSlots, canvasMaterial, finishMaterial, linearOf, paintingAtlas, slotColour } from './material.js';
 import { GALLERY_OBJECTS } from './objects.js';
 import { GALLERY_PLACEMENTS } from './placements.js';
+import { limestone, RAEMKAI } from './raemkai.js';
 
 export const GALLERY_STEP_PREFIX = 'galleries-objects-';
 const ENTRIES = new Map(GALLERY_OBJECTS.map((e) => [e.id, e]));
@@ -52,7 +53,8 @@ export function buildExhibit(kit: Kit, { at, entry }: Exhibit): void {
   for (const { role, geometry, matrix } of piecesOf(display, at)) {
     if (role === 'object') {
       if (entry.id === MUSICIAN) kit.addTagged(geometry, amphora, matrix, tag);
-      else if (slot !== undefined) kit.addTagged(geometry, canvas(), matrix, tag, slotColour(slot));
+      else if (entry.id === RAEMKAI) kit.addTagged(geometry, limestone, matrix, tag);
+      else if (slot !== undefined) kit.addTagged(geometry, canvas(), matrix, tag, slotColour(slot, entry));
       else kit.addTagged(geometry, finishMaterial(entry.medium, display.entry.kind), matrix, tag, linearOf(entry.colour));
     } else if (role === 'plinth') kit.addTagged(pedestal, plinthMaterial, matrix, tag);
     else kit.addTagged(geometry, role === 'glass' ? vitrineGlass : gilt, matrix, tag);

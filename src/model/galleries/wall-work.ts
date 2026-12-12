@@ -8,7 +8,15 @@ export function wallWork(entry: PlaceholderEntry): boolean {
   return entry.kind === 'plinth' && WALL_WORK.test(entry.objectName) && (entry.sizeFrom.d === 'estimate' || entry.size.d <= 0.12);
 }
 
-/** A grid for the mounted paper or textile requires the same public-domain source as a painting. */
+/** A relief can carry a grid on its existing raised face. Leave installation photographs out.
+ * The Raemkai installation, for instance, has its own model of the carved walls. */
+export function sampledPanel(entry: PlaceholderEntry): boolean {
+  return entry.kind === 'slab' && entry.display === 'wall' && /^(?:relief|panel|stele|stela|frieze)\b/i.test(entry.objectName)
+    && entry.publicDomain && entry.image !== undefined && !/gallery/i.test(entry.image.url)
+    && Math.min(entry.image.width, entry.image.height) >= 128; // Each cell needs at least one source pixel.
+}
+
+/** Require the same public-domain source as a painting. */
 export function sampledWallWork(entry: PlaceholderEntry): boolean {
-  return wallWork(entry) && entry.publicDomain && entry.image !== undefined;
+  return sampledPanel(entry) || (wallWork(entry) && entry.publicDomain && entry.image !== undefined);
 }

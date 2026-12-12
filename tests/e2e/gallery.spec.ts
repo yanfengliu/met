@@ -4,6 +4,44 @@ import { expect, test } from '@playwright/test';
 
 import { facts, noPointerLock, open, openMenu, watchErrors } from './helpers.js';
 
+// A close-up of a single stone face still gave the right card in 102 and 127. Their full-image
+// brightness ranges were 13 and 6 out of 255. Read each room's canvas without the controls or card.
+test('each numbered visit draws more than a nearly uniform surface', async ({ page }) => {
+  test.setTimeout(150_000); // Over 350 real menu selections and canvas readbacks.
+  const errors = watchErrors(page);
+  await open(page);
+  const picker = page.getByTestId('gallery-picker');
+  const ids = await picker.locator('option').evaluateAll((items) => items.map((e) => (e as HTMLOptionElement).value).filter(Boolean));
+  expect(new Set(ids).size).toBeGreaterThan(350);
+  const flat: string[] = [];
+  for (const id of ids) {
+    await page.getByTestId('view-menu-button').click();
+    await picker.selectOption(id);
+    await page.waitForFunction((name) => window.__met?.view === name, id);
+    const range = await page.evaluate(async () => {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => { requestAnimationFrame(() => { resolve(); }); }));
+      const canvas = document.querySelector('canvas');
+      const probe = document.createElement('canvas');
+      probe.width = 128;
+      probe.height = 72;
+      const ctx = probe.getContext('2d');
+      if (!canvas || !ctx) throw new Error('Missing gallery canvas.');
+      ctx.drawImage(canvas, 0, 0, probe.width, probe.height);
+      const bytes = ctx.getImageData(0, 0, probe.width, probe.height).data;
+      let min = 255, max = 0;
+      for (let i = 0; i < bytes.length; i += 4) {
+        const y = 0.3 * (bytes[i] ?? NaN) + 0.59 * (bytes[i + 1] ?? NaN) + 0.11 * (bytes[i + 2] ?? NaN);
+        min = Math.min(min, y);
+        max = Math.max(max, y);
+      }
+      return max - min;
+    });
+    if (!(range > 20)) flat.push(id + ' range ' + String(range));
+  }
+  expect(flat).toEqual([]);
+  errors.expectClean();
+});
+
 test('a gallery chosen from a cut floor shows its painting, card and walk from the same eye', async ({ page }) => {
   const errors = watchErrors(page);
   await noPointerLock(page);

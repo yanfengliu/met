@@ -12,7 +12,7 @@ import { GALLERY_OBJECTS } from './objects.js';
 import { SAMPLE_SIDE } from './samples-decode.js';
 import { WALL_SAMPLES } from './samples-wall.js';
 import { PAINTING_SAMPLES } from './samples.js';
-import { sampledWallWork, wallWork } from './wall-work.js';
+import { sampledPanel, sampledWallWork, wallWork } from './wall-work.js';
 
 const frames = GALLERY_OBJECTS.filter((entry) => entry.grid !== undefined);
 const mounted = GALLERY_OBJECTS.filter(sampledWallWork);
@@ -35,7 +35,7 @@ describe('the numbered galleries’ painting atlas', () => {
     expect(SAMPLE_SIDE).toBe(128);
   });
 
-  it('shows detail in each mounted work on paper or textile with a verified source', () => {
+  it('shows detail in each mounted work on paper, textile or relief with a verified source', () => {
     const { width, data } = atlas.image;
     if (!(data instanceof Uint8Array)) throw new Error('Expected sRGB bytes.');
     for (const entry of mounted) {
@@ -53,6 +53,23 @@ describe('the numbered galleries’ painting atlas', () => {
       }
       expect(hi - lo, String(entry.id)).toBeGreaterThan(0);
     }
+  });
+
+  it('keeps the aspect ratio of relief samples and excludes installations and undersized sources', () => {
+    const panels = GALLERY_OBJECTS.filter(sampledPanel);
+    expect(panels.length).toBeGreaterThan(100);
+    for (const e of panels) {
+      const slot = slots.get(e.id);
+      if (!slot || !e.image) throw new Error('Missing relief or panel grid.');
+      const blue = slotColour(slot, e)[2];
+      expect(blue / (1 - blue) * (e.image.width / e.image.height)).toBeCloseTo(e.size.w / e.size.h, 7);
+      expect(sampledPanel({ ...e, publicDomain: false })).toBe(false);
+      expect(sampledPanel({ ...e, display: 'floor' })).toBe(false);
+      expect(sampledPanel({ ...e, image: { ...e.image, height: SAMPLE_SIDE - 1 } })).toBe(false);
+      expect(sampledPanel({ ...e, image: { ...e.image, width: SAMPLE_SIDE - 1 } })).toBe(false);
+    }
+    expect(slots.has(590874)).toBe(false); // The source shows the installed room.
+    expect(slots.has(548338)).toBe(true); // A close view of the carving.
   });
 
   it('keeps deep objects on their stands and leaves unsourced works out of the atlas', () => {

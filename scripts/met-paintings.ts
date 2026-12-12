@@ -1,7 +1,7 @@
 /**
  * Run after met-galleries. Read only that run's cached public-domain sources. A matching object ID and image digest
  * can reuse its existing grid. Pass --resample to refresh every grid after changing the sampler.
- * Keep paintings and framed paper or textile works in separate shards so neither renumbers the other.
+ * Keep paintings and other wall works in separate shards so neither renumbers the other.
  */
 import { existsSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -35,8 +35,8 @@ async function loadRows<T>(pattern: RegExp): Promise<T[]> {
 
 const entries = (await loadRows<PlaceholderEntry>(/^objects-\d+\.ts$/)).sort((a, b) => a.id - b.id);
 const frames = entries.filter((e) => e.grid !== undefined);
-const paper = entries.filter(codec.sampledWallWork);
-if (!frames.length || !paper.length || new Set(entries.map((e) => e.id)).size !== entries.length) throw new Error('Expected a non-empty catalogue of distinct works.');
+const mounted = entries.filter(codec.sampledWallWork);
+if (!frames.length || !mounted.length || new Set(entries.map((e) => e.id)).size !== entries.length) throw new Error('Expected a non-empty catalogue of distinct works.');
 
 const saved = process.argv.includes('--resample') ? [] : await loadRows<Row>(/^samples-(?:wall-)?\d+\.ts$/);
 const previous = new Map(saved.map((row) => [row[0], row]));
@@ -77,7 +77,7 @@ async function render(group: readonly PlaceholderEntry[], prefix: string, symbol
 
 try {
   await render(frames, 'samples', 'PAINTING_SAMPLES');
-  await render(paper, 'samples-wall', 'WALL_SAMPLES');
+  await render(mounted, 'samples-wall', 'WALL_SAMPLES');
 } finally {
   await session.browser?.close();
 }
@@ -90,4 +90,4 @@ for (const [file, text] of rendered) {
   changed.push(path);
 }
 for (const path of changed) renameSync(`${path}.tmp`, path);
-console.log(`${String(frames.length)} paintings and ${String(paper.length)} other wall works. Sampled ${String(sampled)} and wrote ${String(changed.length)} changed files.`);
+console.log(`${String(frames.length)} paintings and ${String(mounted.length)} other wall works. Sampled ${String(sampled)} and wrote ${String(changed.length)} changed files.`);

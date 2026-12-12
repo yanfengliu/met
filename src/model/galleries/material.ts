@@ -1,10 +1,10 @@
 /**
  * The galleries' objects' materials (docs/design/spec.md, Galleries: Drawing; work unit 34). Thousands of objects share a few materials: one per finish
  * (src/model/collection/material.ts `finishOf`, roughness and metalness by medium), white, each piece drawn in its own colour, which its instanced mesh
- * holds per instance (src/build/types.ts `InstanceColour`; three.js multiplies the material's colour by it). A painting, work on paper or textile with a grid takes the
+ * holds per instance (src/build/types.ts `InstanceColour`; three.js multiplies the material's colour by it). A painting, work on paper, textile or panel with a grid takes the
  * canvas material instead: its instance colour holds where its grid lies in one atlas of all the works' cells (red the column of 64, green the row,
  * each a multiple of 1/64), and its front face shows the grid blended between cell centres, as the collection's paintings do; its other faces are dark.
- * Bound: the atlas holds up to 64 × 64 paintings; every material here opts into nothing the engine does not give the model's others.
+ * The atlas holds up to 64 × 64 sampled works. The blue channel lets reliefs keep their proportions.
  */
 import { Color, DataTexture, LinearFilter, MeshStandardMaterial, RGBAFormat, SRGBColorSpace, UnsignedByteType } from 'three';
 
@@ -14,7 +14,7 @@ import type { PlaceholderEntry } from '../collection/types.js';
 import { SAMPLE_SIDE, writeSamples } from './samples-decode.js';
 import { WALL_SAMPLES } from './samples-wall.js';
 import { PAINTING_SAMPLES } from './samples.js';
-import { sampledWallWork } from './wall-work.js';
+import { sampledPanel, sampledWallWork } from './wall-work.js';
 
 /** A colour '#rrggbb' (sRGB) as linear RGB for an instance. */
 export function linearOf(hex: string): InstanceColour {
@@ -52,8 +52,12 @@ export function atlasSlots(entries: readonly PlaceholderEntry[]): Map<number, re
   return slots;
 }
 
-/** A painting's instance colour: where its cells lie in the atlas. */
-export const slotColour = ([col, row]: readonly [number, number]): InstanceColour => [col / ATLAS_SIDE, row / ATLAS_SIDE, 0];
+/** Red and green locate the grid. A relief source may show a detail or a mount. Encode the ratio
+ * of the panel's aspect to the source's in blue as r/(1+r) to preserve proportions when cropping. */
+export function slotColour([col, row]: readonly [number, number], entry?: PlaceholderEntry): InstanceColour {
+  const ratio = entry?.image && sampledPanel(entry) ? (entry.size.w * entry.image.height) / (entry.size.h * entry.image.width) : 0;
+  return [col / ATLAS_SIDE, row / ATLAS_SIDE, ratio / (1 + ratio)];
+}
 
 /** Each grid holds 128 × 128 sRGB cell means, packed offline by scripts/met-paintings.ts. The GPU decodes sRGB before filtering. */
 export function paintingAtlas(entries: readonly PlaceholderEntry[], slots: ReadonlyMap<number, readonly [number, number]>): DataTexture {
@@ -100,7 +104,12 @@ export function canvasMaterial(source: DataTexture | (() => DataTexture), name: 
         `if (vArtNormal.z > 0.5) {
     float side = ${SAMPLE_SIDE.toFixed(1)};
     vec2 slot = round(vColor.rg * ${ATLAS_SIDE.toFixed(1)});
-    vec2 cell = clamp(vec2(vArtPos.x + 0.5, 1.0 - vArtPos.y) * side, vec2(0.5), vec2(side - 0.5));
+    vec2 pos = vec2(vArtPos.x, 0.5 - vArtPos.y);
+    if (vColor.b > 0.0) {
+      float ratio = vColor.b / (1.0 - vColor.b);
+      pos *= min(vec2(1.0), vec2(ratio, 1.0 / ratio));
+    }
+    vec2 cell = clamp((pos + 0.5) * side, vec2(0.5), vec2(side - 0.5));
     // Local picture lighting. Compensate for the low indirect light on a vertical wall.
     diffuseColor.rgb *= 1.65 * texture(artAtlas, (slot * side + cell) / vec2(textureSize(artAtlas, 0))).rgb;
   } else {

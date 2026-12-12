@@ -39,26 +39,38 @@ export function galleryView(
     const target = new Vector3(0, 0.5, 0).applyMatrix4(object.matrix);
     const wall = display.entry.display === 'wall';
     const size = Math.max(display.entry.size.w, display.entry.size.h);
-    const distance = Math.min(4.5, Math.max(wall ? 1.95 : 1.65, size * 1.55));
+    // A small folio needs a closer look. For deep reliefs measure from the front, not the middle of the stone.
+    const distance = Math.min(4.5, Math.max(wall ? 0.81 : 1.65, size * 1.55));
+    const depth = wall && display.entry.size.d > 0.15 ? display.entry.size.d / 2 : 0;
+    const corners = wall ? [-0.38, 0.38].flatMap((x) => [0.12, 0.88].map((y) => new Vector3(x, y, 0.5).applyMatrix4(object.matrix))) : [];
     const priority = (entry.grid || sampledWallWork(entry) ? 3 : display.form ? 1.9 : entry.kind === 'plinth' ? -3 : 0) + Math.min(size, 2) * 0.4 - rank * 0.35;
     for (const yaw of [0, 0.38, -0.38, 0.8, -0.8, 1.2, -1.2, ...(wall ? [] : [Math.PI / 2, -Math.PI / 2, Math.PI])]) {
       for (const scale of [1, 0.8, 1.2, 0.55, 0.38]) {
-        const d = distance * scale;
+        const d = distance * scale + depth;
         const eye = new Vector3(target.x + Math.sin(at.facing + yaw) * d, at.floor + BODY.eye, target.z + Math.cos(at.facing + yaw) * d);
         if (!inside(gallery, eye.x, eye.z)) continue;
         const value = priority - 1.4 * Math.abs(yaw) - 3 * Math.abs(scale - 1);
-        poses.push({ value, eye, target, id: entry.id, y: at.floor });
+        poses.push({ value, eye, target, id: entry.id, y: at.floor, corners });
       }
     }
   }
   const body = new Box3();
-  for (const { eye, target, id, y } of poses.sort((a, b) => b.value - a.value)) {
+  let fallback: GalleryView | undefined;
+  for (const { eye, target, id, y, corners } of poses.sort((a, b) => b.value - a.value)) {
     const r = BODY.radius + 0.04;
     body.min.set(eye.x - r, y + 0.006, eye.z - r);
     body.max.set(eye.x + r, y + BODY.height + 0.02, eye.z + r);
     if (!room.supported(body, y) || room.intersects(body)) continue;
-    const hit = picker.hit(new Ray(eye, target.clone().sub(eye).normalize()), { throughTransparent: true, far: 6 });
-    if (hit?.tag?.kind === 'artwork' && hit.tag.id === String(id)) return { number: gallery.number, title: gallery.title, id, eye: eye.toArray(), target: target.toArray() };
+    const visible = (point: Vector3): boolean => {
+      const hit = picker.hit(new Ray(eye, point.clone().sub(eye).normalize()), { throughTransparent: true, far: 6 });
+      return hit?.tag?.kind === 'artwork' && hit.tag.id === String(id);
+    };
+    if (!visible(target)) continue;
+    const view = { number: gallery.number, title: gallery.title, id, eye: eye.toArray(), target: target.toArray() };
+    // Keep the best centre sightline in a cramped room, prefer a view unobstructed at all four corners.
+    if (corners.every(visible)) return view;
+    fallback ??= view;
   }
+  if (fallback) return fallback;
   throw new Error(`No clear view of the works in gallery ${gallery.number}`);
 }
