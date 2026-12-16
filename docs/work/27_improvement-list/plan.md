@@ -128,4 +128,12 @@ To go on, a worker is started again on each branch, by resuming the same agent o
 
 ## Outcome
 
-Pending.
+State on 2026-12-16, read from origin's main at `febbe2f` on the Windows machine this plan was worked from. The session that kept this plan stopped on 2026-11-11 when the account's usage limit ended its workers, and the owner has since moved the work to work unit 34 (`docs/work/34_real-rooms-and-realism/plan.md`, 2026-12-09), on another machine.
+
+On main from this plan: unit 29's landings A and A2 (the landmarks' cards, the temple's date); the page's name, description and icon (item 10, first part); work unit 30 (the timing budgets' own gate); the research for items 8 and 11 (`docs/research/surroundings.md`, and the leftovers' sections of `interior.md`, `exterior.md` and the image lists).
+
+Never pushed, and lost with their worktrees: unit 28's lighting (its review record is here; unit 34 redid contact shading and the interior light as its M7), unit 31's places table, menu and opening view, unit 32's surroundings data, unit 33's parallel gate, and unit 29's landing B, of which the local branch `worktree-agent-a419a2463f2a69209` at `49f3df8` alone survives on that machine (unit 34 redid the court figures and holds forms by kind as its M5).
+
+Overtaken by unit 34: item 1 (its M7), item 4 (procedural materials, M7), item 5 (real objects in their real galleries, paintings at 128 × 128, forms by kind), item 9 (every numbered gallery a room, M3), and item 6's touch walking (landed 2026-12-12).
+
+Not taken up anywhere, as far as main shows: items 2 and 3 (the first impression and wayfinding; unit 31's plan stands), item 8 (surroundings and the sun; unit 32's plan and its research stand), item 10's second part (the README's picture and the link preview's image), item 11 (the fidelity leftovers; their research is on main), and the faster gate (unit 33's plan stands). The owner decides whether this session takes them up beside unit 34's.
