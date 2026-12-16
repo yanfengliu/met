@@ -2,7 +2,11 @@
 
 A procedural three.js model of the Metropolitan Museum of Art's Fifth Avenue building in New York, outside and inside.
 
+![The model's Fifth Avenue front, seen from across the avenue](public/preview.jpg)
+
 Live: https://yanfengliu.github.io/met/
+
+This is an independent project, not affiliated with or endorsed by The Metropolitan Museum of Art.
 
 The page does not load a finished model. It assembles one from an ordered list of build steps, in the order the real building grew, and shows the finished building. You can orbit it, cut it open, look at one floor at a time and walk through it in first person.
 
@@ -200,7 +204,7 @@ The list is in `src/build/chapters.ts`. `src/build/sequence.ts` composes each ch
 
 ## Reference photographs
 
-The model is checked against photographs of the real building, but the photographs are not in this repository and are never committed. `docs/research/exterior-images.md` and `docs/research/interior-images.md` list each one with its URL, author, licence, what it shows and where the camera stood. Local copies, renders and captures live only under ignored paths: `.shots/`, `output/`, `tmp/` and `research/cache/`.
+The model is checked against photographs of the real building, but the photographs are not in this repository and are never committed. `docs/research/exterior-images.md` and `docs/research/interior-images.md` list each one with its URL, author, licence, what it shows and where the camera stood. Local copies, renders and captures live only under ignored paths: `.shots/`, `output/`, `tmp/` and `research/cache/`. The one exception is `public/preview.jpg`, the render at the top of this file, which is also the picture a shared link to the page shows.
 
 ## Credits
 
