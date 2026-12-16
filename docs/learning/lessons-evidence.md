@@ -1,3 +1,11 @@
 # Lessons evidence
 
 The war story and the anchor behind each line of [lessons.md](lessons.md). An entry is corrected in place, dated, when understanding improves, and deleted with its line once its gate has landed and been proved red.
+
+## Closed sockets that never clear fail the browser tests on Windows
+
+**Anchor:** 2026-12-16, the Windows machine, `npm run verify` on `0b5bdc3` (a picture, the page's link-preview tags and a unit test; no page code). The unit tests, typecheck, lint and build passed; 10 of the first 34 browser tests could not load the page's modules from the dev server (`net::ERR_ADDRESS_IN_USE`), and the run hung at test 35. `netstat -an` showed 20,930 TCP sockets in TIME_WAIT, holding 15,857 of the 16,384 local ports Windows hands out (49152 to 65535). Between two readings none of 20,928 had gone, and 362 still named the dev server's port over an hour after it stopped; a healthy machine clears such a socket within four minutes.
+
+**Gate:** on Windows the e2e global setup reads `netstat -an` before it starts the browser and refuses to run, naming the count and the fix, when sockets in TIME_WAIT hold more than half of the local port range; the reading is a pure function with a unit test, red on a table like 2026-12-16's. It did not land with the finding because no browser test could run on that machine to show the setup still starts.
+
+Windows there had last started in full on 2026-11-12. Fast Startup was on, so each Shut down hibernated the kernel and each power-on resumed it: Kernel-Boot's event 27 gives boot type 0x1 on 14, 15 and 16 December and 0x0 last on 12 November, the machine was off from 14 November to 14 December, and the uptime Windows logs each day (EventLog's event 6013) counts that month. So the owner had switched the machine on two days before and Windows called itself 33 days up, both true. Restart starts the kernel afresh and Shut down does not. Why the sockets stopped clearing is not proved: a kernel resumed after a month off is the guess, and the check after a Restart is that the TIME_WAIT count falls back within minutes. The first report to the owner said "33 days of uptime" from a worker's reading, repeated unread: a worker's diagnosis of the machine is a claim, and the number told to the owner is read first.
