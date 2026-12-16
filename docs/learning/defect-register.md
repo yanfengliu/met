@@ -8,6 +8,22 @@ The owner pointed out that a visitor on a phone could not walk with WASD. A fing
 
 Translucent controls now drive the same walker and door actions on touch screens. `tests/e2e/touch-walk.spec.ts` sends real Chrome touch points, including two fingers at once, interruption and release away from a button. It checks movement, looking, jumping, doors, rotation and a browser with no pointer lock API. The standard phone captures enable touch as well.
 
+## The paintings are way too low res (2026-11-11)
+
+The owner, looking at the live page, wrote "The paintings are way too low res". Each painting was an 8 × 8 grid of colour means, blended smoothly: a blur. That morning the owner had chosen 16 × 16 from a list of numbers; a sheet of three paintings at 8, 16, 32, 64 and 128 cells beside their photographs showed that 16 is still a blur and that the composition reads from 64 and the painting from 128.
+
+The cause was a choice, not a fault: the catalogue kept as little of a public-domain image as would colour a canvas, under the rule against photo textures. The owner chose 128 × 128, to work unit 34's session on 2026-12-09 and again to this one on 2026-12-16.
+
+`scripts/met-paintings.ts` now packs 128 × 128 samples of each public-domain painting and relief (work unit 34, M6). `src/model/collection/samples.test.ts` holds the side at 128 and checks the material bound to each hand-picked work against its record; `src/model/galleries/samples.test.ts` holds the numbered galleries' samples.
+
+## Statues are also way too low poly (2026-11-11)
+
+The owner wrote this of the same page: every standing sculpture was one of nine turned forms with eight-sided parts, the same shape at different sizes.
+
+Work unit 29's landing B answered it on the old Windows machine (48 and then 50 forms, round parts of 16 sides, each drawn in its object's proportions) and was reviewed there, but it was never pushed; its last state is the local branch `worktree-agent-a419a2463f2a69209` at `49f3df8` on that machine. Work unit 34 redid the figures of the Petrie and Greek and Roman courts (`src/model/collection/sculptures.ts`, held by `sculptures.test.ts` for size, closure and silhouette) and keeps the rest, forms by kind, as its M5.
+
+Open: no test yet says that a surface meant to be round is drawn finely enough and shades smooth, so the old eight sides could come back unseen in any form M5 adds. The check of landing B's repair round asked for that reading on 2026-11-11 (its finding F30, sent to the worker and recorded nowhere else, since the round never landed); M5 owes it.
+
 ## The browser tests move the owner's mouse (2026-11-04)
 
 **Reported symptom:** The owner asked "What keeps moving my mouse? It is teleporting my mouse.", then said "It is definitely something claude is doing".
