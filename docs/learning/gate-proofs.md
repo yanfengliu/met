@@ -47,6 +47,7 @@ With the work's screen the gate is green: one group of 565 pieces, its lowest po
 ### `src/repo-conventions.test.ts`
 
 - AGENTS.md within 30,000 bytes (work unit 12, 2026-10-29): with `8a6a0c2`'s AGENTS.md put back, the last before work unit 12, red: "AGENTS.md holds 69357 bytes with CRLF line endings, 39357 over the 30000-byte bound, and Codex reads only its first 32 KiB: …" (69,223 bytes with LF endings, 134 lines); with work unit 12's, green. Its detector test passes 30,000 bytes of synthetic text and fails 30,001, read with LF endings or CRLF.
+- The one committed render (item 10 of work unit 27, 2026-12-16), each mutation made on the tree of `8faf04d` with the gate in place, and undone: the picture retaken at JPEG quality 100, 436,198 bytes: red, the one problem "public/preview.jpg holds 436198 bytes, and it must hold under 300 KiB (307200 bytes): …"; a 1600 × 900 progressive JPEG from another encoder in its place, with `og:image` pointed at `preview.png`: red, its size read from the frame header ("is 1600 by 900 pixels") and the address named; the frame captured as `docs/stray-render.png` and staged: red, "docs/stray-render.png is a raster image git tracks, and the repository tracks one alone, public/preview.jpg …"; on `f820e3a`, before the picture, the head's tags and the README's image: red, five problems and the picture missing from git's listing. Its detector tests pass 307,199 bytes and fail 307,200.
 
 ### `tests/e2e/walk-screen.spec.ts`
 
