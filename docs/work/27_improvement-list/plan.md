@@ -1,9 +1,9 @@
 # Work through the improvement list of 2026-11-11
 
 Status: active
-Owner: claude/worktree-improvement-list (coordinator)
+Owner: Claude on main, from the Windows machine (coordinator)
 Created: 2026-11-11
-Updated: 2026-11-11
+Updated: 2026-12-16
 
 ## Problem and outcome
 
@@ -137,3 +137,12 @@ Never pushed, and lost with their worktrees: unit 28's lighting (its review reco
 Overtaken by unit 34: item 1 (its M7), item 4 (procedural materials, M7), item 5 (real objects in their real galleries, paintings at 128 × 128, forms by kind), item 9 (every numbered gallery a room, M3), and item 6's touch walking (landed 2026-12-12).
 
 Not taken up anywhere, as far as main shows: items 2 and 3 (the first impression and wayfinding; unit 31's plan stands), item 8 (surroundings and the sun; unit 32's plan and its research stand), item 10's second part (the README's picture and the link preview's image), item 11 (the fidelity leftovers; their research is on main), and the faster gate (unit 33's plan stands). The owner decides whether this session takes them up beside unit 34's.
+
+Taken up again on 2026-12-16: the owner said "Yes, take them". All of it is done on `main` in the primary checkout, as AGENTS.md now asks, in small commits, one writer at a time in any one area, with `npm run verify` green on every pushed tree and `npm run budgets` where a frame's cost can change. Work unit 34 (Codex, on another machine) pushes to the same `main`: pull before each push, and keep out of what it holds: the numbered galleries' data, rooms, placement and forms (`src/model/galleries/**`, `scripts/met-floormap*`, `scripts/met-galleries*`, `scripts/met-paintings*`), the collection's forms and samples, and its materials and lights, except where an item below needs a line there, which is then said in the commit.
+
+The order, each item's plan in its own work unit:
+1. Item 10, second part: one render committed as a JPEG under 300 KiB, in `public/`, shown in the README and named by the page's link-preview tags; the invariant in AGENTS.md that keeps renders out of git gets this one exception (the owner's decision of 2026-11-11). Small enough to be recorded here.
+2. Items 2 and 3, unit 31: its plan is read again against today's page before any of it is built, since the View menu now lists a visit to each numbered gallery and the page has touch controls.
+3. Item 8, unit 32: landing A (the data, from `docs/research/surroundings.md`) as planned; landings B and C after reading what unit 34's lighting and materials changed in `src/viewer/environment.ts`.
+4. Item 11: the groups unit 34's rooms do not rebuild first (the Medieval Sculpture Hall, the Petrie Court's walls, the exterior ones); gallery 600 and the patio wait until unit 34's M3 says what it does with those rooms.
+5. Unit 33, the faster gate: when the gate is what the work waits for.
