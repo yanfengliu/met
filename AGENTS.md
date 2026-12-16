@@ -122,7 +122,7 @@ Each session sets its own `MET_PORT` (default 5310) for `npm run dev` and `npm r
 
 ## Invariants & boundaries
 
-- Reference photos are never committed. `docs/research/` records each one's URL, licence and what it shows; local copies, renders and captures live only under ignored paths (`.shots/`, `output/`, `tmp/`, `research/cache/`).
+- Reference photos are never committed. `docs/research/` records each one's URL, licence and what it shows; local copies, renders and captures live only under ignored paths (`.shots/`, `output/`, `tmp/`, `research/cache/`). One render is the exception (owner, 2026-11-11): `public/preview.jpg`, the README's picture and the page's link-preview image, a 1200×630 JPEG under 300 KiB, retaken by hand when the look changes (docs/design/spec.md, First load: Head).
 - Screenshot contract: `?shot=1` renders the requested state with no animation and sets `window.__shotReady` after at least 5 frames; the renderer keeps `preserveDrawingBuffer: true`; capture reads state only from the read-only `window.__met`.
 - Determinism contract: building the steps gives the same meshes (instance matrices, counts, visibility) and lights byte for byte every time, which `src/build/timeline.test.ts` asserts; the page builds them once, and nothing it does afterwards writes them but layer masks (the door layer's and the floor view's).
 
