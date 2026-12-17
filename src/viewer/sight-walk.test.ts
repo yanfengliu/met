@@ -9,11 +9,16 @@
  * - set down at a spawn, the frame that prepares is drawn from the last eye with its masks, the next from the new eye with the new ones;
  * - on leaving, the orbit camera at the eye draws both again;
  * - started already placed, as capture mode starts it, the first frame has the eye's masks.
+ * The last test reads the page's own frame from src/main.ts as it is written: those calls, each once, in that order, the filter's answer drawing the
+ * frame, and the card's check and the render after it.
  * Red proofs: docs/learning/gate-proofs.md, under this file's name.
- * Bound: the page's order is written here as src/main.ts has it, not read from it: no material of the model carries a sight distance for a browser
- * test to see the page's own call by. This holds what that call relies on: where walk mode and the rig leave the camera in each frame, and when walk
- * mode prepares.
+ * Bound: no material of the model carries a sight distance for a browser test to see the page's own call by, so the page's order is held by its
+ * source's text and what it relies on by the frames here: where walk mode and the rig leave the camera in each frame, and when walk mode prepares.
  */
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { Vector3 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -94,6 +99,15 @@ function page(): { walk: WalkMode; rig: CameraRig; frame: (keys?: readonly strin
   return { walk, rig, frame };
 }
 
+/** The page's frame function as src/main.ts writes it, from its first line to the request for the next frame. */
+function pageFrame(): string {
+  const source = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', 'main.ts'), 'utf8');
+  const start = source.indexOf('const frame = (now: number): void => {');
+  const end = source.indexOf('requestAnimationFrame(frame);', start);
+  if (start < 0 || end < 0) throw new Error('src/main.ts: the frame function was not found, and this test reads the order of its calls.');
+  return source.slice(start, end);
+}
+
 describe('the sight filter in the page’s frame, on the real walk mode and camera rig', () => {
   beforeEach(() => {
     vi.stubGlobal('document', { addEventListener: () => undefined, pointerLockElement: null, exitPointerLock: () => undefined });
@@ -152,5 +166,13 @@ describe('the sight filter in the page’s frame, on the real walk mode and came
     walk.enter(place(`0,0,45,0,${String(EYE_Y)},60`));
     walk.prepareNow();
     expect(frame()).toEqual({ changed: true, masks: [0, 1], from: [0, EYE_Y, 45] });
+  });
+
+  it('is the order of the page’s own frame: walk mode’s frame, the rig’s update, the filter, whose answer draws the frame, then the card’s check and the render', () => {
+    const body = pageFrame();
+    const calls = ['walk.frame(', 'rig.update()', 'if (sight.frame(walk, rig.camera.position)) needsRender = true;', 'artLabel.frame(', 'viewer.render()'];
+    const written = calls.map((call) => ({ call, at: body.indexOf(call), again: body.indexOf(call, body.indexOf(call) + 1) }));
+    expect(written.filter((w) => w.at < 0 || w.again >= 0).map((w) => `the page’s frame writes "${w.call}" ${w.at < 0 ? 'nowhere' : 'more than once'}`)).toEqual([]);
+    expect([...written].sort((a, b) => a.at - b.at).map((w) => w.call), 'the calls in the order the page’s frame writes them').toEqual(calls);
   });
 });
