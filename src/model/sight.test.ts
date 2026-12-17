@@ -10,6 +10,9 @@
  * - From no place do the meshes with a sight distance draw 300,000 triangles or more (`MAX_SIGHT_TRIANGLES`).
  * - The reading adds up to the timeline's own count: the meshes without a sight distance are the same from every place, and with none carrying
  *   one they are every mesh and every triangle of `Timeline.stats`.
+ * - The detail layer's drawn cost from the same places (Page: Detail layer; src/viewer/detail-near.ts `nearSet`, nothing yet drawn, no cut): from
+ *   none over its budget of triangles and calls, and from exactly the places `DETAIL_PLACES` states, with their objects, triangles and calls, so a
+ *   new detailed object, or one moved, is seen here.
  * The filter and the reading have their own tests on a fixture that does have such meshes: src/viewer/sight-view.test.ts, sight-cost.test.ts.
  * Red proofs: docs/learning/gate-proofs.md, under this file's name.
  * Bound: the eye stands 1.6 m over each place's floor level as its list gives it, where the walker's settles within centimetres of it; the reading
@@ -22,6 +25,7 @@ import { SEQUENCE } from '../build/sequence.js';
 import { materialName, sightOf } from '../build/sight.js';
 import { Timeline } from '../build/timeline.js';
 import { visits } from '../viewer/gallery-views.js';
+import { NEAR, nearSet } from '../viewer/detail-near.js';
 import { drawnCost, SightView } from '../viewer/sight-view.js';
 import type { DrawnCost } from '../viewer/sight-view.js';
 import { DEFAULT_SPAWN, SPAWNS } from '../walk/spawns.js';
@@ -35,6 +39,11 @@ import type { Route } from './hunt/routes.js';
  * here; until then the checks from the plaza and under the cap hold of nothing.
  */
 const SIGHT_MATERIALS: number = 0;
+/**
+ * The places from which the detail layer draws objects in detail, and what: the standing armour 22973 from gallery 375's eye, 5.7 m from it through
+ * the Arms and Armor Court's south wall, which the near set does not read.
+ */
+const DETAIL_PLACES: readonly string[] = ['gallery 375: 1 object, 54366 triangles in 1 call'];
 /** The most triangles the meshes with a sight distance may draw from one place, exclusive (docs/design/spec.md, Budgets). */
 const MAX_SIGHT_TRIANGLES = 300_000;
 
@@ -104,6 +113,15 @@ describe('the finished model’s sight distances', () => {
   it(`draw under ${String(MAX_SIGHT_TRIANGLES)} triangles from every place`, () => {
     const over = costs().filter((c) => !(c.cost.sight.triangles < MAX_SIGHT_TRIANGLES)).map((c) => `${c.name}: ${String(c.cost.sight.triangles)} triangles in ${String(c.cost.sight.meshes)} meshes`);
     expect(over).toEqual([]);
+  });
+
+  it(`draw in detail within the detail layer's budget from every place, and from ${String(DETAIL_PLACES.length)} alone`, () => {
+    const objects = timeline.details.map((o) => ({ box: o.box, reach: o.detail.reach, triangles: o.detail.triangles }));
+    const sets = places.map((p) => ({ name: p.name, set: nearSet(objects, p.eye, new Set(), null) }));
+    expect(sets.filter((s) => s.set.triangles > NEAR.triangles || s.set.calls > NEAR.calls).map((s) => s.name)).toEqual([]);
+    const drawing = sets.filter((s) => s.set.wanted.length > 0);
+    const plural = (n: number, word: string): string => `${String(n)} ${word}${n === 1 ? '' : 's'}`;
+    expect(drawing.map((s) => `${s.name}: ${plural(s.set.wanted.length, 'object')}, ${String(s.set.triangles)} triangles in ${plural(s.set.calls, 'call')}`)).toEqual(DETAIL_PLACES);
   });
 
   it('add up to the timeline’s own count: the rest is the same from every place, and every mesh and triangle while no material carries one', () => {
