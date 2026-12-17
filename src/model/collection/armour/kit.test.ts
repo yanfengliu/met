@@ -4,8 +4,8 @@
  *   its reply crossing as the browser carries them) and under Node, and its far form, the timeline's cheap piece, the same bytes on every build;
  * - it has every part a standing armour has and no other, and stood evenly (its right side's joints the mirror of its left's, where its stance
  *   sets the left foot forward and out), each left part is the mirror of its right one within 2 cm;
- * - cut level, its width is the photograph's within 2 cm at 20 heights and its helmet's within 8 mm at 10, and every limb's plate cut level is a
- *   ring of 12 or more segments;
+ * - cut level, its width is the photograph's within 2 cm at 20 heights and its helmet's within 8 mm at 10, and every limb's plates cut square
+ *   to the limb through their middle are round, a ring of 12 or more segments: no joint of the outline turns more than 30° but at a ridge it declares;
  * - its plates are smooth: between neighbouring triangles of one plate's surface the turn is at most 25°, but for the creases each part declares
  *   here by their count, which may only fall. The plates' rims, the fittings and the glove's fingers, drawn with eight sides on purpose, are no plate
  *   surface (./loft.ts `plate`, ./sculpt.ts `smoothFrom`).
@@ -35,6 +35,8 @@ const FAR_SHA256 = '56c2663daf823c04453fe590759bfb590745379560598c556563288be13d
 const SIDES = ['pauldron', 'upper cannon', 'couter', 'lower cannon', 'gauntlet', 'tasset', 'cuisse', 'poleyn', 'greave', 'sabaton'];
 const PARTS = ['base', 'helmet', 'helmet rim', 'visor', 'bevor', 'gorget', 'breastplate', 'backplate', 'fauld', ...SIDES.flatMap((s) => [`left ${s}`, `right ${s}`])];
 const LIMBS = ['upper cannon', 'lower cannon', 'cuisse', 'greave'].flatMap((s) => [`left ${s}`, `right ${s}`]);
+/** The ridges a limb's cut may cross: a greave's medial ridge down the shin (./leg.ts `greave`, its loft's `ridge`), sharper than 30° where it stands out most. */
+const RIDGES: Readonly<Record<string, number>> = { 'left greave': 1, 'right greave': 1 };
 
 /** The photograph's half-widths: [height over the sole in metres, half the silhouette's width in metres]. The sole stands 0.035 m over the stand's foot. */
 const SOLE = 0.035;
@@ -57,24 +59,93 @@ if (piece === undefined) throw new Error(`The kit's table has no armour ${String
 const near: Built = standingArmour(piece);
 const at = (array: ArrayLike<number>, k: number): number => array[k] ?? Number.NaN;
 
-/** The near form cut level at height `y`: its least and greatest x where triangles cross it, and how many cross, of those `keep` passes. */
-function section(built: Built, y: number, keep: (t: number) => boolean = () => true): { lo: number; hi: number; crossing: number } {
-  const p = built.mesh.position;
+type Point = readonly [number, number, number];
+/** A plane: a point on it and its unit normal. */
+interface Plane {
+  readonly at: Point;
+  readonly normal: Point;
+}
+const dot = (u: Point, v: Point): number => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+const vertexOf = (built: Built, k: number): Point => [at(built.mesh.position, k * 3), at(built.mesh.position, k * 3 + 1), at(built.mesh.position, k * 3 + 2)];
+const level = (y: number): Plane => ({ at: [0, y, 0], normal: [0, 1, 0] });
+
+/** Where edge a–b of the near form crosses `plane`, worked from its lower-numbered end so both its triangles find the same point. */
+function crossingOf(built: Built, a: number, b: number, plane: Plane): Point | null {
+  const [p, q] = a < b ? [vertexOf(built, a), vertexOf(built, b)] : [vertexOf(built, b), vertexOf(built, a)];
+  const side = (v: Point): number => dot([v[0] - plane.at[0], v[1] - plane.at[1], v[2] - plane.at[2]], plane.normal);
+  const [dp, dq] = [side(p), side(q)];
+  if (dp * dq >= 0) return null;
+  const f = dp / (dp - dq);
+  return [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, p[2] + (q[2] - p[2]) * f];
+}
+
+/** The near form cut level at height `y`: its least and greatest x. */
+function section(built: Built, y: number): { lo: number; hi: number } {
   const index = built.mesh.index;
-  let [lo, hi, crossing] = [Infinity, -Infinity, 0];
+  let [lo, hi] = [Infinity, -Infinity];
+  for (let t = 0; t < index.length; t += 3) {
+    for (let e = 0; e < 3; e += 1) {
+      const point = crossingOf(built, at(index, t + e), at(index, t + ((e + 1) % 3)), level(y));
+      if (point !== null) [lo, hi] = [Math.min(lo, point[0]), Math.max(hi, point[0])];
+    }
+  }
+  return { lo, hi };
+}
+
+/** The plane square to the long axis of the vertices `keep` passes, through their middle: the axis their spread is greatest along. */
+function crossCut(built: Built, keep: (k: number) => boolean): Plane {
+  const points: Point[] = [];
+  for (let k = 0; k < built.mesh.position.length / 3; k += 1) if (keep(k)) points.push(vertexOf(built, k));
+  const mean: Point = [0, 1, 2].map((i) => points.reduce((sum, p) => sum + at(p, i), 0) / points.length) as unknown as Point;
+  const spread = [0, 1, 2].map((i) => [0, 1, 2].map((j) => points.reduce((sum, p) => sum + (at(p, i) - at(mean, i)) * (at(p, j) - at(mean, j)), 0)));
+  let axis: Point = [0.3, 1, 0.2];
+  for (let n = 0; n < 60; n += 1) {
+    const next = [0, 1, 2].map((i) => [0, 1, 2].reduce((sum, j) => sum + at(spread[i] ?? [], j) * at(axis, j), 0));
+    const length = Math.hypot(...next) || 1;
+    axis = next.map((v) => v / length) as unknown as Point;
+  }
+  return { at: mean, normal: axis };
+}
+
+const SLIVER = 0.003;
+
+/**
+ * The cut through the triangles `keep` passes, as the turns of its outline: at each place two of its segments meet (an edge both their triangles
+ * share), the angle in degrees between them. A ring of n even segments turns 360°/n at each.
+ */
+function outlineTurns(built: Built, plane: Plane, keep: (t: number) => boolean): number[] {
+  const index = built.mesh.index;
+  const ends = new Map<number, Point[]>();
+  const joints = new Map<number, Point>();
   for (let t = 0; t < index.length; t += 3) {
     if (!keep(t)) continue;
-    let crossed = false;
+    const found: [number, Point][] = [];
     for (let e = 0; e < 3; e += 1) {
       const [a, b] = [at(index, t + e), at(index, t + ((e + 1) % 3))];
-      const [ya, yb] = [at(p, a * 3 + 1), at(p, b * 3 + 1)];
-      if ((ya - y) * (yb - y) > 0 || ya === yb) continue;
-      const x = at(p, a * 3) + (at(p, b * 3) - at(p, a * 3)) * ((y - ya) / (yb - ya));
-      [lo, hi, crossed] = [Math.min(lo, x), Math.max(hi, x), true];
+      const point = crossingOf(built, a, b, plane);
+      if (point !== null) found.push([Math.min(a, b) * 0x100000 + Math.max(a, b), point]);
     }
-    if (crossed) crossing += 1;
+    const [first, second] = found;
+    if (found.length !== 2 || first === undefined || second === undefined) continue;
+    // At each end, the segment's other end: the joint's two segments then give the turn there.
+    for (const [[key, point], other] of [[first, second[1]], [second, first[1]]] as const) {
+      ends.set(key, [...(ends.get(key) ?? []), other]);
+      joints.set(key, point);
+    }
   }
-  return { lo, hi, crossing };
+  const turns: number[] = [];
+  for (const [key, others] of ends) {
+    const [p, q] = others;
+    const joint = joints.get(key);
+    if (others.length !== 2 || p === undefined || q === undefined || joint === undefined) continue;
+    const u: Point = [joint[0] - p[0], joint[1] - p[1], joint[2] - p[2]];
+    const v: Point = [q[0] - joint[0], q[1] - joint[1], q[2] - joint[2]];
+    // A sliver where the cut grazes a triangle's corner says nothing of the ring's roundness: a joint beside one under 3 mm is passed over.
+    if (Math.hypot(...u) < SLIVER || Math.hypot(...v) < SLIVER) continue;
+    const cos = dot(u, v) / (Math.hypot(...u) * Math.hypot(...v));
+    turns.push((Math.acos(Math.min(1, Math.max(-1, cos))) * 180) / Math.PI);
+  }
+  return turns;
 }
 
 const sha256 = (arrays: readonly ArrayBufferView[]): string => {
@@ -115,7 +186,7 @@ describe('the standing armour 22973 as the kit builds it', () => {
     }
   });
 
-  it('is as wide as its photograph within 2 cm at 20 heights, its helmet within 8 mm at 10, and its limbs’ plates are cut in rings of 12 or more', () => {
+  it('is as wide as its photograph within 2 cm at 20 heights, its helmet within 8 mm at 10, and its limbs’ plates are cut in rings turning at most 30° a segment', () => {
     const misses = (rows: readonly (readonly [number, number])[], tolerance: number): string[] =>
       rows.flatMap(([height, half]) => {
         const { lo, hi } = section(near, SOLE + height);
@@ -127,11 +198,16 @@ describe('the standing armour 22973 as the kit builds it', () => {
     const index = near.mesh.index;
     for (const limb of LIMBS) {
       const part = near.partNames.indexOf(limb);
-      const bounds = near.parts[limb];
-      if (part < 0 || bounds === undefined) throw new Error(`No ${limb}.`);
-      const surface = (t: number): boolean => [0, 1, 2].every((e) => near.partOf[at(index, t + e)] === part && near.smooth[at(index, t + e)] === 1);
-      const { crossing } = section(near, (bounds.min[1] + bounds.max[1]) / 2, surface);
-      expect(crossing, limb).toBeGreaterThanOrEqual(12);
+      if (part < 0) throw new Error(`No ${limb}.`);
+      // Cut square to the whole part's long axis through the middle of the limb's steel: its plates' smooth surfaces, not the cloth sleeve under
+      // them nor the leather straps that close them.
+      const mine = (k: number): boolean => near.partOf[k] === part && near.smooth[k] === 1 && at(near.finish, k * 2 + 1) > 0.5;
+      const plane = { at: crossCut(near, mine).at, normal: crossCut(near, (k) => near.partOf[k] === part).normal };
+      const turns = outlineTurns(near, plane, (t) => [0, 1, 2].every((e) => mine(at(index, t + e))));
+      // Twelve segments or more to a round limb: no joint of its cut turns more than 30°.
+      // Twelve segments or more to a round limb: no joint of its cut turns more than 30°, but at the ridges it declares.
+      const sharp = turns.filter((turn) => turn > 30);
+      expect([turns.length >= 12, sharp.length <= (RIDGES[limb] ?? 0)], `${limb}: ${String(turns.length)} joints, ${sharp.map((turn) => `${turn.toFixed(1)}°`).join(', ') || 'none'} over 30°`).toEqual([true, true]);
     }
   });
 

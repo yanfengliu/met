@@ -34,14 +34,16 @@ function arrays(mine: MeshBuilder, theirs: ModelBuilder): { mine: number[][]; th
   };
 }
 
-/** A bumpy band of rows round an axis, or across a sheet: `rows` × `columns` points, some rows pinched to a pole. */
+/** A bumpy band of rows round an axis, or across a sheet: `rows` × `columns` points, some first rows pinched to a point. */
 function rowsOf(next: () => number, rows: number, columns: number, round: boolean): [number, number, number][][] {
   return Array.from({ length: rows }, (_, j) => {
     const pole = j === 0 && next() < 0.3;
     return Array.from({ length: columns }, (_, i): [number, number, number] => {
       const a = (2 * Math.PI * i) / columns;
       const r = pole ? 0 : 0.5 + next() * 0.4;
-      return round ? [Math.cos(a) * r, j * 0.2 + next() * 0.05, Math.sin(a) * r] : [i * 0.1, next() * 0.08, j * 0.1 + next() * 0.02];
+      // A sheet's pinched row leaves its last point only triangles without area: its normal is the nearest quad's with one.
+      if (!round) return pole ? [0, 0, 0] : [i * 0.1, next() * 0.08, j * 0.1 + next() * 0.02];
+      return [Math.cos(a) * r, j * 0.2 + next() * 0.05, Math.sin(a) * r];
     });
   });
 }
