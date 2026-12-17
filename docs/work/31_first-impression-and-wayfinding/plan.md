@@ -55,7 +55,7 @@ Each landing is small commits on `main`, `npm run verify` green on the pushed tr
 ## Implementation steps
 
 - [x] Landing 1, the opening view and the line, by a worker on 2026-12-17: `09e137d` the `entrance` preset, a new `box` kind; `79c1344` the browser tests take the opening view from `DEFAULT_PRESET`; `9f40ca9` the page opens on `entrance`; `49fb6d0` the title block and the page's name; `89ad385` and `ee4e007` the red proofs' record; `5bd575f` the standard shots of the opening view.
-- [ ] Landing 2.
+- [ ] Landing 2. With it, review 0's note: `scripts/capture.test.ts` holds each added shot's file name together with its query and viewport.
 - [ ] Landing 3.
 
 ## Outcome
@@ -68,4 +68,4 @@ The title block (`src/ui/intro.ts`) greets a load that names no place and leaves
 
 Gates on `99ae93f`, this landing's last code commit `5bd575f` under a docs-only commit of another session: `npm run verify` green, 822 unit tests and 126 browser tests (12.1 min), printing two slow frames of Weston's door's swing as over its budget, not asserted; `npm run budgets` green at its first run, the 7 tests tagged `@budget` and the unit tests' headroom; `npm run shots`, 57 images, the page's at both sizes read at native size. A record correction: `9f40ca9`'s message puts the orbit keys at about 150 m a second from `aerial-ne`; on a site-sized box its fit stands about 600 m from its target, so about 300.
 
-Not done here: the plan's bounded review of the landing; landings 2 and 3.
+Reviewed on 2026-12-17 (`reviews/0_implementation.md`): one lane approved with two notes and nothing to repair, the other could not run. Not done here: landings 2 and 3.
