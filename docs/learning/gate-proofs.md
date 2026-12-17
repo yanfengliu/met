@@ -297,3 +297,12 @@ Each defect was planted on the landing's own tree before its commit, the spec ru
 - The block under the open View panel (its stepping-aside rule taken out): "steps aside" red at both sizes, "the block under the open panel": visible for hidden.
 - The name at the top right (`right: 12px` for `left: 12px`): "Esc dismisses it" red at both sizes, "after Esc: controls page-name lies over": `view-menu-button`.
 - The name at the bottom left (20 px off the bottom and the left): the touch test red only where walking by touch puts the arrows there, after its orbit view's check of the name passed, "walking by touch, the hint gone: controls page-name lies over": `touch-left`, `touch-back`, `touch-right`.
+
+### The opening view: `src/viewer/presets.test.ts`, `tests/e2e/camera.spec.ts` and `tests/e2e/menus.spec.ts` (work unit 31, landing 1)
+
+Each made on the landing's own tree before its commit and undone; the e2e plants were run through the gate lock.
+
+- The front's share at the two shapes (`presets.test.ts`, "the opening view"): with `DEFAULT_PRESET` still `aerial-ne`, red, "the share of the width the front spans at 1280 by 720": 0.0546 for at least 0.8; with the wide framing's margin 1.1, 0.7229; with the tall framing turned to the wide one's direction, "the share of the height the front fills at 390 by 844": 0.2609 for at least a third.
+- A box preset's framings and blend (`presets.test.ts`): with a switch from the tall framing to the wide one at aspect 1, red, "the largest move of the camera in one step of the blend": 46.75 m for under 1; with the wide framing alone at every shape, "entrance at 0.462: along its framing's direction": cos 0.8200 for 1.
+- No refit of a box preset after a resize (`refit` in `src/main.ts` skipping `box` presets): `camera.spec`'s opening view test red, "metres from the opening view framed again for 390x844": 66.48 for under 0.001.
+- A box preset framed for a square canvas (`presetPose` in `src/main.ts` passing aspect 1 for a `box` preset): `menus.spec`'s every-preset test red, "entrance: camera 47.94, 7.10, 59.05 looking at 0, 14.15, 1.70, 27.9702 m from the preset framed at the canvas's shape".
