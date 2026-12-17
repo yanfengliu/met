@@ -8,7 +8,7 @@
  * and the camera's layers, its BVH built as it joins, until it is unregistered, and one registered for the hit query alone is passed by the zoom.
  * Bound: boxes and straight rays, no WebGL.
  */
-import { BoxGeometry, InstancedMesh, Layers, Matrix4, MeshStandardMaterial, Quaternion, Ray, Vector3 } from 'three';
+import { BoxGeometry, InstancedMesh, Layers, Matrix4, MeshBasicMaterial, MeshStandardMaterial, Quaternion, Ray, Vector3 } from 'three';
 import type { Material } from 'three';
 import { describe, expect, it } from 'vitest';
 
@@ -165,6 +165,15 @@ describe('ModelPicker.hit, the hit query', () => {
     expect(picker.hit(eye, tagged)?.tag).toEqual(art);
     for (const mesh of timeline.steps[0]?.meshes ?? []) mesh.layers.mask = 0;
     expect(picker.hit(eye, tagged)).toBeNull();
+  });
+
+  it('counts only drawn instances: none in a material three.js does not draw, as an armour’s walk proxy (src/model/collection/armour/far.ts)', () => {
+    const proxy = new MeshBasicMaterial({ name: 'proxy', visible: false });
+    const { picker } = scene([{ near: 3, material: proxy, tag: art }, { near: 4, material: stone }, { near: 5, material: bronze, tag: art }]);
+    expect(picker.distance(eye), 'the zoom heads for the first surface drawn').toBeCloseTo(4, 6);
+    const first = picker.hit(eye);
+    expect([first?.distance, first?.tag], 'the first surface drawn, the wall').toEqual([expect.closeTo(4, 6), null]);
+    expect(picker.hit(eye, tagged), 'the undrawn piece answers for no artwork, and the wall behind it hides the one behind that').toBeNull();
   });
 
   it('serves a pointer ray from an orbit camera far off: through a skylight’s glass to an artwork in a vitrine', () => {

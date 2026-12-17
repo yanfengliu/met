@@ -42,9 +42,12 @@ export function cutBySection(material: Material): boolean {
   return material.userData['sectionCut'] !== false;
 }
 
-/** Whether the cap pass draws meshes of `material`: those the cut clips, except transparent ones (glass would show its back faces in the cut colour). */
+/**
+ * Whether the cap pass draws meshes of `material`: those the cut clips, except transparent ones (glass would show its back faces in the cut colour)
+ * and those three.js does not draw (an armour's walk proxy, src/model/collection/armour/far.ts), which show nothing to cut.
+ */
 export function cappedBySection(material: Material): boolean {
-  return cutBySection(material) && !material.transparent;
+  return cutBySection(material) && !material.transparent && material.visible;
 }
 
 /** Whether the cap pass draws `mesh`: one of several materials, or of one `cappedBySection` takes, unless its geometry is a sheet, with no inside to show. */

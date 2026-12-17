@@ -7,7 +7,7 @@
  * Bound: the planes `attach` hands out, without WebGL; what the GPU draws is checked by eye in the cut-aerial-ne and cut-top captures, and the cut colour
  * a floor view shows by tests/e2e/floors.spec.ts.
  */
-import { BoxGeometry, InstancedMesh, PlaneGeometry } from 'three';
+import { BoxGeometry, InstancedMesh, MeshBasicMaterial, PlaneGeometry } from 'three';
 import type { Material } from 'three';
 import { describe, expect, it } from 'vitest';
 
@@ -88,6 +88,10 @@ describe('section cut materials', () => {
     expect(cappedBySection(palette.glass)).toBe(false);
     expect(cappedBySection(palette.limestone)).toBe(true);
     expect(cappedBySection(palette.water)).toBe(true);
+    // A material three.js does not draw shows nothing to cut, as an armour's walk proxy, a closed box solid for the walk alone.
+    const undrawn = new MeshBasicMaterial({ name: 'undrawn', visible: false });
+    expect(cappedBySection(undrawn)).toBe(false);
+    expect(capsMesh(new InstancedMesh(new BoxGeometry(), undrawn, 1))).toBe(false);
   });
 
   it('leaves a sheet out of the cap pass whatever its material, a surface with no inside to show (src/model/lib/sheet.ts)', () => {
