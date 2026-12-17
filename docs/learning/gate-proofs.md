@@ -306,3 +306,59 @@ Each made on the landing's own tree and undone: the unit test's before the commi
 - A box preset's framings and blend (`presets.test.ts`): with a switch from the tall framing to the wide one at aspect 1, red, "the largest move of the camera in one step of the blend": 46.75 m for under 1; with the wide framing alone at every shape, "entrance at 0.462: along its framing's direction": cos 0.8200 for 1.
 - No refit of a box preset after a resize (`refit` in `src/main.ts` skipping `box` presets): `camera.spec`'s opening view test red, "metres from the opening view framed again for 390x844": 66.48 for under 0.001.
 - A box preset framed for a square canvas (`presetPose` in `src/main.ts` passing aspect 1 for a `box` preset): `menus.spec`'s every-preset test red, "entrance: camera 47.94, 7.10, 59.05 looking at 0, 14.15, 1.70, 27.9702 m from the preset framed at the canvas's shape".
+
+### The sight distance (work unit 35): `src/build/sight.test.ts`, `src/viewer/sight-view.test.ts`, `src/viewer/sight-pick.test.ts`, `src/viewer/sight-walk.test.ts`, `src/viewer/sight-cost.test.ts` and `src/model/sight.test.ts`
+
+Each fault was planted on the landing's own tree, the named test run and the fault undone, the planted file checked by its hash against a copy taken before. A fault in a file the page served at the time was planted while holding the gate lock, so that no other gated run could load it. With all undone, the six files' 36 tests pass.
+
+`src/build/sight.test.ts`, faults in `src/build/sight.ts`:
+
+- A flag that is no distance refused by the reader: red with `sightOf` taking a wrong flag for none, "sightOf 0: expected [Function] to throw an error", and with a text that reads as a number taken, "the text "60": expected [Function] to throw".
+- A distance that is not a finite number above zero refused by the setter: red with zero taken, "seenWithin 0: expected [Function] to throw", and with an infinite one taken, "seenWithin Infinity".
+- Nothing written for a refused value: red with the setter writing before it checks, "nothing written for 0: expected { sight: +0 } to deeply equal {}".
+- The material's other flags kept: red with the setter replacing them, "expected { sight: 60 } to deeply equal { solid: false, …(2) }".
+
+`src/viewer/sight-view.test.ts`, faults in `src/viewer/sight-view.ts`:
+
+- A mesh hidden beyond its sight distance: red with the filter never hiding, in six tests, "from a walking eye far from everything: expected [] to deeply equal [ Array(5) ]".
+- Every mesh drawn in the orbit view: red with the filter hiding there as for an eye, "in the orbit view from the start: expected [ Array(5) ] to deeply equal []", and with the orbit view leaving the masks as they stand, in three tests.
+- A mesh at its sight distance exactly drawn: red with the distance to be under it, "at the rider's sight distance exactly".
+- The distance measured to the bounds, zero inside them: red with it measured to the box's middle (the hand's eye "in the middle of the court", the 400 random eyes and both frame tests) and with the farthest axis alone taken for it ("oblique to the rider, 20.30 m from its box", and the random eyes).
+- Whether a mask changed: red with yes always and with no always, in the orbit view's test, the random eyes', "says whether a mask changed" and the frame's.
+- No other mesh's mask owned: red with every mesh taken, flag or none, in eight tests, "owns no other mesh's mask" among them.
+- Nothing else of the timeline written: red with the filter hiding by `visible` as well, "timeline state, in the middle of the court: expected 'court#0: count/visible 1/false vs 1/t…' to be null", and by the instance count as well, "…0/true vs 1/tr…".
+- The number hidden: red with the shown counted, "expected +0 to be 5".
+- Each guard: red with it switched off, its own test failing with "expected [Function] to throw an error": the material solid for the walker, the one that casts shadows, the landscape one, the door leaf's, and the mesh without bounds. With an artwork's tag taken for a door's, the test of a material the filter takes throws the door's message.
+- The frame's rule: red with the camera filtered while walk mode prepares, "while walk mode prepares: expected { changed: true, hidden: [ …(4) ] } to deeply equal { changed: false, hidden: [] }"; with every mesh shown while it prepares, "while walk mode prepares again: expected { changed: true, hidden: [] }"; with the masks left alone in the orbit view, "back in the orbit view: expected { changed: false, hidden: [ …(4) ] }"; and with the orbit camera filtered as a walker's eye, "the orbit view: expected { changed: true, hidden: [ …(4) ] }".
+
+`src/viewer/sight-pick.test.ts`, faults in the modules that read the camera's layers:
+
+- A hidden mesh not the zoom's surface, the click's answer or the look target: red with the picker's check of the camera's layers taken out (`src/viewer/pick.ts`), "expected { zoom: '5.000 m', click: '7', …(1) } to deeply equal { zoom: '8.000 m', click: '8', …(1) }", and the card's test with it, "a click on it meets the artwork behind: expected null to be '8'".
+- A hidden piece not drawn for its card: red with the layers' check taken out of `drawnPiece` (`src/viewer/art-label.ts`), "hidden: no piece of artwork 7 is drawn: expected [ true, '7' ] to deeply equal [ false, null ]".
+- The face a cut leaves on a hidden mesh on no layer the camera draws: red with the cap pass no longer giving its stand-in the source's mask (`src/viewer/cap-pass.ts`), "hidden: expected { 'cap:room#0': true, …(1) } to deeply equal { 'cap:room#0': false, …(1) }".
+- The filter itself: red with it never hiding, in the picker's test and the card's, as they stood before the cap pass's was added.
+
+`src/viewer/sight-walk.test.ts`:
+
+- The filter called after walk mode's frame and the camera's update: red, both tests, with the test's own frame calling it before walk mode's, "the first walking frame, from the eye over the place: expected { changed: false, … } to deeply equal { changed: true, … }".
+- The masks standing while walk mode prepares: red with `frame` filtering by the camera then, "walk mode prepares: expected { changed: true, …(2) } to deeply equal { changed: false, …(2) }".
+- Every mesh drawn in the orbit view: red with the filter hiding there, "the orbit view, 470 m off: expected { changed: true, …(2) } to deeply equal { changed: false, …(2) }", and with `frame` leaving the masks alone there, "back in the orbit view, the camera at the eye: expected { changed: false, …(2) }".
+- The filter itself: red, both tests, with it never hiding.
+- The order of the page's own frame, read from `src/main.ts`: red with the filter's call moved before walk mode's frame, before the rig's update, after the card's check and after the render, each "the calls in the order the page’s frame writes them"; and with the call taken out, and with its answer no longer drawing the frame, each naming the call the page's frame writes nowhere ("expected [ Array(1) ] to deeply equal []").
+
+`src/viewer/sight-cost.test.ts`, faults in `drawnCost`:
+
+- A mesh out of sight not counted: red with it counted, in three tests, "in the middle of the court: expected { sight: { meshes: 5, …(1) }, …(1) } to deeply equal { sight: { meshes: 2, …(1) }, …(1) }".
+- Those with a sight distance apart from the rest: red with them counted among the rest, in three tests, "expected { sight: { meshes: +0, …(1) }, …(1) } to deeply equal { sight: { meshes: 2, …(1) }, …(1) }".
+- Triangles counted as the timeline counts them: red with positions counted where there is an index, and with one instance counted a mesh, each in the hand-worked test and at the 400 eyes, and in `src/model/sight.test.ts`, whose rest no longer adds up to the timeline's ("333251 triangles without a sight distance of 2560545" with one instance a mesh).
+- No mask read: red with the reading going by the masks as they stand and not by the eye, "expected { meshes: 5, triangles: 108 } to deeply equal { meshes: +0, triangles: +0 }".
+- Every step read: red with the first step alone read, in the hand-worked test and at the 400 eyes, and in the model's, "5 meshes without a sight distance of 887".
+
+`src/model/sight.test.ts`. A material of the model was given the flag in the test's own set-up, before the timeline is built, so that no file the page serves changed; the two guards' proofs gave it in `src/model/palette.ts`:
+
+- The number of materials stated: red with the building's water seen within 40 m, "expected [ '"water"' ] to have a length of +0 but got 1", the rest no longer every mesh, "882 meshes without a sight distance of 887".
+- Nothing drawn from the plaza spawn: red, that test alone, with the limestone made passable and shadowless and seen within 30 m and one material stated, "expected { meshes: 38, triangles: 213502 } to deeply equal { meshes: +0, triangles: +0 }".
+- Under 300,000 triangles from every place: red with that limestone seen within 10 km, all 376 places listed, the plaza's reading "{ meshes: 157, triangles: 662226 }".
+- While any material carries one, some place draws a mesh of it: red with the water seen within 1 mm and one material stated, "places that draw a mesh with a sight distance: none: expected false to be true".
+- The page's guards over the model: red with the palette's bronze given a sight distance of 60 m, `Material "bronze" carries a sight distance (userData.sight, 60 m; step "hunt-windows", mesh hunt-windows#3) and is solid for the walker`; and with the palette's water given one, which the site's copy keeps, `Material "siteWater" carries a sight distance (… step "plaza-fountain-water", mesh plaza-fountain-water#0) and is landscape`. The reading refuses what the filter refuses, so the plaza's test and the cap's fail with the same message.
+- The places read: red with no export of the routes' module taken for a route, "expected [] to deeply equal ArrayContaining{…}"; with only each route's start read, "to have a length of 18 but got 9"; with no gallery visit read, "expected 0 to be greater than or equal to 100"; and with the plaza's spawn left out, "expected 2 to be greater than or equal to 3", the plaza's own test failing too, "expected undefined to deeply equal { meshes: +0, triangles: +0 }".
