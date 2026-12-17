@@ -42,6 +42,23 @@ With the work's screen the gate is green: one group of 565 pieces, its lowest po
 
 **Evidence:** `git show db1e297:docs/learning/lessons-evidence.md` reads the lesson's evidence back, and `git show db1e297:docs/learning/lessons.md` its line.
 
+## Closed connections that Windows never clears stop the browser tests at their setup
+
+**Lesson:** on Windows, closed sockets can stop clearing, and then the browser tests cannot load the page (`net::ERR_ADDRESS_IN_USE`) and the run hangs, whatever the change. On 2026-12-16, `npm run verify` on `0b5bdc3` (a picture, tags and a unit test; no page code) failed 10 of its first 34 browser tests so and hung at the 35th: 20,930 sockets waited in TIME_WAIT, holding 15,588 of the 16,384 local ports Windows hands out, in a session of Windows that Fast Startup had resumed after a month switched off. The owner's Restart cleared it: 70 waited afterwards, 415 just after a full run of the browser tests, and the same gate passed.
+
+**Gate:** `tests/e2e/global-setup.ts` asks `scripts/port-pool.ts` before it starts the browser, and the run stops there, naming the count, where to look and Restart as the fix, when `netstat -an`'s TCP rows in TIME_WAIT hold more than half of the 16,384 local ports. `scripts/port-pool.test.ts` holds the reading; the module's header names its bounds.
+
+**Proved red (2026-12-16):** each fault was planted on the finished work and undone.
+
+- The setup's reading given a table of 15,588 waiting ports in place of `netstat -an`'s: `npm run test:e2e -- smoke.spec` ended with status 1 in 20 s on "closed connections that Windows has not cleared (TIME_WAIT in `netstat -an`) hold 15588 of its 16384 local ports", thrown in `globalSetup`, and ran no test.
+- In `scripts/port-pool.ts`, the limit never reached (`waiting <= DYNAMIC_PORTS`): red, 2 tests, "runs at half of the local ports and stops at one more" and "stops on a table like 2026-12-16's, naming the count, where to look and the fix".
+- Rows counted in place of ports: red, 2 tests, "counts each local port once, over both families and every local address" and the table like 2026-12-16's, whose 20,930 rows hold 15,588 ports.
+- Every TCP row counted, whatever its state: red, "reads only TCP rows in TIME_WAIT".
+- The table read on every platform: red, "does not ask for the table off Windows".
+- The limit set to a quarter of the ports: red, "runs at half of the local ports and stops at one more".
+
+**Evidence:** `git show 9ba44bd:docs/learning/lessons-evidence.md` reads the lesson's evidence back, and `git show 9ba44bd:docs/learning/lessons.md` its line.
+
 ## Red proofs by gate
 
 ### `src/repo-conventions.test.ts`

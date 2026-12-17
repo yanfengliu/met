@@ -10,4 +10,4 @@ When the gate lands, prove it red by reintroducing the defect, record that in [g
 
 ## Rules
 
-- On Windows, closed sockets can stop clearing, and then the browser tests cannot load the page (`net::ERR_ADDRESS_IN_USE`) and the run hangs, whatever the change: before blaming it, read `netstat -an | grep -c TIME_WAIT` twice, minutes apart, and if the thousands there do not fall, ask the owner for a Restart, since Shut down with Fast Startup on resumes the same kernel. — **gate:** the e2e global setup refuses to start on Windows, naming the count and the fix, when sockets in TIME_WAIT hold more than half of the local port range, its reading unit-tested red on a table like 2026-12-16's ([evidence](lessons-evidence.md#closed-sockets-that-never-clear-fail-the-browser-tests-on-windows))
+None is waiting for its gate.

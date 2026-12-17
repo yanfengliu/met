@@ -11,6 +11,9 @@
  * Bound: one server per run, given 60 s to start, decided once, so a browser shown later, as UI mode's "show browser" asks, needs `--headed` when the run starts.
  * A kill of the runner's whole process tree, as `taskkill /T /F` does, ends the launcher with it, so neither removes the folder: nothing keeps running, since the job
  * ends with the launcher, but the folder stays in %TEMP%, as Playwright's own profiles did before (review 2, F3). tests/e2e/cursor.spec.ts is the gate.
+ *
+ * Before any of that it asks scripts/port-pool.ts whether the machine has local ports to give: on a Windows whose closed connections never clear, the browser
+ * cannot reach the dev server, tests fail on `net::ERR_ADDRESS_IN_USE` and the run hangs, so the setup stops there and says what to do.
  */
 import type { ChildProcess } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -20,6 +23,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 import type { FullConfig } from '@playwright/test';
 
+import { portPoolProblem, readNetstat } from '../../scripts/port-pool.js';
 import { browserPlace, startInWindowStation, TEST_BROWSER_ENDPOINT } from '../../scripts/window-station.js';
 
 const SERVER = join(import.meta.dirname, 'browser-server.ts');
@@ -94,6 +98,8 @@ async function stop(server: ChildProcess): Promise<void> {
 }
 
 export default async function globalSetup(config: FullConfig): Promise<(() => Promise<void>) | undefined> {
+  const ports = portPoolProblem(process.platform, readNetstat);
+  if (ports !== undefined) throw new Error(ports);
   const headless = config.projects.every((project) => project.use.headless !== false);
   const place = browserPlace(process.platform, headless, process.env);
   if (place.place === 'desktop') {
