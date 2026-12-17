@@ -1,6 +1,6 @@
 /**
  * The rig: where a man's joints are, standing and riding, and the frame of each limb. The reference figure is the Met's Armor for Field and Tilt
- * as it stands on its mount (object 22973, measured from its photographs): 1.765 m to the top of the comb, the waist of the cuirass at 1.03, the
+ * as it stands on its mount (object 22973, measured from its photographs, interior-images.md #90, #91 and #92): 1.765 m to the top of the comb, the waist of the cuirass at 1.03, the
  * knees at 0.465, the shoulders 0.43 apart between the joints and the feet 0.32 apart. Everything is in the figure's own frame: feet on y = 0,
  * facing +Z, the figure's left at +X. A limb is built hanging from its joint along −Y with its front at +Z, and `bone` carries it to the pose.
  */

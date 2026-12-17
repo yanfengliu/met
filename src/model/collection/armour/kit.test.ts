@@ -9,7 +9,7 @@
  * - its plates are smooth: between neighbouring triangles of one plate's surface the turn is at most 25°, but for the creases each part declares
  *   here by their count, which may only fall. The plates' rims, the fittings and the glove's fingers, drawn with eight sides on purpose, are no plate
  *   surface (./loft.ts `plate`, ./sculpt.ts `smoothFrom`).
- * The photograph is The Met's front view of 22973, DP-13125-002 (CC0), its silhouette read row by row against the backdrop with the figure's sole
+ * The photograph is The Met's front view of 22973, DP-13125-002 (CC0; interior-images.md #91), its silhouette read row by row against the backdrop with the figure's sole
  * at its row 0.897 of the height and the top of its comb at 0.087, 1.765 m apart, as the comparison sheets of work unit 35 set them.
  */
 import { createHash } from 'node:crypto';

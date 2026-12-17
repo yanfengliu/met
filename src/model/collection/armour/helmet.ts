@@ -1,5 +1,5 @@
 /**
- * Close helmets, in the figure's frame, as the Field and Tilt armour's is in its photographs (DP-13125-001, -002, -008 and -009): one egg-shaped
+ * Close helmets, in the figure's frame, as the Field and Tilt armour's is in its photographs (DP-13125-001, -002, -008 and -009; interior-images.md #90, #91, #93 and #94): one egg-shaped
  * shell from the rim to the crown, on which every plate lies, so that the skull above the sight and the visor below it meet flush across a level
  * slit. The skull's brow is drawn to a point over the sight; a low roped comb runs over it from brow to nape with an etched band either side, a
  * wide band runs down each side and one round the brow. Under the sight the visor: a prow with a keel down its middle and a lip turned out along

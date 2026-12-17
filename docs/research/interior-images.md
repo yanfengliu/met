@@ -283,6 +283,14 @@ The cross hall and gallery 600, added for item 11 of work unit 27 (2026-11-11; v
 88. https://commons.wikimedia.org/wiki/File:Metropolitan_Museum_of_Art_Jan_2026_42.jpg (CC BY-SA 4.0, Epicgenius, 2026-01-19 15:41, 4080×3060). Viewed (2026-11-11). Read at 1920 px. A stair-hall view, not square to the cross hall.
 89. https://commons.wikimedia.org/wiki/File:Metropolitan_Museum_of_Art_Jan_2026_43.jpg (CC BY-SA 4.0, Epicgenius, 2026-01-19 15:42, 3060×4080). Viewed (2026-11-11). Read at 1920 px. A stair-hall view, not square to the cross hall.
 
+The Italian armour for field and tilt (object 22973, 27.159.1a–p), The Met's own photographs on Commons, for its form (work unit 35, 2026-12-17; read in the armour studio, `tmp/armour-dev/`, at 1,100 px wide and #91 also at 2,192 × 4,000)
+
+90. https://commons.wikimedia.org/wiki/File:Armor_for_Field_and_Tilt_MET_DP-13125-001.jpg (CC0, The Metropolitan Museum of Art). Viewed (2026-12-17). The armour on its stand, three quarters from the front: the pauldrons' wrap onto chest and back, the couters' wings.
+91. https://commons.wikimedia.org/wiki/File:Armor_for_Field_and_Tilt_MET_DP-13125-002.jpg (CC0, The Metropolitan Museum of Art). Viewed (2026-12-17). The armour square from the front, the calibrated view: the stand's foot at 0.897 and the comb's top at 0.087 of its height, 1.765 m apart; every width and level of the standing armour is measured on it, and `src/model/collection/armour/kit.test.ts` holds the built armour's widths to its silhouette.
+92. https://commons.wikimedia.org/wiki/File:Armor_for_Field_and_Tilt_MET_DP-13125-003.jpg (CC0, The Metropolitan Museum of Art). Viewed (2026-12-17). The armour from the back: the backplate's waist and shoulder blades, the culet.
+93. https://commons.wikimedia.org/wiki/File:Armor_for_Field_and_Tilt_MET_DP-13125-008.jpg (CC0, The Metropolitan Museum of Art). Viewed (2026-12-17). The armour with its tilt pieces from the front: the helmet's etched bands; the grandguard and pasguard, not built, as the court shows the armour in its field pieces.
+94. https://commons.wikimedia.org/wiki/File:Armor_for_Field_and_Tilt_MET_DP-13125-009.jpg (CC0, The Metropolitan Museum of Art). Viewed (2026-12-17). The armour with its tilt pieces from the right front, the helmet in detail: the skull's pointed brow over the sight, the visor's prow below it, the bevor behind, the roped comb and rim, the etched bands.
+
 Plan source (not a photograph)
 
 34. The Met's floor map, https://maps.metmuseum.org/ (Living Map platform). Its vector tiles give room, wall, column, stair and void outlines on every floor; all plan positions in `interior.md` come from it. Treat it as the Met's data, used here for reference only.
