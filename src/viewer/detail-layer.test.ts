@@ -5,10 +5,11 @@
  *   marks those objects and no other, the frame they enter and the frame they leave;
  * - it leaves the timeline as it built it: every mesh's bytes, slots, layers, shadow flags and the model's root, however the eye and the cut move;
  * - it is settled once every wanted object is drawn in detail or its form failed, and with no object at all, when it starts no worker;
- * - the cut: an object the cut passes through, or over it, leaves the frame it is cut, its cheap form back;
+ * - the cut: an object the cut passes through, or over it, leaves the frame it is cut, its cheap form back, the cut's move alone choosing again;
  * - its meshes cast no shadow, and its material looks the sun's shadow up sunward of the form, which the fold never reaches;
  * - its cache keeps its bytes within the bound, but never a form drawn, the least recently wanted dropped first, and builds equal records once;
- * - a kind the registry does not hold, a form over the budget and a form with more triangles than declared are refused, the last warned of once.
+ * - a kind the registry does not hold, a form over the budget and a form with more triangles than declared are refused, the last warned of once and
+ *   never asked for again, and a failure the pool answers twice warned of once.
  * Red proofs: docs/learning/gate-proofs.md, under this file's name.
  */
 import { ShaderLib, UniformsUtils, Vector3 } from 'three';
@@ -21,6 +22,7 @@ import type { FormRegistry } from '../build/forms.js';
 import { TEST_FORMS, vessel, vesselRecord, vesselTriangles } from '../build/forms-testing.js';
 import { firstDifference, snapshot } from '../build/testing.js';
 import type { Timeline } from '../build/timeline.js';
+import type { FormAnswer, FormBuilds } from './detail-builds.js';
 import { DetailLayer } from './detail-layer.js';
 import type { DetailOptions } from './detail-layer.js';
 import { NEAR } from './detail-near.js';
@@ -134,11 +136,19 @@ describe('the detail layer', () => {
     flush();
     layer.frame(eye, null, true);
     expect(drawn(layer)).toEqual([0, 1, 4]);
+    // Each cut comes after a frame that changed nothing, so that the cut's move alone has the layer choose again.
+    const quiet = (cut: number | null): void => {
+      for (let frames = 0; frames < 4 && layer.frame(eye, cut, true); frames += 1) flush();
+      expect(layer.frame(eye, cut, true), 'a frame that changes nothing').toBe(false);
+    };
+    quiet(null);
     // At 3 m the vessel upstairs (5 to 5.6 m) stands over the cut; at 0.5 m the cut passes through the two below (0 to 0.6 m).
     expect(layer.frame(eye, 3, true)).toBe(true);
     expect(drawn(layer)).toEqual([0, 1]);
+    quiet(3);
     expect(layer.frame(eye, 0.5, true)).toBe(true);
     expect(drawn(layer)).toEqual([]);
+    quiet(0.5);
     expect(layer.frame(eye, 0.6, true)).toBe(true);
     expect(drawn(layer)).toEqual([0, 1]);
   });
@@ -205,13 +215,30 @@ describe('the detail layer', () => {
     // The form of kind "more" is a vessel twice as round as the one its object declares the triangles of.
     const more: FormRegistry = { more: (record) => vessel({ ...record, kind: 'vessel', segments: 48 }) };
     const timeline = galleryTimeline([{ at: [0, 0, 0], seed: 1, reach: 6 }], 'more');
-    const { layer, flush, warned } = setUp({ registry: more }, timeline);
+    const { layer, flush, warned, workers } = setUp({ registry: more }, timeline);
     expect(timeline.details[0]?.detail.triangles).toBe(vesselTriangles());
     layer.frame(at(0, 1.6, 2), null, true);
     flush();
     layer.frame(at(0, 1.6, 2), null, true);
     layer.frame(at(0.5, 1.6, 2), null, true);
     expect([drawn(layer), layer.settled, layer.facts.failed]).toEqual([[], true, 1]);
-    expect(warned).toEqual([`Detail layer: the form ${formKey({ ...vesselRecord(1), kind: 'more' })} is not drawn: it has ${String(vesselTriangles(48))} triangles, more than the ${String(vesselTriangles())} an object of it declares. Its objects keep their cheap forms.`]);
+    const key = formKey({ ...vesselRecord(1), kind: 'more' });
+    expect(warned).toEqual([`Detail layer: the form ${key} is not drawn: it has ${String(vesselTriangles(48))} triangles, more than the ${String(vesselTriangles())} an object of it declares. Its objects keep their cheap forms.`]);
+    // The eye moving about the vessel, in reach and out and back, never asks for the failed form again.
+    for (const x of [1, 3, 9, 2, 0]) {
+      layer.frame(at(x, 1.6, 2), null, true);
+      flush();
+    }
+    expect([workers.flatMap((w) => w.received), warned.length]).toEqual([[key], 1]);
+    // A pool may answer a key twice: the layer warns of its failure once.
+    const answers: FormAnswer[] = [];
+    const twice: FormBuilds = { ask: () => undefined, take: () => answers.splice(0), busy: 0, dispose: () => undefined };
+    const told: string[] = [];
+    const again = new DetailLayer(timeline.details, twice, { registry: more, warn: (m) => told.push(m) });
+    answers.push({ key, error: 'it broke' }, { key, error: 'it broke' });
+    again.frame(at(0, 1.6, 2), null, true);
+    answers.push({ key, error: 'it broke again' });
+    again.frame(at(0, 1.6, 2), null, true);
+    expect(told).toEqual([`Detail layer: the form ${key} is not drawn: it broke. Its objects keep their cheap forms.`]);
   });
 });
