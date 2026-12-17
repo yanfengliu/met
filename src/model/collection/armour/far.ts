@@ -1,0 +1,93 @@
+/**
+ * The standing armours the kit builds, as the collection places them (docs/design/spec.md, Collection; Page: Detail layer): each is one piece, its far
+ * form (./form.ts `standingArmourFar`), declared detailed (src/build/types.ts `DetailForm`) with the record of its detailed form, so that within
+ * `ARMOUR_REACH` of it the page's detail layer draws the kit's whole armour in its place, and the far form stays the piece the walk meets, the picker
+ * and the look target find, the cut cuts and the sun's shadow falls from.
+ * The far form is the armour's open plates and its stand, a sheet (src/model/lib/sheet.ts): the cut leaves its back uncapped, as a cut through a
+ * hollow armour shows. It is drawn from both sides, as the detailed form is, and lit as it is: its colour the square roots of its linear values,
+ * squared in the vertex shader, its roughness and metalness on its vertices, the room's reflection raised and the light it gives back held under a
+ * shoulder (./metal-light.ts), and the exhibit light between.
+ * The walk passes through the far form (`userData.solid === false`) and meets instead the armour's proxy, a closed box over the far form's plan
+ * box and height in a material three.js never draws (`visible` false), which the cut's cap pass and the picker pass (src/viewer/section-cut.ts,
+ * src/viewer/pick.ts): so the walker stops a body's radius outside the armour's plan box, never between its plates or on its stand.
+ */
+import { BufferAttribute, BufferGeometry, DoubleSide, Float32BufferAttribute, Matrix4, MeshBasicMaterial, MeshStandardMaterial, Vector3 } from 'three';
+
+import type { DetailForm } from '../../../build/types.js';
+import { exhibitLight } from '../exhibit-light.js';
+import { sheet } from '../../lib/sheet.js';
+import { standingArmourFar, standingRecord } from './form.js';
+import { finishingLight, SURROUNDINGS, surroundingsLight } from './metal-light.js';
+
+/** Metres from the eye to an armour's world box within which the page draws its detailed form (work unit 35: at 10 m the far form reads as the near). */
+export const ARMOUR_REACH = 8;
+
+/** The armours of the kit's table the collection places, by Met object id, with their detailed forms' triangles (held by ./kit.test.ts). */
+export const PLACED_ARMOURS: Readonly<Record<number, { readonly triangles: number }>> = { 22973: { triangles: 54_366 } };
+
+/** Whether the collection places object `id` as a kit armour. */
+export const isKitArmour = (id: number): boolean => Object.hasOwn(PLACED_ARMOURS, id);
+
+/** The far form's attribute of roughness and metalness. */
+export const ARMOUR_FINISH = 'armourFinish';
+
+const geometries = new Map<number, BufferGeometry>();
+
+/** Armour `id`'s far form as a geometry, in its own frame (the middle of its stand's foot at the origin, facing +Z); one for the page, however placed. */
+export function armourFarGeometry(id: number): BufferGeometry {
+  const known = geometries.get(id);
+  if (known !== undefined) return known;
+  const shape = standingArmourFar(id);
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(shape.position, 3));
+  geometry.setAttribute('normal', new Float32BufferAttribute(shape.normal, 3));
+  geometry.setAttribute('color', new BufferAttribute(shape.colour, 3, true));
+  geometry.setAttribute(ARMOUR_FINISH, new BufferAttribute(shape.finish, 2, true));
+  geometry.setIndex(new BufferAttribute(shape.index, 1));
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+  geometry.name = `armour-${String(id)}-far`;
+  geometries.set(id, sheet(geometry));
+  return geometry;
+}
+
+/** Armour `id`'s declaration as a detailed object. */
+export function armourDetail(id: number): DetailForm {
+  const placed = PLACED_ARMOURS[id];
+  if (placed === undefined) throw new Error(`Object ${String(id)} is no armour the collection places from the kit (src/model/collection/armour/far.ts PLACED_ARMOURS).`);
+  return { record: standingRecord(id), triangles: placed.triangles, reach: ARMOUR_REACH };
+}
+
+/** Armour `id`'s proxy in its own frame: the unit box (x and z −0.5..0.5, y 0..1, src/model/collection/kinds.ts `unitBox`) over its far form's box. */
+export function armourProxyMatrix(id: number): Matrix4 {
+  const box = armourFarGeometry(id).boundingBox;
+  if (box === null) throw new Error(`Armour ${String(id)}'s far form has no bounding box.`);
+  return new Matrix4().makeTranslation((box.min.x + box.max.x) / 2, 0, (box.min.z + box.max.z) / 2).scale(new Vector3(box.max.x - box.min.x, box.max.y, box.max.z - box.min.z));
+}
+
+/** The proxies' material: solid for the walk, never drawn, and so never capped by the cut (src/viewer/section-cut.ts `cappedBySection`). */
+export const armourProxyMaterial: MeshBasicMaterial = (() => {
+  return new MeshBasicMaterial({ name: 'collection-armour-proxy', visible: false });
+})();
+
+const after = (anchor: string, code: string): [string, string] => [anchor, `${anchor}\n${code}`];
+
+/** The far forms' material: one for every armour the collection places. */
+export const armourFarMaterial: MeshStandardMaterial = (() => {
+  const material = new MeshStandardMaterial({ name: 'collection-armour', color: 0xffffff, vertexColors: true, side: DoubleSide });
+  material.userData['solid'] = false;
+  material.onBeforeCompile = (shader) => {
+    const vertex = [after('#include <color_vertex>', 'vColor.rgb *= vColor.rgb;'), after('#include <begin_vertex>', `vArmourFinish = ${ARMOUR_FINISH};`)];
+    const fragment = [
+      after('#include <roughnessmap_fragment>', 'roughnessFactor = vArmourFinish.x;'),
+      after('#include <metalnessmap_fragment>', 'metalnessFactor = vArmourFinish.y;'),
+      after('#include <lights_fragment_end>', `${surroundingsLight(SURROUNDINGS.toFixed(1))}\n${exhibitLight}\n${finishingLight('1.')}`),
+    ];
+    const missing = [...vertex.filter(([a]) => !shader.vertexShader.includes(a)), ...fragment.filter(([a]) => !shader.fragmentShader.includes(a))];
+    if (missing.length > 0) throw new Error(`armourFarMaterial: three.js's standard shader has no ${missing.map(([a]) => `"${a}"`).join(', ')} to add the armour's look after.`);
+    shader.vertexShader = `attribute vec2 ${ARMOUR_FINISH};\nvarying vec2 vArmourFinish;\n${vertex.reduce((s, [a, b]) => s.replace(a, b), shader.vertexShader)}`;
+    shader.fragmentShader = `varying vec2 vArmourFinish;\n${fragment.reduce((s, [a, b]) => s.replace(a, b), shader.fragmentShader)}`;
+  };
+  material.customProgramCacheKey = () => 'met-armour-far';
+  return material;
+})();

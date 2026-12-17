@@ -10,8 +10,9 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import type { BufferGeometry, Material } from 'three';
 
-import type { Kit, PieceTag, StepDef } from '../../build/types.js';
+import type { DetailForm, Kit, PieceTag, StepDef } from '../../build/types.js';
 import type { ChapterId } from '../../build/chapters.js';
+import { armourDetail, armourFarGeometry, armourFarMaterial, armourProxyMatrix, armourProxyMaterial, isKitArmour } from './armour/far.js';
 import { CATALOGUE } from './catalogue.js';
 import { block, bust, canvas, dish, figureGroup, jar, recumbentFigure, slab, standingFigure, unitBox } from './kinds.js';
 import { artMaterial, finishOf, giltMaterial, plinthMaterial, vitrineGlass } from './material.js';
@@ -39,11 +40,12 @@ export interface Placement {
   readonly plinth?: number;
 }
 
-/** One piece of an artwork: its geometry, its role (which material it takes) and its final world matrix. */
+/** One piece of an artwork: its geometry, its role (which material it takes) and its final world matrix; an armour the kit builds, its detailed form. */
 export interface ArtPiece {
   readonly geometry: BufferGeometry;
-  readonly role: 'object' | 'plinth' | 'glass' | 'gilt';
+  readonly role: 'object' | 'plinth' | 'glass' | 'gilt' | 'armour' | 'proxy';
   readonly matrix: Matrix4;
+  readonly detail?: DetailForm;
 }
 
 const UP = new Vector3(0, 1, 0);
@@ -96,6 +98,15 @@ export function frameBorder(entry: PlaceholderEntry): number {
 
 /** Every piece of one artwork at its placement; the first is the object itself, whose translation the material keys its colour on. */
 export function artworkPieces(entry: PlaceholderEntry, at: Placement, form = formOf(entry)): ArtPiece[] {
+  // An armour the kit builds stands on its own stand, at its own size (./armour/far.ts): first its walk proxy, the unit box over it, which reads as
+  // the artwork's body as an object's piece does (its middle, its footprint), then its far form, with its detailed form declared.
+  if (isKitArmour(entry.id)) {
+    const at0 = placed(at.x, at.floor, at.z, at.facing, 1, 1, 1);
+    return [
+      { geometry: unitBox(), role: 'proxy', matrix: at0.clone().multiply(armourProxyMatrix(entry.id)) },
+      { geometry: armourFarGeometry(entry.id), role: 'armour', matrix: at0, detail: armourDetail(entry.id) },
+    ];
+  }
   const { h, w, d } = entry.size;
   const box = unitBox();
   if (entry.display === 'wall') {
@@ -202,14 +213,17 @@ export function collectionStep(def: CollectionStepDef): StepDef {
     build(kit: Kit) {
       const { pieces, surfaces } = stepArtworks(def);
       const art = artMaterial(`collection-${def.space}`, surfaces);
-      const material: Record<ArtPiece['role'], Material> = { object: art, plinth: def.plinth ?? plinthMaterial, glass: vitrineGlass, gilt: giltMaterial };
+      const material: Record<ArtPiece['role'], Material> = { object: art, plinth: def.plinth ?? plinthMaterial, glass: vitrineGlass, gilt: giltMaterial, armour: armourFarMaterial, proxy: armourProxyMaterial };
       def.placements.forEach(({ id }, order) => {
         // One artwork, The Met's object `id`: all its pieces together, each tagged with its object ID. Artwork tags never split a mesh
         // (src/build/batch.ts keeps only doors apart), so the step's meshes are those untagged pieces would make.
         const artwork = pieces[order] ?? [];
         if (artwork.length === 0) throw new Error(`Step "${def.id}": object ${String(id)} has no pieces; check its catalogue entry's display.`);
         const tag = artworkTag(id);
-        for (const piece of artwork) kit.addTagged(piece.geometry, material[piece.role], piece.matrix, tag);
+        for (const piece of artwork) {
+          if (piece.detail === undefined) kit.addTagged(piece.geometry, material[piece.role], piece.matrix, tag);
+          else kit.addDetailed(piece.geometry, material[piece.role], piece.matrix, tag, piece.detail);
+        }
       });
     },
   };

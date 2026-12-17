@@ -30,8 +30,9 @@ import * as routeModule from './hunt/routes.js';
 import type { Route } from './hunt/routes.js';
 
 /**
- * How many materials of the finished model carry a sight distance. None today: the Arms and Armor Court's rebuilt armours (work unit 35) are the
- * first, and whoever gives them one states their number here. Until then the checks from the plaza and under the cap hold of nothing.
+ * How many materials of the finished model carry a sight distance. None: the Arms and Armor Court's rebuilt armour keeps its far form drawn from
+ * everywhere, and its detailed form is the detail layer's (src/model/collection/armour/far.ts). Whoever gives a material one states their number
+ * here; until then the checks from the plaza and under the cap hold of nothing.
  */
 const SIGHT_MATERIALS: number = 0;
 /** The most triangles the meshes with a sight distance may draw from one place, exclusive (docs/design/spec.md, Budgets). */

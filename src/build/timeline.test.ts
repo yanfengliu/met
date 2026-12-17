@@ -10,6 +10,7 @@ import type { BufferGeometry, Material } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { CHAPTERS } from './chapters.js';
+import { sourceOf } from './detail.js';
 import { SEQUENCE } from './sequence.js';
 import { firstDifference, fixtureSteps, snapshot } from './testing.js';
 import { MAX_LIGHTS, Timeline } from './timeline.js';
@@ -72,7 +73,8 @@ function builtMismatches(added: readonly (readonly Added[])[], timeline: Timelin
     let matched = 0;
     for (const mesh of built.meshes) {
       const tag = timeline.tagOf(mesh, 0);
-      const expected = Array.isArray(mesh.material) ? undefined : groups.get(mesh.geometry)?.get(mesh.material)?.get(tag?.kind === 'door' ? tag.id : '');
+      // A detailed piece's mesh draws its geometry's stand-in (./detail.ts `sourceOf`).
+      const expected = Array.isArray(mesh.material) ? undefined : groups.get(sourceOf(mesh.geometry))?.get(mesh.material)?.get(tag?.kind === 'door' ? tag.id : '');
       if (expected === undefined) {
         problems.push(`${built.def.id}: mesh ${mesh.name} has no kit.add pieces of its geometry and material`);
         continue;

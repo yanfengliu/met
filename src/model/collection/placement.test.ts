@@ -31,6 +31,7 @@ import { Box3, Layers, Matrix4, Ray, Vector3 } from 'three';
 import type { BufferGeometry, InstancedMesh, Material } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { sourceOf } from '../../build/detail.js';
 import { collectStep } from '../../build/kit.js';
 import { SEQUENCE } from '../../build/sequence.js';
 import { Timeline } from '../../build/timeline.js';
@@ -40,6 +41,7 @@ import { GeometryBvhs } from '../../walk/bvh-cache.js';
 import { CollisionWorld, collisionMeshes } from '../../walk/collision.js';
 import type { GroundHit, LineCrossings } from '../../walk/collision.js';
 import { BODY } from '../../walk/walker.js';
+import { armourFarMaterial, armourProxyMaterial } from './armour/far.js';
 import { artTableOf, giltMaterial, plinthMaterial, vitrineGlass } from './material.js';
 import { SPACES } from './picks.js';
 import { entryOf, stepArtworks } from './place.js';
@@ -67,11 +69,16 @@ interface Artwork {
   readonly pieces: readonly DrawnPiece[];
 }
 
-/** A collection piece's role by its material: the vitrine glass, the gilt, the step's plinths', or an artwork material's (one with a table). */
+/**
+ * A collection piece's role by its material: the vitrine glass, the gilt, the step's plinths', an armour's far form or its walk proxy
+ * (./armour/far.ts), or an artwork material's (one with a table).
+ */
 function roleOf(material: Material | Material[], def: CollectionStepDef): ArtPiece['role'] | 'unknown' {
   const m = Array.isArray(material) ? material[0] : material;
   if (m === vitrineGlass) return 'glass';
   if (m === giltMaterial) return 'gilt';
+  if (m === armourFarMaterial) return 'armour';
+  if (m === armourProxyMaterial) return 'proxy';
   if (m === (def.plinth ?? plinthMaterial)) return 'plinth';
   return m !== undefined && artTableOf(m) !== undefined ? 'object' : 'unknown';
 }
@@ -90,13 +97,14 @@ function drawnArtworks(step: BuiltStep, def: CollectionStepDef): { readonly artw
     const order = def.placements.findIndex((p) => String(p.id) === piece.tag?.id);
     const role = roleOf(piece.material, def);
     const own = piece.matrix.elements;
-    const match = drawn.find((d) => !d.taken && d.mesh.geometry === piece.geometry && d.role === role && own.every((v, i) => d.mesh.instanceMatrix.array[d.slot * 16 + i] === Math.fround(v)));
+    // A detailed piece is drawn by its geometry's stand-in (src/build/detail.ts `sourceOf`).
+    const match = drawn.find((d) => !d.taken && sourceOf(d.mesh.geometry) === piece.geometry && d.role === role && own.every((v, i) => d.mesh.instanceMatrix.array[d.slot * 16 + i] === Math.fround(v)));
     if (match === undefined || role === 'unknown') {
       problems.push(`${def.id}: piece ${String(k)} (artwork ${String(order)}, ${role}) is drawn by no instance holding its matrix`);
       return;
     }
     match.taken = true;
-    byOrder.set(order, [...(byOrder.get(order) ?? []), { geometry: match.mesh.geometry, role, matrix: new Matrix4().fromArray(match.mesh.instanceMatrix.array, match.slot * 16), mesh: match.mesh }]);
+    byOrder.set(order, [...(byOrder.get(order) ?? []), { geometry: piece.geometry, role, matrix: new Matrix4().fromArray(match.mesh.instanceMatrix.array, match.slot * 16), mesh: match.mesh }]);
   });
   for (const d of drawn) if (!d.taken) problems.push(`${def.id}: instance ${String(d.slot)} of mesh ${d.mesh.name} is none of the pieces the kit was given`);
   for (const order of byOrder.keys()) if (def.placements[order] === undefined) problems.push(`${def.id}: pieces of artwork ${String(order)}, which is no placement's`);
@@ -241,7 +249,8 @@ describe('the collection in the finished model', () => {
     for (const art of ARTWORKS) {
       const placement = art.def.placements[art.index];
       if (placement === undefined || entryOf(art.id).display === 'wall') continue;
-      const base = art.pieces.find((p) => p.role === 'plinth') ?? art.pieces.find((p) => p.role === 'object');
+      // An armour stands on its own stand: its proxy, the unit box over its far form's plan box, reads its footprint.
+      const base = art.pieces.find((p) => p.role === 'plinth') ?? art.pieces.find((p) => p.role === 'object') ?? art.pieces.find((p) => p.role === 'proxy');
       if (base === undefined) continue;
       for (const [x, z] of [[0, 0], [-0.45, -0.45], [0.45, -0.45], [0.45, 0.45], [-0.45, 0.45]] as const) {
         const p = at(base, x, 0, z);
@@ -278,7 +287,8 @@ describe('the collection in the finished model', () => {
   it('lets no other solid piece pass through any piece of an artwork', () => {
     const problems: string[] = [];
     for (const art of ARTWORKS) {
-      for (const piece of art.pieces) {
+      // An armour's far form stands inside its proxy, the unit box over its plan box and height, read in its place.
+      for (const piece of art.pieces.filter((p) => p.role !== 'armour')) {
         const box = boxOf(piece);
         const bottom = box.min.y + 0.01;
         const top = box.max.y - 0.01;
@@ -311,7 +321,7 @@ describe('the collection in the finished model', () => {
     const problems: string[] = [];
     for (const art of ARTWORKS) {
       const floor = art.def.placements[art.index]?.floor ?? 0;
-      const polys = art.pieces.map(footprint);
+      const polys = art.pieces.filter((p) => p.role !== 'armour').map(footprint);
       for (const route of ROUTES) {
         if (floor < Math.min(route.startY, route.endY) - 1 || floor > Math.max(route.startY, route.endY) + 1) continue;
         const need = CLEARANCE + BODY.radius;
