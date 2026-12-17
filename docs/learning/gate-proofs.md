@@ -426,6 +426,30 @@ Each fault was planted on the landing's own tree by a script, its text replaced 
 
 `src/build/sequence.test.ts`, the model's count of objects with a detailed form: red with one stated, "expected [] to have a length of 1 but got +0", and with a step of the model, planted in the test, declaring one, "expected [ Array(1) ] to have a length of +0 but got 1".
 
+### The detail layer's patterns (work unit 35, the armours): `src/build/forms.test.ts`, `src/viewer/detail-layer.test.ts` and `src/model/collection/armour/ornament.test.ts`
+
+Planted as the detail layer's were, by a script (the armour studio's `tools/plant.mjs`) that replaces the fault's text where it occurs once, runs the named test file, undoes the fault and checks the file's bytes against its hash before, the whole run holding the gate lock. All 18 faults were red.
+
+`src/build/forms.test.ts`, faults in `src/build/forms.ts`:
+
+- A patterned kind's form without its pattern refused: red with the check taken out, "expected [Function] to throw an error"; a plain kind's form with one, the same; a pattern of the wrong length, the same; a value that is not finite, the same.
+- A pattern that does not own its whole buffer copied apart: red with it passed as given, "expected 6576 to be 6544".
+- The pattern read into the digest, the bytes and the buffers handed over: red with it left out of the arrays, "the pattern is read into the digest: expected 'b377fbde' not to be 'b377fbde'".
+- The builder's declaration read: red with it taken as false, the banded vessel refused, three tests failing.
+
+`src/viewer/detail-layer.test.ts`, faults in `src/viewer/detail-material.ts` and `src/viewer/detail-layer.ts`:
+
+- A standard shader without a place to add to refused: red with the check never firing, "expected [Function] to throw an error".
+- The patterned material drawn from both sides: red with its side left as the plain one's, "expected [ +0, +0 ] to deeply equal [ 2, +0 ]"; its program key its own: red with the plain key, "expected [ Array(2) ] to deeply equal [ 'met-detail-form-patterned', …(1) ]".
+- The bands added after the colour: red with that place left out, "expected 'varying vec2 vDetailFinish;\nuniform …' to contain '#include <color_fragment>\n\nfloat et…'"; the tile given to the shader: red with the uniform left out, "Error: The patterned material has no tile."
+- The tile and patterned material made only over a patterned kind: red with them always made, "no patterned kind: no patterned material and no tile: expected MeshStandardMaterial{ …(84) } to be null", and with them never made, "Error: The layer over a banded vessel made no patterned material."
+- A patterned form's geometry with its pattern: red with the attribute left out, "TypeError: Cannot read properties of undefined (reading 'itemSize')"; drawn with the patterned material: red with the plain one, "expected MeshStandardMaterial{ …(84) } to be MeshStandardMaterial{ …(84) }".
+- A form with a pattern and no patterned material not drawn: red with the check taken out, "expected [ +0, 1 ] to deeply equal [ +0 ]".
+
+`src/model/collection/armour/ornament.test.ts`, a fault in `src/model/collection/armour/ornament.ts`:
+
+- The tile's bytes held by their SHA-256: red with the bitten ground's value 0.35 for 0.34, "expected '4465434bf60dd0c7375b16ebfc4649f8c5e04…' to be '7578214758cbbe952b3b3245c55549b4d4d05…'".
+
 ### The dev server's own Vite cache: `scripts/met-port.test.ts` and `tests/e2e/network.spec.ts`
 
 The defect (2026-12-17, never on main): two `npm run verify` runs of one tree failed at the same three `parts.html` tests, about five minutes in, with `504 (Outdated Optimize Dep)` for `three_examples_jsm_controls_OrbitControls__js.js`. A studio's capture tool, started in the checkout with a Vite config of its own (`configFile: false`) and no `cacheDir`, used Vite's default `node_modules/.vite`, the folder the e2e dev server used too, and replaced it whole with its own two dependencies; the parts page's, which the e2e server had not yet served, were gone when a test first asked. Since then `vite.config.ts` gives the server on each port a cache of its own (`metCacheDir`, `node_modules/.vite-met/<port>`).
