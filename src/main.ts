@@ -1,7 +1,7 @@
 /**
  * Boot (docs/design/spec.md, Modules): query, sequence, the finished model, viewer, walk mode, UI, frame loop and the read-only `window.__met`.
- * Frames render on demand: when the camera, the cut, the doors, the sight filter's masks or the size changed, and for the first 5 frames, after which
- * `window.__shotReady` is set.
+ * Frames render on demand: when the camera, the cut, the doors, the sight filter's masks, the detail layer's forms or the size changed, and for the
+ * first 5 frames, after which `window.__shotReady` is set once every detailed form the eye wants is drawn.
  */
 import { Ray, Vector3 } from 'three';
 
@@ -26,6 +26,8 @@ import { WalkMode } from './walk/walk-mode.js';
 import { ARTWORK_QUERY, ArtLabel } from './viewer/art-label.js';
 import { artworkPiecesIn } from './viewer/art-pieces.js';
 import { bindClick } from './viewer/click.js';
+import { WorkerPool } from './viewer/detail-builds.js';
+import { DetailLayer } from './viewer/detail-layer.js';
 import { DoorLayer } from './viewer/doors.js';
 import type { DoorDrawn } from './viewer/doors.js';
 import { publishFacts, snapshot } from './viewer/facts.js';
@@ -86,6 +88,11 @@ function boot(): void {
   const sight = new SightView(timeline.steps);
   const viewer = new Viewer(viewport, { root: timeline.root, bounds: timeline.bounds, casterBounds: timeline.casterBounds, materials: timeline.materials, capped });
   viewer.scene.add(doors.root);
+  // The detail layer (src/viewer/detail-layer.ts): near the eye, an object with a detailed form is drawn in it, built in a worker, its cheap form
+  // folded out of the frame. With no object declaring one, as now, it starts no worker and draws nothing.
+  const detail = new DetailLayer(timeline.details, new WorkerPool());
+  viewer.scene.add(detail.root);
+  viewer.cut.attach([detail.material]);
   const rig = viewer.rig;
   // One BVH per geometry serves the zoom's pick, the hit query and the walk's collision (src/walk/bvh-cache.ts).
   const bvhs = new GeometryBvhs();
@@ -350,6 +357,8 @@ function boot(): void {
     // The camera stands where this frame is drawn from, the walker's eye while walking: the sight filter's masks are set for it before the card's
     // check and the render read them, so walk mode entered or left, a spawn and each step show in the frame that draws them.
     if (sight.frame(walk, rig.camera.position)) needsRender = true;
+    // The detail layer for the same camera and cut: forms enter and leave before the frame is drawn, all at once when still (Detail layer).
+    if (detail.frame(rig.camera.position, viewer.cut.enabled ? viewer.cut.height : null, query.shot)) needsRender = true;
     artLabel.frame(walk.active, drawnView);
     shownArt = artLabel.id === null ? null : cardFor(artLabel.id);
     ui.sync(state());
@@ -361,7 +370,7 @@ function boot(): void {
       needsRender = false;
     }
     walk.noteFrame(performance.now() - work);
-    if (readyMs === null && frames >= READY_FRAMES) {
+    if (readyMs === null && frames >= READY_FRAMES && detail.settled) {
       performance.mark('met:ready');
       readyMs = performance.now();
       window.__shotReady = true;
@@ -394,6 +403,7 @@ function boot(): void {
     get walk() { return snapshot(walk.facts()); },
     get label() { return shownArt === null ? null : snapshot({ id: shownArt.id, title: shownArt.title }); },
     get doors() { return snapshot(doors.facts()); },
+    get detail() { return snapshot(detail.facts); },
     perf: Object.freeze({
       buildMs,
       get readyMs() { return readyMs; },

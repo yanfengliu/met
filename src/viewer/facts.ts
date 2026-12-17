@@ -5,6 +5,7 @@
  */
 import type { Vec3 } from '../build/types.js';
 import type { WalkFacts } from '../walk/walk-mode.js';
+import type { DetailFacts } from './detail-layer.js';
 import type { DoorDrawn, DoorFacts } from './doors.js';
 
 /** A detached copy of plain data `value`, frozen all the way down: no part of it is shared with the original. */
@@ -61,6 +62,11 @@ export interface MetFacts {
   readonly label: { readonly id: string; readonly title: string } | null;
   /** Every door the model holds, in step order (src/viewer/doors.ts, `DoorFacts`): its id, state, angle in degrees and locked flag. */
   readonly doors: readonly DoorFacts[];
+  /**
+   * The detail layer after the last frame (src/viewer/detail-layer.ts, `DetailFacts`): the objects with a detailed form, those the eye wants drawn in
+   * it and those drawn, their triangles and draw calls, and the forms being built, kept and failed, with the bytes kept.
+   */
+  readonly detail: DetailFacts;
   readonly perf: {
     /**
      * Milliseconds of the model's build: every step's `build` and its meshes (performance marks met:build-start, met:build-end).
