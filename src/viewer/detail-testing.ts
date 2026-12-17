@@ -102,7 +102,7 @@ export function galleryTimeline(vases: readonly Vase[] = VASES, kind = 'vessel')
   const glaze = new MeshStandardMaterial({ name: 'glaze' });
   const stone = new MeshStandardMaterial({ name: 'stone' });
   const add = (floor: readonly Vase[]) => (kit: Kit): void => {
-    kit.add(block, stone, new Matrix4().makeTranslation(15, floor[0]?.at[1] ?? 0, 0).scale(new Vector3(60, -0.1, 20)));
+    kit.add(block, stone, new Matrix4().makeTranslation(15, (floor[0]?.at[1] ?? 0) - 0.1, 0).scale(new Vector3(60, 0.1, 20)));
     for (const vase of floor) {
       const at = new Vector3(...vase.at);
       kit.add(block, stone, new Matrix4().makeTranslation(at.x, at.y - 1, at.z));
