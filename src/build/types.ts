@@ -1,6 +1,7 @@
 /**
  * The build-step contract (docs/design/spec.md, Build-step API). Area modules export `StepDef`s; the engine builds them into the timeline.
  * World frame: 1 unit = 1 metre, +Y up, +X Manhattan north, +Z Manhattan east (docs/design/spec.md, World frame).
+ * It names three.js types alone, so a worker that imports a type from it loads nothing.
  */
 import type { BufferGeometry, Material, Matrix4, PointLight, SpotLight } from 'three';
 
@@ -23,6 +24,31 @@ export type InstanceColour = readonly [number, number, number];
 export interface PieceTag {
   readonly kind: 'door' | 'artwork';
   readonly id: string;
+}
+
+/** A value a detailed form's record holds: JSON's own, its numbers finite (docs/design/spec.md, Build-step API: Detailed forms). */
+export type FormValue = string | number | boolean | null | readonly FormValue[] | { readonly [key: string]: FormValue };
+
+/**
+ * What a detailed form is built from (./forms.ts): the name of its builder in the registry (./form-kinds.ts) and the parameters that builder takes. A
+ * worker receives it as it is, and two equal records build the same bytes.
+ */
+export interface FormRecord {
+  readonly kind: string;
+  readonly [parameter: string]: FormValue;
+}
+
+/**
+ * An object's detailed form, declared on the piece that is its cheap form (`Kit.addDetailed`; docs/design/spec.md, Page: Detail layer). Near the eye
+ * the page draws the form the record builds in the piece's place; everywhere else, and for everything that reads the timeline, the piece stands.
+ */
+export interface DetailForm {
+  /** What the form is built from. */
+  readonly record: FormRecord;
+  /** The most triangles the form has: the layer counts them against its budget before the form is built. */
+  readonly triangles: number;
+  /** Metres from the eye to the piece's world box within which the page draws the form. */
+  readonly reach: number;
 }
 
 /**

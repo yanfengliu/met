@@ -1,0 +1,213 @@
+/**
+ * Detailed forms as data (docs/design/spec.md, Page: Detail layer): what a form's builder returns and what the page draws. It imports no three.js, so
+ * the form worker (src/viewer/detail-worker.ts) loads nothing else, and a Node test builds the very bytes a worker builds.
+ * - A form is a pure function of its record (./types.ts `FormRecord`): the registry (./form-kinds.ts) names each kind's builder, and `buildForm` runs
+ *   it and checks what it returns. Equal records build the same bytes on the page's thread, in a worker and under Node (`digest`).
+ * - A builder returns one geometry in metres, in the object's own frame (origin at the centre of its base, +Y up, front toward +Z), which the layer
+ *   places by the turn and move of its cheap piece and never stretches: positions, unit normals, a colour on each vertex (the square roots of its linear
+ *   values, in bytes, which the layer's material squares, so dark colours keep fine steps), a finish on each vertex (roughness and metalness, in bytes)
+ *   and its triangles by an index.
+ * - `buildForm` adds a third finish byte, the form's reach toward the sun (its box's diagonal over SUNWARD_SPAN metres, at most 1): the layer's material
+ *   looks the sun's shadow up that far sunward of the surface, past the object's own cheap form, which stays the shadow caster.
+ * - A record's key (`formKey`) is its JSON with every object's keys in order: equal records have one key, so one form is built and kept for them.
+ * - The worker's whole work is `formJob`: one record in, the form or its builder's failure out, the form's buffers handed back without a copy.
+ */
+import type { FormRecord, FormValue } from './types.js';
+
+/** A builder's output, before `buildForm` checks it (see the header). */
+export interface FormShape {
+  readonly position: Float32Array;
+  readonly normal: Float32Array;
+  /** Three bytes a vertex: the square roots of its linear red, green and blue, times 255. */
+  readonly colour: Uint8Array;
+  /** Two bytes a vertex: roughness and metalness, times 255. */
+  readonly finish: Uint8Array;
+  readonly index: Uint16Array | Uint32Array;
+}
+
+export type FormBuilder = (record: FormRecord) => FormShape;
+export type FormRegistry = Readonly<Record<string, FormBuilder>>;
+
+/** A built form as the layer draws it: its builder's arrays, checked, the finish's third byte added, and its triangles and bounds. */
+export interface FormData {
+  readonly position: Float32Array;
+  readonly normal: Float32Array;
+  readonly colour: Uint8Array;
+  /** Three bytes a vertex: roughness, metalness and the form's reach toward the sun. */
+  readonly finish: Uint8Array;
+  readonly index: Uint16Array | Uint32Array;
+  readonly triangles: number;
+  /** Its box in its own frame, metres. */
+  readonly min: readonly [number, number, number];
+  readonly max: readonly [number, number, number];
+}
+
+/** The most characters a record's key holds: a record names a form's parameters, never data the form could be read from. */
+export const RECORD_LIMIT = 4096;
+/** Metres of a form's box diagonal that the full sunward byte (255) stands for. */
+export const SUNWARD_SPAN = 8;
+/** How far a normal's length may be from 1. */
+const UNIT = 0.01;
+/** How deep a record may nest. */
+const DEPTH = 8;
+
+const isList = (value: unknown): value is readonly unknown[] => Array.isArray(value);
+const isPlain = (value: object): boolean => {
+  const proto: unknown = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+};
+
+/** What is wrong with `value` as a part of a record, at `path`, or null. */
+function valueProblem(value: unknown, path: string, depth: number): string | null {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return null;
+  if (typeof value === 'number') return Number.isFinite(value) ? null : `${path} is ${String(value)}, not a finite number`;
+  if (depth >= DEPTH) return `${path} nests deeper than ${String(DEPTH)}`;
+  if (isList(value)) {
+    for (const [i, item] of value.entries()) {
+      const problem = valueProblem(item, `${path}[${String(i)}]`, depth + 1);
+      if (problem !== null) return problem;
+    }
+    return null;
+  }
+  if (typeof value === 'object' && isPlain(value)) {
+    for (const [key, item] of Object.entries(value)) {
+      const problem = valueProblem(item, `${path}.${key}`, depth + 1);
+      if (problem !== null) return problem;
+    }
+    return null;
+  }
+  return `${path} is ${typeof value === 'object' ? 'an object that is not plain data' : `of type ${typeof value}`}`;
+}
+
+/** `value` as JSON with every object's keys in order. */
+function canonical(value: FormValue): string {
+  if (isList(value)) return `[${value.map((item) => canonical(item)).join(',')}]`;
+  if (typeof value === 'object' && value !== null) {
+    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonical(value[key] ?? null)}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+/** A record's key: its JSON with every object's keys in order, so equal records have one key (see the header). */
+export function formKey(record: FormRecord): string {
+  return canonical(record);
+}
+
+/** What keeps `record` from being a form's record, worded to follow "piece n", or null when it is one. */
+export function recordProblem(record: unknown): string | null {
+  if (typeof record !== 'object' || record === null || isList(record)) return 'has no record for its detailed form; give { kind, ...parameters }';
+  const kind = (record as { kind?: unknown }).kind;
+  if (typeof kind !== 'string' || kind.length === 0) return 'has a record with no kind; name its builder in src/build/form-kinds.ts';
+  const problem = valueProblem(record, 'the record', 0);
+  if (problem !== null) return `has a record that is not plain data: ${problem}`;
+  const length = formKey(record as FormRecord).length;
+  if (length > RECORD_LIMIT) return `has a record of ${String(length)} characters, over ${String(RECORD_LIMIT)}: a record names a form's parameters, not its data`;
+  return null;
+}
+
+/** `array`, or a copy of it when it does not own its whole buffer or shares one with an array before it, so every buffer can be handed over once. */
+function owned<T extends Float32Array | Uint8Array | Uint16Array | Uint32Array>(array: T, seen: Set<ArrayBufferLike>): T {
+  const whole = array.byteOffset === 0 && array.byteLength === array.buffer.byteLength && array.buffer instanceof ArrayBuffer;
+  const own = whole && !seen.has(array.buffer) ? array : (array.slice() as T);
+  seen.add(own.buffer);
+  return own;
+}
+
+/** How many items `value` holds, for a message, when it is a typed array: a builder's output is read before its types are trusted. */
+const lengthOf = (value: unknown): string => (ArrayBuffer.isView(value) && !(value instanceof DataView) ? String((value as unknown as ArrayLike<number>).length) : 'no');
+
+/** The builder's `shape` of kind `kind` checked and made a form, or a throw naming the kind and what is wrong. */
+function checkedForm(kind: string, shape: FormShape): FormData {
+  function fail(what: string): never {
+    throw new Error(`The builder of detailed forms "${kind}" ${what} (src/build/forms.ts, FormShape).`);
+  }
+  const { position, normal, colour, finish, index } = shape;
+  if (!(position instanceof Float32Array) || position.length === 0 || position.length % 3 !== 0) fail('returned no positions, three floats a vertex');
+  const count = position.length / 3;
+  if (!(normal instanceof Float32Array) || normal.length !== position.length) fail(`returned ${lengthOf(normal)} normal floats for ${String(count)} vertices, three a vertex`);
+  if (!(colour instanceof Uint8Array) || colour.length !== count * 3) fail(`returned ${lengthOf(colour)} colour bytes for ${String(count)} vertices, three a vertex`);
+  if (!(finish instanceof Uint8Array) || finish.length !== count * 2) fail(`returned ${lengthOf(finish)} finish bytes for ${String(count)} vertices, two a vertex`);
+  if (!(index instanceof Uint16Array || index instanceof Uint32Array) || index.length === 0 || index.length % 3 !== 0) fail('returned no triangles, three indices each');
+  const min: [number, number, number] = [Infinity, Infinity, Infinity];
+  const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
+  for (let v = 0; v < count; v += 1) {
+    const length = Math.hypot(normal[v * 3] ?? NaN, normal[v * 3 + 1] ?? NaN, normal[v * 3 + 2] ?? NaN);
+    if (!(Math.abs(length - 1) <= UNIT)) fail(`gave vertex ${String(v)} a normal of length ${String(length)}, not a unit one`);
+    for (let k = 0; k < 3; k += 1) {
+      const p = position[v * 3 + k] ?? NaN;
+      if (!Number.isFinite(p)) fail(`gave vertex ${String(v)} a position that is not finite`);
+      min[k] = Math.min(min[k] ?? p, p);
+      max[k] = Math.max(max[k] ?? p, p);
+    }
+  }
+  const far = index.findIndex((i) => i >= count);
+  if (far !== -1) fail(`indexed vertex ${String(index[far])} of ${String(count)}`);
+  const sunward = Math.round(Math.min(1, Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / SUNWARD_SPAN) * 255);
+  const three = new Uint8Array(count * 3);
+  for (let v = 0; v < count; v += 1) {
+    three[v * 3] = finish[v * 2] ?? 0;
+    three[v * 3 + 1] = finish[v * 2 + 1] ?? 0;
+    three[v * 3 + 2] = sunward;
+  }
+  const seen = new Set<ArrayBufferLike>([three.buffer]);
+  return {
+    position: owned(position, seen),
+    normal: owned(normal, seen),
+    colour: owned(colour, seen),
+    finish: three,
+    index: owned(index, seen),
+    triangles: index.length / 3,
+    min,
+    max,
+  };
+}
+
+/** The form `record` builds, by its kind's builder in `registry`, checked; a kind the registry does not hold, or a builder's bad output, throws. */
+export function buildForm(record: FormRecord, registry: FormRegistry): FormData {
+  const builder = Object.hasOwn(registry, record.kind) ? registry[record.kind] : undefined;
+  if (builder === undefined) throw new Error(`No builder of detailed forms is registered for kind "${record.kind}" (src/build/form-kinds.ts).`);
+  return checkedForm(record.kind, builder(record));
+}
+
+/** The arrays of `form`, in the order `digest` reads them. */
+const arraysOf = (form: FormData): readonly ArrayBufferView[] => [form.position, form.normal, form.colour, form.finish, form.index];
+
+/** A 32-bit FNV-1a digest over every byte of the form, its arrays in a fixed order: equal for equal forms, whatever thread built them. */
+export function digest(form: FormData): string {
+  let h = 0x811c9dc5;
+  for (const view of arraysOf(form)) {
+    const bytes = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
+    for (const byte of bytes) h = Math.imul(h ^ byte, 0x01000193);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+/** The bytes the form holds, all its arrays together. */
+export function formBytes(form: FormData): number {
+  return arraysOf(form).reduce((sum, view) => sum + view.byteLength, 0);
+}
+
+/** A record for the worker to build, numbered by the page. */
+export interface FormJob {
+  readonly job: number;
+  readonly record: FormRecord;
+}
+
+/** The worker's answer: the form and the milliseconds its build took there, or why its builder failed. */
+export type FormReply = { readonly job: number; readonly form: FormData; readonly ms: number } | { readonly job: number; readonly error: string };
+
+/** The worker's work for one job (src/viewer/detail-worker.ts), and a test's: the form `job`'s record builds by `registry`, or the failure. */
+export function formJob(job: FormJob, registry: FormRegistry): FormReply {
+  const start = performance.now();
+  try {
+    const form = buildForm(job.record, registry);
+    return { job: job.job, form, ms: performance.now() - start };
+  } catch (error) {
+    return { job: job.job, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/** The buffers of a reply's form, handed to the other thread without a copy: none for a failure. */
+export function transferables(reply: FormReply): ArrayBuffer[] {
+  return 'form' in reply ? arraysOf(reply.form).map((view) => view.buffer as ArrayBuffer) : [];
+}
