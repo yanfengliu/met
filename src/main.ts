@@ -1,6 +1,7 @@
 /**
  * Boot (docs/design/spec.md, Modules): query, sequence, the finished model, viewer, walk mode, UI, frame loop and the read-only `window.__met`.
- * Frames render on demand: when the camera, the cut, the doors or the size changed, and for the first 5 frames, after which `window.__shotReady` is set.
+ * Frames render on demand: when the camera, the cut, the doors, the sight filter's masks or the size changed, and for the first 5 frames, after which
+ * `window.__shotReady` is set.
  */
 import { Ray, Vector3 } from 'three';
 
@@ -38,6 +39,7 @@ import { DEFAULT_FOV, DEFAULT_PRESET, PRESETS, presetById, resolvePreset } from 
 import type { CameraPose } from './viewer/presets.js';
 import { readQuery } from './viewer/query.js';
 import { capsMesh } from './viewer/section-cut.js';
+import { SightView } from './viewer/sight-view.js';
 import { Viewer } from './viewer/viewer.js';
 import { pointerRay } from './viewer/zoom.js';
 
@@ -79,6 +81,9 @@ function boot(): void {
   // closed ones, which it hides by their layer mask; the cap pass and the picker take the stand-ins too.
   const doors = new DoorLayer(timeline.steps, (i) => timeline.restingPieces(i), DOORS, doorLeavesOf, query.doors ?? 'closed');
   capped.push(...doors.meshes.filter((m) => !Array.isArray(m.material) && capsMesh(m)));
+  // The sight filter (src/viewer/sight-view.ts): walking, a mesh whose material carries a sight distance is hidden, by its layer mask, while the eye
+  // is farther from it than that. It refuses here a material that may not carry one, before anything is drawn.
+  const sight = new SightView(timeline.steps);
   const viewer = new Viewer(viewport, { root: timeline.root, bounds: timeline.bounds, casterBounds: timeline.casterBounds, materials: timeline.materials, capped });
   viewer.scene.add(doors.root);
   const rig = viewer.rig;
@@ -342,6 +347,9 @@ function boot(): void {
       needsRender = true;
     }
     if (rig.update()) needsRender = true;
+    // The camera stands where this frame is drawn from, the walker's eye while walking: the sight filter's masks are set for it before the card's
+    // check and the render read them, so walk mode entered or left, a spawn and each step show in the frame that draws them.
+    if (sight.frame(walk, rig.camera.position)) needsRender = true;
     artLabel.frame(walk.active, drawnView);
     shownArt = artLabel.id === null ? null : cardFor(artLabel.id);
     ui.sync(state());
