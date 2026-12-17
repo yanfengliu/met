@@ -149,6 +149,9 @@ function boot(): void {
   let atFloor = false;
 
   if (query.spawn !== null && !query.walk) warnings.push(`Query parameter spawn="${query.spawn}" takes effect only with walk=1. It is ignored.`);
+  // The title block greets a load that names no place to start from: no view=, cam=, floor= or walk=1 that takes effect, a spawn= taking effect only
+  // with walk=1 (docs/design/spec.md, First load: Title block).
+  const greet = namedView === null && query.cam === null && floorAtLoad.floor === null && !query.walk;
 
   let needsRender = true;
   const ranges = chapterRanges(steps);
@@ -218,6 +221,7 @@ function boot(): void {
       spawns: SPAWNS.map((spawn) => ({ id: spawn.id, label: spawn.label })),
       cutMax,
       floors: [{ id: ALL_FLOORS, label: 'All', name: 'All floors' }, ...[...FLOORS].reverse().map((f) => ({ id: f.id, label: f.label, name: f.name }))],
+      intro: { show: greet, still: query.shot },
     },
     {
       applyPreset: (id: string) => {
@@ -290,6 +294,7 @@ function boot(): void {
     atPreset = false;
     atFloor = false;
     needsRender = true;
+    ui.leaveIntro();
   };
   /** A fit or box preset depends on the shape of the view, so the preset in view is fitted again (a look preset comes back unchanged); so is a floor's framing. */
   const refit = (): void => {

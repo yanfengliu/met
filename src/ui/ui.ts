@@ -1,12 +1,14 @@
 /**
  * The page chrome: the View menu, the walk strip with the Walk toggle, the floor picker, the walk mode's crosshair and status line, and keyboard
  * shortcuts, wired to app actions. Plain DOM; `sync` is cheap to call every frame. The artwork's card (src/ui/art-card.ts) shows the label of the
- * artwork looked at or clicked.
+ * artwork looked at or clicked; the title block (src/ui/intro.ts) greets a load that names no place, and leaves at the user's first choice here, on
+ * Esc, or at the first move of the camera (`leaveIntro`).
  */
 import { ArtCard } from './art-card.js';
 import type { ArtCardContent } from './art-card.js';
 import { FloorPicker } from './floor-picker.js';
 import type { FloorEntry } from './floor-picker.js';
+import { Intro } from './intro.js';
 import { bindKeys } from './keyboard.js';
 import { ViewMenu, closeOnOutside } from './menus.js';
 import type { PresetEntry, SpawnEntry, ViewActions, ViewState } from './menus.js';
@@ -24,6 +26,8 @@ export interface UiInfo {
   readonly cutMax: number;
   /** The floor picker's entries from the top of its column down: All, then the floors from the highest. */
   readonly floors: readonly FloorEntry[];
+  /** The title block (src/ui/intro.ts): whether it greets this load, and whether it is drawn still, without its fade (`shot=1`). */
+  readonly intro: { readonly show: boolean; readonly still: boolean };
 }
 
 export interface UiActions extends ViewActions {
@@ -61,6 +65,8 @@ export interface Ui {
   sync(state: UiState): void;
   /** Physical keys plus the corresponding touch controls while walking. */
   readonly held: ReadonlySet<string>;
+  /** The title block leaves, as at the user's first move of the camera; later calls do nothing. */
+  leaveIntro(): void;
 }
 
 const WALK_STATUS: Readonly<Record<WalkStatus, string>> = {
@@ -74,8 +80,21 @@ const WALK_STATUS: Readonly<Record<WalkStatus, string>> = {
  * Builds the chrome into `root`. `walking()` says whether walk mode is on now; the keys read it at each press, so a key right after one that
  * changes the mode (F, then Space before the next frame) takes the new mode's meaning.
  */
-export function createUi(root: HTMLElement, info: UiInfo, actions: UiActions, initial: UiState, walking: () => boolean): Ui {
+export function createUi(root: HTMLElement, info: UiInfo, given: UiActions, initial: UiState, walking: () => boolean): Ui {
   installStyles();
+  const intro = new Intro(info.intro.show, info.intro.still);
+  // The title block leaves at the user's first choice: a preset or a gallery, the cut, a floor, a walk (docs/design/spec.md, First load: Title block).
+  const actions: UiActions = {
+    applyPreset: (id) => { intro.leave(); given.applyPreset(id); },
+    setCut: (enabled, height) => { intro.leave(); given.setCut(enabled, height); },
+    walkFrom: (spawn) => { intro.leave(); given.walkFrom(spawn); },
+    toggleWalk: () => { intro.leave(); given.toggleWalk(); },
+    jump: () => { given.jump(); },
+    act: () => { given.act(); },
+    chooseFloor: (id) => { intro.leave(); given.chooseFloor(id); },
+    floorUp: () => { intro.leave(); given.floorUp(); },
+    floorDown: () => { intro.leave(); given.floorDown(); },
+  };
   const strip = new WalkStrip(() => { actions.toggleWalk(); });
   const touch = navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches
     ? new TouchWalk(() => { actions.jump(); }, () => { actions.act(); })
@@ -98,6 +117,8 @@ export function createUi(root: HTMLElement, info: UiInfo, actions: UiActions, in
   // The artwork's card comes after the floor picker and the strip, whose places its own follows (src/ui/styles.ts).
   const card = new ArtCard();
   ui.append(card.element);
+  // The title block and the page's name come last, after the elements whose places they yield to (src/ui/styles.ts).
+  ui.append(intro.block, intro.name);
   // The door prompt, centred under the crosshair in the band M3b's label card keeps out of (docs/design/spec.md, Doors: Use).
   const prompt = el('div', { className: 'met-door-prompt', testid: 'door-prompt', attrs: { role: 'status', 'aria-live': 'polite' } });
   prompt.hidden = true;
@@ -105,6 +126,8 @@ export function createUi(root: HTMLElement, info: UiInfo, actions: UiActions, in
   root.appendChild(ui);
   closeOnOutside([view.disclosure]);
   const held = bindKeys(actions, walking);
+  // Esc dismisses the title block whatever else takes it: a menu that closes, the artwork's card, walk mode.
+  window.addEventListener('keydown', (event) => { if (event.key === 'Escape') intro.leave(); });
 
   // Panels never reach under the strip: they follow its height (src/ui/styles.ts).
   const fit = (): void => {
@@ -146,5 +169,5 @@ export function createUi(root: HTMLElement, info: UiInfo, actions: UiActions, in
     if (prompt.hidden !== (words === '')) prompt.hidden = words === '';
   };
   sync(initial);
-  return { sync, get held() { return touch !== null && walking() ? touch.withKeys(held) : held; } };
+  return { sync, get held() { return touch !== null && walking() ? touch.withKeys(held) : held; }, leaveIntro: () => { intro.leave(); } };
 }

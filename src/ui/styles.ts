@@ -183,6 +183,42 @@ const CSS = /* css */ `
     top: 12px; width: min(360px, calc(50% - 32px)); max-height: calc(100% - 148px - max(16px, env(safe-area-inset-bottom)));
   }
   .met-touch:not([hidden]) ~ .met-walk-status:has(~ .met-art-card:not([hidden])) { left: 50%; max-width: calc(50% - 90px); }
+  .met-touch:not([hidden]) ~ .met-art-card:not([hidden]) ~ .met-page-name { visibility: hidden; }
+}
+
+/*
+ * The title block and the page's name (src/ui/intro.ts), at the top left, where the opening view has sky; neither takes pointer input, so a drag that
+ * starts on either turns the view. The block steps aside while a View panel is open, and stands clear of the floor picker beside it on a short screen.
+ * The name yields its corner to the walk status line, and on a short touch screen to the artwork's card.
+ */
+.met-intro {
+  position: absolute; top: 12px; left: 12px; z-index: 1; box-sizing: border-box; width: min(420px, calc(100vw - 96px));
+  padding: 12px 16px 13px; border-radius: 10px; border: 1px solid var(--met-line); background: var(--met-panel); backdrop-filter: blur(8px);
+  pointer-events: none; animation: met-intro-in 0.6s ease-out 0.2s both;
+}
+.met-intro[hidden], .met-page-name[hidden] { display: none; }
+.met-intro[data-still] { animation: none; }
+.met-menus:has(.met-panel:not([hidden])) ~ .met-intro { visibility: hidden; }
+.met-intro-title { margin: 0 0 4px; font-size: 22px; font-weight: 600; line-height: 1.2; letter-spacing: 0.01em; }
+.met-intro-line { margin: 0; font-size: 14px; line-height: 1.4; }
+.met-intro-hint { margin-top: 8px; font-size: 13px; color: var(--met-dim); }
+.met-page-name {
+  position: absolute; top: 12px; left: 12px; z-index: 1; margin: 0; padding: 4px 9px; border-radius: 7px;
+  background: rgba(20, 21, 24, 0.62); font-size: 13px; font-weight: 600; line-height: 1.35; letter-spacing: 0.02em; pointer-events: none;
+}
+.met-walk-status:not([hidden]) ~ .met-page-name { visibility: hidden; }
+@keyframes met-intro-in { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) {
+  .met-intro { animation: none; }
+}
+@media (max-height: 540px) {
+  .met-intro { left: calc(var(--met-floors-w) + 24px); width: min(420px, calc(100vw - var(--met-floors-w) - 100px)); }
+}
+@media (max-width: 640px) {
+  .met-intro { padding: 10px 12px 11px; }
+  .met-intro-title { font-size: 20px; }
+  .met-intro-line { font-size: 13px; }
+  .met-intro-hint { font-size: 12px; }
 }
 `;
 

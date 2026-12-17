@@ -31,13 +31,13 @@ npm run dev
 
 The dev server listens on `http://127.0.0.1:5310/`. Set `MET_PORT` to a whole number from 1024 to 65535 to use another port. The server fails instead of moving to the next port when its port is taken, so a client never reaches another worktree's server.
 
-The page opens on the finished building. Press F, or the Walk button, to walk.
+The page opens on the finished building's Fifth Avenue front, under a short title block that says what the page is and goes at your first move. Press F, or the Walk button, to walk.
 
 `npm run build` writes both pages to `dist/` with relative URLs, so the built site can be served from any path. `npm run preview` serves `dist/` on the same port.
 
 ## Controls
 
-The Walk button at the bottom right switches walk mode on or off (see Walk mode below). The View menu at the top right holds the gallery picker, the camera presets, the walk spawns and the section cut, and the floor picker sits at the left.
+The Walk button at the bottom right switches walk mode on or off (see Walk mode below). The View menu at the top right holds the gallery picker, the camera presets, the walk spawns and the section cut, and the floor picker sits at the left. The page's name stays small at the top left.
 
 ### Keyboard
 
