@@ -15,7 +15,7 @@
  * - The page calls `frame` once a frame, after the walker has moved and before the frame is drawn (src/main.ts), so every frame is drawn with the
  *   masks of the eye it is drawn from.
  * - The drawn-cost reading (`drawnCost`) tells what the filter leaves drawn for a walking eye; src/model/sight.test.ts holds the finished model's
- *   at every place a walk starts or a route ends (docs/design/spec.md, Budgets).
+ *   from every walk spawn, route end and gallery visit's eye (docs/design/spec.md, Budgets).
  * Bound: a mesh hides whole, by its whole bounds, so one whose pieces stand far apart is drawn from anywhere between them: the flag is for a mesh of
  * one object. A walking frame's look target (src/walk/walk-mode.ts) is found before the page calls `frame`, with the masks of the frame before. It
  * reaches 6 m (src/walk/look.ts), so only a mesh whose sight distance is no more than a frame's move over that can be met or missed a frame late.
