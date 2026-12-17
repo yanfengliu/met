@@ -1,9 +1,9 @@
 # The functional gate's browser tests on several workers
 
 Status: active
-Owner: claude/worktree-improvement-list (coordinator)
+Owner: Claude on main, from the Windows machine (coordinator)
 Created: 2026-11-11
-Updated: 2026-11-11
+Updated: 2026-12-16
 
 ## Problem and outcome
 
@@ -43,3 +43,7 @@ Measure before choosing. Run the browser tests with 1, 2, 4 and 6 workers, three
 ## Outcome
 
 Pending.
+
+Measured on 2026-12-16, on the Windows machine after a full restart, on `56a9783`: `npm run verify` took 797 and 827 s, the browser tests 11.1 and 11.7 minutes of it for 106 tests on one worker (93 tests took about 7.4 minutes when this plan was written), and `npm run budgets` 119 to 123 s. Nothing of this plan is built yet.
+
+One run of three of `npm run budgets` failed there, on the slowest frame of Weston's door's swing (`tests/e2e/doors.spec.ts`, "its leaves casting a shadow"): 18.6 ms against 16.7. Of five repeats of that test alone, one failed the same way at 21.1 ms. Each slow swing timed fewer frames than the others (132 and 116 against about 168), which says a hitch in the machine or the browser, not a slow scene: every other swing's slowest frame was 7.6 to 11.7 ms. The change under test could not reach a frame (`scripts/port-pool.ts`, read before the browser starts), and a read-only planner was the only other work of this session running during the first failure. Not looked into further: if it comes back, the first questions are what else ran on the machine then and whether a swing's first frames compile a shader.
