@@ -21,6 +21,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
+import { DEFAULT_PRESET } from '../../src/viewer/presets.js';
 import { budgetCheck, cameraGap, changedCells, lumaGrid, open, openMenu, settle, settledCamera, watchErrors } from './helpers.js';
 import type { Facts } from './helpers.js';
 
@@ -181,7 +182,7 @@ test('the build replay is gone for good: the default page and its old links show
   test.setTimeout(60_000);
   const errors = watchErrors(page);
   const f = await open(page);
-  expect([f.walk.mode, f.view, f.warnings], 'the default page: the mode, the preset in view and the warnings').toEqual(['orbit', 'aerial-ne', []]);
+  expect([f.walk.mode, f.view, f.warnings], 'the default page: the mode, the preset in view and the warnings').toEqual(['orbit', DEFAULT_PRESET, []]);
   expect(await replayRemnants(page), 'the build replay on the default page').toEqual([]);
   const cam = await settledCamera(page);
   const built = await lumaGrid(page);
@@ -193,11 +194,11 @@ test('the build replay is gone for good: the default page and its old links show
   expect(await replayRemnants(page), 'the build replay after its old keys').toEqual([]);
   expect(cameraGap(await settledCamera(page), cam), 'metres the old keys moved the camera').toBeLessThan(1e-4);
   expect(changedCells(built, await lumaGrid(page)), 'canvas cells the old keys changed').toEqual([]);
-  expect(await page.evaluate(() => window.__met?.view), 'the preset in view after the old keys').toBe('aerial-ne');
+  expect(await page.evaluate(() => window.__met?.view), 'the preset in view after the old keys').toBe(DEFAULT_PRESET);
   // The old links open the default page: the finished building, from the same camera and drawn the same, with no warning.
   for (const query of ['t=0', 'step=1', 'replay=1', 'autoplay=1']) {
     const old = await open(page, query);
-    expect([old.walk.mode, old.view, old.warnings], `${query}: the mode, the preset in view and the warnings`).toEqual(['orbit', 'aerial-ne', []]);
+    expect([old.walk.mode, old.view, old.warnings], `${query}: the mode, the preset in view and the warnings`).toEqual(['orbit', DEFAULT_PRESET, []]);
     expect(await replayRemnants(page), `${query}: the build replay`).toEqual([]);
     expect(cameraGap(await settledCamera(page), cam), `${query}: metres from the default page's camera`).toBeLessThan(1e-3);
     expect(changedCells(built, await lumaGrid(page)), `${query}: canvas cells that differ from the default page's`).toEqual([]);

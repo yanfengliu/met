@@ -26,6 +26,7 @@ import type { Page } from '@playwright/test';
 
 import type { Vec3 } from '../../src/build/types.js';
 import { LANDING_Y, MAIN_FLOOR_Y, SECOND_FLOOR_Y, STEPS_BOTTOM_Z } from '../../src/model/frame.js';
+import { DEFAULT_PRESET } from '../../src/viewer/presets.js';
 import { spawnById } from '../../src/walk/spawns.js';
 import { CLICK_SLOP, LOOK_PER_PIXEL } from '../../src/walk/walk-mode.js';
 import { budgetCheck, camera, distance, expectWalkingBudget, facts, open, openMenu, press, settle, throttle, throttleRate, walkingBudget, watchErrors } from './helpers.js';
@@ -145,7 +146,7 @@ test.describe('orbit view keys', () => {
 
   test('W S A D move the camera and its target together over the ground, Q and E down and up, and the preset in view goes off', async ({ page }) => {
     const f = await open(page, '');
-    expect(f.view, 'the preset in view at load').toBe('aerial-ne');
+    expect(f.view, 'the preset in view at load').toBe(DEFAULT_PRESET);
     const moves: [string, (delta: Vec3, axes: { forward: Vec3; right: Vec3 }) => number][] = [
       ['KeyW', (d, a) => dot(d, a.forward)],
       ['KeyS', (d, a) => -dot(d, a.forward)],
