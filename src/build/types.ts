@@ -29,6 +29,8 @@ export interface PieceTag {
  * What a step's `build` receives.
  * Materials: a material whose `userData.castShadow === false`, or any `transparent` material, never casts shadows.
  * The engine adds the section-cut clipping plane to every material it receives, so builders never set `clippingPlanes` themselves.
+ * A material with a sight distance (`userData.sight`, a finite number of metres above zero; ./sight.ts `seenWithin`) has its meshes drawn in walk
+ * mode only while the eye is within that distance of them; it is walked through and casts no shadow, and is no landscape's and no door leaf's.
  */
 export interface Kit {
   /** One piece: a shared geometry, a shared material and its final world matrix. */

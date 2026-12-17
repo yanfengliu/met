@@ -11,6 +11,8 @@
  * Section cut: a material with `userData.sectionCut === false` is landscape the cut leaves whole (src/viewer/section-cut.ts); here the lawns and the
  * roadway, which only the site uses. Foliage and bark stay cut, because the building's courts and roof garden use them; the site has its own copies.
  * Walking: a material with `userData.solid === false` is walked through (src/walk/collision.ts): here water and foliage, which copies keep.
+ * Sight: a material with a sight distance (`userData.sight`, metres; src/build/sight.ts `seenWithin`) is drawn in walk mode only within that distance
+ * of the eye (src/viewer/sight-view.ts). None here carries one: it is for a detailed object's own material, walked through and casting no shadow.
  */
 import { Color, DoubleSide, MeshPhysicalMaterial, MeshStandardMaterial } from 'three';
 import type { Material } from 'three';
