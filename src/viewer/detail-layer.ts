@@ -187,6 +187,11 @@ export class DetailLayer {
     return changed;
   }
 
+  /** The materials it draws with, the patterned one too when it has one: what the section cut clips (src/main.ts). */
+  get materials(): readonly MeshStandardMaterial[] {
+    return this.patterned === null ? [this.material] : [this.material, this.patterned];
+  }
+
   /** Whether every object the eye wants in detail is drawn so, or its form failed, with the near set up to date: what the first ready frame waits for. */
   get settled(): boolean {
     if (this.objects.length === 0) return true;

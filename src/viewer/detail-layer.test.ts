@@ -273,6 +273,8 @@ describe('the patterned material', () => {
     if (patterned === null) throw new Error('The layer over a banded vessel made no patterned material.');
     expect([patterned.side, layer.material.side]).toEqual([DoubleSide, FrontSide]);
     expect([patterned.customProgramCacheKey(), layer.material.customProgramCacheKey()]).toEqual(['met-detail-form-patterned', 'met-detail-form']);
+    // Both are given to the section cut (src/main.ts), so a patterned form that rises over its cheap box is clipped as a plain one is.
+    expect([plainOnly.materials, layer.materials]).toEqual([[plainOnly.material], [layer.material, patterned]]);
     const eye = at(2, 1.6, 2);
     layer.frame(eye, null, true);
     flush();

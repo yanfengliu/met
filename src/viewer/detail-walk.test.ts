@@ -145,7 +145,7 @@ describe('the detail layer in the page’s frame, on the real walk mode and came
       const at = source.indexOf(call);
       return at < 0 || source.indexOf(call, at + 1) >= 0 ? [`${text} writes "${call}" ${at < 0 ? 'nowhere' : 'more than once'}`] : [];
     };
-    const built = ['const detail = new DetailLayer(timeline.details, new WorkerPool());', 'viewer.scene.add(detail.root);', 'viewer.cut.attach([detail.material]);'];
+    const built = ['const detail = new DetailLayer(timeline.details, new WorkerPool());', 'viewer.scene.add(detail.root);', 'viewer.cut.attach(detail.materials);'];
     expect(built.flatMap((call) => once('the page’s boot', boot, call))).toEqual([]);
     const calls = [
       'walk.frame(',

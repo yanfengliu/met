@@ -92,7 +92,7 @@ function boot(): void {
   // folded out of the frame. With no object declaring one, as now, it starts no worker and draws nothing.
   const detail = new DetailLayer(timeline.details, new WorkerPool());
   viewer.scene.add(detail.root);
-  viewer.cut.attach([detail.material]);
+  viewer.cut.attach(detail.materials);
   const rig = viewer.rig;
   // One BVH per geometry serves the zoom's pick, the hit query and the walk's collision (src/walk/bvh-cache.ts).
   const bvhs = new GeometryBvhs();
