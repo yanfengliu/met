@@ -4,9 +4,17 @@
  *   `formJob`) by the registry it is given, carrying each job in and each reply out as the browser carries a message, by structured clone with the
  *   reply's buffers transferred, and answers only when told to (`flush`), so a test says when forms arrive.
  * - `localPool` is the page's pool (src/viewer/detail-builds.ts) over such workers.
+ * - `galleryTimeline` is the fixture of the layer's tests: no object of the model has a detailed form yet, so it has real ones, turned vessels
+ *   (src/build/forms-testing.ts) on plinths, built by the real timeline: VASES, two of them of one record, one upstairs and one far off.
  */
-import { formJob, transferables } from '../build/forms.js';
+import { BoxGeometry, Matrix4, MeshStandardMaterial, Vector3 } from 'three';
+
+import { CHAPTERS } from '../build/chapters.js';
+import { formJob, formKey, transferables } from '../build/forms.js';
 import type { FormJob, FormRegistry, FormReply } from '../build/forms.js';
+import { vesselRecord, vesselTriangles } from '../build/forms-testing.js';
+import { Timeline } from '../build/timeline.js';
+import type { Kit, StepDef } from '../build/types.js';
 import { WorkerPool } from './detail-builds.js';
 import type { WorkerLike } from './detail-builds.js';
 
@@ -15,12 +23,17 @@ export class LocalWorker implements WorkerLike {
   onerror: ((event: { readonly message?: string }) => void) | null = null;
   /** Jobs received and not yet answered. */
   readonly inbox: FormJob[] = [];
+  /** The key of every job's record received, and how many jobs it answered. */
+  readonly received: string[] = [];
+  handled = 0;
   terminated = false;
 
   constructor(private readonly registry: FormRegistry) {}
 
   postMessage(job: FormJob): void {
-    if (!this.terminated) this.inbox.push(structuredClone(job));
+    if (this.terminated) return;
+    this.inbox.push(structuredClone(job));
+    this.received.push(formKey(job.record));
   }
 
   terminate(): void {
@@ -31,6 +44,7 @@ export class LocalWorker implements WorkerLike {
   /** Answers every job received, in order, as the worker would; returns how many. */
   flush(): number {
     const jobs = this.inbox.splice(0);
+    this.handled += jobs.length;
     for (const job of jobs) {
       const reply = formJob(job, this.registry);
       this.onmessage?.({ data: structuredClone(reply, { transfer: transferables(reply) }) });
@@ -60,4 +74,45 @@ export function localPool(registry: FormRegistry, size?: number): { readonly poo
     return answered;
   };
   return { pool, workers, flush };
+}
+
+/** A vessel of the fixture: where its base stands, its record's seed and its reach. */
+export interface Vase {
+  readonly at: readonly [number, number, number];
+  readonly seed: number;
+  readonly reach: number;
+}
+
+/** The fixture's vessels, in the order the steps declare them: three in a row (the first and third of one record), one far off and one upstairs. */
+export const VASES: readonly Vase[] = [
+  { at: [0, 0, 0], seed: 1, reach: 6 },
+  { at: [4, 0, 0], seed: 2, reach: 6 },
+  { at: [8, 0, 0], seed: 1, reach: 6 },
+  { at: [30, 0, 0], seed: 3, reach: 6 },
+  { at: [0, 5, 0], seed: 4, reach: 6 },
+];
+
+/** A vessel's cheap form: a box 0.4 m across and 0.6 m tall whose origin is the middle of its base, as its form's is. */
+export const CHEAP_SIZE = new Vector3(0.4, 0.6, 0.4);
+
+/** The fixture's steps: a room of plinths and `vases` on the ground floor, and the floor above (from 2.5 m up) with its own, of kind `kind`. */
+export function galleryTimeline(vases: readonly Vase[] = VASES, kind = 'vessel'): Timeline {
+  const block = new BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+  block.name = 'block';
+  const glaze = new MeshStandardMaterial({ name: 'glaze' });
+  const stone = new MeshStandardMaterial({ name: 'stone' });
+  const add = (floor: readonly Vase[]) => (kit: Kit): void => {
+    kit.add(block, stone, new Matrix4().makeTranslation(15, floor[0]?.at[1] ?? 0, 0).scale(new Vector3(60, -0.1, 20)));
+    for (const vase of floor) {
+      const at = new Vector3(...vase.at);
+      kit.add(block, stone, new Matrix4().makeTranslation(at.x, at.y - 1, at.z));
+      const record = { ...vesselRecord(vase.seed), kind };
+      kit.addDetailed(block, glaze, new Matrix4().makeTranslation(at.x, at.y, at.z).scale(CHEAP_SIZE), null, { record, triangles: vesselTriangles(), reach: vase.reach });
+    }
+  };
+  const step = (id: string, build: (kit: Kit) => void): StepDef => ({ id, chapter: CHAPTERS[0].id, title: id, build });
+  const upstairs = vases.filter((vase) => vase.at[1] >= 2.5);
+  const steps = [step('room', add(vases.filter((vase) => vase.at[1] < 2.5)))];
+  if (upstairs.length > 0) steps.push(step('upstairs', add(upstairs)));
+  return new Timeline(steps);
 }

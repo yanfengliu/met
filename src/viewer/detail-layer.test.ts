@@ -1,0 +1,217 @@
+/**
+ * The detail layer (src/viewer/detail-layer.ts; docs/design/spec.md, Page: Detail layer) over the fixture's vessels (./detail-testing.ts), built by
+ * the real timeline, their forms by the page's pool over workers that carry jobs and replies as the browser does:
+ * - it draws the near set's forms where their pieces stand, two entering a frame and every one at once when the page is still, and the fold's state
+ *   marks those objects and no other, the frame they enter and the frame they leave;
+ * - it leaves the timeline as it built it: every mesh's bytes, slots, layers, shadow flags and the model's root, however the eye and the cut move;
+ * - it is settled once every wanted object is drawn in detail or its form failed, and with no object at all, when it starts no worker;
+ * - the cut: an object the cut passes through, or over it, leaves the frame it is cut, its cheap form back;
+ * - its meshes cast no shadow, and its material looks the sun's shadow up sunward of the form, which the fold never reaches;
+ * - its cache keeps its bytes within the bound, but never a form drawn, the least recently wanted dropped first, and builds equal records once;
+ * - a kind the registry does not hold, a form over the budget and a form with more triangles than declared are refused, the last warned of once.
+ * Red proofs: docs/learning/gate-proofs.md, under this file's name.
+ */
+import { ShaderLib, UniformsUtils, Vector3 } from 'three';
+import type { Mesh, WebGLProgramParametersWithUniforms, WebGLRenderer } from 'three';
+import { describe, expect, it } from 'vitest';
+
+import { foldState } from '../build/detail.js';
+import { buildForm, digest, formKey } from '../build/forms.js';
+import type { FormRegistry } from '../build/forms.js';
+import { TEST_FORMS, vessel, vesselRecord, vesselTriangles } from '../build/forms-testing.js';
+import { firstDifference, snapshot } from '../build/testing.js';
+import type { Timeline } from '../build/timeline.js';
+import { DetailLayer } from './detail-layer.js';
+import type { DetailOptions } from './detail-layer.js';
+import { NEAR } from './detail-near.js';
+import { galleryTimeline, localPool, VASES } from './detail-testing.js';
+import type { Vase } from './detail-testing.js';
+
+/** The fixture's timeline, a layer over it and its pool's workers; `options` reach the layer, the registry the workers too. */
+function setUp(options: DetailOptions = {}, timeline: Timeline = galleryTimeline()) {
+  const registry = options.registry ?? TEST_FORMS;
+  const local = localPool(registry);
+  const warned: string[] = [];
+  const layer = new DetailLayer(timeline.details, local.pool, { warn: (m) => warned.push(m), ...options, registry });
+  return { timeline, layer, warned, ...local };
+}
+
+const at = (x: number, y = 1.6, z = 0): Vector3 => new Vector3(x, y, z);
+/** The objects drawn in detail, by the layer's meshes and by the fold's state, which must agree. */
+function drawn(layer: DetailLayer): number[] {
+  const byMeshes = layer.root.children.map((m) => Number(m.name.replace('detail:', ''))).sort((a, b) => a - b);
+  const byState = Array.from(layer.state?.image.data as Uint8Array).flatMap((v, i) => (v === 0 ? [] : [i]));
+  expect(byState, 'the fold’s state against the meshes drawn').toEqual(byMeshes);
+  expect(Array.from(layer.state?.image.data as Uint8Array).every((v) => v === 0 || v === 255)).toBe(true);
+  return byMeshes;
+}
+
+describe('the detail layer', () => {
+  it('draws the near set’s forms where their pieces stand, two a frame, and the fold’s state marks those objects and no other', () => {
+    const { timeline, layer, flush } = setUp();
+    expect(foldState.value).toBe(layer.state);
+    // From (2, 1.6, 2): the first two vessels 2.73 m off, the one upstairs 4.25 m, the third 6.16 m (ahead), the far one 28 m.
+    const eye = at(2, 1.6, 2);
+    expect(layer.frame(eye, null, false)).toBe(false);
+    expect([drawn(layer), layer.settled, layer.facts.building]).toEqual([[], false, 2]);
+    expect(flush()).toBe(3);
+    expect(layer.frame(eye, null, false)).toBe(true);
+    expect(drawn(layer)).toEqual([0, 1]);
+    expect(layer.frame(eye, null, false)).toBe(true);
+    expect(drawn(layer)).toEqual([0, 1, 4]);
+    expect(layer.settled).toBe(false);
+    expect(layer.frame(eye, null, false)).toBe(false);
+    expect(layer.settled).toBe(true);
+    expect(layer.facts).toEqual({ objects: 5, wanted: 3, drawn: 3, triangles: 3 * vesselTriangles(), calls: 3, building: 0, kept: 3, failed: 0, bytes: layer.facts.bytes });
+    for (const mesh of layer.root.children as Mesh[]) {
+      const object = timeline.details[Number(mesh.name.replace('detail:', ''))];
+      const vase = VASES[object?.index ?? -1];
+      if (object === undefined || vase === undefined) throw new Error(`${mesh.name}: no object.`);
+      expect(mesh.matrixWorld.elements, mesh.name).toEqual(object.place.elements);
+      expect(object.place.elements.slice(12, 15), mesh.name).toEqual([...vase.at]);
+      const form = buildForm(vesselRecord(vase.seed), TEST_FORMS);
+      expect(digest({ ...form, position: mesh.geometry.getAttribute('position').array as Float32Array, normal: mesh.geometry.getAttribute('normal').array as Float32Array, colour: mesh.geometry.getAttribute('color').array as Uint8Array, finish: mesh.geometry.getAttribute('detailFinish').array as Uint8Array, index: mesh.geometry.index?.array as Uint16Array }), mesh.name).toBe(digest(form));
+      expect([mesh.material, mesh.castShadow, mesh.receiveShadow], mesh.name).toEqual([layer.material, false, true]);
+    }
+    // Walked away, every one leaves in one frame, its cheap form back.
+    expect(layer.frame(at(100), null, false)).toBe(true);
+    expect(drawn(layer)).toEqual([]);
+  });
+
+  it('lets every wanted form in at once when the page is still', () => {
+    const { layer, flush } = setUp();
+    layer.frame(at(2, 1.6, 2), null, true);
+    flush();
+    expect(layer.frame(at(2, 1.6, 2), null, true)).toBe(true);
+    expect(drawn(layer)).toEqual([0, 1, 4]);
+    expect(layer.frame(at(2, 1.6, 2), null, true)).toBe(false);
+    expect(layer.settled).toBe(true);
+  });
+
+  it('leaves the timeline as it built it, however the eye and the cut move', () => {
+    const timeline = galleryTimeline();
+    const before = snapshot(timeline);
+    const flags = (): string[] => timeline.steps.flatMap((s) => s.meshes.map((m) => `${m.name} ${String(m.layers.mask)} ${String(m.castShadow)} ${String(m.receiveShadow)} ${String(m.visible)} ${m.geometry.uuid}`));
+    const shown = flags();
+    const children = timeline.root.children.length;
+    const { layer, flush } = setUp({}, timeline);
+    for (const [eye, cut] of [[at(2, 1.6, 2), null], [at(6), null], [at(6), 3], [at(0, 6.6, 1), null], [at(30), 0.3], [at(2, 1.6, 2), null]] as const) {
+      for (let i = 0; i < 4; i += 1) {
+        layer.frame(eye, cut, i % 2 === 0);
+        flush();
+      }
+    }
+    expect(firstDifference(snapshot(timeline), before)).toBeNull();
+    expect(flags()).toEqual(shown);
+    expect(timeline.root.children.length).toBe(children);
+    expect(layer.root.parent).toBeNull();
+  });
+
+  it('is settled once every wanted object is drawn or its form failed, and with no object, starting no worker', () => {
+    const broken: FormRegistry = { ...TEST_FORMS, broken: () => { throw new Error('the profile does not close'); } };
+    const { layer, flush, warned } = setUp({ registry: broken }, galleryTimeline(VASES, 'broken'));
+    layer.frame(at(2, 1.6, 2), null, false);
+    expect(layer.settled).toBe(false);
+    flush();
+    expect(layer.frame(at(2, 1.6, 2), null, false)).toBe(false);
+    layer.frame(at(2, 1.6, 2), null, false);
+    expect([drawn(layer), layer.settled, layer.facts.failed]).toEqual([[], true, 3]);
+    expect(warned).toHaveLength(3);
+    expect(warned[0]).toMatch(/^Detail layer: the form \{"h":0\.6,"kind":"broken","seed":1,"w":0\.4\} is not drawn: the profile does not close\. Its objects keep their cheap forms\.$/);
+    layer.frame(at(2.5, 1.6, 2), null, false);
+    expect(warned).toHaveLength(3);
+    layer.dispose();
+    expect(foldState.value).toBeNull();
+
+    const none = setUp({}, galleryTimeline([]));
+    expect([none.layer.state, foldState.value, none.layer.frame(at(0), null, false), none.layer.settled, none.pool.started]).toEqual([null, null, false, true, 0]);
+  });
+
+  it('takes out under the cut an object the cut passes through or stands over, the frame it is cut', () => {
+    const { layer, flush } = setUp();
+    const eye = at(2, 1.6, 2);
+    layer.frame(eye, null, true);
+    flush();
+    layer.frame(eye, null, true);
+    expect(drawn(layer)).toEqual([0, 1, 4]);
+    // At 3 m the vessel upstairs (5 to 5.6 m) stands over the cut; at 0.5 m the cut passes through the two below (0 to 0.6 m).
+    expect(layer.frame(eye, 3, true)).toBe(true);
+    expect(drawn(layer)).toEqual([0, 1]);
+    expect(layer.frame(eye, 0.5, true)).toBe(true);
+    expect(drawn(layer)).toEqual([]);
+    expect(layer.frame(eye, 0.6, true)).toBe(true);
+    expect(drawn(layer)).toEqual([0, 1]);
+  });
+
+  it('casts no shadow, and its material looks the sun’s shadow up sunward of the form and squares its colours, which the fold never reaches', () => {
+    const { layer } = setUp();
+    const lib = ShaderLib.standard;
+    const shader = { vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader, uniforms: UniformsUtils.clone(lib.uniforms) } as unknown as WebGLProgramParametersWithUniforms;
+    layer.material.onBeforeCompile(shader, {} as WebGLRenderer);
+    expect(shader.vertexShader).toContain('#include <shadowmap_vertex>\n\n#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0\n  vDirectionalShadowCoord[ 0 ].z -= length(');
+    expect(shader.vertexShader).toContain('* detailFinish.z * 8.0;');
+    expect(shader.vertexShader).toContain('#include <color_vertex>\nvColor.rgb *= vColor.rgb;');
+    expect(shader.vertexShader).not.toContain('detailSlot');
+    expect(shader.fragmentShader).toContain('roughnessFactor = vDetailFinish.x;');
+    expect([layer.material.vertexColors, layer.material.customProgramCacheKey()]).toEqual([true, 'met-detail-form']);
+  });
+
+  it('keeps its cache within its bytes, never a form drawn, the least recently wanted dropped first, and builds equal records once', () => {
+    const apart: readonly Vase[] = [{ at: [0, 0, 0], seed: 1, reach: 6 }, { at: [20, 0, 0], seed: 2, reach: 6 }, { at: [40, 0, 0], seed: 3, reach: 6 }];
+    const size = setUp().layer.facts;
+    expect(size.bytes).toBe(0);
+    const one = buildForm(vesselRecord(1), TEST_FORMS);
+    const bytes = one.position.byteLength + one.normal.byteLength + one.colour.byteLength + one.finish.byteLength + one.index.byteLength;
+    const { layer, flush, workers } = setUp({ cacheBytes: 2 * bytes + 10 }, galleryTimeline(apart));
+    const visit = (x: number): string[] => {
+      for (let i = 0; i < 3; i += 1) {
+        layer.frame(at(x, 1.6, 2), null, true);
+        flush();
+      }
+      expect(drawn(layer)).toEqual([x / 20]);
+      return [layer.facts.kept, layer.facts.bytes].map(String);
+    };
+    expect(visit(0)).toEqual(['1', String(bytes)]);
+    expect(visit(20)).toEqual(['2', String(2 * bytes)]);
+    // A third form: the first, wanted longest ago, goes.
+    expect(visit(40)).toEqual(['2', String(2 * bytes)]);
+    const jobs = (): number => workers.reduce((n, w) => n + w.handled, 0);
+    const before = jobs();
+    expect(visit(20)).toEqual(['2', String(2 * bytes)]);
+    expect(jobs(), 'the second form is kept: not built again').toBe(before);
+    expect(visit(0)).toEqual(['2', String(2 * bytes)]);
+    expect(jobs(), 'the first form was dropped: built again').toBe(before + 1);
+    // With no room at all, a form drawn stays.
+    const tight = setUp({ cacheBytes: 0 }, galleryTimeline(apart));
+    tight.layer.frame(at(0, 1.6, 2), null, true);
+    tight.flush();
+    tight.layer.frame(at(0, 1.6, 2), null, true);
+    expect([drawn(tight.layer), tight.layer.facts.kept]).toEqual([[0], 1]);
+    // Equal records: the first and third vessels of the fixture share one form, built once, drawn by both meshes.
+    const shared = setUp();
+    for (let i = 0; i < 4; i += 1) {
+      shared.layer.frame(at(6), null, true);
+      shared.flush();
+    }
+    expect(drawn(shared.layer)).toEqual([0, 1, 2]);
+    const meshes = shared.layer.root.children as Mesh[];
+    expect(meshes.find((m) => m.name === 'detail:0')?.geometry).toBe(meshes.find((m) => m.name === 'detail:2')?.geometry);
+    expect(shared.workers.flatMap((w) => w.received).filter((key) => key === formKey(vesselRecord(1)))).toHaveLength(1);
+  });
+
+  it('refuses a kind the registry does not hold, a form over the budget, and warns once of a form with more triangles than declared', () => {
+    expect(() => setUp({ registry: {} })).toThrow(/^Object 0 with a detailed form \(step 0, mesh room#1, instance 0\) names the kind "vessel", which src\/build\/form-kinds\.ts does not register\.$/);
+    expect(() => setUp({ rule: { ...NEAR, triangles: 100 } })).toThrow(/declares 744 triangles, more than the 100 the layer draws at once, so it would never be drawn/);
+    // The form of kind "more" is a vessel twice as round as the one its object declares the triangles of.
+    const more: FormRegistry = { more: (record) => vessel({ ...record, kind: 'vessel', segments: 48 }) };
+    const timeline = galleryTimeline([{ at: [0, 0, 0], seed: 1, reach: 6 }], 'more');
+    const { layer, flush, warned } = setUp({ registry: more }, timeline);
+    expect(timeline.details[0]?.detail.triangles).toBe(vesselTriangles());
+    layer.frame(at(0, 1.6, 2), null, true);
+    flush();
+    layer.frame(at(0, 1.6, 2), null, true);
+    layer.frame(at(0.5, 1.6, 2), null, true);
+    expect([drawn(layer), layer.settled, layer.facts.failed]).toEqual([[], true, 1]);
+    expect(warned).toEqual([`Detail layer: the form ${formKey({ ...vesselRecord(1), kind: 'more' })} is not drawn: it has ${String(vesselTriangles(48))} triangles, more than the ${String(vesselTriangles())} an object of it declares. Its objects keep their cheap forms.`]);
+  });
+});
