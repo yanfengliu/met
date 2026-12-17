@@ -300,7 +300,7 @@ Each defect was planted on the landing's own tree before its commit, the spec ru
 
 ### The opening view: `src/viewer/presets.test.ts`, `tests/e2e/camera.spec.ts` and `tests/e2e/menus.spec.ts` (work unit 31, landing 1)
 
-Each made on the landing's own tree before its commit and undone; the e2e plants were run through the gate lock.
+Each made on the landing's own tree and undone: the unit test's before the commits of the preset and the opening view (`09e137d`, `9f40ca9`), the e2e plants after them, with the title block's change still uncommitted in the tree, run through the gate lock.
 
 - The front's share at the two shapes (`presets.test.ts`, "the opening view"): with `DEFAULT_PRESET` still `aerial-ne`, red, "the share of the width the front spans at 1280 by 720": 0.0546 for at least 0.8; with the wide framing's margin 1.1, 0.7229; with the tall framing turned to the wide one's direction, "the share of the height the front fills at 390 by 844": 0.2609 for at least a third.
 - A box preset's framings and blend (`presets.test.ts`): with a switch from the tall framing to the wide one at aspect 1, red, "the largest move of the camera in one step of the blend": 46.75 m for under 1; with the wide framing alone at every shape, "entrance at 0.462: along its framing's direction": cos 0.8200 for 1.
