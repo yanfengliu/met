@@ -479,6 +479,17 @@ Planted as the patterns' were, by the armour studio's `tools/plant.mjs` holding 
 
 - The far vine band's tone 0.6 where the tile's mean is 0.632: red, "expected { …(3) } to deeply equal { …(3) }".
 
+### The first armour in the model (work unit 35, 22973): `src/model/collection/armour/proxy.test.ts`, the picker's and the cap pass's undrawn materials, the layer's materials under the cut, its drawn cost and `tests/e2e/detail.spec.ts`
+
+Planted by the armour studio's `tools/plant.mjs` as the kit's were, each fault counted red only when the test it names fails. All 8 unit faults were red, and the browser test's one.
+
+- `src/viewer/pick.ts` meeting a material three.js does not draw: red in `src/viewer/pick.test.ts`, "the zoom heads for the first surface drawn: expected 2.999999951571226 to be close to 4".
+- `src/viewer/section-cut.ts` capping such a material: red in `src/viewer/section-cut.test.ts`, "expected true to be false".
+- The armour's proxy left out of its pieces (`src/model/collection/place.ts`): red in `proxy.test.ts`, all 16 walks passing into the plan box and the walk reading no proxy, 2 tests failing; the proxy half as wide: red, its plan box not the far form's; the far form solid for the walk: red, "expected [ MeshStandardMaterial{ …(84) }, …(5) ] to not include MeshStandardMaterial{ …(84) }".
+- The page giving the cut the layer's plain material alone (`src/main.ts`): red in `src/viewer/detail-walk.test.ts`; the layer naming only that material (`src/viewer/detail-layer.ts` `materials`): red in `src/viewer/detail-layer.test.ts`.
+- The armour's reach 4 m for 8 (`src/model/collection/armour/far.ts`): red in `src/model/sight.test.ts`, "expected [] to deeply equal [ Array(1) ]", gallery 375 no longer drawing it.
+- `tests/e2e/detail.spec.ts`, with the armour declaring 50,000 triangles for its form's 54,366: red, the layer refusing the form, `drawn` 0 and `failed` 1 for 1 and 0.
+
 ### The dev server's own Vite cache: `scripts/met-port.test.ts` and `tests/e2e/network.spec.ts`
 
 The defect (2026-12-17, never on main): two `npm run verify` runs of one tree failed at the same three `parts.html` tests, about five minutes in, with `504 (Outdated Optimize Dep)` for `three_examples_jsm_controls_OrbitControls__js.js`. A studio's capture tool, started in the checkout with a Vite config of its own (`configFile: false`) and no `cacheDir`, used Vite's default `node_modules/.vite`, the folder the e2e dev server used too, and replaced it whole with its own two dependencies; the parts page's, which the e2e server had not yet served, were gone when a test first asked. Since then `vite.config.ts` gives the server on each port a cache of its own (`metCacheDir`, `node_modules/.vite-met/<port>`).
