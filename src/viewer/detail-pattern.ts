@@ -14,17 +14,12 @@
 import { ClampToEdgeWrapping, DataTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RedFormat, RepeatWrapping, UnsignedByteType } from 'three';
 
 import { ORNAMENT_ACROSS, ORNAMENT_ALONG, ORNAMENT_KINDS, ornamentTile } from '../model/collection/armour/ornament.js';
+import { finishingLight, surroundingsLight } from '../model/collection/armour/metal-light.js';
 
 /** The attribute a patterned form's pattern is drawn from: four floats a vertex. */
 export const FORM_PATTERN = 'detailPattern';
 
-/**
- * How much more of the room polished steel reflects than the scene's environment gives every material: the steel's own gain, so that its plates read
- * light silver, as the photographs show them, without the room being brighter.
- */
-export const SURROUNDINGS = 1.8;
-/** Where the reflected light begins to bend under its shoulder: linear, about 0.8 of white on screen through the page's ACES. */
-const SHOULDER = 0.5;
+export { SURROUNDINGS } from '../model/collection/armour/metal-light.js';
 
 /** The ornament tile, mipmapped and filtered anisotropically (8 at most; three.js holds it to the renderer's maximum). */
 export function patternTile(): DataTexture {
@@ -132,24 +127,8 @@ export const PATTERN_NORMAL = /* glsl */ `
 export const PATTERN_ROUGHNESS = 'roughnessFactor = clamp(mix(vDetailFinish.x, .4, etchGilt) + .3 * etchGround, .05, 1.);';
 export const PATTERN_METALNESS = 'metalnessFactor = mix(vDetailFinish.y, .9, etchGilt);';
 
-/** Before the exhibit light: polished plate mirrors the room, the light from above and the darker floor and walls below the eye. */
-export const PATTERN_SURROUNDINGS = /* glsl */ `
-{
-  vec3 mirrored = reflect(-inverseTransformDirection(geometryViewDir, viewMatrix), inverseTransformDirection(geometryNormal, viewMatrix));
-  reflectedLight.indirectSpecular *= detailSurroundings * mix(.95, 1.2, smoothstep(-.55, .45, mirrored.y));
-}
-`;
+/** Before the exhibit light: polished plate mirrors the room (src/model/collection/armour/metal-light.ts). */
+export const PATTERN_SURROUNDINGS = surroundingsLight('detailSurroundings');
 
 /** Last: the light the plate gives back held under its shoulder, and the etching's tone laid over all of it. */
-export const PATTERN_FINISHING = /* glsl */ `
-{
-  vec3 shine = reflectedLight.directSpecular + reflectedLight.indirectSpecular;
-  float level = dot(shine, vec3(.2126, .7152, .0722));
-  float over = max(level - ${SHOULDER.toFixed(3)}, 0.);
-  float kept = level > ${SHOULDER.toFixed(3)} ? (${SHOULDER.toFixed(3)} + over / (1. + over / ${SHOULDER.toFixed(3)})) / level : 1.;
-  reflectedLight.directSpecular *= kept * etchTone;
-  reflectedLight.indirectSpecular *= kept * etchTone;
-  reflectedLight.directDiffuse *= etchTone;
-  reflectedLight.indirectDiffuse *= etchTone;
-}
-`;
+export const PATTERN_FINISHING = finishingLight('etchTone');
