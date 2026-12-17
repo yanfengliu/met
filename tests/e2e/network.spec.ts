@@ -7,9 +7,14 @@
  * URL), and none under /research/. Bound: requests made only after that window, or only through input, are not seen.
  * Through input, with an artwork's card shown and its link to metmuseum.org followed, ./labels.spec.ts checks that the page itself asks nothing of
  * metmuseum.org.
+ * The dev server's own part: every optimized dependency a page asks for comes from the cache of this run's port (scripts/met-port.ts `metCacheDir`),
+ * a folder no other Vite server in the checkout writes. From Vite's shared default one, a server started elsewhere in the checkout with other
+ * dependencies took the parts page's away mid-run, twice on 2026-12-17 (docs/learning/gate-proofs.md).
  */
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+
+import { MET_CACHE_FOLDER } from '../../scripts/met-port.js';
 
 /** Every URL a page asks for while it loads `path` and settles. */
 async function requests(page: Page, path: string): Promise<string[]> {
@@ -33,5 +38,10 @@ for (const path of ['/?shot=1', '/?shot=1&view=int-lehman-galleries', '/parts.ht
     expect(foreign, `requests to another host than ${origin}`).toEqual([]);
     expect(urls.filter((url) => /metmuseum\.org/i.test(url)), 'requests to a metmuseum.org host').toEqual([]);
     expect(urls.filter((url) => !url.startsWith('data:') && !url.startsWith('blob:') && new URL(url).pathname.startsWith('/research/')), 'requests to the research cache').toEqual([]);
+    // Vite's optimized dependencies, wherever a server keeps them under node_modules: all from this port's own folder, and some asked for.
+    const own = `/node_modules/${MET_CACHE_FOLDER}/${new URL(origin).port}/deps/`;
+    const optimized = urls.filter((url) => !url.startsWith('data:') && !url.startsWith('blob:')).map((url) => new URL(url).pathname).filter((pathname) => /^\/node_modules\/\.vite[^/]*\//.test(pathname));
+    expect(optimized.length, 'optimized dependencies asked for').toBeGreaterThan(0);
+    expect(optimized.filter((pathname) => !pathname.startsWith(own)), `optimized dependencies from another folder than ${own}`).toEqual([]);
   });
 }
