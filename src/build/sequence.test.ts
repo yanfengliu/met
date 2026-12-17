@@ -24,6 +24,11 @@ import type { StepDef } from './types.js';
 /** docs/design/spec.md, Budgets. */
 const MAX_TRIANGLES = 3_000_000;
 const MAX_MESHES = 900;
+/**
+ * The objects of the model with a detailed form (docs/design/spec.md, Page: Detail layer), none yet. The first to arrive fails this until its count
+ * is stated here, and brings with it the browser test of its detail and its drawn cost over the finished model's places, which the layer waits on.
+ */
+const DETAILED_OBJECTS = 0;
 const KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const finite = (values: readonly number[]): boolean => values.every(Number.isFinite);
 const SITE_BOUNDS = { min: [SITE_MIN_X, -30, SITE_MIN_Z], max: [SITE_MAX_X, 120, SITE_MAX_Z] } as const;
@@ -173,5 +178,9 @@ describe('sequence build and budgets', () => {
     expect(stats.meshes).toBeLessThanOrEqual(MAX_MESHES);
     expect(stats.lights).toBeLessThanOrEqual(MAX_LIGHTS);
     expect(stats.pieces).toBeGreaterThanOrEqual(stats.steps);
+  });
+
+  it(`has the ${String(DETAILED_OBJECTS)} objects with a detailed form stated here`, () => {
+    expect(timeline.details.map((o) => `${o.detail.record.kind} (step ${String(o.step)}, mesh ${o.mesh.name})`)).toHaveLength(DETAILED_OBJECTS);
   });
 });
