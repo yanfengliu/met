@@ -364,6 +364,68 @@ Each fault was planted on the landing's own tree, the named test run and the fau
 - The page's guards over the model: red with the palette's bronze given a sight distance of 60 m, `Material "bronze" carries a sight distance (userData.sight, 60 m; step "hunt-windows", mesh hunt-windows#3) and is solid for the walker`; and with the palette's water given one, which the site's copy keeps, `Material "siteWater" carries a sight distance (… step "plaza-fountain-water", mesh plaza-fountain-water#0) and is landscape`. The reading refuses what the filter refuses, so the plaza's test and the cap's fail with the same message.
 - The places read: red with no export of the routes' module taken for a route, "expected [] to deeply equal ArrayContaining{…}"; with only each route's start read, "to have a length of 18 but got 9"; with no gallery visit read, "expected 0 to be greater than or equal to 100"; and with the plaza's spawn left out, "expected 2 to be greater than or equal to 3", the plaza's own test failing too, "expected undefined to deeply equal { meshes: +0, triangles: +0 }".
 
+### The detail layer (work unit 35, Approach 4b): `src/build/forms.test.ts`, `src/build/detail.test.ts`, `src/viewer/detail-near.test.ts`, `src/viewer/detail-builds.test.ts`, `src/viewer/detail-layer.test.ts`, `src/viewer/detail-walk.test.ts` and the count in `src/build/sequence.test.ts`
+
+Each fault was planted on the landing's own tree by a script, its text replaced where it occurs once, the named test file run and the fault undone, the planted file checked by its hash against its bytes before. Every planted file is served by the page or is a test, so the whole run held the gate lock. All 75 faults were red. Two were green on the first run, a moved cut that did not have the layer choose again and a failed form warned of at every answer, and the layer's test was made to catch both before they were recorded here (`ef8fe90`). With all undone, the seven files' 66 tests pass.
+
+`src/build/forms.test.ts`, faults in `src/build/forms.ts`:
+
+- The same bytes on the page's thread, through the worker's path and under Node: red with a build that depends on the builds before it (the sun's byte one higher after the first), "Node's bytes: expected { …(3) } to deeply equal { …(3) }", and with the digest reading half of each array, the same.
+- The key: red with the keys not sorted, "expected '{"kind":"vessel","w":1,"h":2,"part":{…' to be '{"h":2,"kind":"vessel","part":{"a":nu…'".
+- The sun's byte from the box's diagonal: red with the height alone, "vertex 0: expected [ 140, +0, 67 ] to deeply equal [ 140, +0, 86 ]".
+- A record that is not plain data refused: red with a number that is not finite taken, in "refuses what is not a record, naming what is wrong", no message given, ".toMatch() expects to receive a string, but got object".
+- A kind not registered refused by its message: red with the check taken out, "but got 'builder is not a function'", the worker's path answering with that too.
+- A builder's bad output refused: red with an index past its vertices taken, "expected [Function] to throw an error".
+- A failed build answered with its message, not thrown: red with `formJob` throwing, "Error: the profile does not close".
+- Buffers a builder shares copied apart, so each can be handed over: red with none copied, "DataCloneError: Transfer list contains duplicate ArrayBuffer".
+
+`src/build/detail.test.ts`, faults in `src/build/detail.ts`, `src/build/kit.ts`, `src/build/timeline.ts` and `src/walk/bvh-cache.ts`:
+
+- The slots: red with them numbered from 0, and with slots given only to the meshes with a declared piece, each in "numbers the objects as declared, … and gives every mesh of a folding material its slots"; the second also lets a door of a folding material through.
+- The build again byte for byte, slots included: red with slots that differ from build to build, "gallery#0: fold slot bytes differ at …".
+- The stand-in: red with its source's uuid not kept, in "gives a stand-in its source's buffers, groups, draw range, bounds, user data, name and uuid, and the BVH cache its source's BVH", and with the BVH cache taking the stand-in for its source, "expected MeshBVH{ _roots: [  ], …(3) } to be MeshBVH{ _roots: [  ], …(3) }".
+- The declaration copied: red with the builder's own object kept, "expected { kind: 'vessel', seed: 6, …(3) } to deeply equal { kind: 'vessel', seed: 4, …(3) }".
+- The fold after the material's own changes: red with it before them, a material whose own changes take a place away no longer refused, "expected [Function] to throw an error"; with the program key without the material's own, "expected 'detail-fold' to be 'own|detail-fold'", two materials' keys then equal; and with a shader that lacks a place not refused.
+- Each refusal, red with it switched off, in its own test: a door's piece, the timeline's refusal of a door drawn with a folding material answering instead ("but got 'Step "bad": door "north" is drawn wit…'"); landscape; a reach past the sight distance; a matrix with no place, for a shear, a mirror and a lost axis ("but got 'Timeline: object 0 of step "bad" lost…'"); and a door drawn with a folding material, "expected [Function] to throw an error".
+- The place: red with three.js's `extractBasis` reading it, which gives a lost axis the identity's, "expected [ null, null, Matrix4{ …(1) } ] to deeply equal [ null, null, null ]", and with a mirror given a place.
+
+`src/viewer/detail-near.test.ts`, faults in `src/viewer/detail-near.ts`:
+
+- The distance to the box, zero inside it: red with it measured to the box's middle, "expected 3.5 to be 3".
+- The hold: red with none, "expected [] to deeply equal [ 1 ]", and at the random rounds, "round 4: object 9 would fit".
+- The keep: red with none, "expected [ 1, 2, +0, 3 ] to deeply equal [ +0, 1, 2, 3 ]"; ties by index: red with them reversed.
+- The budget's run: red with an object that does not fit skipped instead of ending the run, "expected [ +0, 1, 3 ] to deeply equal [ +0, 1 ]", and with the calls not counted.
+- The cut: red with an object whose top meets the cut left out, "expected [ +0 ] to deeply equal [ +0, 2 ]", and with one the cut passes through drawn in detail and clipped, as the plan first had it, "expected [ +0, 1, 2 ] to deeply equal [ +0, 2 ]", and at the random rounds.
+- Ahead: red with a drawn object built ahead, "round 1: ahead 0: expected false to be true", and with twice the lead, "expected [ 1, +0, 2 ] to deeply equal [ 1, +0 ]".
+
+`src/viewer/detail-builds.test.ts`, faults in `src/viewer/detail-builds.ts`, `src/viewer/detail-worker.ts` and `src/build/forms.ts`:
+
+- No worker before the first ask: red with one started with the pool, "expected [ 1, +0 ] to deeply equal [ +0, +0 ]".
+- Two workers, one job each: red with every job sent to the first, "expected [ 1, 1 ] to deeply equal [ 2, 2 ]", and with a third worker, "expected [ 3, 3 ]".
+- The latest list: red with the new list added to the old, "expected [ [ 1 ], [ 3 ] ] to deeply equal [ [ 1 ], [ 4 ] ]", and with a key being built sent again.
+- A broken worker: red with the forms waiting left unanswered, and with those being built left unanswered, "expected [ [ …(2) ] ] to deeply equal [ [ …(2) ], [ …(2) ], [ …(2) ] ]".
+- The form's buffers handed over: red with the worker copying them, "expected [ 3, '7d7b3a8e', +0 ] to deeply equal [ 3, '7d7b3a8e', 5 ]".
+- No package in the worker: red with `import 'three'` in the worker, and in `src/build/forms.ts`, which it loads, "expected [ Array(1) ] to deeply equal []".
+
+`src/viewer/detail-layer.test.ts`, faults in `src/viewer/detail-layer.ts` and `src/viewer/detail-material.ts`:
+
+- Two forms a frame, all at once when still: red with every form in at once, "expected [ +0, 1, 4 ] to deeply equal [ +0, 1 ]", and with two a frame when still.
+- The state marking the objects drawn and no other: red with a byte left at 255 when its object leaves, and with a wanted object marked before its form is drawn, which would fold its cheap form with nothing in its place, "the fold's state against the meshes drawn: expected [ +0, 1, 4 ] to deeply equal []".
+- The timeline as built: red with the cheap instance moved away by its matrix, "room#1: instance matrix bytes differ …".
+- Settled: red with it taken while the near set is out of date, "expected true to be false", and with a failed form not taken, "expected [ [], false, 3 ] to deeply equal [ [], true, 3 ]".
+- The cut: red with it not given to the near set, and with a moved cut not having the layer choose again, "expected false to be true".
+- Shadows: red with a form casting one, and with the sunward shift taken out of the material.
+- The cache: red with a drawn form evicted, "expected [ [ +0 ], +0 ] to deeply equal [ [ +0 ], 1 ]"; with the most recently wanted evicted first, "the second form is kept: not built again: expected 4 to be 3"; with no eviction, "expected [ '3', '50202' ] to deeply equal [ '2', '33468' ]"; and with a form built for each object, not each record.
+- The guards: red with an unregistered kind and an object over the budget not refused at load, and with a form over its declared triangles drawn, "expected [ [ +0 ], true, +0 ] to deeply equal [ [], true, 1 ]"; a failed form warned of at every answer, red by the pool that answers it twice; a failed form asked for again, "expected [ [ …(5) ], 1 ] to deeply equal [ …(2) ]".
+
+`src/viewer/detail-walk.test.ts`, faults in `src/main.ts`, the layer and the test's own frame:
+
+- The order of the page's own frame, read from `src/main.ts`: red with the layer's call before the sight filter's, after the card's check and before walk mode's frame, each "the calls in the order the page's frame writes them"; and with readiness not waiting for the layer, with its answer no longer drawing the frame and with its material not given the cut, each naming the call the page writes nowhere, "expected [ Array(1) ] to deeply equal []".
+- The vessel drawn from the first frame within its reach: red with the test's own frame calling the layer before walk mode's.
+- Not ready until the form is drawn: red with the layer settled at once.
+
+`src/build/sequence.test.ts`, the model's count of objects with a detailed form: red with one stated, "expected [] to have a length of 1 but got +0", and with a step of the model, planted in the test, declaring one, "expected [ Array(1) ] to have a length of +0 but got 1".
+
 ### The dev server's own Vite cache: `scripts/met-port.test.ts` and `tests/e2e/network.spec.ts`
 
 The defect (2026-12-17, never on main): two `npm run verify` runs of one tree failed at the same three `parts.html` tests, about five minutes in, with `504 (Outdated Optimize Dep)` for `three_examples_jsm_controls_OrbitControls__js.js`. A studio's capture tool, started in the checkout with a Vite config of its own (`configFile: false`) and no `cacheDir`, used Vite's default `node_modules/.vite`, the folder the e2e dev server used too, and replaced it whole with its own two dependencies; the parts page's, which the e2e server had not yet served, were gone when a test first asked. Since then `vite.config.ts` gives the server on each port a cache of its own (`metCacheDir`, `node_modules/.vite-met/<port>`).
