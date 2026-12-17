@@ -3,7 +3,7 @@
 Status: active
 Owner: Codex on main, continuing the museum-realism work
 Created: 2026-12-10
-Updated: 2026-12-12
+Updated: 2026-12-17
 
 ## Problem and outcome
 
@@ -64,7 +64,7 @@ The first placement pass combines the parts of M3–M6 needed to see the works, 
 - [x] M2. Objects data: the per-gallery picks and catalogue shards, with their tests (4,626 objects in 357 galleries, run of 2026-12-11).
 - [ ] M3. Gallery rooms built from the rooms data, walked and reached.
 - [x] M4. Placement by rule and rendering at scale within the original model budgets.
-- [ ] M5. Forms by kind, armour and arms first.
+- [ ] M5. Forms by kind, armour and arms first. Taken by work unit 35 (`docs/work/35_artifacts-and-exhibits/plan.md`) on 2026-12-17, after the owner's report of that day on the Arms and Armor Court; noted here by that unit's coordinator, on the Windows machine. Not to be started from this plan.
 - [x] M6. The numbered galleries and the hand-picked paintings and reliefs use 128 × 128 colour samples.
 - [x] M7. Contact shading, exhibit lighting, procedural stone, wood, plaster and vegetation, and fountain water.
 - [ ] M8. Visitors from Form Foundry.

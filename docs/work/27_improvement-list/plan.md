@@ -3,7 +3,7 @@
 Status: active
 Owner: Claude on main, from the Windows machine (coordinator)
 Created: 2026-11-11
-Updated: 2026-12-16
+Updated: 2026-12-17
 
 ## Problem and outcome
 
@@ -146,3 +146,5 @@ The order, each item's plan in its own work unit:
 3. Item 8, unit 32: landing A (the data, from `docs/research/surroundings.md`) as planned; landings B and C after reading what unit 34's lighting and materials changed in `src/viewer/environment.ts`. Read again on 2026-12-16 and amended in unit 32's plan: a thinner far city, a cutaway between the camera and the museum, and a sun that moves only its own light and shadows; none is built yet.
 4. Item 11: the groups unit 34's rooms do not rebuild first (the Medieval Sculpture Hall, the Petrie Court's walls, the exterior ones); gallery 600 and the patio wait until unit 34's M3 says what it does with those rooms.
 5. Unit 33, the faster gate: when the gate is what the work waits for. On 2026-12-16 `npm run verify` took 797 and 827 s on the Windows machine (106 browser tests in 11.1 and 11.7 minutes, against 93 in about 7.4 on 2026-11-11), and `npm run budgets` failed one run of three there on a single slow frame of a door's swing (unit 33's plan, Outcome).
+
+On 2026-12-17 the owner, of main's render of the Arms and Armor Court: "This kind of detail is unacceptable. The armor looks like shit", and then "I want high quality artifacts and exhibits". That is item 5 of this list, which unit 34 had overtaken and whose forms it had not started. It is taken up as work unit 35 (`docs/work/35_artifacts-and-exhibits/plan.md`) and goes before everything in the order above that is not already in the checkout. State that day: 1 is landed; landing 1 of unit 31 (the opening view and the page's name) is being built in the checkout, unpushed; units 32 and 33 and item 11 have been read again against today's code and wait for the checkout, one writer at a time.
