@@ -14,6 +14,8 @@
  *   view owns (./floor-view.ts); and is no door leaf's, whose layer masks the door layer owns (./doors.ts).
  * - The page calls `frame` once a frame, after the walker has moved and before the frame is drawn (src/main.ts), so every frame is drawn with the
  *   masks of the eye it is drawn from.
+ * - The drawn-cost reading (`drawnCost`) tells what the filter leaves drawn for a walking eye; src/model/sight.test.ts holds the finished model's
+ *   at every place a walk starts or a route ends (docs/design/spec.md, Budgets).
  * Bound: a mesh hides whole, by its whole bounds, so one whose pieces stand far apart is drawn from anywhere between them: the flag is for a mesh of
  * one object. A walking frame's look target (src/walk/walk-mode.ts) is found before the page calls `frame`, with the masks of the frame before. It
  * reaches 6 m (src/walk/look.ts), so only a mesh whose sight distance is no more than a frame's move over that can be met or missed a frame late.
@@ -83,6 +85,51 @@ export function withinSight(bounds: Box3, sight: number, eye: Vector3): boolean 
 function checkEye(who: string, eye: Vector3): void {
   if (Number.isFinite(eye.x) && Number.isFinite(eye.y) && Number.isFinite(eye.z)) return;
   throw new Error(`${who}: the eye (${String(eye.x)}, ${String(eye.y)}, ${String(eye.z)}) is not a place in finite metres; pass the walking eye.`);
+}
+
+/** A number of meshes and the triangles they draw, every instance counted. */
+export interface DrawnCount {
+  readonly meshes: number;
+  readonly triangles: number;
+}
+
+/** What the sight filter leaves drawn for a walking eye (`drawnCost`). */
+export interface DrawnCost {
+  /** The meshes with a sight distance that the eye is in sight of. */
+  readonly sight: DrawnCount;
+  /** The meshes without one, which the filter never hides: all of them. */
+  readonly rest: DrawnCount;
+}
+
+/** The triangles `mesh` draws, every instance counted, as `Timeline.stats` counts them. */
+function trianglesOf(mesh: InstancedMesh): number {
+  const geometry = mesh.geometry;
+  const vertices = geometry.index !== null ? geometry.index.count : geometry.getAttribute('position').count;
+  return Math.floor(vertices / 3) * mesh.instanceMatrix.count;
+}
+
+/**
+ * The drawn-cost reading: the meshes and triangles of `steps` that the sight filter leaves drawn for a walking eye at `eye`, those with a sight
+ * distance apart from the rest. It is worked out from the steps and the eye alone and reads and writes no mask, so it is what `SightView.apply(eye)`
+ * leaves on the camera's layer whatever the filter did last.
+ * Bound: the sight filter's layer masks only, so the most a walking frame draws of the timeline's meshes, not what one frame draws: the camera's
+ * frustum culls more, a floor view is never on while walking, and the door layer draws a door's leaves as stand-ins of the same triangles.
+ */
+export function drawnCost(steps: readonly BuiltStep[], eye: Vector3): DrawnCost {
+  checkEye('drawnCost', eye);
+  const owned = new Map(sightMeshes(steps).map((own) => [own.mesh, own]));
+  const sight = { meshes: 0, triangles: 0 };
+  const rest = { meshes: 0, triangles: 0 };
+  for (const step of steps) {
+    for (const mesh of step.meshes) {
+      const own = owned.get(mesh);
+      if (own !== undefined && !withinSight(own.bounds, own.sight, eye)) continue;
+      const into = own === undefined ? rest : sight;
+      into.meshes += 1;
+      into.triangles += trianglesOf(mesh);
+    }
+  }
+  return { sight, rest };
 }
 
 /** Walk mode as the filter reads it each frame (src/walk/walk-mode.ts `WalkMode`): whether it is on, and whether it still prepares, its walker not yet placed. */
