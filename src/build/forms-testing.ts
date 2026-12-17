@@ -4,7 +4,7 @@
  * its profile's swell and its colour's mottle seeded by `seed`, `segments` round (24 when not given) and 16 rings up, open at the top and closed by
  * a fan at its foot. It has `vesselTriangles(segments)` triangles.
  */
-import type { FormRegistry, FormShape } from './forms.js';
+import type { FormBuilder, FormRegistry, FormShape } from './forms.js';
 import type { FormRecord } from './types.js';
 
 const RINGS = 16;
@@ -93,8 +93,30 @@ export function vessel(record: FormRecord): FormShape {
   return { position, normal, colour, finish, index };
 }
 
-/** The tests' registry: the vessel alone. */
-export const TEST_FORMS: FormRegistry = Object.freeze({ vessel });
+/** The rings of a banded vessel's etched band: from the seventh to the tenth, round its belly. */
+export const BAND_RINGS = [6, 9] as const;
+
+/**
+ * A patterned kind: the vessel with an etched band round its belly, its along running twelve band widths round and its across up the band, plain
+ * steel above and below it and on the foot.
+ */
+export const bandedVessel: FormBuilder = Object.assign(
+  (record: FormRecord): FormShape => {
+    const shape = vessel(record);
+    const segments = numberAt(record, 'segments', 24);
+    const pattern = new Float32Array((shape.position.length / 3) * 4);
+    const [low, high] = BAND_RINGS;
+    for (let r = 0; r < RINGS; r += 1) {
+      const band = r >= low && r <= high;
+      for (let s = 0; s < segments; s += 1) pattern.set([(s / segments) * 12, band ? (r - low) / (high - low) : 0, band ? 1 : 0, 0], (r * segments + s) * 4);
+    }
+    return { ...shape, pattern };
+  },
+  { patterned: true as const },
+);
+
+/** The tests' registry: the vessel and the banded vessel. */
+export const TEST_FORMS: FormRegistry = Object.freeze({ vessel, 'banded-vessel': bandedVessel });
 
 /** A vessel's record. */
 export const vesselRecord = (seed: number, w = 0.4, h = 0.6, segments?: number): FormRecord => ({ kind: 'vessel', seed, w, h, ...(segments === undefined ? {} : { segments }) });

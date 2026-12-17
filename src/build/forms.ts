@@ -11,6 +11,9 @@
  *   looks the sun's shadow up that far sunward of the surface, past the object's own cheap form, which stays the shadow caster.
  * - A record's key (`formKey`) is its JSON with every object's keys in order: equal records have one key, so one form is built and kept for them.
  * - The worker's whole work is `formJob`: one record in, the form or its builder's failure out, the form's buffers handed back without a copy.
+ * - A patterned kind (its builder's `patterned`) also returns a pattern, four floats a vertex, which the layer's patterned material draws: etched
+ *   bands with their ornament, gilt, mail and flutes (src/viewer/detail-pattern.ts). Every other kind returns none, so the page knows from the
+ *   registry alone, when it loads, whether it needs that material and its tile.
  */
 import type { FormRecord, FormValue } from './types.js';
 
@@ -23,9 +26,16 @@ export interface FormShape {
   /** Two bytes a vertex: roughness and metalness, times 255. */
   readonly finish: Uint8Array;
   readonly index: Uint16Array | Uint32Array;
+  /**
+   * A patterned kind's only, four floats a vertex: where it lies along its band (in band widths), across it (0 to 1, plus twice the ornament's block of
+   * the tile), how far it is etched (0 to 1) and its tone (0 etched steel, 1 gilt, 2 mail, 3 gilt figures strewn between the bands, 4 or more fluted:
+   * 4 plus the flute coordinate).
+   */
+  readonly pattern?: Float32Array;
 }
 
-export type FormBuilder = (record: FormRecord) => FormShape;
+/** A form's builder; `patterned` when every form it builds has a pattern (see the header). */
+export type FormBuilder = ((record: FormRecord) => FormShape) & { readonly patterned?: true };
 export type FormRegistry = Readonly<Record<string, FormBuilder>>;
 
 /** A built form as the layer draws it: its builder's arrays, checked, the finish's third byte added, and its triangles and bounds. */
@@ -36,6 +46,8 @@ export interface FormData {
   /** Three bytes a vertex: roughness, metalness and the form's reach toward the sun. */
   readonly finish: Uint8Array;
   readonly index: Uint16Array | Uint32Array;
+  /** A patterned kind's pattern, as its builder returned it. */
+  readonly pattern?: Float32Array;
   readonly triangles: number;
   /** Its box in its own frame, metres. */
   readonly min: readonly [number, number, number];
@@ -116,8 +128,8 @@ function owned<T extends Float32Array | Uint8Array | Uint16Array | Uint32Array>(
 /** How many items `value` holds, for a message, when it is a typed array: a builder's output is read before its types are trusted. */
 const lengthOf = (value: unknown): string => (ArrayBuffer.isView(value) && !(value instanceof DataView) ? String((value as unknown as ArrayLike<number>).length) : 'no');
 
-/** The builder's `shape` of kind `kind` checked and made a form, or a throw naming the kind and what is wrong. */
-function checkedForm(kind: string, shape: FormShape): FormData {
+/** The builder's `shape` of kind `kind` checked and made a form, or a throw naming the kind and what is wrong; `patterned` as its builder declares. */
+function checkedForm(kind: string, shape: FormShape, patterned: boolean): FormData {
   function fail(what: string): never {
     throw new Error(`The builder of detailed forms "${kind}" ${what} (src/build/forms.ts, FormShape).`);
   }
@@ -142,6 +154,14 @@ function checkedForm(kind: string, shape: FormShape): FormData {
   }
   const far = index.findIndex((i) => i >= count);
   if (far !== -1) fail(`indexed vertex ${String(index[far])} of ${String(count)}`);
+  const pattern: unknown = shape.pattern;
+  if (patterned && pattern === undefined) fail('is declared patterned but returned no pattern');
+  if (!patterned && pattern !== undefined) fail('returned a pattern, but its builder is not declared patterned (FormBuilder.patterned)');
+  if (pattern !== undefined) {
+    if (!(pattern instanceof Float32Array) || pattern.length !== count * 4) fail(`returned ${lengthOf(pattern)} pattern floats for ${String(count)} vertices, four a vertex`);
+    const bad = pattern.findIndex((value) => !Number.isFinite(value));
+    if (bad !== -1) fail(`gave vertex ${String(Math.floor(bad / 4))} a pattern value that is not finite`);
+  }
   const sunward = Math.round(Math.min(1, Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / SUNWARD_SPAN) * 255);
   const three = new Uint8Array(count * 3);
   for (let v = 0; v < count; v += 1) {
@@ -156,6 +176,7 @@ function checkedForm(kind: string, shape: FormShape): FormData {
     colour: owned(colour, seen),
     finish: three,
     index: owned(index, seen),
+    ...(shape.pattern === undefined ? {} : { pattern: owned(shape.pattern, seen) }),
     triangles: index.length / 3,
     min,
     max,
@@ -166,11 +187,11 @@ function checkedForm(kind: string, shape: FormShape): FormData {
 export function buildForm(record: FormRecord, registry: FormRegistry): FormData {
   const builder = Object.hasOwn(registry, record.kind) ? registry[record.kind] : undefined;
   if (builder === undefined) throw new Error(`No builder of detailed forms is registered for kind "${record.kind}" (src/build/form-kinds.ts).`);
-  return checkedForm(record.kind, builder(record));
+  return checkedForm(record.kind, builder(record), builder.patterned === true);
 }
 
-/** The arrays of `form`, in the order `digest` reads them. */
-const arraysOf = (form: FormData): readonly ArrayBufferView[] => [form.position, form.normal, form.colour, form.finish, form.index];
+/** The arrays of `form`, in the order `digest` reads them: a pattern last, so a form without one has the digest it had before patterns. */
+const arraysOf = (form: FormData): readonly ArrayBufferView[] => [form.position, form.normal, form.colour, form.finish, form.index, ...(form.pattern === undefined ? [] : [form.pattern])];
 
 /** A 32-bit FNV-1a digest over every byte of the form, its arrays in a fixed order: equal for equal forms, whatever thread built them. */
 export function digest(form: FormData): string {

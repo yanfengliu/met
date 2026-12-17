@@ -12,8 +12,8 @@
  *   never asked for again, and a failure the pool answers twice warned of once.
  * Red proofs: docs/learning/gate-proofs.md, under this file's name.
  */
-import { ShaderLib, UniformsUtils, Vector3 } from 'three';
-import type { Mesh, WebGLProgramParametersWithUniforms, WebGLRenderer } from 'three';
+import { DataTexture, DoubleSide, FrontSide, ShaderLib, UniformsUtils, Vector3 } from 'three';
+import type { Material, Mesh, WebGLProgramParametersWithUniforms, WebGLRenderer } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { foldState } from '../build/detail.js';
@@ -26,6 +26,8 @@ import type { FormAnswer, FormBuilds } from './detail-builds.js';
 import { DetailLayer } from './detail-layer.js';
 import type { DetailOptions } from './detail-layer.js';
 import { NEAR } from './detail-near.js';
+import { PATTERN_COLOUR, PATTERN_FINISHING, PATTERN_METALNESS, PATTERN_NORMAL, PATTERN_ROUGHNESS, PATTERN_SURROUNDINGS, SURROUNDINGS } from './detail-pattern.js';
+import { exhibitLight } from '../model/collection/exhibit-light.js';
 import { galleryTimeline, localPool, VASES } from './detail-testing.js';
 import type { Vase } from './detail-testing.js';
 
@@ -240,5 +242,84 @@ describe('the detail layer', () => {
     answers.push({ key, error: 'it broke again' });
     again.frame(at(0, 1.6, 2), null, true);
     expect(told).toEqual([`Detail layer: the form ${key} is not drawn: it broke. Its objects keep their cheap forms.`]);
+  });
+});
+
+describe('the patterned material', () => {
+  /** A plain vessel and a banded one, both within reach of the eye at (2, 1.6, 2). */
+  const MIXED: readonly Vase[] = [
+    { at: [0, 0, 0], seed: 1, reach: 6 },
+    { at: [4, 0, 0], seed: 2, reach: 6, kind: 'banded-vessel' },
+  ];
+  const meshOf = (layer: DetailLayer, i: number): Mesh => {
+    const mesh = layer.root.getObjectByName(`detail:${String(i)}`);
+    if (mesh === undefined) throw new Error(`Object ${String(i)} is not drawn in detail.`);
+    return mesh as Mesh;
+  };
+  /** `material`'s shader from three.js's standard one, `edit` changing its fragment shader first. */
+  const compiled = (material: Material, edit = (source: string) => source): WebGLProgramParametersWithUniforms => {
+    const lib = ShaderLib.standard;
+    const shader = { vertexShader: lib.vertexShader, fragmentShader: edit(lib.fragmentShader), uniforms: UniformsUtils.clone(lib.uniforms) } as unknown as WebGLProgramParametersWithUniforms;
+    material.onBeforeCompile(shader, {} as WebGLRenderer);
+    return shader;
+  };
+
+  it('is made with the layer only when an object names a patterned kind, and draws that kind’s forms with their pattern, from both sides', () => {
+    const plainOnly = setUp().layer;
+    expect(plainOnly.patterned, 'no patterned kind: no patterned material and no tile').toBeNull();
+    plainOnly.dispose();
+    const { layer, flush } = setUp({}, galleryTimeline(MIXED));
+    const patterned = layer.patterned;
+    if (patterned === null) throw new Error('The layer over a banded vessel made no patterned material.');
+    expect([patterned.side, layer.material.side]).toEqual([DoubleSide, FrontSide]);
+    expect([patterned.customProgramCacheKey(), layer.material.customProgramCacheKey()]).toEqual(['met-detail-form-patterned', 'met-detail-form']);
+    const eye = at(2, 1.6, 2);
+    layer.frame(eye, null, true);
+    flush();
+    layer.frame(eye, null, true);
+    expect(drawn(layer)).toEqual([0, 1]);
+    const [plain, banded] = [meshOf(layer, 0), meshOf(layer, 1)];
+    expect([plain.material, plain.geometry.hasAttribute('detailPattern')]).toEqual([layer.material, false]);
+    expect(banded.material).toBe(patterned);
+    const attribute = banded.geometry.getAttribute('detailPattern');
+    expect(attribute.itemSize).toBe(4);
+    expect(Array.from(attribute.array)).toEqual(Array.from(buildForm({ ...vesselRecord(2), kind: 'banded-vessel' }, TEST_FORMS).pattern ?? []));
+    layer.dispose();
+  });
+
+  it('adds the pattern’s look after the standard shader’s places, with the tile, and refuses a shader that lacks one', () => {
+    const { layer } = setUp({}, galleryTimeline(MIXED));
+    const patterned = layer.patterned;
+    if (patterned === null) throw new Error('The layer over a banded vessel made no patterned material.');
+    const shader = compiled(patterned);
+    expect(shader.vertexShader).toContain('attribute vec4 detailPattern;');
+    expect(shader.vertexShader).toContain('#include <begin_vertex>\nvDetailFinish = detailFinish.xy;\nvDetailPattern = detailPattern;\nvDetailPlace = position;');
+    expect(shader.fragmentShader).toContain(`#include <color_fragment>\n${PATTERN_COLOUR}`);
+    expect(shader.fragmentShader).toContain(`#include <normal_fragment_maps>\n${PATTERN_NORMAL}`);
+    expect(shader.fragmentShader).toContain(`#include <roughnessmap_fragment>\n${PATTERN_ROUGHNESS}`);
+    expect(shader.fragmentShader).toContain(`#include <metalnessmap_fragment>\n${PATTERN_METALNESS}`);
+    expect(shader.fragmentShader).toContain(`#include <lights_fragment_end>\n${PATTERN_SURROUNDINGS}\n${exhibitLight}\n${PATTERN_FINISHING}`);
+    const tile: unknown = shader.uniforms.detailOrnament?.value;
+    if (!(tile instanceof DataTexture)) throw new Error('The patterned material has no tile.');
+    expect([tile.image.width, tile.image.height, shader.uniforms.detailSurroundings?.value]).toEqual([128, 256, SURROUNDINGS]);
+    const plain = compiled(layer.material);
+    expect(plain.vertexShader + plain.fragmentShader).not.toContain('detailPattern');
+    expect(() => compiled(patterned, (source) => source.replace('#include <color_fragment>', ''))).toThrow(/has no "#include <color_fragment>"/);
+    layer.dispose();
+  });
+
+  it('does not draw a form with a pattern when no object of the layer names a patterned kind, and warns of it', () => {
+    const timeline = galleryTimeline(MIXED);
+    const local = localPool(TEST_FORMS);
+    const warned: string[] = [];
+    const layer = new DetailLayer(timeline.details, local.pool, { registry: { ...TEST_FORMS, 'banded-vessel': vessel }, warn: (m) => warned.push(m) });
+    expect(layer.patterned).toBeNull();
+    const eye = at(2, 1.6, 2);
+    layer.frame(eye, null, true);
+    local.flush();
+    layer.frame(eye, null, true);
+    expect(drawn(layer)).toEqual([0]);
+    expect(warned).toEqual([expect.stringMatching(/has a pattern, but no object the layer was made over names a patterned kind/)]);
+    layer.dispose();
   });
 });

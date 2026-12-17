@@ -1,15 +1,30 @@
 /**
- * The one material every detailed form is drawn with (docs/design/spec.md, Page: Detail layer). A form carries its look on its vertices
+ * The materials every detailed form is drawn with (docs/design/spec.md, Page: Detail layer). A form carries its look on its vertices
  * (src/build/forms.ts): its colour as the square roots of its linear values, which the vertex shader squares, and its finish, roughness and metalness
  * for the fragment shader. It is lit as the collection's objects are, the exhibit light included (src/model/collection/exhibit-light.ts).
  * A detailed form casts no shadow: its cheap form stays the caster, so the shadow map never changes with what is drawn in detail. Lit by the sun, the
  * form would then stand in its own cheap form's shadow; so it looks the sun's shadow up as far sunward of its surface as the form reaches (the
  * finish's third byte, in SUNWARD_SPAN metres), past its cheap form and short of what else shades it.
+ * The patterned material is the same with a pattern's tile: it draws a patterned kind's forms (./detail-pattern.ts), from both sides, since those
+ * are worked sheets of metal open at their edges; its program is its own, so no program reads an attribute its geometry lacks.
  */
-import { MeshStandardMaterial } from 'three';
+import { DoubleSide, MeshStandardMaterial } from 'three';
+import type { Texture } from 'three';
 
 import { SUNWARD_SPAN } from '../build/forms.js';
 import { exhibitLight } from '../model/collection/exhibit-light.js';
+import {
+  PATTERN_COLOUR,
+  PATTERN_FINISHING,
+  PATTERN_FRAGMENT_HEAD,
+  PATTERN_METALNESS,
+  PATTERN_NORMAL,
+  PATTERN_ROUGHNESS,
+  PATTERN_SURROUNDINGS,
+  PATTERN_VERTEX,
+  PATTERN_VERTEX_HEAD,
+  SURROUNDINGS,
+} from './detail-pattern.js';
 
 /** The attributes a form's geometry has beside its positions, normals and index. */
 export const FORM_COLOUR = 'color';
@@ -20,19 +35,33 @@ const SUNWARD = /* glsl */ `
   vDirectionalShadowCoord[ 0 ].z -= length( vec3( directionalShadowMatrix[ 0 ][ 0 ][ 2 ], directionalShadowMatrix[ 0 ][ 1 ][ 2 ], directionalShadowMatrix[ 0 ][ 2 ][ 2 ] ) ) * ${FORM_FINISH}.z * ${SUNWARD_SPAN.toFixed(1)};
 #endif`;
 
-/** The detailed forms' material; its program-cache key is its own. */
-export function detailMaterial(): MeshStandardMaterial {
-  const material = new MeshStandardMaterial({ name: 'detail-form', color: 0xffffff, vertexColors: true });
+/** The detailed forms' material, or with `pattern`'s tile the patterned forms' one; each program-cache key is its own. */
+export function detailMaterial(pattern?: Texture): MeshStandardMaterial {
+  const patterned = pattern !== undefined;
+  const material = new MeshStandardMaterial({ name: patterned ? 'detail-form-patterned' : 'detail-form', color: 0xffffff, vertexColors: true });
+  if (patterned) material.side = DoubleSide;
+  const after = (anchor: string, code: string): [string, string] => [anchor, `${anchor}\n${code}`];
   material.onBeforeCompile = (shader) => {
-    shader.vertexShader = `attribute vec3 ${FORM_FINISH};\nvarying vec2 vDetailFinish;\n${shader.vertexShader
-      .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb *= vColor.rgb;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvDetailFinish = ${FORM_FINISH}.xy;`)
-      .replace('#include <shadowmap_vertex>', `#include <shadowmap_vertex>\n${SUNWARD}`)}`;
-    shader.fragmentShader = `varying vec2 vDetailFinish;\n${shader.fragmentShader
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vDetailFinish.x;')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vDetailFinish.y;')
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${exhibitLight}`)}`;
+    const vertex: [string, string][] = [
+      after('#include <color_vertex>', 'vColor.rgb *= vColor.rgb;'),
+      after('#include <begin_vertex>', `vDetailFinish = ${FORM_FINISH}.xy;${patterned ? `\n${PATTERN_VERTEX}` : ''}`),
+      after('#include <shadowmap_vertex>', SUNWARD),
+    ];
+    const fragment: [string, string][] = [
+      ...(patterned ? [after('#include <color_fragment>', PATTERN_COLOUR), after('#include <normal_fragment_maps>', PATTERN_NORMAL)] : []),
+      after('#include <roughnessmap_fragment>', patterned ? PATTERN_ROUGHNESS : 'roughnessFactor = vDetailFinish.x;'),
+      after('#include <metalnessmap_fragment>', patterned ? PATTERN_METALNESS : 'metalnessFactor = vDetailFinish.y;'),
+      after('#include <lights_fragment_end>', patterned ? `${PATTERN_SURROUNDINGS}\n${exhibitLight}\n${PATTERN_FINISHING}` : exhibitLight),
+    ];
+    const missing = [...vertex.filter(([a]) => !shader.vertexShader.includes(a)), ...fragment.filter(([a]) => !shader.fragmentShader.includes(a))];
+    if (missing.length > 0) throw new Error(`detailMaterial: three.js's standard shader has no ${missing.map(([a]) => `"${a}"`).join(', ')} to add the form's look after.`);
+    if (patterned) {
+      shader.uniforms.detailOrnament = { value: pattern };
+      shader.uniforms.detailSurroundings = { value: SURROUNDINGS };
+    }
+    shader.vertexShader = `attribute vec3 ${FORM_FINISH};\nvarying vec2 vDetailFinish;\n${patterned ? PATTERN_VERTEX_HEAD : ''}${vertex.reduce((s, [a, b]) => s.replace(a, b), shader.vertexShader)}`;
+    shader.fragmentShader = `varying vec2 vDetailFinish;\n${patterned ? PATTERN_FRAGMENT_HEAD : ''}${fragment.reduce((s, [a, b]) => s.replace(a, b), shader.fragmentShader)}`;
   };
-  material.customProgramCacheKey = () => 'met-detail-form';
+  material.customProgramCacheKey = () => (patterned ? 'met-detail-form-patterned' : 'met-detail-form');
   return material;
 }

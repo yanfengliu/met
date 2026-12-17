@@ -81,6 +81,8 @@ export interface Vase {
   readonly at: readonly [number, number, number];
   readonly seed: number;
   readonly reach: number;
+  /** Its form's kind, when not the timeline's own. */
+  readonly kind?: string;
 }
 
 /** The fixture's vessels, in the order the steps declare them: three in a row (the first and third of one record), one far off and one upstairs. */
@@ -106,7 +108,7 @@ export function galleryTimeline(vases: readonly Vase[] = VASES, kind = 'vessel')
     for (const vase of floor) {
       const at = new Vector3(...vase.at);
       kit.add(block, stone, new Matrix4().makeTranslation(at.x, at.y - 1, at.z));
-      const record = { ...vesselRecord(vase.seed), kind };
+      const record = { ...vesselRecord(vase.seed), kind: vase.kind ?? kind };
       kit.addDetailed(block, glaze, new Matrix4().makeTranslation(at.x, at.y, at.z).scale(CHEAP_SIZE), null, { record, triangles: vesselTriangles(), reach: vase.reach });
     }
   };

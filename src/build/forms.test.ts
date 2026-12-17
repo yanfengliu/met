@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 
 import { buildForm, digest, formBytes, formJob, formKey, recordProblem, SUNWARD_SPAN, transferables } from './forms.js';
 import type { FormData, FormJob, FormRegistry, FormShape } from './forms.js';
-import { TEST_FORMS, vessel, vesselRecord, vesselTriangles } from './forms-testing.js';
+import { BAND_RINGS, bandedVessel, TEST_FORMS, vessel, vesselRecord, vesselTriangles } from './forms-testing.js';
 import type { FormRecord } from './types.js';
 
 /** The digests of three vessels as Node builds them (see the header). */
@@ -121,5 +121,49 @@ describe('detailed forms as data', () => {
     };
     const { form } = viaWorker({ kind: 'shared' }, shared);
     expect(digest(form)).toBe(digest(buildForm(vesselRecord(1), TEST_FORMS)));
+  });
+});
+
+describe('patterned forms', () => {
+  const banded = (seed: number): FormRecord => ({ ...vesselRecord(seed), kind: 'banded-vessel' });
+
+  it('carries a patterned kind’s pattern through the worker’s path, in its digest and its bytes, handed over without a copy', () => {
+    const form = buildForm(banded(1), TEST_FORMS);
+    const plain = buildForm(vesselRecord(1), TEST_FORMS);
+    const count = form.position.length / 3;
+    expect(form.pattern?.length).toBe(count * 4);
+    // Vertex 0 lies on the first ring, under the band; the first vertex of the band's lowest ring is etched at its foot.
+    expect(Array.from(form.pattern?.subarray(0, 4) ?? [])).toEqual([0, 0, 0, 0]);
+    expect(Array.from(form.pattern?.subarray(BAND_RINGS[0] * 24 * 4, BAND_RINGS[0] * 24 * 4 + 4) ?? [])).toEqual([0, 0, 1, 0]);
+    expect(plain.pattern).toBeUndefined();
+    expect(digest(form), 'the pattern is read into the digest').not.toBe(digest(plain));
+    expect(formBytes(form) - formBytes(plain), 'the pattern counted in the form’s bytes').toBe(count * 16);
+    const { form: arrived, sent } = viaWorker(banded(1));
+    expect(digest(arrived)).toBe(digest(form));
+    expect(Array.from(arrived.pattern ?? [])).toEqual(Array.from(form.pattern ?? []));
+    expect(sent.pattern?.byteLength, 'the pattern’s buffer handed over, not copied').toBe(0);
+  });
+
+  it('refuses a pattern its builder does not declare, a declared one missing, and one of the wrong length or not finite', () => {
+    const good = vessel(vesselRecord(1));
+    const count = good.position.length / 3;
+    const pattern = new Float32Array(count * 4);
+    const plainWith = (p: Float32Array): FormRegistry => ({ odd: () => ({ ...good, pattern: p }) });
+    const declared = (make: () => FormShape): FormRegistry => ({ odd: Object.assign(make, { patterned: true as const }) });
+    expect(() => buildForm({ kind: 'odd' }, plainWith(pattern))).toThrow(/returned a pattern, but its builder is not declared patterned/);
+    expect(() => buildForm({ kind: 'odd' }, declared(() => good))).toThrow(/is declared patterned but returned no pattern/);
+    expect(() => buildForm({ kind: 'odd' }, declared(() => ({ ...good, pattern: pattern.subarray(4) })))).toThrow(/returned 1632 pattern floats for 409 vertices, four a vertex/);
+    const lost = new Float32Array(pattern);
+    lost[9] = Number.POSITIVE_INFINITY;
+    expect(() => buildForm({ kind: 'odd' }, declared(() => ({ ...good, pattern: lost })))).toThrow(/gave vertex 2 a pattern value that is not finite/);
+    expect(bandedVessel.patterned).toBe(true);
+  });
+
+  it('copies apart a pattern that does not own its whole buffer, so it can be handed over alone', () => {
+    const good = vessel(vesselRecord(1));
+    const count = good.position.length / 3;
+    const wide = new Float32Array(count * 4 + 8);
+    const form = buildForm({ kind: 'odd' }, { odd: Object.assign(() => ({ ...good, pattern: wide.subarray(4, 4 + count * 4) }), { patterned: true as const }) });
+    expect(form.pattern?.buffer.byteLength).toBe(count * 16);
   });
 });

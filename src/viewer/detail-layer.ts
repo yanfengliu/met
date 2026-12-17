@@ -22,6 +22,7 @@ import { formBytes, formKey } from '../build/forms.js';
 import type { FormData, FormRegistry } from '../build/forms.js';
 import type { FormAsk, FormBuilds } from './detail-builds.js';
 import { FORM_COLOUR, FORM_FINISH, detailMaterial } from './detail-material.js';
+import { FORM_PATTERN, patternTile } from './detail-pattern.js';
 import { NEAR, nearSet } from './detail-near.js';
 import type { NearObject, NearRule, NearSet } from './detail-near.js';
 
@@ -72,6 +73,7 @@ function geometryOf(form: FormData): BufferGeometry {
   geometry.setAttribute('normal', new BufferAttribute(form.normal, 3));
   geometry.setAttribute(FORM_COLOUR, new BufferAttribute(form.colour, 3, true));
   geometry.setAttribute(FORM_FINISH, new BufferAttribute(form.finish, 3, true));
+  if (form.pattern !== undefined) geometry.setAttribute(FORM_PATTERN, new BufferAttribute(form.pattern, 4));
   geometry.setIndex(new BufferAttribute(form.index, 1));
   geometry.boundingBox = new Box3(new Vector3(...form.min), new Vector3(...form.max));
   geometry.boundingSphere = geometry.boundingBox.getBoundingSphere(new Sphere());
@@ -81,6 +83,9 @@ function geometryOf(form: FormData): BufferGeometry {
 export class DetailLayer {
   readonly root = new Group();
   readonly material: MeshStandardMaterial = detailMaterial();
+  /** The patterned forms' material and its tile, made with the layer when an object names a patterned kind (./detail-pattern.ts); null with none. */
+  readonly patterned: MeshStandardMaterial | null;
+  private readonly tile: DataTexture | null;
   /** The fold's state (src/build/detail.ts): a byte an object, 255 while it is drawn in detail; null with no object. */
   readonly state: DataTexture | null;
   private readonly bytesOfState: Uint8Array;
@@ -120,6 +125,8 @@ export class DetailLayer {
         throw new Error(`${named} declares ${String(o.detail.triangles)} triangles, more than the ${String(this.rule.triangles)} the layer draws at once, so it would never be drawn.`);
       }
     });
+    this.tile = objects.some((o) => registry[o.detail.record.kind]?.patterned === true) ? patternTile() : null;
+    this.patterned = this.tile === null ? null : detailMaterial(this.tile);
     this.keys = objects.map((o) => formKey(o.detail.record));
     this.keys.forEach((key, i) => this.declared.set(key, Math.min(this.declared.get(key) ?? Infinity, objects[i]?.detail.triangles ?? 0)));
     this.near = objects.map((o) => ({ box: o.box, reach: o.detail.reach, triangles: o.detail.triangles }));
@@ -147,7 +154,14 @@ export class DetailLayer {
     for (const answer of this.builds.take()) {
       this.stale = true;
       const declared = this.declared.get(answer.key) ?? 0;
-      const error = 'error' in answer ? answer.error : answer.form.triangles > declared ? `it has ${String(answer.form.triangles)} triangles, more than the ${String(declared)} an object of it declares` : null;
+      const error =
+        'error' in answer
+          ? answer.error
+          : answer.form.triangles > declared
+            ? `it has ${String(answer.form.triangles)} triangles, more than the ${String(declared)} an object of it declares`
+            : answer.form.pattern !== undefined && this.patterned === null
+              ? 'it has a pattern, but no object the layer was made over names a patterned kind, so the layer has no patterned material'
+              : null;
       if (error !== null) {
         if (!this.failed.has(answer.key)) this.warn(`Detail layer: the form ${answer.key} is not drawn: ${error}. Its objects keep their cheap forms.`);
         this.failed.set(answer.key, error);
@@ -239,7 +253,7 @@ export class DetailLayer {
     if (object === undefined) return;
     kept.geometry ??= geometryOf(kept.form);
     kept.users += 1;
-    const mesh = new Mesh(kept.geometry, this.material);
+    const mesh = new Mesh(kept.geometry, kept.form.pattern === undefined ? this.material : (this.patterned ?? this.material));
     mesh.name = `detail:${String(i)}`;
     mesh.matrixAutoUpdate = false;
     mesh.matrix.copy(object.place);
@@ -272,6 +286,8 @@ export class DetailLayer {
     this.kept.clear();
     this.bytes = 0;
     this.material.dispose();
+    this.patterned?.dispose();
+    this.tile?.dispose();
     this.state?.dispose();
     if (foldState.value === this.state) foldState.value = null;
   }
