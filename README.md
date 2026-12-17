@@ -103,6 +103,7 @@ Look at an artwork within 6 m while walking, or click it in the orbit view, and 
 
 | `view=` | Menu label |
 |---|---|
+| `entrance` | Entrance, from across Fifth Avenue |
 | `front` | Front, from Fifth Avenue |
 | `aerial-ne` | Aerial from north-east |
 | `aerial-sw` | Aerial from south-west |
@@ -117,7 +118,7 @@ Look at an artwork within 6 m while walking, or click it in the orbit view, and 
 | `ref-park-north` | Photo: north side from the park |
 | `ref-plan-ortho` | Photo: plan from above |
 
-The first four are fitted to the model's bounds. The `ref-` presets are cameras set from reference photographs, so a render can be compared with the photograph.
+`entrance` frames the Hunt entrance front from across Fifth Avenue and follows the screen's shape: on a tall screen it looks from further north, where the front still fills a good part of the height. The next four are fitted to the model's bounds. The `ref-` presets are cameras set from reference photographs, so a render can be compared with the photograph.
 
 ### Interior presets
 

@@ -3,11 +3,13 @@
  * presets moving the camera and the canvas; and the section cut (its toggle and its slider, dragged by mouse) changing the canvas and giving it back.
  * Facts come from `window.__met` and preset cameras from src/viewer/presets.ts; nothing names a step or chapter.
  * Bound: canvas checks compare coarse luminance grids, proving the drawing changed, not that the new view is right; a preset's camera is compared by
- * position, target and fov (look) or by target, direction and the model's corners in frame (fit), read from `window.__met.camera`.
+ * position, target and fov (look), by target, direction and the model's corners in frame (fit), or by position and target with the pose
+ * `resolvePreset` gives for the canvas's shape (box, whose framing src/viewer/presets.test.ts holds), read from `window.__met.camera`.
  */
 import { expect, test } from '@playwright/test';
+import { Box3, Vector3 } from 'three';
 
-import { DEFAULT_FOV, PRESETS } from '../../src/viewer/presets.js';
+import { DEFAULT_FOV, PRESETS, resolvePreset } from '../../src/viewer/presets.js';
 import { centreOf, changedCells, cornerCells, cornerReach, distance, facts, lumaGrid, open, openMenu, press, settle, settledCamera, watchErrors } from './helpers.js';
 
 test.describe('the View menu', () => {
@@ -42,6 +44,11 @@ test.describe('the View menu', () => {
         if (distance(cam.position, c.position) > allowed) problems.push(`${entry.id}: camera at ${cam.position.join(', ')}, preset ${c.position.join(', ')}`);
         if (distance(cam.target, c.target) > 1e-3) problems.push(`${entry.id}: target at ${cam.target.join(', ')}, preset ${c.target.join(', ')}`);
         if (Math.abs(cam.fov - (c.fov ?? DEFAULT_FOV)) > 1e-9) problems.push(`${entry.id}: fov ${String(cam.fov)}`);
+      } else if (c.kind === 'box') {
+        const pose = resolvePreset(preset, new Box3(new Vector3(...f.bounds.min), new Vector3(...f.bounds.max)), cam.aspect);
+        const gap = Math.max(pose.position.distanceTo(new Vector3(...cam.position)), pose.target.distanceTo(new Vector3(...cam.target)));
+        if (gap > 1e-3) problems.push(`${entry.id}: camera ${cam.position.join(', ')} looking at ${cam.target.join(', ')}, ${gap.toFixed(4)} m from the preset framed at the canvas's shape`);
+        if (Math.abs(cam.fov - DEFAULT_FOV) > 1e-9) problems.push(`${entry.id}: fov ${String(cam.fov)}`);
       } else {
         const along = [cam.position[0] - cam.target[0], cam.position[1] - cam.target[1], cam.position[2] - cam.target[2]] as const;
         const cos = (along[0] * c.direction[0] + along[1] * c.direction[1] + along[2] * c.direction[2]) / (Math.hypot(...along) * Math.hypot(...c.direction));

@@ -115,4 +115,33 @@ describe('resolvePreset', () => {
     expect(pose.target.length()).toBeLessThan(1e-9);
     expect(framing(pose, 1.5, new Box3(new Vector3(-50, -50, -50), new Vector3(50, 50, 50))).ndc).toBeLessThanOrEqual(1 + 1e-9);
   });
+
+  it('frames a box preset’s own box, whatever the bounds: by its wide framing at its wide shape or wider, its tall one at its tall shape or taller, and a blend between that turns the camera without a jump', () => {
+    const boxes = PRESETS.filter((p) => p.camera.kind === 'box');
+    expect(boxes.length).toBeGreaterThan(0);
+    for (const preset of boxes) {
+      const c = preset.camera;
+      if (c.kind !== 'box') continue;
+      const box = new Box3(new Vector3(...c.min), new Vector3(...c.max));
+      const cases = [[c.wide, c.wide.aspect], [c.wide, c.wide.aspect * 1.5], [c.tall, c.tall.aspect], [c.tall, c.tall.aspect / 1.5]] as const;
+      for (const [framed, aspect] of cases) {
+        const pose = resolvePreset(preset, SITE, aspect);
+        const what = `${preset.id} at ${aspect.toFixed(3)}`;
+        expect(resolvePreset(preset, new Box3(), aspect), `${what}: the same with no bounds`).toEqual(pose);
+        expect(pose.target.distanceTo(box.getCenter(new Vector3())), `${what}: the target at the box's centre`).toBeLessThan(1e-9);
+        expect(pose.position.clone().sub(pose.target).normalize().dot(new Vector3(...framed.direction).normalize()), `${what}: along its framing's direction`).toBeCloseTo(1, 12);
+        const closest = fitBox(box, new Vector3(...framed.direction), DEFAULT_FOV, aspect, 1);
+        expect(pose.position.distanceTo(pose.target), `${what}: its framing's margin times the closest fit`).toBeCloseTo(framed.margin * closest.position.distanceTo(closest.target), 9);
+      }
+      // From the tall shape to the wide one in steps of 0.5% of the aspect: the blend moves the camera a little each step, where a switch jumps tens of metres.
+      let last = resolvePreset(preset, SITE, c.tall.aspect).position;
+      let largest = 0;
+      for (let aspect = c.tall.aspect; aspect <= c.wide.aspect * 1.005; aspect *= 1.005) {
+        const now = resolvePreset(preset, SITE, aspect).position;
+        largest = Math.max(largest, now.distanceTo(last));
+        last = now;
+      }
+      expect(largest, `${preset.id}: the largest move of the camera in one step of the blend, in metres`).toBeLessThan(1);
+    }
+  });
 });

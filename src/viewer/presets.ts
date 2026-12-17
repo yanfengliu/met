@@ -1,21 +1,49 @@
 /**
  * Camera presets (docs/design/spec.md, Page: View menu). Pure data and math, no DOM, so tests can check that every `focus.preset` names one.
  * A `fit` preset looks at the centre of the model's bounds from a direction, as close as it can with the whole box in view; it works for any model.
+ * A `box` preset frames a box of its own, whatever the model's bounds, from a direction and at a distance that follow the canvas's shape: one framing
+ * for a wide canvas and one for a tall one, and between their shapes a blend (`resolvePreset`); the opening view is one (docs/design/spec.md, First load).
  * A `look` preset is an explicit camera in world metres: the `ref-*` and `int-*` ones are the research proposals (docs/research/exterior-images.md,
  * "Primary images and camera presets"; docs/research/interior-images.md, "Primary images"), to be nudged until renders line up with the photographs.
  * World frame: +X north (up Fifth Avenue), +Z east (toward Fifth Avenue; the main facade faces +Z), +Y up.
  */
-import { MathUtils, Matrix4, Sphere, Vector3 } from 'three';
-import type { Box3 } from 'three';
+import { Box3, MathUtils, Matrix4, Sphere, Vector3 } from 'three';
 
 import type { Vec3 } from '../build/types.js';
-import { GROUND_FLOOR_Y as LG, MAIN_FLOOR_Y as L1, SECOND_FLOOR_Y as L2 } from '../model/frame.js';
+import {
+  FACADE_PLANE_Z,
+  GRADE_Y,
+  GROUND_FLOOR_Y as LG,
+  HUNT_ACROTERION_TOP_Y,
+  HUNT_PAVILION_HALF_WIDTH_BASE,
+  HUNT_PEDESTAL_FRONT_Z,
+  MAIN_FLOOR_Y as L1,
+  SECOND_FLOOR_Y as L2,
+} from '../model/frame.js';
 
 /** The vertical field of view when a preset sets none, in degrees. */
 export const DEFAULT_FOV = 45;
 
+/**
+ * How a `box` preset frames its box on a canvas of one shape: from `direction` (from the box's centre toward the camera), at `margin` times the closest
+ * distance with the whole box in view (under 1 comes nearer, and the box's ends leave the frame), on a canvas `aspect` (width over height) wide.
+ */
+export interface Framing {
+  readonly aspect: number;
+  readonly direction: Vec3;
+  readonly margin: number;
+}
+
 export type PresetCamera =
   | { readonly kind: 'fit'; readonly direction: Vec3; readonly margin?: number }
+  | {
+      readonly kind: 'box';
+      readonly min: Vec3;
+      readonly max: Vec3;
+      /** The framing at the wide shape and at the tall one; see `resolvePreset`. */
+      readonly wide: Framing;
+      readonly tall: Framing;
+    }
   | {
       readonly kind: 'look';
       readonly position: Vec3;
@@ -35,11 +63,37 @@ export interface ViewPreset {
 
 const EYE = 1.6;
 const look = (position: Vec3, target: Vec3, fov: number, up?: Vec3): PresetCamera => (up === undefined ? { kind: 'look', position, target, fov } : { kind: 'look', position, target, fov, up });
+
+/** The direction toward a camera `round` degrees from the entrance axis (+Z) toward north (+X), and `up` degrees above the level (under it, negative). */
+function bearing(round: number, up: number): Vec3 {
+  const a = MathUtils.degToRad(round);
+  const e = MathUtils.degToRad(up);
+  return [Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)];
+}
+
+/**
+ * The entrance front on Fifth Avenue, Hunt's central pavilion of three arches and four column pairs: its base outline across (the cornice reaches
+ * 1.6 m further each side), from grade to the peaks of the cresting, and from the main wall face to the fronts of the column pedestals. The front
+ * steps stand before it, outside the box.
+ */
+const ENTRANCE_FRONT = {
+  min: [-HUNT_PAVILION_HALF_WIDTH_BASE, GRADE_Y, FACADE_PLANE_Z],
+  max: [HUNT_PAVILION_HALF_WIDTH_BASE, HUNT_ACROTERION_TOP_Y, HUNT_PEDESTAL_FRONT_Z],
+} as const satisfies { readonly min: Vec3; readonly max: Vec3 };
 // The int-* proposals were measured on the decoded floor map, whose frame sits 3.1 m +Z of the world frame (docs/research/interior.md, correction of 2026-10-11).
 const MAP_Z_SHIFT = -3.1;
 const mapLook = (p: Vec3, t: Vec3, fov: number): PresetCamera => look([p[0], p[1], p[2] + MAP_Z_SHIFT], [t[0], t[1], t[2] + MAP_Z_SHIFT], fov);
 
 export const PRESETS: readonly ViewPreset[] = [
+  // The entrance front from across Fifth Avenue, north of the axis and a little under the front's middle, where the sun on the south-east picks out the
+  // column pairs: at 16:9 from 25° round, the front across 81% of the width; at 390 by 844 from 60° round and nearer than the fit, where the front,
+  // foreshortened, fills 45% of the height, which no view along the axis can do on so tall a canvas. Each chosen from renders (docs/design/spec.md, First load).
+  {
+    id: 'entrance',
+    label: 'Entrance, from across Fifth Avenue',
+    group: 'exterior',
+    camera: { kind: 'box', ...ENTRANCE_FRONT, wide: { aspect: 16 / 9, direction: bearing(25, -6), margin: 1 }, tall: { aspect: 390 / 844, direction: bearing(60, -4), margin: 0.9 } },
+  },
   { id: 'front', label: 'Front, from Fifth Avenue', group: 'exterior', camera: { kind: 'fit', direction: [0, 0.16, 1], margin: 1 } },
   { id: 'aerial-ne', label: 'Aerial from north-east', group: 'exterior', camera: { kind: 'fit', direction: [1, 0.85, 1] } },
   { id: 'aerial-sw', label: 'Aerial from south-west', group: 'exterior', camera: { kind: 'fit', direction: [-1, 0.85, -1] } },
@@ -119,6 +173,8 @@ export function fitBox(box: Box3, direction: Vector3, fovDeg: number, aspect: nu
 /**
  * Where a preset puts the camera for a model with `bounds`, seen at `aspect`. The orbit controls keep +Y up, so a straight-down or straight-up view
  * with another `up` is taken from a hair beside the axis, on the side that turns that `up` to the top of the screen (the same image).
+ * A `box` preset takes its wide framing at the wide one's shape or wider and its tall framing at the tall one's or taller; between the two shapes its
+ * direction and margin blend by where the logarithm of `aspect` lies between theirs, so a resize from one shape to the other turns the view without a jump.
  */
 export function resolvePreset(preset: ViewPreset, bounds: Box3, aspect: number): CameraPose {
   const camera = preset.camera;
@@ -127,6 +183,12 @@ export function resolvePreset(preset: ViewPreset, bounds: Box3, aspect: number):
     const target = new Vector3(...camera.target);
     if (camera.up !== undefined) position.addScaledVector(new Vector3(...camera.up).normalize(), -1e-3 * position.distanceTo(target));
     return { position, target, fov: camera.fov ?? DEFAULT_FOV };
+  }
+  if (camera.kind === 'box') {
+    const { wide, tall } = camera;
+    const t = MathUtils.clamp(Math.log(aspect / tall.aspect) / Math.log(wide.aspect / tall.aspect), 0, 1);
+    const direction = new Vector3(...tall.direction).normalize().lerp(new Vector3(...wide.direction).normalize(), t);
+    return fitBox(new Box3(new Vector3(...camera.min), new Vector3(...camera.max)), direction, DEFAULT_FOV, aspect, MathUtils.lerp(tall.margin, wide.margin, t));
   }
   const box = bounds.isEmpty() ? new Sphere(new Vector3(), 50).getBoundingBox(bounds.clone()) : bounds;
   return fitBox(box, new Vector3(...camera.direction), DEFAULT_FOV, aspect, camera.margin ?? 1.05);
