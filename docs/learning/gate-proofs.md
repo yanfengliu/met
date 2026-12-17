@@ -123,6 +123,7 @@ Work unit 18 moved Weston's door to its porch's front, and its two walks with it
 ### `tests/e2e/network.spec.ts`
 
 - No request but to the page's own host: red with a planted fetch of a Collection API record.
+- The optimized dependencies from the port's own cache: under [The dev server's own Vite cache](#the-dev-servers-own-vite-cache-scriptsmet-porttestts-and-testse2enetworkspects), below.
 
 ### `tests/e2e/labels-view.spec.ts`
 
@@ -362,3 +363,12 @@ Each fault was planted on the landing's own tree, the named test run and the fau
 - While any material carries one, some place draws a mesh of it: red with the water seen within 1 mm and one material stated, "places that draw a mesh with a sight distance: none: expected false to be true".
 - The page's guards over the model: red with the palette's bronze given a sight distance of 60 m, `Material "bronze" carries a sight distance (userData.sight, 60 m; step "hunt-windows", mesh hunt-windows#3) and is solid for the walker`; and with the palette's water given one, which the site's copy keeps, `Material "siteWater" carries a sight distance (… step "plaza-fountain-water", mesh plaza-fountain-water#0) and is landscape`. The reading refuses what the filter refuses, so the plaza's test and the cap's fail with the same message.
 - The places read: red with no export of the routes' module taken for a route, "expected [] to deeply equal ArrayContaining{…}"; with only each route's start read, "to have a length of 18 but got 9"; with no gallery visit read, "expected 0 to be greater than or equal to 100"; and with the plaza's spawn left out, "expected 2 to be greater than or equal to 3", the plaza's own test failing too, "expected undefined to deeply equal { meshes: +0, triangles: +0 }".
+
+### The dev server's own Vite cache: `scripts/met-port.test.ts` and `tests/e2e/network.spec.ts`
+
+The defect (2026-12-17, never on main): two `npm run verify` runs of one tree failed at the same three `parts.html` tests, about five minutes in, with `504 (Outdated Optimize Dep)` for `three_examples_jsm_controls_OrbitControls__js.js`. A studio's capture tool, started in the checkout with a Vite config of its own (`configFile: false`) and no `cacheDir`, used Vite's default `node_modules/.vite`, the folder the e2e dev server used too, and replaced it whole with its own two dependencies; the parts page's, which the e2e server had not yet served, were gone when a test first asked. Since then `vite.config.ts` gives the server on each port a cache of its own (`metCacheDir`, `node_modules/.vite-met/<port>`).
+
+- The fault on the real dev server, by a script outside the tree (the repo's server started with the repo's config, `index.html` and its modules asked for, a second Vite server with other dependencies started in the checkout and closed, then `parts.html` and its modules asked for). Before the change, both servers named `node_modules/.vite` as their cache, the second rewrote it, and two of the parts page's answers were `504`: `three_examples_jsm_controls_OrbitControls__js.js` and `three_examples_jsm_environments_RoomEnvironment__js.js`. After it, the repo's server named `node_modules/.vite-met/5346` and every answer was 200.
+- `scripts/met-port.test.ts`, the folder as Vite resolves the repo's config: red with the `cacheDir` line taken out of `vite.config.ts`, for both ports tried (the resolved folder is `node_modules\.vite`); red for port 5399 alone with one fixed folder for every port (`metCacheDir(import.meta.dirname, 5310)`).
+- `scripts/met-port.test.ts`, the helper: red with the port's folder put inside Vite's shared one (`node_modules/.vite/<port>`), and with one folder returned for every port, "expected 1 to be 5".
+- `tests/e2e/network.spec.ts`, the running server: red at all three pages with the `cacheDir` line taken out, "optimized dependencies from another folder than /node_modules/.vite-met/5346/deps/", the list naming `/node_modules/.vite/deps/three.js` and the rest; green again with the line back, the file checked by hash.

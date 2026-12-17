@@ -83,7 +83,7 @@ The e2e specs:
 - `zoom.spec`: every wheel notch moves along the ray under the pointer until 0.5 m before the surface or the camera floor, and back out again: the gate for "camera input stops responding at a limit" (`docs/learning/defect-register.md`).
 - `floors.spec`: the floor picker by mouse and Page Up and Page Down: each floor's cut, landscape and framing, All, the cut by hand, walk mode, `floor=`, and the cut colour across stairs and none on a roof.
 - `intro.spec`: the title block at both sizes on a plain load, faded in, still under `shot=1`, gone under `noui=1` and on a load naming a place; gone for good at a mouse or finger drag that starts on it and turns the view, a preset, a floor, the Walk toggle and Esc, aside while the View panel is open; it and the small name after it inside the viewport and over no control, walking too.
-- `network.spec`: the pages ask nothing of any host but their own, nothing of metmuseum.org and nothing under `/research/`.
+- `network.spec`: the pages ask nothing of any host but their own, nothing of metmuseum.org and nothing under `/research/`, and take the dev server's optimized dependencies from its port's own cache.
 - `labels.spec`, `labels-view.spec`: an artwork's card in walk mode and on a click in the orbit view, its fields and link, its place at both sizes, what hides it, and with the pointer locked its hint and place and Esc, held or not, keeping it for its link; in `labels.spec`'s last block the fit-out pieces Diana and the Temple of Dendur, walking and clicked, and the temple's card under a cut, dragged by the slider, that leaves its gate alone drawn.
 - `doors.spec`, `door-look.spec`: at fixed places set by `spawn=x,y,z,tx,ty,tz`, a door's prompt, E and the locked click, the prompt's band, a swing's frame budget, and the prompt between a pair's leaves; `doors=` in the first frame.
 - `mixed-pointers.spec`: a finger joining a mouse drag, and a mouse joining a finger's drag that lifts first, through the browser's own mouse and touch, throw nothing and turn the view as the pointer that holds the camera alone does.
@@ -120,7 +120,7 @@ Dependency audit gate: `npm run audit:runtime` (`npm audit --omit=dev --audit-le
 
 Load: `MET_CPU_THROTTLE=<n>` slows the page's CPU n times once it has loaded (`tests/e2e/helpers.ts` `throttle`); `routes.spec` and `walk.spec` must pass three runs in a row at 4× as well as at 1×.
 
-Each session sets its own `MET_PORT` (default 5310) for `npm run dev` and `npm run test:e2e`. Never reuse another session's server. A taken port fails the run.
+Each session sets its own `MET_PORT` (default 5310) for `npm run dev` and `npm run test:e2e`. Never reuse another session's server. A taken port fails the run. The server on a port keeps its Vite cache in `node_modules/.vite-met/<port>` (`scripts/met-port.ts`). A tool that starts Vite with a config of its own sets its own `cacheDir`: Vite's default folder is shared by the whole checkout and replaced whole.
 
 ## Invariants & boundaries
 
