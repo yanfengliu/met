@@ -450,6 +450,35 @@ Planted as the detail layer's were, by a script (the armour studio's `tools/plan
 
 - The tile's bytes held by their SHA-256: red with the bitten ground's value 0.35 for 0.34, "expected '4465434bf60dd0c7375b16ebfc4649f8c5e04…' to be '7578214758cbbe952b3b3245c55549b4d4d05…'".
 
+### The armour kit (work unit 35, the armours): `src/model/collection/armour/vec.test.ts`, `mesh.test.ts`, `kit.test.ts` and `ornament.test.ts`
+
+Planted as the patterns' were, by the armour studio's `tools/plant.mjs` holding the gate lock, which now also takes the title of the test that must fail, so a fault counts as red only when that test is the one it turns. All 22 faults were red. Two checks first stayed green, and were mended before this record: the limbs' rings, which counted the triangles a level cut crossed (a cannon of seven flat sides still gave 14) and read the cloth sleeve under the upper cannon, and the mesh builder's fallback normal, which no case reached.
+
+`vec.test.ts`, faults in `vec.ts` (each against three.js, exactly):
+
+- `lerp` worked as `x(1 − a) + v·a`: red, "case 0: lerp: expected [ -5.431915344361775, …(2) ] to deeply equal [ -5.431915344361775, …(2) ]" (the last bits differ).
+- The normal matrix not transposed: red, "case 0: normal matrix"; the determinant's sign turned: red, "case 0: determinant: expected [ 2.797403592845291 ] to deeply equal [ -7.6169192332386535 ]".
+- A box that keeps its first depth: red, "point 3"; a colour read with gamma 2.2: red, "#29b894: expected [ 0.030457082834284863, …(2) ] to deeply equal [ 0.02217388478862708, …(2) ]".
+
+`mesh.test.ts`, faults in `mesh.ts` (each against src/model/lib/builder.ts and organic.ts):
+
+- A grid's quads split along the other diagonal: red, "case 0"; a mirroring move that keeps its winding: red, "case 1".
+- A point whose faces have no area given +Y rather than the nearest quad's normal: red, "case 5" (an open sheet pinched to a point).
+- A tube's rings set afresh at each point, so they twist: red, "case 0"; an appended builder's triangles not moved on: red, "case 0: the triangles: expected [ +0, 1, 2, +0, 7, 1, … ] to deeply equal [ +0, 1, 2, 3, 10, 4, … ]".
+
+`kit.test.ts`, faults in `form.ts`, `figure.ts`, `rig.ts`, `standing.ts`, `helmet.ts` and `loft.ts`:
+
+- The form's colour rounded down: red, "Node’s bytes: expected '05f89010' to be '3775938e'"; a builder whose second build differs: red, "through the worker’s path: expected '2cbc4a46' to be '3775938e'".
+- The far form different on each build: red; the far form carrying a pattern: red, "the far form draws its bands in its colour: expected Float32Array[ … ] to be undefined".
+- A part under another name ('fauld lames'): red, the parts list; the right knee 3 cm forward of the left's mirror: red, "the cuisses: … -0.024: expected 0.023791591025229597 to be less than or equal to 0.02".
+- The figure 8% too tall: red, "the figure: expected [ …(13) ] to deeply equal []"; the helmet's skull 10% wider: red, "the helmet: expected [ '1.62 m: 0.1218 against 0.1130' ] to deeply equal []".
+- A plate of 14 columns drawn with 7 and not refined, still called smooth: red, "left upper cannon: 14 joints, 52.9°, 51.1°, 50.1°, 52.3°, 52.3°, 50.1°, 51.1° over 30°".
+- Plates refined only past 60°: red, the gauntlets at 38 turns over 25° where 7 are declared; no plate surface marked smooth: red, "neighbouring triangles of plate surfaces: expected 1319 to be greater than 27183".
+
+`ornament.test.ts`, a fault in `roles.ts`:
+
+- The far vine band's tone 0.6 where the tile's mean is 0.632: red, "expected { …(3) } to deeply equal { …(3) }".
+
 ### The dev server's own Vite cache: `scripts/met-port.test.ts` and `tests/e2e/network.spec.ts`
 
 The defect (2026-12-17, never on main): two `npm run verify` runs of one tree failed at the same three `parts.html` tests, about five minutes in, with `504 (Outdated Optimize Dep)` for `three_examples_jsm_controls_OrbitControls__js.js`. A studio's capture tool, started in the checkout with a Vite config of its own (`configFile: false`) and no `cacheDir`, used Vite's default `node_modules/.vite`, the folder the e2e dev server used too, and replaced it whole with its own two dependencies; the parts page's, which the e2e server had not yet served, were gone when a test first asked. Since then `vite.config.ts` gives the server on each port a cache of its own (`metCacheDir`, `node_modules/.vite-met/<port>`).
