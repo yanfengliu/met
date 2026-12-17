@@ -5,7 +5,7 @@
  * page included, carries the solo query.
  * Bound: the fake browser serves fixed facts and draws nothing; that the real pages honour the query is the page's own contract (tests/e2e).
  */
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -26,6 +26,7 @@ const fake = vi.hoisted(() => {
     stats: { pieces: 1, meshes: 1, triangles: 1 },
     walk: { spawns: ['plaza'] },
     floors: [{ id: 'main' }],
+    view: 'aerial-ne',
     benchmark: () => {
       record.benchmarkedAt.push(record.current);
       return 3;
@@ -132,6 +133,14 @@ describe('the capture run', () => {
     // Each floor of the page's floor picker, framed on its own and from the aerial-ne and top presets.
     const floorViews = fake.record.visited.filter((url) => new URL(url).searchParams.get('floor') === 'main').map((url) => new URL(url).searchParams.get('view'));
     expect(floorViews, 'views of the main floor captured').toEqual([null, 'aerial-ne', 'top']);
+  });
+
+  it('captures the default page at each UI size under its title block, without the chrome, and named by the preset the probe shows in view', async () => {
+    await expect(run(['shots', '--presets', 'aerial-ne'])).resolves.toBe(0);
+    const ui = fake.record.shots.map((path) => basename(path)).filter((name) => name.startsWith('ui-') && !name.startsWith('ui-walk-'));
+    expect(ui).toEqual(['ui-desktop-1280x720.png', 'ui-mobile-390x844.png', 'ui-desktop-1280x720-noui.png', 'ui-mobile-390x844-noui.png', 'ui-desktop-1280x720-named.png', 'ui-mobile-390x844-named.png']);
+    const named = fake.record.visited.filter((url) => new URL(url).searchParams.get('view') === 'aerial-ne' && !new URL(url).searchParams.has('noui'));
+    expect(named, 'pages that name the opening view with the chrome on').toHaveLength(2);
   });
 
   it('refuses at the call site to empty a folder outside .shots/', async () => {

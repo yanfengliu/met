@@ -2,8 +2,8 @@
  * Capture tooling (docs/design/spec.md, Verification), run by Node's own TypeScript support:
  *   npm run shots                         the standard set: every preset, the section cut, each floor of the floor picker (framed on its own, and from
  *                                         aerial-ne and top), the walker's view at each walk spawn, the doors (the entrance closed and open, Weston's
- *                                         door, a cut through the open entrance), and the page UI at 1280x720 and 390x844 (the default page and
- *                                         walking), into .shots/shots/
+ *                                         door, a cut through the open entrance), and the page UI at 1280x720 and 390x844 (the default page under its
+ *                                         title block, the same view without the chrome and with the page's name, and walking), into .shots/shots/
  *   npm run shots -- [--solo <chapter>] [--presets id,id]
  *                                         the same set for one chapter (into .shots/shots-<chapter>/) and/or only the named presets;
  *                                         --solo must be one of the page's chapter ids (window.__met.chapters), or the run fails before writing anything
@@ -49,6 +49,8 @@ interface Facts {
   readonly stats: { readonly pieces: number; readonly meshes: number; readonly triangles: number };
   readonly walk: { readonly spawns: readonly string[] };
   readonly floors: readonly { readonly id: string }[];
+  /** The preset in view: on the probe, which names none, the opening view. */
+  readonly view: string | null;
 }
 
 interface Shot {
@@ -202,6 +204,8 @@ async function shots(origin: string, args: Map<string, string>): Promise<void> {
   const missing = only?.filter((id) => !f.presets.some((p) => p.id === id)) ?? [];
   if (missing.length > 0) throw new Error(`--presets names unknown preset(s) ${missing.join(', ')}; known: ${f.presets.map((p) => p.id).join(', ')}.`);
   const presets = only === undefined ? f.presets : f.presets.filter((p) => only.includes(p.id));
+  const opening = f.view;
+  if (opening === null) throw new Error('The probe page, which names no view, shows no preset in view: there is no opening view to name.');
   const cut = Math.round(Math.max(1, f.bounds.max[1] * 0.35) * 2) / 2;
   const list: Shot[] = [
     ...presets.map((p) => ({ name: `preset-${p.id}`, query: `shot=1&noui=1&view=${p.id}`, viewport: MODEL_VIEWPORT })),
@@ -215,8 +219,11 @@ async function shots(origin: string, args: Map<string, string>): Promise<void> {
     ...(['closed', 'open'] as const).map((state) => ({ name: `doors-entrance-${state}`, query: `shot=1&noui=1&cam=${DOOR_CAMS.entrance}&doors=${state}`, viewport: MODEL_VIEWPORT })),
     { name: 'doors-weston', query: `shot=1&noui=1&cam=${DOOR_CAMS.weston}`, viewport: MODEL_VIEWPORT },
     { name: 'doors-cut-open', query: `shot=1&noui=1&cam=${DOOR_CAMS.cut}&cut=6.5&doors=open`, viewport: MODEL_VIEWPORT },
-    // The default page.
+    // The default page: the opening view under the title block, the same view without the chrome, and the page as the block leaves it, the page's
+    // name in its corner: the opening view named by view=, which shows no block (docs/design/spec.md, First load).
     ...UI_VIEWPORTS.map((v) => ({ name: `ui-${v.name}`, query: 'shot=1', viewport: v })),
+    ...UI_VIEWPORTS.map((v) => ({ name: `ui-${v.name}-noui`, query: 'shot=1&noui=1', viewport: v })),
+    ...UI_VIEWPORTS.map((v) => ({ name: `ui-${v.name}-named`, query: `shot=1&view=${opening}`, viewport: v })),
     // The walking screen: the crosshair, the status line's hint and the Walk toggle's strip.
     ...UI_VIEWPORTS.map((v) => ({ name: `ui-walk-${v.name}`, query: 'shot=1&walk=1&spawn=great-hall', viewport: v })),
   ];
