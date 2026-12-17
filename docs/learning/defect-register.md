@@ -2,6 +2,14 @@
 
 Defects the owner reported, each with the symptom as they saw it, what the investigation found, the cause, and the check that covers the defect's class from now on. An entry stays after its gate lands: this is the list of what the gates could not see, which is where the next defect comes from.
 
+## The armor looks like shit (2026-12-17)
+
+The owner sent main's render of the Arms and Armor Court (`preset-int-arms-armor-court` at `34153be`) with "This kind of detail is unacceptable. The armor looks like shit", and then "I want high quality artifacts and exhibits". The riders in the picture are each about 25 spheres and cylinders, five copies of one figure (`src/model/mmw/armor-figures.ts` `mountedArmour`); the armours along the walls are the turned form with two cones for limbs that stands in for every figure (`src/model/collection/kinds.ts` `standingFigure`), stretched to each object's size; the glazed cases are empty.
+
+It is the third report of one class, after the paintings and the statues below. The cause is the same each time: an object was given the least geometry that would mark its place, about 150 triangles each across some 4,100 objects, and nothing held what a visitor sees against the object itself. Work unit 34 kept forms by kind as its M5 and had not started it. The coordinator had read this very render the day before and reported the riders as "expected rather than a regression": a known gap passed on as a status, which is the judgment the owner corrected.
+
+Open: work unit 35 (`docs/work/35_artifacts-and-exhibits/plan.md`) rebuilds the armour first, each object as itself from its photographs, and owes the class its checks: that a body with limbs is not a solid of revolution, that a form has the parts its kind has, that a round surface is drawn finely enough (the reading the statues' entry below still owes), and that no object of a kind with a form falls back to a stretched primitive. This entry names them when they land.
+
 ## Walking on a phone required a keyboard (2026-12-12)
 
 The owner pointed out that a visitor on a phone could not walk with WASD. A finger could turn the camera, but the walker read movement only from physical keys and the door prompt required E or a locked mouse. The narrow viewport tests still used a keyboard. A browser with no pointer lock API could also have taps discarded because the missing property was treated as a lock.
