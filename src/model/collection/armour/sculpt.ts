@@ -1,0 +1,496 @@
+/**
+ * Sculpt: one figure's triangles as they are built, each vertex remembering its role (steel, gilt, cloth and so on) and a shade (the occlusion a
+ * plate's own lighting cannot give: under a lame's lip, inside a slit), and each named part (helmet, breastplate, left pauldron) remembering its vertices.
+ * `finish` gives the one mesh an armour is drawn from, as arrays: positions, normals, its colour (linear RGB: the role's colour times the shade), its
+ * finish (roughness, metalness) and its pattern (the etched bands, mail and flutes the detail layer's patterned material draws), with the parts' bounds
+ * and the triangle counts by role and by part as data.
+ * Patches carry their own smooth normals across the whole patch, so a patch painted in several roles (an etched band down a plate) shades as one surface.
+ */
+import { bands, motifShifts } from './band.js';
+import { MeshBuilder, tubeInto } from './mesh.js';
+import type { MeshArrays } from './mesh.js';
+import { ETCHED, FAR_BAND, KIND } from './roles.js';
+import type { Ornament, Palette } from './roles.js';
+import { Box, Vector3, linearOfHex } from './vec.js';
+import type { Matrix4 } from './vec.js';
+
+export { ETCHED, etched } from './roles.js';
+export type { Finish, Ornament, Palette } from './roles.js';
+
+export interface PatchOptions {
+  /** The last column joins the first. */
+  readonly wrap?: boolean;
+  /** Turn the faces over. */
+  readonly flip?: boolean;
+  /** The role of cell (i, j); undefined keeps the current role, null leaves the cell out, `ETCHED` keeps the current role and etches the cell. */
+  readonly role?: (i: number, j: number) => string | null | undefined;
+  /** The shade of vertex (i, j), 0 (black) to 1. */
+  readonly shade?: (i: number, j: number) => number;
+  /** The flute coordinate of vertex (i, j), 0 or more: the material draws one flute for each unit along it. A closed patch asks it for column `nu` too, its seam. */
+  readonly flute?: (i: number, j: number) => number;
+}
+
+/** Etched corners by their band's width: the shares under 15 mm, 15 to 35 mm and over 35 mm, and the widest, in metres. */
+export interface BandWidths {
+  readonly narrow: number;
+  readonly fit: number;
+  readonly wide: number;
+  readonly widest: number;
+}
+
+export interface Built {
+  readonly mesh: MeshArrays;
+  /** Three floats a vertex: linear red, green and blue. */
+  readonly colour: Float32Array;
+  /** Two floats a vertex: roughness and metalness. */
+  readonly finish: Float32Array;
+  /** Four floats a vertex: along and across its band, how far it is etched, and its tone (src/build/forms.ts `FormShape.pattern`). */
+  readonly pattern: Float32Array;
+  /** Each named part's bounds. */
+  readonly parts: Readonly<Record<string, { readonly min: readonly [number, number, number]; readonly max: readonly [number, number, number] }>>;
+  /** Triangles by role. */
+  readonly triangles: Readonly<Record<string, number>>;
+  /** Triangles by part ('other' for those of no part). */
+  readonly partTriangles: Readonly<Record<string, number>>;
+  readonly total: number;
+  /** Each vertex's part, an index into `partNames`, or -1 for none. */
+  readonly partOf: Int32Array;
+  readonly partNames: readonly string[];
+  /** 1 for a vertex of a plate's smooth surface (./loft.ts `plate`), else 0. */
+  readonly smooth: Uint8Array;
+  /** The share of etched vertices by their band's width, overall and by part. */
+  readonly bandWidths: BandWidths & { readonly parts: Readonly<Record<string, BandWidths>> };
+}
+
+const a3 = new Vector3();
+const b3 = new Vector3();
+const c3 = new Vector3();
+
+export class Sculpt {
+  private readonly b = new MeshBuilder();
+  private readonly roles: string[] = [];
+  private readonly roleOf: number[] = [];
+  private readonly shades: number[] = [];
+  private readonly etch: number[] = [];
+  private readonly flute: number[] = [];
+  /** An etched vertex's place along its band (in band widths) and across it (0 to 1, or 2 to 3 for the narrow bands' ornament). */
+  private readonly along: number[] = [];
+  private readonly across: number[] = [];
+  /** Every etched corner and its band's width in metres: what the check reads to find a band too wide or too narrow. */
+  readonly bandWidths: [number, number][] = [];
+  private readonly ranges = new Map<string, [number, number][]>();
+  /** The vertices of a plate's smooth surface, its grid refined to show no facet (./loft.ts `plate`): what the turn between faces is held on. */
+  private readonly smoothed: boolean[] = [];
+  private current = 0;
+  /** The far form: coarser lofts, no etching, and none of the small things (rivets, rolls, straps). */
+  readonly far: boolean;
+
+  constructor(role = 'steel', far = false) {
+    this.current = this.roleIndex(role);
+    this.far = far;
+  }
+
+  get vertexCount(): number {
+    return this.b.vertexCount;
+  }
+
+  get triangleCount(): number {
+    return this.b.triangleCount;
+  }
+
+  /** Marks the vertices added since `from` (a `vertexCount` mark) as a plate's smooth surface. */
+  smoothFrom(from: number): void {
+    for (let k = from; k < this.b.vertexCount; k++) this.smoothed[k] = true;
+  }
+
+  private roleIndex(name: string): number {
+    const found = this.roles.indexOf(name);
+    if (found >= 0) return found;
+    this.roles.push(name);
+    return this.roles.length - 1;
+  }
+
+  /** Marks every vertex added since `from` with a role and a shade. */
+  private fill(from: number, role: number, shade: number): void {
+    for (let k = from; k < this.b.vertexCount; k++) {
+      this.roleOf[k] = role;
+      this.shades[k] = shade;
+      this.etch[k] = 0;
+    }
+  }
+
+  /** Runs `build` with `role` as the current role. */
+  as(role: string, build: () => void): this {
+    const before = this.current;
+    this.current = this.roleIndex(role);
+    build();
+    this.current = before;
+    return this;
+  }
+
+  /** Runs `build` and records the vertices it adds as part `name` (a name may be used several times). */
+  part(name: string, build: () => void): this {
+    const from = this.b.vertexCount;
+    build();
+    const list = this.ranges.get(name) ?? [];
+    list.push([from, this.b.vertexCount]);
+    this.ranges.set(name, list);
+    return this;
+  }
+
+  /** A grid of points `rows[j][i]` as one smooth surface; its front is the side ∂i × ∂j points to. */
+  patch(rows: readonly (readonly Vector3[])[], o: PatchOptions = {}): void {
+    const nv = rows.length;
+    const nu = rows[0]?.length ?? 0;
+    if (nv < 2 || nu < 2) return;
+    const wrap = o.wrap === true;
+    const flip = o.flip === true;
+    const cells = wrap ? nu : nu - 1;
+    const at = (i: number, j: number): Vector3 => {
+      const p = rows[j]?.[((i % nu) + nu) % nu];
+      if (p === undefined) throw new Error(`Sculpt.patch: row ${String(j)} has no point ${String(i)}; every row needs ${String(nu)} points.`);
+      return p;
+    };
+    const key = (i: number, j: number): number => j * nu + (((i % nu) + nu) % nu);
+    const sums = new Float64Array(nu * nv * 3);
+    const add = (k: number, n: Vector3): void => {
+      sums[k * 3] = (sums[k * 3] ?? 0) + n.x;
+      sums[k * 3 + 1] = (sums[k * 3 + 1] ?? 0) + n.y;
+      sums[k * 3 + 2] = (sums[k * 3 + 2] ?? 0) + n.z;
+    };
+    const face = (ka: number, kb: number, kc: number, pa: Vector3, pb: Vector3, pc: Vector3): void => {
+      a3.subVectors(pb, pa);
+      b3.subVectors(pc, pa);
+      c3.crossVectors(a3, b3);
+      add(ka, c3);
+      add(kb, c3);
+      add(kc, c3);
+    };
+    const diagonal: boolean[] = [];
+    for (let j = 0; j < nv - 1; j++) {
+      for (let i = 0; i < cells; i++) {
+        const [pa, pb, pc, pd] = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
+        const [ka, kb, kc, kd] = [key(i, j), key(i + 1, j), key(i + 1, j + 1), key(i, j + 1)];
+        // Split along the shorter diagonal: a curved cell folds least across it.
+        const bd = pb.distanceToSquared(pd) < pa.distanceToSquared(pc);
+        diagonal.push(bd);
+        if (bd) {
+          face(ka, kb, kd, pa, pb, pd);
+          face(kb, kc, kd, pb, pc, pd);
+        } else {
+          face(ka, kb, kc, pa, pb, pc);
+          face(ka, kc, kd, pa, pc, pd);
+        }
+      }
+    }
+    const normal = (k: number): [number, number, number] => {
+      let [x, y, z] = [sums[k * 3] ?? 0, sums[k * 3 + 1] ?? 0, sums[k * 3 + 2] ?? 0];
+      if (Math.hypot(x, y, z) < 1e-16) {
+        // A pinched point: take the nearest row's normal in the same column.
+        const i = k % nu;
+        const j = Math.floor(k / nu);
+        for (let d = 1; d < nv && Math.hypot(x, y, z) < 1e-16; d++) {
+          for (const jj of [j + d, j - d]) {
+            if (jj < 0 || jj >= nv) continue;
+            const kk = jj * nu + i;
+            [x, y, z] = [sums[kk * 3] ?? 0, sums[kk * 3 + 1] ?? 0, sums[kk * 3 + 2] ?? 0];
+            if (Math.hypot(x, y, z) >= 1e-16) break;
+          }
+        }
+      }
+      return flip ? [-x, -y, -z] : [x, y, z];
+    };
+    // Each cell's role (−1 for a hole), and for an etched cell its band's name (as a number, −1 for a plain cell) and ornament.
+    const cellRole = new Int32Array((nv - 1) * cells).fill(-1);
+    const cellBand = new Int32Array((nv - 1) * cells).fill(-1);
+    const cellOrnament: string[] = [];
+    const names = new Map<string, number>();
+    let anyEtched = false;
+    for (let j = 0; j < nv - 1; j++) {
+      for (let i = 0; i < cells; i++) {
+        const named = o.role?.(i, j);
+        if (named === null) continue;
+        const worked = named !== undefined && (named === ETCHED || named.startsWith(`${ETCHED}:`));
+        cellRole[j * cells + i] = named === undefined || worked ? this.current : this.roleIndex(named);
+        if (worked && this.far) {
+          const [, , ornament = 'run'] = named.split(':');
+          cellRole[j * cells + i] = this.roleIndex(`${this.roles[this.current] ?? 'steel'}~${ornament}`);
+        }
+        if (worked && !this.far) {
+          const [, name = ETCHED, ornament = 'run'] = named.split(':');
+          let n = names.get(name);
+          if (n === undefined) {
+            n = names.size;
+            names.set(name, n);
+          }
+          cellBand[j * cells + i] = n;
+          cellOrnament[j * cells + i] = ornament;
+          anyEtched = true;
+        }
+      }
+    }
+    // The etched cells' bands: each corner's place along and across its band. A band's corners are its own vertices, apart from the plain
+    // cells' beside it (the same place and normal), so that the band's edge is the cells' edge.
+    const banded = anyEtched ? bands(at, cells, nv - 1, wrap, (i, j) => cellBand[j * cells + (((i % cells) + cells) % cells)] ?? -1, (i, j) => cellOrnament[j * cells + i] === 'roundel') : [];
+    // A band carrying a motif is centred on it, and stands upright (./band.ts `motifShifts`).
+    const motifShift = motifShifts(banded, cellOrnament, (column, row) => at(column, row).y);
+    // A closed patch with flutes keeps its closing column apart, so that the flute coordinate can run on round the seam unbroken (the flute
+    // function is asked for column `nu` there); its normal is still the shared one.
+    const seamed = wrap && o.flute !== undefined && !this.far;
+    const plainIds = new Map<number, number>();
+    const bandIds = new Map<string, number>();
+    const make = (role: number, column: number, j: number, etched: boolean, along: number, across: number): number => {
+      const p = at(column, j);
+      const k = key(column, j);
+      const [nx, ny, nz] = normal(k);
+      const id = this.b.vertex(p.x, p.y, p.z, nx, ny, nz);
+      const wrapped = ((column % nu) + nu) % nu;
+      this.roleOf[id] = role;
+      this.shades[id] = o.shade?.(wrapped, j) ?? 1;
+      this.etch[id] = etched ? 1 : 0;
+      if (etched) {
+        this.along[id] = along;
+        this.across[id] = across;
+      }
+      const fluted = this.far ? undefined : o.flute?.(seamed && column === nu ? nu : wrapped, j);
+      if (fluted !== undefined) this.flute[id] = Math.max(0, fluted);
+      return id;
+    };
+    const plainVertex = (role: number, i: number, j: number): number => {
+      const seam = seamed && i === nu;
+      const id = role * (nu + 1) * nv + j * (nu + 1) + (seam ? nu : ((i % nu) + nu) % nu);
+      const known = plainIds.get(id);
+      if (known !== undefined) return known;
+      const made = make(role, seam ? nu : i, j, false, 0, 0);
+      plainIds.set(id, made);
+      return made;
+    };
+    const same = (p: Vector3, q: Vector3): boolean => p.distanceToSquared(q) < 1e-18;
+    for (let j = 0; j < nv - 1; j++) {
+      for (let i = 0; i < cells; i++) {
+        const role = cellRole[j * cells + i] ?? -1;
+        if (role < 0) continue;
+        const ps = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
+        const cell = banded[j * cells + i];
+        let ids: number[];
+        if (cell !== undefined) {
+          // The running ornament of a narrow band (under 11 mm) is the interlace.
+          const ornament = cellOrnament[j * cells + i] ?? 'run';
+          const kind = 2 * (ornament === 'run' ? (cell.width < 0.011 ? KIND.narrow : KIND.run) : KIND[ornament as Ornament]);
+          const motif = motifShift.get(cell.band);
+          ids = cell.corners.map((c) => {
+            const name = `${String(role)}:${String(cell.band)}:${String(c.column)}:${String(c.row)}`;
+            const known = bandIds.get(name);
+            if (known !== undefined) return known;
+            const along = motif === undefined ? c.along : (motif.flipAlong ? 2 * motif.middle - c.along : c.along) + motif.shift;
+            const across = motif?.flipAcross === true ? 1 - c.across : c.across;
+            const made = make(role, c.column, c.row, true, along, kind + across);
+            bandIds.set(name, made);
+            this.bandWidths.push([made, cell.width]);
+            return made;
+          });
+        } else {
+          ids = [plainVertex(role, i, j), plainVertex(role, i + 1, j), plainVertex(role, i + 1, j + 1), plainVertex(role, i, j + 1)];
+        }
+        const order = diagonal[j * cells + i] === true ? [0, 1, 3, 1, 2, 3] : [0, 1, 2, 0, 2, 3];
+        for (let t = 0; t < order.length; t += 3) {
+          const [x = 0, y = 0, z = 0] = [order[t], order[t + 1], order[t + 2]];
+          const [px, py, pz] = [ps[x], ps[y], ps[z]];
+          // A collapsed row (a cap's centre, a dome's top) leaves triangles without area: they are left out.
+          if (px === undefined || py === undefined || pz === undefined || same(px, py) || same(py, pz) || same(pz, px)) continue;
+          if (flip) this.b.triangle(ids[x] ?? 0, ids[z] ?? 0, ids[y] ?? 0);
+          else this.b.triangle(ids[x] ?? 0, ids[y] ?? 0, ids[z] ?? 0);
+        }
+      }
+    }
+  }
+
+  /** A small pyramid with smooth sides standing on a surface: a rivet's head of radius `r` at `p`, its axis along `n`. */
+  pyramid(p: Vector3, n: Vector3, r: number, height = r * 0.7, sides = 4): void {
+    if (this.far) return;
+    const axis = n.clone().normalize();
+    const u = new Vector3().crossVectors(Math.abs(axis.y) < 0.9 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0), axis).normalize();
+    const v = new Vector3().crossVectors(axis, u);
+    const ring = Array.from({ length: sides }, (_, k) => {
+      const a = (2 * Math.PI * k) / sides;
+      return p.clone().addScaledVector(u, r * Math.cos(a)).addScaledVector(v, r * Math.sin(a));
+    });
+    const top = p.clone().addScaledVector(axis, height);
+    this.patch([ring, ring.map(() => top)], { wrap: true });
+  }
+
+  /** A flat convex polygon, counter-clockwise seen from its front. */
+  polygon(points: readonly Vector3[], shade = 1): void {
+    const from = this.b.vertexCount;
+    this.b.polygon(points);
+    this.fill(from, this.current, shade);
+  }
+
+  /** A fan from `centre` to a closed ring, smooth: a cap over an opening. The front is the side the ring runs counter-clockwise on, unless `flip`. */
+  cap(centre: Vector3, ring: readonly Vector3[], flip = false, shade = 1): void {
+    const rows = [[...ring], ring.map(() => centre)];
+    this.patch(rows, { wrap: true, flip, shade: () => shade });
+  }
+
+  /** A strip between two polylines of any lengths, flat faced; its front is the side from which `a` runs left to right above `b`. */
+  strip(a: readonly Vector3[], b: readonly Vector3[], shade = 1): void {
+    let i = 0;
+    let j = 0;
+    while (i < a.length - 1 || j < b.length - 1) {
+      const pa = a[i];
+      const pb = b[j];
+      if (pa === undefined || pb === undefined) return;
+      const stepA = j >= b.length - 1 || (i < a.length - 1 && (i + 1) / (a.length - 1) <= (j + 1) / (b.length - 1));
+      if (stepA) {
+        const next = a[i + 1];
+        if (next !== undefined) this.polygon([pa, pb, next], shade);
+        i++;
+      } else {
+        const next = b[j + 1];
+        if (next !== undefined) this.polygon([pa, pb, next], shade);
+        j++;
+      }
+    }
+  }
+
+  /** A tapered tube along a polyline, capped flat at both ends. */
+  tube(path: readonly Vector3[], radii: readonly number[], sides: number, shade = 1): void {
+    const from = this.b.vertexCount;
+    tubeInto(this.b, path, radii, sides);
+    this.fill(from, this.current, shade);
+  }
+
+  /** A small dome standing on a surface: a rivet head or a stud of radius `r` at `p`, its axis along `n`. */
+  stud(p: Vector3, n: Vector3, r: number, height = r * 0.6, sides = 5): void {
+    const axis = n.clone().normalize();
+    const u = new Vector3().crossVectors(Math.abs(axis.y) < 0.9 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0), axis).normalize();
+    const v = new Vector3().crossVectors(axis, u);
+    const ring = Array.from({ length: sides }, (_, k) => {
+      const a = (2 * Math.PI * k) / sides;
+      return p.clone().addScaledVector(u, r * Math.cos(a)).addScaledVector(v, r * Math.sin(a));
+    });
+    const mid = ring.map((q) => q.clone().lerp(p, 0.4).addScaledVector(axis, height * 0.8));
+    const top = p.clone().addScaledVector(axis, height);
+    this.patch([ring, mid, ring.map(() => top)], { wrap: true });
+  }
+
+  /** Another geometry's triangles, optionally transformed. */
+  append(geometry: MeshBuilder, matrix?: Matrix4, shade = 1): void {
+    const from = this.b.vertexCount;
+    this.b.append(geometry, matrix);
+    this.fill(from, this.current, shade);
+  }
+
+  /** Transforms the vertices added since `from` (a `vertexCount` mark). */
+  transform(from: number, matrix: Matrix4): void {
+    this.b.transform(from, matrix);
+  }
+
+  /** Adds everything `other` holds, optionally transformed: its roles, shades and parts with it. */
+  merge(other: Sculpt, matrix?: Matrix4): void {
+    const from = this.b.vertexCount;
+    this.b.append(other.b, matrix);
+    for (let k = 0; k < other.b.vertexCount; k++) {
+      this.roleOf[from + k] = this.roleIndex(other.roles[other.roleOf[k] ?? 0] ?? 'steel');
+      this.shades[from + k] = other.shades[k] ?? 1;
+      this.etch[from + k] = other.etch[k] ?? 0;
+      const along = other.along[k];
+      if (along !== undefined) {
+        this.along[from + k] = along;
+        this.across[from + k] = other.across[k] ?? 0;
+      }
+      const fluted = other.flute[k];
+      if (fluted !== undefined) this.flute[from + k] = fluted;
+      if (other.smoothed[k] === true) this.smoothed[from + k] = true;
+    }
+    for (const [id, w] of other.bandWidths) this.bandWidths.push([id + from, w]);
+    for (const [name, list] of other.ranges) {
+      const mine = this.ranges.get(name) ?? [];
+      for (const [a, b] of list) mine.push([a + from, b + from]);
+      this.ranges.set(name, mine);
+    }
+  }
+
+  /** The one mesh of the figure, coloured and finished by `palette`, with its pattern, its parts' bounds and its triangle counts. */
+  finish(palette: Palette): Built {
+    const mesh = this.b.build();
+    const count = mesh.position.length / 3;
+    const colour = new Float32Array(count * 3);
+    const finish = new Float32Array(count * 2);
+    // The pattern: an etched vertex's place along its band, in band widths, and across it (0 to 1, plus twice its ornament's block); how far it is
+    // etched (1 in an etched cell, falling to 0 across the plain cell beside it); and its tone: 0 steel etching, 1 gilt etching, 2 mail, 3 gilt
+    // etching with gilt figures strewn between the bands, and from 4 up a fluted plate, 4 + its flute coordinate.
+    const pattern = new Float32Array(count * 4);
+    const table = this.roles.map((full) => {
+      const [name = full, ornament] = full.split('~');
+      const f = palette[name];
+      if (f === undefined) throw new Error(`Sculpt.finish: the palette has no role "${name}"; it has ${Object.keys(palette).join(', ')}.`);
+      const [r, g, b] = linearOfHex(f.colour);
+      if (ornament !== undefined) {
+        // A far band: the ornament under a pixel, drawn as its mean (./roles.ts FAR_BAND). Gilt is gold on darker gold.
+        if (f.etched === 'gilt' || f.etched === 'strewn') return { r: 0.41, g: 0.24, b: 0.049, roughness: 0.4, metalness: 0.9, tone: 0 };
+        const mean = FAR_BAND[ornament] ?? FAR_BAND.run;
+        return { r: r * mean.tone, g: g * mean.tone, b: b * mean.tone, roughness: Math.min(1, f.roughness + 0.3 * mean.ground), metalness: f.metalness, tone: 0 };
+      }
+      return { r, g, b, roughness: f.roughness, metalness: f.metalness, tone: f.etched === 'gilt' ? 1 : f.etched === 'mail' ? 2 : f.etched === 'strewn' ? 3 : 0 };
+    });
+    for (let k = 0; k < count; k++) {
+      const f = table[this.roleOf[k] ?? 0];
+      const shade = this.shades[k] ?? 1;
+      if (f === undefined) continue;
+      colour[k * 3] = f.r * shade;
+      colour[k * 3 + 1] = f.g * shade;
+      colour[k * 3 + 2] = f.b * shade;
+      finish[k * 2] = f.roughness;
+      finish[k * 2 + 1] = f.metalness;
+      const fluted = this.flute[k];
+      pattern[k * 4] = this.along[k] ?? 0;
+      pattern[k * 4 + 1] = this.across[k] ?? 0;
+      pattern[k * 4 + 2] = this.etch[k] ?? 0;
+      pattern[k * 4 + 3] = fluted === undefined ? f.tone : 4 + fluted;
+    }
+    const parts: Record<string, { min: [number, number, number]; max: [number, number, number] }> = {};
+    const box = new Box();
+    const p = new Vector3();
+    for (const [name, list] of this.ranges) {
+      box.makeEmpty();
+      for (const [from, to] of list) for (let k = from; k < to; k++) box.expandByPoint(this.b.positionOf(k, p));
+      if (!box.isEmpty()) parts[name] = { min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z] };
+    }
+    const triangles: Record<string, number> = {};
+    for (let t = 0; t < this.b.indexCount; t += 3) {
+      const name = this.roles[this.roleOf[this.b.indexAt(t)] ?? 0] ?? '?';
+      triangles[name] = (triangles[name] ?? 0) + 1;
+    }
+    const owner = new Int32Array(count).fill(-1);
+    // The parts that hold any vertex: a part some armour leaves empty (a tilt's reinforce on an armour for the field) is no part of it.
+    const names = [...this.ranges].filter(([, list]) => list.some(([from, to]) => to > from)).map(([name]) => name);
+    names.forEach((name, n) => {
+      for (const [from, to] of this.ranges.get(name) ?? []) owner.fill(n, from, to);
+    });
+    const partTriangles: Record<string, number> = {};
+    for (let t = 0; t < this.b.indexCount; t += 3) {
+      const name = names[owner[this.b.indexAt(t)] ?? -1] ?? 'other';
+      partTriangles[name] = (partTriangles[name] ?? 0) + 1;
+    }
+    const summary = (list: readonly number[]): BandWidths => {
+      const n = Math.max(1, list.length);
+      return {
+        narrow: list.filter((w) => w < 0.015).length / n,
+        fit: list.filter((w) => w >= 0.015 && w <= 0.035).length / n,
+        wide: list.filter((w) => w > 0.035).length / n,
+        widest: list.reduce((a, b) => Math.max(a, b), 0),
+      };
+    };
+    const byPart = new Map<string, number[]>();
+    for (const [id, w] of this.bandWidths) {
+      const name = names[owner[id] ?? -1] ?? 'other';
+      const list = byPart.get(name) ?? [];
+      list.push(w);
+      byPart.set(name, list);
+    }
+    const bandWidths = { ...summary(this.bandWidths.map(([, w]) => w)), parts: Object.fromEntries([...byPart].map(([name, list]) => [name, summary(list)])) };
+    const smooth = Uint8Array.from({ length: count }, (_, k) => (this.smoothed[k] === true ? 1 : 0));
+    return { mesh, colour, finish, pattern, parts, triangles, partTriangles, total: mesh.index.length / 3, partOf: owner, partNames: names, smooth, bandWidths };
+  }
+}
