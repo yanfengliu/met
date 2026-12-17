@@ -291,7 +291,7 @@ function boot(): void {
     atFloor = false;
     needsRender = true;
   };
-  /** A fit preset depends on the shape of the view, so the preset in view is fitted again (a look preset comes back unchanged); so is a floor's framing. */
+  /** A fit or box preset depends on the shape of the view, so the preset in view is fitted again (a look preset comes back unchanged); so is a floor's framing. */
   const refit = (): void => {
     if (atPreset && view !== null) {
       const pose = presetPose(view);

@@ -1,14 +1,17 @@
 /**
  * Camera framing (src/viewer/presets.ts): `fitBox` and `resolvePreset`, checked by projecting the box's corners through a three.js camera placed at
- * the returned pose, not by recomputing the fit.
+ * the returned pose, not by recomputing the fit; and the opening view (docs/design/spec.md, First load), whose acceptance (work unit 31, landing 1)
+ * this holds: the entrance front across at least 80% of the width at 1280 by 720, and over at least a third of the height at 390 by 844.
  * Bound: perspective cameras with +Y up (+X for a straight-down view, as fitBox frames it), no WebGL; 200 seeded random boxes, directions, fields of
- * view and aspects, plus every preset of PRESETS against a site-sized box.
+ * view and aspects, plus every preset of PRESETS against a site-sized box. The front's share is its outline's, the hull of its corners' projections
+ * clipped to the canvas, so it counts what stands in front of the front (the steps' rails, a lamp) as front and says nothing of what the canvas shows.
  */
 import { Box3, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { random } from '../build/testing.js';
-import { DEFAULT_FOV, PRESETS, fitBox, resolvePreset } from './presets.js';
+import { FACADE_PLANE_Z, GRADE_Y, HUNT_ACROTERION_TOP_Y, HUNT_PAVILION_HALF_WIDTH_BASE, HUNT_PEDESTAL_FRONT_Z } from '../model/frame.js';
+import { DEFAULT_FOV, DEFAULT_PRESET, PRESETS, fitBox, presetById, resolvePreset } from './presets.js';
 import type { CameraPose } from './presets.js';
 
 /** How the box's corners fall in the view from `pose` at `aspect`: the largest |x| or |y| in NDC, and the nearest depth in front of the camera. */
@@ -34,7 +37,65 @@ function framing(pose: CameraPose, aspect: number, box: Box3): { ndc: number; ne
   return { ndc, nearest };
 }
 
+type Point = readonly [number, number];
+
+/** The convex hull of `points`, counter-clockwise (Andrew's monotone chain). */
+function hull(points: readonly Point[]): Point[] {
+  const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o: Point, a: Point, b: Point): number => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const half = (list: readonly Point[]): Point[] => {
+    const out: Point[] = [];
+    for (const p of list) {
+      while (out.length >= 2 && cross(out[out.length - 2] ?? p, out[out.length - 1] ?? p, p) <= 0) out.pop();
+      out.push(p);
+    }
+    return out.slice(0, -1);
+  };
+  return [...half(sorted), ...half([...sorted].reverse())];
+}
+
+/** `polygon` clipped to the side of the line `p[axis] = sign` that holds the canvas (Sutherland-Hodgman, one edge). */
+function clipped(polygon: readonly Point[], axis: 0 | 1, sign: 1 | -1): Point[] {
+  const inside = (p: Point): boolean => sign * p[axis] <= 1;
+  const cut = (a: Point, b: Point): Point => {
+    const t = (sign - a[axis]) / (b[axis] - a[axis]);
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  };
+  return polygon.flatMap((a, i) => {
+    const b = polygon[(i + 1) % polygon.length] ?? a;
+    return [...(inside(a) ? [a] : []), ...(inside(a) !== inside(b) ? [cut(a, b)] : [])];
+  });
+}
+
+/**
+ * The share of the canvas's width and of its height that `box`'s outline covers seen from `pose` at `aspect`: its corners' projections' hull, clipped
+ * to the canvas; `behind` when a corner lies behind the camera, where a projection's hull is no outline.
+ */
+function shares(pose: CameraPose, aspect: number, box: Box3): { width: number; height: number; behind: boolean } {
+  const camera = new PerspectiveCamera(pose.fov, aspect, 0.01, 1e7);
+  camera.position.copy(pose.position);
+  camera.lookAt(pose.target);
+  camera.updateMatrixWorld();
+  const forward = pose.target.clone().sub(pose.position);
+  const corners = [box.min.x, box.max.x].flatMap((x) => [box.min.y, box.max.y].flatMap((y) => [box.min.z, box.max.z].map((z) => new Vector3(x, y, z))));
+  const behind = corners.some((c) => !(c.clone().sub(pose.position).dot(forward) > 0));
+  let outline = hull(corners.map((c): Point => {
+    const p = c.clone().project(camera);
+    return [p.x, p.y];
+  }));
+  for (const [axis, sign] of [[0, 1], [0, -1], [1, 1], [1, -1]] as const) outline = clipped(outline, axis, sign);
+  const extent = (axis: 0 | 1): number => (outline.length === 0 ? 0 : (Math.max(...outline.map((p) => p[axis])) - Math.min(...outline.map((p) => p[axis]))) / 2);
+  return { width: extent(0), height: extent(1), behind };
+}
+
 const SITE = new Box3(new Vector3(-230, -8, -260), new Vector3(200, 40, 40));
+
+/**
+ * The building's front as the opening view's acceptance means it: Hunt's central pavilion on Fifth Avenue, its base outline across, from grade to the
+ * peaks of its cresting, from the main wall face to the column pedestals' fronts (src/model/frame.ts). Built here from the frame's constants, not read
+ * from the preset, so the check measures the front whatever box the preset frames.
+ */
+const FRONT = new Box3(new Vector3(-HUNT_PAVILION_HALF_WIDTH_BASE, GRADE_Y, FACADE_PLANE_Z), new Vector3(HUNT_PAVILION_HALF_WIDTH_BASE, HUNT_ACROTERION_TOP_Y, HUNT_PEDESTAL_FRONT_Z));
 
 describe('fitBox', () => {
   it('looks at the box centre from the given direction with every corner in frame, touching the edge when the margin is 1', () => {
@@ -143,5 +204,18 @@ describe('resolvePreset', () => {
       }
       expect(largest, `${preset.id}: the largest move of the camera in one step of the blend, in metres`).toBeLessThan(1);
     }
+  });
+});
+
+describe('the opening view', () => {
+  it('frames the entrance front from Fifth Avenue: across at least 80% of the width at 1280 by 720, and over at least a third of the height at 390 by 844', () => {
+    const preset = presetById(DEFAULT_PRESET);
+    if (preset === undefined) throw new Error(`DEFAULT_PRESET "${DEFAULT_PRESET}" names no preset.`);
+    expect(preset.group, 'the opening view is an exterior view').toBe('exterior');
+    const wide = shares(resolvePreset(preset, SITE, 1280 / 720), 1280 / 720, FRONT);
+    const tall = shares(resolvePreset(preset, SITE, 390 / 844), 390 / 844, FRONT);
+    expect([wide.behind, tall.behind], 'a corner of the front behind the camera, at 1280 by 720 and at 390 by 844').toEqual([false, false]);
+    expect(wide.width, 'the share of the width the front spans at 1280 by 720').toBeGreaterThanOrEqual(0.8);
+    expect(tall.height, 'the share of the height the front fills at 390 by 844').toBeGreaterThanOrEqual(1 / 3);
   });
 });

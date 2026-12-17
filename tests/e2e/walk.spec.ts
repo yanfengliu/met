@@ -155,9 +155,11 @@ test.describe('orbit view keys', () => {
       ['KeyE', (d) => d[1]],
       ['KeyQ', (d) => -d[1]],
     ];
+    // Each key held 400 ms: from the opening view, about 52 m from its target at 1280x720, the keys move half that distance a second, at least 1.5 m
+    // (src/viewer/orbit-keys.ts), so about 10 m in the hold, where 5 m is asked.
     for (const [key, along] of moves) {
       const before = await camera(page);
-      await hold(page, key, 250);
+      await hold(page, key, 400);
       const after = await camera(page);
       const delta = sub(after.position, before.position);
       expect(along(delta, levelAxes(before)), `${key}: metres moved the way it should`).toBeGreaterThan(5);

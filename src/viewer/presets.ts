@@ -130,7 +130,7 @@ export const PRESETS: readonly ViewPreset[] = [
 ];
 
 /** The preset the page opens with when the query names none. */
-export const DEFAULT_PRESET = 'aerial-ne';
+export const DEFAULT_PRESET = 'entrance';
 
 export function presetById(id: string): ViewPreset | undefined {
   return PRESETS.find((preset) => preset.id === id);

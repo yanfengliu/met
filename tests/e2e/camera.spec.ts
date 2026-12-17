@@ -2,9 +2,10 @@
  * The camera through real input (docs/design/spec.md, Page: View menu): a drag leaves the preset in view, and a preset lands where it says and stays
  * there, even when it is chosen while the orbit controls are still coasting from a drag, or in walk mode, which it leaves first; walking again and leaving
  * keeps the camera at the eye through a resize; a fit preset frames the whole canvas, the camera's aspect the canvas's, and is fitted to it again when
- * the window changes shape; an unknown view= starts the page as no view would, camera and all; and `window.__met` is frozen all the way down, so a
- * nested write to it changes nothing and cannot reach the page's framing.
- * Facts come from `window.__met`; presets are named only where the query needs one, and a fit preset's pose is resolved in Node from
+ * the window changes shape; the opening view (DEFAULT_PRESET, a box preset) is framed for the canvas's shape at load and again after a resize from
+ * 1280x720 to 390x844 and back, where its tall framing is another camera; an unknown view= starts the page as no view would, camera and all; and
+ * `window.__met` is frozen all the way down, so a nested write to it changes nothing and cannot reach the page's framing.
+ * Facts come from `window.__met`; presets are named only where the query needs one, and a fit or box preset's pose is resolved in Node from
  * src/viewer/presets.ts and the model's published bounds.
  * Bound: cameras are compared by position and target within 1 mm, read from `window.__met.camera`; "in frame" projects the model's bounding box with
  * that camera's fov and aspect in Node; what the canvas shows is not checked here.
@@ -12,7 +13,7 @@
 import { expect, test } from '@playwright/test';
 import { Box3, Vector3 } from 'three';
 
-import { presetById, resolvePreset } from '../../src/viewer/presets.js';
+import { DEFAULT_PRESET, presetById, resolvePreset } from '../../src/viewer/presets.js';
 import type { CameraPose } from '../../src/viewer/presets.js';
 import { cameraGap, choosePreset, cornerReach, distance, dragCanvas, noPointerLock, open, settledCamera, watchErrors } from './helpers.js';
 import type { Camera, Facts } from './helpers.js';
@@ -102,6 +103,27 @@ test.describe('camera', () => {
     expect(cornerReach(tall, f.bounds), 'model corners in frame after the resize to 390x844').toBeLessThanOrEqual(1.001);
   });
 
+  test("the opening view is framed for the canvas's shape at load and framed again for the new shape after a resize, both ways", async ({ page }) => {
+    const f = await open(page, '');
+    expect(f.view, 'the preset in view at load').toBe(DEFAULT_PRESET);
+    const wide = await settledCamera(page);
+    expect(wide.aspect, 'the whole canvas framed at 1280x720').toBeCloseTo(1280 / 720, 3);
+    expect(poseGap(wide, presetPose(f, DEFAULT_PRESET, wide.aspect)), 'metres from the opening view framed for 1280x720').toBeLessThan(1e-3);
+    const shapes = [[390, 844], [1280, 720]] as const;
+    let last = wide;
+    for (const [width, height] of shapes) {
+      await page.setViewportSize({ width, height });
+      await page.waitForFunction((before) => window.__met !== undefined && Math.abs(window.__met.camera.aspect - before) > 0.01, last.aspect);
+      const now = await settledCamera(page);
+      const shape = `${String(width)}x${String(height)}`;
+      expect(await page.evaluate(() => window.__met?.view), `the preset in view at ${shape}`).toBe(DEFAULT_PRESET);
+      expect(now.aspect, `the whole canvas framed at ${shape}`).toBeCloseTo(width / height, 3);
+      expect(poseGap(now, presetPose(f, DEFAULT_PRESET, now.aspect)), `metres from the opening view framed again for ${shape}`).toBeLessThan(1e-3);
+      expect(poseGap(now, presetPose(f, DEFAULT_PRESET, last.aspect)), `metres between the framings before and after the resize to ${shape}`).toBeGreaterThan(10);
+      last = now;
+    }
+  });
+
   test('an unknown view= is ignored: the camera starts as with no view', async ({ page }) => {
     const plain = await open(page, '');
     const plainCamera = await settledCamera(page);
@@ -147,7 +169,7 @@ test.describe('camera', () => {
     expect(written.step, "the first step's bounds after the writes").toEqual(f.steps[0]?.bounds ?? null);
     expect(written.floor, 'the first floor after the writes').toEqual(f.floors[0] ?? null);
     expect(written.presets, 'the presets after the writes').toBe(f.presets.length);
-    // The page frames from its own model: the default fit preset, chosen again, frames the bounds published at load.
+    // The page frames from its own model: a fit preset, chosen, frames the bounds published at load.
     await choosePreset(page, 'aerial-ne');
     const cam = await settledCamera(page);
     expect(poseGap(cam, presetPose(f, 'aerial-ne', cam.aspect)), 'metres from the preset fitted to the bounds published at load').toBeLessThan(1e-3);

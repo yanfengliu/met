@@ -62,7 +62,7 @@ In the orbit view, W, A, S, D, Q and E move the camera and the point it orbits t
 
 - **Galleries** lists the populated numbered galleries in order. Start typing a room number with the picker focused. Visiting a gallery ends the section cut and leaves walk mode. Press F or Walk to start there.
 
-- **Exterior** and **Interior**: camera presets. The ids for `view=` are in the tables below. The page opens on `aerial-ne`; a `view=` that names no preset is ignored.
+- **Exterior** and **Interior**: camera presets. The ids for `view=` are in the tables below. The page opens on `entrance`, the entrance front from across Fifth Avenue; a `view=` that names no preset is ignored.
 - **Walk**: walk from the plaza, the Great Hall or the top of the Grand Staircase.
 - **Section cut**: Cut switches a horizontal cut on or off, and the slider sets its height in metres, in 0.1 m steps up to just above the model's top. Moving the slider switches the cut on. Only the building is cut: everything of it above the cut is removed, shadows included, and cut walls and slabs are drawn solid in one flat colour, as in an architect's section, while everything the site builds as landscape (trees, ground, streets, paths, rocks, walls, fences, lamps, benches, fountains and the plaza's furniture) stays whole. Use it, the floor picker or an interior preset to see inside.
 
