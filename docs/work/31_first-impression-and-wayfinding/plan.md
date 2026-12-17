@@ -3,7 +3,7 @@
 Status: active
 Owner: Claude on main, from the Windows machine (coordinator)
 Created: 2026-11-11
-Updated: 2026-12-16
+Updated: 2026-12-17
 
 ## Problem and outcome
 
@@ -47,17 +47,25 @@ Each landing is small commits on `main`, `npm run verify` green on the pushed tr
 
 ## Acceptance criteria
 
-- [ ] Landing 1: at 1280 by 720 the building's front spans at least 80% of the canvas's width in the opening view; at 390 by 844 the front fills at least a third of the canvas's height; a resize across the two shapes fits it again; the title block shows on a first load without `view=` or `walk=1`, leaves at the first camera move, is still under `shot=1`, and covers no control at either size.
+- [x] Landing 1: at 1280 by 720 the building's front spans at least 80% of the canvas's width in the opening view; at 390 by 844 the front fills at least a third of the canvas's height; a resize across the two shapes fits it again; the title block shows on a first load without `view=` or `walk=1`, leaves at the first camera move, is still under `shot=1`, and covers no control at either size.
 - [ ] Landing 2: every named place and every gallery with a destination is reached from the finder by its number or a word of its name, by real typing, in at most three actions; every `view=` and `spawn=` id on main still answers; Walk starts at the place in view.
 - [ ] Landing 3: walking from one place into the next shows the next one's name once; each floor's view names its department areas and places, inside the viewport, over no control and over no other name; `npm run budgets` holds.
 - [ ] Every landing: `npm run verify` green on the pushed tree; the spec's Page and Query sections and AGENTS.md's gate lines say what the page does; unit 34's gallery visits and touch tests untouched and green.
 
 ## Implementation steps
 
-- [ ] Landing 1.
+- [x] Landing 1, the opening view and the line, by a worker on 2026-12-17: `09e137d` the `entrance` preset, a new `box` kind; `79c1344` the browser tests take the opening view from `DEFAULT_PRESET`; `9f40ca9` the page opens on `entrance`; `49fb6d0` the title block and the page's name; `89ad385` and `ee4e007` the red proofs' record; `5bd575f` the standard shots of the opening view.
 - [ ] Landing 2.
 - [ ] Landing 3.
 
 ## Outcome
 
-Pending.
+Landing 1, 2026-12-17, handed back unpushed to the coordinator. The page opens on `entrance`, a new kind of preset, `box`, that frames Hunt's central pavilion from across Fifth Avenue for the canvas's shape: at 16:9 from 25° north of the entrance axis and 6° under the front's middle, the front across 81% of the width, where `aerial-ne` gave it 5%; at 390 by 844 from 60° and at 0.9 of the closest fit, the front over 45% of the height; between the two shapes a blend by the logarithm of the aspect, so a resize turns the view without a jump. "The front" is read as the pavilion's base outline, 61 m by 28 m (`HUNT_PAVILION_HALF_WIDTH_BASE`); the 47 m of the brief is the front steps' width.
+
+The cameras were chosen from 28 candidate renders at both sizes (`.shots/wayfinding-candidates/`, ignored): north of the axis the sun from the south-east models the column pairs; under the front's middle the Great Hall skylight's frame stays hidden behind the cresting, which a higher camera shows; the sky at the top left takes the title block; a tall screen's camera stays within 60 m east of the front, beyond which the frame shows the site's end.
+
+The title block (`src/ui/intro.ts`) greets a load that names no place and leaves at the user's first move or choice, or Esc; the page's name then stays small at the top left. `npm run shots` adds the opening view without the chrome and with the name at both sizes.
+
+Gates on `99ae93f`, this landing's last code commit `5bd575f` under a docs-only commit of another session: `npm run verify` green, 822 unit tests and 126 browser tests (12.1 min), printing two slow frames of Weston's door's swing as over its budget, not asserted; `npm run budgets` green at its first run, the 7 tests tagged `@budget` and the unit tests' headroom; `npm run shots`, 57 images, the page's at both sizes read at native size. A record correction: `9f40ca9`'s message puts the orbit keys at about 150 m a second from `aerial-ne`; on a site-sized box its fit stands about 600 m from its target, so about 300.
+
+Not done here: the plan's bounded review of the landing; landings 2 and 3.
