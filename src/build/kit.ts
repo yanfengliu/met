@@ -1,11 +1,13 @@
 /**
  * The kit a step's `build` receives: it records pieces and lights and rejects malformed input with a message naming the step, the piece and the fix.
- * Bound: it checks each piece's own inputs (geometry with positions, a single material, a finite affine matrix, a tag's kind and id) and
- * each light's type and shadow flag; whole-sequence rules (the light cap, site bounds, budgets) are checked by the timeline and the sequence tests.
+ * Bound: it checks each piece's own inputs (geometry with positions, a single material, a finite affine matrix, a tag's kind and id, a detailed
+ * form's declaration, ./detail.ts `detailProblem`) and each light's type and shadow flag; whole-sequence rules (the light cap, site bounds, budgets, a
+ * door's material that a detailed piece uses) are checked by the timeline and the sequence tests.
  */
 import { BufferGeometry, Material, Matrix4, PointLight, SpotLight } from 'three';
 
-import type { InstanceColour, Kit, PieceTag, StepDef } from './types.js';
+import { detailProblem, frozenDetail } from './detail.js';
+import type { DetailForm, InstanceColour, Kit, PieceTag, StepDef } from './types.js';
 
 export interface CollectedPiece {
   readonly geometry: BufferGeometry;
@@ -16,6 +18,8 @@ export interface CollectedPiece {
   readonly tag: PieceTag | null;
   /** A frozen copy of the colour the piece was given, or null (types.ts `InstanceColour`). */
   readonly colour: InstanceColour | null;
+  /** A frozen copy of the detailed form `kit.addDetailed` declared, or null for every other piece. */
+  readonly detail: DetailForm | null;
 }
 
 export interface CollectedStep {
@@ -65,7 +69,7 @@ function checkColour(step: StepDef, index: number, colour: unknown): InstanceCol
 export function collectStep(step: StepDef): CollectedStep {
   const pieces: CollectedPiece[] = [];
   const lights: (PointLight | SpotLight)[] = [];
-  const piece = (geometry: BufferGeometry, material: Material, matrix: Matrix4, tag: PieceTag | null, colour: unknown): void => {
+  const piece = (geometry: BufferGeometry, material: Material, matrix: Matrix4, tag: PieceTag | null, colour: unknown, detailed = false, detail?: unknown): void => {
     const index = pieces.length;
     if (!(geometry instanceof BufferGeometry) || !geometry.hasAttribute('position')) {
       fail(step, `piece ${String(index)} has no BufferGeometry with a position attribute; pass a geometry from src/model/lib/ or THREE.`);
@@ -73,7 +77,15 @@ export function collectStep(step: StepDef): CollectedStep {
     if (!(material instanceof Material)) {
       fail(step, `piece ${String(index)} has no single THREE.Material; a piece of several materials is several add calls at the same matrix.`);
     }
-    pieces.push({ geometry, material, matrix: checkMatrix(step, index, matrix), tag, colour: checkColour(step, index, colour) });
+    const checked = checkMatrix(step, index, matrix);
+    let form: DetailForm | null = null;
+    if (detailed) {
+      if (tag?.kind === 'door') fail(step, `piece ${String(index)} is door "${tag.id}"'s and has a detailed form; a door's leaves swing, so its pieces have none.`);
+      const problem = detailProblem(detail, material, checked);
+      if (problem !== null) fail(step, `piece ${String(index)} ${problem}`);
+      form = frozenDetail(detail as DetailForm);
+    }
+    pieces.push({ geometry, material, matrix: checked, tag, colour: checkColour(step, index, colour), detail: form });
   };
   const kit: Kit = {
     add(geometry: BufferGeometry, material: Material, matrix: Matrix4, colour?: InstanceColour): void {
@@ -81,6 +93,9 @@ export function collectStep(step: StepDef): CollectedStep {
     },
     addTagged(geometry: BufferGeometry, material: Material, matrix: Matrix4, tag: PieceTag, colour?: InstanceColour): void {
       piece(geometry, material, matrix, checkTag(step, pieces.length, tag), colour);
+    },
+    addDetailed(geometry: BufferGeometry, material: Material, matrix: Matrix4, tag: PieceTag | null, detail: DetailForm, colour?: InstanceColour): void {
+      piece(geometry, material, matrix, tag === null ? null : checkTag(step, pieces.length, tag), colour, true, detail);
     },
     light(light: PointLight | SpotLight): void {
       if (!(light instanceof PointLight) && !(light instanceof SpotLight)) {

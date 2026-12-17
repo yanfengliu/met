@@ -23,7 +23,7 @@ interface Added {
   readonly door: string;
 }
 
-/** `steps` with each build wrapped to record what it hands `kit.add` and `kit.addTagged`, so the pieces are the very ones the timeline built from. */
+/** `steps` with each build wrapped to record what it hands `kit.add`, `kit.addTagged` and `kit.addDetailed`, so the pieces are the very ones the timeline built from. */
 function recording(steps: readonly StepDef[]): { readonly steps: StepDef[]; readonly added: Added[][] } {
   const added: Added[][] = steps.map(() => []);
   const wrapped = steps.map((step, i): StepDef => ({
@@ -37,6 +37,10 @@ function recording(steps: readonly StepDef[]): { readonly steps: StepDef[]; read
         addTagged(geometry, material, matrix, tag, colour) {
           added[i]?.push({ geometry, material, matrix: matrix.clone(), door: tag.kind === 'door' ? tag.id : '' });
           kit.addTagged(geometry, material, matrix, tag, colour);
+        },
+        addDetailed(geometry, material, matrix, tag, detail, colour) {
+          added[i]?.push({ geometry, material, matrix: matrix.clone(), door: tag?.kind === 'door' ? tag.id : '' });
+          kit.addDetailed(geometry, material, matrix, tag, detail, colour);
         },
         light(light) {
           kit.light(light);

@@ -4,10 +4,14 @@
  * ones: the walk collision and the zoom pick both query a piece by taking the query into the piece's frame or its triangles out of it.
  * Each BVH is built over a proxy that shares the geometry's position and index buffers but has no groups (a piece draws every triangle with its
  * one material, whatever its groups say) and is `indirect`, so the model's geometry is never reordered, re-indexed or given a bounding box here.
+ * A mesh whose material folds for the detail layer draws a stand-in that shares its source geometry's buffers (src/build/detail.ts `sourceOf`): it is
+ * given its source's BVH, so no geometry is built twice.
  * Bound: a geometry is assumed not to change after its first query; the model's geometries never do once the timeline is built.
  */
 import { BufferGeometry } from 'three';
 import { CENTER, MeshBVH } from 'three-mesh-bvh';
+
+import { sourceOf } from '../build/detail.js';
 
 export class GeometryBvhs {
   private readonly built = new WeakMap<BufferGeometry, MeshBVH>();
@@ -16,8 +20,9 @@ export class GeometryBvhs {
   triangles = 0;
   ms = 0;
 
-  /** The BVH of `geometry`, building it on first use. */
-  get(geometry: BufferGeometry): MeshBVH {
+  /** The BVH of `stand`, or of the geometry it stands in for, building it on first use. */
+  get(stand: BufferGeometry): MeshBVH {
+    const geometry = sourceOf(stand);
     const known = this.built.get(geometry);
     if (known !== undefined) return known;
     const start = performance.now();

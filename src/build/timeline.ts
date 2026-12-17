@@ -1,13 +1,18 @@
 /**
  * The timeline (docs/design/spec.md, Build-step API): every step of the sequence, in the order the building grew, built once into instanced meshes that
  * hold each piece at its final matrix. Nothing it builds changes afterwards: every mesh shows all its pieces, and every step light shines at its own
- * intensity. Piece tags (`Kit.addTagged`) are kept per instance slot for `tagOf`.
+ * intensity. Piece tags (`Kit.addTagged`) are kept per instance slot for `tagOf`. Objects with a detailed form (`Kit.addDetailed`) are kept in
+ * `details`, and every mesh of a material one of them uses gets the fold's slots, from the build (./detail.ts).
  */
 import { Box3, Group, InstancedBufferAttribute, Matrix4, SpotLight } from 'three';
 import type { InstancedMesh, Material, PointLight } from 'three';
 
 import { batchPieces, setCullBounds } from './batch.js';
+import { foldMaterial, folds, placeOf, slotGeometry } from './detail.js';
+import type { DetailObject } from './detail.js';
 import { collectStep } from './kit.js';
+import type { CollectedPiece } from './kit.js';
+import { materialName } from './sight.js';
 import type { PieceTag, StepDef } from './types.js';
 
 /** docs/design/spec.md, Kit: at most 8 step lights in the whole sequence. */
@@ -52,6 +57,15 @@ interface Placed {
   readonly finals: Float64Array;
 }
 
+/** A piece with a detailed form, where its step's batching put it, before the sequence's objects are numbered. */
+interface Declared {
+  readonly step: number;
+  readonly mesh: InstancedMesh;
+  readonly instance: number;
+  readonly piece: CollectedPiece;
+  readonly box: Box3;
+}
+
 export class Timeline {
   readonly root = new Group();
   readonly steps: readonly BuiltStep[];
@@ -61,7 +75,10 @@ export class Timeline {
   readonly casterBounds = new Box3();
   /** Every material any piece uses: the viewer gives each the section-cut plane. */
   readonly materials: ReadonlySet<Material>;
+  /** Every object with a detailed form, by its index (./detail.ts `DetailObject`). */
+  readonly details: readonly DetailObject[];
   private readonly placed: Placed[] = [];
+  private readonly declared: Declared[] = [];
   /** The tags of every mesh with a tagged piece, by mesh (`tagOf`). */
   private readonly tagged = new Map<InstancedMesh, readonly (PieceTag | null)[]>();
 
@@ -83,6 +100,7 @@ export class Timeline {
     }
     this.steps = steps;
     this.materials = materials;
+    this.details = this.fold();
   }
 
   /**
@@ -165,6 +183,7 @@ export class Timeline {
         coloured[m] = (coloured[m] ?? 0) + 1;
       }
       if (piece.tag !== null) (tags[m] ??= new Array<PieceTag | null>(target.instanceMatrix.count).fill(null))[s] = piece.tag;
+      if (piece.detail !== null) this.declared.push({ step: index, mesh: target, instance: s, piece, box: boxes[j] ?? bounds });
     });
     coloured.forEach((n, i) => {
       const m = meshes[i];
@@ -191,5 +210,33 @@ export class Timeline {
     }
     this.placed.push({ mesh, finals });
     return { def, index, group, meshes, lights, bounds, pieceCount: count, tags };
+  }
+
+  /**
+   * The sequence's objects with a detailed form, numbered in the order they were declared, after the fold (./detail.ts) is given to the materials
+   * they use and slots to every mesh of a material that folds, whoever folded it. A door drawn with such a material is refused, since the door layer
+   * draws its material on stand-ins of its own, which have no slots (src/viewer/doors.ts).
+   */
+  private fold(): DetailObject[] {
+    for (const { piece } of this.declared) foldMaterial(piece.material);
+    const slots = new Map<InstancedMesh, Float32Array>();
+    for (const step of this.steps) {
+      step.meshes.forEach((mesh, m) => {
+        const material = mesh.material as Material;
+        if (!folds(material)) return;
+        const door = step.tags[m]?.find((tag) => tag?.kind === 'door');
+        if (door !== undefined && door !== null) {
+          throw new Error(`Step "${step.def.id}": door "${door.id}" is drawn with material ${materialName(material)}, which folds for detailed forms; the door layer draws a door's material without the fold's slots, so give the door a material of its own (src/build/detail.ts).`);
+        }
+        slots.set(mesh, slotGeometry(mesh));
+      });
+    }
+    return this.declared.map(({ step, mesh, instance, piece, box }, index) => {
+      const own = slots.get(mesh);
+      const place = placeOf(piece.matrix);
+      if (own === undefined || place === null || piece.detail === null) throw new Error(`Timeline: object ${String(index)} of step "${this.steps[step]?.def.id ?? '?'}" lost its slot, its place or its form.`);
+      own[instance] = index + 1;
+      return Object.freeze({ index, step, mesh, instance, tag: piece.tag, detail: piece.detail, place, box });
+    });
   }
 }

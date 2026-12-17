@@ -5,6 +5,7 @@
 import { BoxGeometry, Matrix4, MeshStandardMaterial, PointLight, Quaternion, SphereGeometry, SpotLight, Vector3 } from 'three';
 
 import { CHAPTERS } from './chapters.js';
+import { DETAIL_SLOT } from './detail.js';
 import type { Timeline } from './timeline.js';
 import type { StepDef } from './types.js';
 
@@ -56,9 +57,19 @@ export function fixtureSteps(): StepDef[] {
   }));
 }
 
-/** What a timeline's meshes and lights hold: per mesh its count, visibility and the bytes of every instance matrix; per light its intensity and visibility. */
+/**
+ * What a timeline's meshes and lights hold: per mesh its count, visibility and the bytes of every instance matrix, colour and fold slot
+ * (src/build/detail.ts); per light its intensity and visibility.
+ */
 export interface Snapshot {
-  readonly meshes: readonly { readonly name: string; readonly count: number; readonly visible: boolean; readonly matrices: Uint8Array; readonly colours: Uint8Array | null }[];
+  readonly meshes: readonly {
+    readonly name: string;
+    readonly count: number;
+    readonly visible: boolean;
+    readonly matrices: Uint8Array;
+    readonly colours: Uint8Array | null;
+    readonly slots: Uint8Array | null;
+  }[];
   readonly lights: readonly { readonly step: string; readonly intensity: number; readonly visible: boolean }[];
 }
 
@@ -74,6 +85,7 @@ export function snapshot(timeline: Timeline): Snapshot {
       visible: mesh.visible,
       matrices: bytes(mesh.instanceMatrix.array as Float32Array),
       colours: mesh.instanceColor === null ? null : bytes(mesh.instanceColor.array as Float32Array),
+      slots: mesh.geometry.hasAttribute(DETAIL_SLOT) ? bytes(mesh.geometry.getAttribute(DETAIL_SLOT).array as Float32Array) : null,
     })),
   );
   const lights = timeline.steps.flatMap((step) => step.lights.map((light) => ({ step: step.def.id, intensity: light.intensity, visible: light.visible })));
@@ -92,6 +104,9 @@ export function firstDifference(a: Snapshot, b: Snapshot): string | null {
     if ((ma.colours === null) !== (mb.colours === null)) return `${ma.name}: instance colours ${ma.colours === null ? 'absent' : 'present'} vs ${mb.colours === null ? 'absent' : 'present'}`;
     const c = ma.colours?.findIndex((value, k) => value !== mb.colours?.[k]) ?? -1;
     if (c !== -1 || (ma.colours?.length ?? 0) !== (mb.colours?.length ?? 0)) return `${ma.name}: instance colour bytes differ at byte ${String(c)} (instance ${String(Math.floor(c / 12))})`;
+    if ((ma.slots === null) !== (mb.slots === null)) return `${ma.name}: fold slots ${ma.slots === null ? 'absent' : 'present'} vs ${mb.slots === null ? 'absent' : 'present'}`;
+    const f = ma.slots?.findIndex((value, k) => value !== mb.slots?.[k]) ?? -1;
+    if (f !== -1 || (ma.slots?.length ?? 0) !== (mb.slots?.length ?? 0)) return `${ma.name}: fold slot bytes differ at byte ${String(f)} (instance ${String(Math.floor(f / 4))})`;
   }
   for (const [i, la] of a.lights.entries()) {
     const lb = b.lights[i];

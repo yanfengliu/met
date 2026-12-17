@@ -70,6 +70,7 @@ function untagged(step: StepDef): StepDef {
           if (tag.kind === 'artwork') kit.add(geometry, material, matrix, colour);
           else kit.addTagged(geometry, material, matrix, tag, colour);
         },
+        addDetailed: (geometry, material, matrix, tag, detail, colour) => { kit.addDetailed(geometry, material, matrix, tag?.kind === 'artwork' ? null : tag, detail, colour); },
         light: (light) => { kit.light(light); },
       });
     },
@@ -212,7 +213,7 @@ describe('artworkKit', () => {
   });
 
   it('refuses an object the catalogue holds no fit-out record for, naming it and the fix', () => {
-    expect(() => artworkKit({ add: () => undefined, addTagged: () => undefined, light: () => undefined }, 1)).toThrow('Object 1 is built as a fit-out piece, but src/model/collection/catalogue.ts holds no record of it; list it under its space\'s fitOut in picks.ts');
+    expect(() => artworkKit({ add: () => undefined, addTagged: () => undefined, addDetailed: () => undefined, light: () => undefined }, 1)).toThrow('Object 1 is built as a fit-out piece, but src/model/collection/catalogue.ts holds no record of it; list it under its space\'s fitOut in picks.ts');
     // 544442, the Sphinx of Hatshepsut, is a placeholder of the Dendur hall: the collection's step builds it, no fit-out step may.
     expect(() => fitOutEntryOf(544442)).toThrow('Object 544442 is built as a fit-out piece, but src/model/collection/catalogue.ts holds it as a placeholder of temple-of-dendur');
     expect(fitOutEntryOf(FIT_OUT.templeOfDendur).title).toBe('The Temple of Dendur');

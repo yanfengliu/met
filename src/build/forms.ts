@@ -3,10 +3,10 @@
  * the form worker (src/viewer/detail-worker.ts) loads nothing else, and a Node test builds the very bytes a worker builds.
  * - A form is a pure function of its record (./types.ts `FormRecord`): the registry (./form-kinds.ts) names each kind's builder, and `buildForm` runs
  *   it and checks what it returns. Equal records build the same bytes on the page's thread, in a worker and under Node (`digest`).
- * - A builder returns one geometry in metres, in the object's own frame (origin at the centre of its base, +Y up, front toward +Z), which the layer
- *   places by the turn and move of its cheap piece and never stretches: positions, unit normals, a colour on each vertex (the square roots of its linear
- *   values, in bytes, which the layer's material squares, so dark colours keep fine steps), a finish on each vertex (roughness and metalness, in bytes)
- *   and its triangles by an index.
+ * - A builder returns one geometry in metres, in the frame of its object's cheap piece at full size (where the piece's geometry has its origin and
+ *   axes), which the layer places by the turn and move of the piece's matrix (./detail.ts `placeOf`) and never stretches: positions, unit normals, a
+ *   colour on each vertex (the square roots of its linear values, in bytes, which the layer's material squares, so dark colours keep fine steps), a
+ *   finish on each vertex (roughness and metalness, in bytes) and its triangles by an index.
  * - `buildForm` adds a third finish byte, the form's reach toward the sun (its box's diagonal over SUNWARD_SPAN metres, at most 1): the layer's material
  *   looks the sun's shadow up that far sunward of the surface, past the object's own cheap form, which stays the shadow caster.
  * - A record's key (`formKey`) is its JSON with every object's keys in order: equal records have one key, so one form is built and kept for them.

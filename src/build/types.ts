@@ -66,6 +66,12 @@ export interface Kit {
    * target and the hit query report it. A door's pieces get meshes of their own, one door per mesh; an artwork's batch as untagged pieces do.
    */
   addTagged(geometry: BufferGeometry, material: Material, matrix: Matrix4, tag: PieceTag, colour?: InstanceColour): void;
+  /**
+   * One piece that is an object's cheap form, tagged with `tag` as `addTagged` tags or untagged with null, and the object's detailed form, which the
+   * page draws in its place near the eye (docs/design/spec.md, Build-step API: Detailed forms). The form stands in the piece's own frame without its
+   * scale: by its matrix's turn and move. The piece batches as `addTagged` or `add` would batch it. A door's piece and landscape have no detailed form.
+   */
+  addDetailed(geometry: BufferGeometry, material: Material, matrix: Matrix4, tag: PieceTag | null, detail: DetailForm, colour?: InstanceColour): void;
   /** A light the step adds, shining at its own intensity; at most 8 in the whole sequence, never shadow-casting. */
   light(light: PointLight | SpotLight): void;
 }

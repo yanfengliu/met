@@ -30,8 +30,8 @@ export function fitOutEntryOf(id: number): FitOutEntry {
 
 /**
  * A kit that adds every piece as a piece of the fit-out artwork `id`: `add` becomes `addTagged` with the artwork's tag, the piece's geometry,
- * material and matrix as given, so a builder written for a plain kit builds the same pieces, tagged. A piece the builder tags itself (a door's
- * leaf) keeps its own tag, and lights pass through. Throws unless the catalogue holds a fit-out record for `id`, so no piece is tagged with an
+ * material and matrix as given, so a builder written for a plain kit builds the same pieces, tagged; an untagged `addDetailed` takes the tag too. A
+ * piece the builder tags itself (a door's leaf) keeps its own tag, and lights pass through. Throws unless the catalogue holds a fit-out record for `id`, so no piece is tagged with an
  * ID the page has no card for.
  */
 export function artworkKit(kit: Kit, id: number): Kit {
@@ -42,6 +42,9 @@ export function artworkKit(kit: Kit, id: number): Kit {
     },
     addTagged(geometry, material, matrix, own, colour) {
       kit.addTagged(geometry, material, matrix, own, colour);
+    },
+    addDetailed(geometry, material, matrix, own, detail, colour) {
+      kit.addDetailed(geometry, material, matrix, own ?? tag, detail, colour);
     },
     light(light) {
       kit.light(light);

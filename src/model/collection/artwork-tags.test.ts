@@ -39,6 +39,7 @@ function untagged(step: StepDef): StepDef {
       step.build({
         add: (geometry, material, matrix) => { kit.add(geometry, material, matrix); },
         addTagged: (geometry, material, matrix) => { kit.add(geometry, material, matrix); },
+        addDetailed: (geometry, material, matrix, _tag, detail) => { kit.addDetailed(geometry, material, matrix, null, detail); },
         light: (light) => { kit.light(light); },
       });
     },
