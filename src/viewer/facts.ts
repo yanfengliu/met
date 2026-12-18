@@ -63,8 +63,9 @@ export interface MetFacts {
   /** Every door the model holds, in step order (src/viewer/doors.ts, `DoorFacts`): its id, state, angle in degrees and locked flag. */
   readonly doors: readonly DoorFacts[];
   /**
-   * The detail layer after the last frame (src/viewer/detail-layer.ts, `DetailFacts`): the objects with a detailed form, those the eye wants drawn in
-   * it and those drawn, their triangles and draw calls, and the forms being built, kept and failed, with the bytes kept.
+   * The detail layer after the last frame (src/viewer/detail-layer.ts, `DetailFacts`): the objects with a detailed form, those the eye wants drawn by
+   * the layer and those drawn, of which those drawn in their mid forms, their triangles and draw calls, and the forms being built, kept and failed,
+   * with the bytes kept.
    */
   readonly detail: DetailFacts;
   readonly perf: {
