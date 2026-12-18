@@ -17,8 +17,8 @@ const AXES = [['h', 'height'], ['w', 'width'], ['d', 'depth']] as const;
 
 describe('the artwork’s card', () => {
   it('has every field it shows for every catalogue entry, or its stated fallback', () => {
-    // The 94 placeholders and the 5 fit-out records: 22874's gallery is its pick's, its record giving none (docs/research/collection.md, Galleries).
-    expect(CATALOGUE.length).toBe(99);
+    // The 93 placeholders and the 5 fit-out records: 22874's gallery is its pick's, its record giving none (docs/research/collection.md, Galleries).
+    expect(CATALOGUE.length).toBe(98);
     const problems: string[] = [];
     for (const entry of CATALOGUE) {
       const card = cardContent(entry);
