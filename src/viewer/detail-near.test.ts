@@ -6,6 +6,7 @@
  *   left out;
  * - the mid form: an object with one near within the mid form's reach and ranked by it, drawn in its detailed form within that form's own reach,
  *   held while drawn so; a near step that does not fit stops every later near step while the mid forms go on, and a near step costs no call;
+ *   one that ends exactly on the budget is taken, and one a triangle over it stops them;
  * - the guarantees in rank order, not by distance: past the stop an object with no mid form still drawn in detail, and a farther object drawn in
  *   detail before a nearer one in its mid form, ranked first by a longer mid reach or by keep while drawn;
  * - the cut, an object whose box reaches over it never near, one whose top meets it near, one whose cheap form the cut leaves open near while its
@@ -113,6 +114,15 @@ describe('the near set', () => {
     expect(ahead(answer)).toEqual([[0, 'mid'], [1, 'near'], [2, 'near'], [5, 'mid'], [6, 'mid']]);
     // The calls: a near step takes none, a mid form one.
     expect(pairs(nearSet(objects, eye(0, 0, 0.5), none, null, { ...RULE, calls: 2 }))).toEqual([[0, 'near'], [1, 'mid']]);
+  });
+
+  it('takes a near step that ends exactly on the budget, and stops at one a triangle over it', () => {
+    // 2,000 for the mid form and 8,000 more for the detailed one: 10,000, the budget exactly, taken.
+    const exact = nearSet([withMid(object(1, 0, 3, 10_000), 12, 2000)], eye(0, 0, 0.5), none, null, RULE);
+    expect([pairs(exact), exact.triangles]).toEqual([[[0, 'near']], 10_000]);
+    // 8,001 more would make 10,001: the near step stops, so the second object's 100 more, which would fit, is not taken either.
+    const over = nearSet([withMid(object(1, 0, 3, 10_001), 12, 2000), withMid(object(2, 0, 3, 2100), 12, 2000)], eye(0, 0, 0.5), none, null, RULE);
+    expect([pairs(over), over.triangles]).toEqual([[[0, 'mid'], [1, 'mid']], 4000]);
   });
 
   it('keeps its guarantees in rank order, not by distance: past the stop, by a longer mid reach and by keep once the budget binds', () => {

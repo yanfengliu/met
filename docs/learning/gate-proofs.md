@@ -636,3 +636,8 @@ F0, the tier rule's guarantees in rank order and the court's precondition, 5 of 
 - No keep: red there, "expected [ [ 1, 'near' ], [ +0, 'mid' ] ] to deeply equal [ [ +0, 'near' ], [ 1, 'mid' ] ]".
 - 22874's mid form reaching 11 m (`src/model/collection/armour/far.ts`): red in `sight.test.ts`'s "draw in their forms by the tier rule", by name before any place is read: "the court’s objects with no mid form or reaches unlike 22874’s: expected [ '22973: 3 m, mid 12' ] to deeply equal []".
 - 22973 with no mid form: red there, "expected [ '22973: 3 m, mid none' ] to deeply equal []".
+
+F1, a near step on the budget's edge, 2 of 2 faults red in `detail-near.test.ts`'s "ends exactly on the budget" (`src/viewer/detail-near.ts`):
+
+- A near step that ends exactly on the budget refused (`>` made `>=`): "expected [ [ [ +0, 'mid' ] ], 2000 ] to deeply equal [ [ [ +0, 'near' ] ], 10000 ]".
+- A near step a triangle over the budget taken: "expected [ [ [ +0, 'near' ] ], 10001 ] to deeply equal [ …(2) ]".
