@@ -528,6 +528,22 @@ Its card, as a fit-out piece (`src/model/collection/fit-out.test.ts`, `fit-out-l
 - Its entry with the record's empty gallery, unmarked: red in `catalogue.test.ts` ("names a gallery of its space, or the one its pick overrides to": "22874: expected false to be true") and in `fit-out-labels.test.ts`'s cards, "Gallery " for "Gallery 371".
 - Its view's feet raised to the platform's top, beside the platform: red in `fit-out-labels.test.ts`, the walker set down there falling to the paving.
 
+### The detail layer's programs, linked before a form is drawn (work unit 35): `tests/e2e/detail.spec.ts`, `src/viewer/detail-layer.test.ts` and `src/viewer/detail-walk.test.ts`
+
+The browser's cold walk up to 22874 counts the page's `linkProgram` calls by a wrapper the test puts in before the page loads. Before the fix it held that the first near draw links its program, and that frame took 183.4 ms and 166.7 ms in two cold runs against a median of 8.3 ms. With the fix it asserts that the frame links none.
+
+- `src/main.ts` without the layer's `compile` (the page as before the fix): red in `detail.spec.ts`, "the frames of the walk that link a program: not frame 159, the first to draw 22874", received `[159]` (and `[168]` in a run against the first, build-time version); and red in `detail-walk.test.ts`, the page's boot writing the layer's call nowhere.
+
+Each fault in `src/viewer/detail-layer.ts` made, run and undone by the studio's `tmp/armour-dev/red-programs.py`, each red in `detail-layer.test.ts`:
+
+- Forms let in before the programs are linked: "expected true to be false", a frame drawing them.
+- The programs linked as the layer is made, before any form is asked for: the compile asked once from 100 m off, `[1, [], true]` for `[0, [], true]`.
+- The programs linked again at every frame with a form: asked twice, `[false, [], false, 2]`.
+- The stand-in drawn with the layer's own material, not a new one made as it is: "expected MeshStandardMaterial{…} not to be MeshStandardMaterial{…}".
+- The patterned stand-in's geometry without the pattern: "detail-form-patterned: expected [ 'color 3 true Uint8Array', …(3) ] to deeply equal [ 'color 3 true Uint8Array', …(4) ]".
+- The stand-ins' materials not ended with the layer: "expected [] to have a length of 4 but got +0".
+- No handling of a compile that fails: no warning, `[]` for the one expected, and the forms never let in.
+
 ### The dev server's own Vite cache: `scripts/met-port.test.ts` and `tests/e2e/network.spec.ts`
 
 The defect (2026-12-17, never on main): two `npm run verify` runs of one tree failed at the same three `parts.html` tests, about five minutes in, with `504 (Outdated Optimize Dep)` for `three_examples_jsm_controls_OrbitControls__js.js`. A studio's capture tool, started in the checkout with a Vite config of its own (`configFile: false`) and no `cacheDir`, used Vite's default `node_modules/.vite`, the folder the e2e dev server used too, and replaced it whole with its own two dependencies; the parts page's, which the e2e server had not yet served, were gone when a test first asked. Since then `vite.config.ts` gives the server on each port a cache of its own (`metCacheDir`, `node_modules/.vite-met/<port>`).

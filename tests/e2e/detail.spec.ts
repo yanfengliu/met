@@ -2,13 +2,13 @@
  * The detail layer's objects in the browser (docs/design/spec.md, Page: Detail layer): the standing Italian armour for field and tilt, 22973, and
  * the armour for man and horse 22874, the parade's first rider, in the Arms and Armor Court (src/model/collection/armour/far.ts), each detailed form
  * built in the page's worker and drawn with the patterned material.
- * - Walking up to 22874 with W held, from the court's west end on its axis: the first frame that draws a patterned form compiles its program and
- *   uploads its buffers in the middle of a walk (work unit 35, review 1's coverage gap). The test holds that the first draw falls in the walk, from a
- *   page that had drawn none, and that the page links a WebGL program in that frame, counted by a wrapper of `linkProgram` the test puts in before the
- *   page loads; it prints every frame's interval around it and the worst of the walk. The walking frame budget is a median's (walk.spec), so this
- *   reading is reported, not asserted. It runs first in this file: the e2e workers share one browser, one test at a time in the file's order
- *   (playwright.config.ts), and a program linked once is cached in its GPU process, so a later test would read a warm compile. Bound: the GPU
- *   driver's own cache of compiled shaders can outlive the browser, so a reading here can be warmer than a visitor's first.
+ * - Walking up to 22874 with W held, from the court's west end on its axis: the first frame that draws a patterned form uploads its buffers in the
+ *   middle of a walk (work unit 35, review 1's coverage gap). The test holds that the first draw falls in the walk, from a page that had drawn none,
+ *   and that the page links no WebGL program in that frame, counted by a wrapper of `linkProgram` the test puts in before the page loads: the layer's
+ *   programs are linked when its first form arrives (src/viewer/detail-layer.ts, Programs). Linked in that frame, as before, the program stalled it 167 to
+ *   183 ms. The test prints every frame's interval around it and the worst of the walk, a reading, not asserted, since the GPU driver's own cache of
+ *   compiled shaders can outlive the browser and make a timing warmer than a visitor's first. It runs first in this file: the e2e workers share one
+ *   browser, one test at a time in the file's order (playwright.config.ts), and a program linked once is cached in its GPU process.
  * - Then, each opened under `shot=1`, whose first ready frame shows every wanted detail: walking 2 m before 22973, on the parade's platform
  *   (`walk=1&spawn=x,y,z,tx,ty,tz`), the layer holds two objects, wants 22973 and draws it, its 55,358 triangles in one call, none failed, and 22874,
  *   8.9 m off and inside its lead of 11.2 m, has its form built ahead, kept or still building; walking 2.2 m from 22874, on the court's paving beside
@@ -39,7 +39,7 @@ interface Frame {
 }
 
 test.describe('the detail layer, with the armours 22973 and 22874', () => {
-  test('draws 22874 for the first time in the middle of a walk up to it, linking its program in that frame, and reports the frames around it', async ({ page }) => {
+  test('draws 22874 for the first time in the middle of a walk up to it, linking no program in that frame, and reports the frames around it', async ({ page }) => {
     const errors = watchErrors(page);
     await page.addInitScript(() => {
       const links: number[] = [];
@@ -69,7 +69,7 @@ test.describe('the detail layer, with the armours 22973 and 22874', () => {
     const first = frames.findIndex((frame) => frame.drawn >= 1);
     expect(first, 'a frame of the walk draws 22874').toBeGreaterThan(0);
     const linked = frames.flatMap((frame, i) => (i > 0 && frame.links > (frames[i - 1]?.links ?? frame.links) ? [i] : []));
-    expect(linked, 'the frames of the walk that link a program: the first to draw 22874 among them').toContain(first);
+    expect(linked, `the frames of the walk that link a program: not frame ${String(first)}, the first to draw 22874`).not.toContain(first);
     const intervals = frames.slice(1).map((frame, i) => frame.t - (frames[i]?.t ?? frame.t));
     const around = intervals.slice(Math.max(0, first - 4), first + 4).map((ms) => ms.toFixed(1));
     const sorted = [...intervals].sort((a, b) => a - b);

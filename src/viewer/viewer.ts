@@ -3,7 +3,7 @@
  * Renderer: WebGL2, MSAA, `preserveDrawingBuffer: true` (headless capture reads a blank canvas without it), ACES filmic tone mapping, sRGB output,
  * PCF soft shadows re-rendered only when the model or the cut changed, and local clipping for the section cut.
  */
-import { ACESFilmicToneMapping, PCFShadowMap, SRGBColorSpace, Scene, WebGLRenderer } from 'three';
+import { ACESFilmicToneMapping, Mesh, PCFShadowMap, SRGBColorSpace, Scene, WebGLRenderer } from 'three';
 import type { Box3, InstancedMesh, Material, Object3D } from 'three';
 
 import { CameraRig } from './camera-rig.js';
@@ -77,6 +77,30 @@ export class Viewer {
     const height = Math.max(1, this.container.clientHeight);
     this.renderer.setSize(width, height);
     this.rig.resize(width, height);
+  }
+
+  /**
+   * Links the programs of the materials of the stand-ins `make` gives, for each way a frame draws the scene: on the canvas, with the fog and the tone
+   * mapping, and with contact shading into its room, without them (./contact-shading.ts); each against the scene's lights and with the cut's plane,
+   * as `attach` gives it, so that drawing them later links no program (src/viewer/detail-layer.ts). Each way takes a stand-in of its own, since three.js
+   * waits on a material's latest program alone. Resolves when every program is linked, through three.js's `compileAsync`, which waits on the
+   * GPU's parallel compile where the browser has it.
+   */
+  compile(make: () => Object3D): Promise<unknown> {
+    const { renderer, scene, rig } = this;
+    const cut = (object: Object3D): Object3D => {
+      object.traverse((o) => { if (o instanceof Mesh) this.cut.attach(Array.isArray(o.material) ? o.material : [o.material as Material]); });
+      return object;
+    };
+    const target = renderer.getRenderTarget();
+    renderer.setRenderTarget(null);
+    try {
+      const waits: Promise<unknown>[] = [renderer.compileAsync(cut(make()), rig.camera, scene)];
+      if (this.contacts) waits.push(this.contacts.compile(renderer, scene, rig.camera, cut(make())));
+      return Promise.all(waits);
+    } finally {
+      renderer.setRenderTarget(target);
+    }
   }
 
   /** The shadow map is re-rendered on the next frame; call after the model moved or the cut changed. */

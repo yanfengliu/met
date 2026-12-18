@@ -9,11 +9,15 @@
  * - its meshes cast no shadow, and its material looks the sun's shadow up sunward of the form, which the fold never reaches;
  * - its cache keeps its bytes within the bound, but never a form drawn, the least recently wanted dropped first, and builds equal records once;
  * - a kind the registry does not hold, a form over the budget and a form with more triangles than declared are refused, the last warned of once and
- *   never asked for again, and a failure the pool answers twice warned of once.
+ *   never asked for again, and a failure the pool answers twice warned of once;
+ * - its programs: given `compile`, they are linked once, when the first form arrives, and no form enters until they are, so the page is not
+ *   ready while one is wanted; each way of drawing on stand-ins of each of its materials made as a form's mesh is (the same shader, program key, side
+ *   and shadow flags, and a geometry with a form's attributes); a compile that fails is warned of once and lets its forms in; the stand-ins'
+ *   materials end with the layer; with no object, or no form yet, nothing is compiled.
  * Red proofs: docs/learning/gate-proofs.md, under this file's name.
  */
 import { DataTexture, DoubleSide, FrontSide, ShaderLib, UniformsUtils, Vector3 } from 'three';
-import type { Material, Mesh, WebGLProgramParametersWithUniforms, WebGLRenderer } from 'three';
+import type { BufferGeometry, Group, Material, Mesh, MeshStandardMaterial, WebGLProgramParametersWithUniforms, WebGLRenderer } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { foldState } from '../build/detail.js';
@@ -308,6 +312,80 @@ describe('the patterned material', () => {
     expect(plain.vertexShader + plain.fragmentShader).not.toContain('detailPattern');
     expect(() => compiled(patterned, (source) => source.replace('#include <color_fragment>', ''))).toThrow(/has no "#include <color_fragment>"/);
     layer.dispose();
+  });
+
+  /** A geometry's attributes as a program reads them: name, item size, whether normalized, and the array's type. */
+  const attributes = (geometry: BufferGeometry): string[] =>
+    Object.entries(geometry.attributes).map(([name, a]) => `${name} ${String(a.itemSize)} ${String(a.normalized)} ${a.array.constructor.name}`).sort();
+  const settle = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve, 0); });
+
+  it('links its programs when the first form arrives and lets no form in before, on stand-ins of each material made as a form’s mesh is', async () => {
+    let linked = (): void => undefined;
+    const ways: Group[] = [];
+    let asked = 0;
+    const compile = (make: () => unknown): Promise<void> => {
+      asked += 1;
+      ways.push(make() as Group, make() as Group);
+      return new Promise((resolve) => { linked = resolve; });
+    };
+    const { layer, flush } = setUp({ compile }, galleryTimeline(MIXED));
+    const patterned = layer.patterned;
+    if (patterned === null) throw new Error('The layer over a banded vessel made no patterned material.');
+    // From 100 m off nothing is asked for: nothing compiled, and settled, so the page's readiness waits for no program it does not draw.
+    layer.frame(at(100), null, true);
+    expect([asked, drawn(layer), layer.settled]).toEqual([0, [], true]);
+    // Near, the forms are asked for; until one arrives nothing is compiled, and once one has, no form enters until the programs are linked.
+    const eye = at(2, 1.6, 2);
+    layer.frame(eye, null, true);
+    expect([asked, layer.settled]).toEqual([0, false]);
+    flush();
+    expect(layer.frame(eye, null, true)).toBe(false);
+    expect([asked, drawn(layer), layer.settled]).toEqual([1, [], false]);
+    await settle();
+    expect([layer.frame(eye, null, true), drawn(layer), layer.settled, asked]).toEqual([false, [], false, 1]);
+    linked();
+    await settle();
+    expect(layer.frame(eye, null, true)).toBe(true);
+    expect(drawn(layer)).toEqual([0, 1]);
+    layer.frame(eye, null, true);
+    expect(layer.settled).toBe(true);
+    // Each way of drawing had a stand-in of each material, a new one made as it is, on a mesh as a form's is, its geometry with a form's attributes.
+    const ended: Material[] = [];
+    expect(ways).toHaveLength(2);
+    for (const way of ways) {
+      const meshes = way.children as Mesh[];
+      expect(meshes).toHaveLength(2);
+      for (const [i, original] of [layer.material, patterned].entries()) {
+        const mesh = meshes[i];
+        if (mesh === undefined) throw new Error(`No stand-in of ${original.name}.`);
+        const twin = mesh.material as MeshStandardMaterial;
+        twin.addEventListener('dispose', () => ended.push(twin));
+        expect(twin).not.toBe(original);
+        expect([twin.name, twin.customProgramCacheKey(), twin.side, twin.vertexColors]).toEqual([original.name, original.customProgramCacheKey(), original.side, original.vertexColors]);
+        expect(compiled(twin)).toEqual(compiled(original));
+        expect([mesh.castShadow, mesh.receiveShadow]).toEqual([false, true]);
+        expect(attributes(mesh.geometry), original.name).toEqual(attributes(meshOf(layer, i).geometry));
+      }
+    }
+    expect([layer.frame(at(100), null, true), drawn(layer), layer.frame(at(100), null, true), layer.settled]).toEqual([true, [], false, true]);
+    layer.dispose();
+    expect(ended).toHaveLength(4);
+  });
+
+  it('warns once and lets its forms in when its programs could not be linked ahead, and compiles nothing with no object', async () => {
+    const { layer, flush, warned } = setUp({ compile: () => Promise.reject(new Error('the context was lost')) }, galleryTimeline(MIXED));
+    const eye = at(2, 1.6, 2);
+    layer.frame(eye, null, true);
+    flush();
+    layer.frame(eye, null, true);
+    await settle();
+    expect(warned).toEqual(["Detail layer: its programs were not linked ahead (Error: the context was lost), so a form's first frame may link one."]);
+    layer.frame(eye, null, true);
+    expect([drawn(layer), warned.length]).toEqual([[0, 1], 1]);
+    layer.dispose();
+    let asked = 0;
+    const none = setUp({ compile: () => { asked += 1; return Promise.resolve(); } }, galleryTimeline([]));
+    expect([asked, none.layer.settled]).toEqual([0, true]);
   });
 
   it('does not draw a form with a pattern when no object of the layer names a patterned kind, and warns of it', () => {

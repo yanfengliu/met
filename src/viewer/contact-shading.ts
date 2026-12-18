@@ -4,7 +4,7 @@
  * The final draw is into the canvas, so screenshots, picking and the controls share a viewport.
  */
 import { DepthTexture, FogExp2, HalfFloatType, NearestFilter, RGFormat, ShaderMaterial, Vector2, Vector4, WebGLRenderTarget } from 'three';
-import type { PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import type { Object3D, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
 const vertexShader = /* glsl */ `
@@ -162,6 +162,20 @@ export class ContactShading {
       ...props, fragmentShader: composite,
       uniforms: { ...uniforms, haze: { value: this.haze }, roomLight: { value: this.room.texture }, contact: { value: this.contact.texture } },
     }));
+  }
+
+  /** Links the programs of `object`'s materials as the room pass draws them, into its target with the fog off; resolves when they are linked (./viewer.ts `compile`). */
+  compile(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, object: Object3D): Promise<unknown> {
+    const fog = scene.fog;
+    const target = renderer.getRenderTarget();
+    scene.fog = null;
+    renderer.setRenderTarget(this.room);
+    try {
+      return renderer.compileAsync(object, camera, scene);
+    } finally {
+      scene.fog = fog;
+      renderer.setRenderTarget(target);
+    }
   }
 
   render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera): void {

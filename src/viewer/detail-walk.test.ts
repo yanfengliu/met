@@ -8,8 +8,8 @@
  * - the last test reads the page as src/main.ts writes it: the layer built from the timeline's objects and the page's pool, its root in the scene and
  *   its material given the cut, and in the frame those calls, each once, in that order, its answer drawing the frame, and readiness waiting for it.
  * Red proofs: docs/learning/gate-proofs.md, under this file's name.
- * Bound: no object of the model has a detailed form yet for a browser test to see the page's own call by, so the page's wiring is held by its source's
- * text and what it relies on by the frames here; the first object given a form brings the browser test.
+ * Bound: the page's wiring is held here by its source's text, the layer given the viewer's compile among it, and what it relies on by the frames here;
+ * the browser holds the page itself with the armours 22973 and 22874 (tests/e2e/detail.spec.ts).
  */
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -145,7 +145,8 @@ describe('the detail layer in the page’s frame, on the real walk mode and came
       const at = source.indexOf(call);
       return at < 0 || source.indexOf(call, at + 1) >= 0 ? [`${text} writes "${call}" ${at < 0 ? 'nowhere' : 'more than once'}`] : [];
     };
-    const built = ['const detail = new DetailLayer(timeline.details, new WorkerPool());', 'viewer.scene.add(detail.root);', 'viewer.cut.attach(detail.materials);'];
+    // The layer is given the viewer's compile, so its programs are linked before any form enters (tests/e2e/detail.spec.ts holds it in the browser).
+    const built = ['const detail = new DetailLayer(timeline.details, new WorkerPool(), { compile: (make) => viewer.compile(make) });', 'viewer.scene.add(detail.root);', 'viewer.cut.attach(detail.materials);'];
     expect(built.flatMap((call) => once('the page’s boot', boot, call))).toEqual([]);
     const calls = [
       'walk.frame(',

@@ -89,8 +89,9 @@ function boot(): void {
   const viewer = new Viewer(viewport, { root: timeline.root, bounds: timeline.bounds, casterBounds: timeline.casterBounds, materials: timeline.materials, capped });
   viewer.scene.add(doors.root);
   // The detail layer (src/viewer/detail-layer.ts): near the eye, an object with a detailed form is drawn in it, built in a worker, its cheap form
-  // folded out of the frame. With no object declaring one, as now, it starts no worker and draws nothing.
-  const detail = new DetailLayer(timeline.details, new WorkerPool());
+  // folded out of the frame. With no object declaring one it starts no worker and draws nothing. Its programs are linked when its first form arrives,
+  // for each way a frame draws, and no form enters before: a program linked in a walking frame stalled it 167 to 183 ms (work unit 35).
+  const detail = new DetailLayer(timeline.details, new WorkerPool(), { compile: (make) => viewer.compile(make) });
   viewer.scene.add(detail.root);
   viewer.cut.attach(detail.materials);
   const rig = viewer.rig;

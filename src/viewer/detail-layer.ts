@@ -11,9 +11,14 @@
  * - `settled`: every wanted object is drawn in detail or its form failed, which the page's first ready frame waits for (Query contract).
  * - A form whose build fails, or that has more triangles than an object of it declares, is warned of once; its objects keep their cheap forms.
  * Its meshes cast no shadow and the layer never asks for the shadows to be drawn again: the cheap forms stay the casters (./detail-material.ts).
+ * - Programs: given `compile`, as the page gives the viewer's (./viewer.ts `compile`), the layer has three.js link the program of each of its
+ *   materials for every way a frame draws the scene, on stand-ins made as its forms' meshes are, when its first form arrives. Until they are linked
+ *   no form enters, its objects keeping their cheap forms, and the page is not ready while one is wanted (`settled`), so no frame of a walk links a
+ *   program to draw a form (work unit 35: one took 167 to 183 ms). Linked as the layer was made instead, before any form was asked for, they cost
+ *   the ready time of a walking start in the Arms and Armor Court about 200 ms.
  */
 import { Box3, BufferAttribute, BufferGeometry, DataTexture, Group, Mesh, NearestFilter, RedFormat, Sphere, UnsignedByteType, Vector3 } from 'three';
-import type { MeshStandardMaterial } from 'three';
+import type { MeshStandardMaterial, Object3D } from 'three';
 
 import { foldState, STATE_WIDTH } from '../build/detail.js';
 import type { DetailObject } from '../build/detail.js';
@@ -53,6 +58,11 @@ export interface DetailOptions {
   readonly rule?: NearRule;
   readonly cacheBytes?: number;
   readonly warn?: (message: string) => void;
+  /**
+   * Links the programs of the stand-ins `make` gives, one for each way the page draws (./viewer.ts `compile`); called once, when the first form
+   * arrives, and until it resolves no form enters. Without it, as in a test with no renderer, the layer takes its programs as linked.
+   */
+  readonly compile?: (make: () => Object3D) => Promise<unknown>;
 }
 
 interface Kept {
@@ -66,6 +76,21 @@ interface Kept {
 }
 
 const EMPTY: NearSet = { wanted: [], ahead: [], triangles: 0, calls: 0 };
+
+/** A form of one triangle with a form's attributes, the pattern's too when `patterned`: a stand-in's, whose program is the one a form of it draws with. */
+function standInForm(patterned: boolean): FormData {
+  return {
+    position: new Float32Array([0, 0, 0, 0.01, 0, 0, 0, 0.01, 0]),
+    normal: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
+    colour: new Uint8Array(9),
+    finish: new Uint8Array(9),
+    index: new Uint16Array([0, 1, 2]),
+    ...(patterned ? { pattern: new Float32Array(12) } : {}),
+    triangles: 1,
+    min: [0, 0, 0],
+    max: [0.01, 0.01, 0],
+  };
+}
 
 function geometryOf(form: FormData): BufferGeometry {
   const geometry = new BufferGeometry();
@@ -106,6 +131,12 @@ export class DetailLayer {
   private stale = true;
   private frames = 0;
   private bytes = 0;
+  /** What links its materials' programs, until the first form arrives and it is called; null after, or with none. */
+  private compile: ((make: () => Object3D) => Promise<unknown>) | null;
+  /** Whether its materials' programs are linked: no form enters before. */
+  private linked: boolean;
+  /** The stand-ins' materials, kept while the layer lives, since three.js releases a program with the last material that holds it. */
+  private readonly twins: MeshStandardMaterial[] = [];
 
   constructor(
     readonly objects: readonly DetailObject[],
@@ -142,6 +173,46 @@ export class DetailLayer {
       this.state.needsUpdate = true;
       foldState.value = this.state;
     }
+    this.compile = objects.length === 0 ? null : (options.compile ?? null);
+    this.linked = this.compile === null;
+  }
+
+  /** Has its materials' programs linked, once: the first form is here. */
+  private startLinking(): void {
+    const compile = this.compile;
+    if (compile === null) return;
+    this.compile = null;
+    void compile(() => this.standIn()).then(
+      () => { this.link(); },
+      (error: unknown) => {
+        this.warn(`Detail layer: its programs were not linked ahead (${String(error)}), so a form's first frame may link one.`);
+        this.link();
+      },
+    );
+  }
+
+  private link(): void {
+    this.linked = true;
+    this.stale = true;
+  }
+
+  /**
+   * A stand-in of each of its materials: a mesh of one triangle with a form's attributes and shadow flags, of a new material made as that one is,
+   * so that three.js, which shares a program among materials by its key, waits on each way of drawing apart (it waits on a material's latest).
+   */
+  private standIn(): Group {
+    const group = new Group();
+    group.name = 'detail-stand-in';
+    for (const material of this.materials) {
+      const patterned = material === this.patterned;
+      const twin = detailMaterial(patterned ? (this.tile ?? undefined) : undefined);
+      this.twins.push(twin);
+      const mesh = new Mesh(geometryOf(standInForm(patterned)), twin);
+      mesh.castShadow = false;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    }
+    return group;
   }
 
   /**
@@ -171,6 +242,7 @@ export class DetailLayer {
         this.bytes += bytes;
       }
     }
+    if (this.kept.size > 0) this.startLinking();
     if (this.stale || cut !== this.lastCut || !(eye.distanceToSquared(this.lastEye) <= 1e-6)) {
       this.chosen = nearSet(this.near, eye, this.drawn, cut, this.rule);
       this.lastEye.copy(eye);
@@ -228,7 +300,7 @@ export class DetailLayer {
     return asks;
   }
 
-  /** Lets the wanted objects whose forms are here in, ENTERS a frame unless `still`, and every other one out; returns whether any came or went. */
+  /** Lets the wanted objects whose forms are here in, ENTERS a frame unless `still` and none before its programs are linked, and every other one out; returns whether any came or went. */
   private place(still: boolean): boolean {
     const wanted = new Set(this.chosen.wanted);
     let changed = false;
@@ -237,7 +309,7 @@ export class DetailLayer {
       this.leave(i);
       changed = true;
     }
-    let enters = still ? Infinity : ENTERS;
+    let enters = !this.linked ? 0 : still ? Infinity : ENTERS;
     for (const i of [...this.chosen.wanted, ...this.chosen.ahead]) {
       const kept = this.kept.get(this.keys[i] ?? '');
       if (kept !== undefined) kept.used = this.frames;
@@ -292,6 +364,7 @@ export class DetailLayer {
     this.bytes = 0;
     this.material.dispose();
     this.patterned?.dispose();
+    for (const twin of this.twins) twin.dispose();
     this.tile?.dispose();
     this.state?.dispose();
     if (foldState.value === this.state) foldState.value = null;
