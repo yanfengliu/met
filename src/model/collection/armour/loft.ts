@@ -8,6 +8,7 @@
 import { Vector3 } from './vec.js';
 
 import { curves, span } from './curve.js';
+import { farGrid } from './grid.js';
 import type { Sculpt } from './sculpt.js';
 
 /** One cross-section, placed: centre, side axis (the figure's left) and front axis, and the section's numbers. */
@@ -158,6 +159,8 @@ export interface PlateSpec {
   readonly farColumns?: number;
   /** False keeps the grid as given (a cloth or felt surface that should keep its folds), instead of splitting cells where the surface turns. */
   readonly smooth?: boolean;
+  /** False keeps the grid as given but still smooths the normals across it (a quilted panel already gridded for its relief). */
+  readonly refine?: boolean;
   /** A twisted rope along the turned edges' rolls, this many twists to the metre (the material draws it from the flute coordinate). */
   readonly roped?: number;
 }
@@ -167,39 +170,6 @@ const vb = new Vector3();
 const vc = new Vector3();
 
 /** Adds one plate to `sc`, facing outward whatever the order of its rows and columns. */
-/** At most `max` of a list's values, evenly chosen: with its first and last, or round the turn of a closed list. */
-/** Which of `n` grid lines a thinned grid of at most `max` keeps: evenly spread, the first and last of an open list among them. */
-function thinned(n: number, max: number, closed: boolean): Set<number> {
-  if (n <= max) return new Set(Array.from({ length: n }, (_, k) => k));
-  if (closed) return new Set(Array.from({ length: max }, (_, k) => Math.round((k * n) / max) % n));
-  return new Set(Array.from({ length: max }, (_, k) => Math.round((k * (n - 1)) / (max - 1))));
-}
-
-/**
- * The far form's grid: the plate's outline thinned to its far rows and columns, and every row and column where one cell's role differs from its
- * neighbour's, so that a band (or a gilt or leather run) keeps its edges and is drawn as a stripe of its own tone (Sculpt: far bands).
- */
-function farGrid(spec: PlateSpec, wrap: boolean): readonly [readonly number[], readonly number[]] {
-  const nt = spec.ts.length;
-  const na = spec.as.length;
-  const rows = thinned(nt, spec.farRows ?? 4, false);
-  const columns = thinned(na, spec.farColumns ?? (wrap ? 8 : 6), wrap);
-  const role = spec.role;
-  if (role !== undefined && nt >= 2 && na >= 2) {
-    const middle = (list: readonly number[], k: number, closing: boolean): number => {
-      const a = list[k] ?? 0;
-      const b = closing && k === list.length - 1 ? (list[0] ?? 0) + 2 * Math.PI : (list[k + 1] ?? a);
-      return (a + b) / 2;
-    };
-    const across = wrap ? na : na - 1;
-    const names = Array.from({ length: nt - 1 }, (_, j) => Array.from({ length: across }, (_, i) => String(role(middle(spec.ts, j, false), middle(spec.as, i, wrap)))));
-    for (let j = 1; j < nt - 1; j++) if (names[j - 1]?.some((name, i) => name !== names[j]?.[i]) === true) rows.add(j);
-    for (let i = wrap ? 0 : 1; i < (wrap ? na : na - 1); i++) if (names.some((row) => row[(i - 1 + across) % across] !== row[i])) columns.add(i);
-  }
-  const ordered = (set: Set<number>, list: readonly number[]): number[] => [...set].sort((p, q) => p - q).map((k) => list[k] ?? 0);
-  return [ordered(rows, spec.ts), ordered(columns, spec.as)];
-}
-
 /**
  * How fine the near form's grid is: a cell is split until its chord bows at most `MAX_SAG` metres off the true surface (0.35 px at 1 m in the
  * page's walking view) and the surface turns at most `MAX_TURN` radians across it (so that a highlight runs smoothly over it).
@@ -279,7 +249,7 @@ export function plate(sc: Sculpt, spec: PlateSpec): void {
   const { loft } = spec;
   const wrap = spec.wrap === true;
   // The far form keeps the plate's outline on a coarse grid; the near form is made fine enough to show no facet.
-  const [ts, as] = sc.far ? farGrid(spec, wrap) : spec.smooth === false ? [spec.ts, spec.as] : refine(spec, spec.ts, spec.as, wrap);
+  const [ts, as] = sc.far ? farGrid(spec, wrap) : spec.smooth === false || spec.refine === false ? [spec.ts, spec.as] : refine(spec, spec.ts, spec.as, wrap);
   const nt = ts.length;
   const na = as.length;
   if (nt < 2 || na < 2) return;
@@ -425,6 +395,9 @@ export interface LamesSpec extends Omit<PlateSpec, 'ts' | 'off'> {
   readonly step?: number;
   /** How far a lame runs under its neighbour, as a share of a lame. */
   readonly lap?: number;
+  /** Each lame's ends rounded into a tongue: past `from` (of the second coordinate's size) its rows are drawn toward the lame's middle, by up to
+   * `share` at `to`. */
+  readonly round?: { readonly from: number; readonly to: number; readonly share: number };
   /** Which edge of each lame is the proud, exposed one: the one nearer `to` (the default) or nearer `from`. */
   readonly proud?: 'to' | 'from';
   /** Cells along each lame's exposed height. */
@@ -475,8 +448,20 @@ export function lames(sc: Sculpt, spec: LamesSpec): void {
     if (border !== undefined) us.splice(us.length - 1, 0, edgeAt);
     const length = proud - start;
     const role = spec.role;
+    const round = spec.round;
+    const middle = (tucked + proud) / 2;
+    const warp = spec.warp;
+    const rounded =
+      round === undefined
+        ? warp
+        : (t: number, a: number): readonly [number, number] => {
+            const r = Math.min(1, Math.max(0, (Math.abs(a) - round.from) / (round.to - round.from)));
+            const pulled = t + (middle - t) * round.share * r * r;
+            return warp?.(pulled, a) ?? [pulled, a];
+          };
     plate(sc, {
       ...spec,
+      ...(rounded === undefined ? {} : { warp: rounded }),
       ts: us,
       off: (t, a) => (typeof base === 'function' ? base(t, a) : base) + step * ((t - start) / length),
       shade: (t, a) => (first ? 1 : Math.abs(t - start) < 1e-9 ? 0.4 : 1) * (spec.shade?.(t, a) ?? 1),

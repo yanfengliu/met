@@ -101,4 +101,29 @@ describe('the kit’s mesh builder', () => {
       }
     }
   });
+
+  it('deforms the vertices of a range by a move, writing back each one’s position and normal, and leaves the others and the triangles alone', () => {
+    const next = random(37);
+    const mine = new MeshBuilder();
+    mine.grid(rowsOf(next, 4, 7, true).map((row) => row.map((p) => new Vector3(...p))), true);
+    const before = mine.build();
+    const [from, to] = [5, 17];
+    mine.deform(from, to, (p, n) => {
+      p.set(p.x + 1, p.y * 2, -p.z);
+      n.set(n.z, n.x, n.y);
+    });
+    const after = mine.build();
+    expect(Array.from(after.index), 'the triangles').toEqual(Array.from(before.index));
+    for (let k = 0; k < before.position.length / 3; k += 1) {
+      const read = (list: ArrayLike<number>): number[] => [0, 1, 2].map((e) => list[k * 3 + e] ?? Number.NaN);
+      const of = (list: readonly number[], i: number): number => list[i] ?? Number.NaN;
+      const [p, n] = [read(before.position), read(before.normal)];
+      const moved = k >= from && k < to;
+      const want = moved ? [of(p, 0) + 1, of(p, 1) * 2, -of(p, 2), of(n, 2), of(n, 0), of(n, 1)] : [...p, ...n];
+      const got = [...read(after.position), ...read(after.normal)];
+      // Each value as the move made it, to within the arrays' 32-bit rounding.
+      const worst = got.reduce((w, v, i) => Math.max(w, Math.abs(v - of(want, i))), 0);
+      expect(worst, `vertex ${String(k)}`).toBeLessThan(1e-6);
+    }
+  });
 });

@@ -31,6 +31,17 @@ export interface Pose {
   readonly head: { readonly yaw: number; readonly pitch: number };
   /** How far the trunk leans forward from the waist, in radians: the arms and the head go with it. */
   readonly lean: number;
+  /** How far the trunk turns to the figure's left about the spine, before it leans, in radians (none if not given). */
+  readonly twist?: number;
+}
+
+/** The turn and lean of everything above the waist (`waist` its height): turned about the spine, then leaned forward about the waist. */
+export function trunkMatrix(pose: Pose, waist: number): Matrix4 {
+  return new Matrix4()
+    .makeTranslation(0, waist, 0)
+    .multiply(new Matrix4().makeRotationX(pose.lean))
+    .multiply(new Matrix4().makeRotationY(pose.twist ?? 0))
+    .multiply(new Matrix4().makeTranslation(0, -waist, 0));
 }
 
 /** How a mount stands: how far the left foot leads (negative, the right), the head's turn and nod, and the trunk's lean. */

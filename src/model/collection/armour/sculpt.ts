@@ -8,7 +8,6 @@
  */
 import { bands, motifShifts } from './band.js';
 import { MeshBuilder, tubeInto } from './mesh.js';
-import type { MeshArrays } from './mesh.js';
 import { ETCHED, FAR_BAND, KIND } from './roles.js';
 import type { Ornament, Palette } from './roles.js';
 import { Box, Vector3, linearOfHex } from './vec.js';
@@ -17,50 +16,8 @@ import type { Matrix4 } from './vec.js';
 export { ETCHED, etched } from './roles.js';
 export type { Finish, Ornament, Palette } from './roles.js';
 
-export interface PatchOptions {
-  /** The last column joins the first. */
-  readonly wrap?: boolean;
-  /** Turn the faces over. */
-  readonly flip?: boolean;
-  /** The role of cell (i, j); undefined keeps the current role, null leaves the cell out, `ETCHED` keeps the current role and etches the cell. */
-  readonly role?: (i: number, j: number) => string | null | undefined;
-  /** The shade of vertex (i, j), 0 (black) to 1. */
-  readonly shade?: (i: number, j: number) => number;
-  /** The flute coordinate of vertex (i, j), 0 or more: the material draws one flute for each unit along it. A closed patch asks it for column `nu` too, its seam. */
-  readonly flute?: (i: number, j: number) => number;
-}
-
-/** Etched corners by their band's width: the shares under 15 mm, 15 to 35 mm and over 35 mm, and the widest, in metres. */
-export interface BandWidths {
-  readonly narrow: number;
-  readonly fit: number;
-  readonly wide: number;
-  readonly widest: number;
-}
-
-export interface Built {
-  readonly mesh: MeshArrays;
-  /** Three floats a vertex: linear red, green and blue. */
-  readonly colour: Float32Array;
-  /** Two floats a vertex: roughness and metalness. */
-  readonly finish: Float32Array;
-  /** Four floats a vertex: along and across its band, how far it is etched, and its tone (src/build/forms.ts `FormShape.pattern`). */
-  readonly pattern: Float32Array;
-  /** Each named part's bounds. */
-  readonly parts: Readonly<Record<string, { readonly min: readonly [number, number, number]; readonly max: readonly [number, number, number] }>>;
-  /** Triangles by role. */
-  readonly triangles: Readonly<Record<string, number>>;
-  /** Triangles by part ('other' for those of no part). */
-  readonly partTriangles: Readonly<Record<string, number>>;
-  readonly total: number;
-  /** Each vertex's part, an index into `partNames`, or -1 for none. */
-  readonly partOf: Int32Array;
-  readonly partNames: readonly string[];
-  /** 1 for a vertex of a plate's smooth surface (./loft.ts `plate`), else 0. */
-  readonly smooth: Uint8Array;
-  /** The share of etched vertices by their band's width, overall and by part. */
-  readonly bandWidths: BandWidths & { readonly parts: Readonly<Record<string, BandWidths>> };
-}
+export type { BandWidths, Built, PatchOptions } from './built.js';
+import type { BandWidths, Built, PatchOptions } from './built.js';
 
 const a3 = new Vector3();
 const b3 = new Vector3();
@@ -81,6 +38,8 @@ export class Sculpt {
   private readonly ranges = new Map<string, [number, number][]>();
   /** The vertices of a plate's smooth surface, its grid refined to show no facet (./loft.ts `plate`): what the turn between faces is held on. */
   private readonly smoothed: boolean[] = [];
+  /** A merged finished mesh's own colour and finish, by vertex: r, g, b (linear), roughness, metalness. */
+  private readonly fixed: (readonly number[] | undefined)[] = [];
   private current = 0;
   /** The far form: coarser lofts, no etching, and none of the small things (rivets, rolls, straps). */
   readonly far: boolean;
@@ -386,6 +345,39 @@ export class Sculpt {
     this.b.transform(from, matrix);
   }
 
+  /** Moves the vertices from `from` up to `to` (`vertexCount` marks) by `move`, which rewrites each one's position and unit normal in place. */
+  deform(from: number, to: number, move: (position: Vector3, normal: Vector3) => void): void {
+    this.b.deform(from, to, move);
+  }
+
+  /**
+   * Adds a finished mesh as it is, its vertices in `role` for the counts but drawn in their own linear `colour` and their `finish` (roughness and
+   * metalness), plain (no etching, tone 0); `ranges` names its parts (vertex ranges), each under `prefix`. The horse's body comes in this way.
+   */
+  mergeFinished(
+    body: { readonly mesh: { readonly position: Float32Array; readonly normal: Float32Array; readonly index: ArrayLike<number> }; readonly colour: Float32Array; readonly finish: Float32Array },
+    role: string,
+    ranges: Readonly<Record<string, readonly (readonly [number, number])[]>>,
+    prefix: string,
+  ): void {
+    const from = this.b.vertexCount;
+    const { position, normal, index } = body.mesh;
+    const r = this.roleIndex(role);
+    for (let k = 0; k < position.length / 3; k++) {
+      this.b.vertex(position[k * 3] ?? 0, position[k * 3 + 1] ?? 0, position[k * 3 + 2] ?? 0, normal[k * 3] ?? 0, normal[k * 3 + 1] ?? 1, normal[k * 3 + 2] ?? 0);
+      this.roleOf[from + k] = r;
+      this.shades[from + k] = 1;
+      this.etch[from + k] = 0;
+      this.fixed[from + k] = [body.colour[k * 3] ?? 0, body.colour[k * 3 + 1] ?? 0, body.colour[k * 3 + 2] ?? 0, body.finish[k * 2] ?? 1, body.finish[k * 2 + 1] ?? 0];
+    }
+    for (let t = 0; t + 2 < index.length; t += 3) this.b.triangle(from + (index[t] ?? 0), from + (index[t + 1] ?? 0), from + (index[t + 2] ?? 0));
+    for (const [name, list] of Object.entries(ranges)) {
+      const mine = this.ranges.get(`${prefix}${name}`) ?? [];
+      for (const [a, b] of list) mine.push([a + from, b + from]);
+      this.ranges.set(`${prefix}${name}`, mine);
+    }
+  }
+
   /** Adds everything `other` holds, optionally transformed: its roles, shades and parts with it. */
   merge(other: Sculpt, matrix?: Matrix4): void {
     const from = this.b.vertexCount;
@@ -402,6 +394,8 @@ export class Sculpt {
       const fluted = other.flute[k];
       if (fluted !== undefined) this.flute[from + k] = fluted;
       if (other.smoothed[k] === true) this.smoothed[from + k] = true;
+      const own = other.fixed[k];
+      if (own !== undefined) this.fixed[from + k] = own;
     }
     for (const [id, w] of other.bandWidths) this.bandWidths.push([id + from, w]);
     for (const [name, list] of other.ranges) {
@@ -448,6 +442,12 @@ export class Sculpt {
       pattern[k * 4 + 1] = this.across[k] ?? 0;
       pattern[k * 4 + 2] = this.etch[k] ?? 0;
       pattern[k * 4 + 3] = fluted === undefined ? f.tone : 4 + fluted;
+      const own = this.fixed[k];
+      if (own !== undefined) {
+        colour.set([own[0] ?? 0, own[1] ?? 0, own[2] ?? 0], k * 3);
+        finish.set([own[3] ?? 1, own[4] ?? 0], k * 2);
+        pattern[k * 4 + 3] = 0;
+      }
     }
     const parts: Record<string, { min: [number, number, number]; max: [number, number, number] }> = {};
     const box = new Box();

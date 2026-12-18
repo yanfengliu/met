@@ -43,7 +43,7 @@ const SIGHT_MATERIALS: number = 0;
  * The places from which the detail layer draws objects in detail, and what: the standing armour 22973 from gallery 375's eye, 5.7 m from it through
  * the Arms and Armor Court's south wall, which the near set does not read.
  */
-const DETAIL_PLACES: readonly string[] = ['gallery 375: 1 object, 54366 triangles in 1 call'];
+const DETAIL_PLACES: readonly string[] = ['gallery 375: 1 object, 55318 triangles in 1 call'];
 /** The most triangles the meshes with a sight distance may draw from one place, exclusive (docs/design/spec.md, Budgets). */
 const MAX_SIGHT_TRIANGLES = 300_000;
 

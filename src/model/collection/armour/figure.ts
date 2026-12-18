@@ -10,9 +10,11 @@ import { closeHelmet } from './helmet.js';
 import type { Helm } from './helmet.js';
 import { leg } from './leg.js';
 import type { LegStyle } from './leg.js';
+import { trunkMatrix } from './rig.js';
 import type { Pose } from './rig.js';
 import { Sculpt } from './sculpt.js';
-import { backplate, breastplate, chest, fauld, gorget, grandguard, hips, shoulderStraps } from './torso.js';
+import { chest, hips } from './felt.js';
+import { backplate, breastplate, fauld, gorget, grandguard, shoulderStraps } from './torso.js';
 import type { Trunk } from './torso.js';
 
 export interface Suit {
@@ -61,10 +63,7 @@ export function man(suit: Suit, pose: Pose, far = false): Sculpt {
   sc.part('grandguard', () => {
     grandguard(sc, suit.trunk);
   });
-  if (pose.lean !== 0) {
-    const waist = suit.trunk.waist;
-    sc.transform(above, new Matrix4().makeTranslation(0, waist, 0).multiply(new Matrix4().makeRotationX(pose.lean)).multiply(new Matrix4().makeTranslation(0, -waist, 0)));
-  }
+  if (pose.lean !== 0 || (pose.twist ?? 0) !== 0) sc.transform(above, trunkMatrix(pose, suit.trunk.waist));
   leg(sc, suit.legs, pose.left, false, 'left', pose.riding, suit.trunk);
   leg(sc, suit.legs, pose.right, true, 'right', pose.riding, suit.trunk);
   return sc;

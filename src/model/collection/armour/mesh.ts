@@ -153,6 +153,17 @@ export class MeshBuilder {
     if (matrix !== undefined) this.transform(fromVertex, matrix, fromIndex);
   }
 
+  /** Moves the vertices from `fromVertex` up to `toVertex` by `move`, which rewrites each one's position and unit normal in place. */
+  deform(fromVertex: number, toVertex: number, move: (position: Vector3, normal: Vector3) => void): void {
+    for (let k = fromVertex; k < toVertex; k++) {
+      scratchA.fromArray(this.positions, k * 3);
+      scratchB.fromArray(this.normals, k * 3);
+      move(scratchA, scratchB);
+      scratchA.toArray(this.positions, k * 3);
+      scratchB.toArray(this.normals, k * 3);
+    }
+  }
+
   /** The vertex at `k`, into `target`. */
   positionOf(k: number, target: Vector3): Vector3 {
     return target.fromArray(this.positions, k * 3);

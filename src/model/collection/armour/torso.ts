@@ -42,8 +42,13 @@ export interface Trunk {
   readonly yoke: number;
   /** A standing figure at the head of the middle band and a roundel at the head of the band either side of it. */
   readonly medallions?: boolean;
+  /** Etched bands in a V over the breast: from the medial ridge at height share `from` up and out to column `reach` at `to`, each `half` columns
+   * either side of its line. */
+  readonly vees?: { readonly from: number; readonly to: number; readonly reach: number; readonly half: number };
   /** The fauld and the culet: lames and the depth of the run below the waist (no lames, no culet). */
   readonly fauld: { readonly count: number; readonly depth: number };
+  /** The fauld's lower edge lifted at the front in a round arch over the fork: its half-width (radians) and its rise at the middle. */
+  readonly fauldArch?: { readonly width: number; readonly rise: number };
   readonly culet: { readonly count: number; readonly depth: number };
   /** Flutes over the breast, back and skirt, Maximilian fashion: their number over the half front. */
   readonly flutes?: { readonly count: number };
@@ -51,8 +56,8 @@ export interface Trunk {
   readonly grandguard?: { readonly trellis: boolean };
   /** Velvet straps over the shoulders from breast to back. */
   readonly shoulderStraps: boolean;
-  /** The collar: its foot on the gorget's plates, its top under the helmet's rim, and its lames. */
-  readonly collar: { readonly base: number; readonly top: number; readonly count: number };
+  /** The collar: its foot on the gorget's plates, its top under the helmet's rim, and its lames; `flare` turns its top out that far, roped. */
+  readonly collar: { readonly base: number; readonly top: number; readonly count: number; readonly flare?: number };
   /** The fork of the felt body. */
   readonly fork: number;
 }
@@ -132,6 +137,8 @@ export const PEASCOD: Trunk = {
   yoke: 0.84,
   medallions: true,
   fauld: { count: 2, depth: 0.046 },
+  // The Field and Tilt armour's fauld, arched over the fork to just under the breastplate's point (DP-13125-002).
+  fauldArch: { width: 0.55, rise: 0.035 },
   culet: { count: 0, depth: 0 },
   shoulderStraps: true,
   collar: { base: 1.385, top: 1.452, count: 5 },
@@ -161,17 +168,19 @@ export function breastplate(sc: Sculpt, k: Trunk, off = 0.005): void {
   const flutes = k.flutes;
   // One plate from seam to seam, so that the bands down the middle run unbroken over the medial ridge; columns close either side of the
   // ridge keep its keel crisp.
+  const warp = (v: number, c: number): readonly [number, number] => {
+    const u = fanned(k, c, v);
+    const y = bottom(u) + (top(u) - bottom(u)) * v - arch(u, v);
+    return [y, u * edge(y)];
+  };
+  // A bold turned roll at the armholes, a lighter one at the neck, and a flange turned out at the waist.
+  const offAt = (v: number, c: number): number => off + 0.008 * tri(Math.abs(c), 0.87, 0.94, 1.001) + 0.005 * tri(v, 0.94, 0.97, 1.001) + 0.007 * tri(v, -0.001, 0.045, 0.09);
   plate(sc, {
     loft,
     ts: breastRows(k.yoke),
     as: mirrorList([0, 0.012, ...COLUMNS.slice(1)]),
-    warp: (v, c) => {
-      const u = fanned(k, c, v);
-      const y = bottom(u) + (top(u) - bottom(u)) * v - arch(u, v);
-      return [y, u * edge(y)];
-    },
-    // A bold turned roll at the armholes, a lighter one at the neck, and a flange turned out at the waist.
-    off: (v, c) => off + 0.008 * tri(Math.abs(c), 0.87, 0.94, 1.001) + 0.005 * tri(v, 0.94, 0.97, 1.001) + 0.007 * tri(v, -0.001, 0.045, 0.09),
+    warp,
+    off: offAt,
     role: (v, c) => {
       const a = Math.abs(c);
       if (a > 0.87 || v > 0.94 || v < 0.09 || k.bands.length === 0) return undefined;
@@ -195,6 +204,30 @@ export function breastplate(sc: Sculpt, k: Trunk, off = 0.005): void {
     farRows: 5,
     farColumns: 9,
   });
+  const vees = k.vees;
+  if (vees !== undefined && !sc.far) {
+    // Each arm of the V a strip laid a hair proud of the plate along its line, so that the band runs straight across the plate's grid.
+    for (const side of [-1, 1]) {
+      const at = (s: number, w: number): readonly [number, number] => [vees.from + (vees.to - vees.from) * s, side * (vees.reach * s + vees.half * w * (s < 0.08 ? s / 0.08 : 1))];
+      plate(sc, {
+        loft,
+        ts: span(0, 1, 15),
+        as: [-1, 0, 1],
+        warp: (s, w) => {
+          const [v, c] = at(s, w);
+          return warp(v, c);
+        },
+        off: (s, w) => {
+          const [v, c] = at(s, w);
+          return offAt(v, c) + 0.0009;
+        },
+        role: () => etched(`vee ${String(side)}`),
+        edge: 0,
+        farRows: 2,
+        farColumns: 2,
+      });
+    }
+  }
 }
 
 /** The backplate: from the waist to the nape between the side seams, full over the shoulder blades, hollow down the spine and drawn in at the waist. */
@@ -248,10 +281,15 @@ export function fauld(sc: Sculpt, k: Trunk): void {
   const banded = { ...(k.bands.length > 0 ? { border: { share: 0.7, role: ETCHED } } : {}), ...(flutes === undefined ? {} : { flutes: (_t: number, a: number) => 50 + (a / k.seam) * flutes.count }) };
   if (k.fauld.count > 0) {
     const reach = k.seam - 0.06;
+    // The arch: each row lifted in proportion to its depth in the fauld, so that the lames narrow toward the middle over the fork.
+    const arch = k.fauldArch;
+    const from = k.waist - 0.004;
+    const lift = (t: number, a: number): number =>
+      arch === undefined ? 0 : arch.rise * Math.max(0, 1 - (a / arch.width) ** 2) * Math.min(1, Math.max(0, (from - t) / (from - (k.waist - k.fauld.depth))));
     lames(sc, {
       loft,
       as: span(-reach, reach, 14),
-      warp: (t, a) => [t - dipAt(k, a / k.seam), a],
+      warp: (t, a) => [t - dipAt(k, a / k.seam) + lift(t, a), a],
       from: k.waist - 0.004,
       to: k.waist - k.fauld.depth,
       count: k.fauld.count,
@@ -294,7 +332,20 @@ export function gorget(sc: Sculpt, k: Trunk): void {
     farColumns: 8,
   });
   // Each lame etched along its exposed part, its proud edge turned and roped.
-  lames(sc, { loft, as, wrap: true, from: low, to: k.collar.top, count: k.collar.count, base: 0.004, step: 0.004, proud: 'from', edges: k.bands.length > 0 ? 's' : '', roll: 0.0022, roped: 320, ...band, farColumns: 8 });
+  const flare = k.collar.flare ?? 0;
+  if (flare === 0) {
+    lames(sc, { loft, as, wrap: true, from: low, to: k.collar.top, count: k.collar.count, base: 0.004, step: 0.004, proud: 'from', edges: k.bands.length > 0 ? 's' : '', roll: 0.0022, roped: 320, ...band, farColumns: 8 });
+    return;
+  }
+  // A standing collar turned out toward its top, its top edge rolled and roped.
+  const rise = (t: number): number => flare * Math.max(0, (t - low) / (k.collar.top - low)) ** 2.2;
+  // It reads as one standing plate, etched in a band 2.6 cm deep along its rim (DT271706).
+  lames(sc, { loft, as, wrap: true, from: low, to: k.collar.top, count: k.collar.count, base: (t) => 0.004 + rise(t), step: 0.004, proud: 'from', edges: k.bands.length > 0 ? 's' : '', roll: 0.0022, roped: 320, role: (t) => (t > k.collar.top - 0.026 ? ETCHED : undefined), farColumns: 8 });
+  if (!sc.far) {
+    const top = loft.ring(k.collar.top);
+    const rim = [...as, 2 * Math.PI].map((a) => ringPoint(top, a, 0.004 + flare + 0.0035));
+    sc.tube(rim, rim.map(() => 0.0035), 6);
+  }
 }
 
 /**
@@ -414,22 +465,4 @@ export function grandguard(sc: Sculpt, k: Trunk): void {
       sc.stud(point(u, v, 0.004), new Vector3(0.4, 0.1, 1).normalize(), 0.008, 0.005, 6);
     }
   });
-}
-
-/** The mannequin's felt hips and seat, from the fork to the waist, closed below. */
-export function hips(sc: Sculpt, k: Trunk): void {
-  const loft = upright(k.hips);
-  const as = span(0, 2 * Math.PI, 18).slice(0, -1);
-  const fork = k.fork;
-  plate(sc, { loft, ts: [fork, fork + 0.02, fork + 0.07, fork + 0.13, fork + 0.2, k.waist - 0.03, k.waist + 0.01], as, wrap: true, off: (t) => -0.014 - (t < fork + 0.01 ? 0.03 : 0), farColumns: 8, farRows: 4 });
-  const under = loft.ring(fork);
-  sc.cap(new Vector3(0, fork - 0.012, 0), as.map((a) => ringPoint(under, a, -0.044)).reverse());
-}
-
-/** The felt chest and back under the armholes, where the pauldrons leave them bare. */
-export function chest(sc: Sculpt, k: Trunk): void {
-  const armpit = k.armhole[0]?.[0] ?? 1.2;
-  const ys = [k.waist, armpit - 0.06, armpit + 0.05, armpit + 0.12, k.top];
-  plate(sc, { loft: upright(k.breast), ts: ys, as: span(-Math.PI / 2, Math.PI / 2, 8), off: -0.012 });
-  plate(sc, { loft: upright(k.back), ts: ys, as: span(Math.PI / 2, (3 * Math.PI) / 2, 8), off: -0.012 });
 }

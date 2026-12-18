@@ -401,11 +401,18 @@ export function closeHelmet(sc: Sculpt, h: Helm): void {
       }
     }
     if (h.breaths === 'slant') {
+      // Each side: a row of four short slots slanting back and up across the middle of the visor, and three short level slots under them
+      // (DT271706: each about 2 cm long).
       for (const side of [1, -1]) {
-        for (let k = 0; k < 5; k++) {
-          const [y0, a0] = at(0.2 + k * 0.13, side * 0.2);
-          const [y1, a1] = at(0.32 + k * 0.13, side * 0.5);
-          slot(sc, shell, y0, a0, y1, a1, 0.003, proud);
+        for (let k = 0; k < 4; k++) {
+          const [y0, a0] = at(0.5, side * (0.15 + k * 0.09));
+          const [y1, a1] = at(0.6, side * (0.24 + k * 0.09));
+          slot(sc, shell, y0, a0, y1, a1, 0.0026, proud);
+        }
+        for (let k = 0; k < 3; k++) {
+          const [y0, a0] = at(0.38, side * (0.2 + k * 0.1));
+          const [y1, a1] = at(0.38, side * (0.26 + k * 0.1));
+          slot(sc, shell, y0, a0, y1, a1, 0.0024, proud);
         }
       }
     }

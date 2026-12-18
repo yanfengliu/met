@@ -9,6 +9,7 @@ import { Matrix4, Vector3 } from './vec.js';
 import { bump, lerp, smooth, span } from './curve.js';
 import { rivets } from './fittings.js';
 import { along, hanging, lames, plate, ringPoint } from './loft.js';
+import type { Loft } from './loft.js';
 import { bone } from './rig.js';
 import type { Side } from './rig.js';
 import { ETCHED, etched } from './sculpt.js';
@@ -16,14 +17,16 @@ import type { Sculpt } from './sculpt.js';
 
 export interface ArmStyle {
   /** The pauldron: its size against the Italian one, the lames down the arm below its main plate, how far its wings reach over the chest and the back, and the height of a standing flange (haute-piece). */
-  readonly pauldron: { readonly size: number; readonly down: number; readonly front: number; readonly back: number; readonly haute?: number; readonly flat?: number };
-  /** The couter's size against the Italian one, and the wing's swell on the outside of the elbow. */
-  readonly couter: { readonly size: number; readonly wing: number };
+  readonly pauldron: { readonly size: number; readonly down: number; readonly front: number; readonly back: number; readonly haute?: number; readonly flat?: number; readonly round?: number };
+  /** The couter's size against the Italian one, the wing's swell on the outside of the elbow, and a fan standing on the outside, German fashion (its size). */
+  readonly couter: { readonly size: number; readonly wing: number; readonly fan?: number };
   /** The gauntlet's cuff: how far it flares and how far its point runs up the outside of the forearm; mittens have no separate fingers. */
   readonly cuff: { readonly flare: number; readonly point: number; readonly length?: number };
   readonly mitten: boolean;
   /** Bands of the second role along the borders and down the plates; brass rivets on the lames. */
   readonly banded: boolean;
+  /** Unbanded, but each pauldron lame etched along its lower edge (DT271706). */
+  readonly edged?: boolean;
   readonly rivets: boolean;
   /** What shows in the armpit and inside the elbow: the mannequin's felt or a mail sleeve. */
   readonly under: 'cloth' | 'mail';
@@ -73,7 +76,11 @@ function pauldron(sc: Sculpt, style: ArmStyle, dir: Vector3): void {
     // Flattened: the outside (cx + w) drawn in by `in`, the wing on the chest (cx - 0.68 w) left where it is.
     const drawIn = (p.flat ?? 0) * bump(t, -0.035, 0.13);
     return [t, w - 0.595 * drawIn, ...rest.slice(0, 3), (rest[3] ?? 0) - 0.405 * drawIn, ...rest.slice(4)];
-  }).map(([t = 0, w = 0, front = 0, back = 0, cz = 0, cx = 0, nf = 2, nb = 2]) => [t, w * k, front * k * p.front, back * k * p.back, cz, cx * k, nf, nb]);
+  }).map(([t = 0, w = 0, front = 0, back = 0, cz = 0, cx = 0, nf = 2, nb = 2]) => {
+    // Rounder: the sections' exponents drawn toward an ellipse's.
+    const r = p.round ?? 0;
+    return [t, w * k, front * k * p.front, back * k * p.back, cz, cx * k, 2 + (nf - 2) * (1 - r), 2 + (nb - 2) * (1 - r)];
+  });
   const loft = along(spine, sections);
   // From the wing's inner edge on the chest, round the outside, to the back.
   const as = [-0.75, -0.62, -0.42, -0.15, 0.2, 0.6, 1.0, 1.4, 1.82, 2.25, 2.7, 3.1, 3.44, 3.7, 3.94];
@@ -87,7 +94,7 @@ function pauldron(sc: Sculpt, style: ArmStyle, dir: Vector3): void {
   const split = -0.05;
   const low = -0.156;
   // Each lame etched in a band along its exposed part, following it round the arm, as the photographs show.
-  const border = style.banded ? { border: { share: 0.72, role: ETCHED } } : {};
+  const border = style.banded ? { border: { share: 0.72, role: ETCHED } } : style.edged === true ? { border: { share: 0.32, role: ETCHED } } : {};
   const fluted = style.fluted === true ? { flutes: (_t: number, a: number) => 50 + a * 5.5 } : {};
   // The lames first, then the main plate over the first of them.
   lames(sc, { loft, as, move, from: split, to: low, count: p.down, base: 0.002, step: 0.004, ...border, ...fluted, roped: 0, farColumns: 6 });
@@ -169,6 +176,7 @@ function couter(sc: Sculpt, style: ArmStyle, at: number): void {
     farColumns: 6,
   });
   if (style.rivets) rivets(sc, loft, [[at, style.banded ? -1.05 : -0.35]], 0.017 + style.couter.wing * wing(style.banded ? -1.05 : -0.35), undefined, 0.006);
+  if ((style.couter.fan ?? 0) > 0 && !sc.far) fan(sc, loft, at, style.couter.fan ?? 1);
   const reach = style.pasguard ?? 0;
   if (reach > 0) {
     // The tilt's reinforce: a broad plate bolted over the outside and front of the elbow.
@@ -190,6 +198,38 @@ function couter(sc: Sculpt, style: ArmStyle, at: number): void {
     });
     rivets(sc, outer, [[at, 0.5]], 0.012, undefined, 0.008);
   }
+}
+
+/**
+ * The couter's fan, German fashion (the Freyberg armour, 172895): a heart-shaped shell on the outside of the elbow, 11 cm tall and reaching 7 cm
+ * forward from the cop over the point (times `size`); its lobes split by a cleft at the front, dished either side of a crease along its middle,
+ * worked in ribs running out from the elbow, in a rolled rim.
+ */
+function fan(sc: Sculpt, loft: Loft, at: number, size: number): void {
+  const root = Math.PI / 2 + 0.35;
+  const us = [0, 0.12, 0.25, 0.4, 0.55, 0.7, 0.82, 0.91, 1];
+  const vs = [1, 0.9, 0.7, 0.45, 0.2, 0.08, 0, -0.08, -0.2, -0.45, -0.7, -0.9, -1];
+  const ring = loft.ring(at);
+  const out = ring.s.clone().normalize();
+  const forward = ring.f.clone().normalize();
+  const half = (d: number): number => (0.03 + 0.024 * smooth(d / 0.6)) * size;
+  const reach = (v: number): number => 1 - 0.3 * v ** 4 - 0.14 * Math.exp(-((v / 0.22) ** 2));
+  const point = (u: number, v: number): Vector3 => {
+    const d = u * reach(v);
+    const t = at + v * half(d);
+    const crease = 0.003 * Math.exp(-((v / 0.1) ** 2)) * smooth(d / 0.3);
+    const dish = -0.006 * (1 - v * v) * d * (1 - d);
+    return ringPoint(loft.ring(Math.min(at + 0.064, Math.max(at - 0.064, t))), root, 0.016)
+      .addScaledVector(forward, 0.07 * size * d)
+      .addScaledVector(out, 0.012 * size * d + crease + dish);
+  };
+  const rows = vs.map((v) => us.map((u) => point(u, v)));
+  const [a0, a1, b0, b1] = [rows[6]?.[3], rows[6]?.[5], rows[5]?.[4], rows[7]?.[4]];
+  const facing = a0 && a1 && b0 && b1 ? new Vector3().subVectors(a1, a0).cross(new Vector3().subVectors(b1, b0)).dot(out) : 1;
+  // Plain, with an etched border round its edge (DT271706).
+  sc.patch(rows, { flip: facing < 0, role: (i, j) => (i >= us.length - 3 || j === 0 || j >= vs.length - 2 ? ETCHED : undefined) });
+  const rim = [...us.map((u) => point(u, 1)), ...vs.slice(1).map((v) => point(1, v)), ...us.slice(0, -1).reverse().map((u) => point(u, -1))];
+  sc.tube(rim, rim.map(() => 0.0026), 5);
 }
 
 /**

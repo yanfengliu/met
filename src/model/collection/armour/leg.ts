@@ -5,7 +5,7 @@
  */
 import { Matrix4, Vector3 } from './vec.js';
 
-import { bump, lerp, smooth, span } from './curve.js';
+import { bump, smooth, span, step } from './curve.js';
 import { buckle, hanger, rivets, spur } from './fittings.js';
 import { along, hanging, lames, plate, ringNormal, ringPoint } from './loft.js';
 import type { Loft } from './loft.js';
@@ -14,6 +14,7 @@ import { fauldEdge } from './torso.js';
 import type { Trunk } from './torso.js';
 import type { Side } from './rig.js';
 import { ETCHED } from './sculpt.js';
+import { bendLining, bendPoleyn, fitUnderCuisse } from './knee.js';
 import type { Sculpt } from './sculpt.js';
 
 export interface LegStyle {
@@ -55,8 +56,9 @@ function tasset(sc: Sculpt, style: LegStyle, riding: boolean): void {
     [L, 0.1, (riding ? 0.104 : 0.122) * (0.85 + 0.15 * t.swell), 0.08, 0, 0, 2.1],
   ]);
   const outer = 1.45;
-  // The inner edge at share `s` of the way down: nearest the middle under the fauld, then cut away in an arch that leaves the fork clear.
-  const inner = (s: number): number => lerp(-0.59, -0.2, smooth(s / 0.4)) - 0.05 * smooth((s - 0.5) / 0.5);
+  // The inner edge at share `s` of the way down: nearest the middle under the fauld, then cut away in a round arch that leaves the fork clear,
+  // the pair framing the felt between them as the Field and Tilt armour's front photograph shows them.
+  const inner = (s: number): number => -0.36 - 0.22 * (1 - Math.min(1, s / 0.4)) ** 2;
   const angle = (u: number, s: number): number => inner(s) + ((u + 1) / 2) * (outer - inner(s));
   const us = [-1, -0.95, -0.78, -0.45, -0.16, 0, 0.16, 0.45, 0.78, 0.95, 1];
   // Bands down the middle (3 cm) and down each side (2 cm), through every lame, crossing each lame's own band along its lower edge.
@@ -130,7 +132,7 @@ function tasset(sc: Sculpt, style: LegStyle, riding: boolean): void {
 }
 
 /** The thigh: felt under, the cuisse over its front and outside. `length` is hip to knee. */
-function cuisse(sc: Sculpt, style: LegStyle, length: number): void {
+function cuisse(sc: Sculpt, style: LegStyle, length: number, riding: boolean): void {
   const body = hanging([
     [0, 0.094, 0.098, 0.104],
     [0.12, 0.09, 0.094, 0.096],
@@ -140,7 +142,10 @@ function cuisse(sc: Sculpt, style: LegStyle, length: number): void {
     [length + 0.06, 0.054, 0.058, 0.062],
   ]);
   sc.as('cloth', () => {
-    plate(sc, { loft: body, ts: [-0.03, 0.08, 0.2, 0.32, length, length + 0.06], as: FULL(12), wrap: true, off: -0.003 });
+    // The lining. A riding thigh's draws in over the last 13 cm to the knee, under the poleyn's top lame, which reaches up under the cuisse there
+    // (`poleyn`); a lining as full as the standing one's would show black between the cuisse and the lame.
+    const off = riding ? (t: number): number => -0.003 - 0.012 * step(length - 0.13, length - 0.07, t) : -0.003;
+    plate(sc, { loft: body, ts: [-0.03, 0.08, 0.2, 0.32, length, length + 0.06], as: FULL(12), wrap: true, off });
   });
   const plateLoft = hanging([
     [0, 0.094, 0.1, 0.104, 0, 0, 1.9, 2, 0.004],
@@ -149,7 +154,7 @@ function cuisse(sc: Sculpt, style: LegStyle, length: number): void {
     [length, 0.061, 0.067, 0.061, 0, 0, 1.9, 2, 0.004],
   ]);
   const us = [-1, -0.9, -0.72, -0.58, -0.5, -0.36, -0.27, -0.2, -0.05, 0.06, 0.2, 0.45, 0.575, 0.7, 0.9, 1];
-  const bottom = length - 0.07;
+  const bottom = length - CUISSE_END;
   const top = (u: number): number => 0.105 - 0.05 * smooth((u + 0.4) / 1.2);
   const warp = (v: number, u: number): readonly [number, number] => [top(u) + (bottom - top(u)) * v, 0.5 + u * 1.75];
   plate(sc, {
@@ -173,9 +178,15 @@ function cuisse(sc: Sculpt, style: LegStyle, length: number): void {
   }
 }
 
-/** The poleyn, in a frame through the knee along the bisector of the leg's two bones; the knee is `at` below its origin. */
-function poleyn(sc: Sculpt, style: LegStyle, at: number): void {
+/**
+ * The poleyn, in a frame through the knee along the bisector of the leg's two bones; the knee is `at` below its origin. Gives the vertex range of
+ * its wing, which a bent knee leaves as built. A riding knee's upper lames are three, the last reaching 3 cm up under the cuisse, which ends wider
+ * than the poleyn on the rider's shorter thigh: so where the bend opens the lames over the knee's outside, the cuisse's edge shows a lame below it,
+ * never its own inside.
+ */
+function poleyn(sc: Sculpt, style: LegStyle, at: number, riding: boolean): readonly [number, number] {
   const loft = hanging([
+    ...(riding ? [[at - 0.11, 0.059, 0.066, 0.06, 0, 0, 1.9, 2, 0.004] as const] : []),
     [at - 0.075, 0.058, 0.066, 0.059, 0, 0, 1.9, 2, 0.004],
     [at - 0.035, 0.06, 0.072, 0.06, 0, 0, 1.8, 2, 0.005],
     [at, 0.061, 0.084, 0.061, 0, 0, 1.7, 2, 0.006],
@@ -185,7 +196,8 @@ function poleyn(sc: Sculpt, style: LegStyle, at: number): void {
   const as = span(-1.45, 1.95, 9);
   const border = style.banded ? { border: { share: 0.6, role: ETCHED } } : {};
   // The far form keeps the cop alone: the cuisse and the greave reach it.
-  lames(sc, { loft, as, from: at - 0.028, to: at - 0.078, count: 2, base: 0.004, step: 0.005, edges: '', ...border });
+  // A riding knee's upper lames also reach as far round the outside as the cuisse does, behind the wing.
+  lames(sc, { loft, as: riding ? span(-1.45, 2.3, 10) : as, from: at - 0.028, to: at - (riding ? 0.1 : 0.078), count: riding ? 3 : 2, base: 0.004, step: 0.005, edges: '', ...border });
   lames(sc, { loft, as, from: at + 0.028, to: at + 0.082, count: 2, base: 0.004, step: 0.005, edges: '', ...border });
   // The cop over the kneecap, round and full, from the inside round to behind the outside of the knee; banded along its upper and lower edges
   // and down its front.
@@ -197,7 +209,9 @@ function poleyn(sc: Sculpt, style: LegStyle, at: number): void {
     role: (t, a) => (style.banded && (Math.abs(t - at) > 0.03 || Math.abs(a) < 0.26) ? ETCHED : undefined),
     edge: 0.006,
   });
-  if (style.wing > 0 && !sc.far) wing(sc, loft, at, style.wing / 0.022, style.banded);
+  const wingFrom = sc.vertexCount;
+  if (style.wing > 0 && !sc.far) wing(sc, loft, at, style.wing / 0.022);
+  const wingTo = sc.vertexCount;
   if (style.rivets) {
     rivets(
       sc,
@@ -210,6 +224,7 @@ function poleyn(sc: Sculpt, style: LegStyle, at: number): void {
     plate(sc, { loft, ts: [at - 0.012, at + 0.012], as: span(1.9, 4.88, 5), off: 0.004, role: () => 'strap', edge: 0.003, edges: 'se' });
     buckle(sc, ringPoint(loft.ring(at), 2.25, 0.004), ringNormal(loft.ring(at), 2.25), 0.012);
   }
+  return [wingFrom, wingTo];
 }
 
 /**
@@ -217,7 +232,7 @@ function poleyn(sc: Sculpt, style: LegStyle, at: number): void {
  * the knee, 10 cm tall, reaching 5 cm back and 2 cm out (times `size`); its two lobes split by a cleft at the back, dished either side of a
  * crease along its middle, etched round its border inside a rolled rim.
  */
-function wing(sc: Sculpt, loft: Loft, at: number, size: number, banded: boolean): void {
+function wing(sc: Sculpt, loft: Loft, at: number, size: number): void {
   const root = HALF + 0.05;
   const us = [0, 0.12, 0.25, 0.4, 0.55, 0.7, 0.82, 0.91, 1];
   const vs = [1, 0.9, 0.7, 0.45, 0.2, 0.08, 0, -0.08, -0.2, -0.45, -0.7, -0.9, -1];
@@ -245,7 +260,8 @@ function wing(sc: Sculpt, loft: Loft, at: number, size: number, banded: boolean)
     role: (i, j) => {
       const u = ((us[i] ?? 0) + (us[i + 1] ?? 0)) / 2;
       const v = ((vs[j] ?? 0) + (vs[j + 1] ?? 0)) / 2;
-      return banded && (u > 0.7 || Math.abs(v) > 0.7) ? ETCHED : undefined;
+      // An etched border round the wing on both armours (DT271706 too); `banded` adds nothing more here.
+      return u > 0.7 || Math.abs(v) > 0.7 ? ETCHED : undefined;
     },
   });
   // The rolled rim round its free edge.
@@ -341,6 +357,9 @@ function sabaton(sc: Sculpt, style: LegStyle, drop: number): void {
   if (style.spurs) spur(sc, new Vector3(0, -drop + 0.05, -0.088), new Vector3(0, 0, -1));
 }
 
+/** How far above the knee, along the thigh, the cuisse's plate ends. */
+const CUISSE_END = 0.07;
+
 /** Adds one leg's plates to `sc` for the pose's `side`; `mirror` for the right leg. Parts are named with `name`. */
 export function leg(sc: Sculpt, style: LegStyle, side: Side, mirror: boolean, name: string, riding: boolean, trunk: Trunk): void {
   // The knee faces near forward when standing, a third of the way to the toe's turn, as on the photographs' stands; the foot keeps its turn.
@@ -366,19 +385,30 @@ export function leg(sc: Sculpt, style: LegStyle, side: Side, mirror: boolean, na
       tasset(sc, style, riding);
     });
   });
+  let thighPlates: readonly [number, number] = [0, 0];
   sc.part(`${name} cuisse`, () => {
+    const from = sc.vertexCount;
     placed(thigh, () => {
-      cuisse(sc, style, thighLength);
+      cuisse(sc, style, thighLength, riding);
     });
+    thighPlates = [from, sc.vertexCount];
+    if (riding) bendLining(sc, from, sc.vertexCount, side);
   });
   sc.part(`${name} poleyn`, () => {
     const up = new Vector3().subVectors(side.hip, side.knee).normalize();
     const down = new Vector3().subVectors(side.ankle, side.knee).normalize();
     const axis = new Vector3().subVectors(down, up).normalize();
     const reach = 0.08;
+    const from = sc.vertexCount;
+    let wing: readonly [number, number] = [from, from];
     placed(bone(side.knee.clone().addScaledVector(axis, -reach), side.knee.clone().addScaledVector(axis, reach), mirror, hint).multiply(stout), () => {
-      poleyn(sc, style, reach);
+      wing = poleyn(sc, style, reach, riding);
     });
+    if (riding) {
+      const plates = [[from, wing[0]], [wing[1], sc.vertexCount]] as const;
+      for (const [a, b] of plates) bendPoleyn(sc, a, b, side);
+      fitUnderCuisse(sc, thighPlates, plates, side, CUISSE_END);
+    }
   });
   sc.part(`${name} greave`, () => {
     placed(shin, () => {

@@ -89,6 +89,7 @@ describe('the kit’s vectors and matrices', () => {
         ['lerp', xyz(a.clone().lerp(b, s)), xyz(ta.clone().lerp(tb, s))],
         ['copy and set', xyz(new Vector3().copy(a).set(q[0], p[1], s)), xyz(new ThreeVector3().copy(ta).set(q[0], p[1], s))],
         ['scalars', [a.dot(b), a.length(), a.lengthSq(), a.distanceTo(b), a.distanceToSquared(b)], [ta.dot(tb), ta.length(), ta.lengthSq(), ta.distanceTo(tb), ta.distanceToSquared(tb)]],
+        ['applyAxisAngle', xyz(a.clone().applyAxisAngle(b.clone().normalize(), s * 2)), xyz(ta.clone().applyAxisAngle(tb.clone().normalize(), s * 2))],
       ];
       const [m, t] = matrices(next);
       pairs.push(['matrix', [...m.elements], [...t.elements]]);

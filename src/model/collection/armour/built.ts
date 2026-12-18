@@ -1,0 +1,47 @@
+/** The shapes Sculpt (./sculpt.ts) takes and gives: a patch's options, and the finished figure's arrays, bounds and counts. */
+import type { MeshArrays } from './mesh.js';
+
+export interface PatchOptions {
+  /** The last column joins the first. */
+  readonly wrap?: boolean;
+  /** Turn the faces over. */
+  readonly flip?: boolean;
+  /** The role of cell (i, j); undefined keeps the current role, null leaves the cell out, `ETCHED` keeps the current role and etches the cell. */
+  readonly role?: (i: number, j: number) => string | null | undefined;
+  /** The shade of vertex (i, j), 0 (black) to 1. */
+  readonly shade?: (i: number, j: number) => number;
+  /** The flute coordinate of vertex (i, j), 0 or more: the material draws one flute for each unit along it. A closed patch asks it for column `nu` too, its seam. */
+  readonly flute?: (i: number, j: number) => number;
+}
+
+/** Etched corners by their band's width: the shares under 15 mm, 15 to 35 mm and over 35 mm, and the widest, in metres. */
+export interface BandWidths {
+  readonly narrow: number;
+  readonly fit: number;
+  readonly wide: number;
+  readonly widest: number;
+}
+
+export interface Built {
+  readonly mesh: MeshArrays;
+  /** Three floats a vertex: linear red, green and blue. */
+  readonly colour: Float32Array;
+  /** Two floats a vertex: roughness and metalness. */
+  readonly finish: Float32Array;
+  /** Four floats a vertex: along and across its band, how far it is etched, and its tone (src/build/forms.ts `FormShape.pattern`). */
+  readonly pattern: Float32Array;
+  /** Each named part's bounds. */
+  readonly parts: Readonly<Record<string, { readonly min: readonly [number, number, number]; readonly max: readonly [number, number, number] }>>;
+  /** Triangles by role. */
+  readonly triangles: Readonly<Record<string, number>>;
+  /** Triangles by part ('other' for those of no part). */
+  readonly partTriangles: Readonly<Record<string, number>>;
+  readonly total: number;
+  /** Each vertex's part, an index into `partNames`, or -1 for none. */
+  readonly partOf: Int32Array;
+  readonly partNames: readonly string[];
+  /** 1 for a vertex of a plate's smooth surface (./loft.ts `plate`), else 0. */
+  readonly smooth: Uint8Array;
+  /** The share of etched vertices by their band's width, overall and by part. */
+  readonly bandWidths: BandWidths & { readonly parts: Readonly<Record<string, BandWidths>> };
+}

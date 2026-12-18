@@ -44,9 +44,11 @@ export const ROLES: Palette = {
   gilt: { colour: '#c4a45e', roughness: 0.42, metalness: 0.85 },
   mail: { colour: '#74767a', roughness: 0.62, metalness: 0.75, etched: 'mail' },
   void: { colour: '#060606', roughness: 1, metalness: 0 },
-  cloth: { colour: '#484b50', roughness: 0.97, metalness: 0 },
+  // The mannequins' charcoal felt.
+  cloth: { colour: '#505153', roughness: 0.97, metalness: 0 },
   leather: { colour: '#2b211a', roughness: 0.85, metalness: 0 },
-  strap: { colour: '#93362a', roughness: 0.9, metalness: 0 },
+  // Red velvet, darkened with age: the Field and Tilt armour's shoulder straps (DP-13125-002, its median 132, 28, 19 under the studio's light).
+  strap: { colour: '#7d2a20', roughness: 0.95, metalness: 0 },
   // The Field and Tilt armour's tasset straps: velvet faded to salmon, as the front photograph shows them beside the red shoulder straps.
   faded: { colour: '#c27a66', roughness: 0.92, metalness: 0 },
   base: { colour: '#d8d2c4', roughness: 0.9, metalness: 0 },

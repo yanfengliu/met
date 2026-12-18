@@ -105,6 +105,17 @@ export class Vector3 {
     );
   }
 
+  /** Turned by `angle` radians about the unit `axis`: three.js's quaternion from the axis and angle, applied as three.js applies it. */
+  applyAxisAngle(axis: Vector3, angle: number): this {
+    const s = Math.sin(angle / 2);
+    const [qx, qy, qz, qw] = [axis.x * s, axis.y * s, axis.z * s, Math.cos(angle / 2)];
+    const [vx, vy, vz] = [this.x, this.y, this.z];
+    const tx = 2 * (qy * vz - qz * vy);
+    const ty = 2 * (qz * vx - qx * vz);
+    const tz = 2 * (qx * vy - qy * vx);
+    return this.set(vx + qw * tx + qy * tz - qz * ty, vy + qw * ty + qz * tx - qx * tz, vz + qw * tz + qx * ty - qy * tx);
+  }
+
   /** By a 3 × 3 matrix given column by column (a normal matrix). */
   applyMatrix3(e: readonly number[]): this {
     const [x, y, z] = [this.x, this.y, this.z];

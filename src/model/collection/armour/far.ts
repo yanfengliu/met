@@ -23,7 +23,7 @@ import { finishingLight, SURROUNDINGS, surroundingsLight } from './metal-light.j
 export const ARMOUR_REACH = 8;
 
 /** The armours of the kit's table the collection places, by Met object id, with their detailed forms' triangles (held by ./kit.test.ts). */
-export const PLACED_ARMOURS: Readonly<Record<number, { readonly triangles: number }>> = { 22973: { triangles: 54_366 } };
+export const PLACED_ARMOURS: Readonly<Record<number, { readonly triangles: number }>> = { 22973: { triangles: 55_318 } };
 
 /** Whether the collection places object `id` as a kit armour. */
 export const isKitArmour = (id: number): boolean => Object.hasOwn(PLACED_ARMOURS, id);
