@@ -30,7 +30,8 @@ import type { FormAnswer, FormBuilds } from './detail-builds.js';
 import { DetailLayer } from './detail-layer.js';
 import type { DetailOptions } from './detail-layer.js';
 import { NEAR } from './detail-near.js';
-import { PATTERN_COLOUR, PATTERN_FINISHING, PATTERN_METALNESS, PATTERN_NORMAL, PATTERN_ROUGHNESS, PATTERN_SURROUNDINGS, SURROUNDINGS } from './detail-pattern.js';
+import { BAND_FADE, PATTERN_COLOUR, PATTERN_FINISHING, PATTERN_METALNESS, PATTERN_NORMAL, PATTERN_ROUGHNESS, PATTERN_SURROUNDINGS, SURROUNDINGS } from './detail-pattern.js';
+import { BAND_MEAN } from '../model/collection/armour/roles.js';
 import { exhibitLight } from '../model/collection/exhibit-light.js';
 import { galleryTimeline, localPool, VASES } from './detail-testing.js';
 import type { Vase } from './detail-testing.js';
@@ -305,6 +306,16 @@ describe('the patterned material', () => {
     expect(shader.fragmentShader).toContain(`#include <roughnessmap_fragment>\n${PATTERN_ROUGHNESS}`);
     expect(shader.fragmentShader).toContain(`#include <metalnessmap_fragment>\n${PATTERN_METALNESS}`);
     expect(shader.fragmentShader).toContain(`#include <lights_fragment_end>\n${PATTERN_SURROUNDINGS}\n${exhibitLight}\n${PATTERN_FINISHING}`);
+    // A band fades, as a pixel comes to span its ornament's strokes, to its ornament's mean tone, bitten ground and gilt, by kind (BAND_MEAN); where
+    // it fades, Chrome shows (tests/e2e/detail.spec.ts).
+    const byKind = (key: 'tone' | 'ground' | 'gilt'): string => `vec4(${BAND_MEAN.map((mean) => mean[key].toFixed(3)).join(', ')})`;
+    for (const line of [
+      `float blur = smoothstep(${BAND_FADE.from.toFixed(2)}, ${BAND_FADE.to.toFixed(2)}, max(length(dFdx(vDetailPattern.xy)), length(dFdy(vDetailPattern.xy))));`,
+      'vec4 ofKind = vec4(equal(vec4(kind), vec4(0., 1., 2., 3.)));',
+      `float left = mix(sharp, dot(ofKind, ${byKind('tone')}), blur);`,
+      `float figure = mix(smoothstep(.5, 1., sharp), dot(ofKind, ${byKind('gilt')}), blur);`,
+      `etchGround = inside * mix(clamp((.98 - sharp) / .45, 0., 1.), dot(ofKind, ${byKind('ground')}), blur);`,
+    ]) expect(PATTERN_COLOUR).toContain(line);
     const tile: unknown = shader.uniforms.detailOrnament?.value;
     if (!(tile instanceof DataTexture)) throw new Error('The patterned material has no tile.');
     expect([tile.image.width, tile.image.height, shader.uniforms.detailSurroundings?.value]).toEqual([128, 256, SURROUNDINGS]);

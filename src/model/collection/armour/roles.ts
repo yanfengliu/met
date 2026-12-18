@@ -25,6 +25,17 @@ export const FAR_BAND: Record<string, { readonly tone: number; readonly ground: 
 export type Ornament = 'run' | 'roundel' | 'figure';
 /** The tile's rows for each ornament: across a band runs from 2k to 2k + 1 for ornament k (palette.ts reads it). */
 export const KIND: Readonly<Record<Ornament | 'narrow', number>> = { run: 0, narrow: 1, roundel: 2, figure: 3 };
+/**
+ * Each ornament's mean over its block of the tile, by its kind (`KIND`): its tone (the etched light's multiplier), its share of bitten ground and
+ * its share of gilt figure (the patterned material's smoothstep(0.5, 1) of the tone). A band too far for a pixel to draw its ornament is drawn in
+ * them (src/viewer/detail-pattern.ts), as the far form draws one in its kind's tone and ground (`FAR_BAND`).
+ */
+export const BAND_MEAN: readonly { readonly tone: number; readonly ground: number; readonly gilt: number }[] = [
+  { tone: 0.632, ground: 0.56, gilt: 0.442 },
+  { tone: 0.647, ground: 0.534, gilt: 0.467 },
+  { tone: 0.451, ground: 0.807, gilt: 0.195 },
+  { tone: 0.587, ground: 0.623, gilt: 0.377 },
+];
 /** How long a motif is, in band widths: a band carrying one is centred on it. */
 export const MOTIF: Readonly<Record<string, number>> = { roundel: 1, figure: 2 };
 

@@ -661,3 +661,18 @@ F5, the lance's clearance in each form by every point of the other parts' triang
 - The reading's faces dropped, the axis through a triangle unseen: "expected [ 0.281386, 0.002 ] to deeply equal [ -0.01, 0.002 ]", the plate across the test's shaft.
 - The reading's edges dropped, each piece read by its corners: "expected [ -0.01, 0.49 ] to deeply equal [ -0.01, 0.002 ]", the rail's edge 2 mm off the shaft.
 - The mid and far lance's butt swollen to 45 mm by the right sabaton (`src/model/collection/armour/mounted.ts`), the detailed form as it was: "mid: -9.1 mm from the right sabaton" and "far: -11.1 mm from the right sabaton". The vertex reading it replaces read the detailed form alone and stayed green.
+
+### The etched bands' fade (work unit 35, after Landing 1): `tests/e2e/detail.spec.ts`, `src/viewer/detail-layer.test.ts` and `src/model/collection/armour/ornament.test.ts`
+
+At 6 m in the page 22973's bands read as dark specks: the ornament tile's mipmaps, a texel or two to a pixel, kept its strokes and ground at a pixel's scale. The patterned material now fades a band to its ornament's means as a pixel comes to span its strokes (`src/viewer/detail-pattern.ts` `BAND_FADE`, `src/model/collection/armour/roles.ts` `BAND_MEAN`).
+
+**Proved red (2026-12-18)**, each fault planted on the finished work and undone, its bytes checked. In `tests/e2e/detail.spec.ts`'s "draws 22973's etched bands in their mean tone", 3 of 3 red, each run through the gate lock; the readings are the share of speckled pixels at 2 m, at 2.9 m on the small canvas and at 4.5 m:
+
+- No fade, the material as it was before (`blur` held at 0): 0.127, 0.046 and 0.072, red at "at 2.9 m on the small canvas the detailed form's bands are their mean tone". The test was red so on the material before the fade.
+- A fade that starts late, from 0.36 to 0.72 of a band: 0.127, 0.044 and 0.071, red at the same.
+- A fade that is always whole, from 0 to 0.01: 0, 0 and 0, red at "at 2 m the ornament is drawn".
+
+In `npm test`, 5 of 5 red:
+
+- A wrong mean, the vine's tone 0.612 for 0.632 (`BAND_MEAN`): `ornament.test.ts`, "expected [ { tone: 0.612, …(2) }, …(3) ] to deeply equal [ { tone: 0.632, …(2) }, …(3) ]".
+- The band's tone faded to its bitten share, its gilt figure faded to its tone, its bitten ground never faded, and the fade read from the screen's x alone: each red in `detail-layer.test.ts`'s "adds the pattern's look", the fragment shader not containing the line the fade's constants make.

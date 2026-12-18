@@ -21,6 +21,10 @@
  *   form's reach. Each card is the one shown, the far form answering the look target as the cheap form does, and the page logs no error, so the
  *   worker's module loaded and the patterned program compiled.
  * - From the court's preset at the west end: the layer draws 22874, 10.4 m off, in its mid form, and nothing of 22973, 21 m off.
+ * - From an orbit camera straight before 22973's breastplate, its etched bands' ornament is drawn at 2 m on a canvas 720 pixels tall, where a pixel
+ *   spans 0.09 of a band, and fades to its mean tone where a pixel spans its strokes (src/viewer/detail-pattern.ts `BAND_FADE`): at 2.9 m on a
+ *   canvas 360 pixels tall, in detail, and at 4.5 m on one 720 tall, in its mid form. The reading is the share of speckled pixels about the
+ *   breastplate's middle (`speckled`): 0.127, 0.046 and 0.072 before the fade, read as dark specks at 6 m (work unit 35, Landing 1's Outcome).
  * - Each armour the model places has its detailed and mid forms built in Chrome from the records the model declares, on the page's thread and in
  *   the page's own module worker (src/viewer/detail-worker.ts, sent its jobs as the page's pool sends them), from the dev server's modules on a page
  *   of its origin that draws nothing, and both have the digests pinned for Node (src/model/collection/armour/digests-testing.ts): Chrome's V8 rounds
@@ -29,6 +33,7 @@
  * Their drawn cost over the finished model's places is src/model/sight.test.ts's `DETAIL_PLACES`.
  */
 import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
 import { FORMS } from '../../src/build/form-kinds.js';
 import type * as Forms from '../../src/build/forms.js';
@@ -38,11 +43,47 @@ import { MID_DIGESTS, NEAR_DIGESTS } from '../../src/model/collection/armour/dig
 import { armourDetail, PLACED_ARMOURS } from '../../src/model/collection/armour/far.js';
 import { FIT_OUT } from '../../src/model/collection/fit-out.js';
 import { FIT_OUT_VIEWS, spawnText } from '../../src/model/collection/fit-out-testing.js';
-import { open, watchErrors } from './helpers.js';
+import { facts, open, settle, watchErrors } from './helpers.js';
+import type { Facts } from './helpers.js';
 
 /** The feet on the parade's platform 2.2 m before 22973's front, looking at its breastplate. */
 const BEFORE = [79.4, 4.45, -80.4, 79.4, 5.1, -82.6] as const;
 const FREYBERG_VIEW = FIT_OUT_VIEWS.find((view) => view.id === FIT_OUT.freybergArmour);
+/** The middle of 22973's breastplate, which an orbit camera straight before it looks at; that a click there shows 22973's card is asserted. */
+const BREAST = [79.4, 5.35, -82.6] as const;
+/** How far a pixel's luminance (0 to 1) may stand off the median of its 3 by 3 neighbours before it counts as a speckle. */
+const SPECKLE = 0.06;
+
+/**
+ * The share of speckled pixels in a region about the canvas centre, `halfWidth` by `halfHeight` metres each side of it on a plane `metres` from a
+ * camera of the vertical field of view `fov` degrees, read from the drawing buffer: those whose luminance stands more than SPECKLE off the median of
+ * their 3 by 3 neighbours. An ornament drawn with strokes a pixel wide reads so; a band drawn in its mean tone, or plain plate, does not.
+ */
+async function speckled(page: Page, halfWidth: number, halfHeight: number, metres: number, fov: number): Promise<number> {
+  await settle(page);
+  return page.evaluate(([mw, mh, d, degrees, limit]) => {
+    const gl = document.querySelector('canvas')?.getContext('webgl2');
+    if (!gl) throw new Error('speckled: the page has no WebGL2 canvas.');
+    const perMetre = gl.drawingBufferHeight / (2 * d * Math.tan((degrees * Math.PI) / 360));
+    const [hw, hh] = [Math.round(mw * perMetre), Math.round(mh * perMetre)];
+    const [w, h] = [2 * hw + 3, 2 * hh + 3];
+    const px = new Uint8Array(w * h * 4);
+    gl.readPixels(Math.floor(gl.drawingBufferWidth / 2) - hw - 1, Math.floor(gl.drawingBufferHeight / 2) - hh - 1, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const luma = (x: number, y: number): number => {
+      const i = (y * w + x) * 4;
+      return (0.2126 * (px[i] ?? 0) + 0.7152 * (px[i + 1] ?? 0) + 0.0722 * (px[i + 2] ?? 0)) / 255;
+    };
+    let speckles = 0;
+    for (let y = 1; y < h - 1; y += 1) {
+      for (let x = 1; x < w - 1; x += 1) {
+        const around = [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => luma(x + dx, y + dy))).sort((a, b) => a - b);
+        if (Math.abs(luma(x, y) - (around[4] ?? 0)) > limit) speckles += 1;
+      }
+    }
+    return speckles / ((w - 2) * (h - 2));
+  }, [halfWidth, halfHeight, metres, fov, SPECKLE] as const);
+}
+
 /** The feet west of the court's west opening, on its axis, 14.3 m from 22874, looking east along it to the parade (src/model/mmw/armor-court.ts). */
 const WEST_OF_COURT = [54, 4.12, -79.4, 70, 5.72, -79.4] as const;
 
@@ -145,6 +186,43 @@ test.describe('the detail layer, with the armours 22973 and 22874', () => {
     const f = await open(page, 'shot=1&view=int-arms-armor-court');
     expect(f.view).toBe('int-arms-armor-court');
     expect([f.detail.objects, f.detail.wanted, f.detail.drawn, f.detail.mid, f.detail.triangles, f.detail.calls, f.detail.failed]).toEqual([2, 1, 1, 1, 29_786, 1, 0]);
+    errors.expectClean();
+  });
+
+  test('draws 22973’s etched bands in their mean tone once a pixel spans their ornament’s strokes, in detail and in its mid form, and at 2 m with their ornament', async ({ page }) => {
+    const errors = watchErrors(page);
+    const [standing, rider] = [PLACED_ARMOURS[22973], PLACED_ARMOURS[22874]];
+    if (standing === undefined || rider === undefined) throw new Error('The model places no armour 22973 or 22874 (src/model/collection/armour/far.ts).');
+    // From an orbit camera straight before the breastplate's middle, on a canvas `height` pixels tall.
+    const look = async (metres: number, height: number): Promise<{ readonly speckled: number; readonly detail: Facts['detail'] }> => {
+      await page.setViewportSize({ width: (height * 16) / 9, height });
+      const z = Number((BREAST[2] + metres).toFixed(3));
+      const f = await open(page, `shot=1&cam=${String(BREAST[0])},${String(BREAST[1])},${String(z)},${BREAST.join(',')}`);
+      expect([...f.camera.position, ...f.camera.target].map((v) => Number(v.toFixed(3))), 'the camera as asked').toEqual([BREAST[0], BREAST[1], z, ...BREAST]);
+      // A region 16 cm wide and 24 cm tall about the breastplate's middle, read before the click.
+      const reading = await speckled(page, 0.08, 0.12, metres, f.camera.fov);
+      const canvas = await page.getByTestId('canvas').boundingBox();
+      if (canvas === null) throw new Error('The page has no canvas.');
+      await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
+      await expect.poll(async () => (await facts(page)).label?.id, `the canvas centre, ${String(metres)} m before the breastplate, is 22973`).toBe('22973');
+      return { speckled: reading, detail: f.detail };
+    };
+    // A pixel spans 0.09 of a 2.5 cm band at 2 m on a canvas 720 pixels tall, where the ornament's finest strokes are drawn, and 0.27 at 2.9 m on
+    // one 360 tall, and 0.21 at 4.5 m on one 720 tall, where its broadest are under a pixel (src/viewer/detail-pattern.ts, `BAND_FADE`): what a
+    // pixel spans at 6 m on a canvas 960 pixels tall.
+    const near = await look(2, 720);
+    const nearFaded = await look(2.9, 360);
+    const midFaded = await look(4.5, 720);
+    console.log(
+      `22973's breastplate, the share of speckled pixels: ${near.speckled.toFixed(3)} at 2 m, in detail; ${nearFaded.speckled.toFixed(3)} at 2.9 m on the small canvas, in detail; ${midFaded.speckled.toFixed(3)} at 4.5 m, in its mid form`,
+    );
+    for (const [where, reading] of [['at 2 m', near], ['at 2.9 m on the small canvas', nearFaded]] as const) {
+      expect([reading.detail.drawn, reading.detail.mid, reading.detail.triangles], `${where}: 22973 in detail, 22874 in its mid form`).toEqual([2, 1, standing.triangles + rider.mid]);
+    }
+    expect([midFaded.detail.drawn, midFaded.detail.mid, midFaded.detail.triangles], 'at 4.5 m: both in their mid forms').toEqual([2, 2, standing.mid + rider.mid]);
+    expect(near.speckled, 'at 2 m the ornament is drawn').toBeGreaterThan(0.08);
+    expect(nearFaded.speckled, 'at 2.9 m on the small canvas the detailed form’s bands are their mean tone').toBeLessThan(0.03);
+    expect(midFaded.speckled, 'at 4.5 m the mid form’s bands are their mean tone').toBeLessThan(0.03);
     errors.expectClean();
   });
 

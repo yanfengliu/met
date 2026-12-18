@@ -4,7 +4,10 @@
  * native size (work unit 35).
  * - Etched bands: the pattern's along and across place a fragment in the ornament tile (src/model/collection/armour/ornament.ts), which code draws when
  *   the page loads. Steel is left bright on the figure and bitten darker on the ground, its tone laid over the light the plate gives back, so it reads
- *   in a bright reflection as in a dark one; gilt is gold on a darker gold. The bitten ground is rougher.
+ *   in a bright reflection as in a dark one; gilt is gold on a darker gold. The bitten ground is rougher. As a pixel comes to span the ornament's
+ *   strokes (`BAND_FADE`), the band fades to its ornament's means (src/model/collection/armour/roles.ts `BAND_MEAN`), the tone and bitten ground the
+ *   far form draws a band in: a band too far for its strokes reads as their mean, never as specks of them, which the tile's own mipmaps leave while a
+ *   pixel spans no more than a texel or two of them.
  * - Gilt figures strewn between the bands (tone 3), mail (tone 2) and flutes (tone 4 and up: ridges raised in the shading normal, hollows darker),
  *   each fading to its mean as it nears a pixel.
  * - Polished steel's reflection: the plate's share of the room weighed by where the mirrored ray points, and the light it gives back held under a
@@ -15,11 +18,25 @@ import { ClampToEdgeWrapping, DataTexture, LinearFilter, LinearMipmapLinearFilte
 
 import { ORNAMENT_ACROSS, ORNAMENT_ALONG, ORNAMENT_KINDS, ornamentTile } from '../model/collection/armour/ornament.js';
 import { finishingLight, surroundingsLight } from '../model/collection/armour/metal-light.js';
+import { BAND_MEAN } from '../model/collection/armour/roles.js';
 
 /** The attribute a patterned form's pattern is drawn from: four floats a vertex. */
 export const FORM_PATTERN = 'detailPattern';
 
 export { SURROUNDINGS } from '../model/collection/armour/metal-light.js';
+
+/**
+ * How much of a band's width a pixel spans, along or across it, where the ornament begins to fade and where it is gone: its strokes are 0.09 to 0.18
+ * of a band width, the vine's scroll and the rosette's petals to its leaves (src/model/collection/armour/ornament.ts), so it fades as a pixel comes
+ * to span them.
+ */
+export const BAND_FADE = { from: 0.09, to: 0.18 } as const;
+
+/** The ornaments' means of `of`, by kind, as a GLSL vec4: one for each of the tile's kinds, which its type holds to four. */
+const byKind = (of: (mean: (typeof BAND_MEAN)[number]) => number): string => {
+  if (BAND_MEAN.length !== ORNAMENT_KINDS) throw new Error(`BAND_MEAN holds ${String(BAND_MEAN.length)} ornaments, the tile ${String(ORNAMENT_KINDS)}.`);
+  return `vec4(${BAND_MEAN.map((mean) => of(mean).toFixed(3)).join(', ')})`;
+};
 
 /** The ornament tile, mipmapped and filtered anisotropically (8 at most; three.js holds it to the renderer's maximum). */
 export function patternTile(): DataTexture {
@@ -79,15 +96,20 @@ float etchTone = 1.;
   float kind = floor((vDetailPattern.y + .5) * .5);
   float across = clamp(vDetailPattern.y - 2. * kind, 0., 1.);
   vec2 ornamentAt = vec2(vDetailPattern.x * .5, (kind * ${String(ORNAMENT_ACROSS)}. + .5 + across * ${String(ORNAMENT_ACROSS - 1)}.) / ${String(ORNAMENT_KINDS * ORNAMENT_ACROSS)}.);
-  float left = texture2D(detailOrnament, ornamentAt).r;
+  float sharp = texture2D(detailOrnament, ornamentAt).r;
+  // How much of a band width a pixel spans: as it comes to span the ornament's strokes, the band fades to its ornament's means.
+  float blur = smoothstep(${BAND_FADE.from.toFixed(2)}, ${BAND_FADE.to.toFixed(2)}, max(length(dFdx(vDetailPattern.xy)), length(dFdy(vDetailPattern.xy))));
+  vec4 ofKind = vec4(equal(vec4(kind), vec4(0., 1., 2., 3.)));
+  float left = mix(sharp, dot(ofKind, ${byKind((mean) => mean.tone)}), blur);
   vec3 plate = diffuseColor.rgb;
   float tone = vDetailPattern.w;
   float strewn = step(2.5, tone) * (1. - step(3.5, tone));
   float gilt = step(.5, tone) * (1. - step(1.5, tone)) + strewn;
-  vec3 worked = mix(plate, mix(vec3(.2, .11, .022), vec3(.62, .37, .075), smoothstep(.5, 1., left)), gilt);
+  float figure = mix(smoothstep(.5, 1., sharp), dot(ofKind, ${byKind((mean) => mean.gilt)}), blur);
+  vec3 worked = mix(plate, mix(vec3(.2, .11, .022), vec3(.62, .37, .075), figure), gilt);
   diffuseColor.rgb = mix(plate, worked, inside);
   etchTone = mix(1., left, inside * (1. - gilt));
-  etchGround = inside * clamp((.98 - left) / .45, 0., 1.);
+  etchGround = inside * mix(clamp((.98 - sharp) / .45, 0., 1.), dot(ofKind, ${byKind((mean) => mean.ground)}), blur);
   etchGilt = inside * gilt;
   // Gilt figures strewn over the plain ground between the bands, where the tone is 3: two lattices, turned apart.
   vec3 facet = cross(ax, ay);
