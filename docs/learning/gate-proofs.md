@@ -676,3 +676,15 @@ In `npm test`, 5 of 5 red:
 
 - A wrong mean, the vine's tone 0.612 for 0.632 (`BAND_MEAN`): `ornament.test.ts`, "expected [ { tone: 0.612, …(2) }, …(3) ] to deeply equal [ { tone: 0.632, …(2) }, …(3) ]".
 - The band's tone faded to its bitten share, its gilt figure faded to its tone, its bitten ground never faded, and the fade read from the screen's x alone: each red in `detail-layer.test.ts`'s "adds the pattern's look", the fragment shader not containing the line the fade's constants make.
+
+### The etched bands' fade under polished steel's mirror, read against a supersampled reference (work unit 35, 6(b)): `tests/e2e/detail.spec.ts`
+
+Under the steel environment (`src/viewer/steel-environment.ts`) the share of speckled pixels at 2.9 m on the small canvas rose from 0.006 to 0.041, over the check's bound of 0.03. The page drawn again four times as wide and tall and box-filtered down, with the bands held at their mean tone in both, read 0.035, and the frame 0.038: two thirds of the frame's speckles were edges a box filter keeps, the faded bands against the plain strips between them, which mirror the court's dark floor and walls, and the medial ridge's crest; 0.013 of the pixels were speckled in the frame alone. Filament's specular anti-aliasing (variance 0.15, threshold 0.2) read 0.053 in place of three.js's own raise of the roughness by the normal's change, and 0.041 on top of it, and was not taken. Past 2 m the check now bounds the share speckled in the frame and not in its reference, at most 0.03.
+
+**Proved red (2026-12-18)**, each fault planted in `src/viewer/detail-pattern.ts` on the finished work and undone, its bytes checked, the test run alone through the gate lock; 3 of 3 red:
+
+- No fade, `BAND_FADE` from 9 to 18 of a band, which leaves the line the reference's page is served held: 0.128 at 2 m, and 0.071 at 2.9 m and 0.104 at 4.5 m speckled in the frame alone (the frame's own share 0.093 and 0.111); red at "at 2.9 m on the small canvas the detailed form's bands are their mean tone: pixels speckled in the frame and not in its reference", received 0.0714.
+- The fade's line written otherwise, `float blur =  smoothstep(`, which draws the same: red at "the patterned material's module, served to the reference's page, holding its fade's line once", received `[0]` for `[1]`.
+- A fade that is always whole, from 0 to 0.01 of a band: 0.005 at 2 m, red at "at 2 m the ornament is drawn".
+
+On the finished work: 0.116 at 2 m, and 0.016 and 0.009 speckled in the frame alone (the frame's own share 0.041 and 0.016, the reference's 0.035 and 0.010).
