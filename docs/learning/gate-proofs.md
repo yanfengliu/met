@@ -514,6 +514,7 @@ The catalogue script's gallery and element rules (docs/research/collection.md, G
 - The entry keeping the record's empty gallery for its pick's (`metadataOf`): red, "expected [ '', 'pick', …(3) ] to deeply equal [ '371', 'pick', …(3) ]".
 - The entry naming an element whose axes its pick all replaces (`sizeOf` without its rule for `"none"`): red in the 22874 test, its element one of the record's parts.
 - The kept run not comparing a gallery its pick gave with the pick (`staleBy`): red in "keeps no placeholder its pick would no longer give", "a gallery a pick gave, dropped since: expected +0 to be 1", the stale placeholder kept and written.
+- The kept run not checking a gallery its pick gave against its space's galleries (`staleBy` without its clause for it; review 2 of work unit 35, F2, made and undone by hand): red in the same test, "a gallery a pick gave, its space’s galleries changed since: expected +0 to be 1", the entry kept that a whole run refuses.
 
 ### The second armour in the model (work unit 35, 22874): `src/model/collection/armour/proxy.test.ts` and its card
 

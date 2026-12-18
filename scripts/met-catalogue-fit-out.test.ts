@@ -272,6 +272,8 @@ describe('the run with fit-out pieces', () => {
     const overridden = await committed(s1(picks, chosen));
     // The plain catalogue with 1247000's gallery marked as its pick's: what a whole run writes for a record that gives none and a pick that gives 162.
     const given: NonNullable<Run['kept']> = { ...plain.kept, entries: plain.kept.entries.map((e) => (e.id === id ? { ...e, galleryFrom: 'pick' as const } : e)) };
+    // Space s1 showing gallery 999 alone, each of its picks overriding its gallery to the 162 its record gives.
+    const elsewhere = withFitOut.map((s, k) => (k === 1 ? { ...s, galleries: ['999'], picks: s.picks.map((p) => ({ ...p, gallery: { value: '162', reason } })) } : s));
     const held = plain.kept.entries.find((e): e is PlaceholderEntry => e.id === id && e.display !== 'fit-out');
     expect([held?.kind, held?.display, held?.date, held?.dateFrom, held?.sizeFrom.d, held?.gallery], 'the plain entry: a figure on a plinth by the rules, the record’s date, its depth estimated').toEqual(['figure', 'plinth', '69–96 CE', undefined, 'estimate', '162']);
     const cases: (readonly [string, NonNullable<Run['kept']>, SpacePicks[], string])[] = [
@@ -286,6 +288,8 @@ describe('the run with fit-out pieces', () => {
       ['a gallery a pick gave, dropped since', given, s1(withFitOut, { id }), '(s1:1247000: its gallery "162" is a pick\'s, and its pick sets none now)'],
       ['a gallery a pick gave, changed since', given, s1(withFitOut, { id, gallery: { value: '161', reason } }), '(s1:1247000: its gallery is "162", an earlier pick\'s, and its pick now sets "161")'],
       ['the space’s gallery changed since', plain.kept, s1(withFitOut, { id }, { galleries: ['999'] }), '(s1:1247000: its gallery "162" is neither one of its space\'s (999) nor its pick\'s override. s1:1254697: its gallery "162" is'],
+      // Every pick of s1 overrides its gallery to 162, which passes each record that gives 162, so 1247000, whose record gave none, is the one difference.
+      ['a gallery a pick gave, its space’s galleries changed since', given, elsewhere, '(s1:1247000: its gallery "162" is a pick\'s, and is not one of its space\'s (999))'],
     ];
     for (const [what, kept, spaces, message] of cases) {
       const { run, writes, lines, asked } = recorder(spaces, (url) => answer(url));
@@ -301,7 +305,6 @@ describe('the run with fit-out pieces', () => {
     expect(await runCatalogue({ ...same.run, kept: overridden.kept })).toBe(0);
     expect(entryLines(same.writes[0]).slice(0, 40)).toEqual(entryLines(overridden.text));
     // Nor is a gallery its pick overrides to, in a space that shows another, as a whole run accepts it (rules.checkGallery).
-    const elsewhere = withFitOut.map((s, k) => (k === 1 ? { ...s, galleries: ['999'], picks: s.picks.map((p) => ({ ...p, gallery: { value: '162', reason } })) } : s));
     expect(await runCatalogue({ ...recorder(elsewhere, (url) => answer(url)).run, kept: plain.kept })).toBe(0);
     // Nor is a gallery its pick gave, while the pick still gives it.
     expect(await runCatalogue({ ...recorder(s1(withFitOut, { id, gallery: { value: '162', reason } }), (url) => answer(url)).run, kept: given })).toBe(0);

@@ -257,7 +257,7 @@ function differs(what: string, holds: string | number, fromPick: boolean, chosen
 /**
  * How a kept placeholder's entry differs from what its pick's own choices give, which need no record to tell: its kind, its display, its date and
  * each dimension against the pick's overrides, set, changed or dropped, and its gallery against the space's galleries and the pick's override, a
- * gallery its pick gave a record that gives none against the pick's (rules.catalogueEntry and rules.checkGallery apply the same). None when a whole run would take the same choices from the pick.
+ * gallery its pick gave a record that gives none against the pick's and the space's galleries (rules.catalogueEntry and rules.checkGallery apply the same). None when a whole run would take the same choices from the pick.
  */
 function staleBy(entry: PlaceholderEntry, pick: Pick, space: SpacePicks): string[] {
   return [
@@ -266,8 +266,11 @@ function staleBy(entry: PlaceholderEntry, pick: Pick, space: SpacePicks): string
     ...differs('date', entry.date, entry.dateFrom === 'pick', pick.date?.value),
     ...(['h', 'w', 'd'] as const).flatMap((axis) => differs(`size.${axis}`, entry.size[axis], entry.sizeFrom[axis] === 'pick', pick.size?.[axis])),
     ...(space.galleries.includes(entry.gallery) || pick.gallery?.value === entry.gallery ? [] : [`its gallery ${JSON.stringify(entry.gallery)} is neither one of its space's (${space.galleries.join(', ')}) nor its pick's override`]),
-    // A gallery its pick gave a record that gives none stands only while the pick still gives it.
+    // A gallery its pick gave a record that gives none stands only while the pick still gives it and it is one of its space's: the pick's override
+    // passes the clause above, as it does for a record that gives that gallery, but a whole run takes it for a record that gives none only from the
+    // space's galleries (rules.checkGallery).
     ...(entry.galleryFrom === 'pick' ? differs('gallery', entry.gallery, true, pick.gallery?.value) : []),
+    ...(entry.galleryFrom === 'pick' && !space.galleries.includes(entry.gallery) ? [`its gallery ${JSON.stringify(entry.gallery)} is a pick's, and is not one of its space's (${space.galleries.join(', ')})`] : []),
   ];
 }
 
