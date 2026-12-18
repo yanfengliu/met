@@ -8,7 +8,7 @@
 import { Vector3 } from './vec.js';
 
 import { curves, span } from './curve.js';
-import { farGrid } from './grid.js';
+import { farGrid, MID_SCALE } from './grid.js';
 import type { Sculpt } from './sculpt.js';
 
 /** One cross-section, placed: centre, side axis (the figure's left) and front axis, and the section's numbers. */
@@ -154,9 +154,11 @@ export interface PlateSpec {
   /** The radius of the roll along those edges (a turned border standing proud of the plate; 0 leaves a plain turned-in edge), and its sides: 3 a round roll, 2 a ridge. */
   readonly roll?: number;
   readonly rollSides?: 2 | 3;
-  /** The most rows and columns the far form keeps (4 rows, and 6 columns round a closed plate or 4 across an open one). */
+  /** The most rows and columns the far form keeps (4 rows, and 8 columns round a closed plate or 6 across an open one), and the mid form ./grid.ts `MID_SCALE` times as many. */
   readonly farRows?: number;
   readonly farColumns?: number;
+  /** True draws the mid form on the near form's grid too: a surface whose relief is its grid (a quilted panel), which thinned reads as a flat sheet. */
+  readonly midFine?: boolean;
   /** False keeps the grid as given (a cloth or felt surface that should keep its folds), instead of splitting cells where the surface turns. */
   readonly smooth?: boolean;
   /** False keeps the grid as given but still smooths the normals across it (a quilted panel already gridded for its relief). */
@@ -248,8 +250,9 @@ function refine(spec: PlateSpec, ts: readonly number[], as: readonly number[], w
 export function plate(sc: Sculpt, spec: PlateSpec): void {
   const { loft } = spec;
   const wrap = spec.wrap === true;
-  // The far form keeps the plate's outline on a coarse grid; the near form is made fine enough to show no facet.
-  const [ts, as] = sc.far ? farGrid(spec, wrap) : spec.smooth === false || spec.refine === false ? [spec.ts, spec.as] : refine(spec, spec.ts, spec.as, wrap);
+  // The far form keeps the plate's outline on a coarse grid; the near form is made fine enough to show no facet, and the mid form thins that grid.
+  const fine = (): readonly [readonly number[], readonly number[]] => (spec.smooth === false || spec.refine === false ? [spec.ts, spec.as] : refine(spec, spec.ts, spec.as, wrap));
+  const [ts, as] = sc.level === 'far' ? farGrid(spec, wrap) : sc.level === 'mid' && spec.midFine !== true ? farGrid(spec, wrap, ...fine(), MID_SCALE) : fine();
   const nt = ts.length;
   const na = as.length;
   if (nt < 2 || na < 2) return;
@@ -303,12 +306,13 @@ export function plate(sc: Sculpt, spec: PlateSpec): void {
     ...(role === undefined ? {} : { role: (i: number, j: number) => role(mid(ts, j, false), mid(as, i, wrap)) }),
     ...(shade === undefined ? {} : { shade: (i: number, j: number) => shade(ts[j] ?? 0, as[i] ?? 0) }),
   });
-  if (!sc.far && spec.smooth !== false) sc.smoothFrom(surface);
-  const depth = sc.far ? 0 : (spec.edge ?? 0);
+  if (sc.level !== 'far' && spec.smooth !== false) sc.smoothFrom(surface);
+  const depth = sc.level === 'far' ? 0 : (spec.edge ?? 0);
   if (depth <= 0) return;
   const which = spec.edges ?? (wrap ? 'se' : 'selr');
   const edgeShade = spec.edgeShade ?? 0.5;
-  const r = spec.roll ?? 0.0022;
+  // The mid form keeps an edge's turn under, the plate's thickness, without its roll.
+  const r = sc.far ? 0 : (spec.roll ?? 0.0022);
   const sides = spec.rollSides ?? 3;
   const on = { s: which.includes('s'), e: which.includes('e'), l: !wrap && which.includes('l'), r: !wrap && which.includes('r') };
   const point = (i: number, j: number): Vector3 => rows[j]?.[((i % na) + na) % na] ?? new Vector3();
@@ -415,7 +419,7 @@ export function lames(sc: Sculpt, spec: LamesSpec): void {
   const cells = spec.cells ?? 1;
   const towardTo = (spec.proud ?? 'to') === 'to';
   const base = spec.base ?? 0;
-  if (sc.far) {
+  if (sc.level === 'far') {
     // One plate for the whole run, at the run's mean stand-off.
     const rows = Math.min(count, spec.farRows ?? 3);
     const off = (t: number, a: number): number => (typeof base === 'function' ? base(t, a) : base) + step * 0.5;

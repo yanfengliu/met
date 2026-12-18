@@ -24,19 +24,26 @@ import { finishingLight, SURROUNDINGS, surroundingsLight } from './metal-light.j
 /** Metres from the eye to an armour's world box within which the page draws its detailed form (work unit 35: at 10 m the far form reads as the near). */
 export const ARMOUR_REACH = 8;
 
+/** What the model places of an armour: standing or mounted, and its detailed and mid forms' triangles. */
+interface Placed {
+  readonly kind: 'standing' | 'mounted';
+  readonly triangles: number;
+  readonly mid: number;
+}
+
 /**
  * The armours of the kit's tables the model places, by Met object id: standing (./standing.ts STANDING) or mounted (./mounted.ts MOUNTED), with
- * their detailed forms' triangles (held by ./kit.test.ts and ./mounted.test.ts).
+ * their detailed and mid forms' triangles (held by ./kit.test.ts and ./mounted.test.ts).
  */
-export const PLACED_ARMOURS: Readonly<Record<number, { readonly kind: 'standing' | 'mounted'; readonly triangles: number }>> = {
-  22973: { kind: 'standing', triangles: 55_358 },
-  22874: { kind: 'mounted', triangles: 110_106 },
+export const PLACED_ARMOURS: Readonly<Record<number, Placed>> = {
+  22973: { kind: 'standing', triangles: 55_358, mid: 18_942 },
+  22874: { kind: 'mounted', triangles: 110_106, mid: 29_786 },
 };
 
 /** Whether the collection places object `id` as a standing kit armour among its placeholders (a mounted one stands in the parade's step). */
 export const isKitArmour = (id: number): boolean => PLACED_ARMOURS[id]?.kind === 'standing';
 
-function placedArmour(id: number): { readonly kind: 'standing' | 'mounted'; readonly triangles: number } {
+function placedArmour(id: number): Placed {
   const placed = PLACED_ARMOURS[id];
   if (placed === undefined) throw new Error(`Object ${String(id)} is no armour the model places from the kit (src/model/collection/armour/far.ts PLACED_ARMOURS).`);
   return placed;

@@ -3,6 +3,8 @@
  * - its detailed form has the bytes ./digests-testing.ts pins, under Node from the kit's first build on, on the page's thread's path (`buildForm`)
  *   and through the worker's own path (`formJob`, the job and its reply crossing as the browser carries them), which tests/e2e/detail.spec.ts holds
  *   Chrome's V8 to as well, and its far form, the timeline's cheap piece, the bytes stated here, Node's, on every build;
+ * - its mid form (./sculpt.ts `Level`) has the bytes ./digests-testing.ts pins, by both paths and as a fresh kit's first build, with its pattern,
+ *   every part of the detailed form and the triangles ./far.ts declares;
  * - it has every part a standing armour has and no other, and stood evenly (its right side's joints the mirror of its left's, where its stance
  *   sets the left foot forward and out), each left part is the mirror of its right one within 2 cm;
  * - cut level, its width is the photograph's within 2 cm at 20 heights and its helmet's within 8 mm at 10, and every limb's plates cut square
@@ -15,12 +17,13 @@
  */
 import { createHash } from 'node:crypto';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { FORMS } from '../../../build/form-kinds.js';
 import { buildForm, digest, formJob, transferables } from '../../../build/forms.js';
 import type { FormData, FormJob } from '../../../build/forms.js';
-import { NEAR_DIGESTS } from './digests-testing.js';
+import { MID_DIGESTS, NEAR_DIGESTS } from './digests-testing.js';
+import { PLACED_ARMOURS } from './far.js';
 import { standingArmourFar, standingRecord } from './form.js';
 import { man } from './figure.js';
 import { mirrored, standing } from './rig.js';
@@ -29,8 +32,9 @@ import type { Built } from './sculpt.js';
 import { STANDING, standingArmour } from './standing.js';
 
 const ID = 22973;
-/** The detailed form's digest, pinned for Node and Chrome, and the far form's SHA-256 as Node builds it (see the header). */
+/** The detailed and mid forms' digests, pinned for Node and Chrome, and the far form's SHA-256 as Node builds it (see the header). */
 const NEAR_DIGEST = NEAR_DIGESTS[ID];
+const MID_DIGEST = MID_DIGESTS[ID];
 const FAR_SHA256 = 'b27c398c8c8137ddbd3e20f833237d6726edec930fa098e6271c842966a27268';
 
 /** Every part a standing armour has. */
@@ -176,6 +180,25 @@ describe('the standing armour 22973 as the kit builds it', () => {
     const bytes = (f: typeof far): string => sha256([f.position, f.normal, f.colour, f.finish, f.index]);
     expect([bytes(far), bytes(standingArmourFar(ID))]).toEqual([FAR_SHA256, FAR_SHA256]);
     expect(far.pattern, 'the far form draws its bands in its colour').toBeUndefined();
+  });
+
+  it('builds its mid form’s pinned bytes by both paths, and first from a fresh kit, with its pattern, every part and the triangles far.ts declares', async () => {
+    const record = standingRecord(ID, 'mid');
+    const direct = buildForm(record, FORMS);
+    expect(digest(direct), 'Node’s bytes').toBe(MID_DIGEST);
+    const job: FormJob = structuredClone({ job: 5, record });
+    const reply = formJob(job, FORMS);
+    if (!('form' in reply)) throw new Error(`The worker's path failed: ${reply.error}`);
+    const arrived = structuredClone(reply, { transfer: transferables(reply) });
+    if (!('form' in arrived)) throw new Error('The reply lost its form on the way.');
+    expect(digest(arrived.form), 'through the worker’s path').toBe(MID_DIGEST);
+    expect(direct.pattern?.length, 'a pattern, four floats a vertex').toBe((direct.position.length / 3) * 4);
+    expect(direct.index.length / 3, 'the triangles far.ts declares').toBe(PLACED_ARMOURS[ID]?.mid);
+    expect([...standingArmour(piece, {}, 'mid').partNames].sort(), 'the detailed form’s parts').toEqual([...PARTS].sort());
+    // A fresh worker's first build may be the mid form: the kit's modules loaded again build it first to the same bytes.
+    vi.resetModules();
+    const fresh = await import('../../../build/form-kinds.js');
+    expect(digest(buildForm(record, fresh.FORMS)), 'the first build of a fresh kit').toBe(MID_DIGEST);
   });
 
   it('has every part a standing armour has and no other, each left part, stood evenly, the mirror of its right within 2 cm', () => {

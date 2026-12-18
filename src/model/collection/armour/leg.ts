@@ -326,7 +326,7 @@ function sabaton(sc: Sculpt, style: LegStyle, drop: number): void {
   );
   const top = span(-HALF, HALF, 8);
   const sole = (a: number): string | undefined => (Math.cos(a) < -0.05 ? 'leather' : undefined);
-  if (sc.far) {
+  if (sc.level === 'far') {
     // The far form: one closed shoe of the same outline.
     const round = FULL(6);
     plate(sc, { loft, ts: [-0.083, -0.01, 0.1, 0.19, 0.218], as: round, wrap: true, off: 0.005, farRows: 5 });

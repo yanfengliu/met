@@ -14,7 +14,7 @@ import { palette } from './roles.js';
 import { standing } from './rig.js';
 import type { Stance } from './rig.js';
 import { Sculpt } from './sculpt.js';
-import type { Built, Palette } from './sculpt.js';
+import type { Built, Level, Palette } from './sculpt.js';
 import { PEASCOD } from './torso.js';
 
 export interface Standing {
@@ -44,7 +44,7 @@ function stand(sc: Sculpt, base: Standing['base']): void {
       if (base.round !== undefined) {
         const r = base.round;
         const ring = (y: number, k: number): Vector3[] =>
-          span(0, 2 * Math.PI, sc.far ? 12 : 40)
+          span(0, 2 * Math.PI, sc.level === 'far' ? 12 : 40)
             .slice(0, -1)
             .map((a) => new Vector3(Math.sin(a) * r * k, y, Math.cos(a) * r * k));
         sc.patch([ring(0, 1), ring(base.height - 0.004, 1), ring(base.height, 0.992)], { wrap: true });
@@ -73,10 +73,10 @@ function stand(sc: Sculpt, base: Standing['base']): void {
 }
 
 /** Builds one standing armour. */
-export function standingArmour(piece: Standing, overrides: Palette = {}, far = false): Built {
-  const figure = man(piece.suit, standing(piece.stance), far);
+export function standingArmour(piece: Standing, overrides: Palette = {}, level: Level = 'near'): Built {
+  const figure = man(piece.suit, standing(piece.stance), level);
   const k = piece.height / topOf(piece.suit);
-  const sc = new Sculpt('steel', far);
+  const sc = new Sculpt('steel', level);
   stand(sc, piece.base);
   sc.merge(figure, new Matrix4().makeTranslation(0, piece.base.height, 0).multiply(new Matrix4().makeScale(k, k, k)));
   return sc.finish(palette({ ...piece.colours, ...overrides }));

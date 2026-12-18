@@ -17,12 +17,10 @@ import type { Matrix4 } from './vec.js';
 export { ETCHED, etched } from './roles.js';
 export type { Finish, Ornament, Palette } from './roles.js';
 
-export type { BandWidths, Built, PatchOptions } from './built.js';
-import type { BandWidths, Built, PatchOptions } from './built.js';
+export type { BandWidths, Built, Level, PatchOptions } from './built.js';
+import type { BandWidths, Built, Level, PatchOptions } from './built.js';
 
-const a3 = new Vector3();
-const b3 = new Vector3();
-const c3 = new Vector3();
+const [a3, b3, c3] = [new Vector3(), new Vector3(), new Vector3()];
 
 export class Sculpt {
   private readonly b = new MeshBuilder();
@@ -42,12 +40,15 @@ export class Sculpt {
   /** A merged finished mesh's own colour and finish, by vertex: r, g, b (linear), roughness, metalness. */
   private readonly fixed: (readonly number[] | undefined)[] = [];
   private current = 0;
-  /** The far form: coarser lofts, no etching, and none of the small things (rivets, rolls, straps). */
+  /** Which form it builds (`Level`). */
+  readonly level: Level;
+  /** A coarse form, the mid or the far: coarser plates (./grid.ts), its edges without their rolls, and no rivets nor straps. */
   readonly far: boolean;
 
-  constructor(role = 'steel', far = false) {
+  constructor(role = 'steel', level: Level = 'near') {
     this.current = this.roleIndex(role);
-    this.far = far;
+    this.level = level;
+    this.far = level !== 'near';
   }
 
   get vertexCount(): number {
@@ -173,11 +174,11 @@ export class Sculpt {
         if (named === null) continue;
         const worked = named !== undefined && (named === ETCHED || named.startsWith(`${ETCHED}:`));
         cellRole[j * cells + i] = named === undefined || worked ? this.current : this.roleIndex(named);
-        if (worked && this.far) {
+        if (worked && this.level === 'far') {
           const [, , ornament = 'run'] = named.split(':');
           cellRole[j * cells + i] = this.roleIndex(`${this.roles[this.current] ?? 'steel'}~${ornament}`);
         }
-        if (worked && !this.far) {
+        if (worked && this.level !== 'far') {
           const [, name = ETCHED, ornament = 'run'] = named.split(':');
           let n = names.get(name);
           if (n === undefined) {
@@ -197,7 +198,7 @@ export class Sculpt {
     const motifShift = motifShifts(banded, cellOrnament, (column, row) => at(column, row).y);
     // A closed patch with flutes keeps its closing column apart, so that the flute coordinate can run on round the seam unbroken (the flute
     // function is asked for column `nu` there); its normal is still the shared one.
-    const seamed = wrap && o.flute !== undefined && !this.far;
+    const seamed = wrap && o.flute !== undefined && this.level !== 'far';
     const plainIds = new Map<number, number>();
     const bandIds = new Map<string, number>();
     const make = (role: number, column: number, j: number, etched: boolean, along: number, across: number): number => {
@@ -213,7 +214,7 @@ export class Sculpt {
         this.along[id] = along;
         this.across[id] = across;
       }
-      const fluted = this.far ? undefined : o.flute?.(seamed && column === nu ? nu : wrapped, j);
+      const fluted = this.level === 'far' ? undefined : o.flute?.(seamed && column === nu ? nu : wrapped, j);
       if (fluted !== undefined) this.flute[id] = Math.max(0, fluted);
       return id;
     };

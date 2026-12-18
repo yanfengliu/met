@@ -1,7 +1,7 @@
 /**
  * The horse under the Met's mounted armours, as a sculpture: a heavy horse of dark bronze-brown with a satin sheen, about 1.5 m at the withers,
  * in the armour kit's frame and pose (hooves on y = 0, facing +X, its right side at +Z) and inside the lofts its bard and saddle are laid on.
- * One pure function of the rig: `horseBody({ joints: horseJoints(pose), lofts: horseLofts(pose) }, 'near' | 'far')` gives one geometry with
+ * One pure function of the rig: `horseBody({ joints: horseJoints(pose), lofts: horseLofts(pose) }, 'near' | 'mid' | 'far')` gives one geometry with
  * `position`, `normal`, `color` and `finish`, its named parts' bounds (trunk, neck, head, tail, each leg, each hoof) and its triangle counts.
  */
 
@@ -16,7 +16,9 @@ import { junctions, neck, tail, trunk } from './trunk.js';
 import { horseWraps } from './wraps.js';
 
 export type { HorseRig } from './rig.js';
-export type Detail = 'near' | 'far';
+export type Detail = 'near' | 'mid' | 'far';
+/** The mid form's share of the near form's grids (../out.ts `density`): the armour kit's mid form, drawn from 3 m out (work unit 35). */
+export const MID_DETAIL = 0.4;
 
 /** The horse's roles: its coat, its hooves, the tail's hair and the eyes. */
 export const HORSE_ROLES: Palette = {
@@ -43,7 +45,7 @@ export function horseMasses(rig: HorseRig): { readonly beast: Beast; readonly le
 }
 
 export function horseBody(rig: HorseRig, detail: Detail = 'near', roles: Palette = {}): Built {
-  const out = new Out('coat', detail === 'far');
+  const out = new Out('coat', detail === 'far', detail === 'mid' ? MID_DETAIL : 1);
   let made: ReturnType<typeof horseMasses> | undefined;
   out.time('masses', () => {
     made = horseMasses(rig);

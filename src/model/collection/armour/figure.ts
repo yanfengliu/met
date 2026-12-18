@@ -13,6 +13,7 @@ import type { LegStyle } from './leg.js';
 import { trunkMatrix } from './rig.js';
 import type { Pose } from './rig.js';
 import { Sculpt } from './sculpt.js';
+import type { Level } from './sculpt.js';
 import { chest, hips } from './felt.js';
 import { backplate, breastplate, fauld, gorget, grandguard, shoulderStraps } from './torso.js';
 import type { Trunk } from './torso.js';
@@ -30,8 +31,8 @@ export function topOf(suit: Suit): number {
   return suit.helm.crown + Math.max(...suit.helm.comb.map(([, h]) => h));
 }
 
-export function man(suit: Suit, pose: Pose, far = false): Sculpt {
-  const sc = new Sculpt('steel', far);
+export function man(suit: Suit, pose: Pose, level: Level = 'near'): Sculpt {
+  const sc = new Sculpt('steel', level);
   sc.as('cloth', () => {
     hips(sc, suit.trunk);
   });

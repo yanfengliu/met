@@ -45,3 +45,11 @@ export interface Built {
   /** The share of etched vertices by their band's width, overall and by part. */
   readonly bandWidths: BandWidths & { readonly parts: Readonly<Record<string, BandWidths>> };
 }
+
+/**
+ * Which form a build makes (docs/design/spec.md, Collection: Armours): 'near', the detailed form the detail layer draws within the near reach;
+ * 'mid', the form it draws out to the mid reach, the near form's plates on coarser grids (./grid.ts `MID_SCALE`), smooth and etched, with the
+ * near form's helmet, gauntlets, sabatons and stand but without its other small things (rivets, straps, rolled edges); 'far', the timeline's cheap
+ * piece, coarser still, its bands drawn as stripes of their mean tone (./roles.ts `FAR_BAND`).
+ */
+export type Level = 'near' | 'mid' | 'far';

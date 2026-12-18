@@ -274,8 +274,8 @@ function finger(sc: Sculpt, base: Matrix4, lengths: readonly number[], r: number
 
 /** The gauntlet's hand, in the hand's frame (from the wrist toward the knuckles; the back of the hand at +X, the thumb at +Z). */
 function hand(sc: Sculpt, style: ArmStyle, curl: number): void {
-  if (sc.far) {
-    // The far form: a closed mitten.
+  if (sc.level === 'far') {
+    // The far form: a closed mitten; the mid form has the near form's fingers on its coarser grids.
     const fist = hanging([
       [-0.01, 0.031, 0.04, 0.039],
       [0.08, 0.027, 0.052, 0.048],

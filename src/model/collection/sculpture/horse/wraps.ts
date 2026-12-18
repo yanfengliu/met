@@ -166,8 +166,9 @@ export function horseWraps(out: Out, b: Beast, rig: HorseRig, legs: readonly Leg
         // by the margin's band, where the two colours would fight.
         const a = add(add(h.c, mul(h.down, -0.03)), mul(h.toe, 0.008));
         const e = add(soleOf(h), mul(h.down, h.standing ? -0.0005 : -0.03));
-        const pts: TubePoint[] = span(0, 1, d(6, 2)).map((t) => ({ o: lerp(a, e, t), axis: h.down, front: h.toe, reach: 0.14 }));
-        wrap(out, { field: b.field(r), rows: tubeRows(pts, { end: h.standing ? 0 : d(10, 2) }), thetas: turn(d(22, 6)), occluder: b.occluder, owners: b.owners(leg.hind ? `hhoof${s}` : `hoof${s}`), claims: [{ c: ring.c, r: ring.r + 0.002 }], margin: 0, debug: debugName(out, `hoof${leg.name}`) });
+        // Never coarser than 4 rings of 14 rays but on the far form: the mid form's 2 of 9 left a standing hoof a wedge of a few triangles.
+        const pts: TubePoint[] = span(0, 1, out.far ? d(6, 2) : Math.max(4, d(6, 2))).map((t) => ({ o: lerp(a, e, t), axis: h.down, front: h.toe, reach: 0.14 }));
+        wrap(out, { field: b.field(r), rows: tubeRows(pts, { end: h.standing ? 0 : d(10, 2) }), thetas: turn(out.far ? d(22, 6) : Math.max(14, d(22, 6))), occluder: b.occluder, owners: b.owners(leg.hind ? `hhoof${s}` : `hoof${s}`), claims: [{ c: ring.c, r: ring.r + 0.002 }], margin: 0, debug: debugName(out, `hoof${leg.name}`) });
       });
     });
   }

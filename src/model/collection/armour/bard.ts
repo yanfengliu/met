@@ -48,24 +48,26 @@ export function boss(sc: Sculpt, p: Vector3, n: Vector3, r: number, h: number, r
   const axis = n.clone().normalize();
   const u = new Vector3().crossVectors(Math.abs(axis.y) < 0.9 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0), axis).normalize();
   const v = new Vector3().crossVectors(axis, u);
-  const sides = sc.far ? 12 : 48;
-  const profile: readonly (readonly [number, number])[] = sc.far
-    ? [
-        [1, 0],
-        [0.6, 0.78],
-        [0.04, 1],
-      ]
-    : [
-        [1.07, -0.02],
-        [1.03, 0.04],
-        [1, 0.1],
-        [0.93, 0.3],
-        [0.8, 0.55],
-        [0.62, 0.76],
-        [0.41, 0.91],
-        [0.2, 0.98],
-        [0.02, 1],
-      ];
+  // The mid form draws the dome as the near form does, round and rayed: it is the bard's boldest shape and is seen from the near form's reach out.
+  const sides = sc.level === 'far' ? 12 : 48;
+  const profile: readonly (readonly [number, number])[] =
+    sc.level === 'far'
+      ? [
+          [1, 0],
+          [0.6, 0.78],
+          [0.04, 1],
+        ]
+      : [
+          [1.07, -0.02],
+          [1.03, 0.04],
+          [1, 0.1],
+          [0.93, 0.3],
+          [0.8, 0.55],
+          [0.62, 0.76],
+          [0.41, 0.91],
+          [0.2, 0.98],
+          [0.02, 1],
+        ];
   const rows = profile.map(([k, z]) =>
     Array.from({ length: sides }, (_, i) => {
       const a = (2 * Math.PI * i) / sides;
@@ -78,7 +80,7 @@ export function boss(sc: Sculpt, p: Vector3, n: Vector3, r: number, h: number, r
   );
   // A sunburst etched round the dome's foot: sixteen rays from the rim 7 cm up toward the crown, each its own band, the crown bright and plain
   // (DT271706).
-  const ring = rays > 0 && !sc.far ? { role: (i: number, j: number): string | undefined => (j >= 1 && j <= 4 && i % 3 < 2 ? etched(`ray ${String(Math.floor(i / 3))}`) : undefined) } : {};
+  const ring = rays > 0 && sc.level !== 'far' ? { role: (i: number, j: number): string | undefined => (j >= 1 && j <= 4 && i % 3 < 2 ? etched(`ray ${String(Math.floor(i / 3))}`) : undefined) } : {};
   sc.patch(rows, { wrap: true, ...ring });
   if (rays > 0 && !sc.far) {
     // The seam between the plates, down through the boss's crown.
@@ -400,10 +402,12 @@ export function saddle(sc: Sculpt, h: HorseLofts, b: Bard): void {
         // Standing up beside the seat as a flap 10 cm over the back (DT271706: its top behind the rider at his hips).
         off: (x, a) => 0.036 + 0.1 * (1 - smooth((Math.abs(a) - 0.15) / 0.4)) + 0.02 * smooth((Math.abs(a) - 1.1) / 0.4) + 0.035 * smooth((Math.abs(a) - 1.45) / 0.4) + (rim(x, a) < 1 ? 0.026 * roll(x, a) : 0.02 * ridge(x)),
         shade: (x, a) => (rim(x, a) < 1 ? 0.6 + 0.4 * roll(x, a) : 0.45 + 0.55 * ridge(x) ** 1.5),
-        // The panel's thickness shows at its edge, rounded; its grid is already as fine as its quilting needs.
+        // The panel's thickness shows at its edge, rounded; its grid is already as fine as its quilting needs, and the mid form keeps it (thinned,
+        // the channels were gone and the panel read as a flat cream sheet from 3 m).
         edge: 0.03,
         roll: 0.012,
         refine: false,
+        midFine: true,
         farRows: 3,
         farColumns: 6,
       });
@@ -415,8 +419,8 @@ export function saddle(sc: Sculpt, h: HorseLofts, b: Bard): void {
     // the rider's thighs by `wrap` and leaning by `lean`.
     const arch = (x: number, height: number, lean: number, wrap: number, reach: number): void => {
       const ring = h.trunk.ring(x);
-      const as = span(-reach, reach, sc.far ? 4 : 18);
-      const rows = (sc.far ? [0, 1] : [0, 0.35, 0.7, 0.92, 1]).map((r) =>
+      const as = span(-reach, reach, sc.level === 'far' ? 4 : sc.far ? 9 : 18);
+      const rows = (sc.level === 'far' ? [0, 1] : sc.far ? [0, 0.35, 0.7, 1] : [0, 0.35, 0.7, 0.92, 1]).map((r) =>
         as.map((a) => {
           const n = ringNormal(ring, a);
           const rise = height * Math.max(0.05, Math.cos((a / reach) * (Math.PI / 2))) ** 0.6 * r;
@@ -425,7 +429,7 @@ export function saddle(sc: Sculpt, h: HorseLofts, b: Bard): void {
             .add(new Vector3(lean * r * r + wrap * (1 - Math.cos(a)) * r, 0, 0));
         }),
       );
-      const role = b.banded && !sc.far ? (_i: number, j: number): string | undefined => (j >= 2 ? ETCHED : undefined) : undefined;
+      const role = b.banded && sc.level !== 'far' ? (_i: number, j: number): string | undefined => (j >= 2 ? ETCHED : undefined) : undefined;
       sc.patch(rows, role ? { role } : {});
       sc.patch(rows, { flip: true, ...(role ? { role } : {}) });
       // Its upper edge rolled.

@@ -4,6 +4,8 @@
  * - its detailed form has the bytes ./digests-testing.ts pins, under Node from the kit's first build on, on the page's thread's path (`buildForm`)
  *   and through the worker's own path (`formJob`, the job and its reply crossing as the browser carries them), with its pattern; its far form, the
  *   timeline's cheap piece, has the bytes stated here on every build, and no pattern;
+ * - its mid form (./sculpt.ts `Level`) has the bytes ./digests-testing.ts pins, by both paths and as a fresh kit's first build, with its pattern,
+ *   every part of the detailed form and the triangles ./far.ts declares;
  * - it has every part an armour for man and horse has and no other: the horse's trunk, neck, head, tail and four legs with their hooves; the
  *   shaffron, crinet, peytral, crupper and saddle; the rider's armour, every part of a standing armour but its stand; the reins, girth and stirrups;
  *   and the lance the court's photographs show in its rider's right fist;
@@ -18,19 +20,20 @@
 import { createHash } from 'node:crypto';
 
 import { Vector3 } from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { FORMS } from '../../../build/form-kinds.js';
 import { buildForm, digest, formJob, transferables } from '../../../build/forms.js';
 import type { FormData, FormJob } from '../../../build/forms.js';
-import { NEAR_DIGESTS } from './digests-testing.js';
+import { MID_DIGESTS, NEAR_DIGESTS } from './digests-testing.js';
 import { PLACED_ARMOURS } from './far.js';
 import { mountedArmourFar, mountedRecord } from './mounted-form.js';
 import { MOUNTED, mountedArmour } from './mounted.js';
 
 const ID = 22874;
-/** The detailed form's digest, pinned for Node and Chrome, and the far form's SHA-256 as Node builds it (see the header). */
+/** The detailed and mid forms' digests, pinned for Node and Chrome, and the far form's SHA-256 as Node builds it (see the header). */
 const NEAR_DIGEST = NEAR_DIGESTS[ID];
+const MID_DIGEST = MID_DIGESTS[ID];
 const FAR_SHA256 = 'e6058b38bee12df8017a3b32b238da63b26196aa7bd24f4f00d2ea39a7df4a2a';
 
 const SIDES = ['pauldron', 'upper cannon', 'couter', 'lower cannon', 'gauntlet', 'tasset', 'cuisse', 'poleyn', 'greave', 'sabaton'];
@@ -70,6 +73,25 @@ describe('the armour for man and horse 22874 as the kit builds it', () => {
     const bytes = (f: typeof far): string => sha256([f.position, f.normal, f.colour, f.finish, f.index]);
     expect([bytes(far), bytes(mountedArmourFar(ID))]).toEqual([FAR_SHA256, FAR_SHA256]);
     expect(far.pattern, 'the far form draws its bands in its colour').toBeUndefined();
+  });
+
+  it('builds its mid form’s pinned bytes by both paths, and first from a fresh kit, with its pattern, every part and the triangles far.ts declares', async () => {
+    const record = mountedRecord(ID, 'mid');
+    const direct = buildForm(record, FORMS);
+    expect(digest(direct), 'Node’s bytes').toBe(MID_DIGEST);
+    const job: FormJob = structuredClone({ job: 6, record });
+    const reply = formJob(job, FORMS);
+    if (!('form' in reply)) throw new Error(`The worker's path failed: ${reply.error}`);
+    const arrived = structuredClone(reply, { transfer: transferables(reply) });
+    if (!('form' in arrived)) throw new Error('The reply lost its form on the way.');
+    expect(digest(arrived.form), 'through the worker’s path').toBe(MID_DIGEST);
+    expect(direct.pattern?.length, 'a pattern, four floats a vertex').toBe((direct.position.length / 3) * 4);
+    expect(direct.index.length / 3, 'the triangles far.ts declares').toBe(PLACED_ARMOURS[ID]?.mid);
+    expect([...mountedArmour(piece, {}, 'mid').partNames].sort(), 'the detailed form’s parts').toEqual([...PARTS].sort());
+    // A fresh worker's first build may be the mid form: the kit's modules loaded again build it first to the same bytes.
+    vi.resetModules();
+    const fresh = await import('../../../build/form-kinds.js');
+    expect(digest(buildForm(record, fresh.FORMS)), 'the first build of a fresh kit').toBe(MID_DIGEST);
   });
 
   it('has every part an armour for man and horse has and no other, and the triangles far.ts declares', () => {

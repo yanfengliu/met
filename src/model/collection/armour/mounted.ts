@@ -22,7 +22,7 @@ import { palette } from './roles.js';
 import { riding, trunkMatrix } from './rig.js';
 import type { Pose } from './rig.js';
 import { ETCHED, Sculpt } from './sculpt.js';
-import type { Built, Palette } from './sculpt.js';
+import type { Built, Level, Palette } from './sculpt.js';
 import { shaffron } from './shaffron.js';
 import { BRIGHT, GERMAN, MILANESE, WORKED } from './riders.js';
 
@@ -321,9 +321,10 @@ function tack(sc: Sculpt, piece: Mounted, lofts: HorseLofts, pose: Pose, place: 
       const w = 0.07;
       const eye = c.clone().add(new Vector3(0, 0.15, 0));
       const out = new Vector3(0, 0, side);
-      if (!sc.far) {
+      if (sc.level !== 'far') {
         // One broad band of steel: up from the eye, down round the outside of the foot, under it as the tread and up the inside, 3 cm wide at
-        // the eye, 5 cm down the sides and 9 cm under the foot; its face turned out from the arch's middle.
+        // the eye, 5 cm down the sides and 9 cm under the foot; its face turned out from the arch's middle. The mid form keeps it, under the
+        // rider's foot, as the near form's.
         const middle = c.clone().add(new Vector3(0, 0.055, 0));
         const arch = (s: number): Vector3[] => [
           eye.clone().add(new Vector3(0, 0, s * 0.012)),
@@ -388,11 +389,11 @@ function tack(sc: Sculpt, piece: Mounted, lofts: HorseLofts, pose: Pose, place: 
 }
 
 /** Builds one armour for man and horse. */
-export function mountedArmour(piece: Mounted, overrides: Palette = {}, far = false): Built {
-  const sc = new Sculpt('steel', far);
+export function mountedArmour(piece: Mounted, overrides: Palette = {}, level: Level = 'near'): Built {
+  const sc = new Sculpt('steel', level);
   // The horse's body is the sculpture kit's (./body/horse), built on this kit's joints and lofts, which the bard is laid on.
   const lofts = horseLofts(piece.pose);
-  const body = horseBody({ joints: horseJoints(piece.pose), lofts }, far ? 'far' : 'near');
+  const body = horseBody({ joints: horseJoints(piece.pose), lofts }, level);
   sc.mergeFinished(body, 'coat', body.partRanges, 'horse ');
   shaffron(sc, lofts, piece.bard);
   crinet(sc, lofts, piece.bard);
@@ -407,7 +408,7 @@ export function mountedArmour(piece: Mounted, overrides: Palette = {}, far = fal
     .makeTranslation(0.03, seat - (piece.suit.trunk.fork + 0.03) * k, 0)
     .multiply(new Matrix4().makeRotationY(Math.PI / 2))
     .multiply(new Matrix4().makeScale(k, k, k));
-  sc.merge(man(piece.suit, pose, far), matrix);
+  sc.merge(man(piece.suit, pose, level), matrix);
   // The hands lean with the trunk (./figure.ts `man`).
   const waist = piece.suit.trunk.waist;
   const lean = trunkMatrix(pose, waist);

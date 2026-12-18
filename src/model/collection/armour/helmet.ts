@@ -108,7 +108,7 @@ function shellLoft(h: Helm): ReturnType<typeof upright> {
 
 /** A dark round hole lying on the shell at (y, a): a breath. */
 function hole(sc: Sculpt, shell: ReturnType<typeof upright>, y: number, a: number, r: number, off: number): void {
-  if (sc.far) return;
+  if (sc.level === 'far') return;
   const ring = shell.ring(y);
   const c = ringPoint(ring, a, off);
   const n = ringNormal(ring, a);
@@ -121,7 +121,7 @@ function hole(sc: Sculpt, shell: ReturnType<typeof upright>, y: number, a: numbe
 
 /** A dark slot lying on the shell from (y0, a0) to (y1, a1), `width` wide. */
 function slot(sc: Sculpt, shell: ReturnType<typeof upright>, y0: number, a0: number, y1: number, a1: number, width: number, off: number): void {
-  if (sc.far) return;
+  if (sc.level === 'far') return;
   const p0 = ringPoint(shell.ring(y0), a0, off);
   const p1 = ringPoint(shell.ring(y1), a1, off);
   const n = ringNormal(shell.ring((y0 + y1) / 2), (a0 + a1) / 2);
@@ -181,12 +181,12 @@ function skullBowl(sc: Sculpt, h: Helm): { crest: Vector3[]; normals: Vector3[] 
     return (lo + hi) / 2;
   };
   // Half the lines, from the crest out: the comb's foot, a fillet, the band beside the comb, the plain, the wide band down the side, and on round.
-  const half: readonly Line[] = sc.far
+  const half: readonly Line[] = sc.level === 'far'
     ? [{ side: 0 }, { side: 0.3 }, { side: 0.7 }, { side: 1.1 }, { side: Math.PI / 2 }]
     : [{ side: 0 }, { side: 0.036 }, { side: 0.06 }, { side: 0.165 }, { side: 0.27 }, { side: 0.44 }, { side: 0.6 }, { side: 0.71 }, { side: 0.82 }, { side: 1.0 }, { side: 1.2 }, { side: 1.4 }, { side: Math.PI / 2 }];
   // Across the skull from the right ear to the left.
   const lines = [...[...half].reverse().map((line) => ({ line, mirror: -1 })), ...half.slice(1).map((line) => ({ line, mirror: 1 }))];
-  const us = sc.far ? span(0, 1, 5) : [0, 0.014, 0.027, 0.04, 0.047, 0.075, 0.12, 0.17, 0.23, 0.29, 0.35, 0.41, 0.47, 0.53, 0.59, 0.65, 0.71, 0.77, 0.83, 0.88, 0.93, 0.97, 1];
+  const us = sc.level === 'far' ? span(0, 1, 5) : [0, 0.014, 0.027, 0.04, 0.047, 0.075, 0.12, 0.17, 0.23, 0.29, 0.35, 0.41, 0.47, 0.53, 0.59, 0.65, 0.71, 0.77, 0.83, 0.88, 0.93, 0.97, 1];
   const starts = new Map<number, number>();
   const startOf = (theta: number): number => {
     let from = starts.get(theta);
@@ -208,7 +208,7 @@ function skullBowl(sc: Sculpt, h: Helm): { crest: Vector3[]; normals: Vector3[] 
   const REST = [0.3, 0.55, 0.8, 1];
   const SAMPLES = 72;
   const rowOf = (u: number, mirror: number): Vector3[] => {
-    if (sc.far) return half.map((line) => point(line, mirror, u));
+    if (sc.level === 'far') return half.map((line) => point(line, mirror, u));
     const run: Vector3[] = [];
     const length: number[] = [0];
     for (let k = 0; k <= SAMPLES; k++) {
@@ -249,7 +249,7 @@ function skullBowl(sc: Sculpt, h: Helm): { crest: Vector3[]; normals: Vector3[] 
         }
       : {}),
     role: (i, j) => {
-      if (!h.banded || j === 0 || sc.far) return undefined;
+      if (!h.banded || j === 0 || sc.level === 'far') return undefined;
       // The cell's place out from the crest, counted in lines: 0 the comb's foot, 1 the fillet, 2 and 3 the band beside the comb, 4 and 5
       // the plain, 6 and 7 the band down the side, then on to the ear.
       const out = Math.min(Math.abs(i - CREST), Math.abs(i + 1 - CREST));
@@ -259,7 +259,7 @@ function skullBowl(sc: Sculpt, h: Helm): { crest: Vector3[]; normals: Vector3[] 
       return out === 2 || out === 3 || out === 6 || out === 7 ? ETCHED : undefined;
     },
   });
-  if (!sc.far) sc.smoothFrom(bowl);
+  if (sc.level !== 'far') sc.smoothFrom(bowl);
   // The crest, for the comb: its points and the skull's outward direction there.
   const crest = us.map((u) => point({ side: 0 }, 1, u));
   const normals = us.map((u) => {
@@ -276,7 +276,7 @@ function skullBowl(sc: Sculpt, h: Helm): { crest: Vector3[]; normals: Vector3[] 
 function comb(sc: Sculpt, h: Helm, crest: readonly Vector3[], normals: readonly Vector3[]): void {
   const height = curve(h.comb);
   const half = h.combWidth / 2;
-  const sides = sc.far ? 4 : 10;
+  const sides = sc.level === 'far' ? 4 : 10;
   const n = crest.length;
   // Finer along the crest than the skull's rows: each span split in three.
   const places: { p: Vector3; up: Vector3; u: number }[] = [];
@@ -285,7 +285,7 @@ function comb(sc: Sculpt, h: Helm, crest: readonly Vector3[], normals: readonly 
     const q = crest[k + 1] ?? p;
     const a = normals[k] ?? new Vector3(0, 1, 0);
     const b = normals[k + 1] ?? a;
-    const parts = sc.far ? 1 : 3;
+    const parts = sc.level === 'far' ? 1 : 3;
     for (let s = 0; s < parts; s++) places.push({ p: p.clone().lerp(q, s / parts), up: a.clone().lerp(b, s / parts).normalize(), u: (k + s / parts) / (n - 1) });
   }
   places.push({ p: crest[n - 1] ?? new Vector3(), up: normals[n - 1] ?? new Vector3(0, 1, 0), u: 1 });
@@ -324,7 +324,7 @@ export function closeHelmet(sc: Sculpt, h: Helm): void {
     const { crest, normals } = skullBowl(sc, h);
     comb(sc, h, crest, normals);
     // The pivots: a rosette at each temple.
-    if (!sc.far) {
+    if (sc.level !== 'far') {
       for (const side of [1, -1]) {
         const ring = shell.ring(pivotY);
         sc.stud(ringPoint(ring, side * pivotA, 0.006), ringNormal(ring, side * pivotA), 0.0085, 0.0035, 10);
@@ -433,7 +433,7 @@ export function closeHelmet(sc: Sculpt, h: Helm): void {
     plate(sc, {
       loft: shell,
       ts: [h.chin - 0.013, h.chin - 0.006, h.chin - 0.003, h.chin + 0.001, h.chin + 0.008],
-      as: FULL(sc.far ? 8 : 28),
+      as: FULL(sc.level === 'far' ? 8 : 28),
       wrap: true,
       off: (t) => 0.004 + 0.008 * Math.max(0, 1 - Math.abs(t - h.chin + 0.003) / 0.0055) ** 0.6,
       flutes: (t, a) => 5 + (a / (2 * Math.PI)) * 150 + (t - h.chin) / 0.004,
