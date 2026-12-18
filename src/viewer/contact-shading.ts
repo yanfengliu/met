@@ -143,7 +143,7 @@ export function supportsContactShading(renderer: WebGLRenderer): boolean {
 const filtered = { type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter } as const;
 // Four colour and depth samples, their resolve and one half-size texture take about
 // 61 bytes per drawing-buffer pixel. Keep this below 512 MiB even on a Retina display.
-const MAX_PIXELS = 3840 * 2160;
+export const MAX_PIXELS = 3840 * 2160;
 
 export class ContactShading {
   private readonly room = new WebGLRenderTarget(1, 1, { ...filtered, samples: 4, depthTexture: new DepthTexture(1, 1) });

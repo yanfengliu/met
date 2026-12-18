@@ -26,7 +26,8 @@
  *   spans 0.09 of a band, and fades to its mean tone where a pixel spans its strokes (src/viewer/detail-pattern.ts `BAND_FADE`): at 2.9 m on a
  *   canvas 360 pixels tall, in detail, and at 4.5 m on one 720 tall, in its mid form. Each reading is of the speckled pixels about the
  *   breastplate's middle (`speckles`): at 2 m their share; past it, the share speckled in the frame and not in its supersampled reference
- *   (`reference`), the page drawn from the same camera on a canvas four times as wide and tall with its bands held at their mean tone, what the
+ *   (`reference`), the page drawn from the same camera on a canvas four times as wide and tall at 2.9 m and three at 4.5 m, each within contact
+ *   shading's limit (src/viewer/contact-shading.ts `MAX_PIXELS`) and so drawn as the frame is, with its bands held at their mean tone, what the
  *   design draws there. Under polished steel's mirror the frame's own share counts edges a box filter keeps, the bands' mean tone against the plain
  *   strips between them, which mirror the court's dark floor and walls, and the medial ridge's crest: 0.041 at 2.9 m, and 0.035 in the reference
  *   (work unit 35, 6(b)). Before the fade the share was 0.127, 0.046 and 0.072, read as dark specks at 6 m (work unit 35, Landing 1's Outcome).
@@ -48,6 +49,7 @@ import { MID_DIGESTS, NEAR_DIGESTS } from '../../src/model/collection/armour/dig
 import { armourDetail, PLACED_ARMOURS } from '../../src/model/collection/armour/far.js';
 import { FIT_OUT } from '../../src/model/collection/fit-out.js';
 import { FIT_OUT_VIEWS, spawnText } from '../../src/model/collection/fit-out-testing.js';
+import { MAX_PIXELS } from '../../src/viewer/contact-shading.js';
 import { facts, open, settle, watchErrors } from './helpers.js';
 import type { Facts } from './helpers.js';
 
@@ -58,8 +60,6 @@ const FREYBERG_VIEW = FIT_OUT_VIEWS.find((view) => view.id === FIT_OUT.freybergA
 const BREAST = [79.4, 5.35, -82.6] as const;
 /** How far a pixel's luminance (0 to 1) may stand off the median of its 3 by 3 neighbours before it counts as a speckle. */
 const SPECKLE = 0.06;
-/** How many times as wide and tall a frame's supersampled reference is drawn. */
-const SUPERSAMPLED = 4;
 /** The patterned material's fade (src/viewer/detail-pattern.ts), and the same held at 1, as the reference's page is served it. */
 const FADE = 'float blur = smoothstep(';
 const HELD = 'float blur = 1. + 0. * smoothstep(';
@@ -125,12 +125,14 @@ function speckles(area: Area): boolean[] {
 const share = (pixels: readonly boolean[]): number => pixels.filter(Boolean).length / pixels.length;
 
 /**
- * A frame's supersampled reference: the page opened by `query` again, in a tab of its own on a canvas SUPERSAMPLED times as wide and tall as the
+ * A frame's supersampled reference: the page opened by `query` again, in a tab of its own on a canvas `scale` times as wide and tall as the
  * frame's `width` by `height`, with its bands held at their mean tone at every distance, its window read in the frame's pixels. The tab is served
  * the patterned material's module with its fade's line held at 1, a line the module holds once, and a line before it that counts on the page's
  * global each run of the module, which the page runs once: a fade written otherwise fails here, never leaving the reference drawn as the frame.
  */
-async function reference(page: Page, query: string, width: number, height: number, metres: number): Promise<{ readonly area: Area; readonly facts: Facts }> {
+async function reference(page: Page, query: string, width: number, height: number, metres: number, scale: number): Promise<{ readonly area: Area; readonly facts: Facts }> {
+  // Over contact shading's limit the page draws without it, and the reference would not be the frame's path (src/viewer/contact-shading.ts).
+  expect(width * scale * height * scale, `the reference’s canvas, ${String(scale)} times the frame’s, within contact shading’s limit`).toBeLessThanOrEqual(MAX_PIXELS);
   const tab = await page.context().newPage();
   const errors = watchErrors(tab);
   const served: number[] = [];
@@ -140,11 +142,11 @@ async function reference(page: Page, query: string, width: number, height: numbe
     served.push(code.split(FADE).length - 1);
     await route.fulfill({ response, body: `globalThis.${HELD_MARK} = (globalThis.${HELD_MARK} ?? 0) + 1;\n${code.replace(FADE, HELD)}` });
   });
-  await tab.setViewportSize({ width: width * SUPERSAMPLED, height: height * SUPERSAMPLED });
+  await tab.setViewportSize({ width: width * scale, height: height * scale });
   const facts = await open(tab, query);
   expect(served, 'the patterned material’s module, served to the reference’s page, holding its fade’s line once').toEqual([1]);
   expect(await tab.evaluate((mark) => (globalThis as unknown as Record<string, unknown>)[mark], HELD_MARK), 'the module so served, run by the reference’s page once').toBe(1);
-  const area = await readWindow(tab, 0.08, 0.12, metres, facts.camera.fov, SUPERSAMPLED);
+  const area = await readWindow(tab, 0.08, 0.12, metres, facts.camera.fov, scale);
   errors.expectClean();
   await tab.close();
   return { area, facts };
@@ -262,8 +264,8 @@ test.describe('the detail layer, with the armours 22973 and 22874', () => {
     const [standing, rider] = [PLACED_ARMOURS[22973], PLACED_ARMOURS[22874]];
     if (standing === undefined || rider === undefined) throw new Error('The model places no armour 22973 or 22874 (src/model/collection/armour/far.ts).');
     // From an orbit camera straight before the breastplate's middle, on a canvas `height` pixels tall: the speckles of a region 16 cm wide and 24
-    // cm tall about it, read before the click, and with `supersampled` those of its reference.
-    const look = async (metres: number, height: number, supersampled: boolean) => {
+    // cm tall about it, read before the click, and with a `scale` those of its reference drawn that many times as wide and tall.
+    const look = async (metres: number, height: number, scale: number | null) => {
       const width = (height * 16) / 9;
       await page.setViewportSize({ width, height });
       const z = Number((BREAST[2] + metres).toFixed(3));
@@ -276,8 +278,8 @@ test.describe('the detail layer, with the armours 22973 and 22874', () => {
       await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
       await expect.poll(async () => (await facts(page)).label?.id, `the canvas centre, ${String(metres)} m before the breastplate, is 22973`).toBe('22973');
       const inFrame = speckles(frame);
-      if (!supersampled) return { speckled: share(inFrame), added: Number.NaN, referenced: Number.NaN, detail: f.detail };
-      const held = await reference(page, query, width, height, metres);
+      if (scale === null) return { speckled: share(inFrame), added: Number.NaN, referenced: Number.NaN, detail: f.detail };
+      const held = await reference(page, query, width, height, metres, scale);
       expect([held.facts.camera.position, held.facts.camera.target, held.facts.camera.fov], `${String(metres)} m: the reference’s camera, the frame’s`).toEqual([f.camera.position, f.camera.target, f.camera.fov]);
       expect([held.facts.detail.drawn, held.facts.detail.mid, held.facts.detail.triangles], `${String(metres)} m: the reference’s forms, the frame’s`).toEqual([f.detail.drawn, f.detail.mid, f.detail.triangles]);
       expect([held.area.w, held.area.h, ...held.area.canvas], `${String(metres)} m: the reference’s window and canvas in the frame’s pixels`).toEqual([frame.w, frame.h, ...frame.canvas]);
@@ -287,11 +289,11 @@ test.describe('the detail layer, with the armours 22973 and 22874', () => {
     // A pixel spans 0.09 of a 2.5 cm band at 2 m on a canvas 720 pixels tall, where the ornament's finest strokes are drawn, and 0.27 at 2.9 m on
     // one 360 tall, and 0.21 at 4.5 m on one 720 tall, where its broadest are under a pixel (src/viewer/detail-pattern.ts, `BAND_FADE`): what a
     // pixel spans at 6 m on a canvas 960 pixels tall.
-    const near = await look(2, 720, false);
-    const nearFaded = await look(2.9, 360, true);
-    const midFaded = await look(4.5, 720, true);
+    const near = await look(2, 720, null);
+    const nearFaded = await look(2.9, 360, 4);
+    const midFaded = await look(4.5, 720, 3);
     console.log(
-      `22973's breastplate: the share of speckled pixels at 2 m, in detail, ${near.speckled.toFixed(3)}; the share speckled in the frame and not in its reference, drawn four times as wide and tall with the bands held at their mean tone, ${nearFaded.added.toFixed(3)} at 2.9 m on the small canvas, in detail, and ${midFaded.added.toFixed(3)} at 4.5 m, in its mid form (the frame's own share ${nearFaded.speckled.toFixed(3)} and ${midFaded.speckled.toFixed(3)}, the reference's ${nearFaded.referenced.toFixed(3)} and ${midFaded.referenced.toFixed(3)})`,
+      `22973's breastplate: the share of speckled pixels at 2 m, in detail, ${near.speckled.toFixed(3)}; the share speckled in the frame and not in its reference, drawn four and three times as wide and tall with the bands held at their mean tone, ${nearFaded.added.toFixed(3)} at 2.9 m on the small canvas, in detail, and ${midFaded.added.toFixed(3)} at 4.5 m, in its mid form (the frame's own share ${nearFaded.speckled.toFixed(3)} and ${midFaded.speckled.toFixed(3)}, the reference's ${nearFaded.referenced.toFixed(3)} and ${midFaded.referenced.toFixed(3)})`,
     );
     for (const [where, reading] of [['at 2 m', near], ['at 2.9 m on the small canvas', nearFaded]] as const) {
       expect([reading.detail.drawn, reading.detail.mid, reading.detail.triangles], `${where}: 22973 in detail, 22874 in its mid form`).toEqual([2, 1, standing.triangles + rider.mid]);
