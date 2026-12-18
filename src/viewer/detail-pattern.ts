@@ -149,7 +149,7 @@ export const PATTERN_NORMAL = /* glsl */ `
 export const PATTERN_ROUGHNESS = 'roughnessFactor = clamp(mix(vDetailFinish.x, .4, etchGilt) + .3 * etchGround, .05, 1.);';
 export const PATTERN_METALNESS = 'metalnessFactor = mix(vDetailFinish.y, .9, etchGilt);';
 
-/** Before the exhibit light: polished plate mirrors the room (src/model/collection/armour/metal-light.ts). */
+/** Before the exhibit light: polished plate mirrors its surroundings, raised (src/model/collection/armour/metal-light.ts). */
 export const PATTERN_SURROUNDINGS = surroundingsLight('detailSurroundings');
 
 /** Last: the light the plate gives back held under its shoulder, and the etching's tone laid over all of it. */

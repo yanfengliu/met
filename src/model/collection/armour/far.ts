@@ -9,7 +9,7 @@
  * The far form is the armour's open plates and its stand, a sheet (src/model/lib/sheet.ts): the cut leaves its back uncapped, as a cut through a
  * hollow armour shows, and so under the cut the detail layer may draw the detailed or mid form, clipped by the same plane and as open
  * (src/viewer/detail-near.ts). It is drawn from both sides, as the detailed form is, and lit as it is: its colour the square roots of its linear
- * values, squared in the vertex shader, its roughness and metalness on its vertices, the room's reflection raised and the light it gives back held
+ * values, squared in the vertex shader, its roughness and metalness on its vertices, its reflection raised and the light it gives back held
  * under a shoulder (./metal-light.ts), and the exhibit light between; polished steel (src/build/steel.ts), it mirrors the steel environment as the
  * detailed form does (src/viewer/steel-environment.ts), so neither changes tone where one gives way to the other.
  * The walk passes through the far form (`userData.solid === false`) and meets instead the armour's proxy, a closed box over the far form's plan
