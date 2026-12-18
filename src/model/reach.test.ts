@@ -15,7 +15,7 @@
  *   the walker passes only on some other line can be missed; a place the fill reaches, the walker reaches, as the replay shows.
  * - Where: inside the building's outline (src/model/site/footprint.ts) and the strip of the front steps and plaza on the axis (|X| ≤ 23.47 m, from the
  *   facade to 0.5 m short of the curb), so the fill walks neither the park nor the avenue.
- * - Artworks: the 94 placeholders, and each built part of each fit-out piece of the collection (src/model/collection/fit-out.ts: the gate and the
+ * - Artworks: the 93 placeholders, and each built part of each fit-out piece of the collection (src/model/collection/fit-out.ts: the gate and the
  *   temple of Dendur, Diana, the loggia, the choir screen), whose pieces are those its step tags and whose floor is the one a visitor stands on.
  * - Met: an artwork when, from a place the fill reaches, the walker let go of the keys there comes to rest on the artwork's floor (feet within 0.6 m of its
  *   placement's level) with an eye (`Walker.eye()`, the eye the page draws from) whose look target, turned to one of the artwork's aims within the
@@ -384,10 +384,10 @@ describe('reachability from the Great Hall spawn, by the walk mode’s walker', 
     expect(misses('artwork')).toEqual([]);
   });
 
-  it('counts the 94 placeholders and the fit-out pieces’ six parts among those artworks, and reaches each part: the gate and the temple of Dendur, Diana, the loggia, the choir screen, the armour 22874', () => {
+  it('counts the 93 placeholders and the fit-out pieces’ six parts among those artworks, and reaches each part: the gate and the temple of Dendur, Diana, the loggia, the choir screen, the armour 22874', () => {
     const artworks = targets.filter((t) => t.group === 'artwork');
     const parts = artworks.filter((t) => t.name.startsWith(`${FIT_OUT_GROUP}: `));
-    expect(artworks.length - parts.length, 'placeholders').toBe(94);
+    expect(artworks.length - parts.length, 'placeholders').toBe(93);
     const names = ['547802 (the gate of the Temple of Dendur)', '547802 (the Temple of Dendur)', '11998 (Diana on her pedestal)', '133 (the loggia from Laurelton Hall)', '201926 (the choir screen from Valladolid)', '22874 (the armour for man and horse 22874)'];
     expect(parts.map((t) => t.name)).toEqual(names.map((name) => `${FIT_OUT_GROUP}: ${name}`));
     // Each was met at a place of the fill, by a path walked again from the spawn, and seen again from there.

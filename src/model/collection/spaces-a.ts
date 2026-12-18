@@ -85,7 +85,6 @@ const ARMOR: readonly Placement[] = [
   { id: 24696, x: 62.4, z: SOUTH_STRIP, floor: ARMOR_FLOOR, facing: FACE.east },
   { id: 35935, x: 70.4, z: SOUTH_STRIP, floor: ARMOR_FLOOR, facing: FACE.east },
   { id: 22973, x: 79.4, z: SOUTH_STRIP, floor: ARMOR_FLOOR, facing: FACE.east },
-  { id: 35936, x: 62.4, z: NORTH_STRIP, floor: ARMOR_FLOOR, facing: FACE.west },
   { id: 851637, x: 70.4, z: NORTH_STRIP, floor: ARMOR_FLOOR, facing: FACE.west },
   { id: 22907, x: 79.4, z: NORTH_STRIP, floor: ARMOR_FLOOR, facing: FACE.west },
   { id: 22761, x: 88.4, z: SOUTH_STRIP, floor: ARMOR_FLOOR, facing: FACE.east },

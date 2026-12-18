@@ -63,7 +63,6 @@ export const SPACES: readonly SpacePicks[] = [
       { id: 24696 },
       { id: 35935 },
       { id: 22973 },
-      { id: 35936 },
       { id: 851637 },
       { id: 22907, size: { h: 1.8, reason: 'a man’s jousting armour as mounted; the record gives only the weights of its parts, and the other standing armours of the court are 1.73 to 1.82 m' } },
       { id: 22761 },
