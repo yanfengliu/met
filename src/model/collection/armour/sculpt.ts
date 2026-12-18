@@ -10,6 +10,7 @@ import { bands, motifShifts } from './band.js';
 import { MeshBuilder, tubeInto } from './mesh.js';
 import { ETCHED, FAR_BAND, KIND } from './roles.js';
 import type { Ornament, Palette } from './roles.js';
+import { storedDistanceSq, storedNormal } from './stored.js';
 import { Box, Vector3, linearOfHex } from './vec.js';
 import type { Matrix4 } from './vec.js';
 
@@ -130,8 +131,9 @@ export class Sculpt {
       for (let i = 0; i < cells; i++) {
         const [pa, pb, pc, pd] = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
         const [ka, kb, kc, kd] = [key(i, j), key(i + 1, j), key(i + 1, j + 1), key(i, j + 1)];
-        // Split along the shorter diagonal: a curved cell folds least across it.
-        const bd = pb.distanceToSquared(pd) < pa.distanceToSquared(pc);
+        // Split along the shorter diagonal: a curved cell folds least across it. Measured on the corners as the form stores them (./stored.ts): a
+        // cell square in its plane has two equal ones, which in float64 each engine may split its own way (review 2 of work unit 35, F0).
+        const bd = storedDistanceSq(pb, pd) < storedDistanceSq(pa, pc);
         diagonal.push(bd);
         if (bd) {
           face(ka, kb, kd, pa, pb, pd);
@@ -408,6 +410,7 @@ export class Sculpt {
   /** The one mesh of the figure, coloured and finished by `palette`, with its pattern, its parts' bounds and its triangle counts. */
   finish(palette: Palette): Built {
     const mesh = this.b.build();
+    for (let i = 0; i < mesh.normal.length; i++) mesh.normal[i] = storedNormal(mesh.normal[i] ?? 0);
     const count = mesh.position.length / 3;
     const colour = new Float32Array(count * 3);
     const finish = new Float32Array(count * 2);

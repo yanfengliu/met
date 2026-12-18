@@ -546,6 +546,17 @@ Each fault in `src/viewer/detail-layer.ts` made, run and undone by the studio's 
 - No handling of a compile that fails: no warning, `[]` for the one expected, and the forms never let in.
 - No handling of a compile that throws at once, the call outside the `try` (review 2 of work unit 35, F1; made and undone by hand): "throws at once: expected [Function] to not throw an error but 'Error: the context was lost' was thrown", the throw leaving the frame, which on the page is `src/main.ts`'s frame loop.
 
+### The detailed forms' bytes in Chrome (work unit 35, review 2, F0): `tests/e2e/detail.spec.ts`, with `src/model/collection/armour/digests-testing.ts`
+
+Review 2 found the armours' digests to be Node's alone: built in headless Chrome, 22874 was `1cf40360` against Node's `f1cde594`, and 22973 `97407664` against `575b834c`, the same counts, with 96 and 39 cells split along the other diagonal and the normals beside them, since Chrome's V8 rounds `Math.sin` and its kin otherwise than Node's in the last place. With the cells' diagonals and the wraps' tests made on float32 positions, the browser check found 22973 equal and 22874 still apart, `718ca210` against `ac110bf9`: 38 normal components of the girth, the peytral and the crupper, 4e-17 to 5e-15 from 0 in one engine and 0 or another such value in the other, which a float32 keeps near 0. With a normal's components stored to 2^-24, both are equal: `77fbaf73` and `fb525e0f` on the page's thread and in the worker.
+
+Each rounding undone by the studio's `tmp/armour-dev/red-f0.sh` (2026-12-17), Node's digests and far forms' SHA-256 pinned for that state so that every Node test of the two armours passes, 6 of 6, then the browser check run and the files put back:
+
+- The armour kit's cell diagonal chosen on float64 corners (`sculpt.ts` without `stored.ts`'s `storedDistanceSq`): red, Chrome `7adcec61` and `fe34bce1` against Node's `c8860c04` and `b1ac8dba`, both armours.
+- The sculpture kit's working positions kept in float64 (`out.ts` `Out.vertex` without `Math.fround`), so a wrap's dropped triangles and diagonals are tested on them: red, 22874 `85e1ee2d` against `4318f8b1`; 22973, which no wrap builds, equal.
+- The normals stored as a float32 rounds them, not to 2^-24 (`Sculpt.finish` without `storedNormal`): red, 22874 `718ca210` against `ac110bf9`; 22973 equal.
+- A component that rounds to 0 from below stored as −0 (`storedNormal` returning `q`): red, 22874 `b26c7d8f` against `e89b5f0f`, where one engine's −4e-17 is the other's +4e-17; 22973 equal.
+
 ### The dev server's own Vite cache: `scripts/met-port.test.ts` and `tests/e2e/network.spec.ts`
 
 The defect (2026-12-17, never on main): two `npm run verify` runs of one tree failed at the same three `parts.html` tests, about five minutes in, with `504 (Outdated Optimize Dep)` for `three_examples_jsm_controls_OrbitControls__js.js`. A studio's capture tool, started in the checkout with a Vite config of its own (`configFile: false`) and no `cacheDir`, used Vite's default `node_modules/.vite`, the folder the e2e dev server used too, and replaced it whole with its own two dependencies; the parts page's, which the e2e server had not yet served, were gone when a test first asked. Since then `vite.config.ts` gives the server on each port a cache of its own (`metCacheDir`, `node_modules/.vite-met/<port>`).

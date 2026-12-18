@@ -1,8 +1,8 @@
 /**
  * The standing armour of field and tilt, Met object 22973 (./standing.ts, ./form.ts), as the armour kit builds it for the detail layer:
- * - its detailed form has the bytes stated here, the same on the page's thread (`buildForm`), through the worker's own path (`formJob`, the job and
- *   its reply crossing as the browser carries them) and under Node, from the kit's first build on, and its far form, the timeline's cheap piece,
- *   the same bytes on every build;
+ * - its detailed form has the bytes ./digests-testing.ts pins, under Node from the kit's first build on, on the page's thread's path (`buildForm`)
+ *   and through the worker's own path (`formJob`, the job and its reply crossing as the browser carries them), which tests/e2e/detail.spec.ts holds
+ *   Chrome's V8 to as well, and its far form, the timeline's cheap piece, the bytes stated here, Node's, on every build;
  * - it has every part a standing armour has and no other, and stood evenly (its right side's joints the mirror of its left's, where its stance
  *   sets the left foot forward and out), each left part is the mirror of its right one within 2 cm;
  * - cut level, its width is the photograph's within 2 cm at 20 heights and its helmet's within 8 mm at 10, and every limb's plates cut square
@@ -20,6 +20,7 @@ import { describe, expect, it } from 'vitest';
 import { FORMS } from '../../../build/form-kinds.js';
 import { buildForm, digest, formJob, transferables } from '../../../build/forms.js';
 import type { FormData, FormJob } from '../../../build/forms.js';
+import { NEAR_DIGESTS } from './digests-testing.js';
 import { standingArmourFar, standingRecord } from './form.js';
 import { man } from './figure.js';
 import { mirrored, standing } from './rig.js';
@@ -28,9 +29,9 @@ import type { Built } from './sculpt.js';
 import { STANDING, standingArmour } from './standing.js';
 
 const ID = 22973;
-/** The detailed form's digest and the far form's SHA-256 as Node builds them (see the header). */
-const NEAR_DIGEST = '575b834c';
-const FAR_SHA256 = 'f5559d814c812bb67e7d0946fd06c4ca8ecce499e45c61cf21c74b202dc7e00a';
+/** The detailed form's digest, pinned for Node and Chrome, and the far form's SHA-256 as Node builds it (see the header). */
+const NEAR_DIGEST = NEAR_DIGESTS[ID];
+const FAR_SHA256 = 'b27c398c8c8137ddbd3e20f833237d6726edec930fa098e6271c842966a27268';
 
 /** Every part a standing armour has. */
 const SIDES = ['pauldron', 'upper cannon', 'couter', 'lower cannon', 'gauntlet', 'tasset', 'cuisse', 'poleyn', 'greave', 'sabaton'];
@@ -158,7 +159,7 @@ const sha256 = (arrays: readonly ArrayBufferView[]): string => {
 };
 
 describe('the standing armour 22973 as the kit builds it', () => {
-  it('builds the same bytes on the page’s thread, through the worker’s path and under Node, and its far form the same on every build', () => {
+  it('builds its pinned bytes by the page’s thread’s path and the worker’s, under Node from the kit’s first build, and its far form the same on every build', () => {
     expect(FIRST_DIGEST, 'the first build, the kit fresh').toBe(NEAR_DIGEST);
     const record = standingRecord(ID);
     const direct = buildForm(record, FORMS);

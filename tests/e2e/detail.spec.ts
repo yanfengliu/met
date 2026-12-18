@@ -16,10 +16,21 @@
  *   triangles in one call, kept, none building or failed, 22973 out of its lead. Each card is the one shown, the far form answering the look target
  *   as the cheap form does, and the page logs no error, so the worker's module loaded and the patterned program compiled.
  * - From the court's preset at the west end: the layer wants nothing and draws nothing, 22874 10.4 m off and 22973 21 m.
+ * - Each armour the model places has its detailed form built in Chrome from the record the model declares, on the page's thread and in the page's
+ *   own module worker (src/viewer/detail-worker.ts, sent its jobs as the page's pool sends them), from the dev server's modules on a page of its
+ *   origin that draws nothing, and both have the digest pinned for Node (src/model/collection/armour/digests-testing.ts): Chrome's V8 rounds
+ *   `Math.sin` and its kin otherwise than Node's in the last place, which no test under Node can see (review 2 of work unit 35, F0). Every kind the
+ *   registry holds is among them (src/build/form-kinds.ts).
  * Their drawn cost over the finished model's places is src/model/sight.test.ts's `DETAIL_PLACES`.
  */
 import { expect, test } from '@playwright/test';
 
+import { FORMS } from '../../src/build/form-kinds.js';
+import type * as Forms from '../../src/build/forms.js';
+import type { FormRegistry, FormReply } from '../../src/build/forms.js';
+import type { FormRecord } from '../../src/build/types.js';
+import { NEAR_DIGESTS } from '../../src/model/collection/armour/digests-testing.js';
+import { armourDetail, PLACED_ARMOURS } from '../../src/model/collection/armour/far.js';
 import { FIT_OUT } from '../../src/model/collection/fit-out.js';
 import { FIT_OUT_VIEWS, spawnText } from '../../src/model/collection/fit-out-testing.js';
 import { open, watchErrors } from './helpers.js';
@@ -110,6 +121,52 @@ test.describe('the detail layer, with the armours 22973 and 22874', () => {
     const f = await open(page, 'shot=1&view=int-arms-armor-court');
     expect(f.view).toBe('int-arms-armor-court');
     expect([f.detail.objects, f.detail.wanted, f.detail.drawn, f.detail.triangles, f.detail.calls, f.detail.failed]).toEqual([2, 0, 0, 0, 0, 0]);
+    errors.expectClean();
+  });
+
+  test('builds each placed armour’s detailed form in Chrome, on the page’s thread and in its worker, to the bytes pinned for Node', async ({ page }) => {
+    const errors = watchErrors(page);
+    const ids = Object.keys(PLACED_ARMOURS).map(Number);
+    const records = ids.map((id) => armourDetail(id).record);
+    expect([...new Set(records.map((record) => record.kind))].sort(), 'every kind the registry holds').toEqual(Object.keys(FORMS).sort());
+    const pinned = ids.map((id) => NEAR_DIGESTS[id]);
+    expect(Object.keys(NEAR_DIGESTS), 'a digest pinned for each armour placed').toEqual(ids.map(String));
+    // A page of the dev server's own origin that draws nothing: the modules and the worker are the dev server's, as the model's page loads them.
+    await page.route('**/detail-forms', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Detailed forms</title>' }));
+    await page.goto('/detail-forms');
+    const urls = { forms: '/src/build/forms.ts', kinds: '/src/build/form-kinds.ts', worker: '/src/viewer/detail-worker.ts?worker_file&type=module' };
+    // The records cross as JSON, which they are (src/build/forms.ts `recordProblem`).
+    const built = await page.evaluate(async ({ json, urls }) => {
+      const records = JSON.parse(json) as FormRecord[];
+      const forms = (await import(urls.forms)) as typeof Forms;
+      const { FORMS: registry } = (await import(urls.kinds)) as { readonly FORMS: FormRegistry };
+      const start = performance.now();
+      const thread = records.map((record) => forms.buildForm(record, registry));
+      const threadMs = performance.now() - start;
+      const worker = new Worker(urls.worker, { type: 'module' });
+      const replies = await new Promise<FormReply[]>((resolve, reject) => {
+        const got: FormReply[] = [];
+        let count = 0;
+        worker.onmessage = (event: MessageEvent<FormReply>) => {
+          got[event.data.job] = event.data;
+          count += 1;
+          if (count === records.length) resolve(got);
+        };
+        worker.onerror = (event) => { reject(new Error(`The worker failed: ${event.message}`)); };
+        records.forEach((record, job) => { worker.postMessage({ job, record }); });
+      });
+      worker.terminate();
+      return {
+        thread: thread.map((form) => forms.digest(form)),
+        worker: replies.map((reply) => ('form' in reply ? forms.digest(reply.form) : `failed: ${reply.error}`)),
+        triangles: thread.map((form) => form.triangles),
+        threadMs,
+        workerMs: replies.map((reply) => ('ms' in reply ? reply.ms : Number.NaN)),
+      };
+    }, { json: JSON.stringify(records), urls });
+    console.log(`the armours ${ids.join(', ')} built in Chrome: on the page's thread ${built.thread.join(', ')} (${built.triangles.join(', ')} triangles, ${built.threadMs.toFixed(0)} ms for both), in its worker ${built.worker.join(', ')} (${built.workerMs.map((ms) => ms.toFixed(0)).join(', ')} ms); pinned ${pinned.join(', ')}`);
+    expect(built.thread, 'built on the page’s thread').toEqual(pinned);
+    expect(built.worker, 'built in the page’s worker').toEqual(pinned);
     errors.expectClean();
   });
 });

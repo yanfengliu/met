@@ -408,6 +408,8 @@ export function wrap(out: Out, o: WrapOptions): void {
 
   // A cell wholly the wrap's own is a quad; one the owner's line crosses is the polygon of its own corners and the line's crossings of its edges.
   const poly = new Int32Array(8);
+  // The positions and normals as the form stores them, float32 (./out.ts `Out.pos`): the triangles dropped here and the diagonals chosen below are
+  // the same in every engine that rounds its sines and cosines otherwise in the last place.
   const pos = out.pos;
   const apart = (a: number, b: number): boolean => Math.hypot((pos[a * 3] ?? 0) - (pos[b * 3] ?? 0), (pos[a * 3 + 1] ?? 0) - (pos[b * 3 + 1] ?? 0), (pos[a * 3 + 2] ?? 0) - (pos[b * 3 + 2] ?? 0)) > 1e-7;
   // A triangle that bridges two surfaces, one behind the other along the rays, lies edge on to the rays, and to the surface's normals at its

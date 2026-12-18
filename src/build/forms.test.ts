@@ -1,8 +1,9 @@
 /**
  * Detailed forms as data (src/build/forms.ts; docs/design/spec.md, Page: Detail layer), on the tests' own kind, a turned vessel (./forms-testing.ts):
- * - one record builds the same bytes on the page's thread (`buildForm`), through the worker's own path (`formJob`, its job and its reply crossing a
- *   thread boundary as the browser carries them, by structured clone with the reply's buffers transferred) and under Node, whose digests are written
- *   here: the bytes a browser's worker builds for these records are to equal them;
+ * - one record builds the same bytes by the page's thread's path (`buildForm`) and the worker's own path (`formJob`, its job and its reply crossing
+ *   a thread boundary as the browser carries them, by structured clone with the reply's buffers transferred), both under Node, whose digests are
+ *   written here; these are Node's V8's bytes, and the model's own forms' bytes in Chrome, on the page's thread and in its worker, are held by
+ *   tests/e2e/detail.spec.ts (src/model/collection/armour/digests-testing.ts);
  * - a record's key is its JSON with every object's keys in order, and records of other parameters build other forms;
  * - what is not a record, a kind the registry does not hold and a builder's bad output are refused, each naming what is wrong;
  * - the finish's third byte is the form's reach toward the sun, and the bounds are its positions';
@@ -34,7 +35,7 @@ function viaWorker(record: FormRecord, registry: FormRegistry = TEST_FORMS): { f
 }
 
 describe('detailed forms as data', () => {
-  it('builds the same bytes from one record on the page’s thread, through the worker’s path and under Node', () => {
+  it('builds the same bytes from one record by the page’s thread’s path and the worker’s, under Node, to Node’s digests', () => {
     const records = [vesselRecord(1), vesselRecord(2), vesselRecord(3, 1.2, 2.1, 48)];
     expect(Object.fromEntries(records.map((r) => [formKey(r), digest(buildForm(r, TEST_FORMS))])), 'Node’s bytes').toEqual(NODE_DIGESTS);
     for (const record of records) {

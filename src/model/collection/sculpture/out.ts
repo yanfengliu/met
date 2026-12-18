@@ -44,6 +44,11 @@ export interface Built {
 }
 
 export class Out {
+  /**
+   * Positions and unit normals, three a vertex, each held as the form stores it, rounded to float32 as it is added or moved. Every test made on
+   * them, a quad's shorter diagonal here and a wrap's dropped triangles (./wrap.ts), reads what is stored: an engine that rounds `Math.sin` and its
+   * kin otherwise in the last place of a float64, as Chrome's V8 does Node's, then splits and drops alike (review 2 of work unit 35, F0).
+   */
   readonly pos: number[] = [];
   readonly nor: number[] = [];
   readonly shade: number[] = [];
@@ -109,9 +114,9 @@ export class Out {
 
   vertex(x: number, y: number, z: number, nx: number, ny: number, nz: number, shade = 1, amount = 1): number {
     const l = Math.hypot(nx, ny, nz);
-    if (l > 1e-12) this.nor.push(nx / l, ny / l, nz / l);
+    if (l > 1e-12) this.nor.push(Math.fround(nx / l), Math.fround(ny / l), Math.fround(nz / l));
     else this.nor.push(0, 1, 0);
-    this.pos.push(x, y, z);
+    this.pos.push(Math.fround(x), Math.fround(y), Math.fround(z));
     this.shade.push(shade);
     this.amount.push(amount);
     this.roleOf.push(this.current);
@@ -224,9 +229,9 @@ export class Out {
         const y = a[k * 3 + 1] ?? 0;
         const z = a[k * 3 + 2] ?? 0;
         const move: V3 = a === this.pos ? t : [0, 0, 0];
-        a[k * 3] = m[0][0] * x + m[1][0] * y + m[2][0] * z + move[0];
-        a[k * 3 + 1] = m[0][1] * x + m[1][1] * y + m[2][1] * z + move[1];
-        a[k * 3 + 2] = m[0][2] * x + m[1][2] * y + m[2][2] * z + move[2];
+        a[k * 3] = Math.fround(m[0][0] * x + m[1][0] * y + m[2][0] * z + move[0]);
+        a[k * 3 + 1] = Math.fround(m[0][1] * x + m[1][1] * y + m[2][1] * z + move[1]);
+        a[k * 3 + 2] = Math.fround(m[0][2] * x + m[1][2] * y + m[2][2] * z + move[2]);
       }
     }
   }
