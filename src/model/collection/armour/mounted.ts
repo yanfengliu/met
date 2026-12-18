@@ -47,13 +47,23 @@ export interface Mounted {
     readonly twist?: number;
     readonly knee: readonly [number, number, number];
     readonly ankle: readonly [number, number, number];
-    /** Both hands on the reins: the left elbow, wrist and knuckles; the right arm mirrors it. */
+    /** The hands on the reins: the left elbow, wrist and knuckles; the right arm mirrors it, unless the rider carries a lance. */
     readonly reins?: readonly [readonly [number, number, number], readonly [number, number, number], readonly [number, number, number]];
   };
 }
 
-/** The kit's riding pose, with the trunk, head and legs as `seat` gives them; the right leg mirrors the left. */
-function seated(seat: Mounted['seat']): Pose {
+/**
+ * The kit's riding pose, with the trunk, head and legs as `seat` gives them; the right leg mirrors the left. A rider who carries a lance holds it in
+ * his right fist as the riding pose does, kept where that pose puts it beside the horse's neck however his trunk turns, and `out` further out to
+ * his right, so that the shaft clears the saddle and the horse's barrel.
+ */
+/**
+ * How much further out to his right a seated rider holds his lance than the riding pose does: 13 cm, the least that keeps the shaft 8 mm clear of
+ * the saddle's flap and the sabaton by his stirrup, as 22874 measured at 1 cm steps (./mounted.test.ts holds 5 mm).
+ */
+const OUT = new Vector3(-0.13, 0, 0);
+
+function seated(seat: Mounted['seat'], lance: boolean): Pose {
   const base = riding();
   if (seat === undefined) return base;
   const knee = new Vector3(...seat.knee);
@@ -75,7 +85,9 @@ function seated(seat: Mounted['seat']): Pose {
     twist,
     head,
     left: { ...left, elbow: back(elbow), wrist: back(wrist), knuckle: back(knuckle) },
-    right: { ...right, elbow: back(mirror(elbow)), wrist: back(mirror(wrist).add(new Vector3(0, -0.01, -0.03))), knuckle: back(mirror(knuckle).add(new Vector3(0, -0.01, -0.03))), curl: base.left.curl, thumb: mirror(base.left.thumb) },
+    right: lance
+      ? { ...right, elbow: back(base.right.elbow.clone().add(OUT.clone().multiplyScalar(0.6))), wrist: back(base.right.wrist.clone().add(OUT)), knuckle: back(base.right.knuckle.clone().add(OUT)) }
+      : { ...right, elbow: back(mirror(elbow)), wrist: back(mirror(wrist).add(new Vector3(0, -0.01, -0.03))), knuckle: back(mirror(knuckle).add(new Vector3(0, -0.01, -0.03))), curl: base.left.curl, thumb: mirror(base.left.thumb) },
   };
 }
 
@@ -91,8 +103,9 @@ export const MOUNTED: readonly Mounted[] = [
     pose: { raised: -1, lift: 1, tuck: 0.2, head: { poll: [0.94, 2.23], bend: (4 * Math.PI) / 180, turn: Math.PI / 4, length: 0.63 } },
     colours: BRIGHT,
     reins: 'plated',
-    // No lance: the object's photographs show none.
-    lance: false,
+    // The court's photographs show its rider with a lance upright in his right fist (docs/research/interior-images.md #P7 and #27), though The
+    // Met's own photographs of the object show none.
+    lance: true,
     // Leaning forward over the reins, the trunk turned 26° to his left (the breastplate seen nearly square in DT271706) and the head 9° back
     // from it, bowed; the knee out to the side over the horse's barrel and a little forward of the hip, the foot
     // under it; the hands 0.3 m before the elbows on the reins over the withers (DT271706 overlaid on the render).
@@ -386,7 +399,7 @@ export function mountedArmour(piece: Mounted, overrides: Palette = {}, far = fal
   peytral(sc, piece.bard);
   crupper(sc, lofts, piece.bard);
   saddle(sc, lofts, piece.bard);
-  const pose = seated(piece.seat);
+  const pose = seated(piece.seat, piece.lance);
   const k = piece.riderHeight / topOf(piece.suit);
   // The rider faces +X and sits with the fork of the body on the saddle's seat.
   const seat = ringPoint(lofts.trunk.ring(0.03), 0, 0.034).y;

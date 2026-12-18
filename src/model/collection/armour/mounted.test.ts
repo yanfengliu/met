@@ -6,12 +6,18 @@
  *   timeline's cheap piece, has the bytes stated here on every build, and no pattern;
  * - it has every part an armour for man and horse has and no other: the horse's trunk, neck, head, tail and four legs with their hooves; the
  *   shaffron, crinet, peytral, crupper and saddle; the rider's armour, every part of a standing armour but its stand; the reins, girth and stirrups;
- * - its detailed form has the triangles ./far.ts declares for it, under 110,000, and its far form under 5,000.
+ *   and the lance the court's photographs show in its rider's right fist;
+ * - the lance's shaft clears every part but the fist round it by 5 mm or more: no vertex of another part within 5 mm of the shaft's surface, which
+ *   is read as the shaft's axis (its vertices' main direction through their centroid) and, at each centimetre along it, its widest radius within
+ *   2 cm; a vertex level with neither end of the shaft is not near it;
+ * - its detailed form has the triangles ./far.ts declares for it, under 110,500 (109,942 before its lance),
+ *   and its far form under 5,000.
  * The detailed form's digest is of the bytes Node's V8 builds, and Chrome's on the page's thread and in its worker, which tests/e2e/detail.spec.ts
  * holds to the same digest; the far form's SHA-256 is of Node's bytes alone, as ./kit.test.ts states 22973's.
  */
 import { createHash } from 'node:crypto';
 
+import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { FORMS } from '../../../build/form-kinds.js';
@@ -25,7 +31,7 @@ import { MOUNTED, mountedArmour } from './mounted.js';
 const ID = 22874;
 /** The detailed form's digest, pinned for Node and Chrome, and the far form's SHA-256 as Node builds it (see the header). */
 const NEAR_DIGEST = NEAR_DIGESTS[ID];
-const FAR_SHA256 = 'de6bfaea23381de5a80abf196bf90e76c70de847a17b08860202a2230e15c644';
+const FAR_SHA256 = 'e6058b38bee12df8017a3b32b238da63b26196aa7bd24f4f00d2ea39a7df4a2a';
 
 const SIDES = ['pauldron', 'upper cannon', 'couter', 'lower cannon', 'gauntlet', 'tasset', 'cuisse', 'poleyn', 'greave', 'sabaton'];
 /** Every part an armour for man and horse has. */
@@ -33,7 +39,7 @@ const PARTS = [
   ...['trunk', 'neck', 'head', 'tail', ...['foreL', 'foreR', 'hindL', 'hindR'].flatMap((leg) => [leg, `hoof ${leg}`])].map((part) => `horse ${part}`),
   ...['shaffron', 'crinet', 'peytral', 'crupper', 'saddle'],
   ...['helmet', 'helmet rim', 'visor', 'bevor', 'gorget', 'breastplate', 'backplate', 'fauld', ...SIDES.flatMap((s) => [`left ${s}`, `right ${s}`])],
-  ...['reins', 'girth', 'stirrups'],
+  ...['reins', 'girth', 'stirrups', 'lance'],
 ];
 
 /** The detailed form's digest from this file's first build, before the kit has built anything: a fresh worker's first build is one of these. */
@@ -71,7 +77,54 @@ describe('the armour for man and horse 22874 as the kit builds it', () => {
     expect([...near.partNames].sort()).toEqual([...PARTS].sort());
     const triangles = near.mesh.index.length / 3;
     expect(triangles).toBe(PLACED_ARMOURS[ID]?.triangles);
-    expect(triangles).toBeLessThan(110_000);
+    expect(triangles).toBeLessThan(110_500);
     expect(mountedArmourFar(ID).index.length / 3).toBeLessThan(5_000);
+  });
+
+  it('holds its lance clear of every part but the fist round it', () => {
+    const near = mountedArmour(piece);
+    const p = near.mesh.position;
+    const lance = near.partNames.indexOf('lance');
+    const fist = near.partNames.indexOf('right gauntlet');
+    expect(Math.min(lance, fist), 'a lance and a right gauntlet').toBeGreaterThanOrEqual(0);
+    const shaft = [...near.partOf.keys()].filter((v) => near.partOf[v] === lance);
+    const c = new Vector3();
+    for (const v of shaft) c.add(new Vector3().fromArray(p, v * 3));
+    c.divideScalar(shaft.length);
+    // The main direction of the shaft's vertices about their centroid, by power iteration on their spread.
+    const d = new Vector3(0, 1, 0);
+    for (let i = 0; i < 30; i++) {
+      const next = new Vector3();
+      for (const v of shaft) {
+        const q = new Vector3().fromArray(p, v * 3).sub(c);
+        next.addScaledVector(q, q.dot(d));
+      }
+      d.copy(next.normalize());
+    }
+    const along = (v: number): [number, number] => {
+      const q = new Vector3().fromArray(p, v * 3).sub(c);
+      const t = q.dot(d);
+      return [t, q.addScaledVector(d, -t).length()];
+    };
+    const widest = new Map<number, number>();
+    for (const v of shaft) {
+      const [t, r] = along(v);
+      const bin = Math.round(t * 100);
+      widest.set(bin, Math.max(widest.get(bin) ?? 0, r));
+    }
+    const bins = [...widest.keys()];
+    const [lo, hi] = [Math.min(...bins), Math.max(...bins)];
+    let nearest = { clear: Infinity, part: '' };
+    for (let v = 0; v < near.partOf.length; v++) {
+      const part = near.partOf[v];
+      if (part === lance || part === fist) continue;
+      const [t, r] = along(v);
+      const bin = Math.round(t * 100);
+      if (bin < lo || bin > hi) continue;
+      let radius = 0;
+      for (let b = bin - 2; b <= bin + 2; b++) radius = Math.max(radius, widest.get(b) ?? 0);
+      if (r - radius < nearest.clear) nearest = { clear: r - radius, part: near.partNames[part ?? -1] ?? '?' };
+    }
+    expect(nearest.clear, `the nearest part to the lance, the ${nearest.part}`).toBeGreaterThanOrEqual(0.005);
   });
 });

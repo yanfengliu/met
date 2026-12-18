@@ -12,7 +12,7 @@
  * - Then, each opened under `shot=1`, whose first ready frame shows every wanted detail: walking 2 m before 22973, on the parade's platform
  *   (`walk=1&spawn=x,y,z,tx,ty,tz`), the layer holds two objects, wants 22973 and draws it, its 55,358 triangles in one call, none failed, and 22874,
  *   8.9 m off and inside its lead of 11.2 m, has its form built ahead, kept or still building; walking 2.2 m from 22874, on the court's paving beside
- *   the platform, where its card's view stands (src/model/collection/fit-out-testing.ts), the layer wants 22874 alone and draws it, its 109,942
+ *   the platform, where its card's view stands (src/model/collection/fit-out-testing.ts), the layer wants 22874 alone and draws it, its 110,106
  *   triangles in one call, kept, none building or failed, 22973 out of its lead. Each card is the one shown, the far form answering the look target
  *   as the cheap form does, and the page logs no error, so the worker's module loaded and the patterned program compiled.
  * - From the court's preset at the west end: the layer wants nothing and draws nothing, 22874 10.4 m off and 22973 21 m.
@@ -110,7 +110,7 @@ test.describe('the detail layer, with the armours 22973 and 22874', () => {
     const f = await open(page, `shot=1&walk=1&spawn=${spawnText(FREYBERG_VIEW)}`);
     expect(f.warnings).toEqual([]);
     expect([f.walk.mode, f.walk.onGround]).toEqual(['walk', true]);
-    expect(f.detail).toEqual({ objects: 2, wanted: 1, drawn: 1, triangles: 109_942, calls: 1, building: 0, kept: 1, failed: 0, bytes: f.detail.bytes });
+    expect(f.detail).toEqual({ objects: 2, wanted: 1, drawn: 1, triangles: 110_106, calls: 1, building: 0, kept: 1, failed: 0, bytes: f.detail.bytes });
     expect(f.detail.bytes).toBeGreaterThan(0);
     expect(f.label?.id).toBe(String(FIT_OUT.freybergArmour));
     errors.expectClean();

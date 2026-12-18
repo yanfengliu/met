@@ -7,4 +7,4 @@
  * is made on positions rounded to float32, as the form stores them (./stored.ts, ../sculpture/out.ts `Out.pos`; review 2 of
  * work unit 35, F0). Another engine may still round otherwise (docs/design/spec.md, Build-step API: Detailed forms).
  */
-export const NEAR_DIGESTS: Readonly<Record<number, string>> = { 22973: '77fbaf73', 22874: 'fb525e0f' };
+export const NEAR_DIGESTS: Readonly<Record<number, string>> = { 22973: '77fbaf73', 22874: '031571eb' };

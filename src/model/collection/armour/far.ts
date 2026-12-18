@@ -30,7 +30,7 @@ export const ARMOUR_REACH = 8;
  */
 export const PLACED_ARMOURS: Readonly<Record<number, { readonly kind: 'standing' | 'mounted'; readonly triangles: number }>> = {
   22973: { kind: 'standing', triangles: 55_358 },
-  22874: { kind: 'mounted', triangles: 109_942 },
+  22874: { kind: 'mounted', triangles: 110_106 },
 };
 
 /** Whether the collection places object `id` as a standing kit armour among its placeholders (a mounted one stands in the parade's step). */
