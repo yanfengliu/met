@@ -117,3 +117,23 @@ export function mirrorSteel(materials: Iterable<Material>, light: SteelLight | n
     room.steelRoomIntensity.value = light.roomIntensity;
   }
 }
+
+/** What the page's polished steel mirrors and is lit by (`window.__met.steel`; src/viewer/facts.ts). */
+export interface SteelFacts {
+  /** Whether the page mirrors its room at all: without the RGBA16F target it has no environment, and nothing mirrors (./environment.ts). */
+  readonly reflections: boolean;
+  /** The polished-steel materials among those the page draws, by name. */
+  readonly materials: readonly string[];
+  /** How many of them mirror the court at `MIRRORED`. */
+  readonly court: number;
+  /** How many take their diffuse light from the room at the room's strength (src/build/steel.ts `roomIrradiance`). */
+  readonly room: number;
+}
+
+/** What polished steel among `materials` mirrors and is lit by, given `light` (`mirrorSteel`) and whether the page mirrors its room at all. */
+export function steelFacts(materials: Iterable<Material>, light: SteelLight | null, reflections: boolean): SteelFacts {
+  const steel = [...materials].filter(isPolishedSteel);
+  const court = steel.filter((m) => m instanceof MeshStandardMaterial && light !== null && m.envMap === light.court && m.envMapIntensity === MIRRORED);
+  const room = steel.filter((m) => light !== null && steelRoom(m).steelRoom.value === light.room && steelRoom(m).steelRoomIntensity.value === light.roomIntensity);
+  return { reflections, materials: steel.map((m) => m.name), court: court.length, room: room.length };
+}

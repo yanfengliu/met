@@ -13,7 +13,8 @@ import { createEnvironment } from './environment.js';
 import type { Environment } from './environment.js';
 import { RendererError, rendererFailureMessage } from './renderer-error.js';
 import { SectionCut } from './section-cut.js';
-import { mirrorSteel } from './steel-environment.js';
+import { mirrorSteel, steelFacts } from './steel-environment.js';
+import type { SteelFacts } from './steel-environment.js';
 
 export interface ViewerModel {
   readonly root: Object3D;
@@ -82,6 +83,11 @@ export class Viewer {
     const all = [...materials];
     this.cut.attach(all);
     mirrorSteel(all, this.env.steel);
+  }
+
+  /** What polished steel among `materials` mirrors and is lit by (./steel-environment.ts `steelFacts`): `window.__met.steel`. */
+  steelFacts(materials: Iterable<Material>): SteelFacts {
+    return steelFacts(materials, this.env.steel, this.scene.environment !== null);
   }
 
   resize(): void {

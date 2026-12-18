@@ -235,6 +235,8 @@ The renderer keeps `preserveDrawingBuffer: true`, or headless capture reads a bl
 
 `window.__met.detail` is the detail layer (Page: Detail layer): the objects with a detailed form, those the near set wants and those drawn, how many of those in their mid forms, the triangles and calls drawn, and the forms being built, kept and failed, with the bytes kept (`DetailFacts`, `src/viewer/detail-layer.ts`). Readiness, `window.__shotReady` and `perf.readyMs`, waits for the layer outside capture mode too.
 
+`window.__met.steel` is what the armours' polished steel mirrors and is lit by (Page: Detail layer): whether the page mirrors its room at all, the polished-steel materials it draws by name, and how many of them mirror the court and take their diffuse light from the room at the room's strength (`SteelFacts`, `src/viewer/steel-environment.ts`).
+
 ## Modules and ownership
 
 | Path | Contents | Owner |

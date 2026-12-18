@@ -19,7 +19,8 @@
  *   22874, on the court's paving beside the platform, where its card's view stands (src/model/collection/fit-out-testing.ts), the layer draws 22874
  *   alone, in detail, its 110,106 triangles in one call, kept, none failed, and builds ahead its mid form and 22973's, 12.05 m off, just past that
  *   form's reach. Each card is the one shown, the far form answering the look target as the cheap form does, and the page logs no error, so the
- *   worker's module loaded and the patterned program compiled.
+ *   worker's module loaded and the patterned program compiled. Before 22973 the armours' polished steel, their far forms' material and the
+ *   layer's patterned one, mirrors the court and is lit by the room (`window.__met.steel`, src/viewer/steel-environment.ts `steelFacts`).
  * - From the court's preset at the west end: the layer draws 22874, 10.4 m off, in its mid form, and nothing of 22973, 21 m off.
  * - From an orbit camera straight before 22973's breastplate, its etched bands' ornament is drawn at 2 m on a canvas 720 pixels tall, where a pixel
  *   spans 0.09 of a band, and fades to its mean tone where a pixel spans its strokes (src/viewer/detail-pattern.ts `BAND_FADE`): at 2.9 m on a
@@ -229,6 +230,8 @@ test.describe('the detail layer, with the armours 22973 and 22874', () => {
     expect([f.detail.kept >= 2, f.detail.kept + f.detail.building]).toEqual([true, 3]);
     expect(f.detail.bytes).toBeGreaterThan(0);
     expect(f.label?.id).toBe('22973');
+    // The armours' polished steel, their far forms' material and the layer's that draws their forms, mirroring the court and lit by the room.
+    expect(f.steel).toEqual({ reflections: true, materials: ['collection-armour', 'detail-form-patterned'], court: 2, room: 2 });
     errors.expectClean();
   });
 

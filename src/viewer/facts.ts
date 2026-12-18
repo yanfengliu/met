@@ -7,6 +7,7 @@ import type { Vec3 } from '../build/types.js';
 import type { WalkFacts } from '../walk/walk-mode.js';
 import type { DetailFacts } from './detail-layer.js';
 import type { DoorDrawn, DoorFacts } from './doors.js';
+import type { SteelFacts } from './steel-environment.js';
 
 /** A detached copy of plain data `value`, frozen all the way down: no part of it is shared with the original. */
 export function snapshot<T>(value: T): T {
@@ -68,6 +69,11 @@ export interface MetFacts {
    * with the bytes kept.
    */
   readonly detail: DetailFacts;
+  /**
+   * What the page's polished steel, the armours' materials, mirrors and is lit by (src/viewer/steel-environment.ts, `SteelFacts`): whether the page
+   * mirrors its room at all, the polished-steel materials it draws by name, and how many of them mirror the court and take the room's light.
+   */
+  readonly steel: SteelFacts;
   readonly perf: {
     /**
      * Milliseconds of the model's build: every step's `build` and its meshes (performance marks met:build-start, met:build-end).

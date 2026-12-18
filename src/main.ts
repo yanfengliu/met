@@ -405,6 +405,7 @@ function boot(): void {
     get label() { return shownArt === null ? null : snapshot({ id: shownArt.id, title: shownArt.title }); },
     get doors() { return snapshot(doors.facts()); },
     get detail() { return snapshot(detail.facts); },
+    get steel() { return snapshot(viewer.steelFacts([...timeline.materials, ...detail.materials])); },
     perf: Object.freeze({
       buildMs,
       get readyMs() { return readyMs; },

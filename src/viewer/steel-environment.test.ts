@@ -7,7 +7,8 @@
  * materials and the layer's the environment as the viewer gives them (./viewer.ts `attach`); the shader each links is read as three.js would
  * assemble it from its chunks.
  * Bound: the PMREM's filtering and what it draws need a GPU, held in the browser by tests/e2e/detail.spec.ts's readings of the armours; the viewer's
- * call is held by its source alone, and src/main.ts's call for the layer's materials by ./detail-walk.test.ts.
+ * call and the light the page gives it by detail.spec's reading of `window.__met.steel` (`steelFacts`), and src/main.ts's call for the layer's
+ * materials by ./detail-walk.test.ts too.
  */
 import { Mesh, MeshBasicMaterial, MeshStandardMaterial, ShaderChunk, ShaderLib, Texture, UniformsUtils } from 'three';
 import type { Material, WebGLProgramParametersWithUniforms, WebGLRenderer } from 'three';
@@ -21,7 +22,7 @@ import { Timeline } from '../build/timeline.js';
 import { ARMOUR_FINISH, armourDetail, PLACED_ARMOURS } from '../model/collection/armour/far.js';
 import type { FormBuilds } from './detail-builds.js';
 import { DetailLayer } from './detail-layer.js';
-import { MIRRORED, STEEL_ENVIRONMENT, mirrorSteel, steelEnvironmentScene, steelRadiance } from './steel-environment.js';
+import { MIRRORED, STEEL_ENVIRONMENT, mirrorSteel, steelEnvironmentScene, steelFacts, steelRadiance } from './steel-environment.js';
 import type { SteelLight } from './steel-environment.js';
 
 /** Builds that never answer: the layer's materials alone are read here. */
@@ -86,12 +87,14 @@ describe('polished steel', () => {
     const steel = polishedSteel(new MeshStandardMaterial());
     const other = new MeshStandardMaterial();
     const light = lightOf();
+    expect(steelFacts([steel, other], light, true), 'before the light is given').toEqual({ reflections: true, materials: [''], court: 0, room: 0 });
     mirrorSteel([steel, other], null);
     expect([steel.envMap, other.envMap, steelRoom(steel).steelRoom.value, steelRoom(steel).steelRoomIntensity.value]).toEqual([null, null, null, 0]);
     mirrorSteel(new Set<Material>([steel, other]), light);
     expect(steel.envMap).toBe(light.court);
     expect(steelRoom(steel).steelRoom.value).toBe(light.room);
     expect([steel.envMapIntensity, steelRoom(steel).steelRoomIntensity.value, other.envMap, steelRoom(other).steelRoom.value]).toEqual([MIRRORED, 0.35, null, null]);
+    expect([steelFacts([steel, other], light, true), steelFacts([steel], null, false)], 'once given, and with none').toEqual([{ reflections: true, materials: [''], court: 1, room: 1 }, { reflections: false, materials: [''], court: 0, room: 0 }]);
     expect(() => { mirrorSteel([polishedSteel(new MeshBasicMaterial({ name: 'plain' }))], light); }).toThrow(/"plain" is polished steel \(userData\.steel\) but no MeshStandardMaterial/);
     const court = new Texture({ width: 768, height: 1024 });
     expect(() => { mirrorSteel([steel], { court, room: new Texture({ width: 768, height: 512 }), roomIntensity: 0.35 }); }).toThrow(/1024 texels high and the room 512/);

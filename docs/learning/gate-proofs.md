@@ -698,6 +698,11 @@ On the finished work: 0.116 at 2 m, and 0.016 and 0.009 speckled in the frame al
 - The far forms mirroring the environment at 0.35, the room's strength (`src/viewer/steel-environment.ts`).
 - The plain detail material, which draws no armour, flagged as polished steel again (review 4, m1; `src/viewer/detail-material.ts`): red in the same, "the layer's polished steel is what draws the armours' forms alone: expected [ MeshStandardMaterial{ … }, …(1) ] to deeply equal [ MeshStandardMaterial{ … } ]".
 
+**The page giving the armours the court and the room (review 4, M3): `tests/e2e/detail.spec.ts`, proved red (2026-12-18)**, each drop planted and undone, its bytes checked, the test passing as the tree is (12.1 s); 2 of 2 red in "draws 22973 in detail from 2 m before it and 22874 in its mid form, built in the worker, with 22973's card", each `window.__met.steel` reading `court: 0` and `room: 0` where 2 and 2 were expected, `reflections` still true:
+
+- `Viewer.attach` without `mirrorSteel` (`src/viewer/viewer.ts`).
+- `createEnvironment` returning `steel: null` with the room still mirrored (`src/viewer/environment.ts`).
+
 **The room's light kept (review 4, M1), proved red (2026-12-18)**, each fault planted and undone, its bytes checked; 5 of 5 red:
 
 - The far forms' material taking its diffuse light from the court (`src/model/collection/armour/far.ts` without `roomIrradiance`): red in "lights every armour the model places, in each of its forms, by the room at the room's strength, …", "the armour 22874's material "collection-armour": expected { irradiance: [ +0, 1 ], … } to deeply equal { irradiance: [ 1, +0 ], … }".
