@@ -504,6 +504,12 @@ The class readings of Approach 2 for a horse (four legs, a barrel, a neck and a 
 
 `vec.test.ts`, `linearOfHex`'s exponent 2.4 made 2.2: red, "#0b0b0b: expected [ 0.00538120059038303, …(2) ] to deeply equal [ 0.0033465357620980074, …(2) ]"; green again with it back.
 
+### The second armour in the model (work unit 35, 22874): `src/model/collection/armour/proxy.test.ts`
+
+Each fault made by hand and undone, counted red only when the test it names fails.
+
+- The armour's proxy left out of the parade's step (`src/model/mmw/armor-court.ts` `buildParade`): red in `proxy.test.ts` for armour 22874, all 16 walks reaching its plan box ("bearing 0 (0.0°) from (69.39, -79.11): the body's axis came 0.000 m from the plan box", and 15 more) and the parade's walk reading no proxy, 2 tests failing; 22973's 2 still green.
+
 ### The dev server's own Vite cache: `scripts/met-port.test.ts` and `tests/e2e/network.spec.ts`
 
 The defect (2026-12-17, never on main): two `npm run verify` runs of one tree failed at the same three `parts.html` tests, about five minutes in, with `504 (Outdated Optimize Dep)` for `three_examples_jsm_controls_OrbitControls__js.js`. A studio's capture tool, started in the checkout with a Vite config of its own (`configFile: false`) and no `cacheDir`, used Vite's default `node_modules/.vite`, the folder the e2e dev server used too, and replaced it whole with its own two dependencies; the parts page's, which the e2e server had not yet served, were gone when a test first asked. Since then `vite.config.ts` gives the server on each port a cache of its own (`metCacheDir`, `node_modules/.vite-met/<port>`).

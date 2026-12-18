@@ -135,7 +135,9 @@ const SHEETS: Readonly<Record<string, number>> = {
   'site-terrain/siteWallStone': 1,
   'vaux-openings/glassDark': 6,
   'wings-openings/glassDark': 89,
-  // Open plates: the far form of each armour the kit builds (collection/armour/far.ts), its back uncapped as a hollow armour's.
+  // Open plates: the far form of each armour the kit builds (collection/armour/far.ts), its back uncapped as a hollow armour's: the standing
+  // armour 22973 among the court's placeholders, the armour for man and horse 22874 in the parade (mmw/armor-court.ts).
+  'armor-court-parade/collection-armour': 1,
   'collection-arms-and-armor-court/collection-armour': 1,
 };
 

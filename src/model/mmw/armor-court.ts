@@ -12,6 +12,8 @@ import { Matrix4, Vector3 } from 'three';
 import type { BufferGeometry } from 'three';
 
 import type { Kit, StepDef } from '../../build/types.js';
+import { armourDetail, armourFarGeometry, armourFarMaterial, armourProxyMaterial, armourProxyMatrix } from '../collection/armour/far.js';
+import { unitBox } from '../collection/kinds.js';
 import { balustrade, column, MeshBuilder, moulding, surround, wall, windowUnit } from '../lib/index.js';
 import { palette } from '../palette.js';
 import { banner, chandelier, mountedArmour, organCase } from './armor-figures.js';
@@ -51,6 +53,18 @@ const COLUMN_D = 0.7;
 const COLUMN_H = LEVEL_2_NORTH - SLAB - 0.75 - LEVEL_1;
 
 const windowX = (k: number): number => X0 + (LENGTH * (k + 0.5)) / WINDOWS;
+
+/**
+ * The parade's riders on the platform, facing south toward the court's entrance from the Great Hall side (P7): each one's place on the court's
+ * axis and its step to the side. The first, which the court's preset shows largest, is the armour for man and horse presumably made for Baron
+ * Pankraz von Freyberg (Met object 22874), built as itself by the armour kit (../collection/armour/mounted.ts); the other four are the generic
+ * figure (./armor-figures.ts `mountedArmour`).
+ */
+const RIDERS = [[69.5, -1.1], [73.5, 1.0], [77.5, -0.9], [81.5, 1.1], [85.5, -0.3]] as const;
+const RIDER_Y = LEVEL_1 + 0.36;
+const RIDER_TURN = Math.PI;
+/** The Freyberg armour's Met object ID and its place: its frame's origin (the horse's middle, hooves on the platform) and its turn about the vertical. */
+export const FREYBERG = { id: 22874, x: RIDERS[0][0], y: RIDER_Y, z: CZ + RIDERS[0][1], turn: RIDER_TURN } as const;
 
 function buildFloor(kit: Kit): void {
   addBox(kit, mmwMaterials.armorFloor, X0, LEVEL_1, Z0, X1, LEVEL_1 + 0.03, Z1);
@@ -99,11 +113,13 @@ function buildParade(kit: Kit): void {
   const rider = mountedArmour();
   const dark = merged('armor-rider-dark', [[rider.horse], [rider.lance]]);
   const cloths = [mmwMaterials.clothRed, mmwMaterials.clothBlue];
-  // A group in mid-court on the platform, facing south toward the court's entrance from the Great Hall side (P7).
-  const turn = Math.PI;
-  const riders = [[69.5, -1.1], [73.5, 1.0], [77.5, -0.9], [81.5, 1.1], [85.5, -0.3]] as const;
-  riders.forEach(([x, dz], i) => {
-    const m = placed(x, LEVEL_1 + 0.36, CZ + dz, turn);
+  // The Freyberg armour as the collection places a kit armour (../collection/place.ts): its walk proxy, then its far form declaring its detailed form.
+  const freyberg = placed(FREYBERG.x, FREYBERG.y, FREYBERG.z, FREYBERG.turn);
+  kit.add(unitBox(), armourProxyMaterial, freyberg.clone().multiply(armourProxyMatrix(FREYBERG.id)));
+  kit.addDetailed(armourFarGeometry(FREYBERG.id), armourFarMaterial, freyberg, null, armourDetail(FREYBERG.id));
+  RIDERS.forEach(([x, dz], i) => {
+    if (i === 0) return;
+    const m = placed(x, RIDER_Y, CZ + dz, RIDER_TURN);
     kit.add(dark, palette.metalDark, m);
     kit.add(rider.armour, mmwMaterials.steel, m);
     kit.add(rider.caparison, cloths[i % 2] ?? mmwMaterials.clothRed, m);
