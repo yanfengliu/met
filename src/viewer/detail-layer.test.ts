@@ -372,17 +372,24 @@ describe('the patterned material', () => {
     expect(ended).toHaveLength(4);
   });
 
-  it('warns once and lets its forms in when its programs could not be linked ahead, and compiles nothing with no object', async () => {
-    const { layer, flush, warned } = setUp({ compile: () => Promise.reject(new Error('the context was lost')) }, galleryTimeline(MIXED));
-    const eye = at(2, 1.6, 2);
-    layer.frame(eye, null, true);
-    flush();
-    layer.frame(eye, null, true);
-    await settle();
-    expect(warned).toEqual(["Detail layer: its programs were not linked ahead (Error: the context was lost), so a form's first frame may link one."]);
-    layer.frame(eye, null, true);
-    expect([drawn(layer), warned.length]).toEqual([[0, 1], 1]);
-    layer.dispose();
+  it('warns once and lets its forms in when its programs could not be linked ahead, by a compile that rejects or throws at once, and compiles nothing with no object', async () => {
+    const lost = new Error('the context was lost');
+    const compiles: Readonly<Record<string, () => Promise<unknown>>> = { rejects: () => Promise.reject(lost), 'throws at once': () => { throw lost; } };
+    for (const [how, compile] of Object.entries(compiles)) {
+      const { layer, flush, warned } = setUp({ compile }, galleryTimeline(MIXED));
+      const eye = at(2, 1.6, 2);
+      layer.frame(eye, null, true);
+      flush();
+      // The frame the first form arrives in starts the compile: whatever the compile throws stays out of it, the page's frame loop.
+      expect(() => layer.frame(eye, null, true), how).not.toThrow();
+      await settle();
+      expect(warned, how).toEqual(["Detail layer: its programs were not linked ahead (Error: the context was lost), so a form's first frame may link one."]);
+      layer.frame(eye, null, true);
+      expect([drawn(layer), warned.length], how).toEqual([[0, 1], 1]);
+      layer.frame(eye, null, true);
+      expect(layer.settled, how).toBe(true);
+      layer.dispose();
+    }
     let asked = 0;
     const none = setUp({ compile: () => { asked += 1; return Promise.resolve(); } }, galleryTimeline([]));
     expect([asked, none.layer.settled]).toEqual([0, true]);

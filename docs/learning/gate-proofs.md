@@ -543,6 +543,7 @@ Each fault in `src/viewer/detail-layer.ts` made, run and undone by the studio's 
 - The patterned stand-in's geometry without the pattern: "detail-form-patterned: expected [ 'color 3 true Uint8Array', …(3) ] to deeply equal [ 'color 3 true Uint8Array', …(4) ]".
 - The stand-ins' materials not ended with the layer: "expected [] to have a length of 4 but got +0".
 - No handling of a compile that fails: no warning, `[]` for the one expected, and the forms never let in.
+- No handling of a compile that throws at once, the call outside the `try` (review 2 of work unit 35, F1; made and undone by hand): "throws at once: expected [Function] to not throw an error but 'Error: the context was lost' was thrown", the throw leaving the frame, which on the page is `src/main.ts`'s frame loop.
 
 ### The dev server's own Vite cache: `scripts/met-port.test.ts` and `tests/e2e/network.spec.ts`
 

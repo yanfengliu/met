@@ -177,18 +177,20 @@ export class DetailLayer {
     this.linked = this.compile === null;
   }
 
-  /** Has its materials' programs linked, once: the first form is here. */
+  /** Has its materials' programs linked, once: the first form is here. A compile that throws at once is a compile that failed, as one that rejects: warned of, and the forms let in, so nothing it throws leaves the frame. */
   private startLinking(): void {
     const compile = this.compile;
     if (compile === null) return;
     this.compile = null;
-    void compile(() => this.standIn()).then(
-      () => { this.link(); },
-      (error: unknown) => {
-        this.warn(`Detail layer: its programs were not linked ahead (${String(error)}), so a form's first frame may link one.`);
-        this.link();
-      },
-    );
+    const failed = (error: unknown): void => {
+      this.warn(`Detail layer: its programs were not linked ahead (${String(error)}), so a form's first frame may link one.`);
+      this.link();
+    };
+    try {
+      void compile(() => this.standIn()).then(() => { this.link(); }, failed);
+    } catch (error) {
+      failed(error);
+    }
   }
 
   private link(): void {
