@@ -18,7 +18,7 @@ import type { Box3, InstancedMesh, Material, Texture, WebGLProgramParametersWith
 
 import { recordProblem } from './forms.js';
 import { materialName, sightOf } from './sight.js';
-import type { DetailForm, PieceTag } from './types.js';
+import type { DetailForm, DetailTier, PieceTag } from './types.js';
 
 /** The per-instance attribute of the fold. */
 export const DETAIL_SLOT = 'detailSlot';
@@ -69,20 +69,34 @@ export function placeOf(matrix: Matrix4): Matrix4 | null {
 
 /** What keeps `detail` from being the detailed form of a piece of `material` at `matrix`, worded to follow "piece n", or null when nothing does. */
 export function detailProblem(detail: unknown, material: Material, matrix: Matrix4): string | null {
-  if (typeof detail !== 'object' || detail === null) return 'has no detailed form; kit.addDetailed takes { record, triangles, reach }.';
-  const { record, triangles, reach } = detail as { record?: unknown; triangles?: unknown; reach?: unknown };
+  if (typeof detail !== 'object' || detail === null) return 'has no detailed form; kit.addDetailed takes { record, triangles, reach }, and a mid form, { record, triangles, reach }, as `mid`.';
+  const { record, triangles, reach, mid } = detail as { record?: unknown; triangles?: unknown; reach?: unknown; mid?: unknown };
   const problem = recordProblem(record);
   if (problem !== null) return `${problem}.`;
   if (typeof triangles !== 'number' || !Number.isInteger(triangles) || triangles <= 0) {
     return `declares ${String(triangles)} triangles for its detailed form; give the most triangles the form has, a whole number above 0.`;
   }
   if (typeof reach !== 'number' || !Number.isFinite(reach) || reach <= 0) return `has a detailed form whose reach is ${String(reach)}; give the metres within which the page draws it, above 0.`;
+  let outer = reach;
+  if (mid !== undefined) {
+    if (typeof mid !== 'object' || mid === null) return `has a mid form that is ${mid === null ? 'null' : `a ${typeof mid}`}; give it as { record, triangles, reach }, or give none.`;
+    const m = mid as { record?: unknown; triangles?: unknown; reach?: unknown };
+    const midProblem = recordProblem(m.record);
+    if (midProblem !== null) return `has a mid form, which ${midProblem}.`;
+    if (typeof m.triangles !== 'number' || !Number.isInteger(m.triangles) || m.triangles <= 0 || m.triangles >= triangles) {
+      return `declares ${String(m.triangles)} triangles for its mid form; give the most triangles it has, a whole number above 0 and below the detailed form's ${String(triangles)}.`;
+    }
+    if (typeof m.reach !== 'number' || !Number.isFinite(m.reach) || m.reach <= reach) {
+      return `has a mid form whose reach is ${String(m.reach)}; give the metres within which the page draws it, past the detailed form's reach of ${String(reach)} m.`;
+    }
+    outer = m.reach;
+  }
   if (material.userData['sectionCut'] === false) {
     return `is landscape (its material ${materialName(material)} is not cut by the section, src/viewer/section-cut.ts) and has a detailed form; landscape has none, so the floor view hides it whole.`;
   }
   const sight = sightOf(material);
-  if (sight !== null && reach > sight) {
-    return `has a detailed form reaching ${String(reach)} m, past its material ${materialName(material)}'s sight distance of ${String(sight)} m; the form would stand where walk mode hides its piece.`;
+  if (sight !== null && outer > sight) {
+    return `has a ${mid === undefined ? 'detailed' : 'mid'} form reaching ${String(outer)} m, past its material ${materialName(material)}'s sight distance of ${String(sight)} m; the form would stand where walk mode hides its piece.`;
   }
   if (placeOf(matrix) === null) {
     return "has a detailed form and a matrix that shears or mirrors; the form stands by the piece's turn and move alone, so give the piece a turn, a move and a scale along its own axes.";
@@ -99,7 +113,8 @@ export function frozenDetail(detail: DetailForm): DetailForm {
     }
     return value;
   };
-  return freeze({ record: structuredClone(detail.record), triangles: detail.triangles, reach: detail.reach });
+  const tier = (t: DetailTier): DetailTier => ({ record: structuredClone(t.record), triangles: t.triangles, reach: t.reach });
+  return freeze({ ...tier(detail), ...(detail.mid === undefined ? {} : { mid: tier(detail.mid) }) });
 }
 
 const folded = new WeakSet<Material>();

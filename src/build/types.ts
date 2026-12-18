@@ -38,17 +38,23 @@ export interface FormRecord {
   readonly [parameter: string]: FormValue;
 }
 
-/**
- * An object's detailed form, declared on the piece that is its cheap form (`Kit.addDetailed`; docs/design/spec.md, Page: Detail layer). Near the eye
- * the page draws the form the record builds in the piece's place; everywhere else, and for everything that reads the timeline, the piece stands.
- */
-export interface DetailForm {
+/** One form of an object's the detail layer draws (`DetailForm`): what builds it, the most triangles it has, and how near the eye it is drawn. */
+export interface DetailTier {
   /** What the form is built from. */
   readonly record: FormRecord;
   /** The most triangles the form has: the layer counts them against its budget before the form is built. */
   readonly triangles: number;
   /** Metres from the eye to the piece's world box within which the page draws the form. */
   readonly reach: number;
+}
+
+/**
+ * An object's detailed form, declared on the piece that is its cheap form (`Kit.addDetailed`; docs/design/spec.md, Page: Detail layer). Near the eye
+ * the page draws the form the record builds in the piece's place; everywhere else, and for everything that reads the timeline, the piece stands.
+ * It may have a mid form, `mid`: a coarser form of fewer triangles that the page draws past the detailed form's reach and within its own, longer one.
+ */
+export interface DetailForm extends DetailTier {
+  readonly mid?: DetailTier;
 }
 
 /**

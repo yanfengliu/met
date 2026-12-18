@@ -10,7 +10,8 @@
  * - the fold on three.js's own shader text: after the material's own changes, its head after `#include <common>` and its body after
  *   `#include <project_vertex>`, the state uniform shared, the fragment shader untouched, its program-cache key apart from the material's own, once
  *   however often it is asked; a material whose own changes take a place away is refused, naming it;
- * - a malformed declaration is refused, naming the step, the piece and the fix, and so is a door drawn with a material that folds;
+ * - a malformed declaration is refused, its mid form's too (a form of fewer triangles reaching farther, within the material's sight distance),
+ *   naming the step, the piece and the fix, and so is a door drawn with a material that folds;
  * - the same steps build the same bytes, slots included, and the declaration is the step's own no longer: the builder's later changes do not reach it.
  * Red proofs: docs/learning/gate-proofs.md, under this file's name.
  */
@@ -26,13 +27,15 @@ import { seenWithin } from './sight.js';
 import { firstDifference, snapshot } from './testing.js';
 import type { Snapshot } from './testing.js';
 import { Timeline } from './timeline.js';
-import type { DetailForm, InstanceColour, Kit, PieceTag, StepDef } from './types.js';
+import type { DetailForm, DetailTier, InstanceColour, Kit, PieceTag, StepDef } from './types.js';
 
 const Y = new Vector3(0, 1, 0);
 const cube = new BoxGeometry(1, 1, 1);
 const ball = new SphereGeometry(0.5, 8, 6);
 const at = (x: number, turn = 0, size = new Vector3(0.4, 0.6, 0.4)): Matrix4 => new Matrix4().compose(new Vector3(x, 0.3, 2), new Quaternion().setFromAxisAngle(Y, turn), size);
 const vase = (seed: number, reach = 6): DetailForm => ({ record: vesselRecord(seed), triangles: vesselTriangles(), reach });
+/** `vase(seed, reach)` with a mid form of 8 segments reaching `mid`, or `tier` in its place. */
+const tiered = (seed: number, reach: number, mid: number, tier: Partial<DetailTier> = {}): DetailForm => ({ ...vase(seed, reach), mid: { record: vesselRecord(seed, 0.4, 0.6, 8), triangles: vesselTriangles(8), reach: mid, ...tier } });
 const VASE_TAG: PieceTag = { kind: 'artwork', id: '2001' };
 
 interface Materials {
@@ -152,6 +155,17 @@ describe('detailed forms in the timeline', () => {
     const kept = timeline.details[0]?.detail;
     expect(kept?.record).toEqual({ kind: 'vessel', seed: 4, w: 0.4, h: 0.6, at: [1, 2] });
     expect([Object.isFrozen(kept), Object.isFrozen(kept?.record), Object.isFrozen(kept?.record['at'])]).toEqual([true, true, true]);
+    // A mid form's declaration likewise.
+    const midRecord = { kind: 'vessel', seed: 4, w: 0.4, h: 0.6, segments: 8, at: [1, 2] };
+    const mid = { record: midRecord, triangles: 5, reach: 7 };
+    const withMid = one((kit) => {
+      kit.addDetailed(cube, m.art, at(0), null, { record: { kind: 'vessel', seed: 4 }, triangles: 9, reach: 2, mid });
+    });
+    midRecord.at[0] = 5;
+    mid.reach = 9;
+    const keptMid = withMid.details[0]?.detail.mid;
+    expect(keptMid).toEqual({ record: { kind: 'vessel', seed: 4, w: 0.4, h: 0.6, segments: 8, at: [1, 2] }, triangles: 5, reach: 7 });
+    expect([Object.isFrozen(keptMid), Object.isFrozen(keptMid?.record), Object.isFrozen(keptMid?.record['at'])]).toEqual([true, true, true]);
   });
 });
 
@@ -234,6 +248,12 @@ describe('refusing a detailed piece', () => {
     ['an endless reach', (kit) => { kit.addDetailed(cube, art, at(0), null, { ...vase(1), reach: Infinity }); }, /whose reach is Infinity/],
     ['landscape', (kit) => { kit.addDetailed(cube, lawn, at(0), null, vase(1)); }, /piece 0 is landscape \(its material "lawn" is not cut by the section/],
     ['past its sight', (kit) => { kit.addDetailed(cube, vitrine, at(0), null, vase(1, 6)); }, /piece 0 has a detailed form reaching 6 m, past its material "vitrine"'s sight distance of 4 m/],
+    ['a mid form of no shape', (kit) => { kit.addDetailed(cube, art, at(0), null, { ...vase(1), mid: 5 as unknown as DetailTier }); }, /piece 0 has a mid form that is a number; give it as \{ record, triangles, reach \}, or give none/],
+    ['a mid form with no kind', (kit) => { kit.addDetailed(cube, art, at(0), null, tiered(1, 2, 10, { record: { w: 1 } as unknown as DetailTier['record'] })); }, /piece 0 has a mid form, which has a record with no kind/],
+    ['a mid form as fine', (kit) => { kit.addDetailed(cube, art, at(0), null, tiered(1, 2, 10, { triangles: vesselTriangles() })); }, /piece 0 declares 744 triangles for its mid form; give the most triangles it has, a whole number above 0 and below the detailed form's 744/],
+    ['a mid form of part of a triangle', (kit) => { kit.addDetailed(cube, art, at(0), null, tiered(1, 2, 10, { triangles: 0.5 })); }, /piece 0 declares 0\.5 triangles for its mid form/],
+    ['a mid form reaching no farther', (kit) => { kit.addDetailed(cube, art, at(0), null, tiered(1, 2, 2)); }, /piece 0 has a mid form whose reach is 2; give the metres within which the page draws it, past the detailed form's reach of 2 m/],
+    ['a mid form past its sight', (kit) => { kit.addDetailed(cube, vitrine, at(0), null, tiered(1, 2, 6)); }, /piece 0 has a mid form reaching 6 m, past its material "vitrine"'s sight distance of 4 m/],
     ['a shear', (kit) => { kit.addDetailed(cube, art, new Matrix4().set(1, 0.5, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1), null, vase(1)); }, /piece 0 has a detailed form and a matrix that shears or mirrors/],
     ['a mirror', (kit) => { kit.addDetailed(cube, art, new Matrix4().makeScale(-1, 1, 1), null, vase(1)); }, /shears or mirrors/],
     ['a lost axis', (kit) => { kit.addDetailed(cube, art, new Matrix4().makeScale(1, 0, 1), null, vase(1)); }, /shears or mirrors/],
