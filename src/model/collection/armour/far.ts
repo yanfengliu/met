@@ -18,7 +18,7 @@
  */
 import { BufferAttribute, BufferGeometry, DoubleSide, Float32BufferAttribute, Matrix4, MeshBasicMaterial, MeshStandardMaterial, Vector3 } from 'three';
 
-import { polishedSteel } from '../../../build/steel.js';
+import { polishedSteel, roomIrradiance } from '../../../build/steel.js';
 import type { DetailForm } from '../../../build/types.js';
 import { exhibitLight } from '../exhibit-light.js';
 import { sheet } from '../../lib/sheet.js';
@@ -121,6 +121,7 @@ export const armourFarMaterial: MeshStandardMaterial = (() => {
     if (missing.length > 0) throw new Error(`armourFarMaterial: three.js's standard shader has no ${missing.map(([a]) => `"${a}"`).join(', ')} to add the armour's look after.`);
     shader.vertexShader = `attribute vec2 ${ARMOUR_FINISH};\nvarying vec2 vArmourFinish;\n${vertex.reduce((s, [a, b]) => s.replace(a, b), shader.vertexShader)}`;
     shader.fragmentShader = `varying vec2 vArmourFinish;\n${fragment.reduce((s, [a, b]) => s.replace(a, b), shader.fragmentShader)}`;
+    roomIrradiance(shader, material);
   };
   material.customProgramCacheKey = () => 'met-armour-far';
   return material;

@@ -696,3 +696,13 @@ On the finished work: 0.116 at 2 m, and 0.016 and 0.009 speckled in the frame al
 - The far forms' material not flagged as polished steel (`src/model/collection/armour/far.ts`).
 - The patterned detail material not flagged (`src/viewer/detail-material.ts`).
 - The far forms mirroring the environment at 0.35, the room's strength (`src/viewer/steel-environment.ts`).
+
+**The room's light kept (review 4, M1), proved red (2026-12-18)**, each fault planted and undone, its bytes checked; 5 of 5 red:
+
+- The far forms' material taking its diffuse light from the court (`src/model/collection/armour/far.ts` without `roomIrradiance`): red in "lights every armour the model places, in each of its forms, by the room at the room's strength, …", "the armour 22874's material "collection-armour": expected { irradiance: [ +0, 1 ], … } to deeply equal { irradiance: [ 1, +0 ], … }".
+- The detail forms' material taking it from the court (`src/viewer/detail-material.ts` without `roomIrradiance`): red in the same, for "detail-form".
+- The room's sampler given the court (`src/viewer/steel-environment.ts`): red in the same and in "mirrors the court at one strength in place of the scene's environment and is lit by the room at the room's; …".
+- Every finish's reflection the court's, metal or not (`src/build/steel.ts` without the radiance's replacement): red in "lights every armour …", radiance `[ 0, 1 ]`.
+- The horse's coat at a metalness of 0.45, between the bounds (`src/model/collection/sculpture/horse/horse.ts`): red in "mirrors the court by what is metal alone: …", "the armour 22874's far form's metalness: expected [ true, true, [ 0.45098039215686275 ] ] to deeply equal [ true, true, [] ]".
+
+On the finished work, the horse of 22874 from its card's view on the court's floor (`spawn=67,4.14,-82.8,68.7,5.67,-80.5`, 1600 × 900), against 4f91054, before the steel environment: its coat's 49,854 pixels brown in both the same, mean luminance 0.1158 in both, 95% of them unchanged and none by more than 0.077, at its edges against the plate; its legs' 16,421 dark pixels, mean 0.1147 in both. Only the plate changed.

@@ -13,7 +13,7 @@ import { DoubleSide, MeshStandardMaterial } from 'three';
 import type { Texture } from 'three';
 
 import { SUNWARD_SPAN } from '../build/forms.js';
-import { polishedSteel } from '../build/steel.js';
+import { isPolishedSteel, polishedSteel, roomIrradiance } from '../build/steel.js';
 import { exhibitLight } from '../model/collection/exhibit-light.js';
 import {
   PATTERN_COLOUR,
@@ -63,6 +63,7 @@ export function detailMaterial(pattern?: Texture): MeshStandardMaterial {
     }
     shader.vertexShader = `attribute vec3 ${FORM_FINISH};\nvarying vec2 vDetailFinish;\n${patterned ? PATTERN_VERTEX_HEAD : ''}${vertex.reduce((s, [a, b]) => s.replace(a, b), shader.vertexShader)}`;
     shader.fragmentShader = `varying vec2 vDetailFinish;\n${patterned ? PATTERN_FRAGMENT_HEAD : ''}${fragment.reduce((s, [a, b]) => s.replace(a, b), shader.fragmentShader)}`;
+    if (isPolishedSteel(material)) roomIrradiance(shader, material);
   };
   material.customProgramCacheKey = () => (patterned ? 'met-detail-form-patterned' : 'met-detail-form');
   return material;

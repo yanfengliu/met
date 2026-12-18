@@ -13,7 +13,7 @@ import type { PMREMGenerator } from 'three';
 import type { Material, Texture } from 'three';
 
 import { materialName } from '../build/sight.js';
-import { isPolishedSteel } from '../build/steel.js';
+import { isPolishedSteel, steelRoom } from '../build/steel.js';
 
 /**
  * Its radiances, linear: the floor, the floor at the horizon, which it rises to over the `rise` radians below it, the walls and their openings, the
@@ -90,17 +90,30 @@ export function steelEnvironment(pmrem: PMREMGenerator, size = STEEL_SIZE): Text
   return target.texture;
 }
 
+/** What polished steel is given (./environment.ts): the court it mirrors, and the room it takes its diffuse light from, at the room's strength. */
+export interface SteelLight {
+  readonly court: Texture;
+  readonly room: Texture;
+  readonly roomIntensity: number;
+}
+
 /**
- * Has each material of `materials` that is polished steel (src/build/steel.ts) mirror `environment` at `MIRRORED` in place of the scene's
- * environment; with no environment, as where the room's reflections are not drawn either, it leaves them as they are. A material of polished steel
- * that is no MeshStandardMaterial is refused, named.
+ * Has each material of `materials` that is polished steel (src/build/steel.ts) mirror `light`'s court at `MIRRORED` in place of the scene's
+ * environment, and take its diffuse light from `light`'s room at the room's strength, as every other material does (src/build/steel.ts
+ * `roomIrradiance`); with no light, as where the room's reflections are not drawn either, it leaves them as they are. A material of polished steel
+ * that is no MeshStandardMaterial is refused, named, and so is a court not the room's size, whose cube-UV layout the shader would misread.
  */
-export function mirrorSteel(materials: Iterable<Material>, environment: Texture | null): void {
+export function mirrorSteel(materials: Iterable<Material>, light: SteelLight | null): void {
+  const size = (texture: Texture): unknown => (texture.image as { height?: number } | null | undefined)?.height;
+  if (light !== null && size(light.court) !== size(light.room)) throw new Error(`The steel environment is ${String(size(light.court))} texels high and the room ${String(size(light.room))}: polished steel reads the room through the court's cube-UV layout.`);
   for (const material of materials) {
     if (!isPolishedSteel(material)) continue;
     if (!(material instanceof MeshStandardMaterial)) throw new Error(`Material ${materialName(material)} is polished steel (userData.steel) but no MeshStandardMaterial, the one material that mirrors the steel environment here.`);
-    if (environment === null) continue;
-    material.envMap = environment;
+    if (light === null) continue;
+    material.envMap = light.court;
     material.envMapIntensity = MIRRORED;
+    const room = steelRoom(material);
+    room.steelRoom.value = light.room;
+    room.steelRoomIntensity.value = light.roomIntensity;
   }
 }

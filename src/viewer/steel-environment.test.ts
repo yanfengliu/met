@@ -1,27 +1,63 @@
 /**
  * The steel environment (./steel-environment.ts; docs/design/spec.md, Page: Detail layer): the court it draws, how polished steel is given it, and
  * that every armour the model places mirrors it in each of its forms, the far one the timeline keeps and the mid and detailed ones the detail layer
- * draws, at one strength, so that none changes tone where one gives way to another. The last test is keyed on the armours the model places
- * (src/model/collection/armour/far.ts `PLACED_ARMOURS`), each found among the timeline's objects with a detailed form, and gives the timeline's
- * materials and the layer's the environment as the viewer gives them (./viewer.ts `attach`).
+ * draws, at one strength, so that none changes tone where one gives way to another, each taking its diffuse light from the room, as every other
+ * material does, and from the court only the reflections of what is metal. The last two tests are keyed on the armours the model places
+ * (src/model/collection/armour/far.ts `PLACED_ARMOURS`), each found among the timeline's objects with a detailed form, and give the timeline's
+ * materials and the layer's the environment as the viewer gives them (./viewer.ts `attach`); the shader each links is read as three.js would
+ * assemble it from its chunks.
  * Bound: the PMREM's filtering and what it draws need a GPU, held in the browser by tests/e2e/detail.spec.ts's readings of the armours; the viewer's
  * call is held by its source alone, and src/main.ts's call for the layer's materials by ./detail-walk.test.ts.
  */
-import { Mesh, MeshBasicMaterial, MeshStandardMaterial, Texture } from 'three';
-import type { Material } from 'three';
+import { Mesh, MeshBasicMaterial, MeshStandardMaterial, ShaderChunk, ShaderLib, Texture, UniformsUtils } from 'three';
+import type { Material, WebGLProgramParametersWithUniforms, WebGLRenderer } from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { formKey } from '../build/forms.js';
+import { FORMS } from '../build/form-kinds.js';
+import { buildForm, formKey } from '../build/forms.js';
 import { SEQUENCE } from '../build/sequence.js';
-import { isPolishedSteel, polishedSteel } from '../build/steel.js';
+import { ENVIRONMENT_IRRADIANCE, ENVIRONMENT_RADIANCE, METAL_BOUNDS, METAL_RADIANCE, ROOM_IRRADIANCE, isPolishedSteel, polishedSteel, steelRoom } from '../build/steel.js';
 import { Timeline } from '../build/timeline.js';
-import { armourDetail, PLACED_ARMOURS } from '../model/collection/armour/far.js';
+import { ARMOUR_FINISH, armourDetail, PLACED_ARMOURS } from '../model/collection/armour/far.js';
 import type { FormBuilds } from './detail-builds.js';
 import { DetailLayer } from './detail-layer.js';
 import { MIRRORED, STEEL_ENVIRONMENT, mirrorSteel, steelEnvironmentScene, steelRadiance } from './steel-environment.js';
+import type { SteelLight } from './steel-environment.js';
 
 /** Builds that never answer: the layer's materials alone are read here. */
 const idle: FormBuilds = { ask: () => undefined, take: () => [], busy: 0, dispose: () => undefined };
+
+/** A court and a room, the room at the scene's strength (./environment.ts). */
+const lightOf = (): SteelLight => ({ court: new Texture(), room: new Texture(), roomIntensity: 0.35 });
+
+/** `material`'s fragment shader as three.js links it, its chunks included, and the uniforms it binds: its standard shader through its `onBeforeCompile`. */
+function linked(material: Material): { readonly fragment: string; readonly uniforms: WebGLProgramParametersWithUniforms['uniforms'] } {
+  const standard = ShaderLib.standard;
+  const shader = { vertexShader: standard.vertexShader, fragmentShader: standard.fragmentShader, uniforms: UniformsUtils.clone(standard.uniforms) } as unknown as WebGLProgramParametersWithUniforms;
+  material.onBeforeCompile(shader, {} as WebGLRenderer);
+  const chunks = ShaderChunk as unknown as Record<string, string | undefined>;
+  const include = (text: string): string =>
+    text.replace(/^[ \t]*#include +<([\w\d./]+)>/gm, (_line, name: string) => {
+      const chunk = chunks[name];
+      if (chunk === undefined) throw new Error(`three.js has no shader chunk ${name}.`);
+      return include(chunk);
+    });
+  return { fragment: include(shader.fragmentShader), uniforms: shader.uniforms };
+}
+
+/** The materials that draw armour `id`'s far, mid and detailed forms: its far form's, found among the timeline's objects, and the layer's. */
+function armourMaterials(timeline: Timeline, layer: DetailLayer, id: number): Material[] {
+  const declared = armourDetail(id);
+  const objects = timeline.details.filter((o) => formKey(o.detail.record) === formKey(declared.record));
+  expect(objects.map((o) => o.tag?.id), `the armour ${String(id)} among the timeline's objects with a detailed form`).toEqual([String(id)]);
+  const object = objects[0];
+  if (object === undefined) return [];
+  expect(object.detail.mid?.record, `the armour ${String(id)}'s mid form`).toEqual(declared.mid?.record);
+  const far = object.mesh.material;
+  if (Array.isArray(far)) throw new Error(`The armour ${String(id)}'s far form is drawn with several materials.`);
+  // Its mid and detailed forms are drawn with the layer's materials, whichever their forms take.
+  return [far, ...layer.materials];
+}
 
 describe('the court the steel mirrors', () => {
   it('is dark below the eye, lighter at the walls’ openings and the vault, with a skylight and two lamps brighter than white', () => {
@@ -45,45 +81,85 @@ describe('the court the steel mirrors', () => {
 });
 
 describe('polished steel', () => {
-  it('mirrors the environment at one strength, its own in place of the scene’s; other materials keep the scene’s, and with none nothing changes', () => {
+  it('mirrors the court at one strength in place of the scene’s environment and is lit by the room at the room’s; other materials keep the scene’s, and with neither nothing changes', () => {
     const steel = polishedSteel(new MeshStandardMaterial());
     const other = new MeshStandardMaterial();
-    const environment = new Texture();
+    const light = lightOf();
     mirrorSteel([steel, other], null);
-    expect([steel.envMap, other.envMap]).toEqual([null, null]);
-    mirrorSteel(new Set<Material>([steel, other]), environment);
-    expect(steel.envMap).toBe(environment);
-    expect([steel.envMapIntensity, other.envMap]).toEqual([MIRRORED, null]);
-    expect(() => { mirrorSteel([polishedSteel(new MeshBasicMaterial({ name: 'plain' }))], environment); }).toThrow(/"plain" is polished steel \(userData\.steel\) but no MeshStandardMaterial/);
+    expect([steel.envMap, other.envMap, steelRoom(steel).steelRoom.value, steelRoom(steel).steelRoomIntensity.value]).toEqual([null, null, null, 0]);
+    mirrorSteel(new Set<Material>([steel, other]), light);
+    expect(steel.envMap).toBe(light.court);
+    expect(steelRoom(steel).steelRoom.value).toBe(light.room);
+    expect([steel.envMapIntensity, steelRoom(steel).steelRoomIntensity.value, other.envMap, steelRoom(other).steelRoom.value]).toEqual([MIRRORED, 0.35, null, null]);
+    expect(() => { mirrorSteel([polishedSteel(new MeshBasicMaterial({ name: 'plain' }))], light); }).toThrow(/"plain" is polished steel \(userData\.steel\) but no MeshStandardMaterial/);
+    const court = new Texture({ width: 768, height: 1024 });
+    expect(() => { mirrorSteel([steel], { court, room: new Texture({ width: 768, height: 512 }), roomIntensity: 0.35 }); }).toThrow(/1024 texels high and the room 512/);
   });
 
   it('is every armour the model places, in its far, mid and detailed forms, each mirroring the one environment at one strength, and nothing else of the model', () => {
     const timeline = new Timeline(SEQUENCE);
     const layer = new DetailLayer(timeline.details, idle);
-    const environment = new Texture();
+    const light = lightOf();
     // As the viewer attaches them: the model's materials as it is made, the layer's as the page gives them (src/main.ts).
-    mirrorSteel(timeline.materials, environment);
-    mirrorSteel(layer.materials, environment);
+    mirrorSteel(timeline.materials, light);
+    mirrorSteel(layer.materials, light);
     const ids = Object.keys(PLACED_ARMOURS).map(Number);
     expect(ids.length, 'the model places armours').toBeGreaterThan(0);
     const farMaterials = new Set<Material>();
     for (const id of ids) {
-      const declared = armourDetail(id);
-      const objects = timeline.details.filter((o) => formKey(o.detail.record) === formKey(declared.record));
-      expect(objects.map((o) => o.tag?.id), `the armour ${String(id)} among the timeline's objects with a detailed form`).toEqual([String(id)]);
-      const object = objects[0];
-      if (object === undefined) continue;
-      expect(object.detail.mid?.record, `the armour ${String(id)}'s mid form`).toEqual(declared.mid?.record);
-      const far = object.mesh.material;
-      if (Array.isArray(far)) throw new Error(`The armour ${String(id)}'s far form is drawn with several materials.`);
-      farMaterials.add(far);
-      // Its mid and detailed forms are drawn with the layer's materials, whichever their forms take.
-      const forms = [far, ...layer.materials];
-      expect(forms.map((m) => [m.name, isPolishedSteel(m), m instanceof MeshStandardMaterial ? m.envMap === environment : false, m instanceof MeshStandardMaterial ? m.envMapIntensity : null]), `the armour ${String(id)}`).toEqual(
+      const forms = armourMaterials(timeline, layer, id);
+      if (forms[0] !== undefined) farMaterials.add(forms[0]);
+      expect(forms.map((m) => [m.name, isPolishedSteel(m), m instanceof MeshStandardMaterial ? m.envMap === light.court : false, m instanceof MeshStandardMaterial ? m.envMapIntensity : null]), `the armour ${String(id)}`).toEqual(
         forms.map((m) => [m.name, true, true, MIRRORED]),
       );
     }
     expect([...timeline.materials].filter(isPolishedSteel), 'the model’s polished steel is the armours’ far forms’ alone').toEqual([...farMaterials]);
     layer.dispose();
+  });
+
+  it('lights every armour the model places, in each of its forms, by the room at the room’s strength, as every other material is, and takes from the court only the reflections of what is metal', () => {
+    const timeline = new Timeline(SEQUENCE);
+    const layer = new DetailLayer(timeline.details, idle);
+    const light = lightOf();
+    mirrorSteel(timeline.materials, light);
+    mirrorSteel(layer.materials, light);
+    const ids = Object.keys(PLACED_ARMOURS).map(Number);
+    expect(ids.length, 'the model places armours').toBeGreaterThan(0);
+    for (const id of ids) {
+      for (const material of armourMaterials(timeline, layer, id)) {
+        const { fragment, uniforms } = linked(material);
+        // Its diffuse light from the environment the room's, read through a sampler of its own at the room's strength; its reflection the court's, its
+        // envMap, as much as it is metal, and the room's for the rest.
+        const read = {
+          irradiance: [fragment.split(ROOM_IRRADIANCE).length - 1, fragment.split(ENVIRONMENT_IRRADIANCE).length - 1],
+          radiance: [fragment.split(METAL_RADIANCE).length - 1, fragment.split(ENVIRONMENT_RADIANCE).length - 1],
+          sampled: [/vec3 steelRoomIBLIrradiance\([^}]*textureCubeUV\( steelRoom, envMapRotation \* worldNormal, 1\.0 \);\s*return PI \* envMapColor\.rgb \* steelRoomIntensity;/.test(fragment), /vec3 steelRoomIBLRadiance\([^}]*textureCubeUV\( steelRoom, envMapRotation \* reflectVec, roughness \);\s*return envMapColor\.rgb \* steelRoomIntensity;/.test(fragment)],
+          room: uniforms['steelRoom']?.value === light.room,
+          strength: uniforms['steelRoomIntensity']?.value as unknown,
+          court: material instanceof MeshStandardMaterial && material.envMap === light.court,
+        };
+        expect(read, `the armour ${String(id)}'s material "${material.name}"`).toEqual({ irradiance: [1, 0], radiance: [1, 0], sampled: [true, true], room: true, strength: 0.35, court: true });
+      }
+    }
+    layer.dispose();
+  });
+
+  it('mirrors the court by what is metal alone: every finish of every armour the model places, in each of its forms, is metal or not, none between', () => {
+    const timeline = new Timeline(SEQUENCE);
+    const ids = Object.keys(PLACED_ARMOURS).map(Number);
+    expect(ids.length, 'the model places armours').toBeGreaterThan(0);
+    // A finish's metalness is its second byte, times 255: two bytes a vertex in the far form, three in the mid and detailed ones (../build/forms.ts).
+    const metalness = (finish: ArrayLike<number>, stride: number): number[] => [...new Set(Array.from({ length: finish.length / stride }, (_, k) => finish[k * stride + 1] ?? -1))].sort((a, b) => a - b).map((byte) => byte / 255);
+    const [low, high] = METAL_BOUNDS;
+    for (const id of ids) {
+      const declared = armourDetail(id);
+      const far = timeline.details.find((o) => formKey(o.detail.record) === formKey(declared.record))?.mesh.geometry.getAttribute(ARMOUR_FINISH);
+      expect(far, `the armour ${String(id)}'s far form`).toBeDefined();
+      const forms = { far: metalness(far?.array ?? [], 2), mid: metalness(buildForm(declared.mid?.record ?? declared.record, FORMS).finish, 3), detailed: metalness(buildForm(declared.record, FORMS).finish, 3) };
+      for (const [form, values] of Object.entries(forms)) {
+        // Keyed on what each form must hold: steel that mirrors the court and what is not metal beside it, the stand's felt or the horse's coat.
+        expect([values.some((m) => m >= high), values.some((m) => m <= low), values.filter((m) => m > low && m < high)], `the armour ${String(id)}'s ${form} form's metalness`).toEqual([true, true, []]);
+      }
+    }
   });
 });
