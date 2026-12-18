@@ -6,7 +6,8 @@
  *   left out;
  * - the mid form: an object with one near within the mid form's reach and ranked by it, drawn in its detailed form within that form's own reach,
  *   held while drawn so; a near step that does not fit stops every later near step while the mid forms go on, and a near step costs no call;
- * - the cut, an object whose box reaches over it never near, one whose top meets it near, and no cut ruling nothing out;
+ * - the cut, an object whose box reaches over it never near, one whose top meets it near, one whose cheap form the cut leaves open near while its
+ *   box's bottom is under the cut, and no cut ruling nothing out;
  * - ahead, the forms within `lead` times their reach that are neither wanted nor drawn, in rank order, a mid form before its detailed one;
  * - over seeded random objects, with mid forms or none, eyes, drawn forms and cuts, every answer obeys all of these at once.
  * Red proofs: docs/learning/gate-proofs.md, under this file's name.
@@ -21,6 +22,8 @@ import type { NearForm, NearObject, NearRule, NearSet, NearTier } from './detail
 const object = (x: number, z: number, reach = 5, triangles = 1000, top = 1): NearObject => ({ box: { min: { x: x - 0.5, y: 0, z: z - 0.5 }, max: { x: x + 0.5, y: top, z: z + 0.5 } }, reach, triangles });
 /** `o` with a mid form of reach `reach` and `triangles`. */
 const withMid = (o: NearObject, reach: number, triangles: number): NearObject => ({ ...o, mid: { reach, triangles } });
+/** `o` with a cheap form the cut leaves open, its box's bottom at `bottom`. */
+const open = (o: NearObject, bottom = 0): NearObject => ({ ...o, box: { min: { ...o.box.min, y: bottom }, max: o.box.max }, open: true });
 const eye = (x: number, z = 0, y = 1.6): { x: number; y: number; z: number } => ({ x, y, z });
 const none: ReadonlyMap<number, NearTier> = new Map();
 /** Objects drawn now, each in its detailed form, or in the form given with it. */
@@ -110,7 +113,7 @@ describe('the near set', () => {
     expect(pairs(nearSet(objects, eye(0, 0, 0.5), none, null, { ...RULE, calls: 2 }))).toEqual([[0, 'near'], [1, 'mid']]);
   });
 
-  it('leaves out under the cut an object whose box reaches over it, and keeps one whose top meets it', () => {
+  it('leaves out under the cut an object whose box reaches over it, keeps one whose top meets it, and one the cut leaves open while its bottom is under it', () => {
     const objects = [object(1, 0, 5, 1000, 1), object(2, 0, 5, 1000, 3), object(3, 0, 5, 1000, 2)];
     expect(nearSet(objects, eye(0), none, 2, RULE).wanted).toEqual([0, 2]);
     expect(nearSet(objects, eye(0), none, 0.5, RULE).wanted).toEqual([]);
@@ -118,6 +121,10 @@ describe('the near set', () => {
     // Drawn or not, held or ahead: over the cut is never near.
     expect(nearSet(objects, eye(0), drawnAs(1), 2, RULE).ahead).toEqual([]);
     expect(nearSet([withMid(object(1, 0, 3, 1000, 3), 12, 400)], eye(0), drawnAs([0, 'mid']), 2, RULE)).toEqual({ wanted: [], tiers: [], ahead: [], triangles: 0, calls: 0 });
+    // One whose cheap form the cut leaves open: near while its bottom is under the cut, the cut through it or not; not once its bottom meets the cut.
+    const sheets = [open(object(1, 0, 5, 1000, 3)), open(object(2, 0, 5, 1000, 3), 2), open(withMid(object(5, 0, 3, 1000, 3), 12, 400), 1.9)];
+    expect(pairs(nearSet(sheets, eye(0), none, 2, RULE))).toEqual([[0, 'near'], [2, 'mid']]);
+    expect(nearSet(sheets, eye(0), drawnAs(1), 0, RULE)).toEqual({ wanted: [], tiers: [], ahead: [], triangles: 0, calls: 0 });
   });
 
   it('builds ahead each form within lead times its reach that is neither wanted nor drawn, in rank order, a mid form before its detailed one', () => {
@@ -139,7 +146,8 @@ describe('the near set', () => {
     const rand = random(41);
     for (let round = 0; round < 200; round += 1) {
       const objects = Array.from({ length: 1 + Math.floor(rand() * 60) }, () => {
-        const o = object(rand() * 40 - 20, rand() * 40 - 20, 1 + rand() * 8, 1 + Math.floor(rand() * 60_000), 0.2 + rand() * 3);
+        const box = object(rand() * 40 - 20, rand() * 40 - 20, 1 + rand() * 8, 1 + Math.floor(rand() * 60_000), 0.2 + rand() * 3);
+        const o = rand() < 0.25 ? open(box, rand() * box.box.max.y) : box;
         return rand() < 0.5 ? o : withMid(o, o.reach * (1 + rand() * 4), Math.max(1, Math.floor(o.triangles * rand())));
       });
       const drawn = new Map<number, NearTier>();
@@ -152,7 +160,7 @@ describe('the near set', () => {
       const label = `round ${String(round)}`;
       const of = (i: number): NearObject => objects[i] ?? object(0, 0);
       const outer = (o: NearObject): number => (o.mid ?? o).reach;
-      const kept = (i: number): boolean => cut === null || of(i).box.max.y <= cut;
+      const kept = (i: number): boolean => cut === null || (of(i).open === true ? of(i).box.min.y < cut : of(i).box.max.y <= cut);
       const rank = (i: number): number => (distanceTo(of(i).box, at) / outer(of(i))) * (drawn.has(i) ? NEAR.keep : 1);
       const byRank = (a: number, b: number): number => rank(a) - rank(b) || a - b;
       const ranked = objects.map((_, i) => i).filter((i) => kept(i) && distanceTo(of(i).box, at) <= outer(of(i)) * (drawn.has(i) ? NEAR.hold : 1)).sort(byRank);

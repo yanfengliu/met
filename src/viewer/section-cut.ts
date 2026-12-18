@@ -55,6 +55,15 @@ export function capsMesh(mesh: Mesh): boolean {
   return !isSheet(mesh.geometry) && (Array.isArray(mesh.material) || cappedBySection(mesh.material));
 }
 
+/**
+ * Whether the cut clips `mesh` and leaves its section open, with no cap: a sheet, or of a material the cut clips and the cap pass leaves out. Under the
+ * cut, the detail layer may draw an object whose cheap form is such a mesh while the plane passes through it: its form is clipped by the same plane
+ * and open as the cheap form is (src/viewer/detail-near.ts).
+ */
+export function opensUnderCut(mesh: Mesh): boolean {
+  return !capsMesh(mesh) && (Array.isArray(mesh.material) ? mesh.material.every(cutBySection) : cutBySection(mesh.material));
+}
+
 export class SectionCut {
   readonly plane = new Plane(new Vector3(0, -1, 0), OFF);
   readonly capMaterial = new MeshBasicMaterial({

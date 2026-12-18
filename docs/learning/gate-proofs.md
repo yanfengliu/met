@@ -617,3 +617,14 @@ Each fault planted by the armour studio's `tools/plant.mjs`, or `tools/plant-e2e
 - The programs linked at the second form: red, "the frames of the walk that link a program".
 - 22874's mid form pinned to other bytes: red, "built on the page’s thread".
 - The mid reach short of the court's preset: green at 10 m, since the preset's eye is 9.8 m from 22874's box (the map's z of -76.3 is the world's -79.4), and red at 9.5 m, the preset drawing no mid form against its pinned facts.
+
+### Review 3 of the mid forms (work unit 35, Landing 1): `src/viewer/detail-near.test.ts`, `src/viewer/detail-tiers.test.ts`, `src/model/sight.test.ts` and `src/model/collection/armour/mounted.test.ts`
+
+Each fault planted by the armour studio's `tools/plant.mjs` (2026-12-18), as for the mid forms above: the text replaced where it occurs once, the named test run, the file put back and its bytes checked against their hash.
+
+F4, an object whose cheap form the cut leaves open, near under the cut through it. Before the fix, the court's grid under the Main floor's cut was red on the rule that read the box alone: "(57.15, 5.74, -85.50): 22874 mid, 29786 triangles in 1 call, and with the Main floor chosen , 0 triangles in 0 calls". After it, 9 of 9 faults red:
+
+- The open flag ignored, the cut read by the box alone (`src/viewer/detail-near.ts`): red in `detail-near.test.ts`'s "one the cut leaves open", "expected [] to deeply equal [ [ +0, 'near' ], [ 2, 'mid' ] ]"; in `detail-tiers.test.ts`'s "unless the cut leaves its cheap form open", "expected [ false, [], true ] to deeply equal [ false, [ '0', '1:mid' ], true ]"; and in `sight.test.ts`'s "the same with the Main floor chosen", "expected [ …(5) ] to deeply equal []".
+- The openness not read off the cheap form's mesh (`src/viewer/detail-layer.ts` `nearObjectOf`): red in "unless the cut leaves its cheap form open" and in "the same with the Main floor chosen", as above.
+- An open object kept once its bottom meets the cut (`src/viewer/detail-near.ts`): red in "one the cut leaves open", "expected [ [ +0, 'near' ], [ 1, 'near' ], …(1) ] to deeply equal [ [ +0, 'near' ], [ 2, 'mid' ] ]", and in "unless the cut leaves its cheap form open", "expected false to be true // Object.is equality".
+- Every cheap form taken as open (`src/viewer/section-cut.ts` `opensUnderCut`): red in "unless the cut leaves its cheap form open" and in `detail-layer.test.ts`'s "takes out under the cut", "expected false to be true // Object.is equality".

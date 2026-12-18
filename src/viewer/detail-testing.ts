@@ -15,6 +15,7 @@ import type { FormJob, FormRegistry, FormReply } from '../build/forms.js';
 import { vesselRecord, vesselTriangles } from '../build/forms-testing.js';
 import { Timeline } from '../build/timeline.js';
 import type { Kit, StepDef } from '../build/types.js';
+import { sheet } from '../model/lib/sheet.js';
 import { WorkerPool } from './detail-builds.js';
 import type { WorkerLike } from './detail-builds.js';
 
@@ -86,6 +87,8 @@ export interface Vase {
   /** Its mid form's reach, when it has one, the same vessel of `MID_SEGMENTS` segments; and that form's kind, when not its detailed form's. */
   readonly mid?: number;
   readonly midKind?: string;
+  /** Whether its cheap form is a sheet (src/model/lib/sheet.ts), which the cut leaves open, as an armour's far form is. */
+  readonly sheet?: boolean;
 }
 
 /** The segments of a vessel's mid form (src/build/forms-testing.ts `vessel`), fewer than its detailed form's 24. */
@@ -107,6 +110,9 @@ export const CHEAP_SIZE = new Vector3(0.4, 0.6, 0.4);
 export function galleryTimeline(vases: readonly Vase[] = VASES, kind = 'vessel'): Timeline {
   const block = new BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
   block.name = 'block';
+  // A geometry of its own: a clone would share the block's userData, three.js copying it by reference, and so make the block a sheet too.
+  const open = sheet(new BoxGeometry(1, 1, 1).translate(0, 0.5, 0));
+  open.name = 'sheet-block';
   const glaze = new MeshStandardMaterial({ name: 'glaze' });
   const stone = new MeshStandardMaterial({ name: 'stone' });
   const add = (floor: readonly Vase[]) => (kit: Kit): void => {
@@ -117,7 +123,7 @@ export function galleryTimeline(vases: readonly Vase[] = VASES, kind = 'vessel')
       const record = { ...vesselRecord(vase.seed), kind: vase.kind ?? kind };
       const midRecord = { ...vesselRecord(vase.seed, 0.4, 0.6, MID_SEGMENTS), kind: vase.midKind ?? vase.kind ?? kind };
       const mid = vase.mid === undefined ? {} : { mid: { record: midRecord, triangles: vesselTriangles(MID_SEGMENTS), reach: vase.mid } };
-      kit.addDetailed(block, glaze, new Matrix4().makeTranslation(at.x, at.y, at.z).scale(CHEAP_SIZE), null, { record, triangles: vesselTriangles(), reach: vase.reach, ...mid });
+      kit.addDetailed(vase.sheet === true ? open : block, glaze, new Matrix4().makeTranslation(at.x, at.y, at.z).scale(CHEAP_SIZE), null, { record, triangles: vesselTriangles(), reach: vase.reach, ...mid });
     }
   };
   const step = (id: string, build: (kit: Kit) => void): StepDef => ({ id, chapter: CHAPTERS[0].id, title: id, build });

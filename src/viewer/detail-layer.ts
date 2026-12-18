@@ -33,6 +33,10 @@ import { FORM_COLOUR, FORM_FINISH, detailMaterial } from './detail-material.js';
 import { FORM_PATTERN, patternTile } from './detail-pattern.js';
 import { NEAR, nearObject, nearSet } from './detail-near.js';
 import type { NearObject, NearRule, NearSet, NearTier } from './detail-near.js';
+import { opensUnderCut } from './section-cut.js';
+
+/** What the near set reads of object `o` (./detail-near.ts): its cheap piece's box, its forms, and whether the cut leaves its cheap form open. */
+export const nearObjectOf = (o: DetailObject): NearObject => nearObject(o.box, o.detail, opensUnderCut(o.mesh));
 
 /** Forms that enter the frame in one frame, unless the page is still. */
 export const ENTERS = 2;
@@ -176,7 +180,7 @@ export class DetailLayer {
       declare(keys.near, o.detail.triangles);
       if (keys.mid !== null && o.detail.mid !== undefined) declare(keys.mid, o.detail.mid.triangles);
     });
-    this.near = objects.map((o) => nearObject(o.box, o.detail));
+    this.near = objects.map(nearObjectOf);
     this.bytesOfState = new Uint8Array(STATE_WIDTH * Math.ceil(objects.length / STATE_WIDTH));
     if (objects.length === 0) this.state = null;
     else {

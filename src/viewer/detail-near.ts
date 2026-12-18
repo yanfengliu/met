@@ -4,8 +4,9 @@
  * - An object has a detailed form and may have a mid form, a coarser one with a longer reach (src/build/types.ts `DetailForm`). It is near within its
  *   outer reach of the eye, its mid form's or, with none, its detailed form's, measured to its cheap piece's world box (0 inside it); one drawn now
  *   stays near out to `hold` times that reach, so walking to and fro at its edge does not swap its forms each frame.
- * - Under the section cut an object whose box reaches over the cut is not near: the cut passing through it, its cheap form keeps its cap; wholly over
- *   the cut, neither form is drawn.
+ * - Under the section cut an object whose cheap form the cut caps is not near while its box reaches over the cut: the cut passing through it, its
+ *   cheap form keeps its cap. One whose cheap form the cut leaves open (`open`: a sheet, as an armour's far form is) is near while its box's bottom
+ *   is under the cut: its form is clipped by the same plane, open as its cheap form would be. Wholly over the cut, neither is near.
  * - The near objects rank by their distance over their outer reach, a drawn one's times `keep`, ties by index. In that order each takes a first
  *   step, its mid form (its detailed form when it has none), one draw call; and one with a mid form that is within its detailed form's reach (out
  *   to `hold` times it while drawn in that form) takes a near step straight after, its detailed form for its mid form, no call more. Steps are
@@ -31,10 +32,14 @@ export interface NearForm {
   readonly triangles: number;
 }
 
-/** What the rule reads of an object: its cheap piece's world box, its detailed form (its own reach and triangles) and its mid form, if it has one. */
+/**
+ * What the rule reads of an object: its cheap piece's world box, its detailed form (its own reach and triangles), its mid form, if it has one, and
+ * whether the section cut leaves its cheap form open, with no cap (src/viewer/section-cut.ts `opensUnderCut`; absent, it caps it).
+ */
 export interface NearObject extends NearForm {
   readonly box: { readonly min: Point; readonly max: Point };
   readonly mid?: NearForm;
+  readonly open?: boolean;
 }
 
 /** Which form of an object the layer draws: 'near' its detailed form, 'mid' its mid form. */
@@ -85,10 +90,10 @@ function formsOf(object: NearObject): readonly (readonly [NearTier, NearForm])[]
   return object.mid === undefined ? [['near', object]] : [['mid', object.mid], ['near', object]];
 }
 
-/** What the rule reads of an object whose cheap piece's world box is `box`, declared detailed by `detail`. */
-export function nearObject(box: NearObject['box'], detail: DetailForm): NearObject {
+/** What the rule reads of an object whose cheap piece's world box is `box`, declared detailed by `detail`, its cheap form left open by the cut or not. */
+export function nearObject(box: NearObject['box'], detail: DetailForm, open = false): NearObject {
   const mid = detail.mid === undefined ? {} : { mid: { reach: detail.mid.reach, triangles: detail.mid.triangles } };
-  return { box, reach: detail.reach, triangles: detail.triangles, ...mid };
+  return { box, reach: detail.reach, triangles: detail.triangles, ...mid, open };
 }
 
 /** The near set of `objects` for `eye`, with `drawn` the form each object drawn by the layer now is drawn in, and `cut` the section cut's height, or null. */
@@ -101,7 +106,7 @@ export function nearSet(objects: readonly NearObject[], eye: Point, drawn: Reado
   const near: Ranked[] = [];
   const candidates: Ranked[] = [];
   objects.forEach((object, index) => {
-    if (cut !== null && object.box.max.y > cut) return;
+    if (cut !== null && (object.open === true ? object.box.min.y >= cut : object.box.max.y > cut)) return;
     const distance = distanceTo(object.box, eye);
     const held = drawn.has(index);
     const outer = (object.mid ?? object).reach;

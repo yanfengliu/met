@@ -18,7 +18,8 @@
  *   form's reach is drawn in it unless the detailed forms of the objects nearer than it used up the budget, and then in its mid form; no object
  *   within its mid form's reach is left at its far form while its mid form fits after the forms of the objects nearer than it, so the ones left
  *   are the farthest; and standing there, what it draws drawn, it keeps them. The worst place's set is `COURT_WORST`, and each detailed object in
- *   the court is within its detailed form's reach of some place of the grid, so the check holds of every one of them.
+ *   the court is within its detailed form's reach of some place of the grid, so the check holds of every one of them. With the Main floor chosen it
+ *   draws the same: the floor's cut passes through 22874's lance, and through no other court object, and the cut leaves its far form open.
  * The filter and the reading have their own tests on a fixture that does have such meshes: src/viewer/sight-view.test.ts, sight-cost.test.ts.
  * Red proofs: docs/learning/gate-proofs.md, under this file's name.
  * Bound: the eye stands 1.6 m over each place's floor level as its list gives it, where the walker's settles within centimetres of it; the reading
@@ -33,7 +34,9 @@ import { SEQUENCE } from '../build/sequence.js';
 import { materialName, sightOf } from '../build/sight.js';
 import { Timeline } from '../build/timeline.js';
 import { visits } from '../viewer/gallery-views.js';
-import { distanceTo, NEAR, nearObject, nearSet } from '../viewer/detail-near.js';
+import { nearObjectOf } from '../viewer/detail-layer.js';
+import { distanceTo, NEAR, nearSet } from '../viewer/detail-near.js';
+import { floorById } from '../viewer/floors.js';
 import type { NearObject, NearSet } from '../viewer/detail-near.js';
 import { drawnCost, SightView } from '../viewer/sight-view.js';
 import type { DrawnCost } from '../viewer/sight-view.js';
@@ -71,6 +74,8 @@ const COURT_WORST = '22874 near, 22973 mid, 129048 triangles in 2 calls';
 /** The court's grid: its spacing in metres, and the eye's two heights, 1.6 m over the paving and over the parade's platform (./mmw/armor-court.ts). */
 const COURT_STEP = 0.25;
 const COURT_EYES = [LEVEL_1 + 0.03 + BODY.eye, FREYBERG.y + BODY.eye];
+/** The Main floor's cut, the court's floor's (src/viewer/floors.ts). */
+const MAIN_CUT = floorById('main')?.cut ?? Number.NaN;
 /** The most triangles the meshes with a sight distance may draw from one place, exclusive (docs/design/spec.md, Budgets). */
 const MAX_SIGHT_TRIANGLES = 300_000;
 
@@ -100,7 +105,7 @@ const routePlaces: Place[] = routes.flatMap((r) => {
 const visitPlaces: Place[] = visits.map((v) => ({ name: `gallery ${v.number}`, eye: new Vector3(...v.eye) }));
 const places: readonly Place[] = [...spawnPlaces, ...routePlaces, ...visitPlaces];
 let read: readonly (Place & { readonly cost: DrawnCost })[] | undefined;
-const nearObjects: readonly NearObject[] = timeline.details.map((o) => nearObject(o.box, o.detail));
+const nearObjects: readonly NearObject[] = timeline.details.map(nearObjectOf);
 const names = timeline.details.map((o) => o.tag?.id ?? `object ${String(o.index)}`);
 /** A near set's objects and forms, triangles and calls, in words. */
 const told = (set: NearSet): string => {
@@ -189,9 +194,12 @@ describe('the finished model’s sight distances', () => {
     expect(sets.filter((s) => s.set.wanted.length > 0).map((s) => `${s.name}: ${told(s.set)}`)).toEqual(DETAIL_PLACES);
   });
 
-  it(`draw in their forms by the tier rule from every place of the Arms and Armor Court, each within reach of some, the worst ${COURT_WORST}`, () => {
+  it(`draw in their forms by the tier rule from every place of the Arms and Armor Court, each within reach of some, the worst ${COURT_WORST}, the same with the Main floor chosen`, () => {
     const [x0, z0, x1, z1] = ARMOR_COURT;
     const inCourt = new Set(timeline.details.filter((o) => o.box.max.x > x0 && o.box.min.x < x1 && o.box.max.z > z0 && o.box.min.z < z1).map((o) => o.index));
+    // The Main floor's cut passes through a court object, so the check under it is not of nothing.
+    const crossed = timeline.details.filter((o) => inCourt.has(o.index) && o.box.min.y < MAIN_CUT && o.box.max.y > MAIN_CUT).map((o) => names[o.index]);
+    expect(crossed, 'the court’s objects the Main floor’s cut passes through').toEqual(['22874']);
     const reached = new Set<number>();
     const faults: string[] = [];
     let worst: NearSet | null = null;
@@ -204,6 +212,8 @@ describe('the finished model’s sight distances', () => {
           faults.push(...tierFaults(eye, set).map((fault) => `${at}: ${fault}`));
           const kept = nearSet(nearObjects, eye, new Map(set.wanted.map((index, n) => [index, set.tiers[n] ?? 'near'])), null);
           if (told(kept) !== told(set)) faults.push(`${at}: ${told(set)}, and standing there ${told(kept)}`);
+          const cut = nearSet(nearObjects, eye, new Map(), MAIN_CUT);
+          if (told(cut) !== told(set)) faults.push(`${at}: ${told(set)}, and with the Main floor chosen ${told(cut)}`);
           nearObjects.forEach((o, index) => {
             if (distanceTo(o.box, eye) <= o.reach) reached.add(index);
           });

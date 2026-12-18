@@ -11,7 +11,8 @@
  *   objects of one record share their forms, each form built once;
  * - settled once every wanted object is drawn in the form the near set gives it, or that form failed;
  * - a mid form's kind the registry does not hold is refused when the layer is made, and a mid form with more triangles than declared when it
- *   arrives, warned of once; under the cut an object leaves in whichever form it is drawn.
+ *   arrives, warned of once; under the cut an object leaves in whichever form it is drawn, unless the cut leaves its cheap form open, a sheet, and
+ *   its bottom is under the cut.
  * Red proofs: docs/learning/gate-proofs.md, under this file's name.
  */
 import { Vector3 } from 'three';
@@ -158,7 +159,7 @@ describe('the detail layer’s forms of an object', () => {
     expect(warned[0]).toContain(`it has ${String(NEAR_TRIANGLES)} triangles, more than the ${String(MID_TRIANGLES)} an object of it declares`);
   });
 
-  it('lets an object leave under the cut in whichever form it is drawn', () => {
+  it('lets an object leave under the cut in whichever form it is drawn, unless the cut leaves its cheap form open and its bottom is under the cut', () => {
     const { layer, flush } = setUp([vase(0), vase(10, 2)]);
     layer.frame(at(2.2), null, false);
     flush();
@@ -169,5 +170,16 @@ describe('the detail layer’s forms of an object', () => {
     expect([layer.frame(at(2.2), 0.3, false), forms(layer), layer.settled]).toEqual([false, [], true]);
     layer.frame(at(2.2), null, false);
     expect(forms(layer)).toEqual(['0', '1:mid']);
+    // Two whose cheap forms are sheets, which the cut leaves open, read off their mesh, beside one that caps: under the cut through all three the
+    // sheets stay drawn, each in its form, and the other leaves; once the cut meets their bottoms, they leave too.
+    const open = setUp([{ ...vase(0), sheet: true }, { ...vase(10, 2), sheet: true }, vase(1.5, 3)]);
+    open.layer.frame(at(2.2), null, false);
+    open.flush();
+    open.layer.frame(at(2.2), null, true);
+    expect(forms(open.layer)).toEqual(['0', '1:mid', '2']);
+    expect(open.layer.frame(at(2.2), 0.3, false)).toBe(true);
+    expect([open.layer.frame(at(2.2), 0.3, false), forms(open.layer), open.layer.settled]).toEqual([false, ['0', '1:mid'], true]);
+    expect(open.layer.frame(at(2.2), 0, false)).toBe(true);
+    expect([open.layer.frame(at(2.2), 0, false), forms(open.layer), open.layer.settled]).toEqual([false, [], true]);
   });
 });
