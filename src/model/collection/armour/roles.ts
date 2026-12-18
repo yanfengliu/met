@@ -51,8 +51,10 @@ export type Palette = Readonly<Record<string, Finish>>;
 
 /** The roles every armour may use. A style overrides the ones that differ: blued plate, gilt bands, the horse's cloth. */
 export const ROLES: Palette = {
-  steel: { colour: '#c2c5c8', roughness: 0.36, metalness: 0.86 },
-  gilt: { colour: '#c4a45e', roughness: 0.42, metalness: 0.85 },
+  // Polished: beside the photographs a roughness of 0.36 read as satin plastic, where polished steel shows crisp dark and bright reflections of
+  // what it mirrors (src/viewer/steel-environment.ts; work unit 35, 6(a)); the gilt a little rougher.
+  steel: { colour: '#c2c5c8', roughness: 0.22, metalness: 0.86 },
+  gilt: { colour: '#c4a45e', roughness: 0.3, metalness: 0.85 },
   mail: { colour: '#74767a', roughness: 0.62, metalness: 0.75, etched: 'mail' },
   void: { colour: '#060606', roughness: 1, metalness: 0 },
   // The mannequins' charcoal felt.

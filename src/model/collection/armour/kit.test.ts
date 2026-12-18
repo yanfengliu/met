@@ -35,7 +35,7 @@ const ID = 22973;
 /** The detailed and mid forms' digests, pinned for Node and Chrome, and the far form's SHA-256 as Node builds it (see the header). */
 const NEAR_DIGEST = NEAR_DIGESTS[ID];
 const MID_DIGEST = MID_DIGESTS[ID];
-const FAR_SHA256 = 'b27c398c8c8137ddbd3e20f833237d6726edec930fa098e6271c842966a27268';
+const FAR_SHA256 = '2a82f15732d7f2b206e8cc8a2de22a23f27d01c94d71c10b1091aba25cdb597f';
 
 /** Every part a standing armour has. */
 const SIDES = ['pauldron', 'upper cannon', 'couter', 'lower cannon', 'gauntlet', 'tasset', 'cuisse', 'poleyn', 'greave', 'sabaton'];

@@ -7,6 +7,6 @@
  * drops, is made on positions rounded to float32, as the form stores them (./stored.ts, ../sculpture/out.ts `Out.pos`; review 2 of work unit 35, F0).
  * Another engine may still round otherwise (docs/design/spec.md, Build-step API: Detailed forms).
  */
-export const NEAR_DIGESTS: Readonly<Record<number, string>> = { 22973: '77fbaf73', 22874: '031571eb' };
+export const NEAR_DIGESTS: Readonly<Record<number, string>> = { 22973: '915dd14f', 22874: 'cdf1450f' };
 /** Their mid forms' (./form.ts `standingRecord`, ./mounted-form.ts `mountedRecord`, level 'mid'), held as the detailed forms' are. */
-export const MID_DIGESTS: Readonly<Record<number, string>> = { 22973: '984fc786', 22874: '9c2a6bf7' };
+export const MID_DIGESTS: Readonly<Record<number, string>> = { 22973: 'd210d396', 22874: '09c4768f' };
