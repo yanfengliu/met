@@ -641,3 +641,10 @@ F1, a near step on the budget's edge, 2 of 2 faults red in `detail-near.test.ts`
 
 - A near step that ends exactly on the budget refused (`>` made `>=`): "expected [ [ [ +0, 'mid' ] ], 2000 ] to deeply equal [ [ [ +0, 'near' ] ], 10000 ]".
 - A near step a triangle over the budget taken: "expected [ [ [ +0, 'near' ] ], 10001 ] to deeply equal [ …(2) ]".
+
+F2, the kept forms' users across their tiers, 4 of 4 faults red in `detail-tiers.test.ts`'s "counts the objects drawn in each kept form" (`src/viewer/detail-layer.ts`), each geometry's disposal caught by a stand-in for three.js's `dispose` that notes whether a mesh of the layer draws it then:
+
+- A leaving object takes its user off its detailed form's key whatever form it drew (the review's L1): the detailed form disposed while drawn, "detail:0, drawn", and the first vessel's mid form never freed, "1:mid: kept 3, over the cache".
+- Eviction drops forms objects are drawn in: "detail:0, drawn" and "detail:1, drawn" with a cache of a byte, "0 1: kept 0".
+- A leaving object takes no user off its form: nothing ever freed, "0: kept 3, over the cache" and "none: kept 2, over the cache".
+- An entering object adds no user to its form: "detail:1:mid, drawn", "detail:0, drawn" and "detail:1, drawn" disposed.

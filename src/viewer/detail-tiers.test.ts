@@ -9,17 +9,20 @@
  *   not here, so the frame draws no more than the near set counted;
  * - the mid form of an object drawn in detail is built ahead, and the detailed form of one drawn in its mid form within lead of its reach; two
  *   objects of one record share their forms, each form built once;
+ * - each kept form counts the objects drawn in it, whichever form they leave or step down from, so the cache drops a form once none is drawn in
+ *   it and never one that is, though the forms drawn come to more than its bytes;
  * - settled once every wanted object is drawn in the form the near set gives it, or that form failed;
  * - a mid form's kind the registry does not hold is refused when the layer is made, and a mid form with more triangles than declared when it
  *   arrives, warned of once; under the cut an object leaves in whichever form it is drawn, unless the cut leaves its cheap form open, a sheet, and
  *   its bottom is under the cut.
  * Red proofs: docs/learning/gate-proofs.md, under this file's name.
  */
-import { Vector3 } from 'three';
-import { describe, expect, it } from 'vitest';
+import { BufferGeometry, Mesh, Vector3 } from 'three';
+import { describe, expect, it, vi } from 'vitest';
 
-import { formKey } from '../build/forms.js';
+import { buildForm, formBytes, formKey } from '../build/forms.js';
 import type { FormRegistry } from '../build/forms.js';
+import type { FormRecord } from '../build/types.js';
 import { TEST_FORMS, vessel, vesselRecord, vesselTriangles } from '../build/forms-testing.js';
 import { DetailLayer } from './detail-layer.js';
 import { galleryTimeline, localPool, MID_SEGMENTS } from './detail-testing.js';
@@ -28,12 +31,12 @@ import type { Vase } from './detail-testing.js';
 /** A vessel 0.4 m across at x along the floor, its detailed form reaching 3 m and its mid form 12 m, of seed `seed`; `midKind` its mid form's kind. */
 const vase = (x: number, seed = 1, midKind?: string): Vase => ({ at: [x, 0, 0], seed, reach: 3, mid: 12, ...(midKind === undefined ? {} : { midKind }) });
 
-/** A layer over `vases`, its pool's one worker, which takes the jobs in the order asked, and what it warned of. */
-function setUp(vases: readonly Vase[], registry: FormRegistry = TEST_FORMS) {
+/** A layer over `vases`, its pool's one worker, which takes the jobs in the order asked, and what it warned of; its cache `cacheBytes`, if given. */
+function setUp(vases: readonly Vase[], registry: FormRegistry = TEST_FORMS, cacheBytes?: number) {
   const timeline = galleryTimeline(vases);
   const local = localPool(registry, 1);
   const warned: string[] = [];
-  const layer = new DetailLayer(timeline.details, local.pool, { warn: (m) => warned.push(m), registry });
+  const layer = new DetailLayer(timeline.details, local.pool, { warn: (m) => warned.push(m), registry, ...(cacheBytes === undefined ? {} : { cacheBytes }) });
   return { timeline, layer, warned, ...local };
 }
 
@@ -143,6 +146,44 @@ describe('the detail layer’s forms of an object', () => {
     layer.frame(at(-2.8), null, false);
     expect(forms(layer)).toEqual(['0', '1:mid']);
     expect(workers.reduce((n, w) => n + w.received.length, 0)).toBe(2);
+  });
+
+  it('counts the objects drawn in each kept form whichever form they leave, so the cache drops each form once none is drawn in it, and none before', () => {
+    // Room for the first vessel's two forms and no more, so that each form idle at the end of a frame over it is dropped, the least recently wanted first.
+    const size = (record: FormRecord): number => formBytes(buildForm(record, TEST_FORMS));
+    const cap = size(vesselRecord(1)) + size(vesselRecord(1, 0.4, 0.6, MID_SEGMENTS));
+    const roomy = setUp([vase(0, 1), vase(40, 2)], TEST_FORMS, cap);
+    // A cache of a byte, smaller than the two detailed forms of two vessels drawn in them.
+    const tight = setUp([vase(0, 1), vase(2, 2)], TEST_FORMS, 1);
+    // Each geometry disposed, and whether a mesh of either layer draws it then; the event three.js's own dispose sends goes out as it would.
+    const disposed: string[] = [];
+    const spy = vi.spyOn(BufferGeometry.prototype, 'dispose').mockImplementation(function (this: BufferGeometry) {
+      const drawing = [...roomy.layer.root.children, ...tight.layer.root.children].find((m) => m instanceof Mesh && m.geometry === this);
+      disposed.push(drawing === undefined ? 'idle' : `${drawing.name}, drawn`);
+      this.dispatchEvent({ type: 'dispose' });
+    });
+    const walk = ({ layer, flush }: ReturnType<typeof setUp>, xs: readonly number[], bytes: number): string[] =>
+      xs.map((x) => {
+        layer.frame(at(x), null, false);
+        flush();
+        layer.frame(at(x), null, false);
+        layer.frame(at(x), null, false);
+        return `${forms(layer).join(' ') || 'none'}: kept ${String(layer.facts.kept)}${layer.facts.bytes > bytes ? ', over the cache' : ''}`;
+      });
+    let trace: { readonly roomy: string[]; readonly tight: string[] };
+    try {
+      trace = { roomy: walk(roomy, [2.2, 6.2, 30, 2.2], cap), tight: walk(tight, [1, 30], 1) };
+    } finally {
+      spy.mockRestore();
+    }
+    // In detail, down to its mid form, out as the other vessel takes its mid form, which drops the first's detailed form, and in detail again, which
+    // drops the other's mid form: each dropped once none is drawn in it, and the cache within its bytes after every frame. With too little room, the
+    // two detailed forms drawn are kept over the cache's bytes, and dropped once their vessels leave.
+    expect({ trace, drawn: disposed.filter((d) => d !== 'idle'), idle: disposed.length > 0 }).toEqual({
+      trace: { roomy: ['0: kept 2', '0:mid: kept 2', '1:mid: kept 2', '0: kept 2'], tight: ['0 1: kept 2, over the cache', 'none: kept 0'] },
+      drawn: [],
+      idle: true,
+    });
   });
 
   it('refuses a mid form of a kind the registry does not hold, and one with more triangles than declared, warned of once', () => {
