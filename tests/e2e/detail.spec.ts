@@ -28,9 +28,11 @@
  *   breastplate's middle (`speckles`): at 2 m their share; past it, the share speckled in the frame and not in its supersampled reference
  *   (`reference`), the page drawn from the same camera on a canvas four times as wide and tall at 2.9 m and three at 4.5 m, each within contact
  *   shading's limit (src/viewer/contact-shading.ts `MAX_PIXELS`) and so drawn as the frame is, with its bands held at their mean tone, what the
- *   design draws there. Under polished steel's mirror the frame's own share counts edges a box filter keeps, the bands' mean tone against the plain
- *   strips between them, which mirror the court's dark floor and walls, and the medial ridge's crest: 0.041 at 2.9 m, and 0.035 in the reference
- *   (work unit 35, 6(b)). Before the fade the share was 0.127, 0.046 and 0.072, read as dark specks at 6 m (work unit 35, Landing 1's Outcome).
+ *   design draws there; and the frame's own share, so that contrast a box filter keeps, bands darkened against the plate or a brighter court,
+ *   cannot pass because the reference shares it (review 4 of the steel's landing, M2). Under polished steel's mirror the frame's own share counts
+ *   edges a box filter keeps, the bands' mean tone against the plain strips between them, which mirror the court's dark floor and walls, and the
+ *   medial ridge's crest: 0.048 at 2.9 m and 0.015 at 4.5 m, and 0.043 and 0.008 in the reference (work unit 35, 6(b)), bounded at 0.06 and 0.03.
+ *   Before the fade the share was 0.127, 0.046 and 0.072, read as dark specks at 6 m (work unit 35, Landing 1's Outcome).
  * - Each armour the model places has its detailed and mid forms built in Chrome from the records the model declares, on the page's thread and in
  *   the page's own module worker (src/viewer/detail-worker.ts, sent its jobs as the page's pool sends them), from the dev server's modules on a page
  *   of its origin that draws nothing, and both have the digests pinned for Node (src/model/collection/armour/digests-testing.ts): Chrome's V8 rounds
@@ -302,6 +304,9 @@ test.describe('the detail layer, with the armours 22973 and 22874', () => {
     expect(near.speckled, 'at 2 m the ornament is drawn').toBeGreaterThan(0.08);
     expect(nearFaded.added, 'at 2.9 m on the small canvas the detailed form’s bands are their mean tone: pixels speckled in the frame and not in its reference').toBeLessThanOrEqual(0.03);
     expect(midFaded.added, 'at 4.5 m the mid form’s bands are their mean tone: pixels speckled in the frame and not in its reference').toBeLessThanOrEqual(0.03);
+    // The frame's own share too, whatever its reference shares: 0.048 and 0.015 on this machine (2026-12-18).
+    expect(nearFaded.speckled, 'at 2.9 m on the small canvas: the frame’s own share of speckled pixels').toBeLessThanOrEqual(0.06);
+    expect(midFaded.speckled, 'at 4.5 m: the frame’s own share of speckled pixels').toBeLessThanOrEqual(0.03);
     errors.expectClean();
   });
 

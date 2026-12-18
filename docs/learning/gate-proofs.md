@@ -689,6 +689,13 @@ Under the steel environment (`src/viewer/steel-environment.ts`) the share of spe
 
 On the finished work: 0.116 at 2 m, and 0.016 and 0.009 speckled in the frame alone (the frame's own share 0.041 and 0.016, the reference's 0.035 and 0.010).
 
+**The frame's own share bounded past 2 m, and the reference on the frame's path (review 4, M2 and m3), proved red (2026-12-18)**, each fault planted and undone, its bytes checked, the test run alone through the gate lock; 2 of 2 red:
+
+- The bands' mean tone a fifth darker against the plate (`src/model/collection/armour/roles.ts` `BAND_MEAN`), the speckle that started the check, which the reference shares: 0.027 at 2.9 m and 0.021 at 4.5 m speckled in the frame alone, under the old bound, and the frame's own share 0.110 and 0.045 (the reference's 0.099 and 0.034); red at "at 2.9 m on the small canvas: the frame's own share of speckled pixels", received 0.1103 against at most 0.06. A third darker read 0.138 and 0.071 and was red at 4.5 m speckled in the frame alone, 0.031; the court's openings and vault at 1.2, its walls at 0.06, passed, at 0.041 and 0.023.
+- The reference at 4.5 m four times as wide and tall again: red at "the reference's canvas, 4 times the frame's, within contact shading's limit", received 14,745,600 against at most 8,294,400.
+
+On the finished work with review 4's fixes: 0.111 at 2 m, and 0.015 and 0.009 speckled in the frame alone (the frame's own share 0.048 and 0.015, the reference's 0.043 and 0.008).
+
 ### The armours' steel environment (work unit 35, 6(b)): `src/viewer/steel-environment.test.ts`
 
 **Proved red (2026-12-18)**, each fault planted on the finished work and undone, its bytes checked; 3 of 3 red in "is every armour the model places, in its far, mid and detailed forms, each mirroring the one environment at one strength, and nothing else of the model or the layer", each "the armour 22874: expected […] to deeply equal […]":
