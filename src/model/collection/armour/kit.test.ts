@@ -1,7 +1,8 @@
 /**
  * The standing armour of field and tilt, Met object 22973 (./standing.ts, ./form.ts), as the armour kit builds it for the detail layer:
  * - its detailed form has the bytes stated here, the same on the page's thread (`buildForm`), through the worker's own path (`formJob`, the job and
- *   its reply crossing as the browser carries them) and under Node, and its far form, the timeline's cheap piece, the same bytes on every build;
+ *   its reply crossing as the browser carries them) and under Node, from the kit's first build on, and its far form, the timeline's cheap piece,
+ *   the same bytes on every build;
  * - it has every part a standing armour has and no other, and stood evenly (its right side's joints the mirror of its left's, where its stance
  *   sets the left foot forward and out), each left part is the mirror of its right one within 2 cm;
  * - cut level, its width is the photograph's within 2 cm at 20 heights and its helmet's within 8 mm at 10, and every limb's plates cut square
@@ -56,6 +57,8 @@ const CREASES: Readonly<Record<string, number>> = {
 
 const piece = STANDING.find((p) => p.id === ID);
 if (piece === undefined) throw new Error(`The kit's table has no armour ${String(ID)}.`);
+/** The detailed form's digest from this file's first build, before the kit has built anything: a fresh worker's first build is one of these. */
+const FIRST_DIGEST = digest(buildForm(standingRecord(ID), FORMS));
 const near: Built = standingArmour(piece);
 const at = (array: ArrayLike<number>, k: number): number => array[k] ?? Number.NaN;
 
@@ -156,6 +159,7 @@ const sha256 = (arrays: readonly ArrayBufferView[]): string => {
 
 describe('the standing armour 22973 as the kit builds it', () => {
   it('builds the same bytes on the page’s thread, through the worker’s path and under Node, and its far form the same on every build', () => {
+    expect(FIRST_DIGEST, 'the first build, the kit fresh').toBe(NEAR_DIGEST);
     const record = standingRecord(ID);
     const direct = buildForm(record, FORMS);
     expect(digest(direct), 'Node’s bytes').toBe(NEAR_DIGEST);

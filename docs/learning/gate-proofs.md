@@ -469,6 +469,7 @@ Planted as the patterns' were, by the armour studio's `tools/plant.mjs` holding 
 `kit.test.ts`, faults in `form.ts`, `figure.ts`, `rig.ts`, `standing.ts`, `helmet.ts` and `loft.ts`:
 
 - The form's colour rounded down: red, "Node’s bytes: expected '05f89010' to be '3775938e'"; a builder whose second build differs: red, "through the worker’s path: expected '2cbc4a46' to be '3775938e'".
+- A kit whose first build alone differs (`standingArmour` moving one vertex by 1 µm on its first call), as a fresh worker's would: red, "the first build, the kit fresh: expected '10c2ca47' to be '3775938e'"; the same fault passed the test before it read the first build (review 1 of work unit 35, finding 3).
 - The far form different on each build: red; the far form carrying a pattern: red, "the far form draws its bands in its colour: expected Float32Array[ … ] to be undefined".
 - A part under another name ('fauld lames'): red, the parts list; the right knee 3 cm forward of the left's mirror: red, "the cuisses: … -0.024: expected 0.023791591025229597 to be less than or equal to 0.02".
 - The figure 8% too tall: red, "the figure: expected [ …(13) ] to deeply equal []"; the helmet's skull 10% wider: red, "the helmet: expected [ '1.62 m: 0.1218 against 0.1130' ] to deeply equal []".
