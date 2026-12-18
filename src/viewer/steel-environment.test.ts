@@ -87,14 +87,21 @@ describe('polished steel', () => {
     const steel = polishedSteel(new MeshStandardMaterial());
     const other = new MeshStandardMaterial();
     const light = lightOf();
-    expect(steelFacts([steel, other], light, true), 'before the light is given').toEqual({ reflections: true, materials: [''], court: 0, room: 0 });
+    // The scene's own room at its own strength, as ./environment.ts sets them, which the facts read the steel's room against.
+    const scene = { environment: light.room, environmentIntensity: light.roomIntensity };
+    expect(steelFacts([steel, other], light, scene), 'before the light is given').toEqual({ reflections: true, materials: [''], court: 0, room: 0 });
     mirrorSteel([steel, other], null);
     expect([steel.envMap, other.envMap, steelRoom(steel).steelRoom.value, steelRoom(steel).steelRoomIntensity.value]).toEqual([null, null, null, 0]);
     mirrorSteel(new Set<Material>([steel, other]), light);
     expect(steel.envMap).toBe(light.court);
     expect(steelRoom(steel).steelRoom.value).toBe(light.room);
     expect([steel.envMapIntensity, steelRoom(steel).steelRoomIntensity.value, other.envMap, steelRoom(other).steelRoom.value]).toEqual([MIRRORED, 0.35, null, null]);
-    expect([steelFacts([steel, other], light, true), steelFacts([steel], null, false)], 'once given, and with none').toEqual([{ reflections: true, materials: [''], court: 1, room: 1 }, { reflections: false, materials: [''], court: 0, room: 0 }]);
+    expect([steelFacts([steel, other], light, scene), steelFacts([steel], null, { environment: null, environmentIntensity: 1 })], 'once given, and with none').toEqual([{ reflections: true, materials: [''], court: 1, room: 1 }, { reflections: false, materials: [''], court: 0, room: 0 }]);
+    // A room or a strength the steel was given and the scene does not have is no room: the page's diffuse light on the steel would not be the rest's.
+    expect([steelFacts([steel], light, { ...scene, environmentIntensity: 1 }), steelFacts([steel], light, { ...scene, environment: new Texture() })], 'the scene’s strength or room not the steel’s').toEqual([
+      { reflections: true, materials: [''], court: 1, room: 0 },
+      { reflections: true, materials: [''], court: 1, room: 0 },
+    ]);
     expect(() => { mirrorSteel([polishedSteel(new MeshBasicMaterial({ name: 'plain' }))], light); }).toThrow(/"plain" is polished steel \(userData\.steel\) but no MeshStandardMaterial/);
     const court = new Texture({ width: 768, height: 1024 });
     expect(() => { mirrorSteel([steel], { court, room: new Texture({ width: 768, height: 512 }), roomIntensity: 0.35 }); }).toThrow(/1024 texels high and the room 512/);

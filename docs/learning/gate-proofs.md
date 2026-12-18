@@ -710,6 +710,8 @@ On the finished work with review 4's fixes: 0.111 at 2 m, and 0.015 and 0.009 sp
 - `Viewer.attach` without `mirrorSteel` (`src/viewer/viewer.ts`).
 - `createEnvironment` returning `steel: null` with the room still mirrored (`src/viewer/environment.ts`).
 
+**The steel's room read against the scene's own (review 4's repair check, its first note), proved red (2026-12-18)**: `createEnvironment` giving the steel the room at strength 1 where the scene's is 0.35 (`src/viewer/environment.ts`), planted and undone, its bytes checked, red in the same test, `window.__met.steel` reading `court: 2` and `room: 0` where 2 and 2 were expected. Before, the reading compared the steel's room with the light the page built for it, so no such fault could fail it; `src/viewer/steel-environment.test.ts` holds the rule on its own, a room or a strength the scene does not have counting as none.
+
 **The room's light kept (review 4, M1), proved red (2026-12-18)**, each fault planted and undone, its bytes checked; 5 of 5 red:
 
 - The far forms' material taking its diffuse light from the court (`src/model/collection/armour/far.ts` without `roomIrradiance`): red in "lights every armour the model places, in each of its forms, by the room at the room's strength, …", "the armour 22874's material "collection-armour": expected { irradiance: [ +0, 1 ], … } to deeply equal { irradiance: [ 1, +0 ], … }".

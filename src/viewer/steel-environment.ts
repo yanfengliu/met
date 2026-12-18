@@ -126,14 +126,26 @@ export interface SteelFacts {
   readonly materials: readonly string[];
   /** How many of them mirror the court at `MIRRORED`. */
   readonly court: number;
-  /** How many take their diffuse light from the room at the room's strength (src/build/steel.ts `roomIrradiance`). */
+  /**
+   * How many take their diffuse light from the scene's own room at the scene's own strength, the light every other material takes
+   * (src/build/steel.ts `roomIrradiance`): a room or a strength the page gave polished steel alone counts as none.
+   */
   readonly room: number;
 }
 
-/** What polished steel among `materials` mirrors and is lit by, given `light` (`mirrorSteel`) and whether the page mirrors its room at all. */
-export function steelFacts(materials: Iterable<Material>, light: SteelLight | null, reflections: boolean): SteelFacts {
+/** The scene's own environment and its strength, which every material but polished steel mirrors and is lit by (./environment.ts). */
+export interface SceneLight {
+  readonly environment: Texture | null;
+  readonly environmentIntensity: number;
+}
+
+/**
+ * What polished steel among `materials` mirrors and is lit by: the court `light` gives it (`mirrorSteel`), and the room as `scene` has it, read
+ * from the scene itself and not from `light`, so that the page handing the steel another room or strength than the scene's own fails the reading.
+ */
+export function steelFacts(materials: Iterable<Material>, light: SteelLight | null, scene: SceneLight): SteelFacts {
   const steel = [...materials].filter(isPolishedSteel);
   const court = steel.filter((m) => m instanceof MeshStandardMaterial && light !== null && m.envMap === light.court && m.envMapIntensity === MIRRORED);
-  const room = steel.filter((m) => light !== null && steelRoom(m).steelRoom.value === light.room && steelRoom(m).steelRoomIntensity.value === light.roomIntensity);
-  return { reflections, materials: steel.map((m) => m.name), court: court.length, room: room.length };
+  const room = steel.filter((m) => scene.environment !== null && steelRoom(m).steelRoom.value === scene.environment && steelRoom(m).steelRoomIntensity.value === scene.environmentIntensity);
+  return { reflections: scene.environment !== null, materials: steel.map((m) => m.name), court: court.length, room: room.length };
 }

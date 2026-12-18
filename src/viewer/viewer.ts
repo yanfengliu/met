@@ -87,7 +87,7 @@ export class Viewer {
 
   /** What polished steel among `materials` mirrors and is lit by (./steel-environment.ts `steelFacts`): `window.__met.steel`. */
   steelFacts(materials: Iterable<Material>): SteelFacts {
-    return steelFacts(materials, this.env.steel, this.scene.environment !== null);
+    return steelFacts(materials, this.env.steel, this.scene);
   }
 
   resize(): void {
