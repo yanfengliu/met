@@ -648,3 +648,10 @@ F2, the kept forms' users across their tiers, 4 of 4 faults red in `detail-tiers
 - Eviction drops forms objects are drawn in: "detail:0, drawn" and "detail:1, drawn" with a cache of a byte, "0 1: kept 0".
 - A leaving object takes no user off its form: nothing ever freed, "0: kept 3, over the cache" and "none: kept 2, over the cache".
 - An entering object adds no user to its form: "detail:1:mid, drawn", "detail:0, drawn" and "detail:1, drawn" disposed.
+
+F3, an object whose detailed form failed, 4 of 4 faults red in `detail-tiers.test.ts`'s "whose detailed form failed in its mid form" (`src/viewer/detail-layer.ts`):
+
+- No mid form in place of a failed detailed form, the object left at its cheap form: "expected false to be true // Object.is equality", the frame after the forms came changing nothing.
+- The warning saying the objects keep their cheap forms: "expected [ Array(1) ] to deeply equal [ Array(1) ]", its text.
+- Settled only by the form drawn: "expected [ false, [ '0:mid' ], false ] to deeply equal [ false, [ '0:mid' ], true ]".
+- A failed form asked for again: "expected [ 1, 5 ] to deeply equal [ 1, 1 ]", the worker given it five times.

@@ -13,7 +13,8 @@
  *   it and never one that is, though the forms drawn come to more than its bytes;
  * - settled once every wanted object is drawn in the form the near set gives it, or that form failed;
  * - a mid form's kind the registry does not hold is refused when the layer is made, and a mid form with more triangles than declared when it
- *   arrives, warned of once; under the cut an object leaves in whichever form it is drawn, unless the cut leaves its cheap form open, a sheet, and
+ *   arrives, warned of once; an object whose detailed form failed is drawn in its mid form for good, warned of once and settled, the failed form
+ *   never asked for again; under the cut an object leaves in whichever form it is drawn, unless the cut leaves its cheap form open, a sheet, and
  *   its bottom is under the cut.
  * Red proofs: docs/learning/gate-proofs.md, under this file's name.
  */
@@ -132,6 +133,27 @@ describe('the detail layer’s forms of an object', () => {
     expect(lone.warned).toHaveLength(1);
     expect(lone.layer.frame(at(3.7), null, false)).toBe(true);
     expect([lone.layer.frame(at(3.7), null, false), forms(lone.layer), lone.layer.facts.triangles, lone.layer.settled]).toEqual([false, [], 0, true]);
+  });
+
+  it('keeps an object whose detailed form failed in its mid form, warned of once and settled, and never asks for that form again', () => {
+    const broken: FormRegistry = { ...TEST_FORMS, broken: () => { throw new Error('the profile does not close'); } };
+    const lost = setUp([{ ...vase(0, 1, 'vessel'), kind: 'broken' }], broken);
+    const failedKey = formKey({ ...vesselRecord(1), kind: 'broken' });
+    // 2 m off, wanted in detail: its detailed form fails and its mid form, built ahead, is drawn in its place.
+    lost.layer.frame(at(2.2), null, false);
+    lost.flush();
+    expect(lost.layer.frame(at(2.2), null, false)).toBe(true);
+    expect([lost.layer.frame(at(2.2), null, false), forms(lost.layer), lost.layer.settled]).toEqual([false, ['0:mid'], true]);
+    expect(lost.layer.facts).toMatchObject({ wanted: 1, drawn: 1, mid: 1, triangles: MID_TRIANGLES, failed: 1 });
+    expect(lost.warned).toEqual([`Detail layer: the form ${failedKey} is not drawn: the profile does not close. Its objects are drawn in their mid forms where it is their detailed form and those are built, and keep their cheap forms otherwise.`]);
+    // Out to its mid form's reach and back: in its mid form throughout, the failed form asked for once.
+    for (const x of [6.2, 2.2, 1.2]) {
+      lost.layer.frame(at(x), null, false);
+      lost.flush();
+      lost.layer.frame(at(x), null, false);
+      expect([forms(lost.layer), lost.layer.settled], `the eye at x ${String(x)}`).toEqual([['0:mid'], true]);
+    }
+    expect([lost.warned.length, lost.workers.flatMap((w) => w.received).filter((key) => key === failedKey).length]).toEqual([1, 1]);
   });
 
   it('shares the forms of two objects of one record, each form built once, and keeps the mid and detailed forms apart', () => {

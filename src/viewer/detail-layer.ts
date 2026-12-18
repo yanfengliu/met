@@ -12,7 +12,8 @@
  * - Forms are kept by their record's key, one geometry for equal records, while drawn and after that while the cache has room (CACHE_BYTES): the
  *   least recently wanted goes first.
  * - `settled`: every wanted object is drawn in the form the near set gives it, or that form failed, which the page's first ready frame waits for.
- * - A form whose build fails, or that has more triangles than an object of it declares, is warned of once; its objects keep their cheap forms.
+ * - A form whose build fails, or that has more triangles than an object of it declares, is warned of once; an object wanted in it is drawn in its
+ *   mid form where it is the object's detailed form and the mid form is built, as while a detailed form is built, and keeps its cheap form otherwise.
  * Its meshes cast no shadow and the layer never asks for the shadows to be drawn again: the cheap forms stay the casters (./detail-material.ts).
  * - Programs: given `compile`, as the page gives the viewer's (./viewer.ts `compile`), the layer has three.js link the program of each of its
  *   materials for every way a frame draws the scene, on stand-ins made as its forms' meshes are, when its first form arrives. Until they are linked
@@ -256,7 +257,7 @@ export class DetailLayer {
               ? 'it has a pattern, but no object the layer was made over names a patterned kind, so the layer has no patterned material'
               : null;
       if (error !== null) {
-        if (!this.failed.has(answer.key)) this.warn(`Detail layer: the form ${answer.key} is not drawn: ${error}. Its objects keep their cheap forms.`);
+        if (!this.failed.has(answer.key)) this.warn(`Detail layer: the form ${answer.key} is not drawn: ${error}. Its objects are drawn in their mid forms where it is their detailed form and those are built, and keep their cheap forms otherwise.`);
         this.failed.set(answer.key, error);
       } else if (!('error' in answer) && !this.kept.has(answer.key)) {
         const bytes = formBytes(answer.form);

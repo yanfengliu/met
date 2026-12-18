@@ -125,7 +125,7 @@ describe('the detail layer', () => {
     layer.frame(at(2, 1.6, 2), null, false);
     expect([drawn(layer), layer.settled, layer.facts.failed]).toEqual([[], true, 3]);
     expect(warned).toHaveLength(3);
-    expect(warned[0]).toMatch(/^Detail layer: the form \{"h":0\.6,"kind":"broken","seed":1,"w":0\.4\} is not drawn: the profile does not close\. Its objects keep their cheap forms\.$/);
+    expect(warned[0]).toMatch(/^Detail layer: the form \{"h":0\.6,"kind":"broken","seed":1,"w":0\.4\} is not drawn: the profile does not close\. Its objects are drawn in their mid forms where it is their detailed form and those are built, and keep their cheap forms otherwise\.$/);
     layer.frame(at(2.5, 1.6, 2), null, false);
     expect(warned).toHaveLength(3);
     layer.dispose();
@@ -229,7 +229,7 @@ describe('the detail layer', () => {
     layer.frame(at(0.5, 1.6, 2), null, true);
     expect([drawn(layer), layer.settled, layer.facts.failed]).toEqual([[], true, 1]);
     const key = formKey({ ...vesselRecord(1), kind: 'more' });
-    expect(warned).toEqual([`Detail layer: the form ${key} is not drawn: it has ${String(vesselTriangles(48))} triangles, more than the ${String(vesselTriangles())} an object of it declares. Its objects keep their cheap forms.`]);
+    expect(warned).toEqual([`Detail layer: the form ${key} is not drawn: it has ${String(vesselTriangles(48))} triangles, more than the ${String(vesselTriangles())} an object of it declares. Its objects are drawn in their mid forms where it is their detailed form and those are built, and keep their cheap forms otherwise.`]);
     // The eye moving about the vessel, in reach and out and back, never asks for the failed form again.
     for (const x of [1, 3, 9, 2, 0]) {
       layer.frame(at(x, 1.6, 2), null, true);
@@ -245,7 +245,7 @@ describe('the detail layer', () => {
     again.frame(at(0, 1.6, 2), null, true);
     answers.push({ key, error: 'it broke again' });
     again.frame(at(0, 1.6, 2), null, true);
-    expect(told).toEqual([`Detail layer: the form ${key} is not drawn: it broke. Its objects keep their cheap forms.`]);
+    expect(told).toEqual([`Detail layer: the form ${key} is not drawn: it broke. Its objects are drawn in their mid forms where it is their detailed form and those are built, and keep their cheap forms otherwise.`]);
   });
 });
 
