@@ -193,7 +193,10 @@ function segment(u: number, v: number, u0: number, v0: number, u1: number, v1: n
   const du = u1 - u0;
   const dv = v1 - v0;
   const t = Math.max(0, Math.min(1, ((u - u0) * du + (v - v0) * dv) / (du * du + dv * dv)));
-  return Math.hypot(u - u0 - t * du, v - v0 - t * dv) - r;
+  // Not Math.hypot, which the language lets each engine round its own way: the square root is rounded correctly everywhere.
+  const eu = u - u0 - t * du;
+  const ev = v - v0 - t * dv;
+  return Math.sqrt(eu * eu + ev * ev) - r;
 }
 
 /**
