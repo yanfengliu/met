@@ -154,7 +154,7 @@ export function createEnvironment(renderer: WebGLRenderer, scene: Scene, bounds:
     const room = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = room;
     scene.environmentIntensity = 0.35;
-    // The steel's own, by the same generator at the room's size, so it links no program of its own (./steel-environment.ts `STEEL_SIZE`).
+    // The steel's own, by the same generator at the room's size, so it links no PMREM filter program of its own (./steel-environment.ts `STEEL_SIZE`).
     steel = { court: steelEnvironment(pmrem), room, roomIntensity: scene.environmentIntensity };
     pmrem.dispose();
   }

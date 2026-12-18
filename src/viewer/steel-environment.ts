@@ -23,8 +23,8 @@ export const STEEL_ENVIRONMENT = { floor: 0.04, horizon: 0.16, rise: 0.35, wall:
 /** Its sphere's radius, in metres; the panels hang a metre inside it. */
 const RADIUS = 10;
 /**
- * The PMREM's face size, in texels: the room's (./environment.ts, three.js's default), so that the room's generator makes it with the programs it
- * linked for the room, and it links none of its own. The steel's roughness, 0.22 at its least (src/model/collection/armour/roles.ts), reads only
+ * The PMREM's face size, in texels: the room's (./environment.ts, three.js's default), so that the room's generator filters it with the PMREM filter
+ * programs it linked for the room, and it links no PMREM filter program of its own; its sphere and panels, drawn into it once, link two cheap ones. The steel's roughness, 0.22 at its least (src/model/collection/armour/roles.ts), reads only
  * the PMREM's levels of 16 texels a face, and at 128 the armours read the same at 2 m (a pixel at most 29 of 255 apart, 0.4 to 0.6% of the
  * armours' pixels over 8, the mean 0.2 to 0.3 darker) at a quarter of the memory, 1.6 against 6.3 MB; but at a size of its own the generator
  * linked a blur program of its own, 417 to 516 ms on a browser's first page against 32 to 47 ms at the room's (work unit 35, 2026-12-18).
