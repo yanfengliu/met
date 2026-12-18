@@ -45,7 +45,7 @@ function linked(material: Material): { readonly fragment: string; readonly unifo
   return { fragment: include(shader.fragmentShader), uniforms: shader.uniforms };
 }
 
-/** The materials that draw armour `id`'s far, mid and detailed forms: its far form's, found among the timeline's objects, and the layer's. */
+/** The materials that draw armour `id`'s far, mid and detailed forms: its far form's, found among the timeline's objects, and the layer's its kind takes. */
 function armourMaterials(timeline: Timeline, layer: DetailLayer, id: number): Material[] {
   const declared = armourDetail(id);
   const objects = timeline.details.filter((o) => formKey(o.detail.record) === formKey(declared.record));
@@ -55,8 +55,9 @@ function armourMaterials(timeline: Timeline, layer: DetailLayer, id: number): Ma
   expect(object.detail.mid?.record, `the armour ${String(id)}'s mid form`).toEqual(declared.mid?.record);
   const far = object.mesh.material;
   if (Array.isArray(far)) throw new Error(`The armour ${String(id)}'s far form is drawn with several materials.`);
-  // Its mid and detailed forms are drawn with the layer's materials, whichever their forms take.
-  return [far, ...layer.materials];
+  // Its mid and detailed forms are drawn with the layer's material their kind takes, its patterned one for a patterned kind (./detail-layer.ts).
+  const drawn = [declared.record, declared.mid?.record ?? declared.record].map((r) => (FORMS[r.kind]?.patterned === true ? layer.patterned : layer.materials.find((m) => m !== layer.patterned)));
+  return [far, ...new Set(drawn.filter((m): m is MeshStandardMaterial => m !== null && m !== undefined))];
 }
 
 describe('the court the steel mirrors', () => {
@@ -96,7 +97,7 @@ describe('polished steel', () => {
     expect(() => { mirrorSteel([steel], { court, room: new Texture({ width: 768, height: 512 }), roomIntensity: 0.35 }); }).toThrow(/1024 texels high and the room 512/);
   });
 
-  it('is every armour the model places, in its far, mid and detailed forms, each mirroring the one environment at one strength, and nothing else of the model', () => {
+  it('is every armour the model places, in its far, mid and detailed forms, each mirroring the one environment at one strength, and nothing else of the model or the layer', () => {
     const timeline = new Timeline(SEQUENCE);
     const layer = new DetailLayer(timeline.details, idle);
     const light = lightOf();
@@ -106,14 +107,18 @@ describe('polished steel', () => {
     const ids = Object.keys(PLACED_ARMOURS).map(Number);
     expect(ids.length, 'the model places armours').toBeGreaterThan(0);
     const farMaterials = new Set<Material>();
+    const layerMaterials = new Set<Material>();
     for (const id of ids) {
       const forms = armourMaterials(timeline, layer, id);
+      expect(forms.length, `the armour ${String(id)}'s far form's material and its mid and detailed forms' one`).toBe(2);
       if (forms[0] !== undefined) farMaterials.add(forms[0]);
+      for (const m of forms.slice(1)) layerMaterials.add(m);
       expect(forms.map((m) => [m.name, isPolishedSteel(m), m instanceof MeshStandardMaterial ? m.envMap === light.court : false, m instanceof MeshStandardMaterial ? m.envMapIntensity : null]), `the armour ${String(id)}`).toEqual(
         forms.map((m) => [m.name, true, true, MIRRORED]),
       );
     }
     expect([...timeline.materials].filter(isPolishedSteel), 'the model’s polished steel is the armours’ far forms’ alone').toEqual([...farMaterials]);
+    expect(layer.materials.filter(isPolishedSteel), 'the layer’s polished steel is what draws the armours’ forms alone').toEqual([...layerMaterials]);
     layer.dispose();
   });
 

@@ -691,11 +691,12 @@ On the finished work: 0.116 at 2 m, and 0.016 and 0.009 speckled in the frame al
 
 ### The armours' steel environment (work unit 35, 6(b)): `src/viewer/steel-environment.test.ts`
 
-**Proved red (2026-12-18)**, each fault planted on the finished work and undone, its bytes checked; 3 of 3 red in "is every armour the model places, in its far, mid and detailed forms, each mirroring the one environment at one strength, and nothing else of the model", each "the armour 22874: expected […] to deeply equal […]":
+**Proved red (2026-12-18)**, each fault planted on the finished work and undone, its bytes checked; 3 of 3 red in "is every armour the model places, in its far, mid and detailed forms, each mirroring the one environment at one strength, and nothing else of the model or the layer", each "the armour 22874: expected […] to deeply equal […]":
 
 - The far forms' material not flagged as polished steel (`src/model/collection/armour/far.ts`).
 - The patterned detail material not flagged (`src/viewer/detail-material.ts`).
 - The far forms mirroring the environment at 0.35, the room's strength (`src/viewer/steel-environment.ts`).
+- The plain detail material, which draws no armour, flagged as polished steel again (review 4, m1; `src/viewer/detail-material.ts`): red in the same, "the layer's polished steel is what draws the armours' forms alone: expected [ MeshStandardMaterial{ … }, …(1) ] to deeply equal [ MeshStandardMaterial{ … } ]".
 
 **The room's light kept (review 4, M1), proved red (2026-12-18)**, each fault planted and undone, its bytes checked; 5 of 5 red:
 

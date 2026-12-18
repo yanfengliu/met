@@ -7,7 +7,9 @@
  * finish's third byte, in SUNWARD_SPAN metres), past its cheap form and short of what else shades it.
  * The patterned material is the same with a pattern's tile: it draws a patterned kind's forms (./detail-pattern.ts), from both sides, since those
  * are worked sheets of metal open at their edges; its program is its own, so no program reads an attribute its geometry lacks.
- * Both are polished steel (src/build/steel.ts): the viewer has them mirror the steel environment, as the armours' far forms do (./steel-environment.ts).
+ * The patterned one is polished steel (src/build/steel.ts), with the raised reflection and the shoulder polished plate takes: the viewer has it mirror
+ * the steel environment, as the armours' far forms do (./steel-environment.ts). The plain one, which draws no armour, mirrors the room, as the
+ * collection's other objects do.
  */
 import { DoubleSide, MeshStandardMaterial } from 'three';
 import type { Texture } from 'three';
@@ -40,7 +42,8 @@ const SUNWARD = /* glsl */ `
 /** The detailed forms' material, or with `pattern`'s tile the patterned forms' one; each program-cache key is its own. */
 export function detailMaterial(pattern?: Texture): MeshStandardMaterial {
   const patterned = pattern !== undefined;
-  const material = polishedSteel(new MeshStandardMaterial({ name: patterned ? 'detail-form-patterned' : 'detail-form', color: 0xffffff, vertexColors: true }));
+  const made = new MeshStandardMaterial({ name: patterned ? 'detail-form-patterned' : 'detail-form', color: 0xffffff, vertexColors: true });
+  const material = patterned ? polishedSteel(made) : made;
   if (patterned) material.side = DoubleSide;
   const after = (anchor: string, code: string): [string, string] => [anchor, `${anchor}\n${code}`];
   material.onBeforeCompile = (shader) => {
