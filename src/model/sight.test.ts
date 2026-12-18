@@ -11,12 +11,20 @@
  * - The reading adds up to the timeline's own count: the meshes without a sight distance are the same from every place, and with none carrying
  *   one they are every mesh and every triangle of `Timeline.stats`.
  * - The detail layer's drawn cost from the same places (Page: Detail layer; src/viewer/detail-near.ts `nearSet`, nothing yet drawn, no cut): from
- *   none over its budget of triangles and calls, and from exactly the places `DETAIL_PLACES` states, with their objects, triangles and calls, so a
- *   new detailed object, or one moved, is seen here.
+ *   none over its budget of triangles and calls, and from exactly the places `DETAIL_PLACES` states, with their objects, forms, triangles and calls,
+ *   so a new detailed object, or one moved, is seen here.
+ * - The detail layer over the Arms and Armor Court's floor, at every point of a 0.25 m grid over the court's whole plan, the eye 1.6 m over the
+ *   paving and again over the parade's platform, nothing yet drawn: its budget of triangles and calls holds; every object within its detailed
+ *   form's reach is drawn in it unless the detailed forms of the objects nearer than it used up the budget, and then in its mid form; no object
+ *   within its mid form's reach is left at its far form while its mid form fits after the forms of the objects nearer than it, so the ones left
+ *   are the farthest; and standing there, what it draws drawn, it keeps them. The worst place's set is `COURT_WORST`, and each detailed object in
+ *   the court is within its detailed form's reach of some place of the grid, so the check holds of every one of them.
  * The filter and the reading have their own tests on a fixture that does have such meshes: src/viewer/sight-view.test.ts, sight-cost.test.ts.
  * Red proofs: docs/learning/gate-proofs.md, under this file's name.
  * Bound: the eye stands 1.6 m over each place's floor level as its list gives it, where the walker's settles within centimetres of it; the reading
- * counts by the sight filter's masks alone, with no frustum; and the places are those lists', not every place a walker can reach.
+ * counts by the sight filter's masks alone, with no frustum; and the places are those lists', not every place a walker can reach. The court's grid
+ * is the court's plan at two eye heights, its paving's and its platform's, each at every point, where a walker stands at one of them or neither;
+ * "nearer" is by distance, which ranks as the near set does while the court's objects share their reaches, as its armours do.
  */
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
@@ -25,13 +33,17 @@ import { SEQUENCE } from '../build/sequence.js';
 import { materialName, sightOf } from '../build/sight.js';
 import { Timeline } from '../build/timeline.js';
 import { visits } from '../viewer/gallery-views.js';
-import { NEAR, nearSet } from '../viewer/detail-near.js';
+import { distanceTo, NEAR, nearObject, nearSet } from '../viewer/detail-near.js';
+import type { NearObject, NearSet } from '../viewer/detail-near.js';
 import { drawnCost, SightView } from '../viewer/sight-view.js';
 import type { DrawnCost } from '../viewer/sight-view.js';
 import { DEFAULT_SPAWN, SPAWNS } from '../walk/spawns.js';
 import { BODY } from '../walk/walker.js';
 import * as routeModule from './hunt/routes.js';
 import type { Route } from './hunt/routes.js';
+import { FREYBERG } from './mmw/armor-court.js';
+import { LEVEL_1 } from './mmw/dims.js';
+import { ARMOR_COURT } from './mmw/wings.js';
 
 /**
  * How many materials of the finished model carry a sight distance. None: the Arms and Armor Court's rebuilt armour keeps its far form drawn from
@@ -40,11 +52,25 @@ import type { Route } from './hunt/routes.js';
  */
 const SIGHT_MATERIALS: number = 0;
 /**
- * The places from which the detail layer draws objects in detail, and what: the standing armour 22973 from gallery 375's eye, 5.7 m from it through
- * the Arms and Armor Court's south wall, which the near set does not read. The armour for man and horse 22874, on the court's platform, from none:
- * no spawn, route end or gallery visit stands within its 8 m reach.
+ * The places from which the detail layer draws objects, and in which forms, each through a wall or a floor of the Arms and Armor Court, which the
+ * near set does not read: the standing armour 22973 in its mid form from the eyes of galleries 374 and 375, 8.6 m and 5.7 m from it through the
+ * court's south wall, and the armour for man and horse 22874 in its mid form from gallery 378's, 9.7 m from it through the north wall, and from
+ * gallery 681's upstairs, 11.5 m from it through the floor. No spawn, route end or gallery visit stands within the 3 m of either's detailed form.
  */
-const DETAIL_PLACES: readonly string[] = ['gallery 375: 1 object, 55358 triangles in 1 call'];
+const DETAIL_PLACES: readonly string[] = [
+  'gallery 374: 22973 mid, 18942 triangles in 1 call',
+  'gallery 375: 22973 mid, 18942 triangles in 1 call',
+  'gallery 378: 22874 mid, 29786 triangles in 1 call',
+  'gallery 681: 22874 mid, 29786 triangles in 1 call',
+];
+/**
+ * The Arms and Armor Court's worst place for the detail layer (see the header): 22874 and 22973 stand 8.5 m apart, so no place is within 3 m of
+ * both, and the most is the larger's detailed form with the other's mid form.
+ */
+const COURT_WORST = '22874 near, 22973 mid, 129048 triangles in 2 calls';
+/** The court's grid: its spacing in metres, and the eye's two heights, 1.6 m over the paving and over the parade's platform (./mmw/armor-court.ts). */
+const COURT_STEP = 0.25;
+const COURT_EYES = [LEVEL_1 + 0.03 + BODY.eye, FREYBERG.y + BODY.eye];
 /** The most triangles the meshes with a sight distance may draw from one place, exclusive (docs/design/spec.md, Budgets). */
 const MAX_SIGHT_TRIANGLES = 300_000;
 
@@ -74,6 +100,47 @@ const routePlaces: Place[] = routes.flatMap((r) => {
 const visitPlaces: Place[] = visits.map((v) => ({ name: `gallery ${v.number}`, eye: new Vector3(...v.eye) }));
 const places: readonly Place[] = [...spawnPlaces, ...routePlaces, ...visitPlaces];
 let read: readonly (Place & { readonly cost: DrawnCost })[] | undefined;
+const nearObjects: readonly NearObject[] = timeline.details.map((o) => nearObject(o.box, o.detail));
+const names = timeline.details.map((o) => o.tag?.id ?? `object ${String(o.index)}`);
+/** A near set's objects and forms, triangles and calls, in words. */
+const told = (set: NearSet): string => {
+  const plural = (n: number, word: string): string => `${String(n)} ${word}${n === 1 ? '' : 's'}`;
+  return `${set.wanted.map((index, k) => `${names[index] ?? ''} ${set.tiers[k] ?? ''}`).join(', ')}, ${String(set.triangles)} triangles in ${plural(set.calls, 'call')}`;
+};
+
+/** What the near set `set` for `eye`, nothing drawn, does against the guarantee of the tier rule (see the header), in words; none when it keeps it. */
+function tierFaults(eye: { x: number; y: number; z: number }, set: NearSet): string[] {
+  const faults: string[] = [];
+  if (set.triangles > NEAR.triangles || set.calls > NEAR.calls) faults.push(`${told(set)}, over the budget`);
+  const tiers = new Map(set.wanted.map((index, k) => [index, set.tiers[k]]));
+  const within = nearObjects.map((o, index) => ({ o, index, d: distanceTo(o.box, eye) })).filter((e) => e.d <= (e.o.mid ?? e.o).reach).sort((a, b) => a.d - b.d || a.index - b.index);
+  let used = 0;
+  let full = false;
+  let left = false;
+  for (const { o, index, d } of within) {
+    const name = names[index] ?? '';
+    const tier = tiers.get(index);
+    if (tier === undefined) {
+      // At its far form: only once its mid form, or a nearer object's, did not fit after the forms of the objects nearer still.
+      if (!left && used + (o.mid ?? o).triangles <= NEAR.triangles && set.calls + 1 <= NEAR.calls) faults.push(`${name} left at its far form, though its mid form fits`);
+      left = true;
+      continue;
+    }
+    if (left) faults.push(`${name} drawn, though a nearer object is left at its far form`);
+    const inDetail = o.mid === undefined || d <= o.reach;
+    if (tier === 'near' && !inDetail) faults.push(`${name} in its detailed form beyond its reach`);
+    if (inDetail && tier === 'mid') {
+      // In its mid form within its detailed form's reach: only once the detailed forms of the objects nearer than it, or its own, used up the budget.
+      if (!full && used + o.triangles <= NEAR.triangles) faults.push(`${name} in its mid form, though its detailed form fits`);
+      full = true;
+    }
+    if (tier === 'near' && full) faults.push(`${name} in its detailed form, though a nearer object's did not fit`);
+    used += tier === 'near' ? o.triangles : (o.mid ?? o).triangles;
+  }
+  const ruled = new Set(within.map((e) => e.index));
+  for (const index of set.wanted) if (!ruled.has(index)) faults.push(`${names[index] ?? ''} drawn beyond its reach`);
+  return faults;
+}
 /** The reading from every place, taken once, by the test that asks first: it refuses a material the filter's guards refuse. */
 const costs = (): readonly (Place & { readonly cost: DrawnCost })[] => (read ??= places.map((place) => ({ ...place, cost: drawnCost(steps, place.eye) })));
 
@@ -117,12 +184,37 @@ describe('the finished model’s sight distances', () => {
   });
 
   it(`draw in detail within the detail layer's budget from every place, and from ${String(DETAIL_PLACES.length)} alone`, () => {
-    const objects = timeline.details.map((o) => ({ box: o.box, reach: o.detail.reach, triangles: o.detail.triangles }));
-    const sets = places.map((p) => ({ name: p.name, set: nearSet(objects, p.eye, new Map(), null) }));
+    const sets = places.map((p) => ({ name: p.name, set: nearSet(nearObjects, p.eye, new Map(), null) }));
     expect(sets.filter((s) => s.set.triangles > NEAR.triangles || s.set.calls > NEAR.calls).map((s) => s.name)).toEqual([]);
-    const drawing = sets.filter((s) => s.set.wanted.length > 0);
-    const plural = (n: number, word: string): string => `${String(n)} ${word}${n === 1 ? '' : 's'}`;
-    expect(drawing.map((s) => `${s.name}: ${plural(s.set.wanted.length, 'object')}, ${String(s.set.triangles)} triangles in ${plural(s.set.calls, 'call')}`)).toEqual(DETAIL_PLACES);
+    expect(sets.filter((s) => s.set.wanted.length > 0).map((s) => `${s.name}: ${told(s.set)}`)).toEqual(DETAIL_PLACES);
+  });
+
+  it(`draw in their forms by the tier rule from every place of the Arms and Armor Court, each within reach of some, the worst ${COURT_WORST}`, () => {
+    const [x0, z0, x1, z1] = ARMOR_COURT;
+    const inCourt = new Set(timeline.details.filter((o) => o.box.max.x > x0 && o.box.min.x < x1 && o.box.max.z > z0 && o.box.min.z < z1).map((o) => o.index));
+    const reached = new Set<number>();
+    const faults: string[] = [];
+    let worst: NearSet | null = null;
+    for (let i = 0; x0 + i * COURT_STEP <= x1; i += 1) {
+      for (let k = 0; z0 + k * COURT_STEP <= z1; k += 1) {
+        for (const y of COURT_EYES) {
+          const eye = { x: x0 + i * COURT_STEP, y, z: z0 + k * COURT_STEP };
+          const at = `(${eye.x.toFixed(2)}, ${eye.y.toFixed(2)}, ${eye.z.toFixed(2)})`;
+          const set = nearSet(nearObjects, eye, new Map(), null);
+          faults.push(...tierFaults(eye, set).map((fault) => `${at}: ${fault}`));
+          const kept = nearSet(nearObjects, eye, new Map(set.wanted.map((index, n) => [index, set.tiers[n] ?? 'near'])), null);
+          if (told(kept) !== told(set)) faults.push(`${at}: ${told(set)}, and standing there ${told(kept)}`);
+          nearObjects.forEach((o, index) => {
+            if (distanceTo(o.box, eye) <= o.reach) reached.add(index);
+          });
+          if (worst === null || set.triangles > worst.triangles) worst = set;
+        }
+      }
+    }
+    expect(faults.slice(0, 5)).toEqual([]);
+    expect([...inCourt].filter((index) => !reached.has(index)).map((index) => names[index]), 'the court’s detailed objects no place of the grid is within reach of').toEqual([]);
+    expect(inCourt.size, 'the court has detailed objects').toBeGreaterThan(0);
+    expect(worst === null ? 'no place' : told(worst)).toBe(COURT_WORST);
   });
 
   it('add up to the timeline’s own count: the rest is the same from every place, and every mesh and triangle while no material carries one', () => {

@@ -1,8 +1,10 @@
 /**
  * The armours the kit builds, as the model places them (docs/design/spec.md, Collection; Page: Detail layer): a standing armour among the
  * collection's placeholders (../place.ts), a mounted one in the Arms and Armor Court's parade (src/model/mmw/armor-court.ts). Each is one piece,
- * its far form (./form.ts `standingArmourFar`, ./mounted-form.ts `mountedArmourFar`), declared detailed (src/build/types.ts `DetailForm`) with the record of its detailed form, so that within
- * `ARMOUR_REACH` of it the page's detail layer draws the kit's whole armour in its place, and the far form stays the piece the walk meets, the picker
+ * its far form (./form.ts `standingArmourFar`, ./mounted-form.ts `mountedArmourFar`), declared detailed (src/build/types.ts `DetailForm`) with the
+ * records of its detailed form and its mid form, so that within `ARMOUR_REACH` of it the page's detail layer draws the kit's whole armour in its
+ * place, and within `ARMOUR_MID_REACH` its mid form, the kit's armour on coarser grids, with the detailed form's helmet, sabatons, stand and
+ * quilted saddle but without its rivets, straps and rolled edges (./built.ts `Level`); and the far form stays the piece the walk meets, the picker
  * and the look target find, the cut cuts and the sun's shadow falls from.
  * The far form is the armour's open plates and its stand, a sheet (src/model/lib/sheet.ts): the cut leaves its back uncapped, as a cut through a
  * hollow armour shows. It is drawn from both sides, as the detailed form is, and lit as it is: its colour the square roots of its linear values,
@@ -21,8 +23,13 @@ import { standingArmourFar, standingRecord } from './form.js';
 import { mountedArmourFar, mountedRecord } from './mounted-form.js';
 import { finishingLight, SURROUNDINGS, surroundingsLight } from './metal-light.js';
 
-/** Metres from the eye to an armour's world box within which the page draws its detailed form (work unit 35: at 10 m the far form reads as the near). */
-export const ARMOUR_REACH = 8;
+/**
+ * Metres from the eye to an armour's world box within which the page draws its detailed form, and its mid form (work unit 35, design A: from 3 m
+ * the mid form reads as the detailed one beside the armour's photographs, and from 12 m the far form as the mid one; 12 m frames the court's
+ * preset view as 16 m does, with fewer forms to build and draw).
+ */
+export const ARMOUR_REACH = 3;
+export const ARMOUR_MID_REACH = 12;
 
 /** What the model places of an armour: standing or mounted, and its detailed and mid forms' triangles. */
 interface Placed {
@@ -75,10 +82,11 @@ export function armourFarGeometry(id: number): BufferGeometry {
   return geometry;
 }
 
-/** Armour `id`'s declaration as a detailed object. */
+/** Armour `id`'s declaration as a detailed object, with its mid form. */
 export function armourDetail(id: number): DetailForm {
   const placed = placedArmour(id);
-  return { record: placed.kind === 'standing' ? standingRecord(id) : mountedRecord(id), triangles: placed.triangles, reach: ARMOUR_REACH };
+  const record = placed.kind === 'standing' ? standingRecord : mountedRecord;
+  return { record: record(id), triangles: placed.triangles, reach: ARMOUR_REACH, mid: { record: record(id, 'mid'), triangles: placed.mid, reach: ARMOUR_MID_REACH } };
 }
 
 /** Armour `id`'s proxy in its own frame: the unit box (x and z −0.5..0.5, y 0..1, src/model/collection/kinds.ts `unitBox`) over its far form's box. */
