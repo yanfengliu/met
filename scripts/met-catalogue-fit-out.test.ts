@@ -1,7 +1,8 @@
 /**
- * The catalogue script's fit-out records, offline (docs/research/collection.md, Fit-out pieces): `fitOutEntry` on four committed records of The Met's
+ * The catalogue script's fit-out records, offline (docs/research/collection.md, Fit-out pieces): `fitOutEntry` on five committed records of The Met's
  * Collection API (scripts/fixtures/met-api/, CC0 metadata as the API returned it on 2026-11-11: the Temple of Dendur 547802, Diana 11998, the choir
- * screen from Valladolid 201926 and the loggia from Laurelton Hall 133) against values worked out by hand from each record; the run with recorders
+ * screen from Valladolid 201926 and the loggia from Laurelton Hall 133; and on 2026-12-18 UTC the armour for man and horse 22874, whose record gives
+ * no gallery though the object is on view and measures its parts apart) against values worked out by hand from each record; the run with recorders
  * in place of the network, the browser and the disk: a fit-out piece's record built after the placeholders with no image fetched or sampled, and the
  * run that keeps the committed catalogue (`--fit-out`), which writes every placeholder's line again byte for byte and asks the network for the
  * fit-out records alone, keeps no placeholder that today's picks would not give (another object or order, or a kind, a display, a dimension or a
@@ -14,6 +15,10 @@
  * fit-out mode given the whole run's command (the blocked fit-out run's message is not the one written out here); with the kept run not
  * comparing its entries with their picks' choices (a kind set since is kept and written); and with a block thrown on as the fetcher threw it,
  * whatever the run had found (the stale kept run's block then names the fit-out command and shows no difference).
+ * Red (2026-12-17, each mutation made and undone; docs/research/collection.md, Galleries): with a record that gives no gallery taken without an
+ * override; with an override outside its space's galleries taken for such a record; with any override taken for a record whose own gallery is
+ * neither its space's nor its pick's; with the entry keeping the record's empty gallery for its pick's; with the entry naming an element whose axes
+ * its pick all replaces; and with the kept run not comparing a gallery its pick gave with the pick (dropped since: kept and written).
  * Bound: no network and no browser; scripts/met-catalogue.test.ts holds the placeholders' rules, the fetcher and the all-or-nothing write. The
  * script's own `main` is not run here: that it hands its mode's `rerun` to its fetcher is one typed line, read, not tested. A kept run compares
  * what the picks alone decide; a rule changed since the entries were built (a kind by name, an estimate) only a whole run derives again.
@@ -130,6 +135,27 @@ describe('fit-out records from committed records', () => {
     expect([e.size, e.sizeFrom]).toEqual([{ h: 6.401, w: 7.01, d: 5.33 }, { h: 'measurements', w: 'measurements', d: 'pick' }]);
   });
 
+  it('22874: its gallery its pick’s, since the record gives none, one of its space’s and marked; its size every axis its pick’s, naming no element', () => {
+    const size = { h: 2.41, w: 0.9, d: 2.34, reason: 'test' };
+    const given: Pick = { id: 22874, gallery: { value: '371', reason: 'test' }, size };
+    expect([record(22874).GalleryNumber, record(22874).measurements?.length]).toEqual(['', 18]);
+    const e = fitOut(22874, ['371'], given);
+    expect([e.gallery, e.galleryFrom, e.size, e.sizeFrom, e.element]).toEqual(['371', 'pick', { h: 2.41, w: 0.9, d: 2.34 }, { h: 'pick', w: 'pick', d: 'pick' }, 'none']);
+    // The mark stands beside the gallery, as a date's beside its date.
+    const keys = Object.keys(e);
+    expect(keys.slice(keys.indexOf('gallery'), keys.indexOf('gallery') + 2)).toEqual(['gallery', 'galleryFrom']);
+    // Refused: no override; an override that is not one of its space's galleries; and, as before, a record's own gallery neither its space's nor its pick's.
+    const named = 'Object 22874 ("Armor for Man and Horse Presumably Made for Baron Pankraz von Freyberg (1508–1565)") has GalleryNumber "", but space test-space shows galleries 371';
+    expect(() => fitOut(22874, ['371'], { id: 22874, size })).toThrow(`${named}: it may have moved or gone off view`);
+    expect(() => fitOut(22874, ['371'], { id: 22874, size, gallery: { value: '370', reason: 'test' } })).toThrow(`${named} (its pick overrides the gallery to "370")`);
+    expect(() => fitOut(11998, ['371'], { id: 11998, gallery: { value: '701', reason: 'test' } })).toThrow('Object 11998 ("Diana") has GalleryNumber "700", but space test-space shows galleries 371 (its pick overrides the gallery to "701")');
+    // A record that gives its gallery keeps its own, unmarked, whether its space shows it or its pick overrides to it.
+    const own = [fitOut(11998, ['700']), fitOut(11998, ['371'], { id: 11998, gallery: { value: '700', reason: 'test' } })];
+    expect(own.map((d) => [d.gallery, 'galleryFrom' in d])).toEqual([['700', false], ['700', false]]);
+    // A record measured in part keeps the element its other axes came from: the choir screen's height and width.
+    expect(fitOut(201926, ['305'], { id: 201926, size: { d: 0.5, reason: 'test' } }).element).not.toBe('none');
+  });
+
   it('refuses what only a placeholder has: a kind, a display, a sampled image', () => {
     const kind = { value: 'figure', reason: 'test' } as const;
     expect(() => fitOut(11998, ['700'], { id: 11998, kind })).toThrow('Object 11998 ("Diana") is a fit-out piece of test-space, which the space\'s own steps build: its pick sets a kind, which only a placeholder has; remove it.');
@@ -244,6 +270,8 @@ describe('the run with fit-out pieces', () => {
     // Two committed catalogues: one whose picks chose nothing, and one whose pick of 1247000 chose its kind, its display, its date and its depth.
     const plain = await committed();
     const overridden = await committed(s1(picks, chosen));
+    // The plain catalogue with 1247000's gallery marked as its pick's: what a whole run writes for a record that gives none and a pick that gives 162.
+    const given: NonNullable<Run['kept']> = { ...plain.kept, entries: plain.kept.entries.map((e) => (e.id === id ? { ...e, galleryFrom: 'pick' as const } : e)) };
     const held = plain.kept.entries.find((e): e is PlaceholderEntry => e.id === id && e.display !== 'fit-out');
     expect([held?.kind, held?.display, held?.date, held?.dateFrom, held?.sizeFrom.d, held?.gallery], 'the plain entry: a figure on a plinth by the rules, the record’s date, its depth estimated').toEqual(['figure', 'plinth', '69–96 CE', undefined, 'estimate', '162']);
     const cases: (readonly [string, NonNullable<Run['kept']>, SpacePicks[], string])[] = [
@@ -255,6 +283,8 @@ describe('the run with fit-out pieces', () => {
       ['a date changed since', overridden.kept, s1(withFitOut, { ...chosen, date: { ...date, value: 'about 90 CE' } }), '(s1:1247000: its date is "about 80 CE", an earlier pick\'s, and its pick now sets "about 90 CE")'],
       ['a depth changed since', overridden.kept, s1(withFitOut, { ...chosen, size: { d: 1.1, reason } }), '(s1:1247000: its size.d is 0.9, an earlier pick\'s, and its pick now sets 1.1)'],
       ['every choice dropped since', overridden.kept, withFitOut, '(s1:1247000: its kind "slab" is a pick\'s, and its pick sets none now; its display "floor" is a pick\'s, and its pick sets none now; its date "about 80 CE" is a pick\'s, and its pick sets none now; its size.d 0.9 is a pick\'s, and its pick sets none now)'],
+      ['a gallery a pick gave, dropped since', given, s1(withFitOut, { id }), '(s1:1247000: its gallery "162" is a pick\'s, and its pick sets none now)'],
+      ['a gallery a pick gave, changed since', given, s1(withFitOut, { id, gallery: { value: '161', reason } }), '(s1:1247000: its gallery is "162", an earlier pick\'s, and its pick now sets "161")'],
       ['the space’s gallery changed since', plain.kept, s1(withFitOut, { id }, { galleries: ['999'] }), '(s1:1247000: its gallery "162" is neither one of its space\'s (999) nor its pick\'s override. s1:1254697: its gallery "162" is'],
     ];
     for (const [what, kept, spaces, message] of cases) {
@@ -273,6 +303,8 @@ describe('the run with fit-out pieces', () => {
     // Nor is a gallery its pick overrides to, in a space that shows another, as a whole run accepts it (rules.checkGallery).
     const elsewhere = withFitOut.map((s, k) => (k === 1 ? { ...s, galleries: ['999'], picks: s.picks.map((p) => ({ ...p, gallery: { value: '162', reason } })) } : s));
     expect(await runCatalogue({ ...recorder(elsewhere, (url) => answer(url)).run, kept: plain.kept })).toBe(0);
+    // Nor is a gallery its pick gave, while the pick still gives it.
+    expect(await runCatalogue({ ...recorder(s1(withFitOut, { id, gallery: { value: '162', reason } }), (url) => answer(url)).run, kept: given })).toBe(0);
   });
 
   it('writes nothing when blocked on a fit-out record, and lists an object picked as a placeholder and as a fit-out piece', async () => {

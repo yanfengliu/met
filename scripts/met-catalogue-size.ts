@@ -204,6 +204,8 @@ export function sizeOf(record: MetRecord, kind: ArtKind | null, pick: Pick): Siz
       sources[axis] = 'pick';
     }
   }
+  // An element none of whose axes the size keeps is not where the size came from: a record of parts measured apart, every axis its pick's, names none.
+  if (!(['h', 'w', 'd'] as const).some((axis) => sources[axis] === 'measurements' || sources[axis] === 'dimensions')) element = 'none';
   if (axes.h === undefined) {
     const flat = noHeightAxes(record);
     if (flat !== null) {

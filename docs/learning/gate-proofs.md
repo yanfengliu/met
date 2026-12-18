@@ -504,6 +504,17 @@ The class readings of Approach 2 for a horse (four legs, a barrel, a neck and a 
 
 `vec.test.ts`, `linearOfHex`'s exponent 2.4 made 2.2: red, "#0b0b0b: expected [ 0.00538120059038303, …(2) ] to deeply equal [ 0.0033465357620980074, …(2) ]"; green again with it back.
 
+### A record that gives no gallery (work unit 35, 22874): `scripts/met-catalogue-fit-out.test.ts` and `scripts/met-catalogue.test.ts`
+
+The catalogue script's gallery and element rules (docs/research/collection.md, Galleries and Measurements), on 22874's committed record (`scripts/fixtures/met-api/object-22874.json`). Each mutation was made, run and undone by the studio's `tmp/armour-dev/red-rule.py` (2026-12-17), and counted red only when a named test failed:
+
+- A record that gives no gallery taken with no override (`checkGallery` returning on `""`): red in the 22874 test, "expected [Function] to throw an error".
+- An override that is not one of its space's galleries taken for such a record (`pickedGallery` not reading the space's): red in the same test, the same message.
+- Any override taken for a record whose own gallery is neither its space's nor its pick's: red in the 22874 test and in `met-catalogue.test.ts`'s "rejects a record whose gallery is not its space’s, unless the pick overrides it to that gallery".
+- The entry keeping the record's empty gallery for its pick's (`metadataOf`): red, "expected [ '', 'pick', …(3) ] to deeply equal [ '371', 'pick', …(3) ]".
+- The entry naming an element whose axes its pick all replaces (`sizeOf` without its rule for `"none"`): red in the 22874 test, its element one of the record's parts.
+- The kept run not comparing a gallery its pick gave with the pick (`staleBy`): red in "keeps no placeholder its pick would no longer give", "a gallery a pick gave, dropped since: expected +0 to be 1", the stale placeholder kept and written.
+
 ### The second armour in the model (work unit 35, 22874): `src/model/collection/armour/proxy.test.ts`
 
 Each fault made by hand and undone, counted red only when the test it names fails.

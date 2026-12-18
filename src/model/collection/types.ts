@@ -93,8 +93,13 @@ export interface ObjectRecord {
   readonly objectName: string;
   readonly classification: string;
   readonly department: string;
-  /** The record's GalleryNumber, as given. */
+  /** The record's GalleryNumber, as given, or, where `galleryFrom` marks it, the gallery its pick gives for a record that gives none. */
   readonly gallery: string;
+  /**
+   * Present, as 'pick', only where the record gives no gallery and its pick names one of its space's, with the evidence that the object is on view
+   * there (docs/research/collection.md, Galleries).
+   */
+  readonly galleryFrom?: 'pick';
   readonly creditLine: string;
   /** The object's page on metmuseum.org (for labels; never fetched by the page). */
   readonly url: string;

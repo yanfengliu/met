@@ -211,6 +211,9 @@ export interface EntryInput {
 export function checkGallery(record: MetRecord, pick: Pick, space: SpacePicks): void {
   const gallery = record.GalleryNumber;
   if (space.galleries.includes(gallery) || pick.gallery?.value === gallery) return;
+  // A record that gives no gallery, as one can for an object on view, takes its pick's, which must be one of its space's (docs/research/collection.md,
+  // Galleries); `metadataOf` writes it and marks it.
+  if (pickedGallery(record, pick, space) !== null) return;
   const override = pick.gallery === undefined ? '' : ` (its pick overrides the gallery to "${pick.gallery.value}")`;
   throw new Error(
     `Object ${String(record.objectID)} ("${record.title}") has GalleryNumber "${gallery}", but space ${space.id} shows galleries ${space.galleries.join(', ')}${override}: it may have moved or gone off view; choose another object, or override the gallery in its pick with the reason.`,
@@ -228,8 +231,18 @@ function dateOf(record: MetRecord, pick: Pick): string {
   throw new Error(`Object ${String(record.objectID)} ("${record.title}"): its pick replaces the date "${pick.date.replaces}" with "${pick.date.value}", but the record now gives "${record.objectDate}"; read the record, then correct the pick's date or remove it.`);
 }
 
-/** The Met's metadata every entry keeps, as the record gives it but for a date its pick replaces (marked), in the order the catalogue writes it. */
+/** The gallery `pick` gives for `record`, which gives none, when it is one of the space's; else null, and the record's own stands. */
+function pickedGallery(record: MetRecord, pick: Pick, space: SpacePicks): string | null {
+  const value = pick.gallery?.value;
+  return record.GalleryNumber === '' && value !== undefined && space.galleries.includes(value) ? value : null;
+}
+
+/**
+ * The Met's metadata every entry keeps, as the record gives it but for a date its pick replaces and a gallery its pick gives a record that gives none
+ * (each marked), in the order the catalogue writes it.
+ */
 function metadataOf(record: MetRecord, space: SpacePicks, pick: Pick): Omit<ObjectRecord, 'size' | 'sizeFrom' | 'element' | 'source'> {
+  const picked = pickedGallery(record, pick, space);
   return {
     id: record.objectID,
     space: space.id,
@@ -242,7 +255,8 @@ function metadataOf(record: MetRecord, space: SpacePicks, pick: Pick): Omit<Obje
     objectName: record.objectName,
     classification: record.classification,
     department: record.department,
-    gallery: record.GalleryNumber,
+    gallery: picked ?? record.GalleryNumber,
+    ...(picked === null ? {} : { galleryFrom: 'pick' as const }),
     creditLine: record.creditLine,
     url: record.objectURL,
     publicDomain: record.isPublicDomain,
