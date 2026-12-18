@@ -216,6 +216,9 @@ describe('labelling every fit-out piece in the finished model', () => {
       // "Fravrile" is the record's spelling; the depths of the loggia and of the screen are the model's, which the card names as estimated.
       ['133', 'Architectural Elements from Laurelton Hall, Oyster Bay, New York', 'Louis C. Tiffany', 'ca. 1905', 'Limestone, ceramic, and Fravrile glass', 'Gallery 701', 'H 640.1 × W 701 × D 533 cm, depth estimated', 'https://www.metmuseum.org/art/collection/search/133'],
       ['201926', 'Choir screen from the Cathedral of Valladolid', 'Rafal Amezúa', 'completed ca. 1763', 'Iron: gilded and painted; limestone (base)', 'Gallery 305', 'H 1585 × W 1280.2 × D 50 cm, depth estimated', 'https://www.metmuseum.org/art/collection/search/201926'],
+      // The record gives no gallery and measures the armour's parts apart: the gallery is its pick's, from the court's photographs and The Met's
+      // listing of the department's objects on view, and every dimension the kit's, all named as estimated (docs/research/collection.md, Galleries).
+      ['22874', 'Armor for Man and Horse Presumably Made for Baron Pankraz von Freyberg (1508–1565)', 'Wolfgang Grosschedel', 'man\'s armor, ca. 1535–40; horse armor, dated 1554; saddle steels, later restorations', 'Steel; leather, copper alloy, textile', 'Gallery 371', 'H 241 × W 90 × D 234 cm, all estimated', 'https://www.metmuseum.org/art/collection/search/22874'],
     ]);
     expect(ART_CREDIT).toBe('Object data: The Met Open Access, CC0');
   });

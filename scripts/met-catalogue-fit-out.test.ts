@@ -99,7 +99,7 @@ describe('fit-out records from committed records', () => {
     // A placeholder's date is its pick's on the same terms.
     const dated = rules.catalogueEntry({ record: record(11998), pick: { id: 11998, date: { value: '1893', replaces: own(11998), reason: 'test' } }, space: space(['700']), fetched: '2026-11-11', sha256: '00' });
     expect([dated.date, dated.dateFrom]).toEqual(['1893', 'pick']);
-    // The other three fit-out pieces, by their own picks, and a placeholder: each date is its record's text, unmarked.
+    // The other fit-out pieces, by their own picks, and a placeholder: each date is its record's text, unmarked.
     for (const pick of picks.filter((p) => p.id !== 547802)) {
       const entry = rules.fitOutEntry({ record: record(pick.id), pick, space: space([record(pick.id).GalleryNumber]), fetched: '2026-11-11', sha256: '00' });
       expect([pick.id, entry.date, 'dateFrom' in entry]).toEqual([pick.id, own(pick.id), false]);

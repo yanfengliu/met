@@ -384,11 +384,11 @@ describe('reachability from the Great Hall spawn, by the walk mode’s walker', 
     expect(misses('artwork')).toEqual([]);
   });
 
-  it('counts the 94 placeholders and the fit-out pieces’ five parts among those artworks, and reaches each part: the gate and the temple of Dendur, Diana, the loggia, the choir screen', () => {
+  it('counts the 94 placeholders and the fit-out pieces’ six parts among those artworks, and reaches each part: the gate and the temple of Dendur, Diana, the loggia, the choir screen, the armour 22874', () => {
     const artworks = targets.filter((t) => t.group === 'artwork');
     const parts = artworks.filter((t) => t.name.startsWith(`${FIT_OUT_GROUP}: `));
     expect(artworks.length - parts.length, 'placeholders').toBe(94);
-    const names = ['547802 (the gate of the Temple of Dendur)', '547802 (the Temple of Dendur)', '11998 (Diana on her pedestal)', '133 (the loggia from Laurelton Hall)', '201926 (the choir screen from Valladolid)'];
+    const names = ['547802 (the gate of the Temple of Dendur)', '547802 (the Temple of Dendur)', '11998 (Diana on her pedestal)', '133 (the loggia from Laurelton Hall)', '201926 (the choir screen from Valladolid)', '22874 (the armour for man and horse 22874)'];
     expect(parts.map((t) => t.name)).toEqual(names.map((name) => `${FIT_OUT_GROUP}: ${name}`));
     // Each was met at a place of the fill, by a path walked again from the spawn, and seen again from there.
     expect(parts.filter((t) => unmet.has(t) || !metBy.has(t)).map(describeMiss)).toEqual([]);

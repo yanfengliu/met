@@ -47,6 +47,8 @@ const PARTS: Readonly<Record<string, { readonly tagged: readonly string[]; reado
   'engelhard-sculpture': { tagged: ['rn-gilt', 'rn-whiteMarble'], plain: ['glass', 'rn-verdigris'] },
   'engelhard-loggia': { tagged: ['limestone', 'rn-favrile'], plain: [] },
   'medieval-hall-choir-screen': { tagged: ['core.gilt', 'core.screenIron', 'limestone'], plain: [] },
+  // The armour for man and horse 22874 is its walk proxy and its far form; the rest is the parade's other riders, banners, chandeliers and organ.
+  'armor-court-parade': { tagged: ['collection-armour', 'collection-armour-proxy'], plain: ['bronze', 'glass', 'metalDark', 'mmwClothBlue', 'mmwClothGold', 'mmwClothRed', 'mmwGilt', 'mmwSteel', 'wood'] },
 };
 
 const PART_STEPS = FIT_OUT_PIECES.flatMap((piece) => piece.parts.map((part) => ({ id: String(piece.id), ...part })));
@@ -118,6 +120,7 @@ describe('the fit-out pieces’ tags', () => {
     expect(count('dendur-gate', FIT_OUT.templeOfDendur)).toBeGreaterThan(100);
     expect(count('dendur-temple', FIT_OUT.templeOfDendur)).toBeGreaterThan(300);
     expect(count('medieval-hall-choir-screen', FIT_OUT.choirScreen)).toBeGreaterThan(300);
+    expect(count('armor-court-parade', FIT_OUT.freybergArmour)).toBe(2);
   });
 
   it('gives every artwork tag of the whole sequence a catalogue entry: a placeholder’s in a collection step, a fit-out record’s in its own steps alone', () => {

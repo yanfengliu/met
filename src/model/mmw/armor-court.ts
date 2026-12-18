@@ -13,6 +13,7 @@ import type { BufferGeometry } from 'three';
 
 import type { Kit, StepDef } from '../../build/types.js';
 import { armourDetail, armourFarGeometry, armourFarMaterial, armourProxyMaterial, armourProxyMatrix } from '../collection/armour/far.js';
+import { FIT_OUT, artworkKit } from '../collection/fit-out.js';
 import { unitBox } from '../collection/kinds.js';
 import { balustrade, column, MeshBuilder, moulding, surround, wall, windowUnit } from '../lib/index.js';
 import { palette } from '../palette.js';
@@ -64,7 +65,7 @@ const RIDERS = [[69.5, -1.1], [73.5, 1.0], [77.5, -0.9], [81.5, 1.1], [85.5, -0.
 const RIDER_Y = LEVEL_1 + 0.36;
 const RIDER_TURN = Math.PI;
 /** The Freyberg armour's Met object ID and its place: its frame's origin (the horse's middle, hooves on the platform) and its turn about the vertical. */
-export const FREYBERG = { id: 22874, x: RIDERS[0][0], y: RIDER_Y, z: CZ + RIDERS[0][1], turn: RIDER_TURN } as const;
+export const FREYBERG = { id: FIT_OUT.freybergArmour, x: RIDERS[0][0], y: RIDER_Y, z: CZ + RIDERS[0][1], turn: RIDER_TURN } as const;
 
 function buildFloor(kit: Kit): void {
   addBox(kit, mmwMaterials.armorFloor, X0, LEVEL_1, Z0, X1, LEVEL_1 + 0.03, Z1);
@@ -113,10 +114,12 @@ function buildParade(kit: Kit): void {
   const rider = mountedArmour();
   const dark = merged('armor-rider-dark', [[rider.horse], [rider.lance]]);
   const cloths = [mmwMaterials.clothRed, mmwMaterials.clothBlue];
-  // The Freyberg armour as the collection places a kit armour (../collection/place.ts): its walk proxy, then its far form declaring its detailed form.
-  const freyberg = placed(FREYBERG.x, FREYBERG.y, FREYBERG.z, FREYBERG.turn);
-  kit.add(unitBox(), armourProxyMaterial, freyberg.clone().multiply(armourProxyMatrix(FREYBERG.id)));
-  kit.addDetailed(armourFarGeometry(FREYBERG.id), armourFarMaterial, freyberg, null, armourDetail(FREYBERG.id));
+  // The Freyberg armour as the collection places a kit armour (../collection/place.ts), each piece tagged with its object ID, a fit-out piece of the
+  // court (../collection/fit-out.ts `artworkKit`): its walk proxy, then its far form declaring its detailed form.
+  const freyberg = artworkKit(kit, FREYBERG.id);
+  const at = placed(FREYBERG.x, FREYBERG.y, FREYBERG.z, FREYBERG.turn);
+  freyberg.add(unitBox(), armourProxyMaterial, at.clone().multiply(armourProxyMatrix(FREYBERG.id)));
+  freyberg.addDetailed(armourFarGeometry(FREYBERG.id), armourFarMaterial, at, null, armourDetail(FREYBERG.id));
   RIDERS.forEach(([x, dz], i) => {
     if (i === 0) return;
     const m = placed(x, RIDER_Y, CZ + dz, RIDER_TURN);

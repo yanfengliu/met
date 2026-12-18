@@ -68,6 +68,15 @@ export const SPACES: readonly SpacePicks[] = [
       { id: 22907, size: { h: 1.8, reason: 'a man’s jousting armour as mounted; the record gives only the weights of its parts, and the other standing armours of the court are 1.73 to 1.82 m' } },
       { id: 22761 },
     ],
+    // The armour for man and horse presumably made for Baron Pankraz von Freyberg, the parade's first rider (mmw/armor-court.ts), built by the armour
+    // kit (armour/mounted.ts).
+    fitOut: [
+      {
+        id: 22874,
+        gallery: { value: '371', reason: 'the record gives no gallery, but The Met’s search of the Arms and Armor department’s objects on view lists it (2026-12-17), and the court’s photographs show it among the armours for man and horse on the platform, told by the star on a stalk at its horse’s poll, the rondel between the shaffron’s ear cups and the round bosses of the peytral (interior-images.md #P7 and #27; docs/research/collection.md, Fit-out pieces)' },
+        size: { h: 2.41, w: 0.9, d: 2.34, reason: 'the record measures each of the armour’s 18 parts apart and gives no overall size; these are the armour for man and horse as the kit builds it: hooves to helmet, across the horse and nose to tail (armour/mounted.ts)' },
+      },
+    ],
   },
   {
     id: 'medieval-sculpture-hall',

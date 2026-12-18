@@ -2,7 +2,7 @@
  * The generated catalogue, offline (src/model/collection/catalogue.ts, from scripts/met-catalogue.ts): one CC0 record per pick. Its 94 placeholders'
  * entries come first, in the picks' order, each with its fields, a size inside the rules (5 mm..25 m) and each dimension's source, a kind and display
  * the rules allow, a gallery of its space (or its pick's override), sRGB colours with a grid for each sampled painting, and its provenance (the API
- * URL, the fetch date, the record's and image's hashes). Then the 4 fit-out pieces' records, in their spaces' order (picks.ts `fitOut`): the same
+ * URL, the fetch date, the record's and image's hashes). Then the 5 fit-out pieces' records, in their spaces' order (picks.ts `fitOut`): the same
  * metadata, gallery and provenance, a size from the record or, with its reason, from the pick, never an estimate by kind, and nothing of a
  * placeholder: no kind, no colour, no image. It also states the rules the placeholders rely on: frames hang on walls, objects under 0.6 m stand in
  * vitrines, and only a public-domain record with an image is sampled.
@@ -24,7 +24,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const HASH = /^[0-9a-f]{16}$/;
 /** How many placeholders the collection's steps build, and how many fit-out pieces carry a record: each pinned on its own. */
 const PLACEHOLDERS = 94;
-const FIT_OUT = 4;
+const FIT_OUT = 5;
 
 const picks = SPACES.flatMap((space) => space.picks.map((pick) => ({ space, pick })));
 const fitOutPicks = SPACES.flatMap((space) => (space.fitOut ?? []).map((pick) => ({ space, pick })));
@@ -166,14 +166,18 @@ describe('the catalogue', () => {
     const problems: string[] = [];
     /** Every key a fit-out record holds, in the order the script writes them: the metadata, the mark, the size and the provenance. */
     const KEYS = ['id', 'space', 'accession', 'title', 'maker', 'date', 'medium', 'objectName', 'classification', 'department', 'gallery', 'creditLine', 'url', 'publicDomain', 'display', 'size', 'sizeFrom', 'element', 'source'];
-    for (const { pick } of fitOutPicks) {
+    for (const { space, pick } of fitOutPicks) {
       const e = fitOut.find((entry) => entry.id === pick.id);
       if (e === undefined) continue;
       const where = `${String(e.id)} (${e.title.slice(0, 40)})`;
       // No kind, kindFrom, displayFrom, colour, colourFrom, grid, image, pedestal or framed: a key beyond the record's own would be one of them.
-      // The one mark it may add stands beside the date, where its pick replaces the record's.
-      const keys = KEYS.flatMap((k) => (k === 'date' && pick.date !== undefined ? ['date', 'dateFrom'] : [k]));
+      // The marks it may add stand beside the date, where its pick replaces the record's, and beside the gallery, where its pick gives one to a
+      // record that gives none, which is then the pick's (docs/research/collection.md, Galleries).
+      const keys = KEYS.flatMap((k) => (k === 'date' && pick.date !== undefined ? ['date', 'dateFrom'] : k === 'gallery' && e.galleryFrom === 'pick' ? ['gallery', 'galleryFrom'] : [k]));
       if (Object.keys(e).join(' ') !== keys.join(' ')) problems.push(`${where}: keys ${Object.keys(e).join(', ')}`);
+      if (e.galleryFrom === 'pick' && e.gallery !== pick.gallery?.value) problems.push(`${where}: its gallery ${e.gallery} is marked as its pick's, which gives ${pick.gallery?.value ?? 'none'}`);
+      // A pick's gallery that its space already shows needs no override but for a record that gives none, whose entry the script then marks.
+      if ((pick.gallery !== undefined && space.galleries.includes(pick.gallery.value)) !== (e.galleryFrom === 'pick')) problems.push(`${where}: its pick gives the gallery ${pick.gallery?.value ?? 'none'} of its space's ${space.galleries.join(', ')}, and its entry is ${e.galleryFrom === 'pick' ? '' : 'not '}marked as the pick's`);
       if (pick.kind !== undefined || pick.display !== undefined) problems.push(`${where}: its pick sets a kind or a display, which only a placeholder has`);
       for (const axis of ['h', 'w', 'd'] as const) {
         const v = e.size[axis];
@@ -185,9 +189,11 @@ describe('the catalogue', () => {
       if (pick.size !== undefined && pick.size.reason.trim().length < 20) problems.push(`${where}: its pick gives a dimension without saying why`);
     }
     expect(problems).toEqual([]);
-    // Both sources occur, so the rule is exercised: the temple and Diana are measured on every axis, the screen and the loggia take their depth from the pick.
+    // Both sources occur, so the rule is exercised: the temple and Diana are measured on every axis, the screen and the loggia take their depth from
+    // the pick, and the armour for man and horse, whose record measures its parts apart, every axis.
     expect(fitOut.map((e) => `${String(e.id)} ${e.sizeFrom.h} ${e.sizeFrom.w} ${e.sizeFrom.d}`)).toEqual([
       '547802 measurements measurements measurements',
+      '22874 pick pick pick',
       '201926 measurements measurements pick',
       '11998 measurements measurements measurements',
       '133 measurements measurements pick',

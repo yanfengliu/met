@@ -9,6 +9,7 @@ import type { Vec3 } from '../../build/types.js';
 import { PRESETS } from '../../viewer/presets.js';
 import { SCREEN_Z } from '../core/constants.js';
 import { MAIN_FLOOR_Y } from '../frame.js';
+import { FREYBERG } from '../mmw/armor-court.js';
 import { BANK_DOOR_Z, COURT, DAIS_Y, GATE_DEPTH, GATE_Z, PLATFORM_Y, TEMPLE_AXIS_X, TEMPLE_BASE, TEMPLE_LENGTH, TEMPLE_WIDTH } from '../roche-north/plan.js';
 import { FIT_OUT } from './fit-out.js';
 
@@ -57,6 +58,12 @@ const DIANA = { x: 71.0, z: BANK_DOOR_Z - 2.2, half: 0.5, top: F + 4.3, scale: 2
 /** The loggia's front, the plane of its columns' faces toward the court (roche-north/engelhard.ts `loggia`), and its lintel's foot. */
 const LOGGIA_FRONT_X = COURT.minX - 0.25;
 const LOGGIA_LINTEL_Y = F + 0.32 + 3.4 + 0.6;
+/**
+ * The armour for man and horse 22874 on the parade's platform (mmw/armor-court.ts `FREYBERG`), turned to face the court's west end: the point of its
+ * peytral 0.8 m before its frame's origin toward its head, 1.2 m over its hooves (armour/mounted.ts), and the court's paving it is looked at from.
+ */
+const PEYTRAL: Vec3 = [FREYBERG.x - 0.8, FREYBERG.y + 1.2, FREYBERG.z];
+const ARMOR_PAVING = F + 0.03;
 
 export const FIT_OUT_VIEWS: readonly FitOutView[] = [
   {
@@ -124,6 +131,17 @@ export const FIT_OUT_VIEWS: readonly FitOutView[] = [
     aim: [3.2, F + EYE, SCREEN_Z],
     orbit: { preset: 'int-medieval-hall-east' },
     click: [3, F + 4.87, SCREEN_Z - 0.16],
+  },
+  {
+    // From the court's paving on the south strip, 2.3 m south of the armour's middle and 2.5 m west of it, between the standing armours 24696 and
+    // 35935 (spaces-a.ts), at its peytral's flank; clicked on the peytral's front from the court's preset at the west end, which shows it largest.
+    id: FIT_OUT.freybergArmour,
+    step: 'armor-court-parade',
+    name: 'the armour for man and horse 22874, from the court’s floor',
+    feet: [FREYBERG.x - 2.5, ARMOR_PAVING, FREYBERG.z - 2.3],
+    aim: PEYTRAL,
+    orbit: { preset: 'int-arms-armor-court' },
+    click: PEYTRAL,
   },
 ];
 

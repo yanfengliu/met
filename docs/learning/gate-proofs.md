@@ -515,11 +515,18 @@ The catalogue script's gallery and element rules (docs/research/collection.md, G
 - The entry naming an element whose axes its pick all replaces (`sizeOf` without its rule for `"none"`): red in the 22874 test, its element one of the record's parts.
 - The kept run not comparing a gallery its pick gave with the pick (`staleBy`): red in "keeps no placeholder its pick would no longer give", "a gallery a pick gave, dropped since: expected +0 to be 1", the stale placeholder kept and written.
 
-### The second armour in the model (work unit 35, 22874): `src/model/collection/armour/proxy.test.ts`
+### The second armour in the model (work unit 35, 22874): `src/model/collection/armour/proxy.test.ts` and its card
 
 Each fault made by hand and undone, counted red only when the test it names fails.
 
 - The armour's proxy left out of the parade's step (`src/model/mmw/armor-court.ts` `buildParade`): red in `proxy.test.ts` for armour 22874, all 16 walks reaching its plan box ("bearing 0 (0.0°) from (69.39, -79.11): the body's axis came 0.000 m from the plan box", and 15 more) and the parade's walk reading no proxy, 2 tests failing; 22973's 2 still green.
+
+Its card, as a fit-out piece (`src/model/collection/fit-out.test.ts`, `fit-out-labels.test.ts`, `catalogue.test.ts` and `src/model/reach.test.ts`), each fault made, run and undone by the studio's `tmp/armour-dev/red-card.py`:
+
+- The armour added through the plain kit, untagged: red in `fit-out.test.ts` ("tags in each part’s step the pieces that are the object’s" and "gives every artwork tag of the whole sequence a catalogue entry"), in `fit-out-labels.test.ts` (the look target and the click's answer) and in `reach.test.ts`, "Step "armor-court-parade" tags no piece as artwork 22874 (the armour for man and horse 22874)."
+- Its entry's mark taken off, its gallery still 371: green at first, a gap; closed by `catalogue.test.ts`'s rule that a pick giving one of its space's own galleries has its entry marked, then red, "its pick gives the gallery 371 of its space's 371, and its entry is not marked as the pick's".
+- Its entry with the record's empty gallery, unmarked: red in `catalogue.test.ts` ("names a gallery of its space, or the one its pick overrides to": "22874: expected false to be true") and in `fit-out-labels.test.ts`'s cards, "Gallery " for "Gallery 371".
+- Its view's feet raised to the platform's top, beside the platform: red in `fit-out-labels.test.ts`, the walker set down there falling to the paving.
 
 ### The dev server's own Vite cache: `scripts/met-port.test.ts` and `tests/e2e/network.spec.ts`
 
