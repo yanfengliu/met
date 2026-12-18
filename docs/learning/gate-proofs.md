@@ -688,3 +688,11 @@ Under the steel environment (`src/viewer/steel-environment.ts`) the share of spe
 - A fade that is always whole, from 0 to 0.01 of a band: 0.005 at 2 m, red at "at 2 m the ornament is drawn".
 
 On the finished work: 0.116 at 2 m, and 0.016 and 0.009 speckled in the frame alone (the frame's own share 0.041 and 0.016, the reference's 0.035 and 0.010).
+
+### The armours' steel environment (work unit 35, 6(b)): `src/viewer/steel-environment.test.ts`
+
+**Proved red (2026-12-18)**, each fault planted on the finished work and undone, its bytes checked; 3 of 3 red in "is every armour the model places, in its far, mid and detailed forms, each mirroring the one environment at one strength, and nothing else of the model", each "the armour 22874: expected […] to deeply equal […]":
+
+- The far forms' material not flagged as polished steel (`src/model/collection/armour/far.ts`).
+- The patterned detail material not flagged (`src/viewer/detail-material.ts`).
+- The far forms mirroring the environment at 0.35, the room's strength (`src/viewer/steel-environment.ts`).

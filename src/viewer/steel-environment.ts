@@ -1,0 +1,106 @@
+/**
+ * What the armours' polished steel mirrors (docs/design/spec.md, Page: Detail layer; work unit 35, 6(b)): a court drawn in code, made once at load
+ * and filtered by three.js's PMREM, and given to every material of polished steel (src/build/steel.ts) as the viewer attaches it (./viewer.ts
+ * `attach`): an armour's far form's material and the detail layer's for its mid and detailed forms, so that each of its forms mirrors the same and
+ * none changes tone where one gives way to another (./steel-environment.test.ts). The page's room environment, even and light, made every plate a
+ * pale mirror, and the etching alone stood for the dark; the armours' photographs show polished steel with dark reflections of the floor and the
+ * cases, a bright vault and broad lamps.
+ * A sphere graded by height: dark stone below, dim walls with lighter openings at the eye's height, a lighter vault; a skylight overhead and two
+ * lamps to the sides, brighter than white. Nothing in it is read from the model.
+ */
+import { BackSide, Color, Float32BufferAttribute, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Scene, SphereGeometry } from 'three';
+import type { PMREMGenerator } from 'three';
+import type { Material, Texture } from 'three';
+
+import { materialName } from '../build/sight.js';
+import { isPolishedSteel } from '../build/steel.js';
+
+/**
+ * Its radiances, linear: the floor, the floor at the horizon, which it rises to over the `rise` radians below it, the walls and their openings, the
+ * vault, the skylight and the lamps.
+ */
+export const STEEL_ENVIRONMENT = { floor: 0.04, horizon: 0.16, rise: 0.35, wall: 0.12, opening: 0.36, vault: 0.5, skylight: 3, lamp: 7 } as const;
+/** Its sphere's radius, in metres; the panels hang a metre inside it. */
+const RADIUS = 10;
+/**
+ * The PMREM's face size, in texels: the room's (./environment.ts, three.js's default), so that the room's generator makes it with the programs it
+ * linked for the room, and it links none of its own. The steel's roughness, 0.22 at its least (src/model/collection/armour/roles.ts), reads only
+ * the PMREM's levels of 16 texels a face, and at 128 the armours read the same at 2 m (a pixel at most 29 of 255 apart, 0.4 to 0.6% of the
+ * armours' pixels over 8, the mean 0.2 to 0.3 darker) at a quarter of the memory, 1.6 against 6.3 MB; but at a size of its own the generator
+ * linked a blur program of its own, 417 to 516 ms on a browser's first page against 32 to 47 ms at the room's (work unit 35, 2026-12-18).
+ */
+export const STEEL_SIZE = 256;
+
+/** The strength at which polished steel mirrors it; the scene's room is mirrored at 0.35 (./environment.ts), and the steel's own shader raises either (src/model/collection/armour/metal-light.ts `SURROUNDINGS`). */
+export const MIRRORED = 1;
+
+const smooth = (a: number, b: number, x: number): number => {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/** The radiance of the sphere toward `elevation` and `azimuth` (radians): the floor, lighter toward the walls; the walls, with six openings at the eye's height; the vault. */
+export function steelRadiance(elevation: number, azimuth: number): number {
+  const e = STEEL_ENVIRONMENT;
+  let v = e.floor + (e.horizon - e.floor) * smooth(-e.rise, 0, elevation);
+  const wall = e.wall + (e.opening - e.wall) * smooth(0.55, 0.8, Math.cos(6 * azimuth + 0.4)) * (1 - smooth(0.2, 0.36, elevation));
+  v += (wall - v) * smooth(-0.02, 0.06, elevation);
+  v += (e.vault - v) * smooth(0.55, 1.1, elevation);
+  return v;
+}
+
+/** The court as a scene for the PMREM: the graded sphere and its emissive panels, the skylight overhead and the two lamps. */
+export function steelEnvironmentScene(): Scene {
+  const e = STEEL_ENVIRONMENT;
+  const scene = new Scene();
+  const sphere = new SphereGeometry(RADIUS, 128, 64);
+  const position = sphere.getAttribute('position');
+  const colours = new Float32Array(position.count * 3);
+  for (let i = 0; i < position.count; i++) {
+    const v = steelRadiance(Math.asin(Math.max(-1, Math.min(1, position.getY(i) / RADIUS))), Math.atan2(position.getZ(i), position.getX(i)));
+    colours.set([v, v, v], i * 3);
+  }
+  sphere.setAttribute('color', new Float32BufferAttribute(colours, 3));
+  scene.add(new Mesh(sphere, new MeshBasicMaterial({ vertexColors: true, side: BackSide })));
+  const panel = (width: number, height: number, radiance: number, elevation: number, azimuth: number): void => {
+    const mesh = new Mesh(new PlaneGeometry(width, height), new MeshBasicMaterial({ color: new Color().setRGB(radiance, radiance, radiance) }));
+    const out = RADIUS - 1;
+    mesh.position.set(out * Math.cos(elevation) * Math.cos(azimuth), out * Math.sin(elevation), out * Math.cos(elevation) * Math.sin(azimuth));
+    // Its face toward the middle.
+    mesh.lookAt(0, 0, 0);
+    scene.add(mesh);
+  };
+  panel(7, 7, e.skylight, Math.PI / 2 - 1e-3, 0);
+  panel(3.2, 2.2, e.lamp, 0.6, 0.7);
+  panel(3.2, 2.2, e.lamp, 0.6, 0.7 + Math.PI);
+  return scene;
+}
+
+/** The court filtered for every roughness by `pmrem`, three.js's PMREM generator, `size` texels a face; its scene is released once it is made. */
+export function steelEnvironment(pmrem: PMREMGenerator, size = STEEL_SIZE): Texture {
+  const scene = steelEnvironmentScene();
+  const target = pmrem.fromScene(scene, 0.02, 0.1, 100, { size });
+  scene.traverse((object) => {
+    if (object instanceof Mesh) {
+      (object.geometry as SphereGeometry | PlaneGeometry).dispose();
+      (object.material as MeshBasicMaterial).dispose();
+    }
+  });
+  target.texture.name = 'steel-environment';
+  return target.texture;
+}
+
+/**
+ * Has each material of `materials` that is polished steel (src/build/steel.ts) mirror `environment` at `MIRRORED` in place of the scene's
+ * environment; with no environment, as where the room's reflections are not drawn either, it leaves them as they are. A material of polished steel
+ * that is no MeshStandardMaterial is refused, named.
+ */
+export function mirrorSteel(materials: Iterable<Material>, environment: Texture | null): void {
+  for (const material of materials) {
+    if (!isPolishedSteel(material)) continue;
+    if (!(material instanceof MeshStandardMaterial)) throw new Error(`Material ${materialName(material)} is polished steel (userData.steel) but no MeshStandardMaterial, the one material that mirrors the steel environment here.`);
+    if (environment === null) continue;
+    material.envMap = environment;
+    material.envMapIntensity = MIRRORED;
+  }
+}

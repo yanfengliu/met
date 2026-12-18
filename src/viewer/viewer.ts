@@ -13,6 +13,7 @@ import { createEnvironment } from './environment.js';
 import type { Environment } from './environment.js';
 import { RendererError, rendererFailureMessage } from './renderer-error.js';
 import { SectionCut } from './section-cut.js';
+import { mirrorSteel } from './steel-environment.js';
 
 export interface ViewerModel {
   readonly root: Object3D;
@@ -65,11 +66,22 @@ export class Viewer {
 
     this.env = createEnvironment(r, this.scene, model.bounds, model.casterBounds);
     this.contacts = supportsContactShading(r) ? new ContactShading() : null;
-    this.cut.attach(model.materials);
+    this.attach(model.materials);
     this.capPass = new CapPass(model.capped, this.cut.capMaterial);
     this.scene.add(model.root);
     this.rig = new CameraRig(r.domElement, this.env.groundY);
     this.resize();
+  }
+
+  /**
+   * Gives `materials` what every material the viewer draws takes: the section cut's plane (./section-cut.ts) and, to polished steel
+   * (src/build/steel.ts), the steel environment (./steel-environment.ts): the model's as the viewer is made, the detail layer's (src/main.ts) and
+   * the stand-ins `compile` links.
+   */
+  attach(materials: Iterable<Material>): void {
+    const all = [...materials];
+    this.cut.attach(all);
+    mirrorSteel(all, this.env.steel);
   }
 
   resize(): void {
@@ -89,7 +101,7 @@ export class Viewer {
   compile(make: () => Object3D): Promise<unknown> {
     const { renderer, scene, rig } = this;
     const cut = (object: Object3D): Object3D => {
-      object.traverse((o) => { if (o instanceof Mesh) this.cut.attach(Array.isArray(o.material) ? o.material : [o.material as Material]); });
+      object.traverse((o) => { if (o instanceof Mesh) this.attach(Array.isArray(o.material) ? o.material : [o.material as Material]); });
       return object;
     };
     const target = renderer.getRenderTarget();

@@ -146,7 +146,7 @@ describe('the detail layer in the page’s frame, on the real walk mode and came
       return at < 0 || source.indexOf(call, at + 1) >= 0 ? [`${text} writes "${call}" ${at < 0 ? 'nowhere' : 'more than once'}`] : [];
     };
     // The layer is given the viewer's compile, so its programs are linked before any form enters (tests/e2e/detail.spec.ts holds it in the browser).
-    const built = ['const detail = new DetailLayer(timeline.details, new WorkerPool(), { compile: (make) => viewer.compile(make) });', 'viewer.scene.add(detail.root);', 'viewer.cut.attach(detail.materials);'];
+    const built = ['const detail = new DetailLayer(timeline.details, new WorkerPool(), { compile: (make) => viewer.compile(make) });', 'viewer.scene.add(detail.root);', 'viewer.attach(detail.materials);'];
     expect(built.flatMap((call) => once('the page’s boot', boot, call))).toEqual([]);
     const calls = [
       'walk.frame(',

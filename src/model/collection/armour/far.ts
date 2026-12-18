@@ -10,13 +10,15 @@
  * hollow armour shows, and so under the cut the detail layer may draw the detailed or mid form, clipped by the same plane and as open
  * (src/viewer/detail-near.ts). It is drawn from both sides, as the detailed form is, and lit as it is: its colour the square roots of its linear
  * values, squared in the vertex shader, its roughness and metalness on its vertices, the room's reflection raised and the light it gives back held
- * under a shoulder (./metal-light.ts), and the exhibit light between.
+ * under a shoulder (./metal-light.ts), and the exhibit light between; polished steel (src/build/steel.ts), it mirrors the steel environment as the
+ * detailed form does (src/viewer/steel-environment.ts), so neither changes tone where one gives way to the other.
  * The walk passes through the far form (`userData.solid === false`) and meets instead the armour's proxy, a closed box over the far form's plan
  * box and height in a material three.js never draws (`visible` false), which the cut's cap pass and the picker pass (src/viewer/section-cut.ts,
  * src/viewer/pick.ts): so the walker stops a body's radius outside the armour's plan box, never between its plates or on its stand.
  */
 import { BufferAttribute, BufferGeometry, DoubleSide, Float32BufferAttribute, Matrix4, MeshBasicMaterial, MeshStandardMaterial, Vector3 } from 'three';
 
+import { polishedSteel } from '../../../build/steel.js';
 import type { DetailForm } from '../../../build/types.js';
 import { exhibitLight } from '../exhibit-light.js';
 import { sheet } from '../../lib/sheet.js';
@@ -106,7 +108,7 @@ const after = (anchor: string, code: string): [string, string] => [anchor, `${an
 
 /** The far forms' material: one for every armour the collection places. */
 export const armourFarMaterial: MeshStandardMaterial = (() => {
-  const material = new MeshStandardMaterial({ name: 'collection-armour', color: 0xffffff, vertexColors: true, side: DoubleSide });
+  const material = polishedSteel(new MeshStandardMaterial({ name: 'collection-armour', color: 0xffffff, vertexColors: true, side: DoubleSide }));
   material.userData['solid'] = false;
   material.onBeforeCompile = (shader) => {
     const vertex = [after('#include <color_vertex>', 'vColor.rgb *= vColor.rgb;'), after('#include <begin_vertex>', `vArmourFinish = ${ARMOUR_FINISH};`)];

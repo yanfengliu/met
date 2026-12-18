@@ -93,7 +93,7 @@ function boot(): void {
   // for each way a frame draws, and no form enters before: a program linked in a walking frame stalled it 167 to 183 ms (work unit 35).
   const detail = new DetailLayer(timeline.details, new WorkerPool(), { compile: (make) => viewer.compile(make) });
   viewer.scene.add(detail.root);
-  viewer.cut.attach(detail.materials);
+  viewer.attach(detail.materials);
   const rig = viewer.rig;
   // One BVH per geometry serves the zoom's pick, the hit query and the walk's collision (src/walk/bvh-cache.ts).
   const bvhs = new GeometryBvhs();

@@ -372,7 +372,7 @@ describe('the patterned material', () => {
         const twin = mesh.material as MeshStandardMaterial;
         twin.addEventListener('dispose', () => ended.push(twin));
         expect(twin).not.toBe(original);
-        expect([twin.name, twin.customProgramCacheKey(), twin.side, twin.vertexColors]).toEqual([original.name, original.customProgramCacheKey(), original.side, original.vertexColors]);
+        expect([twin.name, twin.customProgramCacheKey(), twin.side, twin.vertexColors, twin.userData]).toEqual([original.name, original.customProgramCacheKey(), original.side, original.vertexColors, original.userData]);
         expect(compiled(twin)).toEqual(compiled(original));
         expect([mesh.castShadow, mesh.receiveShadow]).toEqual([false, true]);
         expect(attributes(mesh.geometry), original.name).toEqual(attributes(meshOf(layer, i).geometry));

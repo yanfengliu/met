@@ -1,5 +1,6 @@
 /**
- * The world around the model: sky dome, haze, sun with soft shadows fitted to the model, hemisphere fill, PMREM room reflections, and a neutral workspace ground.
+ * The world around the model: sky dome, haze, sun with soft shadows fitted to the model, hemisphere fill, PMREM room reflections, and a neutral workspace ground;
+ * and what the armours' polished steel mirrors instead of the room (./steel-environment.ts).
  * None of this is part of the model: the timeline never touches it, and the model's site chapter lays its own terrain on top of the workspace ground.
  */
 import {
@@ -15,9 +16,10 @@ import {
   ShaderMaterial,
   SphereGeometry,
 } from 'three';
-import type { Box3, Scene, WebGLRenderer } from 'three';
+import type { Box3, Scene, Texture, WebGLRenderer } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
+import { steelEnvironment } from './steel-environment.js';
 import { SUN_AZIMUTH_DEG, SUN_ELEVATION_DEG, fitShadow, sunDirection } from './sun.js';
 
 const HORIZON = new Color('#d3dbe2');
@@ -120,6 +122,8 @@ export interface Environment {
   readonly ground: Mesh;
   readonly sun: DirectionalLight;
   readonly groundY: number;
+  /** What polished steel mirrors (./steel-environment.ts), given to its materials as the viewer attaches them (./viewer.ts); null where the room's reflections are not drawn either. */
+  readonly steel: Texture | null;
 }
 
 /** PMREM only needs a single-sample RGBA16F colour attachment. Both extensions provide it. */
@@ -140,10 +144,13 @@ export function createEnvironment(renderer: WebGLRenderer, scene: Scene, bounds:
   // PMREM itself renders to RGBA16F. WebGL 2 alone only guarantees sampling it.
   // Without that target, let the hemisphere supply the missing diffuse room light.
   const reflections = supportsRoomReflections(renderer.extensions);
+  let steel: Texture | null = null;
   if (reflections) {
     const pmrem = new PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environmentIntensity = 0.35;
+    // The steel's own, by the same generator at the room's size, so it links no program of its own (./steel-environment.ts `STEEL_SIZE`).
+    steel = steelEnvironment(pmrem);
     pmrem.dispose();
   }
 
@@ -177,5 +184,5 @@ export function createEnvironment(renderer: WebGLRenderer, scene: Scene, bounds:
   ground.position.y = groundY;
   ground.receiveShadow = true;
   scene.add(ground);
-  return { sky, ground, sun, groundY };
+  return { sky, ground, sun, groundY, steel };
 }
