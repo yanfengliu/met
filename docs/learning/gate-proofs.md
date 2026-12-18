@@ -491,6 +491,19 @@ Planted by the armour studio's `tools/plant.mjs` as the kit's were, each fault c
 - The armour's reach 4 m for 8 (`src/model/collection/armour/far.ts`): red in `src/model/sight.test.ts`, "expected [] to deeply equal [ Array(1) ]", gallery 375 no longer drawing it.
 - `tests/e2e/detail.spec.ts`, with the armour declaring 50,000 triangles for its form's 54,366: red, the layer refusing the form, `drawn` 0 and `failed` 1 for 1 and 0.
 
+### The horse body (work unit 35, the sculpture kit): `src/model/collection/sculpture/horse/horse.test.ts` and `src/model/collection/sculpture/vec.test.ts`
+
+The class readings of Approach 2 for a horse (four legs, a barrel, a neck and a head, and front and side outlines that differ), run by a throwaway test on six meshes in the Freyberg armour's pose (the 22874 pose), each read by the test's own readings; every one red, the readings that failed named:
+
+- The parade's generic rider it replaces (`src/model/mmw/armor-figures.ts` `mountedArmour`, its horse, caparison and armour merged): red on the legs ("the legs' cut at 23% meets 0.64..0.76 by 0.16..0.28; …; -1.07..1.07 by -0.46..0.46; …", the caparison's skirt round them), the neck (its cut meets the rider's body behind the barrel's middle) and the outlines ("differ at 12 of 19 levels, not four in five").
+- The left legs' triangles below 30% of the height taken out: red at all three leg cuts, each meeting two legs.
+- The legs squashed onto the vertical through the plan's origin below 30%: red at all three leg cuts, each meeting one cluster.
+- A solid of revolution's outlines, every vertex's z set to its x: red on the barrel ("-0.95..0.81 by -0.95..0.81"), the legs and the outlines ("differ at 0 of 19 levels").
+- The neck's triangles over 55% of the height and behind x 0.85 taken out: red, "the cut over the back at two thirds meets nothing".
+- The head lowered 1 m: red on the head ("the cut across 10 cm behind the foremost point meets -0.28..-0.03 by 0.64..1.05, not one head over 60% of the height"), the barrel and the outlines.
+
+`vec.test.ts`, `linearOfHex`'s exponent 2.4 made 2.2: red, "#0b0b0b: expected [ 0.00538120059038303, …(2) ] to deeply equal [ 0.0033465357620980074, …(2) ]"; green again with it back.
+
 ### The dev server's own Vite cache: `scripts/met-port.test.ts` and `tests/e2e/network.spec.ts`
 
 The defect (2026-12-17, never on main): two `npm run verify` runs of one tree failed at the same three `parts.html` tests, about five minutes in, with `504 (Outdated Optimize Dep)` for `three_examples_jsm_controls_OrbitControls__js.js`. A studio's capture tool, started in the checkout with a Vite config of its own (`configFile: false`) and no `cacheDir`, used Vite's default `node_modules/.vite`, the folder the e2e dev server used too, and replaced it whole with its own two dependencies; the parts page's, which the e2e server had not yet served, were gone when a test first asked. Since then `vite.config.ts` gives the server on each port a cache of its own (`metCacheDir`, `node_modules/.vite-met/<port>`).
