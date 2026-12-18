@@ -655,3 +655,9 @@ F3, an object whose detailed form failed, 4 of 4 faults red in `detail-tiers.tes
 - The warning saying the objects keep their cheap forms: "expected [ Array(1) ] to deeply equal [ Array(1) ]", its text.
 - Settled only by the form drawn: "expected [ false, [ '0:mid' ], false ] to deeply equal [ false, [ '0:mid' ], true ]".
 - A failed form asked for again: "expected [ 1, 5 ] to deeply equal [ 1, 1 ]", the worker given it five times.
+
+F5, the lance's clearance in each form by every point of the other parts' triangles (`src/model/collection/armour/shaft-testing.ts`, read today as 9.7 mm detailed, 19.9 mm mid and 17.9 mm far, each from the right sabaton), 3 of 3 faults red in `mounted.test.ts`'s "holds its lance clear":
+
+- The reading's faces dropped, the axis through a triangle unseen: "expected [ 0.281386, 0.002 ] to deeply equal [ -0.01, 0.002 ]", the plate across the test's shaft.
+- The reading's edges dropped, each piece read by its corners: "expected [ -0.01, 0.49 ] to deeply equal [ -0.01, 0.002 ]", the rail's edge 2 mm off the shaft.
+- The mid and far lance's butt swollen to 45 mm by the right sabaton (`src/model/collection/armour/mounted.ts`), the detailed form as it was: "mid: -9.1 mm from the right sabaton" and "far: -11.1 mm from the right sabaton". The vertex reading it replaces read the detailed form alone and stayed green.

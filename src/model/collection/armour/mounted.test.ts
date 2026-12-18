@@ -9,9 +9,9 @@
  * - it has every part an armour for man and horse has and no other: the horse's trunk, neck, head, tail and four legs with their hooves; the
  *   shaffron, crinet, peytral, crupper and saddle; the rider's armour, every part of a standing armour but its stand; the reins, girth and stirrups;
  *   and the lance the court's photographs show in its rider's right fist;
- * - the lance's shaft clears every part but the fist round it by 5 mm or more: no vertex of another part within 5 mm of the shaft's surface, which
- *   is read as the shaft's axis (its vertices' main direction through their centroid) and, at each centimetre along it, its widest radius within
- *   2 cm; a vertex level with neither end of the shaft is not near it;
+ * - the lance's shaft clears every part but the fist round it by 5 mm or more in each of its forms, detailed, mid and far: no point of another
+ *   part's triangles, vertex, edge or face, within 5 mm of the shaft's surface, read as its axis and its widest radius at each centimetre along it
+ *   (./shaft-testing.ts, its reading held here on a plate across a shaft and a rail's edge 2 mm off it, their corners half a metre away);
  * - its detailed form has the triangles ./far.ts declares for it, under 110,500 (109,942 before its lance),
  *   and its far form under 5,000.
  * The detailed form's digest is of the bytes Node's V8 builds, and Chrome's on the page's thread and in its worker, which tests/e2e/detail.spec.ts
@@ -19,7 +19,6 @@
  */
 import { createHash } from 'node:crypto';
 
-import { Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
 import { FORMS } from '../../../build/form-kinds.js';
@@ -29,6 +28,7 @@ import { MID_DIGESTS, NEAR_DIGESTS } from './digests-testing.js';
 import { PLACED_ARMOURS } from './far.js';
 import { mountedArmourFar, mountedRecord } from './mounted-form.js';
 import { MOUNTED, mountedArmour } from './mounted.js';
+import { shaftClearance } from './shaft-testing.js';
 
 const ID = 22874;
 /** The detailed and mid forms' digests, pinned for Node and Chrome, and the far form's SHA-256 as Node builds it (see the header). */
@@ -103,50 +103,22 @@ describe('the armour for man and horse 22874 as the kit builds it', () => {
     expect(mountedArmourFar(ID).index.length / 3).toBeLessThan(5_000);
   });
 
-  it('holds its lance clear of every part but the fist round it', () => {
-    const near = mountedArmour(piece);
-    const p = near.mesh.position;
-    const lance = near.partNames.indexOf('lance');
-    const fist = near.partNames.indexOf('right gauntlet');
-    expect(Math.min(lance, fist), 'a lance and a right gauntlet').toBeGreaterThanOrEqual(0);
-    const shaft = [...near.partOf.keys()].filter((v) => near.partOf[v] === lance);
-    const c = new Vector3();
-    for (const v of shaft) c.add(new Vector3().fromArray(p, v * 3));
-    c.divideScalar(shaft.length);
-    // The main direction of the shaft's vertices about their centroid, by power iteration on their spread.
-    const d = new Vector3(0, 1, 0);
-    for (let i = 0; i < 30; i++) {
-      const next = new Vector3();
-      for (const v of shaft) {
-        const q = new Vector3().fromArray(p, v * 3).sub(c);
-        next.addScaledVector(q, q.dot(d));
-      }
-      d.copy(next.normalize());
-    }
-    const along = (v: number): [number, number] => {
-      const q = new Vector3().fromArray(p, v * 3).sub(c);
-      const t = q.dot(d);
-      return [t, q.addScaledVector(d, -t).length()];
-    };
-    const widest = new Map<number, number>();
-    for (const v of shaft) {
-      const [t, r] = along(v);
-      const bin = Math.round(t * 100);
-      widest.set(bin, Math.max(widest.get(bin) ?? 0, r));
-    }
-    const bins = [...widest.keys()];
-    const [lo, hi] = [Math.min(...bins), Math.max(...bins)];
-    let nearest = { clear: Infinity, part: '' };
-    for (let v = 0; v < near.partOf.length; v++) {
-      const part = near.partOf[v];
-      if (part === lance || part === fist) continue;
-      const [t, r] = along(v);
-      const bin = Math.round(t * 100);
-      if (bin < lo || bin > hi) continue;
-      let radius = 0;
-      for (let b = bin - 2; b <= bin + 2; b++) radius = Math.max(radius, widest.get(b) ?? 0);
-      if (r - radius < nearest.clear) nearest = { clear: r - radius, part: near.partNames[part ?? -1] ?? '?' };
-    }
-    expect(nearest.clear, `the nearest part to the lance, the ${nearest.part}`).toBeGreaterThanOrEqual(0.005);
+  it('holds its lance clear of every part but the fist round it, in each of its forms, by every point of their triangles', () => {
+    // The reading itself, on a shaft 1 m long and 1 cm round: a plate across it and a rail's edge 2 mm off it, each with its corners 0.5 m away.
+    const ring = (y: number): number[] => Array.from({ length: 8 }, (_, k) => [0.01 * Math.cos((k * Math.PI) / 4), y, 0.01 * Math.sin((k * Math.PI) / 4)]).flat();
+    const rod = Array.from({ length: 21 }, (_, i) => ring(i * 0.05)).flat();
+    const fixture = (other: readonly number[]) => ({
+      mesh: { position: new Float32Array([...rod, ...other]), normal: new Float32Array(rod.length + other.length), index: new Uint16Array([168, 169, 170]) },
+      partOf: new Int32Array([...Array<number>(168).fill(0), 1, 1, 1]),
+      partNames: ['lance', 'plate'],
+    });
+    const plate = shaftClearance(fixture([0.5, 0.5, -0.3, -0.5, 0.5, -0.3, 0, 0.5, 0.6]), 'lance', []);
+    const rail = shaftClearance(fixture([-0.5, 0.4, 0.012, 0.5, 0.4, 0.012, 0, 0.4, 0.5]), 'lance', []);
+    expect([plate.clear, rail.clear].map((c) => Number(c.toFixed(6)))).toEqual([-0.01, 0.002]);
+    const levels = (['near', 'mid', 'far'] as const).map((level) => {
+      const { clear, part } = shaftClearance(mountedArmour(piece, {}, level), 'lance', ['right gauntlet']);
+      return `${level}: ${clear >= 0.005 ? 'clear' : `${(clear * 1000).toFixed(1)} mm from the ${part}`}`;
+    });
+    expect(levels).toEqual(['near: clear', 'mid: clear', 'far: clear']);
   });
 });
