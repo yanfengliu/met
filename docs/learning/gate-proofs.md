@@ -565,3 +565,55 @@ The defect (2026-12-17, never on main): two `npm run verify` runs of one tree fa
 - `scripts/met-port.test.ts`, the folder as Vite resolves the repo's config: red with the `cacheDir` line taken out of `vite.config.ts`, for both ports tried (the resolved folder is `node_modules\.vite`); red for port 5399 alone with one fixed folder for every port (`metCacheDir(import.meta.dirname, 5310)`).
 - `scripts/met-port.test.ts`, the helper: red with the port's folder put inside Vite's shared one (`node_modules/.vite/<port>`), and with one folder returned for every port, "expected 1 to be 5".
 - `tests/e2e/network.spec.ts`, the running server: red at all three pages with the `cacheDir` line taken out, "optimized dependencies from another folder than /node_modules/.vite-met/5346/deps/", the list naming `/node_modules/.vite/deps/three.js` and the rest; green again with the line back, the file checked by hash.
+
+### The mid forms (work unit 35, Landing 1, design A): `src/viewer/detail-near.test.ts`, `src/model/sight.test.ts`, `src/viewer/detail-tiers.test.ts`, `src/build/detail.test.ts` and `tests/e2e/detail.spec.ts`
+
+Each fault planted by the armour studio's `tools/plant.mjs`, or `tools/plant-e2e.mjs` for the spec (run with `--grep` and the title of the test that must fail), through the gate lock (2026-12-18): the text replaced where it occurs once, the named test run, the file put back and its bytes checked against their hash. 33 of 33 red, each in the test named for it.
+
+`src/viewer/detail-near.test.ts`, faults in `src/viewer/detail-near.ts`:
+
+- A near step that does not fit ends the run: red in "stops every later near step", "expected [ [ +0, 'near' ], [ 1, 'mid' ] ] to deeply equal [ [ +0, 'near' ], [ 1, 'mid' ], …(3) ]".
+- Near steps go on after one that does not fit: red in "stops every later near step", "expected [ [ +0, 'near' ], [ 1, 'mid' ], …(2) ] to deeply equal [ [ +0, 'near' ], [ 1, 'mid' ], …(3) ]".
+- A first step that does not fit is passed over, not the end: red in "longest run", "expected [ +0, 1, 3 ] to deeply equal [ +0, 1 ]".
+- The calls not counted: red in "longest run", "expected [ +0, 1, 2, 3, 4, 5, 6, 7, 8, 9, …(2) ] to deeply equal [ +0, 1, 2, 3, 4, 5, 6, 7 ]".
+- A near step past the budget: red in "stops every later near step", "expected [ [ +0, 'near' ], [ 1, 'near' ] ] to deeply equal [ [ +0, 'near' ], [ 1, 'mid' ], …(3) ]".
+- No hold of the detailed form: red in "each held while drawn so", "expected [ [ +0, 'mid' ] ] to deeply equal [ [ +0, 'near' ] ]".
+- A mid form drawn holds the detailed reach: red in "each held while drawn so", "expected [ [ +0, 'near' ] ] to deeply equal [ [ +0, 'mid' ] ]".
+- Near by the detailed form's reach: red in "draws an object with a mid form in it within its reach", "expected [ [], +0, +0 ] to deeply equal [ [ [ +0, 'mid' ] ], 400, 1 ]".
+- Ahead leaves out every form of a wanted object: red in "builds ahead each form", "expected [ [ 1, 'mid' ] ] to deeply equal [ [ +0, 'near' ], [ 1, 'mid' ] ]".
+- Ahead by the outer reach: red in "builds ahead each form", "expected [ [ +0, 'near' ], [ 1, 'mid' ], …(1) ] to deeply equal [ [ +0, 'near' ], [ 1, 'mid' ] ]".
+
+`src/model/sight.test.ts`, the court grid over the finished model, faults in `src/viewer/detail-near.ts`:
+
+- The near step within half the reach: red in "draw in their forms by the tier rule", "expected [ …(5) ] to deeply equal []".
+- Near within 0.6 of the outer reach: red in "draw in their forms by the tier rule", "expected [ …(5) ] to deeply equal []".
+- Near by the detailed form's reach: red in "draw in their forms by the tier rule", "expected [ …(5) ] to deeply equal []".
+
+`src/viewer/detail-tiers.test.ts`, faults in `src/viewer/detail-layer.ts`:
+
+- No mid form while the detailed one builds: red in "while its detailed form is built", "expected [ [], false ] to deeply equal [ [ '1:mid' ], false ]".
+- A swap with a frame of the cheap form: red in "never showing its cheap form", "expected false to be true // Object.is equality".
+- No step down: red in "takes an object down to its mid form", "expected [ '0:mid', '1:mid' ] to deeply equal [ '0:mid', '1:mid', '2:mid' ]".
+- The step down left to the entering loop: red in "takes an object down to its mid form", "expected [ '0:mid', '1:mid', '2' ] to deeply equal [ '0:mid', '1:mid', '2:mid' ]".
+- Settled by any form: red in "while its detailed form is built", "expected [ [ '0:mid' ], true, 1 ] to deeply equal [ [ '0:mid' ], false, 1 ]".
+- The mid form kept under the detailed form's key: red in "keeps the mid and detailed forms apart", "expected [ [], +0 ] to deeply equal [ [ '0', '1' ], 2 ]".
+- A mid form of an unregistered kind let in: red in "refuses a mid form of a kind", "expected [Function] to throw an error".
+- The mid form declared with the detailed form's triangles: red in "more triangles than declared", "expected [ [ '0:mid' ], true, +0 ] to deeply equal [ [], true, 1 ]".
+- The facts count detailed forms as mid: red in "while its detailed form is built", "expected [ [ '0:mid' ], false, +0 ] to deeply equal [ [ '0:mid' ], false, 1 ]".
+
+`src/build/detail.test.ts`, faults in `src/build/detail.ts`:
+
+- A mid form of no shape: red in "refuses a mid form of no shape", "expected [Function] to throw error matching /piece 0 has a mid form that is a numb…/ but got 'Step "bad": piece 0 has a mid form, w…'".
+- A mid form's record unchecked: red in "refuses a mid form with no kind", "expected [Function] to throw an error".
+- A mid form as fine as the detailed one: red in "refuses a mid form as fine", "expected [Function] to throw an error".
+- A mid form of part of a triangle: red in "refuses a mid form of part of a triangle", "expected [Function] to throw an error".
+- A mid form reaching no farther: red in "refuses a mid form reaching no farther", "expected [Function] to throw an error".
+- The sight by the detailed form's reach: red in "refuses a mid form past its sight", "expected [Function] to throw an error".
+- The mid form not copied: red in "keeps its own copy of each declaration", "TypeError: Cannot assign to read only property '0' of object '[object Array]'".
+
+`tests/e2e/detail.spec.ts`, faults in `src/viewer/detail-layer.ts`, `src/model/collection/armour/digests-testing.ts` and `src/model/collection/armour/far.ts`:
+
+- A swap with a frame of the cheap form: red, "the frames from the first that draw 22874 in neither form".
+- The programs linked at the second form: red, "the frames of the walk that link a program".
+- 22874's mid form pinned to other bytes: red, "built on the page’s thread".
+- The mid reach short of the court's preset: green at 10 m, since the preset's eye is 9.8 m from 22874's box (the map's z of -76.3 is the world's -79.4), and red at 9.5 m, the preset drawing no mid form against its pinned facts.
