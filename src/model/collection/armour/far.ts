@@ -1,6 +1,7 @@
 /**
- * The standing armours the kit builds, as the collection places them (docs/design/spec.md, Collection; Page: Detail layer): each is one piece, its far
- * form (./form.ts `standingArmourFar`), declared detailed (src/build/types.ts `DetailForm`) with the record of its detailed form, so that within
+ * The armours the kit builds, as the model places them (docs/design/spec.md, Collection; Page: Detail layer): a standing armour among the
+ * collection's placeholders (../place.ts), a mounted one in the Arms and Armor Court's parade (src/model/mmw/armor-court.ts). Each is one piece,
+ * its far form (./form.ts `standingArmourFar`, ./mounted-form.ts `mountedArmourFar`), declared detailed (src/build/types.ts `DetailForm`) with the record of its detailed form, so that within
  * `ARMOUR_REACH` of it the page's detail layer draws the kit's whole armour in its place, and the far form stays the piece the walk meets, the picker
  * and the look target find, the cut cuts and the sun's shadow falls from.
  * The far form is the armour's open plates and its stand, a sheet (src/model/lib/sheet.ts): the cut leaves its back uncapped, as a cut through a
@@ -17,27 +18,43 @@ import type { DetailForm } from '../../../build/types.js';
 import { exhibitLight } from '../exhibit-light.js';
 import { sheet } from '../../lib/sheet.js';
 import { standingArmourFar, standingRecord } from './form.js';
+import { mountedArmourFar, mountedRecord } from './mounted-form.js';
 import { finishingLight, SURROUNDINGS, surroundingsLight } from './metal-light.js';
 
 /** Metres from the eye to an armour's world box within which the page draws its detailed form (work unit 35: at 10 m the far form reads as the near). */
 export const ARMOUR_REACH = 8;
 
-/** The armours of the kit's table the collection places, by Met object id, with their detailed forms' triangles (held by ./kit.test.ts). */
-export const PLACED_ARMOURS: Readonly<Record<number, { readonly triangles: number }>> = { 22973: { triangles: 55_358 } };
+/**
+ * The armours of the kit's tables the model places, by Met object id: standing (./standing.ts STANDING) or mounted (./mounted.ts MOUNTED), with
+ * their detailed forms' triangles (held by ./kit.test.ts and ./mounted.test.ts).
+ */
+export const PLACED_ARMOURS: Readonly<Record<number, { readonly kind: 'standing' | 'mounted'; readonly triangles: number }>> = {
+  22973: { kind: 'standing', triangles: 55_358 },
+  22874: { kind: 'mounted', triangles: 109_942 },
+};
 
-/** Whether the collection places object `id` as a kit armour. */
-export const isKitArmour = (id: number): boolean => Object.hasOwn(PLACED_ARMOURS, id);
+/** Whether the collection places object `id` as a standing kit armour among its placeholders (a mounted one stands in the parade's step). */
+export const isKitArmour = (id: number): boolean => PLACED_ARMOURS[id]?.kind === 'standing';
+
+function placedArmour(id: number): { readonly kind: 'standing' | 'mounted'; readonly triangles: number } {
+  const placed = PLACED_ARMOURS[id];
+  if (placed === undefined) throw new Error(`Object ${String(id)} is no armour the model places from the kit (src/model/collection/armour/far.ts PLACED_ARMOURS).`);
+  return placed;
+}
 
 /** The far form's attribute of roughness and metalness. */
 export const ARMOUR_FINISH = 'armourFinish';
 
 const geometries = new Map<number, BufferGeometry>();
 
-/** Armour `id`'s far form as a geometry, in its own frame (the middle of its stand's foot at the origin, facing +Z); one for the page, however placed. */
+/**
+ * Armour `id`'s far form as a geometry, in its own frame (a standing armour's: the middle of its stand's foot at the origin, facing +Z; a mounted
+ * one's: hooves on y = 0, the horse's middle over the origin, facing +X); one for the page, however placed.
+ */
 export function armourFarGeometry(id: number): BufferGeometry {
   const known = geometries.get(id);
   if (known !== undefined) return known;
-  const shape = standingArmourFar(id);
+  const shape = placedArmour(id).kind === 'standing' ? standingArmourFar(id) : mountedArmourFar(id);
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(shape.position, 3));
   geometry.setAttribute('normal', new Float32BufferAttribute(shape.normal, 3));
@@ -53,9 +70,8 @@ export function armourFarGeometry(id: number): BufferGeometry {
 
 /** Armour `id`'s declaration as a detailed object. */
 export function armourDetail(id: number): DetailForm {
-  const placed = PLACED_ARMOURS[id];
-  if (placed === undefined) throw new Error(`Object ${String(id)} is no armour the collection places from the kit (src/model/collection/armour/far.ts PLACED_ARMOURS).`);
-  return { record: standingRecord(id), triangles: placed.triangles, reach: ARMOUR_REACH };
+  const placed = placedArmour(id);
+  return { record: placed.kind === 'standing' ? standingRecord(id) : mountedRecord(id), triangles: placed.triangles, reach: ARMOUR_REACH };
 }
 
 /** Armour `id`'s proxy in its own frame: the unit box (x and z −0.5..0.5, y 0..1, src/model/collection/kinds.ts `unitBox`) over its far form's box. */
