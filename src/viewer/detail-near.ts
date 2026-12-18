@@ -11,8 +11,10 @@
  *   step, its mid form (its detailed form when it has none), one draw call; and one with a mid form that is within its detailed form's reach (out
  *   to `hold` times it while drawn in that form) takes a near step straight after, its detailed form for its mid form, no call more. Steps are
  *   taken while their triangles and draw calls fit the budget: the first first step that does not fit ends the run, and the first near step that
- *   does not fit stops every later near step while the first steps go on. So a nearer object is never drawn coarser than a farther one, and no
- *   object within its outer reach is left at its cheap form while its mid form fits after those of the objects nearer than it.
+ *   does not fit stops every later near step while the first steps go on. So, in rank order, the objects drawn are a run that ends only at one
+ *   whose first form does not fit after the forms before it, and from the stop on every object with a mid form is drawn in it, while one with none
+ *   still takes its detailed form as its first step. Rank order is distance order only among objects that share their reaches, none of them
+ *   drawn: a farther object can be drawn finer than a nearer one with a shorter mid reach, or not drawn, or with a mid form where it has none.
  * - Ahead: every form of an object within `lead` times that form's reach that is neither wanted nor drawn now, in rank order, an object's mid
  *   form before its detailed one, so that the layer can build the forms before they are drawn, and has the mid form of an object drawn in detail.
  * The budget is the layer's own share of the walking frame (docs/design/spec.md, Budgets): NEAR's 250,000 triangles and 32 draw calls.

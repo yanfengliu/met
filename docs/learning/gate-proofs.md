@@ -628,3 +628,11 @@ F4, an object whose cheap form the cut leaves open, near under the cut through i
 - The openness not read off the cheap form's mesh (`src/viewer/detail-layer.ts` `nearObjectOf`): red in "unless the cut leaves its cheap form open" and in "the same with the Main floor chosen", as above.
 - An open object kept once its bottom meets the cut (`src/viewer/detail-near.ts`): red in "one the cut leaves open", "expected [ [ +0, 'near' ], [ 1, 'near' ], …(1) ] to deeply equal [ [ +0, 'near' ], [ 2, 'mid' ] ]", and in "unless the cut leaves its cheap form open", "expected false to be true // Object.is equality".
 - Every cheap form taken as open (`src/viewer/section-cut.ts` `opensUnderCut`): red in "unless the cut leaves its cheap form open" and in `detail-layer.test.ts`'s "takes out under the cut", "expected false to be true // Object.is equality".
+
+F0, the tier rule's guarantees in rank order and the court's precondition, 5 of 5 faults red:
+
+- An object with no mid form skipped past the stop (`src/viewer/detail-near.ts`): red in `detail-near.test.ts`'s "keeps its guarantees in rank order", "expected [ …(2) ] to deeply equal [ [ [ +0, 'near' ], …(2) ], 9500 ]".
+- Ranked by the detailed form's reach: red there, the no-mid case's order changed (and 5 more tests).
+- No keep: red there, "expected [ [ 1, 'near' ], [ +0, 'mid' ] ] to deeply equal [ [ +0, 'near' ], [ 1, 'mid' ] ]".
+- 22874's mid form reaching 11 m (`src/model/collection/armour/far.ts`): red in `sight.test.ts`'s "draw in their forms by the tier rule", by name before any place is read: "the court’s objects with no mid form or reaches unlike 22874’s: expected [ '22973: 3 m, mid 12' ] to deeply equal []".
+- 22973 with no mid form: red there, "expected [ '22973: 3 m, mid none' ] to deeply equal []".

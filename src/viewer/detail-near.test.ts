@@ -6,6 +6,8 @@
  *   left out;
  * - the mid form: an object with one near within the mid form's reach and ranked by it, drawn in its detailed form within that form's own reach,
  *   held while drawn so; a near step that does not fit stops every later near step while the mid forms go on, and a near step costs no call;
+ * - the guarantees in rank order, not by distance: past the stop an object with no mid form still drawn in detail, and a farther object drawn in
+ *   detail before a nearer one in its mid form, ranked first by a longer mid reach or by keep while drawn;
  * - the cut, an object whose box reaches over it never near, one whose top meets it near, one whose cheap form the cut leaves open near while its
  *   box's bottom is under the cut, and no cut ruling nothing out;
  * - ahead, the forms within `lead` times their reach that are neither wanted nor drawn, in rank order, a mid form before its detailed one;
@@ -111,6 +113,23 @@ describe('the near set', () => {
     expect(ahead(answer)).toEqual([[0, 'mid'], [1, 'near'], [2, 'near'], [5, 'mid'], [6, 'mid']]);
     // The calls: a near step takes none, a mid form one.
     expect(pairs(nearSet(objects, eye(0, 0, 0.5), none, null, { ...RULE, calls: 2 }))).toEqual([[0, 'near'], [1, 'mid']]);
+  });
+
+  it('keeps its guarantees in rank order, not by distance: past the stop, by a longer mid reach and by keep once the budget binds', () => {
+    // An object with no mid form: the second near step, 4,000 more, would make 12,000 and stops every later one, but the third object, with no mid
+    // form, takes its detailed form as its first step, which fits: the object 1.5 m off is drawn coarser than the one 2.5 m off.
+    const noMid = [withMid(object(1, 0, 3, 6000), 12, 1000), withMid(object(2, 0, 3, 6000), 12, 2000), object(3, 0, 12, 1500)];
+    const past = nearSet(noMid, eye(0, 0, 0.5), none, null, RULE);
+    expect([pairs(past), past.triangles]).toEqual([[[0, 'near'], [1, 'mid'], [2, 'near']], 9500]);
+    // Mixed reaches, both within their detailed forms' 3 m and room for one detailed form: the one 2.9 m off ranks first by its mid form's 12 m
+    // (0.24), before the one 2.0 m off whose mid form reaches 6 m (0.33), so the farther is drawn in detail and the nearer in its mid form.
+    const mixed = [withMid(object(2.5, 0, 3, 6000), 6, 2000), withMid(object(3.4, 0, 3, 6000), 12, 2000)];
+    expect(pairs(nearSet(mixed, eye(0, 0, 0.5), none, null, RULE))).toEqual([[1, 'near'], [0, 'mid']]);
+    // Keep, room for one detailed form: drawn in it 2.9 m off, an object ranks by 0.8 × 2.9 / 12, before one 2.6 m off and not drawn, and keeps
+    // its detailed form while the nearer is drawn in its mid form; with neither drawn, the nearer is drawn in detail.
+    const held = [withMid(object(3.4, 0, 3, 6000), 12, 2000), withMid(object(-3.1, 0, 3, 6000), 12, 2000)];
+    expect(pairs(nearSet(held, eye(0, 0, 0.5), drawnAs(0), null, RULE))).toEqual([[0, 'near'], [1, 'mid']]);
+    expect(pairs(nearSet(held, eye(0, 0, 0.5), none, null, RULE))).toEqual([[1, 'near'], [0, 'mid']]);
   });
 
   it('leaves out under the cut an object whose box reaches over it, keeps one whose top meets it, and one the cut leaves open while its bottom is under it', () => {

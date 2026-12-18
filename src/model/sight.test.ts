@@ -25,7 +25,8 @@
  * Bound: the eye stands 1.6 m over each place's floor level as its list gives it, where the walker's settles within centimetres of it; the reading
  * counts by the sight filter's masks alone, with no frustum; and the places are those lists', not every place a walker can reach. The court's grid
  * is the court's plan at two eye heights, its paving's and its platform's, each at every point, where a walker stands at one of them or neither;
- * "nearer" is by distance, which ranks as the near set does while the court's objects share their reaches, as its armours do.
+ * "nearer" is by distance, which is the near set's rank order, nothing drawn, only while the court's objects declare mid forms and share their
+ * reaches, which the grid's test asserts of them by name before it reads a place.
  */
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
@@ -197,6 +198,12 @@ describe('the finished model’s sight distances', () => {
   it(`draw in their forms by the tier rule from every place of the Arms and Armor Court, each within reach of some, the worst ${COURT_WORST}, the same with the Main floor chosen`, () => {
     const [x0, z0, x1, z1] = ARMOR_COURT;
     const inCourt = new Set(timeline.details.filter((o) => o.box.max.x > x0 && o.box.min.x < x1 && o.box.max.z > z0 && o.box.min.z < z1).map((o) => o.index));
+    // "Nearer" below is by distance, the near set's order by rank: the same, nothing drawn, only while the court's objects declare mid forms and
+    // share their reaches (docs/design/spec.md, Page: Detail layer, The near set).
+    const court = [...inCourt].map((index) => ({ name: names[index] ?? '', o: nearObjects[index] }));
+    const model = court[0]?.o;
+    const unlike = court.filter(({ o }) => o?.mid === undefined || o.reach !== model?.reach || o.mid.reach !== model.mid?.reach);
+    expect(unlike.map(({ name, o }) => `${name}: ${String(o?.reach)} m, mid ${String(o?.mid?.reach ?? 'none')}`), `the court’s objects with no mid form or reaches unlike ${court[0]?.name ?? ''}’s`).toEqual([]);
     // The Main floor's cut passes through a court object, so the check under it is not of nothing.
     const crossed = timeline.details.filter((o) => inCourt.has(o.index) && o.box.min.y < MAIN_CUT && o.box.max.y > MAIN_CUT).map((o) => names[o.index]);
     expect(crossed, 'the court’s objects the Main floor’s cut passes through').toEqual(['22874']);
