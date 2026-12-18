@@ -1,0 +1,173 @@
+/**
+ * The detail layer's forms of an object (src/viewer/detail-layer.ts; docs/design/spec.md, Page: Detail layer) over the fixture's vessels with mid
+ * forms (./detail-testing.ts), built by the real timeline, their forms by the page's pool over workers that carry jobs and replies as the browser does:
+ * - each object is drawn in the form the near set gives it, its mid form within that form's reach and its detailed form within its own, each
+ *   form's mesh in its piece's place, two forms entering a frame;
+ * - wanted in its detailed form while that is not here, an object is drawn in its mid form meanwhile and takes its detailed form the frame it
+ *   arrives, the fold's state marking it throughout, so its cheap form never shows between;
+ * - wanted in its mid form while drawn in its detailed form, it takes its mid form the same frame, however many do at once, or leaves while that is
+ *   not here, so the frame draws no more than the near set counted;
+ * - the mid form of an object drawn in detail is built ahead, and the detailed form of one drawn in its mid form within lead of its reach; two
+ *   objects of one record share their forms, each form built once;
+ * - settled once every wanted object is drawn in the form the near set gives it, or that form failed;
+ * - a mid form's kind the registry does not hold is refused when the layer is made, and a mid form with more triangles than declared when it
+ *   arrives, warned of once; under the cut an object leaves in whichever form it is drawn.
+ * Red proofs: docs/learning/gate-proofs.md, under this file's name.
+ */
+import { Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+
+import { formKey } from '../build/forms.js';
+import type { FormRegistry } from '../build/forms.js';
+import { TEST_FORMS, vessel, vesselRecord, vesselTriangles } from '../build/forms-testing.js';
+import { DetailLayer } from './detail-layer.js';
+import { galleryTimeline, localPool, MID_SEGMENTS } from './detail-testing.js';
+import type { Vase } from './detail-testing.js';
+
+/** A vessel 0.4 m across at x along the floor, its detailed form reaching 3 m and its mid form 12 m, of seed `seed`; `midKind` its mid form's kind. */
+const vase = (x: number, seed = 1, midKind?: string): Vase => ({ at: [x, 0, 0], seed, reach: 3, mid: 12, ...(midKind === undefined ? {} : { midKind }) });
+
+/** A layer over `vases`, its pool's one worker, which takes the jobs in the order asked, and what it warned of. */
+function setUp(vases: readonly Vase[], registry: FormRegistry = TEST_FORMS) {
+  const timeline = galleryTimeline(vases);
+  const local = localPool(registry, 1);
+  const warned: string[] = [];
+  const layer = new DetailLayer(timeline.details, local.pool, { warn: (m) => warned.push(m), registry });
+  return { timeline, layer, warned, ...local };
+}
+
+/** The eye 0.3 m up, within the vessels' height, so that its distance to a vessel at 0 is x − 0.2. */
+const at = (x: number): Vector3 => new Vector3(x, 0.3, 0);
+/** The forms drawn, as 'index' for a detailed form and 'index:mid' for a mid form, by the layer's meshes; the fold's state marks the same objects. */
+function forms(layer: DetailLayer): string[] {
+  const names = layer.root.children.map((m) => m.name.replace('detail:', '')).sort();
+  const byState = Array.from(layer.state?.image.data as Uint8Array).flatMap((v, i) => (v === 0 ? [] : [i]));
+  expect(byState, 'the fold’s state against the meshes drawn').toEqual(names.map((n) => Number(n.split(':')[0])).sort((a, b) => a - b));
+  return names;
+}
+const NEAR_TRIANGLES = vesselTriangles();
+const MID_TRIANGLES = vesselTriangles(MID_SEGMENTS);
+const nearKey = (seed: number): string => formKey(vesselRecord(seed));
+const midKey = (seed: number): string => formKey(vesselRecord(seed, 0.4, 0.6, MID_SEGMENTS));
+
+describe('the detail layer’s forms of an object', () => {
+  it('draws each object in the form the near set gives it, its mid form within that reach and its detailed form within its own', () => {
+    const { layer, flush, workers } = setUp([vase(0, 1), vase(10, 2), vase(40, 1)]);
+    // 2 m from the first, 7.6 m from the second, 37.6 m from the third.
+    layer.frame(at(2.2), null, false);
+    expect([forms(layer), layer.settled]).toEqual([[], false]);
+    flush();
+    // The wanted forms first, then those ahead: the first's mid form, to step down to.
+    expect(workers.flatMap((w) => w.received)).toEqual([nearKey(1), midKey(2), midKey(1)]);
+    expect(layer.frame(at(2.2), null, false)).toBe(true);
+    expect(layer.frame(at(2.2), null, false)).toBe(false);
+    expect([forms(layer), layer.settled]).toEqual([['0', '1:mid'], true]);
+    expect(layer.facts).toMatchObject({ wanted: 2, drawn: 2, mid: 1, triangles: NEAR_TRIANGLES + MID_TRIANGLES, kept: 3 });
+    const placed = layer.root.children.find((m) => m.name === 'detail:1:mid');
+    expect(placed?.matrixWorld.elements[12]).toBe(10);
+  });
+
+  it('draws an object in its mid form while its detailed form is built, and swaps them the frame it arrives, never showing its cheap form', () => {
+    const { layer, flush, workers } = setUp([vase(0)]);
+    layer.frame(at(6.2), null, false);
+    flush();
+    layer.frame(at(6.2), null, false);
+    expect(forms(layer)).toEqual(['0:mid']);
+    // 4 m off: within lead of the detailed form's reach, so it is built ahead; then 2 m off, wanted in it before it is here.
+    layer.frame(at(4.2), null, false);
+    expect(workers.flatMap((w) => w.received)).toEqual([midKey(1), nearKey(1)]);
+    layer.frame(at(2.2), null, false);
+    expect([forms(layer), layer.settled, layer.facts.mid]).toEqual([['0:mid'], false, 1]);
+    flush();
+    expect(layer.frame(at(2.2), null, false)).toBe(true);
+    expect(layer.frame(at(2.2), null, false)).toBe(false);
+    expect([forms(layer), layer.settled, layer.facts.mid, layer.facts.triangles]).toEqual([['0'], true, 0, NEAR_TRIANGLES]);
+    expect(layer.root.children).toHaveLength(1);
+    // An object entering within its detailed form's reach while only its mid form is here, as another object of its record left it: drawn in it.
+    const two = setUp([vase(0), vase(20)]);
+    two.layer.frame(at(6.2), null, false);
+    two.flush();
+    two.layer.frame(at(6.2), null, false);
+    expect(forms(two.layer)).toEqual(['0:mid']);
+    two.layer.frame(at(22.2), null, false);
+    expect([forms(two.layer), two.layer.settled]).toEqual([['1:mid'], false]);
+    two.flush();
+    two.layer.frame(at(22.2), null, false);
+    expect(forms(two.layer)).toEqual(['1']);
+  });
+
+  it('takes an object down to its mid form the frame it is wanted so, and out while that is not here', () => {
+    const { layer, flush } = setUp([vase(0)]);
+    layer.frame(at(2.2), null, false);
+    flush();
+    layer.frame(at(2.2), null, false);
+    expect(forms(layer)).toEqual(['0']);
+    // 3.4 m off, held in detail out to 1.15 × 3 m; 3.5 m off, past it: its mid form, built ahead, the same frame.
+    layer.frame(at(3.6), null, false);
+    expect(forms(layer)).toEqual(['0']);
+    expect(layer.frame(at(3.7), null, false)).toBe(true);
+    expect([forms(layer), layer.facts.triangles]).toEqual([['0:mid'], MID_TRIANGLES]);
+    expect([layer.frame(at(3.7), null, false), layer.settled]).toEqual([false, true]);
+    // Three at once, more than enter a frame: all three down in the frame they are wanted so.
+    const three = setUp([vase(0, 1), vase(1.5, 2), vase(3, 3)]);
+    three.layer.frame(at(1.5), null, false);
+    three.flush();
+    three.layer.frame(at(1.5), null, false);
+    three.layer.frame(at(1.5), null, false);
+    expect(forms(three.layer)).toEqual(['0', '1', '2']);
+    // 3.8 m from the middle one and 4.0 m from the others.
+    three.layer.frame(new Vector3(1.5, 0.3, 4), null, false);
+    expect(forms(three.layer)).toEqual(['0:mid', '1:mid', '2:mid']);
+    // Its mid form failed: wanted in it, the object leaves, its cheap form back, and the layer is settled.
+    const broken: FormRegistry = { ...TEST_FORMS, broken: () => { throw new Error('the profile does not close'); } };
+    const lone = setUp([vase(0, 1, 'broken')], broken);
+    lone.layer.frame(at(2.2), null, false);
+    lone.flush();
+    lone.layer.frame(at(2.2), null, false);
+    expect(forms(lone.layer)).toEqual(['0']);
+    expect(lone.warned).toHaveLength(1);
+    expect(lone.layer.frame(at(3.7), null, false)).toBe(true);
+    expect([lone.layer.frame(at(3.7), null, false), forms(lone.layer), lone.layer.facts.triangles, lone.layer.settled]).toEqual([false, [], 0, true]);
+  });
+
+  it('shares the forms of two objects of one record, each form built once, and keeps the mid and detailed forms apart', () => {
+    const { layer, flush, workers } = setUp([vase(0), vase(2)]);
+    // 0.8 m from both: both in detail.
+    layer.frame(at(1), null, false);
+    flush();
+    layer.frame(at(1), null, false);
+    expect([forms(layer), layer.facts.kept]).toEqual([['0', '1'], 2]);
+    expect(workers.flatMap((w) => w.received)).toEqual([nearKey(1), midKey(1)]);
+    // 2.6 m from the first and 4.6 m from the second: one form of each, from what is kept, with no new job.
+    layer.frame(at(-2.8), null, false);
+    expect(forms(layer)).toEqual(['0', '1:mid']);
+    expect(workers.reduce((n, w) => n + w.received.length, 0)).toBe(2);
+  });
+
+  it('refuses a mid form of a kind the registry does not hold, and one with more triangles than declared, warned of once', () => {
+    const timeline = galleryTimeline([vase(0, 1, 'nowhere')]);
+    expect(() => new DetailLayer(timeline.details, localPool(TEST_FORMS).pool, { registry: TEST_FORMS })).toThrow(/names the kind "nowhere", which src\/build\/form-kinds\.ts does not register/);
+    const liar: FormRegistry = { ...TEST_FORMS, liar: (record) => vessel({ ...record, segments: 24 }) };
+    const { layer, flush, warned } = setUp([vase(0, 1, 'liar')], liar);
+    layer.frame(at(6.2), null, false);
+    flush();
+    layer.frame(at(6.2), null, false);
+    layer.frame(at(6.3), null, false);
+    expect([forms(layer), layer.settled, layer.facts.failed]).toEqual([[], true, 1]);
+    expect(warned).toHaveLength(1);
+    expect(warned[0]).toContain(`it has ${String(NEAR_TRIANGLES)} triangles, more than the ${String(MID_TRIANGLES)} an object of it declares`);
+  });
+
+  it('lets an object leave under the cut in whichever form it is drawn', () => {
+    const { layer, flush } = setUp([vase(0), vase(10, 2)]);
+    layer.frame(at(2.2), null, false);
+    flush();
+    layer.frame(at(2.2), null, false);
+    expect(forms(layer)).toEqual(['0', '1:mid']);
+    // The vessels stand 0.6 m tall: a cut at 0.3 m passes through both.
+    expect(layer.frame(at(2.2), 0.3, false)).toBe(true);
+    expect([layer.frame(at(2.2), 0.3, false), forms(layer), layer.settled]).toEqual([false, [], true]);
+    layer.frame(at(2.2), null, false);
+    expect(forms(layer)).toEqual(['0', '1:mid']);
+  });
+});

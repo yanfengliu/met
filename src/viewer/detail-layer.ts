@@ -3,12 +3,15 @@
  * instead of its cheap one. It stands outside the timeline, as the door layer does: its own meshes under `root`, its own material and the fold's
  * state texture, and it writes nothing the timeline built.
  * - Each frame, `frame` takes the near set (./detail-near.ts) for the eye the frame is drawn from, asks the form pool (./detail-builds.ts) for the forms
- *   wanted, then those ahead, and draws the wanted objects whose forms are here: each a mesh of its form placed by its piece's turn and move, while its
- *   byte in the state texture folds its cheap form out of the frame. ENTERS a frame enter, so a form's upload is spread over frames; a still page
- *   (`shot=1`) takes every one at once. An object no longer wanted leaves at once, its cheap form back in the same frame.
+ *   wanted, then those ahead, and draws the wanted objects whose forms are here, each in the form the near set gives it, its detailed form or its mid
+ *   form: a mesh of the form placed by its piece's turn and move, while its byte in the state texture folds its cheap form out of the frame. ENTERS
+ *   forms a frame enter, so a form's upload is spread over frames; a still page (`shot=1`) takes every one at once. An object no longer wanted
+ *   leaves at once, its cheap form back in the same frame; one wanted in its mid form while drawn in its detailed form takes its mid form in the same
+ *   frame, or leaves while that is not here, so the layer never draws more than the near set counted; one wanted in its detailed form while that is
+ *   not here is drawn in its mid form meanwhile, when that is.
  * - Forms are kept by their record's key, one geometry for equal records, while drawn and after that while the cache has room (CACHE_BYTES): the
  *   least recently wanted goes first.
- * - `settled`: every wanted object is drawn in detail or its form failed, which the page's first ready frame waits for (Query contract).
+ * - `settled`: every wanted object is drawn in the form the near set gives it, or that form failed, which the page's first ready frame waits for.
  * - A form whose build fails, or that has more triangles than an object of it declares, is warned of once; its objects keep their cheap forms.
  * Its meshes cast no shadow and the layer never asks for the shadows to be drawn again: the cheap forms stay the casters (./detail-material.ts).
  * - Programs: given `compile`, as the page gives the viewer's (./viewer.ts `compile`), the layer has three.js link the program of each of its
@@ -28,8 +31,8 @@ import type { FormData, FormRegistry } from '../build/forms.js';
 import type { FormAsk, FormBuilds } from './detail-builds.js';
 import { FORM_COLOUR, FORM_FINISH, detailMaterial } from './detail-material.js';
 import { FORM_PATTERN, patternTile } from './detail-pattern.js';
-import { NEAR, nearSet } from './detail-near.js';
-import type { NearObject, NearRule, NearSet } from './detail-near.js';
+import { NEAR, nearObject, nearSet } from './detail-near.js';
+import type { NearObject, NearRule, NearSet, NearTier } from './detail-near.js';
 
 /** Forms that enter the frame in one frame, unless the page is still. */
 export const ENTERS = 2;
@@ -40,9 +43,10 @@ export const CACHE_BYTES = 48 * 1024 * 1024;
 export interface DetailFacts {
   /** Objects with a detailed form in the model. */
   readonly objects: number;
-  /** Objects the near set wants drawn in detail, and those drawn. */
+  /** Objects the near set wants drawn by the layer, those drawn, and of those the ones drawn in their mid form. */
   readonly wanted: number;
   readonly drawn: number;
+  readonly mid: number;
   /** Triangles and draw calls of the forms drawn. */
   readonly triangles: number;
   readonly calls: number;
@@ -75,7 +79,7 @@ interface Kept {
   used: number;
 }
 
-const EMPTY: NearSet = { wanted: [], ahead: [], triangles: 0, calls: 0 };
+const EMPTY: NearSet = { wanted: [], tiers: [], ahead: [], triangles: 0, calls: 0 };
 
 /** A form of one triangle with a form's attributes, the pattern's too when `patterned`: a stand-in's, whose program is the one a form of it draws with. */
 function standInForm(patterned: boolean): FormData {
@@ -114,14 +118,16 @@ export class DetailLayer {
   /** The fold's state (src/build/detail.ts): a byte an object, 255 while it is drawn in detail; null with no object. */
   readonly state: DataTexture | null;
   private readonly bytesOfState: Uint8Array;
-  private readonly keys: readonly string[];
+  /** Each object's forms' keys: its detailed form's, and its mid form's or null. */
+  private readonly keys: readonly { readonly near: string; readonly mid: string | null }[];
   /** Per form key, the fewest triangles an object of it declares. */
   private readonly declared = new Map<string, number>();
   private readonly near: readonly NearObject[];
   private readonly rule: NearRule;
   private readonly cacheBytes: number;
   private readonly warn: (message: string) => void;
-  private readonly drawn = new Set<number>();
+  /** The objects drawn now, and the form each is drawn in. */
+  private readonly drawn = new Map<number, NearTier>();
   private readonly meshes = new Map<number, Mesh>();
   private readonly kept = new Map<string, Kept>();
   private readonly failed = new Map<string, string>();
@@ -151,16 +157,26 @@ export class DetailLayer {
     objects.forEach((o, i) => {
       const named = `Object ${String(i)} with a detailed form (step ${String(o.step)}, mesh ${o.mesh.name}, instance ${String(o.instance)})`;
       if (o.index !== i) throw new Error(`${named} has the index ${String(o.index)}; the timeline numbers its objects from 0 in order.`);
-      if (!Object.hasOwn(registry, o.detail.record.kind)) throw new Error(`${named} names the kind "${o.detail.record.kind}", which src/build/form-kinds.ts does not register.`);
+      for (const record of [o.detail.record, ...(o.detail.mid === undefined ? [] : [o.detail.mid.record])]) {
+        if (!Object.hasOwn(registry, record.kind)) throw new Error(`${named} names the kind "${record.kind}", which src/build/form-kinds.ts does not register.`);
+      }
       if (o.detail.triangles > this.rule.triangles) {
         throw new Error(`${named} declares ${String(o.detail.triangles)} triangles, more than the ${String(this.rule.triangles)} the layer draws at once, so it would never be drawn.`);
       }
     });
-    this.tile = objects.some((o) => registry[o.detail.record.kind]?.patterned === true) ? patternTile() : null;
+    this.tile = objects.some((o) => [o.detail, ...(o.detail.mid === undefined ? [] : [o.detail.mid])].some((t) => registry[t.record.kind]?.patterned === true)) ? patternTile() : null;
     this.patterned = this.tile === null ? null : detailMaterial(this.tile);
-    this.keys = objects.map((o) => formKey(o.detail.record));
-    this.keys.forEach((key, i) => this.declared.set(key, Math.min(this.declared.get(key) ?? Infinity, objects[i]?.detail.triangles ?? 0)));
-    this.near = objects.map((o) => ({ box: o.box, reach: o.detail.reach, triangles: o.detail.triangles }));
+    this.keys = objects.map((o) => ({ near: formKey(o.detail.record), mid: o.detail.mid === undefined ? null : formKey(o.detail.mid.record) }));
+    const declare = (key: string, triangles: number): void => {
+      this.declared.set(key, Math.min(this.declared.get(key) ?? Infinity, triangles));
+    };
+    objects.forEach((o, i) => {
+      const keys = this.keys[i];
+      if (keys === undefined) return;
+      declare(keys.near, o.detail.triangles);
+      if (keys.mid !== null && o.detail.mid !== undefined) declare(keys.mid, o.detail.mid.triangles);
+    });
+    this.near = objects.map((o) => nearObject(o.box, o.detail));
     this.bytesOfState = new Uint8Array(STATE_WIDTH * Math.ceil(objects.length / STATE_WIDTH));
     if (objects.length === 0) this.state = null;
     else {
@@ -266,19 +282,33 @@ export class DetailLayer {
     return this.patterned === null ? [this.material] : [this.material, this.patterned];
   }
 
-  /** Whether every object the eye wants in detail is drawn so, or its form failed, with the near set up to date: what the first ready frame waits for. */
+  /** The key of object `i`'s form `tier`, or '' when it has no such form. */
+  private key(i: number, tier: NearTier): string {
+    const keys = this.keys[i];
+    return (tier === 'near' ? keys?.near : keys?.mid) ?? '';
+  }
+
+  /** Whether every object the eye wants is drawn in the form the near set gives it, or that form failed, with the near set up to date: what the first ready frame waits for. */
   get settled(): boolean {
     if (this.objects.length === 0) return true;
-    return !this.stale && this.chosen.wanted.every((i) => this.drawn.has(i) || this.failed.has(this.keys[i] ?? ''));
+    return !this.stale && this.chosen.wanted.every((i, k) => {
+      const tier = this.chosen.tiers[k] ?? 'near';
+      return this.drawn.get(i) === tier || this.failed.has(this.key(i, tier));
+    });
   }
 
   get facts(): DetailFacts {
     let triangles = 0;
-    for (const i of this.drawn) triangles += this.kept.get(this.keys[i] ?? '')?.form.triangles ?? 0;
+    let mid = 0;
+    for (const [i, tier] of this.drawn) {
+      triangles += this.kept.get(this.key(i, tier))?.form.triangles ?? 0;
+      if (tier === 'mid') mid += 1;
+    }
     return {
       objects: this.objects.length,
       wanted: this.chosen.wanted.length,
       drawn: this.drawn.size,
+      mid,
       triangles,
       calls: this.drawn.size,
       building: this.builds.busy,
@@ -288,52 +318,77 @@ export class DetailLayer {
     };
   }
 
+  /** The wanted forms, then those ahead, in the near set's order: each object's and form's. */
+  private steps(): { readonly index: number; readonly tier: NearTier }[] {
+    return [...this.chosen.wanted.map((index, k) => ({ index, tier: this.chosen.tiers[k] ?? 'near' })), ...this.chosen.ahead];
+  }
+
   /** The forms to build, most wanted first: the wanted, then those ahead, each once, none kept or failed. */
   private asks(): FormAsk[] {
     const asks: FormAsk[] = [];
     const asked = new Set<string>();
-    for (const i of [...this.chosen.wanted, ...this.chosen.ahead]) {
-      const key = this.keys[i];
-      const record = this.objects[i]?.detail.record;
-      if (key === undefined || record === undefined || asked.has(key) || this.kept.has(key) || this.failed.has(key)) continue;
+    for (const { index, tier } of this.steps()) {
+      const key = this.key(index, tier);
+      const detail = this.objects[index]?.detail;
+      const record = tier === 'near' ? detail?.record : detail?.mid?.record;
+      if (key === '' || record === undefined || asked.has(key) || this.kept.has(key) || this.failed.has(key)) continue;
       asked.add(key);
       asks.push({ key, record });
     }
     return asks;
   }
 
-  /** Lets the wanted objects whose forms are here in, ENTERS a frame unless `still` and none before its programs are linked, and every other one out; returns whether any came or went. */
+  /**
+   * Lets the wanted objects whose forms are here in, ENTERS forms a frame unless `still` and none before its programs are linked, each in the form
+   * the near set gives it or, while that is its detailed form and not here, its mid form; takes an object drawn finer than wanted down to its mid form
+   * at once, or out while that is not here; and every other object out. Returns whether any form came or went.
+   */
   private place(still: boolean): boolean {
-    const wanted = new Set(this.chosen.wanted);
+    const wanted = new Map(this.chosen.wanted.map((index, k) => [index, this.chosen.tiers[k] ?? 'near']));
     let changed = false;
-    for (const i of [...this.drawn]) {
-      if (wanted.has(i)) continue;
-      this.leave(i);
-      changed = true;
+    for (const [i, tier] of [...this.drawn]) {
+      const want = wanted.get(i);
+      if (want === tier) continue;
+      if (want === undefined) {
+        this.leave(i);
+        changed = true;
+      } else if (tier === 'near') {
+        // Wanted in its mid form: down to it now, its upload or not, or out, so the frame draws no more than the near set counted.
+        const mid = this.kept.get(this.key(i, 'mid'));
+        this.leave(i);
+        if (mid !== undefined && this.linked) this.enter(i, 'mid', mid);
+        changed = true;
+      }
     }
     let enters = !this.linked ? 0 : still ? Infinity : ENTERS;
-    for (const i of [...this.chosen.wanted, ...this.chosen.ahead]) {
-      const kept = this.kept.get(this.keys[i] ?? '');
+    for (const { index, tier } of this.steps()) {
+      const kept = this.kept.get(this.key(index, tier));
       if (kept !== undefined) kept.used = this.frames;
     }
-    for (const i of this.chosen.wanted) {
-      if (this.drawn.has(i) || enters <= 0) continue;
-      const kept = this.kept.get(this.keys[i] ?? '');
-      if (kept === undefined) continue;
-      this.enter(i, kept);
+    for (const [i, want] of wanted) {
+      if (enters <= 0) break;
+      const now = this.drawn.get(i);
+      if (now === want) continue;
+      // Its wanted form, or while that is its detailed form and not here, its mid form.
+      const form = this.kept.get(this.key(i, want));
+      const tier: NearTier | null = form !== undefined ? want : want === 'near' && now === undefined && this.kept.has(this.key(i, 'mid')) ? 'mid' : null;
+      const kept = tier === null ? undefined : this.kept.get(this.key(i, tier));
+      if (tier === null || kept === undefined || tier === now) continue;
+      if (now !== undefined) this.leave(i);
+      this.enter(i, tier, kept);
       enters -= 1;
       changed = true;
     }
     return changed;
   }
 
-  private enter(i: number, kept: Kept): void {
+  private enter(i: number, tier: NearTier, kept: Kept): void {
     const object = this.objects[i];
     if (object === undefined) return;
     kept.geometry ??= geometryOf(kept.form);
     kept.users += 1;
     const mesh = new Mesh(kept.geometry, kept.form.pattern === undefined ? this.material : (this.patterned ?? this.material));
-    mesh.name = `detail:${String(i)}`;
+    mesh.name = `detail:${String(i)}${tier === 'mid' ? ':mid' : ''}`;
     mesh.matrixAutoUpdate = false;
     mesh.matrix.copy(object.place);
     mesh.castShadow = false;
@@ -343,16 +398,17 @@ export class DetailLayer {
     mesh.matrixWorldNeedsUpdate = true;
     mesh.updateMatrixWorld();
     this.meshes.set(i, mesh);
-    this.drawn.add(i);
+    this.drawn.set(i, tier);
     this.bytesOfState[i] = 255;
   }
 
   private leave(i: number): void {
+    const tier = this.drawn.get(i);
     const mesh = this.meshes.get(i);
     if (mesh !== undefined) this.root.remove(mesh);
     this.meshes.delete(i);
     this.drawn.delete(i);
-    const kept = this.kept.get(this.keys[i] ?? '');
+    const kept = tier === undefined ? undefined : this.kept.get(this.key(i, tier));
     if (kept !== undefined) kept.users -= 1;
     this.bytesOfState[i] = 0;
   }
@@ -360,7 +416,7 @@ export class DetailLayer {
   /** Ends the layer: its workers, meshes, forms and state; the fold reads no state after it. */
   dispose(): void {
     this.builds.dispose();
-    for (const i of [...this.drawn]) this.leave(i);
+    for (const i of [...this.drawn.keys()]) this.leave(i);
     for (const kept of this.kept.values()) kept.geometry?.dispose();
     this.kept.clear();
     this.bytes = 0;

@@ -118,7 +118,7 @@ describe('the finished model’s sight distances', () => {
 
   it(`draw in detail within the detail layer's budget from every place, and from ${String(DETAIL_PLACES.length)} alone`, () => {
     const objects = timeline.details.map((o) => ({ box: o.box, reach: o.detail.reach, triangles: o.detail.triangles }));
-    const sets = places.map((p) => ({ name: p.name, set: nearSet(objects, p.eye, new Set(), null) }));
+    const sets = places.map((p) => ({ name: p.name, set: nearSet(objects, p.eye, new Map(), null) }));
     expect(sets.filter((s) => s.set.triangles > NEAR.triangles || s.set.calls > NEAR.calls).map((s) => s.name)).toEqual([]);
     const drawing = sets.filter((s) => s.set.wanted.length > 0);
     const plural = (n: number, word: string): string => `${String(n)} ${word}${n === 1 ? '' : 's'}`;

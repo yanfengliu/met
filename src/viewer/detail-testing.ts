@@ -83,7 +83,13 @@ export interface Vase {
   readonly reach: number;
   /** Its form's kind, when not the timeline's own. */
   readonly kind?: string;
+  /** Its mid form's reach, when it has one, the same vessel of `MID_SEGMENTS` segments; and that form's kind, when not its detailed form's. */
+  readonly mid?: number;
+  readonly midKind?: string;
 }
+
+/** The segments of a vessel's mid form (src/build/forms-testing.ts `vessel`), fewer than its detailed form's 24. */
+export const MID_SEGMENTS = 8;
 
 /** The fixture's vessels, in the order the steps declare them: three in a row (the first and third of one record), one far off and one upstairs. */
 export const VASES: readonly Vase[] = [
@@ -109,7 +115,9 @@ export function galleryTimeline(vases: readonly Vase[] = VASES, kind = 'vessel')
       const at = new Vector3(...vase.at);
       kit.add(block, stone, new Matrix4().makeTranslation(at.x, at.y - 1, at.z));
       const record = { ...vesselRecord(vase.seed), kind: vase.kind ?? kind };
-      kit.addDetailed(block, glaze, new Matrix4().makeTranslation(at.x, at.y, at.z).scale(CHEAP_SIZE), null, { record, triangles: vesselTriangles(), reach: vase.reach });
+      const midRecord = { ...vesselRecord(vase.seed, 0.4, 0.6, MID_SEGMENTS), kind: vase.midKind ?? vase.kind ?? kind };
+      const mid = vase.mid === undefined ? {} : { mid: { record: midRecord, triangles: vesselTriangles(MID_SEGMENTS), reach: vase.mid } };
+      kit.addDetailed(block, glaze, new Matrix4().makeTranslation(at.x, at.y, at.z).scale(CHEAP_SIZE), null, { record, triangles: vesselTriangles(), reach: vase.reach, ...mid });
     }
   };
   const step = (id: string, build: (kit: Kit) => void): StepDef => ({ id, chapter: CHAPTERS[0].id, title: id, build });

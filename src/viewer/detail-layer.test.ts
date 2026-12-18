@@ -70,7 +70,7 @@ describe('the detail layer', () => {
     expect(layer.settled).toBe(false);
     expect(layer.frame(eye, null, false)).toBe(false);
     expect(layer.settled).toBe(true);
-    expect(layer.facts).toEqual({ objects: 5, wanted: 3, drawn: 3, triangles: 3 * vesselTriangles(), calls: 3, building: 0, kept: 3, failed: 0, bytes: layer.facts.bytes });
+    expect(layer.facts).toEqual({ objects: 5, wanted: 3, drawn: 3, mid: 0, triangles: 3 * vesselTriangles(), calls: 3, building: 0, kept: 3, failed: 0, bytes: layer.facts.bytes });
     for (const mesh of layer.root.children as Mesh[]) {
       const object = timeline.details[Number(mesh.name.replace('detail:', ''))];
       const vase = VASES[object?.index ?? -1];

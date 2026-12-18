@@ -96,7 +96,7 @@ test.describe('the detail layer, with the armours 22973 and 22874', () => {
     const f = await open(page, `shot=1&walk=1&spawn=${BEFORE.join(',')}`);
     expect(f.warnings).toEqual([]);
     expect([f.walk.mode, f.walk.onGround]).toEqual(['walk', true]);
-    expect({ ...f.detail, building: 0, kept: 0, bytes: 0 }).toEqual({ objects: 2, wanted: 1, drawn: 1, triangles: 55_358, calls: 1, building: 0, kept: 0, failed: 0, bytes: 0 });
+    expect({ ...f.detail, building: 0, kept: 0, bytes: 0 }).toEqual({ objects: 2, wanted: 1, drawn: 1, mid: 0, triangles: 55_358, calls: 1, building: 0, kept: 0, failed: 0, bytes: 0 });
     // 22973's form kept, and 22874's, built ahead, kept or building.
     expect([f.detail.kept >= 1, f.detail.kept + f.detail.building]).toEqual([true, 2]);
     expect(f.detail.bytes).toBeGreaterThan(0);
@@ -110,7 +110,7 @@ test.describe('the detail layer, with the armours 22973 and 22874', () => {
     const f = await open(page, `shot=1&walk=1&spawn=${spawnText(FREYBERG_VIEW)}`);
     expect(f.warnings).toEqual([]);
     expect([f.walk.mode, f.walk.onGround]).toEqual(['walk', true]);
-    expect(f.detail).toEqual({ objects: 2, wanted: 1, drawn: 1, triangles: 110_106, calls: 1, building: 0, kept: 1, failed: 0, bytes: f.detail.bytes });
+    expect(f.detail).toEqual({ objects: 2, wanted: 1, drawn: 1, mid: 0, triangles: 110_106, calls: 1, building: 0, kept: 1, failed: 0, bytes: f.detail.bytes });
     expect(f.detail.bytes).toBeGreaterThan(0);
     expect(f.label?.id).toBe(String(FIT_OUT.freybergArmour));
     errors.expectClean();

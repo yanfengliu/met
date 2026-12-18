@@ -1,16 +1,22 @@
 /**
- * The near set of the detail layer (docs/design/spec.md, Page: Detail layer): which objects with a detailed form the page draws in detail for an eye,
- * as a pure function of the objects, the eye, the objects drawn in detail now and the section cut.
- * - An object is near within its reach of the eye, measured to its cheap piece's world box (0 inside it); one drawn in detail now stays near out to
- *   `hold` times its reach, so walking to and fro at its edge does not swap its forms each frame.
+ * The near set of the detail layer (docs/design/spec.md, Page: Detail layer): which objects with a detailed form the page draws by the layer, and in
+ * which of their forms, as a pure function of the objects, the eye, the forms drawn now and the section cut.
+ * - An object has a detailed form and may have a mid form, a coarser one with a longer reach (src/build/types.ts `DetailForm`). It is near within its
+ *   outer reach of the eye, its mid form's or, with none, its detailed form's, measured to its cheap piece's world box (0 inside it); one drawn now
+ *   stays near out to `hold` times that reach, so walking to and fro at its edge does not swap its forms each frame.
  * - Under the section cut an object whose box reaches over the cut is not near: the cut passing through it, its cheap form keeps its cap; wholly over
  *   the cut, neither form is drawn.
- * - The near objects rank by their distance over their reach, a drawn one's times `keep`, ties by index; the layer draws the longest run of them in
- *   that order whose triangles and draw calls (one an object) fit the budget, so a nearer object is never left out for a farther one, and one that
- *   does not fit ends the run.
- * - Ahead: the objects within `lead` times their reach that are not drawn, in rank order, so the layer can build their forms before they are near.
+ * - The near objects rank by their distance over their outer reach, a drawn one's times `keep`, ties by index. In that order each takes a first
+ *   step, its mid form (its detailed form when it has none), one draw call; and one with a mid form that is within its detailed form's reach (out
+ *   to `hold` times it while drawn in that form) takes a near step straight after, its detailed form for its mid form, no call more. Steps are
+ *   taken while their triangles and draw calls fit the budget: the first first step that does not fit ends the run, and the first near step that
+ *   does not fit stops every later near step while the first steps go on. So a nearer object is never drawn coarser than a farther one, and no
+ *   object within its outer reach is left at its cheap form while its mid form fits after those of the objects nearer than it.
+ * - Ahead: every form of an object within `lead` times that form's reach that is neither wanted nor drawn now, in rank order, an object's mid
+ *   form before its detailed one, so that the layer can build the forms before they are drawn, and has the mid form of an object drawn in detail.
  * The budget is the layer's own share of the walking frame (docs/design/spec.md, Budgets): NEAR's 250,000 triangles and 32 draw calls.
  */
+import type { DetailForm } from '../build/types.js';
 
 /** A point or a corner, world metres. */
 interface Point {
@@ -19,21 +25,35 @@ interface Point {
   readonly z: number;
 }
 
-/** What the rule reads of an object: its cheap piece's world box, its reach and its form's declared triangles. */
-export interface NearObject {
-  readonly box: { readonly min: Point; readonly max: Point };
+/** What the rule reads of a form: its reach and its declared triangles. */
+export interface NearForm {
   readonly reach: number;
   readonly triangles: number;
 }
 
+/** What the rule reads of an object: its cheap piece's world box, its detailed form (its own reach and triangles) and its mid form, if it has one. */
+export interface NearObject extends NearForm {
+  readonly box: { readonly min: Point; readonly max: Point };
+  readonly mid?: NearForm;
+}
+
+/** Which form of an object the layer draws: 'near' its detailed form, 'mid' its mid form. */
+export type NearTier = 'mid' | 'near';
+
+/** One form of one object: the object's index and the form. */
+export interface NearStep {
+  readonly index: number;
+  readonly tier: NearTier;
+}
+
 export interface NearRule {
-  /** How far past its reach, as a multiple of it, an object drawn in detail stays near. */
+  /** How far past its reach, as a multiple of it, a form drawn now stays near. */
   readonly hold: number;
   /** What a drawn object's rank is multiplied by. */
   readonly keep: number;
-  /** How far ahead, as a multiple of its reach, an object's form is built before it is near. */
+  /** How far ahead, as a multiple of its reach, a form is built before it is near. */
   readonly lead: number;
-  /** The most triangles and draw calls the detailed forms drawn at once may have. */
+  /** The most triangles and draw calls the forms the layer draws at once may have. */
   readonly triangles: number;
   readonly calls: number;
 }
@@ -42,10 +62,11 @@ export interface NearRule {
 export const NEAR: NearRule = Object.freeze({ hold: 1.15, keep: 0.85, lead: 1.4, triangles: 250_000, calls: 32 });
 
 export interface NearSet {
-  /** The objects to draw in detail, by index, in rank order. */
+  /** The objects to draw by the layer, by index, in rank order, and the form each is drawn in, in the same order. */
   readonly wanted: readonly number[];
-  /** The objects whose forms to build ahead, by index, in rank order. */
-  readonly ahead: readonly number[];
+  readonly tiers: readonly NearTier[];
+  /** The forms to build ahead, in rank order. */
+  readonly ahead: readonly NearStep[];
   /** The triangles and draw calls of the wanted objects' forms. */
   readonly triangles: number;
   readonly calls: number;
@@ -59,28 +80,67 @@ export function distanceTo(box: NearObject['box'], eye: Point): number {
   return Math.hypot(dx, dy, dz);
 }
 
-/** The near set of `objects` for `eye`, with `drawn` the objects drawn in detail now and `cut` the section cut's height, or null with no cut. */
-export function nearSet(objects: readonly NearObject[], eye: Point, drawn: ReadonlySet<number>, cut: number | null, rule: NearRule = NEAR): NearSet {
-  const near: { readonly index: number; readonly rank: number }[] = [];
-  const further: { readonly index: number; readonly rank: number }[] = [];
+/** An object's forms, its first one first: its mid form and its detailed form, or its detailed form alone. */
+function formsOf(object: NearObject): readonly (readonly [NearTier, NearForm])[] {
+  return object.mid === undefined ? [['near', object]] : [['mid', object.mid], ['near', object]];
+}
+
+/** What the rule reads of an object whose cheap piece's world box is `box`, declared detailed by `detail`. */
+export function nearObject(box: NearObject['box'], detail: DetailForm): NearObject {
+  const mid = detail.mid === undefined ? {} : { mid: { reach: detail.mid.reach, triangles: detail.mid.triangles } };
+  return { box, reach: detail.reach, triangles: detail.triangles, ...mid };
+}
+
+/** The near set of `objects` for `eye`, with `drawn` the form each object drawn by the layer now is drawn in, and `cut` the section cut's height, or null. */
+export function nearSet(objects: readonly NearObject[], eye: Point, drawn: ReadonlyMap<number, NearTier>, cut: number | null, rule: NearRule = NEAR): NearSet {
+  interface Ranked {
+    readonly index: number;
+    readonly rank: number;
+    readonly distance: number;
+  }
+  const near: Ranked[] = [];
+  const candidates: Ranked[] = [];
   objects.forEach((object, index) => {
     if (cut !== null && object.box.max.y > cut) return;
     const distance = distanceTo(object.box, eye);
     const held = drawn.has(index);
-    const rank = (distance / object.reach) * (held ? rule.keep : 1);
-    if (distance <= object.reach * (held ? rule.hold : 1)) near.push({ index, rank });
-    else if (distance <= object.reach * rule.lead) further.push({ index, rank });
+    const outer = (object.mid ?? object).reach;
+    const ranked = { index, rank: (distance / outer) * (held ? rule.keep : 1), distance };
+    const isNear = distance <= outer * (held ? rule.hold : 1);
+    if (isNear) near.push(ranked);
+    if (isNear || distance <= outer * rule.lead) candidates.push(ranked);
   });
-  const order = (a: { index: number; rank: number }, b: { index: number; rank: number }): number => a.rank - b.rank || a.index - b.index;
+  const order = (a: Ranked, b: Ranked): number => a.rank - b.rank || a.index - b.index;
   near.sort(order);
   const wanted: number[] = [];
+  const tiers: NearTier[] = [];
   let triangles = 0;
-  for (const { index } of near) {
-    const cost = objects[index]?.triangles ?? Infinity;
-    if (triangles + cost > rule.triangles || wanted.length + 1 > rule.calls) break;
+  let stopped = false;
+  for (const { index, distance } of near) {
+    const object = objects[index];
+    if (object === undefined) continue;
+    const first = object.mid ?? object;
+    if (triangles + first.triangles > rule.triangles || wanted.length + 1 > rule.calls) break;
     wanted.push(index);
-    triangles += cost;
+    tiers.push(object.mid === undefined ? 'near' : 'mid');
+    triangles += first.triangles;
+    if (object.mid === undefined || stopped || distance > object.reach * (drawn.get(index) === 'near' ? rule.hold : 1)) continue;
+    const more = object.triangles - object.mid.triangles;
+    if (triangles + more > rule.triangles) {
+      stopped = true;
+      continue;
+    }
+    tiers[tiers.length - 1] = 'near';
+    triangles += more;
   }
-  const ahead = [...near.slice(wanted.length), ...further].sort(order).map(({ index }) => index).filter((index) => !drawn.has(index));
-  return { wanted, ahead, triangles, calls: wanted.length };
+  const chosen = new Map(wanted.map((index, k) => [index, tiers[k]]));
+  const ahead: NearStep[] = [];
+  for (const { index, distance } of candidates.sort(order)) {
+    const object = objects[index];
+    if (object === undefined) continue;
+    for (const [tier, form] of formsOf(object)) {
+      if (distance <= form.reach * rule.lead && chosen.get(index) !== tier && drawn.get(index) !== tier) ahead.push({ index, tier });
+    }
+  }
+  return { wanted, tiers, ahead, triangles, calls: wanted.length };
 }
