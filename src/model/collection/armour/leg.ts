@@ -60,7 +60,7 @@ function tasset(sc: Sculpt, style: LegStyle, riding: boolean): void {
   // the pair framing the felt between them as the Field and Tilt armour's front photograph shows them.
   const inner = (s: number): number => -0.36 - 0.22 * (1 - Math.min(1, s / 0.4)) ** 2;
   const angle = (u: number, s: number): number => inner(s) + ((u + 1) / 2) * (outer - inner(s));
-  const us = [-1, -0.95, -0.78, -0.45, -0.16, 0, 0.16, 0.45, 0.78, 0.95, 1];
+  const us = [-1, -0.95, -0.78, -0.45, -0.16, 0, 0.16, 0.45, 0.78, 0.95, 0.975, 1];
   // Bands down the middle (3 cm) and down each side (2 cm), through every lame, crossing each lame's own band along its lower edge.
   const side = (u: number): string | undefined => (style.banded && ((Math.abs(u) > 0.78 && Math.abs(u) < 0.95) || Math.abs(u) < 0.16) ? ETCHED : undefined);
   // The top follows the fauld's edge, lower toward the middle; the lower edge is level across its middle and rounds up into both sides

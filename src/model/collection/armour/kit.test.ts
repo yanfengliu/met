@@ -29,8 +29,8 @@ import { STANDING, standingArmour } from './standing.js';
 
 const ID = 22973;
 /** The detailed form's digest and the far form's SHA-256 as Node builds them (see the header). */
-const NEAR_DIGEST = '53ab22c6';
-const FAR_SHA256 = '8a160c5d251d1019593c897f18bba0095bc3fdb5988621c534a5184603870d66';
+const NEAR_DIGEST = '575b834c';
+const FAR_SHA256 = 'f5559d814c812bb67e7d0946fd06c4ca8ecce499e45c61cf21c74b202dc7e00a';
 
 /** Every part a standing armour has. */
 const SIDES = ['pauldron', 'upper cannon', 'couter', 'lower cannon', 'gauntlet', 'tasset', 'cuisse', 'poleyn', 'greave', 'sabaton'];
@@ -52,7 +52,7 @@ const HELMET: readonly (readonly [number, number])[] = [
 /** The creases each part declares: how many neighbouring triangles of its plates' surfaces turn more than 25°, at most. */
 const CREASES: Readonly<Record<string, number>> = {
   other: 25, helmet: 45, 'helmet rim': 108, visor: 10, bevor: 12, breastplate: 201, backplate: 124,
-  ...Object.fromEntries(['upper cannon', 112, 'couter', 24, 'lower cannon', 32, 'gauntlet', 7, 'tasset', 6, 'cuisse', 43, 'poleyn', 42, 'greave', 12, 'sabaton', 47].flatMap((v, k, all) => (k % 2 === 0 ? [[`left ${String(v)}`, all[k + 1]], [`right ${String(v)}`, all[k + 1]]] : [])) as [string, number][]),
+  ...Object.fromEntries(['upper cannon', 112, 'couter', 24, 'lower cannon', 32, 'gauntlet', 7, 'tasset', 3, 'cuisse', 43, 'poleyn', 42, 'greave', 12, 'sabaton', 47].flatMap((v, k, all) => (k % 2 === 0 ? [[`left ${String(v)}`, all[k + 1]], [`right ${String(v)}`, all[k + 1]]] : [])) as [string, number][]),
 };
 
 const piece = STANDING.find((p) => p.id === ID);
