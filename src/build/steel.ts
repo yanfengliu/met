@@ -1,8 +1,8 @@
 /**
  * Polished steel, a material's flag (docs/design/spec.md, Build-step API: Materials): `userData.steel === true`, set by `polishedSteel` and read by
  * `isPolishedSteel`. The page has such a material mirror the steel environment, a court drawn in code (src/viewer/steel-environment.ts), in place of
- * the scene's room environment. The armours' far forms' material carries it (src/model/collection/armour/far.ts), and so do the detail layer's
- * materials, which draw their mid and detailed forms (src/viewer/detail-material.ts): an armour's every form mirrors the same, and none changes
+ * the scene's room environment. The armours' far forms' material carries it (src/model/collection/armour/far.ts), and so does the detail layer's
+ * patterned material, which draws their mid and detailed forms (src/viewer/detail-material.ts): an armour's every form mirrors the same, and none changes
  * tone where one gives way to another. Only a MeshStandardMaterial may carry it; the page refuses any other, naming it.
  * Such a material draws the whole armour, its stand, felt and straps and the horse's coat, saddle and reins as well as its plates; so its diffuse
  * light stays the room's, at the room's strength, as every other material of the page has it, and the court gives the reflections of what is metal
@@ -58,7 +58,9 @@ const MAPS = '#include <lights_fragment_maps>';
 /**
  * three.js's reading of its environment (`envmap_physical_pars_fragment`) again, reading the room: the same functions renamed, the sampler and
  * strength the room's. The room's PMREM and the court's are the same size (src/viewer/steel-environment.ts `STEEL_SIZE`), so the cube-UV layout
- * three.js defines for the material's `envMap` reads either.
+ * three.js defines for the material's `envMap` reads either. It turns the room by the material's own `envMapRotation`, which three.js sets from the
+ * material's `envMap`, the court, where every other material turns it by the scene's `environmentRotation`: both are the identity, since the page
+ * turns neither; a page that turned its room would have to turn the court alike.
  */
 function roomReading(): string {
   const pars = ShaderChunk.envmap_physical_pars_fragment.replace(/getIBL/g, 'steelRoomIBL').replace(/\benvMapIntensity\b/g, 'steelRoomIntensity').replace(/\benvMap\b/g, 'steelRoom');
