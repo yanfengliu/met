@@ -86,7 +86,7 @@ The e2e specs:
 - `network.spec`: the pages ask nothing of any host but their own, nothing of metmuseum.org and nothing under `/research/`, and take the dev server's optimized dependencies from its port's own cache.
 - `labels.spec`, `labels-view.spec`: an artwork's card in walk mode and on a click in the orbit view, its fields and link, its place at both sizes, what hides it, and with the pointer locked its hint and place and Esc, held or not, keeping it for its link; in `labels.spec`'s last block the fit-out pieces Diana and the Temple of Dendur, walking and clicked, and the temple's card under a cut, dragged by the slider, that leaves its gate alone drawn.
 - `doors.spec`, `door-look.spec`: at fixed places set by `spawn=x,y,z,tx,ty,tz`, a door's prompt, E and the locked click, the prompt's band, a swing's frame budget, and the prompt between a pair's leaves; `doors=` in the first frame.
-- `detail.spec`: 22973 and 22874 in detail 2 m off, the other mid, with their cards; 22874 mid from the court's preset; a walk up to 22874 drawing it mid, then in detail, never neither, linking no program; the four forms Node's bytes in Chrome, page and worker.
+- `detail.spec`: 22973 and 22874 in detail 2 m off, the other mid, with their cards; 22874 mid from the court's preset; a walk up to 22874, mid then detail, never neither, linking no program; the four forms Node's bytes in Chrome, page and worker; 22973's bands unspeckled past 2 m.
 - `mixed-pointers.spec`: a finger joining a mouse drag, and a mouse joining a finger's drag that lifts first, through the browser's own mouse and touch, throw nothing and turn the view as the pointer that holds the camera alone does.
 - `cursor.spec`: on Windows a pointer lock in the e2e browser leaves the system cursor free: while the page holds the lock, the cursor's clip, read from the worker on the desktop, is the whole screen; in `npm test`, `scripts/window-station.test.ts` holds the launcher's quoting, a run through it, and the browser server ending with its input, its temporary folder removed.
 
@@ -119,9 +119,9 @@ Catalogue (not in `verify` or CI; run by hand when the picks change): `npm run m
 
 Deploy (not in `verify`): every push to `main` runs `.github/workflows/pages.yml`: the unit tests, typecheck, lint and build, then `dist/` to GitHub Pages; e2e stays local.
 
-Audit gate: `npm run audit:runtime` (`--omit=dev`) and `npm run audit:full` must both report 0 vulnerabilities at `--audit-level=high`; rerun both on every dependency change. Runtime dependencies: `three` and `three-mesh-bvh`, the latter pinned exactly (0.9.15) for the walk collision and the zoom's pick.
+Audit gate: `npm run audit:runtime` (`--omit=dev`) and `npm run audit:full` must both report 0 vulnerabilities at `--audit-level=high`; rerun both on dependency changes. Runtime dependencies: `three` and `three-mesh-bvh`, the latter pinned exactly (0.9.15) for the walk collision and the zoom's pick.
 
-Load: `MET_CPU_THROTTLE=<n>` slows the page's CPU n times once it has loaded (`tests/e2e/helpers.ts` `throttle`); `routes.spec` and `walk.spec` must pass three runs in a row at 4× as well as at 1×.
+Load: `MET_CPU_THROTTLE=<n>` slows the page's CPU n times once loaded (`tests/e2e/helpers.ts` `throttle`); `routes.spec` and `walk.spec` must pass three runs in a row at 4× and at 1×.
 
 Each session sets its own `MET_PORT` (default 5310) for `npm run dev` and `npm run test:e2e`. Never reuse another session's server. A taken port fails the run. The server on a port keeps its Vite cache in `node_modules/.vite-met/<port>` (`scripts/met-port.ts`). A tool that starts Vite with a config of its own sets its own `cacheDir`: Vite's default folder is shared by the whole checkout and replaced whole.
 
