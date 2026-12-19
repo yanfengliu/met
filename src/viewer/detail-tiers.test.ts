@@ -74,11 +74,12 @@ describe('the detail layer’s forms of an object', () => {
 
   it('draws an object in its mid form while its detailed form is built, and swaps them the frame it arrives, never showing its cheap form', () => {
     const { layer, flush, workers } = setUp([vase(0)]);
-    layer.frame(at(6.2), null, false);
+    // 7 m off: in its mid form, past its detailed form's lead of 6 m, its reach and 1.5 s at a walk (src/viewer/detail-near.ts `leadOf`).
+    layer.frame(at(7.2), null, false);
     flush();
-    layer.frame(at(6.2), null, false);
+    layer.frame(at(7.2), null, false);
     expect(forms(layer)).toEqual(['0:mid']);
-    // 4 m off: within lead of the detailed form's reach, so it is built ahead; then 2 m off, wanted in it before it is here.
+    // 4 m off: within its detailed form's lead, so that form is built ahead; then 2 m off, wanted in it before it is here.
     layer.frame(at(4.2), null, false);
     expect(workers.flatMap((w) => w.received)).toEqual([midKey(1), nearKey(1)]);
     layer.frame(at(2.2), null, false);
@@ -90,9 +91,9 @@ describe('the detail layer’s forms of an object', () => {
     expect(layer.root.children).toHaveLength(1);
     // An object entering within its detailed form's reach while only its mid form is here, as another object of its record left it: drawn in it.
     const two = setUp([vase(0), vase(20)]);
-    two.layer.frame(at(6.2), null, false);
+    two.layer.frame(at(7.2), null, false);
     two.flush();
-    two.layer.frame(at(6.2), null, false);
+    two.layer.frame(at(7.2), null, false);
     expect(forms(two.layer)).toEqual(['0:mid']);
     two.layer.frame(at(22.2), null, false);
     expect([forms(two.layer), two.layer.settled]).toEqual([['1:mid'], false]);
