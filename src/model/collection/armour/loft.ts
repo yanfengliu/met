@@ -8,7 +8,7 @@
 import { Vector3 } from './vec.js';
 
 import { curves, span } from './curve.js';
-import { farGrid, MID_SCALE } from './grid.js';
+import { farGrid, meanBands, MID_SCALE } from './grid.js';
 import type { Sculpt } from './sculpt.js';
 
 /** One cross-section, placed: centre, side axis (the figure's left) and front axis, and the section's numbers. */
@@ -256,7 +256,9 @@ export function plate(sc: Sculpt, spec: PlateSpec): void {
   const wrap = spec.wrap === true;
   // The far form keeps the plate's outline on a coarse grid; the near form is made fine enough to show no facet, and the mid form thins that grid.
   const fine = (): readonly [readonly number[], readonly number[]] => (spec.smooth === false || spec.refine === false ? [spec.ts, spec.as] : refine(spec, spec.ts, spec.as, wrap, sc.sag));
-  const [ts, as] = sc.level === 'far' ? farGrid(spec, wrap) : sc.level === 'mid' && spec.midFine !== true ? farGrid(spec, wrap, ...fine(), MID_SCALE) : fine();
+  // A far form that draws the bands as their mean tone keeps no line for them (Sculpt `meanBands`).
+  const mean = sc.level === 'far' && sc.meanBands && spec.role !== undefined;
+  const [ts, as] = sc.level === 'far' ? farGrid(spec, wrap, spec.ts, spec.as, 1, mean) : sc.level === 'mid' && spec.midFine !== true ? farGrid(spec, wrap, ...fine(), MID_SCALE) : fine();
   const nt = ts.length;
   const na = as.length;
   if (nt < 2 || na < 2) return;
@@ -303,11 +305,13 @@ export function plate(sc: Sculpt, spec: PlateSpec): void {
   const shade = spec.shade;
   const flutes = spec.flutes;
   const surface = sc.vertexCount;
+  const banding = mean ? meanBands(spec, wrap, ts, as) : undefined;
   sc.patch(rows, {
     wrap,
     flip,
     ...(flutes === undefined ? {} : { flute: (i: number, j: number) => flutes(ts[j] ?? 0, i >= na ? (as[0] ?? 0) + 2 * Math.PI : (as[i] ?? 0)) }),
-    ...(role === undefined ? {} : { role: (i: number, j: number) => role(mid(ts, j, false), mid(as, i, wrap)) }),
+    ...(role === undefined ? {} : { role: banding?.role ?? ((i: number, j: number) => role(mid(ts, j, false), mid(as, i, wrap))) }),
+    ...(banding === undefined ? {} : { cover: banding.cover }),
     ...(shade === undefined ? {} : { shade: (i: number, j: number) => shade(ts[j] ?? 0, as[i] ?? 0) }),
     ...(spec.scaleSense === undefined ? {} : { scaleSense: spec.scaleSense }),
     ...(spec.place === undefined ? {} : { place: (i: number, j: number, ci: number, cj: number) => spec.place?.(ts[j] ?? 0, i >= na ? (as[0] ?? 0) + 2 * Math.PI : (as[i] ?? 0), mid(ts, cj, false), mid(as, ci, wrap)) }),

@@ -33,8 +33,9 @@ export function topOf(suit: Suit): number {
   return suit.helm.crown + Math.max(...suit.helm.comb.map(([, h]) => h));
 }
 
-export function man(suit: Suit, pose: Pose, level: Level = 'near'): Sculpt {
+export function man(suit: Suit, pose: Pose, level: Level = 'near', meanBands = false): Sculpt {
   const sc = new Sculpt('steel', level);
+  sc.meanBands = meanBands;
   if (suit.sag !== undefined) sc.sag = suit.sag;
   sc.as(suit.trunk.under ?? 'cloth', () => {
     hips(sc, suit.trunk);

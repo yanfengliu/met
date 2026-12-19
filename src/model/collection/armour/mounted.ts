@@ -40,6 +40,8 @@ export interface Mounted {
   /** The reins' role (leather, or steel for a chain), and whether the rider carries a lance. */
   readonly reins: string;
   readonly lance: boolean;
+  /** True draws the far form's etched bands as their mean tone on each plate's coarse grid, with no grid lines of their own (Sculpt `meanBands`). */
+  readonly meanFarBands?: boolean;
   /** How the rider sits, where it differs from the kit's riding pose: the trunk's lean and the head's nod (radians), the left knee and ankle. */
   readonly seat?: {
     /** How much further forward than the kit's seat the rider sits, metres. */
@@ -143,6 +145,9 @@ export const MOUNTED: readonly Mounted[] = [
     colours: LOCHNER_COLOURS,
     reins: 'broad',
     lance: true,
+    // Its far form, drawn from 12 m out, keeps no grid lines for its many bands and draws them as their mean tone: 3,909 triangles, where its
+    // bands as stripes made it 7,221, against 22874's 4,281 (src/model/mmw/mmw.test.ts holds the wing's 500,000).
+    meanFarBands: true,
     seat: { forward: 0.08, lean: 0.12, pitch: 0.1, yaw: -0.1, twist: 0.3, knee: [0.34, 0.615, 0.1], ankle: [0.32, 0.2, 0.05], reins: [[0.22, 1.06, -0.02], [0.12, 1.0, 0.22], [0.08, 0.98, 0.3]] },
   },
   {
@@ -161,6 +166,7 @@ export const MOUNTED: readonly Mounted[] = [
 /** Builds one armour for man and horse. */
 export function mountedArmour(piece: Mounted, overrides: Palette = {}, level: Level = 'near'): Built {
   const sc = new Sculpt('steel', level);
+  sc.meanBands = piece.meanFarBands === true;
   // The horse's body is the sculpture kit's (./body/horse), built on this kit's joints and lofts, which the bard is laid on.
   const lofts = horseLofts(piece.pose);
   const hair = HORSE_ROLES['hair'];
@@ -208,7 +214,7 @@ export function mountedArmour(piece: Mounted, overrides: Palette = {}, level: Le
     .makeTranslation(forward, seat - (piece.suit.trunk.fork + 0.03) * k, 0)
     .multiply(new Matrix4().makeRotationY(Math.PI / 2))
     .multiply(new Matrix4().makeScale(k, k, k));
-  sc.merge(man(piece.suit, pose, level), matrix);
+  sc.merge(man(piece.suit, pose, level, sc.meanBands), matrix);
   // The hands lean with the trunk (./figure.ts `man`).
   const waist = piece.suit.trunk.waist;
   const lean = trunkMatrix(pose, waist);

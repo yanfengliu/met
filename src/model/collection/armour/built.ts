@@ -21,6 +21,8 @@ export interface PatchOptions {
   readonly scaleSense?: number;
   /** The etched field's period on this patch, in metres, in place of ./roles.ts `FIELD_PERIOD` (finer etching on a small piece). */
   readonly period?: number;
+  /** On the far form, the share of the cells of the patch's own role round vertex (i, j) that its bands cover, and their ornament (./grid.ts `meanBands`). */
+  readonly cover?: (i: number, j: number) => readonly [number, string] | undefined;
 }
 
 /** Etched corners by their band's width: the shares under 15 mm, 15 to 35 mm and over 35 mm, and the widest, in metres. */
@@ -29,6 +31,17 @@ export interface BandWidths {
   readonly fit: number;
   readonly wide: number;
   readonly widest: number;
+}
+
+/** The `BandWidths` of the band widths `list`, metres. */
+export function bandSummary(list: readonly number[]): BandWidths {
+  const n = Math.max(1, list.length);
+  return {
+    narrow: list.filter((w) => w < 0.015).length / n,
+    fit: list.filter((w) => w >= 0.015 && w <= 0.035).length / n,
+    wide: list.filter((w) => w > 0.035).length / n,
+    widest: list.reduce((a, b) => Math.max(a, b), 0),
+  };
 }
 
 export interface Built {

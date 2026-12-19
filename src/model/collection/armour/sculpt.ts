@@ -19,7 +19,8 @@ export { ETCHED, etched } from './roles.js';
 export type { Finish, Ornament, Palette } from './roles.js';
 
 export type { BandWidths, Built, Level, PatchOptions } from './built.js';
-import type { BandWidths, Built, Level, PatchOptions } from './built.js';
+import { bandSummary } from './built.js';
+import type { Built, Level, PatchOptions } from './built.js';
 
 export class Sculpt {
   private readonly b = new MeshBuilder();
@@ -38,6 +39,9 @@ export class Sculpt {
   private readonly smoothed: boolean[] = [];
   /** A merged finished mesh's own colour and finish, by vertex: r, g, b (linear), roughness, metalness. */
   private readonly fixed: (readonly number[] | undefined)[] = [];
+  /** A far vertex's share of its far band's tone, and that band's role (`meanBands`). */
+  private readonly cover: number[] = [];
+  private readonly coverRole: number[] = [];
   private current = 0;
   /** Which form it builds (`Level`). */
   readonly level: Level;
@@ -45,6 +49,8 @@ export class Sculpt {
   readonly far: boolean;
   /** How far a plate's chord may bow off its surface in the near form, if not the kit's own (./loft.ts). */
   sag: number | undefined = undefined;
+  /** The far form draws a plate's etched bands as their mean tone on its coarse grid, with no lines of their own (./grid.ts `meanBands`). */
+  meanBands = false;
 
   constructor(role = 'steel', level: Level = 'near') {
     this.current = this.roleIndex(role);
@@ -185,6 +191,8 @@ export class Sculpt {
       this.roleOf[id] = role;
       this.shades[id] = o.shade?.(wrapped, j) ?? 1;
       this.etch[id] = etched;
+      const cover = role === this.current ? o.cover?.(wrapped, j) : undefined;
+      if (cover !== undefined) [this.cover[id], this.coverRole[id]] = [cover[0], this.roleIndex(`${this.roles[role] ?? 'steel'}~${cover[1]}`)];
       if (etched > 0) {
         this.along[id] = along;
         this.across[id] = across;
@@ -387,6 +395,8 @@ export class Sculpt {
       if (other.smoothed[k] === true) this.smoothed[from + k] = true;
       const own = other.fixed[k];
       if (own !== undefined) this.fixed[from + k] = own;
+      const cover = other.cover[k];
+      if (cover !== undefined) [this.cover[from + k], this.coverRole[from + k]] = [cover, this.roleIndex(other.roles[other.coverRole[k] ?? 0] ?? 'steel')];
     }
     for (const [id, w] of other.bandWidths) this.bandWidths.push([id + from, w]);
     for (const [name, list] of other.ranges) {
@@ -434,6 +444,13 @@ export class Sculpt {
       pattern[k * 4 + 1] = storedPattern(this.across[k] ?? 0);
       pattern[k * 4 + 2] = this.etch[k] ?? 0;
       pattern[k * 4 + 3] = fluted === undefined ? f.tone : 4 + fluted;
+      const cover = this.cover[k] ?? 0;
+      const band = cover > 0 ? table[this.coverRole[k] ?? 0] : undefined;
+      if (band !== undefined) {
+        const mix = (a: number, b: number): number => a + (b - a) * cover;
+        colour.set([mix(f.r, band.r) * shade, mix(f.g, band.g) * shade, mix(f.b, band.b) * shade], k * 3);
+        finish.set([mix(f.roughness, band.roughness), mix(f.metalness, band.metalness)], k * 2);
+      }
       const own = this.fixed[k];
       if (own !== undefined) {
         colour.set([own[0] ?? 0, own[1] ?? 0, own[2] ?? 0], k * 3);
@@ -465,15 +482,6 @@ export class Sculpt {
       const name = names[owner[this.b.indexAt(t)] ?? -1] ?? 'other';
       partTriangles[name] = (partTriangles[name] ?? 0) + 1;
     }
-    const summary = (list: readonly number[]): BandWidths => {
-      const n = Math.max(1, list.length);
-      return {
-        narrow: list.filter((w) => w < 0.015).length / n,
-        fit: list.filter((w) => w >= 0.015 && w <= 0.035).length / n,
-        wide: list.filter((w) => w > 0.035).length / n,
-        widest: list.reduce((a, b) => Math.max(a, b), 0),
-      };
-    };
     const byPart = new Map<string, number[]>();
     for (const [id, w] of this.bandWidths) {
       const name = names[owner[id] ?? -1] ?? 'other';
@@ -481,7 +489,7 @@ export class Sculpt {
       list.push(w);
       byPart.set(name, list);
     }
-    const bandWidths = { ...summary(this.bandWidths.map(([, w]) => w)), parts: Object.fromEntries([...byPart].map(([name, list]) => [name, summary(list)])) };
+    const bandWidths = { ...bandSummary(this.bandWidths.map(([, w]) => w)), parts: Object.fromEntries([...byPart].map(([name, list]) => [name, bandSummary(list)])) };
     const smooth = Uint8Array.from({ length: count }, (_, k) => (this.smoothed[k] === true ? 1 : 0));
     return { mesh, colour, finish, pattern, parts, triangles, partTriangles, total: mesh.index.length / 3, partOf: owner, partNames: names, smooth, bandWidths };
   }
