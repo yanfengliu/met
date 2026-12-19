@@ -86,10 +86,12 @@ export type Palette = Readonly<Record<string, Finish>>;
 /** The roles every armour may use. A style overrides the ones that differ: blued plate, gilt bands, the horse's cloth. */
 export const ROLES: Palette = {
   // Polished: beside the photographs a roughness of 0.36 read as satin plastic, where polished steel shows crisp dark and bright reflections of
-  // what it mirrors (src/viewer/steel-environment.ts; work unit 35, 6(a)); the gilt a little rougher. Darker and warmer than bright silver: in the
-  // court's photographs (gallery 371 _02 and _03) the armours' plates read 0.32 to 0.60 of the wall's and the floor's light and about as warm as
-  // the wall, where #c2c5c8 read 0.87 to 1.46 and cooler (work unit 35, the court-colour pass).
-  steel: { colour: '#7f7b79', roughness: 0.22, metalness: 0.86 },
+  // what it mirrors (src/viewer/steel-environment.ts; work unit 35, 6(a)); the gilt a little rougher. Wholly metal at polished steel's own
+  // reflectance, 0.55 to 0.58 of what it mirrors, mirroring the court as the page draws it at a gain of 1 (./metal-light.ts `SURROUNDINGS`): the
+  // court-colour pass's darker #7f7b79 at 0.86 metal, over a darker court raised 1.8 times, read near black from above, where the plates mirror
+  // the floor. Beside the court's photographs the riders' plates read lighter: they mirror the tan stone the page draws under the horses, where
+  // the photographs show a dark wooden stage (work unit 35, the steel room pass).
+  steel: { colour: '#c4c7c9', roughness: 0.22, metalness: 1 },
   gilt: { colour: '#c4a45e', roughness: 0.3, metalness: 0.85 },
   // Etched deep and filled black: 35739's medallion's ground between the arms of its bright cross (DT271714). Not a metal: a dark metal mirrors
   // the court's bright sky in a blur and reads light grey under it.

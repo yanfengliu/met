@@ -1,23 +1,23 @@
 /**
  * How polished steel is lit, shared by the armour's two forms so that the far form the timeline keeps and the detailed form the page's detail layer
  * draws within reach read as one metal when one gives way to the other (src/viewer/detail-pattern.ts, ./far.ts). Two GLSL blocks for three.js's
- * standard fragment shader, after `#include <lights_fragment_end>`: the reflection of what it mirrors raised for polished plate, before the exhibit
- * light; and the light the plate gives back held under a shoulder, toned by an expression (the etching's tone, or 1 on plain plate), after it.
+ * standard fragment shader, after `#include <lights_fragment_end>`: the reflection of what it mirrors at the steel's gain, before the exhibit light;
+ * and the light the plate gives back held under a shoulder, toned by an expression (the etching's tone, or 1 on plain plate), after it.
  */
 
 /**
- * How much more of what it mirrors polished steel reflects: the steel's own gain over the court it mirrors (src/viewer/steel-environment.ts), so that
- * its plates read light silver, as the photographs show them, without the court being brighter.
+ * The gain on what polished steel mirrors: 1, the court as the page draws it (src/viewer/steel-environment.ts) at the steel's own reflectance, its
+ * colour (./roles.ts). Before, 1.8, and 0.95 to 1.2 by the reflection's height, raised a darker court than the page draws (work unit 35, the steel
+ * room pass).
  */
-export const SURROUNDINGS = 1.8;
+export const SURROUNDINGS = 1;
 /** Where the reflected light begins to bend under its shoulder: linear, about 0.8 of white on screen through the page's ACES. */
 export const SHOULDER = 0.5;
 
-/** Before the exhibit light: polished plate mirrors its surroundings, the light from above and the darker floor and walls below the eye; `gain` its strength. */
+/** Before the exhibit light: what polished plate mirrors, at `gain`. */
 export const surroundingsLight = (gain: string): string => /* glsl */ `
 {
-  vec3 mirrored = reflect(-inverseTransformDirection(geometryViewDir, viewMatrix), inverseTransformDirection(geometryNormal, viewMatrix));
-  reflectedLight.indirectSpecular *= ${gain} * mix(.95, 1.2, smoothstep(-.55, .45, mirrored.y));
+  reflectedLight.indirectSpecular *= ${gain};
 }
 `;
 

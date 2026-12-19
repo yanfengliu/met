@@ -36,7 +36,7 @@ const RADIUS = 10;
  */
 export const STEEL_SIZE = 256;
 
-/** The strength at which polished steel mirrors it; the scene's room is mirrored at 0.35 (./environment.ts), and the steel's own shader raises either (src/model/collection/armour/metal-light.ts `SURROUNDINGS`). */
+/** The strength at which polished steel mirrors it; the scene's room is mirrored at 0.35 (./environment.ts), and the steel's own shader scales either by its gain, 1 (src/model/collection/armour/metal-light.ts `SURROUNDINGS`). */
 export const MIRRORED = 1;
 
 const smooth = (a: number, b: number, x: number): number => {
