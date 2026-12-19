@@ -57,8 +57,9 @@ async function read(page: Page, boxes: Readonly<Record<string, Box>>): Promise<(
   };
 }
 
-/** Holds `got` within `share` of `want`, softly, so that one run names every tone that moved. */
+/** Holds `got` within `share` of `want`, softly, so that one run names every tone that moved; and prints it, so that a run records its readings. */
 function near(got: number, want: number, share: number, what: string): void {
+  console.log(`${what}: ${got.toFixed(3)}, held at ${String(want)} within ${String(share * 100)}%`);
   expect.soft(Math.abs(got / want - 1), `${what}: ${got.toFixed(3)}, held at ${String(want)} within ${String(share * 100)}%`).toBeLessThanOrEqual(share);
 }
 
@@ -87,8 +88,11 @@ test('the court’s steel, coat, olive reins, haute-piece and back rank keep the
   }
   // As gallery 371 _02, the front pair from the south at floor level, with the back rank's placeholder figures behind them: each back rider's
   // torso within the placed armours' plates, their peytrals and breastplates, in the same frame (src/model/mmw/materials.ts `backRankSteel`).
+  // The detail layer draws one of the pair there, in its mid form; the other stands in its far form, in the timeline. The back rank's bounds come
+  // from the pair's plates, which move with the form that draws them.
   await page.setViewportSize({ width: 1500, height: 1000 });
-  await open(page, 'shot=1&noui=1&cam=57.9,5.66,-82,67.454,7.015,-79.375');
+  const south = await open(page, 'shot=1&noui=1&cam=57.9,5.66,-82,67.454,7.015,-79.375');
+  expect([south.detail.drawn, south.detail.mid], 'the armours drawn by the detail layer, and those in their mid forms').toEqual([1, 1]);
   const a = await read(page, {
     wall: [1100, 350, 1300, 480],
     peytral35739: [570, 654, 594, 666],
