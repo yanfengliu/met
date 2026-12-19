@@ -743,3 +743,11 @@ The fourth studio checkpoint drew each edge of the scales, the etched field, the
 - The peytral 6 m off, in its mid form: 0.42% and 0.56%, green, the field at its mean in both drawings; 0.35% and 0.56%.
 
 A stepped bound of 1% at 1 m would make the peytral's 1 m view red as well, against at most 0.48% as the tree is; the test keeps the studio's 2.5%.
+
+### The pattern's tile drawn in the form worker (work unit 35, the first follow-up to 35739): `src/viewer/detail-layer.test.ts` and `src/viewer/detail-builds.test.ts`
+
+The page drew the ornament tile on its own thread as the detail layer was made, about 150 ms of its boot in Chrome; the form worker draws it now, asked for as the page starts. Each fault planted and undone by the port's `tmp/port-35739/boot/red-boot.py` (2026-12-19):
+
+- A form with a pattern let in before the tile is here (`src/viewer/detail-layer.ts` `ready` returning any kept form): red in "asks for its tile as it is made, and lets no form with a pattern in, nor counts itself settled, until the worker's bytes are here".
+- The tile drawn on the page's thread, as before (`src/viewer/detail-pattern.ts` `patternTile` drawing `ornamentTile`): `detail-layer.test.ts` mocks the ornament's module to throw "The ornament tile was drawn on the page's thread.", red in six of its tests, every one that makes a layer over a patterned kind.
+- The pool sending the tile after the forms asked with it (`src/viewer/detail-builds.ts` `dispatch`): red in "sends the tile ahead of every form, once, on a worker of its own when it has room, and hands its bytes back once, counting it no form".

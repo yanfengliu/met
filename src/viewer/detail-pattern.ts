@@ -12,11 +12,12 @@
  *   each fading to its mean as it nears a pixel.
  * - Polished steel's reflection: the plate's share of the room weighed by where the mirrored ray points, and the light it gives back held under a
  *   shoulder, so that a bright reflection lights the steel without burning out the etching.
- * The tile is made once, when the layer is made over an object of a patterned kind (./detail-layer.ts), never in a frame.
+ * The tile's texture is made with the layer over an object of a patterned kind (./detail-layer.ts), empty: its bytes are drawn once, by the form
+ * worker as the page starts (src/build/form-kinds.ts `PATTERN_TILE`), never on the page's thread, and `fillTile` gives them to it.
  */
 import { ClampToEdgeWrapping, DataTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RedFormat, RepeatWrapping, UnsignedByteType } from 'three';
 
-import { FIELD_BLOCK, ORNAMENT_ACROSS, ORNAMENT_ALONG, ORNAMENT_KINDS, SCALE_ARCH, SCALE_ETCHED, SCALE_LINE, SCALE_TONES, ornamentTile } from '../model/collection/armour/ornament.js';
+import { FIELD_BLOCK, ORNAMENT_ACROSS, ORNAMENT_ALONG, ORNAMENT_KINDS, SCALE_ARCH, SCALE_ETCHED, SCALE_LINE, SCALE_TONES } from '../model/collection/armour/ornament.js';
 import { finishingLight, surroundingsLight } from '../model/collection/armour/metal-light.js';
 import { BAND_FADES, BAND_MEAN, FIRST_KINDS } from '../model/collection/armour/roles.js';
 
@@ -40,9 +41,15 @@ const byKind = (values: readonly number[]): string => {
 };
 const meanOf = (of: (mean: (typeof BAND_MEAN)[number]) => number): string => byKind(BAND_MEAN.map(of));
 
-/** The ornament tile, mipmapped and filtered anisotropically (8 at most; three.js holds it to the renderer's maximum). */
+/** The ornament tile's bytes, one a texel: ORNAMENT_ALONG wide and ORNAMENT_ACROSS tall for each of its kinds. */
+export const TILE_BYTES = ORNAMENT_ALONG * ORNAMENT_KINDS * ORNAMENT_ACROSS;
+
+/**
+ * The ornament tile's texture, mipmapped and filtered anisotropically (8 at most; three.js holds it to the renderer's maximum), its bytes still to
+ * come: until `fillTile` gives them, three.js uploads nothing of it, and the layer draws no form that samples it.
+ */
 export function patternTile(): DataTexture {
-  const tile = new DataTexture(ornamentTile(), ORNAMENT_ALONG, ORNAMENT_KINDS * ORNAMENT_ACROSS, RedFormat, UnsignedByteType);
+  const tile = new DataTexture(new Uint8Array(TILE_BYTES), ORNAMENT_ALONG, ORNAMENT_KINDS * ORNAMENT_ACROSS, RedFormat, UnsignedByteType);
   tile.name = 'detail-pattern-ornament';
   tile.wrapS = RepeatWrapping;
   tile.wrapT = ClampToEdgeWrapping;
@@ -52,8 +59,14 @@ export function patternTile(): DataTexture {
   tile.anisotropy = 8;
   tile.colorSpace = NoColorSpace;
   tile.unpackAlignment = 1;
-  tile.needsUpdate = true;
   return tile;
+}
+
+/** Gives the tile's texture its bytes, as the worker drew them, to upload when it is next drawn; refuses bytes of another size. */
+export function fillTile(tile: DataTexture, bytes: Uint8Array): void {
+  if (bytes.length !== TILE_BYTES) throw new Error(`the tile came with ${String(bytes.length)} bytes, not the ${String(TILE_BYTES)} its texture holds`);
+  tile.image.data = bytes;
+  tile.needsUpdate = true;
 }
 
 /** The vertex shader's additions: the pattern and the place in the form's own frame, in metres, which the strewn figures and the mail are drawn on. */

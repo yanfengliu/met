@@ -26,7 +26,7 @@ import { MIRRORED, STEEL_ENVIRONMENT, mirrorSteel, steelEnvironmentScene, steelF
 import type { SteelLight } from './steel-environment.js';
 
 /** Builds that never answer: the layer's materials alone are read here. */
-const idle: FormBuilds = { ask: () => undefined, take: () => [], busy: 0, dispose: () => undefined };
+const idle: FormBuilds = { ask: () => undefined, take: () => [], askTile: () => undefined, takeTile: () => null, busy: 0, dispose: () => undefined };
 
 /** A court and a room, the room at the scene's strength (./environment.ts). */
 const lightOf = (): SteelLight => ({ court: new Texture(), room: new Texture(), roomIntensity: 0.35 });

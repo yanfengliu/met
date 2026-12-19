@@ -1,8 +1,9 @@
 /**
  * Test helpers for the detail layer (imported only by `*.test.ts`; docs/design/spec.md, Page: Detail layer).
  * - `LocalWorker` stands in for the form worker (src/viewer/detail-worker.ts) in the test's own thread: it does the worker's work (src/build/forms.ts
- *   `formJob`) by the registry it is given, carrying each job in and each reply out as the browser carries a message, by structured clone with the
- *   reply's buffers transferred, and answers only when told to (`flush`), so a test says when forms arrive.
+ *   `formJob`, `tileJob`) by the registry and the tile it is given, carrying each job in and each reply out as the browser carries a message, by
+ *   structured clone with the reply's buffers transferred, and answers only when told to (`flush`), so a test says when forms and the tile arrive.
+ *   Its tile is `TEST_TILE` unless the test gives another: bytes of the real tile's size, not its drawing, which takes a third of a second.
  * - `localPool` is the page's pool (src/viewer/detail-builds.ts) over such workers.
  * - `galleryTimeline` is the fixture of the layer's tests: no object of the model has a detailed form yet, so it has real ones, turned vessels
  *   (src/build/forms-testing.ts) on plinths, built by the real timeline: VASES, two of them of one record, one upstairs and one far off.
@@ -10,31 +11,41 @@
 import { BoxGeometry, Matrix4, MeshStandardMaterial, Vector3 } from 'three';
 
 import { CHAPTERS } from '../build/chapters.js';
-import { formJob, formKey, transferables } from '../build/forms.js';
-import type { FormJob, FormRegistry, FormReply } from '../build/forms.js';
+import { formJob, formKey, tileJob, transferables } from '../build/forms.js';
+import type { FormJob, FormRegistry, FormReply, TileJob, TileReply } from '../build/forms.js';
 import { vesselRecord, vesselTriangles } from '../build/forms-testing.js';
 import { Timeline } from '../build/timeline.js';
 import type { Kit, StepDef } from '../build/types.js';
 import { sheet } from '../model/lib/sheet.js';
 import { WorkerPool } from './detail-builds.js';
 import type { WorkerLike } from './detail-builds.js';
+import { TILE_BYTES } from './detail-pattern.js';
+
+/** The tile a test's worker draws: bytes of the real tile's size (./detail-pattern.ts `TILE_BYTES`), each its index's last byte. */
+export const TEST_TILE = (): Uint8Array => Uint8Array.from({ length: TILE_BYTES }, (_, i) => i & 255);
+
+/** What a test's worker records of the tile's job, among its records' keys. */
+export const TILE_JOB = 'tile';
 
 export class LocalWorker implements WorkerLike {
-  onmessage: ((event: { readonly data: FormReply }) => void) | null = null;
+  onmessage: ((event: { readonly data: FormReply | TileReply }) => void) | null = null;
   onerror: ((event: { readonly message?: string }) => void) | null = null;
   /** Jobs received and not yet answered. */
-  readonly inbox: FormJob[] = [];
-  /** The key of every job's record received, and how many jobs it answered. */
+  readonly inbox: (FormJob | TileJob)[] = [];
+  /** The key of every job's record received (TILE_JOB for the tile's), and how many jobs it answered. */
   readonly received: string[] = [];
   handled = 0;
   terminated = false;
 
-  constructor(private readonly registry: FormRegistry) {}
+  constructor(
+    private readonly registry: FormRegistry,
+    private readonly tile: () => Uint8Array = TEST_TILE,
+  ) {}
 
-  postMessage(job: FormJob): void {
+  postMessage(job: FormJob | TileJob): void {
     if (this.terminated) return;
     this.inbox.push(structuredClone(job));
-    this.received.push(formKey(job.record));
+    this.received.push('tile' in job ? TILE_JOB : formKey(job.record));
   }
 
   terminate(): void {
@@ -47,7 +58,7 @@ export class LocalWorker implements WorkerLike {
     const jobs = this.inbox.splice(0);
     this.handled += jobs.length;
     for (const job of jobs) {
-      const reply = formJob(job, this.registry);
+      const reply = 'tile' in job ? tileJob(job, this.tile) : formJob(job, this.registry);
       this.onmessage?.({ data: structuredClone(reply, { transfer: transferables(reply) }) });
     }
     return jobs.length;
@@ -59,11 +70,11 @@ export class LocalWorker implements WorkerLike {
   }
 }
 
-/** The page's pool over local workers, and the workers it has started. */
-export function localPool(registry: FormRegistry, size?: number): { readonly pool: WorkerPool; readonly workers: LocalWorker[]; readonly flush: () => number } {
+/** The page's pool over local workers, which draw `tile` as the tile, and the workers it has started. */
+export function localPool(registry: FormRegistry, size?: number, tile?: () => Uint8Array): { readonly pool: WorkerPool; readonly workers: LocalWorker[]; readonly flush: () => number } {
   const workers: LocalWorker[] = [];
   const start = (): LocalWorker => {
-    const worker = new LocalWorker(registry);
+    const worker = new LocalWorker(registry, tile);
     workers.push(worker);
     return worker;
   };

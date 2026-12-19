@@ -13,12 +13,16 @@
  * - its programs: given `compile`, they are linked once, when the first form arrives, and no form enters until they are, so the page is not
  *   ready while one is wanted; each way of drawing on stand-ins of each of its materials made as a form's mesh is (the same shader, program key, side
  *   and shadow flags, and a geometry with a form's attributes); a compile that fails is warned of once and lets its forms in; the stand-ins'
- *   materials end with the layer; with no object, or no form yet, nothing is compiled.
+ *   materials end with the layer; with no object, or no form yet, nothing is compiled;
+ * - its tile: over a patterned kind it asks the pool for it as it is made, before any frame, and its texture holds nothing until the worker's bytes
+ *   come; no form with a pattern enters before, and the layer is not settled while one is wanted; a tile that fails, or comes the wrong size, fails
+ *   the patterned forms, warned of once, and the plain ones are drawn. The page's thread never draws it: here its drawing (ornament.ts
+ *   `ornamentTile`) throws, and the pool's workers draw a test tile.
  * Red proofs: docs/learning/gate-proofs.md, under this file's name.
  */
 import { DataTexture, DoubleSide, FrontSide, ShaderLib, UniformsUtils, Vector3 } from 'three';
 import type { BufferGeometry, Group, Material, Mesh, MeshStandardMaterial, WebGLProgramParametersWithUniforms, WebGLRenderer } from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { foldState } from '../build/detail.js';
 import { buildForm, digest, formKey } from '../build/forms.js';
@@ -33,8 +37,11 @@ import { NEAR } from './detail-near.js';
 import { BAND_FADE, PATTERN_COLOUR, PATTERN_FINISHING, PATTERN_METALNESS, PATTERN_NORMAL, PATTERN_ROUGHNESS, PATTERN_SURROUNDINGS, SURROUNDINGS } from './detail-pattern.js';
 import { BAND_FADES, BAND_MEAN } from '../model/collection/armour/roles.js';
 import { exhibitLight } from '../model/collection/exhibit-light.js';
-import { galleryTimeline, localPool, VASES } from './detail-testing.js';
+import { galleryTimeline, localPool, TEST_TILE, TILE_JOB, VASES } from './detail-testing.js';
 import type { Vase } from './detail-testing.js';
+
+// The page's thread never draws the tile: a layer that did would throw here.
+vi.mock('../model/collection/armour/ornament.js', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), ornamentTile: () => { throw new Error('The ornament tile was drawn on the page’s thread.'); } }));
 
 /** The fixture's timeline, a layer over it and its pool's workers; `options` reach the layer, the registry the workers too. */
 function setUp(options: DetailOptions = {}, timeline: Timeline = galleryTimeline()) {
@@ -239,7 +246,7 @@ describe('the detail layer', () => {
     expect([workers.flatMap((w) => w.received), warned.length]).toEqual([[key], 1]);
     // A pool may answer a key twice: the layer warns of its failure once.
     const answers: FormAnswer[] = [];
-    const twice: FormBuilds = { ask: () => undefined, take: () => answers.splice(0), busy: 0, dispose: () => undefined };
+    const twice: FormBuilds = { ask: () => undefined, take: () => answers.splice(0), askTile: () => undefined, takeTile: () => null, busy: 0, dispose: () => undefined };
     const told: string[] = [];
     const again = new DetailLayer(timeline.details, twice, { registry: more, warn: (m) => told.push(m) });
     answers.push({ key, error: 'it broke' }, { key, error: 'it broke' });
@@ -410,6 +417,55 @@ describe('the patterned material', () => {
     let asked = 0;
     const none = setUp({ compile: () => { asked += 1; return Promise.resolve(); } }, galleryTimeline([]));
     expect([asked, none.layer.settled]).toEqual([0, true]);
+  });
+
+  /** The patterned material's tile, as its shader binds it. */
+  const tileOf = (patterned: Material): DataTexture => {
+    const tile: unknown = compiled(patterned).uniforms.detailOrnament?.value;
+    if (!(tile instanceof DataTexture)) throw new Error('The patterned material has no tile.');
+    return tile;
+  };
+
+  it('asks for its tile as it is made, and lets no form with a pattern in, nor counts itself settled, until the worker’s bytes are here', () => {
+    const { layer, workers } = setUp({}, galleryTimeline(MIXED));
+    if (layer.patterned === null) throw new Error('The layer over a banded vessel made no patterned material.');
+    const tile = tileOf(layer.patterned);
+    // Asked before any frame, of a worker started for it; until it comes the texture holds nothing and is never uploaded.
+    expect([workers.map((w) => w.received), tile.version, (tile.image.data as Uint8Array).every((b) => b === 0)]).toEqual([[[TILE_JOB]], 0, true]);
+    const eye = at(2, 1.6, 2);
+    layer.frame(eye, null, true);
+    // Both forms built by the second worker while the first draws the tile: the plain vessel enters; the banded one, its form here, waits.
+    for (let round = 0; round < 2; round += 1) workers[1]?.flush();
+    layer.frame(eye, null, true);
+    layer.frame(eye, null, true);
+    expect([drawn(layer), layer.settled, layer.facts.kept]).toEqual([[0], false, 2]);
+    workers[0]?.flush();
+    expect(layer.frame(eye, null, true)).toBe(true);
+    expect([drawn(layer), tile.version > 0, Array.from(tile.image.data as Uint8Array)]).toEqual([[0, 1], true, Array.from(TEST_TILE())]);
+    layer.frame(eye, null, true);
+    expect(layer.settled).toBe(true);
+    layer.dispose();
+  });
+
+  it('fails every patterned form when its tile fails or comes the wrong size, warned of once, and draws the plain ones', () => {
+    const tiles: Readonly<Record<string, () => Uint8Array>> = {
+      'the scroll does not close': () => { throw new Error('the scroll does not close'); },
+      'the tile came with 10 bytes, not the 229376 its texture holds': () => new Uint8Array(10),
+    };
+    for (const [why, draw] of Object.entries(tiles)) {
+      const local = localPool(TEST_FORMS, undefined, draw);
+      const warned: string[] = [];
+      const layer = new DetailLayer(galleryTimeline(MIXED).details, local.pool, { registry: TEST_FORMS, warn: (m) => warned.push(m) });
+      const eye = at(2, 1.6, 2);
+      for (let i = 0; i < 3; i += 1) {
+        layer.frame(eye, null, true);
+        local.flush();
+      }
+      layer.frame(eye, null, true);
+      expect([drawn(layer), layer.settled, layer.facts.failed, layer.facts.kept], why).toEqual([[0], true, 1, 1]);
+      expect(warned, why).toEqual([`Detail layer: the pattern's tile was not drawn: ${why}. No form with a pattern is drawn: an object of one keeps its cheap form, or its mid form where that has no pattern.`]);
+      layer.dispose();
+    }
   });
 
   it('does not draw a form with a pattern when no object of the layer names a patterned kind, and warns of it', () => {

@@ -15,6 +15,10 @@
  * - A form whose build fails, or that has more triangles than an object of it declares, is warned of once; an object wanted in it is drawn in its
  *   mid form where it is the object's detailed form and the mid form is built, as while a detailed form is built, and keeps its cheap form otherwise.
  * Its meshes cast no shadow and the layer never asks for the shadows to be drawn again: the cheap forms stay the casters (./detail-material.ts).
+ * - The tile: made over an object of a patterned kind, the layer asks the pool for its patterned material's tile at once, as the page starts, and a
+ *   worker draws it (./detail-builds.ts), never the page's thread. No form with a pattern enters before its bytes are here, so none samples a missing
+ *   tile, and the page is not ready while one is wanted (`settled`). A tile that fails, or comes the wrong size, fails every patterned form, warned
+ *   of once: an object of one keeps its cheap form, or its mid form where that has no pattern.
  * - Programs: given `compile`, as the page gives the viewer's (./viewer.ts `compile`), the layer has three.js link the program of each of its
  *   materials for every way a frame draws the scene, on stand-ins made as its forms' meshes are, when its first form arrives. Until they are linked
  *   no form enters, its objects keeping their cheap forms, and the page is not ready while one is wanted (`settled`), so no frame of a walk links a
@@ -29,9 +33,10 @@ import type { DetailObject } from '../build/detail.js';
 import { FORMS } from '../build/form-kinds.js';
 import { formBytes, formKey } from '../build/forms.js';
 import type { FormData, FormRegistry } from '../build/forms.js';
-import type { FormAsk, FormBuilds } from './detail-builds.js';
+import type { FormRecord } from '../build/types.js';
+import type { FormAsk, FormBuilds, TileAnswer } from './detail-builds.js';
 import { FORM_COLOUR, FORM_FINISH, detailMaterial } from './detail-material.js';
-import { FORM_PATTERN, patternTile } from './detail-pattern.js';
+import { FORM_PATTERN, fillTile, patternTile } from './detail-pattern.js';
 import { NEAR, nearObject, nearSet } from './detail-near.js';
 import type { NearObject, NearRule, NearSet, NearTier } from './detail-near.js';
 import { opensUnderCut } from './section-cut.js';
@@ -120,6 +125,10 @@ export class DetailLayer {
   /** The patterned forms' material and its tile, made with the layer when an object names a patterned kind (./detail-pattern.ts); null with none. */
   readonly patterned: MeshStandardMaterial | null;
   private readonly tile: DataTexture | null;
+  /** Whether the tile's bytes are here, so that a form with a pattern may enter; true with no tile to wait for. */
+  private tileHere: boolean;
+  /** The keys of the forms of a patterned kind, which a tile that fails fails. */
+  private readonly patternedKeys: ReadonlySet<string>;
   /** The fold's state (src/build/detail.ts): a byte an object, 255 while it is drawn in detail; null with no object. */
   readonly state: DataTexture | null;
   private readonly bytesOfState: Uint8Array;
@@ -169,8 +178,13 @@ export class DetailLayer {
         throw new Error(`${named} declares ${String(o.detail.triangles)} triangles, more than the ${String(this.rule.triangles)} the layer draws at once, so it would never be drawn.`);
       }
     });
-    this.tile = objects.some((o) => [o.detail, ...(o.detail.mid === undefined ? [] : [o.detail.mid])].some((t) => registry[t.record.kind]?.patterned === true)) ? patternTile() : null;
+    const records = objects.flatMap((o): FormRecord[] => [o.detail.record, ...(o.detail.mid === undefined ? [] : [o.detail.mid.record])]);
+    this.patternedKeys = new Set(records.filter((record) => registry[record.kind]?.patterned === true).map(formKey));
+    this.tile = this.patternedKeys.size > 0 ? patternTile() : null;
     this.patterned = this.tile === null ? null : detailMaterial(this.tile);
+    this.tileHere = this.tile === null;
+    // Asked now, as the page starts (src/main.ts makes the layer as it loads): a worker draws it long before a patterned form is near.
+    if (this.tile !== null) builds.askTile();
     this.keys = objects.map((o) => ({ near: formKey(o.detail.record), mid: o.detail.mid === undefined ? null : formKey(o.detail.mid.record) }));
     const declare = (key: string, triangles: number): void => {
       this.declared.set(key, Math.min(this.declared.get(key) ?? Infinity, triangles));
@@ -245,6 +259,8 @@ export class DetailLayer {
   frame(eye: Vector3, cut: number | null, still: boolean): boolean {
     if (this.objects.length === 0) return false;
     this.frames += 1;
+    const tile = this.builds.takeTile();
+    if (tile !== null) this.tileCame(tile);
     for (const answer of this.builds.take()) {
       this.stale = true;
       const declared = this.declared.get(answer.key) ?? 0;
@@ -259,7 +275,7 @@ export class DetailLayer {
       if (error !== null) {
         if (!this.failed.has(answer.key)) this.warn(`Detail layer: the form ${answer.key} is not drawn: ${error}. Its objects are drawn in their mid forms where it is their detailed form and those are built, and keep their cheap forms otherwise.`);
         this.failed.set(answer.key, error);
-      } else if (!('error' in answer) && !this.kept.has(answer.key)) {
+      } else if (!('error' in answer) && !this.kept.has(answer.key) && !this.failed.has(answer.key)) {
         const bytes = formBytes(answer.form);
         this.kept.set(answer.key, { form: answer.form, bytes, geometry: null, users: 0, used: this.frames });
         this.bytes += bytes;
@@ -280,6 +296,33 @@ export class DetailLayer {
     }
     this.evict();
     return changed;
+  }
+
+  /**
+   * The tile's answer: its bytes to the patterned material's texture, which lets forms with a pattern enter from the next frame on; or, failed or
+   * the wrong size, every form of a patterned kind failed, warned of once, its kept forms dropped (none drawn: none could enter).
+   */
+  private tileCame(answer: TileAnswer): void {
+    this.stale = true;
+    let error = 'error' in answer ? answer.error : 'the layer has no texture for it';
+    if (!('error' in answer) && this.tile !== null) {
+      try {
+        fillTile(this.tile, answer.tile);
+        this.tileHere = true;
+        return;
+      } catch (thrown) {
+        error = thrown instanceof Error ? thrown.message : String(thrown);
+      }
+    }
+    const why = `the pattern's tile was not drawn: ${error}`;
+    this.warn(`Detail layer: ${why}. No form with a pattern is drawn: an object of one keeps its cheap form, or its mid form where that has no pattern.`);
+    for (const key of this.patternedKeys) {
+      this.failed.set(key, why);
+      const kept = this.kept.get(key);
+      if (kept === undefined) continue;
+      this.kept.delete(key);
+      this.bytes -= kept.bytes;
+    }
   }
 
   /** The materials it draws with, the patterned one too when it has one: what the section cut clips (src/main.ts). */
@@ -328,6 +371,12 @@ export class DetailLayer {
     return [...this.chosen.wanted.map((index, k) => ({ index, tier: this.chosen.tiers[k] ?? 'near' })), ...this.chosen.ahead];
   }
 
+  /** Object `i`'s form `tier` when it is here and may be drawn: one with a pattern only once the tile is here. */
+  private ready(i: number, tier: NearTier): Kept | undefined {
+    const kept = this.kept.get(this.key(i, tier));
+    return kept !== undefined && (kept.form.pattern === undefined || this.tileHere) ? kept : undefined;
+  }
+
   /** The forms to build, most wanted first: the wanted, then those ahead, each once, none kept or failed. */
   private asks(): FormAsk[] {
     const asks: FormAsk[] = [];
@@ -359,7 +408,7 @@ export class DetailLayer {
         changed = true;
       } else if (tier === 'near') {
         // Wanted in its mid form: down to it now, its upload or not, or out, so the frame draws no more than the near set counted.
-        const mid = this.kept.get(this.key(i, 'mid'));
+        const mid = this.ready(i, 'mid');
         this.leave(i);
         if (mid !== undefined && this.linked) this.enter(i, 'mid', mid);
         changed = true;
@@ -375,9 +424,9 @@ export class DetailLayer {
       const now = this.drawn.get(i);
       if (now === want) continue;
       // Its wanted form, or while that is its detailed form and not here, its mid form.
-      const form = this.kept.get(this.key(i, want));
-      const tier: NearTier | null = form !== undefined ? want : want === 'near' && now === undefined && this.kept.has(this.key(i, 'mid')) ? 'mid' : null;
-      const kept = tier === null ? undefined : this.kept.get(this.key(i, tier));
+      const form = this.ready(i, want);
+      const tier: NearTier | null = form !== undefined ? want : want === 'near' && now === undefined && this.ready(i, 'mid') !== undefined ? 'mid' : null;
+      const kept = tier === null ? undefined : this.ready(i, tier);
       if (tier === null || kept === undefined || tier === now) continue;
       if (now !== undefined) this.leave(i);
       this.enter(i, tier, kept);

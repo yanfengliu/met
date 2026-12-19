@@ -10,7 +10,8 @@
  * - `buildForm` adds a third finish byte, the form's reach toward the sun (its box's diagonal over SUNWARD_SPAN metres, at most 1): the layer's material
  *   looks the sun's shadow up that far sunward of the surface, past the object's own cheap form, which stays the shadow caster.
  * - A record's key (`formKey`) is its JSON with every object's keys in order: equal records have one key, so one form is built and kept for them.
- * - The worker's whole work is `formJob`: one record in, the form or its builder's failure out, the form's buffers handed back without a copy.
+ * - The worker's whole work is `formJob`: one record in, the form or its builder's failure out, the form's buffers handed back without a copy; and
+ *   once, as the page starts, `tileJob`: the patterned kinds' tile drawn (./form-kinds.ts `PATTERN_TILE`), its bytes handed back so.
  * - A patterned kind (its builder's `patterned`) also returns a pattern, four floats a vertex, which the layer's patterned material draws: etched
  *   bands with their ornament, gilt, mail and flutes (src/viewer/detail-pattern.ts). Every other kind returns none, so the page knows from the
  *   registry alone, when it loads, whether it needs that material and its tile.
@@ -228,7 +229,28 @@ export function formJob(job: FormJob, registry: FormRegistry): FormReply {
   }
 }
 
-/** The buffers of a reply's form, handed to the other thread without a copy: none for a failure. */
-export function transferables(reply: FormReply): ArrayBuffer[] {
-  return 'form' in reply ? arraysOf(reply.form).map((view) => view.buffer as ArrayBuffer) : [];
+/** The patterned kinds' tile for the worker to draw (./form-kinds.ts `PATTERN_TILE`), numbered by the page as a form's job is. */
+export interface TileJob {
+  readonly job: number;
+  readonly tile: true;
+}
+
+/** The worker's answer to the tile's job: the tile's bytes and the milliseconds their drawing took there, or why it failed. */
+export type TileReply = { readonly job: number; readonly tile: Uint8Array; readonly ms: number } | { readonly job: number; readonly error: string };
+
+/** The worker's work for the tile's job (src/viewer/detail-worker.ts), and a test's: the bytes `draw` gives, or its failure. */
+export function tileJob(job: TileJob, draw: () => Uint8Array): TileReply {
+  const start = performance.now();
+  try {
+    const tile = draw();
+    return { job: job.job, tile, ms: performance.now() - start };
+  } catch (error) {
+    return { job: job.job, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/** The buffers of a reply, handed to the other thread without a copy: its form's, or its tile's; none for a failure. */
+export function transferables(reply: FormReply | TileReply): ArrayBuffer[] {
+  if ('form' in reply) return arraysOf(reply.form).map((view) => view.buffer as ArrayBuffer);
+  return 'tile' in reply ? [reply.tile.buffer as ArrayBuffer] : [];
 }
