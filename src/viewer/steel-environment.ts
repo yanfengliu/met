@@ -3,10 +3,10 @@
  * and filtered by three.js's PMREM, and given to every material of polished steel (src/build/steel.ts) as the viewer attaches it (./viewer.ts
  * `attach`): an armour's far form's material and the detail layer's for its mid and detailed forms, so that each of its forms mirrors the same and
  * none changes tone where one gives way to another (./steel-environment.test.ts). The page's room environment, even and light, made every plate a
- * pale mirror, and the etching alone stood for the dark; the armours' photographs show polished steel with dark reflections of the floor and the
- * cases, a bright vault and broad lamps.
- * A sphere graded by height: dark stone below, dim walls with lighter openings at the eye's height, a lighter vault; a skylight overhead and two
- * lamps to the sides, brighter than white. Nothing in it is read from the model.
+ * pale mirror, and the etching alone stood for the dark.
+ * A sphere graded by height, its grades the court's own light as the page draws it: the warm stone floor below, rising to the horizon, the walls
+ * with lighter openings at the eye's height, the vault; a skylight overhead and two lamps to the sides, brighter than white, as the photographs
+ * show them. Its grades were read once from the page (`STEEL_ENVIRONMENT`); nothing in it is read from the model as the page runs.
  */
 import { BackSide, Color, Float32BufferAttribute, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Scene, SphereGeometry } from 'three';
 import type { PMREMGenerator } from 'three';
@@ -17,9 +17,14 @@ import { isPolishedSteel, steelRoom } from '../build/steel.js';
 
 /**
  * Its radiances, linear: the floor, the floor at the horizon, which it rises to over the `rise` radians below it, the walls and their openings, the
- * vault, the skylight and the lamps.
+ * vault, the skylight and the lamps. The floor's, the walls' and the vault's are the court's as the page draws it, so that the steel mirrors the
+ * court it stands in, read from 72 frames at three places on the parade platform, six ways round at four pitches, the page's ACES and sRGB undone
+ * (work unit 35, the steel room pass, 2026-12-19): the floor 0.18 more than 30 degrees below the eye and 0.25 just under the horizon; the walls'
+ * band 0.13 to 0.50 round the court, 0.22 its middle and 0.46 its light south side; the vault 0.70 more than 60 degrees up. Before, a darker court
+ * (0.04, 0.16, 0.12, 0.36 and 0.5) stood for the photographs' dark reflections, and seen from above the plates mirrored its floor near black. The
+ * skylight and the lamps are as the photographs show them.
  */
-export const STEEL_ENVIRONMENT = { floor: 0.04, horizon: 0.16, rise: 0.35, wall: 0.12, opening: 0.36, vault: 0.5, skylight: 3, lamp: 7 } as const;
+export const STEEL_ENVIRONMENT = { floor: 0.18, horizon: 0.25, rise: 0.35, wall: 0.22, opening: 0.46, vault: 0.7, skylight: 3, lamp: 7 } as const;
 /** Its sphere's radius, in metres; the panels hang a metre inside it. */
 const RADIUS = 10;
 /**

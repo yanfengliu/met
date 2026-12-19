@@ -63,7 +63,7 @@ function armourMaterials(timeline: Timeline, layer: DetailLayer, id: number): Ma
 }
 
 describe('the court the steel mirrors', () => {
-  it('is dark below the eye, lighter at the walls’ openings and the vault, with a skylight and two lamps brighter than white', () => {
+  it('is the court as the page draws it: its floor below, rising to the horizon, its walls with six openings at the eye’s height, its vault overhead, with a skylight and two lamps brighter than white', () => {
     const e = STEEL_ENVIRONMENT;
     const around = (elevation: number): number[] => Array.from({ length: 360 }, (_, k) => steelRadiance(elevation, (k * Math.PI) / 180));
     expect(steelRadiance(-Math.PI / 2, 0)).toBeCloseTo(e.floor, 6);
@@ -73,9 +73,13 @@ describe('the court the steel mirrors', () => {
     // Six openings round the walls at the eye's height.
     const open = eye.map((v) => v > (e.wall + e.opening) / 2);
     expect(open.filter((v, k) => v && !open[(k + 359) % 360]).length).toBe(6);
-    // Below the eye darker than the walls, and the floor darkest of all.
-    expect(Math.max(...around(-0.2))).toBeLessThan(e.wall);
-    expect(Math.max(...around(-1))).toBeLessThan(e.horizon);
+    // The floor more than `rise` below the eye, the same all round, and between it and the horizon above that.
+    const floor = around(-1);
+    const rising = around(-e.rise / 2);
+    expect([Math.min(...floor), Math.max(...floor)].map((v) => Number(v.toFixed(3)))).toEqual([e.floor, e.floor]);
+    expect([Math.min(...rising) > e.floor, Math.max(...rising) < e.horizon], 'the floor rising to the horizon').toEqual([true, true]);
+    // As the court the page draws reads (./steel-environment.ts `STEEL_ENVIRONMENT`): the floor the darkest of its grades and the vault the lightest.
+    expect([Math.min(e.horizon, e.wall, e.opening, e.vault) > e.floor, Math.max(e.floor, e.horizon, e.wall, e.opening) < e.vault], 'the floor darkest, the vault lightest').toEqual([true, true]);
     const scene = steelEnvironmentScene();
     const panels = scene.children.filter((o): o is Mesh => o instanceof Mesh && !(o.material as MeshBasicMaterial).vertexColors);
     expect(panels.map((p) => (p.material as MeshBasicMaterial).color.r).sort((a, b) => a - b)).toEqual([e.skylight, e.lamp, e.lamp]);
