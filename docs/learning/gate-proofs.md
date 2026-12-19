@@ -706,6 +706,15 @@ The court-colour pass darkened the steel, #c2c5c8 to #7f7b79, and the absolute t
 
 On the finished work: 0.183 at 2 m judged by its brightness (0.066 by the bytes), and 0.010 and 0.008 speckled in the frame alone (the frame's own share 0.017 and 0.015, the reference's 0.012 and 0.011).
 
+### The court's back rank in polished steel (work unit 35, after the court-colour pass): `tests/e2e/court-tones.spec.ts`, `src/viewer/steel-environment.test.ts` and `tests/e2e/detail.spec.ts`
+
+The court-colour pass gave the back rank's placeholder armours the placed armours' colour in the wing's plain metal, which mirrors the room and not the court. From the court's south end its riders' torsos read 0.093 and 0.105 of the wall's light, a tenth of the placed armours' plates, near black, and `court-tones.spec.ts` held that at 0.039. The back rank's steel is now polished steel, lit as the placed armours' far forms are (`src/model/mmw/materials.ts` `backRankSteel`), at their finish and #a09b99. By a mask render, each figure's steel read 0.39 at #7f7b79, under the placed armours' 0.42 to 0.55, and 0.52 at #a09b99. Its torsos' boxes read 0.512 and 0.499, within the placed armours' plates' boxes, 0.257 to 0.762.
+
+**Proved red (2026-12-19)**, the back rank's steel as it was planted in `src/model/mmw/materials.ts` (the wing's plain metal, #7f7b79 at roughness 0.28 and metalness 1, unmirrored) and undone, its bytes checked, through the gate lock:
+
+- `court-tones.spec.ts`: red, the torsos 0.093 and 0.105 against their 0.512 and 0.499 within 15%, and under the placed armours' darkest plate, 0.257.
+- `steel-environment.test.ts`: 2 of its 5 tests red, "the back rank: expected [ 'mmwSteel', false, false, 1 ] to deeply equal [ 'mmwSteel', true, true, 1 ]", and its linked shader not reading the room's irradiance and the court's radiance as the placed armours' do.
+
 ### The armours' steel environment (work unit 35, 6(b)): `src/viewer/steel-environment.test.ts`
 
 **Proved red (2026-12-18)**, each fault planted on the finished work and undone, its bytes checked; 3 of 3 red in "is every armour the model places, in its far, mid and detailed forms, each mirroring the one environment at one strength, and nothing else of the model or the layer", each "the armour 22874: expected […] to deeply equal […]":

@@ -3,7 +3,8 @@
  * `isPolishedSteel`. The page has such a material mirror the steel environment, a court drawn in code (src/viewer/steel-environment.ts), in place of
  * the scene's room environment. The armours' far forms' material carries it (src/model/collection/armour/far.ts), and so does the detail layer's
  * patterned material, which draws their mid and detailed forms (src/viewer/detail-material.ts): an armour's every form mirrors the same, and none changes
- * tone where one gives way to another. Only a MeshStandardMaterial may carry it; the page refuses any other, naming it.
+ * tone where one gives way to another. So does the steel of the court's back rank of placeholder armours (src/model/mmw/materials.ts), so that it
+ * reads as theirs beside them. Only a MeshStandardMaterial may carry it; the page refuses any other, naming it.
  * Such a material draws the whole armour, its stand, felt and straps and the horse's coat, saddle and reins as well as its plates; so its diffuse
  * light stays the room's, at the room's strength, as every other material of the page has it, and the court gives the reflections of what is metal
  * alone, the room those of the rest (`roomIrradiance`): only how polished plate mirrors changes.

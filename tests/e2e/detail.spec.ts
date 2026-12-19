@@ -25,8 +25,8 @@
  *   off, in their mid forms, in three calls, none failed: 163,937 triangles, and by 35739 193,195, the most of any place in the court
  *   (src/model/sight.test.ts `COURT_WORST`); and builds ahead its mid form and the other's detailed form, within its lead. Each card is the one
  *   shown, the far form answering the look target as the cheap form does, and the page logs no error, so the worker's module loaded and the
- *   patterned program compiled. Before 22973 the armours' polished steel, their far forms' material and the layer's patterned one, mirrors the
- *   court and is lit by the room (`window.__met.steel`, src/viewer/steel-environment.ts `steelFacts`).
+ *   patterned program compiled. Before 22973 the armours' polished steel, their far forms' material, the back rank's and the layer's patterned
+ *   one, mirrors the court and is lit by the room (`window.__met.steel`, src/viewer/steel-environment.ts `steelFacts`).
  * - From the court's preset at the west end: the layer draws 35739 and 22874, 11.0 m and 11.7 m off, in their mid forms, and nothing of 22973,
  *   20.8 m off. 22874 stands 0.26 m within its mid form's reach of 12 m (2026-12-19), and the test reads each one's distance from the preset's
  *   camera to its far form's box itself, so a move that leaves one at its far form fails with its distance.
@@ -307,8 +307,9 @@ test.describe('the detail layer, with the armours 22973, 22874 and 35739', () =>
     expect([f.detail.kept >= 3, f.detail.kept + f.detail.building]).toEqual([true, 4]);
     expect(f.detail.bytes).toBeGreaterThan(0);
     expect(f.label?.id).toBe('22973');
-    // The armours' polished steel, their far forms' material and the layer's that draws their forms, mirroring the court and lit by the room.
-    expect(f.steel).toEqual({ reflections: true, materials: ['collection-armour', 'detail-form-patterned'], court: 2, room: 2 });
+    // The armours' polished steel, their far forms' material, the court's back rank's (src/model/mmw/materials.ts) and the layer's that draws their
+    // forms, mirroring the court and lit by the room.
+    expect(f.steel).toEqual({ reflections: true, materials: ['collection-armour', 'mmwSteel', 'detail-form-patterned'], court: 3, room: 3 });
     errors.expectClean();
   });
 

@@ -20,6 +20,7 @@ import { SEQUENCE } from '../build/sequence.js';
 import { ENVIRONMENT_IRRADIANCE, ENVIRONMENT_RADIANCE, METAL_BOUNDS, METAL_RADIANCE, ROOM_IRRADIANCE, isPolishedSteel, polishedSteel, steelRoom } from '../build/steel.js';
 import { Timeline } from '../build/timeline.js';
 import { ARMOUR_FINISH, armourDetail, PLACED_ARMOURS } from '../model/collection/armour/far.js';
+import { mmwMaterials } from '../model/mmw/materials.js';
 import type { FormBuilds } from './detail-builds.js';
 import { DetailLayer } from './detail-layer.js';
 import { MIRRORED, STEEL_ENVIRONMENT, mirrorSteel, steelEnvironmentScene, steelFacts, steelRadiance } from './steel-environment.js';
@@ -107,7 +108,7 @@ describe('polished steel', () => {
     expect(() => { mirrorSteel([steel], { court, room: new Texture({ width: 768, height: 512 }), roomIntensity: 0.35 }); }).toThrow(/1024 texels high and the room 512/);
   });
 
-  it('is every armour the model places, in its far, mid and detailed forms, each mirroring the one environment at one strength, and nothing else of the model or the layer', () => {
+  it('is every armour the model places, in its far, mid and detailed forms, and the court’s back rank, each mirroring the one environment at one strength, and nothing else of the model or the layer', () => {
     const timeline = new Timeline(SEQUENCE);
     const layer = new DetailLayer(timeline.details, idle);
     const light = lightOf();
@@ -127,7 +128,10 @@ describe('polished steel', () => {
         forms.map((m) => [m.name, true, true, MIRRORED]),
       );
     }
-    expect([...timeline.materials].filter(isPolishedSteel), 'the model’s polished steel is the armours’ far forms’ alone').toEqual([...farMaterials]);
+    // The court's back rank of placeholder armours mirrors the same court, so that its steel reads as the placed armours' beside them (src/model/mmw/materials.ts).
+    const back = mmwMaterials.steel;
+    expect([back.name, isPolishedSteel(back), back.envMap === light.court, back.envMapIntensity], 'the back rank').toEqual(['mmwSteel', true, true, MIRRORED]);
+    expect(new Set([...timeline.materials].filter(isPolishedSteel)), 'the model’s polished steel is the armours’ far forms’ and the back rank’s alone').toEqual(new Set([...farMaterials, back]));
     expect(layer.materials.filter(isPolishedSteel), 'the layer’s polished steel is what draws the armours’ forms alone').toEqual([...layerMaterials]);
     layer.dispose();
   });
@@ -156,6 +160,12 @@ describe('polished steel', () => {
         expect(read, `the armour ${String(id)}'s material "${material.name}"`).toEqual({ irradiance: [1, 0], radiance: [1, 0], sampled: [true, true], room: true, strength: 0.35, court: true });
       }
     }
+    // The back rank's steel alike, all metal: the court's reflections, the room's diffuse light at the room's strength.
+    const { fragment, uniforms } = linked(mmwMaterials.steel);
+    expect(
+      [fragment.split(ROOM_IRRADIANCE).length - 1, fragment.split(ENVIRONMENT_IRRADIANCE).length - 1, fragment.split(METAL_RADIANCE).length - 1, fragment.split(ENVIRONMENT_RADIANCE).length - 1, uniforms['steelRoom']?.value === light.room, uniforms['steelRoomIntensity']?.value, mmwMaterials.steel.envMap === light.court],
+      'the back rank’s steel',
+    ).toEqual([1, 0, 1, 0, true, 0.35, true]);
     layer.dispose();
   });
 

@@ -2,7 +2,8 @@
  * The Arms and Armor Court's relative tones, read in its render from fixed cameras (work unit 35, the court-colour pass, which set them from the
  * court's photographs; their readings and the render's are in docs/work/35_artifacts-and-exhibits/plan.md). Each value is the pass's reading in
  * this browser, held within 15%: the placed armours' steel against the court's wall; the horses' coat and 35739's olive reins against it, in light,
- * warmth (R/B) and green (G/B); 35739's haute-piece against its breastplate; and the back rank's placeholder steel against the wall. 35739's far
+ * warmth (R/B) and green (G/B); 35739's haute-piece against its breastplate; and the back rank's placeholder steel against the wall, which mirrors
+ * the placed armours' court and so reads within their plates' tones in the same frame, where before it read a tenth of them, near black. 35739's far
  * form is held within a tenth of its mid form's tone across the hand-over, 12 m off, where the far form read 14% and 32% lighter before the pass.
  * Every box lies wholly inside its part in a render of the same camera that drew each role in a flat colour of its own; a box's reading is its
  * mean linear colour, read from the drawing buffer.
@@ -84,11 +85,27 @@ test('the court’s steel, coat, olive reins, haute-piece and back rank keep the
     near(c(part).rb / wall.rb, warmth, 0.15, `the ${part}’s warmth against the wall`);
     near(c(part).gb / wall.gb, green, 0.15, `the ${part}’s green against the wall`);
   }
-  // As gallery 371 _02, the front pair from the south at floor level, with the back rank's placeholder figures behind them.
+  // As gallery 371 _02, the front pair from the south at floor level, with the back rank's placeholder figures behind them: each back rider's
+  // torso within the placed armours' plates, their peytrals and breastplates, in the same frame (src/model/mmw/materials.ts `backRankSteel`).
   await page.setViewportSize({ width: 1500, height: 1000 });
   await open(page, 'shot=1&noui=1&cam=57.9,5.66,-82,67.454,7.015,-79.375');
-  const a = await read(page, { wall: [1100, 350, 1300, 480], back: [643, 580, 665, 605] });
-  near(a('back').y / a('wall').y, 0.039, 0.15, 'the back rank’s steel against the wall');
+  const a = await read(page, {
+    wall: [1100, 350, 1300, 480],
+    peytral35739: [570, 654, 594, 666],
+    peytral22874: [728, 649, 752, 661],
+    breast35739: [589, 594, 601, 606],
+    breast22874: [718, 594, 728, 606],
+    backLeft: [524, 565, 534, 601],
+    backRight: [649, 568, 659, 604],
+  });
+  const tone = (part: string): number => a(part).y / a('wall').y;
+  const plates = ['peytral35739', 'peytral22874', 'breast35739', 'breast22874'].map(tone);
+  const [low, high] = [Math.min(...plates), Math.max(...plates)];
+  for (const [part, want] of [['backLeft', 0.512], ['backRight', 0.499]] as const) {
+    near(tone(part), want, 0.15, `the back rank’s ${part} against the wall`);
+    expect.soft(tone(part), `the back rank’s ${part}, ${tone(part).toFixed(3)}, at least the placed armours’ darkest plate, ${low.toFixed(3)}`).toBeGreaterThanOrEqual(low);
+    expect.soft(tone(part), `the back rank’s ${part}, ${tone(part).toFixed(3)}, at most the placed armours’ lightest plate, ${high.toFixed(3)}`).toBeLessThanOrEqual(high);
+  }
   errors.expectClean();
 });
 

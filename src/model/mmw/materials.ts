@@ -5,6 +5,9 @@
  */
 import { Color, DoubleSide, MeshStandardMaterial } from 'three';
 
+import { polishedSteel, roomIrradiance } from '../../build/steel.js';
+import { finishingLight, SURROUNDINGS, surroundingsLight } from '../collection/armour/metal-light.js';
+import { exhibitLight } from '../collection/exhibit-light.js';
 import { surfaced } from '../finishes.js';
 
 function standard(name: string, colour: string, roughness: number, metalness = 0): MeshStandardMaterial {
@@ -18,6 +21,26 @@ function standard(name: string, colour: string, roughness: number, metalness = 0
 function ceiling(name: string, colour: string, bounce: number): MeshStandardMaterial {
   const material = standard(name, colour, 0.9);
   material.emissive = new Color(colour).multiplyScalar(bounce);
+  return material;
+}
+
+/**
+ * The court's back rank of placeholder armours in polished steel (src/build/steel.ts): the page has it mirror the court the placed armours mirror
+ * (src/viewer/steel-environment.ts), through the same gain, exhibit light and shoulder as their far forms (../collection/armour/far.ts), its diffuse
+ * light the room's (`roomIrradiance`), so that it reads as their steel does beside them. Their steel's finish, roughness 0.22 and metalness 0.86
+ * (armour/roles.ts), a lighter colour than their #7f7b79: the placeholder's round torso turns half of itself to the court's dark floor, where their
+ * plates turn to its walls, and at #7f7b79 the rank read 0.38 of the wall's light from the court's south end (tests/e2e/court-tones.spec.ts), under
+ * the placed armours' 0.42 to 0.55; at #a09b99 it reads 0.52. Refuses, naming it, a standard shader without the line it adds the look after.
+ */
+function backRankSteel(): MeshStandardMaterial {
+  const material = polishedSteel(standard('mmwSteel', '#a09b99', 0.22, 0.86));
+  const anchor = '#include <lights_fragment_end>';
+  material.onBeforeCompile = (shader) => {
+    if (shader.fragmentShader.split(anchor).length !== 2) throw new Error(`backRankSteel: three.js's standard shader has no "${anchor}" once to add the steel's look after.`);
+    shader.fragmentShader = shader.fragmentShader.replace(anchor, () => `${anchor}\n${surroundingsLight(SURROUNDINGS.toFixed(1))}\n${exhibitLight}\n${finishingLight('1.')}`);
+    roomIrradiance(shader, material);
+  };
+  material.customProgramCacheKey = () => 'met-mmw-steel';
   return material;
 }
 
@@ -47,8 +70,8 @@ export const mmwMaterials = Object.freeze({
   vaultCream: twoSided(ceiling('mmwVaultCream', '#ece6da', 0.62)),
   /** The low platform under the mounted figures (interior.md, P7: edge #4a3a2c). */
   armorPlatform: standard('mmwArmorPlatform', '#4a3a2c', 0.6),
-  /** Polished plate armour, steel: the court's back rank of placeholder figures, as dark and warm as the placed armours' (armour/roles.ts). */
-  steel: standard('mmwSteel', '#7f7b79', 0.28, 1),
+  /** Polished plate armour, steel: the court's back rank of placeholder figures, mirroring the placed armours' court and as light in it. */
+  steel: backRankSteel(),
   /** Horses' caparisons and the banners' red. */
   clothRed: standard('mmwClothRed', '#7d2622', 0.85),
   /** Banners' and caparisons' second colour. */
