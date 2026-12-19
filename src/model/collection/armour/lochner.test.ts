@@ -10,8 +10,10 @@
  *   legs with their hooves; the shaffron, crinet, peytral, crupper and saddle; the rider's armour, every part of a standing armour but its stand;
  *   the reins, girth and stirrups; and the lance in its rider's right fist (interior-images.md #101);
  * - the lance's shaft clears every part but the fist round it by 5 mm or more in each of its forms, detailed, mid and far (./shaft-testing.ts);
- * - its far form draws no band as a stripe of its own, its bands drawn as their mean tone (./grid.ts `meanBands`), where 22874's draws its as
- *   stripes;
+ * - its far form draws no band as a stripe of its own, where 22874's draws its as stripes: its bands are drawn as their mean tone (./grid.ts
+ *   `meanBands`) on every part its mid form etches, but the helmet, gauntlets and sabatons, whose far shapes take no band in any armour
+ *   (./skull.ts, ./gauntlet.ts, ./leg.ts); read from its vertices whose roughness is no role's own, blended toward their bands' (./sculpt.ts
+ *   `finish`), so a far form with its bands dropped fails, as one did whose plates ran downward (review 5 of work unit 35, M1);
  * - its detailed form has the triangles ./far.ts declares for it, under 145,000, and its far form under 5,000, as 22874's, its bands drawn there
  *   as their mean tone (./mounted.ts `meanFarBands`).
  * The digests are of the bytes Node's V8 builds, and Chrome's, which tests/e2e/detail.spec.ts holds to the same digests; the far form's SHA-256 is
@@ -28,13 +30,14 @@ import { MID_DIGESTS, NEAR_DIGESTS } from './digests-testing.js';
 import { PLACED_ARMOURS } from './far.js';
 import { mountedArmourFar, mountedRecord } from './mounted-form.js';
 import { MOUNTED, mountedArmour } from './mounted.js';
+import { palette } from './roles.js';
 import { shaftClearance } from './shaft-testing.js';
 
 const ID = 35739;
 /** The detailed and mid forms' digests, pinned for Node and Chrome, and the far form's SHA-256 as Node builds it (see the header). */
 const NEAR_DIGEST = NEAR_DIGESTS[ID];
 const MID_DIGEST = MID_DIGESTS[ID];
-const FAR_SHA256 = '656afc20be2e16ec012779f4ade81404dfe7083d2d45ee93634f26881776fb07';
+const FAR_SHA256 = '9b7976839eafc3e49b28353f127e0b1ee00369e56e545319bc01955db986a6cd';
 
 const SIDES = ['pauldron', 'upper cannon', 'couter', 'lower cannon', 'gauntlet', 'tasset', 'cuisse', 'poleyn', 'greave', 'sabaton'];
 /** Every part an armour for man and horse has. */
@@ -103,12 +106,26 @@ describe('the armour for man and horse 35739 as the kit builds it', () => {
     expect(mountedArmourFar(ID).index.length / 3).toBeLessThan(5_000);
   });
 
-  it('draws its far form’s bands as their mean tone, no band a stripe of its own, where 22874’s far form draws its as stripes', () => {
+  it('draws its far form’s bands as their mean tone on every part its mid form etches, no band a stripe of its own, where 22874’s draws stripes', () => {
     const striped = (built: { readonly triangles: Readonly<Record<string, number>> }): string[] => Object.keys(built.triangles).filter((role) => role.includes('~'));
     const freyberg = MOUNTED.find((p) => p.id === 22874);
     if (freyberg === undefined) throw new Error('The kit\'s table has no mounted armour 22874.');
-    expect(striped(mountedArmour(piece, {}, 'far')), '35739').toEqual([]);
+    const far = mountedArmour(piece, {}, 'far');
+    expect(striped(far), '35739').toEqual([]);
     expect(striped(mountedArmour(freyberg, {}, 'far')).length, '22874').toBeGreaterThan(0);
+    // Each part's vertices carrying their bands' tone: a roughness no role of its palette has, blended toward its band's.
+    const own = Object.values(palette({ ...piece.colours })).map((finish) => finish.roughness);
+    const toned = new Map<string, number>();
+    for (let k = 0; k < far.finish.length / 2; k += 1) {
+      const roughness = far.finish[2 * k] ?? Number.NaN;
+      if (own.some((r) => Math.abs(r - roughness) < 1e-6)) continue;
+      const part = far.partNames[far.partOf[k] ?? -1] ?? 'other';
+      toned.set(part, (toned.get(part) ?? 0) + 1);
+    }
+    const plainFar = /^(helmet|(left|right) (gauntlet|sabaton))$/;
+    const etched = Object.keys(mountedArmour(piece, {}, 'mid').bandWidths.parts);
+    expect(etched.filter((part) => plainFar.test(part)).sort(), 'the parts whose far shapes take no band').toEqual(['helmet', 'left gauntlet', 'left sabaton', 'right gauntlet', 'right sabaton']);
+    expect(etched.filter((part) => !plainFar.test(part) && (toned.get(part) ?? 0) === 0), 'the parts its mid form etches that its far form draws without their bands’ tone').toEqual([]);
   });
 
   it('holds its lance clear of every part but the fist round it, in each of its forms, by every point of their triangles', () => {

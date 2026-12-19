@@ -84,7 +84,8 @@ export function meanBands(spec: PlateSpec, wrap: boolean, ts: readonly number[],
     let [own, etched] = [0, 0];
     for (let fj = r0; fj < r1; fj++) {
       for (let fi = c0; fi < c1; fi++) {
-        const area = ((fts[fj + 1] ?? 0) - (fts[fj] ?? 0)) * (aOf(fi + 1) - aOf(fi));
+        // Its size whichever way the plate's lines run: a plate's rows, or its columns, may run downward.
+        const area = Math.abs(((fts[fj + 1] ?? 0) - (fts[fj] ?? 0)) * (aOf(fi + 1) - aOf(fi)));
         const value = role(((fts[fj] ?? 0) + (fts[fj + 1] ?? 0)) / 2, (aOf(fi) + aOf(fi + 1)) / 2);
         const named = isEtched(value) ? undefined : value;
         areas.set(named, (areas.get(named) ?? 0) + area);
