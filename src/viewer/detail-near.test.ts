@@ -21,7 +21,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { random } from '../build/testing.js';
-import { ARMOUR_REACH, armourDetail, PLACED_ARMOURS } from '../model/collection/armour/far.js';
+import { ARMOUR_MID_REACH, ARMOUR_REACH, armourDetail, PLACED_ARMOURS } from '../model/collection/armour/far.js';
 import { MOTION } from '../walk/walker.js';
 import { distanceTo, leadOf, NEAR, nearObject, nearSet } from './detail-near.js';
 import type { NearForm, NearObject, NearRule, NearSet, NearTier } from './detail-near.js';
@@ -233,6 +233,12 @@ describe('the near set', () => {
         forms(of(i)).filter(([tier, form]) => distanceTo(of(i).box, at) <= leadOf(form.reach) && chosen.get(i) !== tier && drawn.get(i) !== tier).map(([tier]): [number, NearTier] => [i, tier]));
       expect(ahead(answer), label).toEqual(expected);
     }
+  });
+
+  it('asks for an armour’s detailed form 6 m off and its mid form 16.8 m off, each lead set by one of its two terms', () => {
+    // The values themselves (review 6, m3): the random test above reads leadOf for its expectation, so it would pass a slip in the lead.
+    expect(leadOf(ARMOUR_REACH), 'the detailed form: its reach and 1.5 s at a walk of 2 m/s').toBeCloseTo(6, 9);
+    expect(leadOf(ARMOUR_MID_REACH), 'the mid form: 1.4 times its reach').toBeCloseTo(16.8, 9);
   });
 
   it('asks for each placed armour’s forms early enough that, built within leadSeconds, each is drawn from its reach on at a walk', () => {

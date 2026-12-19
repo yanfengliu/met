@@ -299,7 +299,7 @@ export class DetailLayer {
   }
 
   /**
-   * The tile's answer: its bytes to the patterned material's texture, which lets forms with a pattern enter from the next frame on; or, failed or
+   * The tile's answer: its bytes to the patterned material's texture, which lets forms with a pattern enter in the same frame that takes it; or, failed or
    * the wrong size, every form of a patterned kind failed, warned of once, its kept forms dropped (none drawn: none could enter).
    */
   private tileCame(answer: TileAnswer): void {

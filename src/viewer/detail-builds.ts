@@ -1,6 +1,7 @@
 /**
  * Building detailed forms off the page's thread (docs/design/spec.md, Page: Detail layer): a pool of POOL_SIZE workers (./detail-worker.ts), the
- * first started on the first form asked for, so a page whose model declares no form starts none and asks its host for nothing more.
+ * first started on the first job asked for, the patterned kinds' tile as the layer is made or else the first form, so a page whose model declares no
+ * form starts none and asks its host for nothing more.
  * - The layer gives the pool its queue each frame, most wanted first (`ask`); a free worker takes the queue's head, one job at a time, so a form wanted
  *   now never waits behind one built ahead.
  * - A form arrives by `take`, its buffers handed over without a copy; a builder's failure arrives as its message. A worker that fails to start or dies
