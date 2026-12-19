@@ -440,10 +440,12 @@ export function lames(sc: Sculpt, spec: LamesSpec): void {
     }
     // The border bands stay, as stripes along each lame's proud edge on the one plate.
     // From the lame `border.from` on (counted from `from`), every lame if not given.
-    const edges = Array.from({ length: count }, (_, k) => (towardTo ? from + (k + 1 - border.share) * h : from + (k + border.share) * h)).filter((_, k) => k >= (border.from ?? 0));
+    const first = border.from ?? 0;
+    const edges = Array.from({ length: count }, (_, k) => (towardTo ? from + (k + 1 - border.share) * h : from + (k + border.share) * h)).filter((_, k) => k >= first);
     const ts = [...span(from, to, count + 1), ...edges].sort((p, q) => (to > from ? p - q : q - p));
-    const inBorder = (t: number): boolean => edges.some((edge, k) => {
-      const proud = towardTo ? from + (k + 1) * h : from + k * h;
+    // Each edge with its own lame's proud edge: the edge `n` is the lame `first + n`'s.
+    const inBorder = (t: number): boolean => edges.some((edge, n) => {
+      const proud = towardTo ? from + (first + n + 1) * h : from + (first + n) * h;
       return (t - edge) * (t - proud) < 0;
     });
     const role = spec.role;

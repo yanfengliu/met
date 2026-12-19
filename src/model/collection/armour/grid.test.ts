@@ -7,14 +7,20 @@
  *   most; a corner with no band round it gets none. A closed plate's closing cell runs on round its seam. A plate whose rows or columns run
  *   downward, as many of 35739's do (its pauldrons' plates, its crinet's lames), reads as the same plate with its lines run upward: each cell's
  *   area is its size, so its shares are its bands' and its role the one with the most area (review 5 of work unit 35, M1).
+ * - A run of lames (./loft.ts `lames`) whose border starts at a later lame draws it on the far form's one plate in the lames it names, each a
+ *   stripe within that lame's own strip along its proud edge, whichever way the run goes and whichever edge is proud; 35739's pauldron's run
+ *   (./riders.ts: three lames down, the border 0.42 of a lame from the third on) draws its stripe on the far form exactly where the near form's
+ *   is (review 5 of work unit 35, M2).
  * Bound: fixtures on the plate's own grid of lines, which is all the two functions read of a plate; that the real far form of 35739 draws no band
  * as a stripe is ./lochner.test.ts's.
  */
 import { describe, expect, it } from 'vitest';
 
 import { farGrid, meanBands } from './grid.js';
+import { lames, upright } from './loft.js';
 import type { PlateSpec } from './loft.js';
-import { ETCHED, etched } from './roles.js';
+import { ETCHED, etched, palette } from './roles.js';
+import { Sculpt } from './sculpt.js';
 
 /** A plate's lines and roles alone: what `farGrid` and `meanBands` read of it. */
 const plateOf = (ts: readonly number[], as: readonly number[], role: PlateSpec['role'], farRows: number, farColumns: number): PlateSpec =>
@@ -70,5 +76,68 @@ describe('the far grid with its bands drawn as their mean tone', () => {
     // The closing cell, from half round to the seam, is half band: both its corners, each shared with the plain cell, a quarter.
     const mean = meanBands(round, true, ts, as);
     expect([mean.cover(0, 0), mean.cover(1, 0), mean.cover(0, 1)]).toEqual([[0.25, 'run'], [0.25, 'run'], [0.25, 'run']]);
+  });
+});
+
+/** A run of lames: `count` from `from` to `to`, its border `share` of a lame along each proud edge from the lame `first` on. */
+interface Run {
+  readonly from: number;
+  readonly to: number;
+  readonly count: number;
+  readonly share: number;
+  readonly first: number;
+  readonly proud: 'to' | 'from';
+}
+
+/** The rows, as [low, high] in `t`, of the far form's cells in the border's role: velvet, a role of its own, up a loft of one section whose heights are its `t`. */
+function farBorder(run: Run): (readonly [number, number])[] {
+  const sc = new Sculpt('steel', 'far');
+  const loft = upright([[-1, 0.1, 0.1, 0.1], [1, 0.1, 0.1, 0.1]]);
+  lames(sc, { loft, as: [-1, 0, 1], from: run.from, to: run.to, count: run.count, proud: run.proud, border: { share: run.share, role: 'velvet', from: run.first } });
+  const built = sc.finish(palette());
+  const velvet = Math.fround(palette().velvet?.roughness ?? Number.NaN);
+  const { position, index } = built.mesh;
+  const rows = new Map<string, readonly [number, number]>();
+  for (let t = 0; t < index.length; t += 3) {
+    const corners = [index[t], index[t + 1], index[t + 2]].map((v) => v ?? 0);
+    if (built.finish[2 * (corners[0] ?? 0)] !== velvet) continue;
+    const ys = corners.map((v) => Math.round((position[3 * v + 1] ?? Number.NaN) * 1e6) / 1e6);
+    const row = [Math.min(...ys), Math.max(...ys)] as const;
+    rows.set(row.join(' '), row);
+  }
+  return [...rows.values()].sort((p, q) => p[0] - q[0]);
+}
+
+/** Each lame's strip the border names, [edge, proud] in `t`: its exposed height's `share` next to its proud edge, as the near form draws it. */
+function strips(run: Run): (readonly [number, number])[] {
+  const h = (run.to - run.from) / run.count;
+  return Array.from({ length: run.count - run.first }, (_, n) => {
+    const k = run.first + n;
+    const [tucked, proud] = run.proud === 'to' ? [run.from + k * h, run.from + (k + 1) * h] : [run.from + (k + 1) * h, run.from + k * h];
+    return [proud - (proud - tucked) * run.share, proud] as const;
+  });
+}
+
+describe('a run of lames’ border on the far form', () => {
+  it('draws its stripes in the lames the border names, each within that lame’s strip along its proud edge', () => {
+    for (const first of [0, 1, 3]) {
+      for (const proud of ['to', 'from'] as const) {
+        for (const [from, to] of [[0, 0.4], [0.4, 0]] as const) {
+          const run = { from, to, count: 4, share: 0.35, first, proud };
+          const rows = farBorder(run);
+          const label = `from ${String(from)} to ${String(to)}, the border from the lame ${String(first)}, the proud edge toward '${proud}'`;
+          expect(rows.length, label).toBeGreaterThan(0);
+          const stray = rows.filter(([low, high]) => !strips(run).some(([edge, proudEdge]) => ((low + high) / 2 - edge) * ((low + high) / 2 - proudEdge) < 0));
+          expect(stray, label).toEqual([]);
+        }
+      }
+    }
+  });
+
+  it('draws 35739’s pauldron’s border, from its third lame of three, where the near form draws it', () => {
+    const run = { from: 0.031, to: -0.066, count: 3, share: 0.42, first: 2, proud: 'to' } as const;
+    const [strip] = strips(run);
+    expect(strip?.map((t) => Math.round(t * 1e6) / 1e6)).toEqual([-0.05242, -0.066]);
+    expect(farBorder(run)).toEqual([[-0.066, -0.05242]]);
   });
 });
