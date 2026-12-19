@@ -3,6 +3,8 @@
  * - the pool starts no worker until a form is asked for, then at most POOL_SIZE, each with one job at a time, taken from the head of the latest queue,
  *   so a queue given again puts its most wanted form next; a form being built is not sent again;
  * - a form comes back, through the worker's own path, as the same bytes the page's thread builds, and a builder's failure as its message;
+ * - a form is busy from the worker taking it until `take` hands its answer over, built or failed, so the layer's facts never count a form that has
+ *   come and is not yet taken as neither building nor kept: detail.spec read 22973's mid form so, in that gap, in the verify of 2026-12-19;
  * - a worker that fails to start breaks the pool: the forms it was building, those queued and those asked later fail with its message, and its
  *   workers end;
  * - the patterned kinds' tile, asked once, goes to the first free worker ahead of every form, a worker of its own when the pool has room, and comes
@@ -69,6 +71,24 @@ describe('the form pool', () => {
     }
     expect(answers.get(formKey({ kind: 'broken' }))).toEqual({ key: formKey({ kind: 'broken' }), error: 'the profile does not close' });
     expect(answers.get(formKey({ kind: 'urn' }))).toMatchObject({ error: expect.stringMatching(/No builder of detailed forms is registered for kind "urn"/) as unknown });
+    expect(pool.busy).toBe(0);
+  });
+
+  it('counts a form busy until `take` hands its answer over, built or failed, so none that has come is counted neither building nor taken', () => {
+    const failing: FormRegistry = { ...TEST_FORMS, broken: () => { throw new Error('the profile does not close'); } };
+    const { pool, workers } = localPool(failing);
+    const [a, b, c] = [ask(vesselRecord(1)), ask({ kind: 'broken' }), ask(vesselRecord(2))];
+    pool.ask([a, b, c]);
+    expect(pool.busy, 'two workers building, one form queued').toBe(2);
+    // The first worker answers and takes the queued form: three forms busy, one of them come and not yet taken.
+    workers[0]?.flush();
+    expect(pool.busy, 'one form come and two building').toBe(3);
+    expect(keysOf(pool.take())).toEqual([a.key]);
+    expect(pool.busy, 'two building').toBe(2);
+    workers[1]?.flush();
+    workers[0]?.flush();
+    expect(pool.busy, 'a failure and a form come, neither taken').toBe(2);
+    expect(pool.take().map((answer) => [answer.key, 'form' in answer])).toEqual([[b.key, false], [c.key, true]]);
     expect(pool.busy).toBe(0);
   });
 

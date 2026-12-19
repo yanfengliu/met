@@ -6,6 +6,8 @@
  *   now never waits behind one built ahead.
  * - A form arrives by `take`, its buffers handed over without a copy; a builder's failure arrives as its message. A worker that fails to start or dies
  *   breaks the pool: every form asked of it then fails with that message, so the page never waits on a form that will not come.
+ * - `busy` counts a form from the worker taking it until `take` hands its answer over: a worker's answer comes between the page's frames, and the
+ *   layer takes it at its next frame, so a form counted only while a worker builds it would be counted neither building nor kept in that gap.
  * - The patterned kinds' tile (src/build/form-kinds.ts `PATTERN_TILE`) is a job of its own, asked once (`askTile`) and sent ahead of every form: the
  *   layer asks as the page starts, so a worker draws it while the page loads, long before a patterned form is near. It arrives by `takeTile`, its
  *   bytes handed over so, or its failure, a broken pool's too. It is no form: `busy` does not count it.
@@ -45,7 +47,7 @@ export interface FormBuilds {
   askTile(): void;
   /** The tile's answer, by the first call after it came; null before that and after. */
   takeTile(): TileAnswer | null;
-  /** How many forms are being built. */
+  /** How many forms are being built: given to a worker and not yet handed over by `take`, their answers come or not. */
   readonly busy: number;
   dispose(): void;
 }
@@ -84,7 +86,7 @@ export class WorkerPool implements FormBuilds {
   ) {}
 
   get busy(): number {
-    return this.slots.filter((s) => s.job !== null && s.job.key !== TILE).length;
+    return this.slots.filter((s) => s.job !== null && s.job.key !== TILE).length + this.answers.length;
   }
 
   ask(queue: readonly FormAsk[]): void {

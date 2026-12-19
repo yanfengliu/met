@@ -406,6 +406,7 @@ Each fault was planted on the landing's own tree by a script, its text replaced 
 - The latest list: red with the new list added to the old, "expected [ [ 1 ], [ 3 ] ] to deeply equal [ [ 1 ], [ 4 ] ]", and with a key being built sent again.
 - A broken worker: red with the forms waiting left unanswered, and with those being built left unanswered, "expected [ [ …(2) ] ] to deeply equal [ [ …(2) ], [ …(2) ], [ …(2) ] ]".
 - The form's buffers handed over: red with the worker copying them, "expected [ 3, '7d7b3a8e', +0 ] to deeply equal [ 3, '7d7b3a8e', 5 ]".
+- A form busy until it is taken (2026-12-19): red with `busy` counting the workers' jobs alone, "one form come and two building: expected 2 to be 3". In that gap, between a worker's answer and the layer's next frame, `tests/e2e/detail.spec.ts` read 22973's mid form, built ahead, as neither building nor kept ("expected [ true, 3 ] to deeply equal [ true, 4 ]"), once in the verify of 8270e09.
 - No package in the worker: red with `import 'three'` in the worker, and in `src/build/forms.ts`, which it loads, "expected [ Array(1) ] to deeply equal []".
 
 `src/viewer/detail-layer.test.ts`, faults in `src/viewer/detail-layer.ts` and `src/viewer/detail-material.ts`:
