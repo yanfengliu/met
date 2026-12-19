@@ -2,6 +2,18 @@
 
 Defects the owner reported, each with the symptom as they saw it, what the investigation found, the cause, and the check that covers the defect's class from now on. An entry stays after its gate lands: this is the list of what the gates could not see, which is where the next defect comes from.
 
+## The armour's steel near-black from above, missed by floor-level tone cameras (2026-12-19)
+
+The coordinator found it refreshing the owner's render gallery after the court-colour pass (work unit 35): 22973 seen from above at close range, the gallery's near1 view with the walker 1.2 m before it on the parade platform looking 38 degrees down, read near-black gunmetal, the mean over its steel fallen from 102 to 52 of 255, against photograph #91's bright grey etched steel. `tests/e2e/court-tones.spec.ts` passed throughout.
+
+From above the breastplate mirrors the floor before it. The steel room it mirrored (`src/viewer/steel-environment.ts`) had a floor of 0.04, far darker than the tan floor the page draws, which reads 0.18 in the rendered court, and the court-colour pass's darker steel left nothing to lift it. court-tones' cameras stood at the floor's height, where the plates mirror the walls: a floor four times too dark moved their steel readings under 15%. Its one reading of a plate that looks down, 35739's haute-piece, was held near black as right, 0.013 of the wall where DP272451 shows 0.187, put down to the dark floor it looks into. The steel room pass (`e553678` to `35306f5`) made the room the court as the page draws it and the steel polished steel at its own reflectance, at a gain of 1; near1 reads 89 of 255.
+
+**Check:** `tests/e2e/court-tones.spec.ts`'s third test (`2aded1c`) reads 22973's breastplate from above, the gallery's near1 view as an orbit camera, against the wall, held at 0.158 within 15%.
+
+**Gate proof:** red with the old steel room (0.059), with the court-colour pass's steel (0.054), and with the floor alone at 0.04 (0.092), when court-tones' floor-level steel readings all stayed within 15% (`docs/learning/gate-proofs.md`).
+
+**What it says about other checks:** a tone camera reads only what its plates mirror from where it stands, so a reflection needs cameras whose plates mirror each part of the room: the floor from above, the walls from the floor's height. And a reading the photographs contradict is a defect to explain before it is held, not a value to hold.
+
 ## The armor looks like shit (2026-12-17)
 
 The owner sent main's render of the Arms and Armor Court (`preset-int-arms-armor-court` at `34153be`) with "This kind of detail is unacceptable. The armor looks like shit", and then "I want high quality artifacts and exhibits". The riders in the picture are each about 25 spheres and cylinders, five copies of one figure (`src/model/mmw/armor-figures.ts` `mountedArmour`); the armours along the walls are the turned form with two cones for limbs that stands in for every figure (`src/model/collection/kinds.ts` `standingFigure`), stretched to each object's size; the glazed cases are empty.
