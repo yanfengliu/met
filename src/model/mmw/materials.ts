@@ -47,8 +47,8 @@ export const mmwMaterials = Object.freeze({
   vaultCream: twoSided(ceiling('mmwVaultCream', '#ece6da', 0.62)),
   /** The low platform under the mounted figures (interior.md, P7: edge #4a3a2c). */
   armorPlatform: standard('mmwArmorPlatform', '#4a3a2c', 0.6),
-  /** Polished plate armour, steel. */
-  steel: standard('mmwSteel', '#b9bdc2', 0.28, 1),
+  /** Polished plate armour, steel: the court's back rank of placeholder figures, as dark and warm as the placed armours' (armour/roles.ts). */
+  steel: standard('mmwSteel', '#7f7b79', 0.28, 1),
   /** Horses' caparisons and the banners' red. */
   clothRed: standard('mmwClothRed', '#7d2622', 0.85),
   /** Banners' and caparisons' second colour. */
