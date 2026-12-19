@@ -11,14 +11,19 @@
  *   detail before a nearer one in its mid form, ranked first by a longer mid reach or by keep while drawn;
  * - the cut, an object whose box reaches over it never near, one whose top meets it near, one whose cheap form the cut leaves open near while its
  *   box's bottom is under the cut, and no cut ruling nothing out;
- * - ahead, the forms within `lead` times their reach that are neither wanted nor drawn, in rank order, a mid form before its detailed one;
+ * - ahead, the forms within their lead, `lead` times their reach or their reach and `leadSeconds` at `speed`, the farther, that are neither
+ *   wanted nor drawn, in rank order, a mid form before its detailed one;
+ * - the page's rule asks for each of the placed armours' forms, walked up to at the walker's walk, early enough that one built and taken up within
+ *   `leadSeconds` is drawn from its reach on, never its mid form past its reach for want of it; the rule without `leadSeconds` did not;
  * - over seeded random objects, with mid forms or none, eyes, drawn forms and cuts, every answer obeys all of these at once.
  * Red proofs: docs/learning/gate-proofs.md, under this file's name.
  */
 import { describe, expect, it } from 'vitest';
 
 import { random } from '../build/testing.js';
-import { distanceTo, NEAR, nearSet } from './detail-near.js';
+import { ARMOUR_REACH, armourDetail, PLACED_ARMOURS } from '../model/collection/armour/far.js';
+import { MOTION } from '../walk/walker.js';
+import { distanceTo, leadOf, NEAR, nearObject, nearSet } from './detail-near.js';
 import type { NearForm, NearObject, NearRule, NearSet, NearTier } from './detail-near.js';
 
 /** An object of `triangles` with a box 1 m across, 1 m tall, standing on the floor at x, z, of reach `reach`. */
@@ -34,7 +39,7 @@ const drawnAs = (...entries: readonly (number | readonly [number, NearTier])[]):
 /** The wanted objects with their forms, and the forms ahead, as [index, tier]. */
 const pairs = (answer: NearSet): [number, NearTier][] => answer.wanted.map((i, k) => [i, answer.tiers[k] ?? 'near']);
 const ahead = (answer: NearSet): [number, NearTier][] => answer.ahead.map((step) => [step.index, step.tier]);
-const RULE: NearRule = { hold: 1.2, keep: 0.8, lead: 1.5, triangles: 10_000, calls: 8 };
+const RULE: NearRule = { hold: 1.2, keep: 0.8, lead: 1.5, leadSeconds: 0, speed: 2, triangles: 10_000, calls: 8 };
 
 describe('the near set', () => {
   it('measures to the box, 0 inside it, and takes an object within its reach', () => {
@@ -225,8 +230,47 @@ describe('the near set', () => {
       const chosen = new Map(answer.wanted.map((i, k) => [i, answer.tiers[k]]));
       const forms = (o: NearObject): [NearTier, NearForm][] => (o.mid === undefined ? [['near', o]] : [['mid', o.mid], ['near', o]]);
       const expected = objects.map((_, i) => i).filter(kept).sort(byRank).flatMap((i) =>
-        forms(of(i)).filter(([tier, form]) => distanceTo(of(i).box, at) <= form.reach * NEAR.lead && chosen.get(i) !== tier && drawn.get(i) !== tier).map(([tier]): [number, NearTier] => [i, tier]));
+        forms(of(i)).filter(([tier, form]) => distanceTo(of(i).box, at) <= leadOf(form.reach) && chosen.get(i) !== tier && drawn.get(i) !== tier).map(([tier]): [number, NearTier] => [i, tier]));
       expect(ahead(answer), label).toEqual(expected);
+    }
+  });
+
+  it('asks for each placed armour’s forms early enough that, built within leadSeconds, each is drawn from its reach on at a walk', () => {
+    expect(NEAR.speed, 'the walker’s walk').toBe(MOTION.walk);
+    /**
+     * The eye walked at `rule.speed`, 60 frames a second, from 30 m straight at an object declared as the armour `id` is, its box 1 m across;
+     * each form asked for, wanted or ahead, arrives `seconds` later. Returns where its detailed form was first wanted, and where, wanted, it was
+     * drawn in another form for want of it: its mid form, or its cheap one.
+     */
+    const walk = (id: number, seconds: number, rule: NearRule): { first: number | undefined; short: string[] } => {
+      const o = nearObject(object(0, 0).box, armourDetail(id));
+      const asked = new Map<NearTier, number>();
+      let first: number | undefined;
+      const short: string[] = [];
+      for (let frame = 0; frame < 60 * 15; frame += 1) {
+        const at = eye(0, 0.5 + 30.01 - (rule.speed * frame) / 60, 0.5);
+        const answer = nearSet([o], at, none, null, rule);
+        for (const step of answer.ahead) if (!asked.has(step.tier)) asked.set(step.tier, frame);
+        const tier = answer.tiers[0];
+        if (tier === undefined) continue;
+        if (!asked.has(tier)) asked.set(tier, frame);
+        if (tier !== 'near') continue;
+        const distance = distanceTo(o.box, at);
+        first ??= distance;
+        const here = (t: NearTier): boolean => frame >= (asked.get(t) ?? Infinity) + seconds * 60;
+        if (!here('near')) short.push(`${distance.toFixed(2)} m: ${here('mid') ? 'mid' : 'cheap'}`);
+      }
+      return { first, short };
+    };
+    const ids = Object.keys(PLACED_ARMOURS).map(Number);
+    expect(ids.length, 'the placed armours').toBeGreaterThan(0);
+    for (const id of ids) {
+      for (const seconds of [0.5, 0.95, NEAR.leadSeconds]) {
+        const { first, short } = walk(id, seconds, NEAR);
+        expect([first !== undefined && first <= ARMOUR_REACH && first > ARMOUR_REACH - NEAR.speed / 60, short], `${String(id)}, its forms built in ${String(seconds)} s`).toEqual([true, []]);
+      }
+      // Asked for at lead times its reach alone, as before, a form taking 0.95 s came past its reach.
+      expect(walk(id, 0.95, { ...NEAR, leadSeconds: 0 }).short.length, `${String(id)}, asked for at ${String(NEAR.lead)} times its reach`).toBeGreaterThan(0);
     }
   });
 });

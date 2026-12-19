@@ -9,7 +9,10 @@
  *   first frame each is drawn in one form or the other in every frame, so its cheap form never shows between, and that the page links no WebGL
  *   program in any frame of the walk, counted by a wrapper of `linkProgram` the test puts in before the page loads: the layer's programs are linked
  *   when its first form arrives (src/viewer/detail-layer.ts, Programs), and the walk starts once both mid forms, built ahead, are here. Each frame's
- *   forms are read from its triangles, the one set of the placed armours' forms that adds up to them. Linked in a frame of the walk, as before the layer linked its programs ahead, the
+ *   forms are read from its triangles, the one set of the placed armours' forms that adds up to them. Where 35739 is first drawn in detail, read
+ *   from that frame's eye to its far form's box, is a budget (`@budget`): by its reach of 3 m less a frame or two of the walk, at least
+ *   `DETAILED_BY` m off, its build asked for from its lead (src/viewer/detail-near.ts `leadOf`); asked for at 1.4 times its reach alone, as before
+ *   the lead had seconds of its own, it came 2.3 m off (gate-proofs.md). Linked in a frame of the walk, as before the layer linked its programs ahead, the
  *   program stalled it 167 to 183 ms. The test prints every frame's interval around each first draw and the worst of the walk, a reading, not
  *   asserted, since the GPU driver's own cache of compiled shaders can outlive the browser and make a timing warmer than a visitor's first. It runs
  *   first in this file: the e2e workers share one browser, one test at a time in the file's order (playwright.config.ts), and a program linked
@@ -55,14 +58,14 @@ import type { FormRecord } from '../../src/build/types.js';
 import { Vector3 } from 'three';
 
 import { MID_DIGESTS, NEAR_DIGESTS } from '../../src/model/collection/armour/digests-testing.js';
-import { ARMOUR_MID_REACH, armourDetail, armourFarGeometry, PLACED_ARMOURS } from '../../src/model/collection/armour/far.js';
+import { ARMOUR_MID_REACH, ARMOUR_REACH, armourDetail, armourFarGeometry, PLACED_ARMOURS } from '../../src/model/collection/armour/far.js';
 import { FIT_OUT } from '../../src/model/collection/fit-out.js';
 import { FIT_OUT_VIEWS, spawnText } from '../../src/model/collection/fit-out-testing.js';
 import { FREYBERG, LOCHNER } from '../../src/model/mmw/armor-court.js';
 import { placed } from '../../src/model/mmw/shapes.js';
 import { MAX_PIXELS } from '../../src/viewer/contact-shading.js';
 import { distanceTo } from '../../src/viewer/detail-near.js';
-import { facts, open, settle, watchErrors } from './helpers.js';
+import { budgetCheck, facts, open, settle, watchErrors } from './helpers.js';
 import type { Facts } from './helpers.js';
 
 /** The feet on the parade's platform 2.2 m before 22973's front, looking at its breastplate. */
@@ -176,7 +179,21 @@ interface Frame {
   readonly t: number;
   readonly triangles: number;
   readonly x: number;
+  readonly y: number;
+  readonly z: number;
   readonly links: number;
+}
+
+/** How far off, at the least, the walk up to the front rank first draws 35739 in detail: its reach less 0.1 m, a few frames of the walk (see the header). */
+const DETAILED_BY = ARMOUR_REACH - 0.1;
+
+/** Metres from `at` to armour `rider`'s far form's box as the model places it (src/model/mmw/armor-court.ts `addKitRider`). */
+function riderDistance(rider: typeof LOCHNER | typeof FREYBERG, at: Vector3): number {
+  const geometry = armourFarGeometry(rider.id);
+  geometry.computeBoundingBox();
+  const box = geometry.boundingBox?.clone().applyMatrix4(placed(rider.x, rider.y, rider.z, rider.turn));
+  if (box === undefined) throw new Error(`The armour ${String(rider.id)}'s far form has no box.`);
+  return distanceTo(box, at);
 }
 
 /** The placed armours' forms that add up to `triangles`, each armour in one form or none, by every set of them: more than one set to a count fails the walk's test. */
@@ -199,7 +216,7 @@ function formSets(): ReadonlyMap<number, readonly ReadonlyMap<string, 'mid' | 'n
 }
 
 test.describe('the detail layer, with the armours 22973, 22874 and 35739', () => {
-  test('draws the front rank in their mid forms, then 35739 in detail, in the middle of a walk up to them, never neither, linking no program in the walk', async ({ page }) => {
+  test('draws the front rank in their mid forms, then 35739 in detail by its reach, in the middle of a walk up to them, never neither, linking no program in the walk', { tag: '@budget' }, async ({ page }) => {
     const errors = watchErrors(page);
     await page.addInitScript(() => {
       const links: number[] = [];
@@ -223,7 +240,8 @@ test.describe('the detail layer, with the armours 22973, 22874 and 35739', () =>
       const links = (window as unknown as { __links: number[] }).__links;
       const tick = (now: number): void => {
         const detail = window.__met?.detail;
-        out.push({ t: now, triangles: detail?.triangles ?? Number.NaN, x: window.__met?.walk.eye?.[0] ?? Number.NaN, links: links.length });
+        const eye = window.__met?.walk.eye;
+        out.push({ t: now, triangles: detail?.triangles ?? Number.NaN, x: eye?.[0] ?? Number.NaN, y: eye?.[1] ?? Number.NaN, z: eye?.[2] ?? Number.NaN, links: links.length });
         if (now - (out[0]?.t ?? now) < ms) requestAnimationFrame(tick);
         else resolve(out);
       };
@@ -238,6 +256,8 @@ test.describe('the detail layer, with the armours 22973, 22874 and 35739', () =>
     const firstOf = (id: string): number => drawn.findIndex((set) => set?.has(id) === true);
     const [first, second] = rank.map(firstOf) as [number, number];
     const near = drawn.findIndex((set) => set?.get(rank[0] ?? '') === 'near');
+    const nearFrame = frames[near];
+    const detailedAt = nearFrame === undefined ? Number.NaN : riderDistance(LOCHNER, new Vector3(nearFrame.x, nearFrame.y, nearFrame.z));
     const linked = frames.flatMap((frame, i) => (i > 0 && frame.links > (frames[i - 1]?.links ?? frame.links) ? [i] : []));
     const intervals = frames.slice(1).map((frame, i) => frame.t - (frames[i]?.t ?? frame.t));
     const around = (k: number): string => intervals.slice(Math.max(0, k - 4), k + 4).map((ms) => ms.toFixed(1)).join(', ');
@@ -245,7 +265,7 @@ test.describe('the detail layer, with the armours 22973, 22874 and 35739', () =>
     const median = sorted[Math.floor(sorted.length / 2)] ?? Number.NaN;
     const worst = Math.max(...intervals);
     const at = (k: number): string => `frame ${String(k)} at x ${(frames[k]?.x ?? Number.NaN).toFixed(2)}, the intervals from frame ${String(Math.max(0, k - 4))} ${around(k)} ms`;
-    console.log(`walking up to the front rank: ${String(frames.length)} frames over 7 s to x ${(frames.at(-1)?.x ?? Number.NaN).toFixed(2)}, median interval ${median.toFixed(2)} ms; 35739's mid form first drawn in ${at(first)}; 22874's in ${at(second)}; 35739 in detail in ${at(near)}; the worst ${worst.toFixed(1)} ms, after frame ${String(intervals.indexOf(worst))}; ${String(frames[0]?.links ?? 0)} programs linked before the walk, ${String(linked.length)} in it`);
+    console.log(`walking up to the front rank: ${String(frames.length)} frames over 7 s to x ${(frames.at(-1)?.x ?? Number.NaN).toFixed(2)}, median interval ${median.toFixed(2)} ms; 35739's mid form first drawn in ${at(first)}; 22874's in ${at(second)}; 35739 in detail in ${at(near)}, ${detailedAt.toFixed(2)} m from it; the worst ${worst.toFixed(1)} ms, after frame ${String(intervals.indexOf(worst))}; ${String(frames[0]?.links ?? 0)} programs linked before the walk, ${String(linked.length)} in it`);
     const unread = frames.flatMap((frame, i) => (drawn[i] === null ? [`frame ${String(i)}: ${String(frame.triangles)} triangles`] : []));
     expect(unread, 'the frames whose triangles no set of the armours’ forms adds up to').toEqual([]);
     for (const id of rank) {
@@ -253,6 +273,9 @@ test.describe('the detail layer, with the armours 22973, 22874 and 35739', () =>
       expect(drawn[firstOf(id)]?.get(id), `${id} first in its mid form`).toBe('mid');
     }
     expect(near, 'a later frame of the walk draws 35739 in detail').toBeGreaterThan(first);
+    budgetCheck('where the walk first draws 35739 in detail, metres from it', detailedAt, () => {
+      expect(detailedAt, `35739 first drawn in detail ${detailedAt.toFixed(2)} m off, by its reach of ${String(ARMOUR_REACH)} m`).toBeGreaterThanOrEqual(DETAILED_BY);
+    });
     const neither = frames.flatMap((_, i) => rank.filter((id) => i >= firstOf(id) && drawn[i]?.has(id) !== true).map((id) => `frame ${String(i)}: ${id}`));
     expect(neither, 'the frames from each one’s first that draw it in neither form').toEqual([]);
     expect(linked, 'the frames of the walk that link a program').toEqual([]);
@@ -300,11 +323,7 @@ test.describe('the detail layer, with the armours 22973, 22874 and 35739', () =>
     // set's eye: 22874's 11.74 m, 0.26 m within the reach (2026-12-19).
     const eye = new Vector3(...f.camera.position);
     for (const rider of [FREYBERG, LOCHNER]) {
-      const geometry = armourFarGeometry(rider.id);
-      geometry.computeBoundingBox();
-      const box = geometry.boundingBox?.clone().applyMatrix4(placed(rider.x, rider.y, rider.z, rider.turn));
-      if (box === undefined) throw new Error(`The armour ${String(rider.id)}'s far form has no box.`);
-      const distance = distanceTo(box, eye);
+      const distance = riderDistance(rider, eye);
       expect(distance, `${String(rider.id)}’s far form ${distance.toFixed(2)} m from the preset’s camera, within its mid form’s reach of ${String(ARMOUR_MID_REACH)} m`).toBeLessThanOrEqual(ARMOUR_MID_REACH);
     }
     expect([f.detail.objects, f.detail.wanted, f.detail.drawn, f.detail.mid, f.detail.triangles, f.detail.calls, f.detail.failed]).toEqual([3, 2, 2, 2, 29_786 + 34_889, 2, 0]);

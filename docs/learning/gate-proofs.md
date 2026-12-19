@@ -751,3 +751,10 @@ The page drew the ornament tile on its own thread as the detail layer was made, 
 - A form with a pattern let in before the tile is here (`src/viewer/detail-layer.ts` `ready` returning any kept form): red in "asks for its tile as it is made, and lets no form with a pattern in, nor counts itself settled, until the worker's bytes are here".
 - The tile drawn on the page's thread, as before (`src/viewer/detail-pattern.ts` `patternTile` drawing `ornamentTile`): `detail-layer.test.ts` mocks the ornament's module to throw "The ornament tile was drawn on the page's thread.", red in six of its tests, every one that makes a layer over a patterned kind.
 - The pool sending the tile after the forms asked with it (`src/viewer/detail-builds.ts` `dispatch`): red in "sends the tile ahead of every form, once, on a worker of its own when it has room, and hands its bytes back once, counting it no form".
+
+### A near form asked for by its lead in seconds (work unit 35, the second follow-up to 35739): `src/viewer/detail-near.test.ts` and `tests/e2e/detail.spec.ts`
+
+Asked for at 1.4 times its 3 m reach, 4.2 m, 35739's detailed form came 2.3 m off in detail.spec's walk, about 0.95 s from its ask to its first frame. A form's lead is now also its reach and 1.5 s of walking (`src/viewer/detail-near.ts` `leadOf`). Each fault planted and undone (2026-12-19):
+
+- `NEAR.leadSeconds` 0, the lead 1.4 times the reach alone, as before: red in "asks for each placed armour’s forms early enough that, built within leadSeconds, each is drawn from its reach on at a walk", the first armour, 22874, built in 0.95 s, drawn in its mid form from 2.98 m in for 21 frames ("expected [ true, [ '2.98 m: mid', …(20) ] ] to deeply equal [ true, [] ]").
+- The same plant under `MET_BUDGETS=1`, through the gate lock (`tmp/port-35739/boot/near-e2e.sh`): red in detail.spec's walk up to the front rank, "35739 first drawn in detail 2.38 m off, by its reach of 3 m", where the tree as it is reads 2.98 m and passes (`DETAILED_BY`, 2.9 m).

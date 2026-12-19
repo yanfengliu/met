@@ -15,8 +15,11 @@
  *   whose first form does not fit after the forms before it, and from the stop on every object with a mid form is drawn in it, while one with none
  *   still takes its detailed form as its first step. Rank order is distance order only among objects that share their reaches, none of them
  *   drawn: a farther object can be drawn finer than a nearer one with a shorter mid reach, or not drawn, or with a mid form where it has none.
- * - Ahead: every form of an object within `lead` times that form's reach that is neither wanted nor drawn now, in rank order, an object's mid
- *   form before its detailed one, so that the layer can build the forms before they are drawn, and has the mid form of an object drawn in detail.
+ * - Ahead: every form of an object within its lead (`leadOf`) that is neither wanted nor drawn now, in rank order, an object's mid form before its
+ *   detailed one, so that the layer can build the forms before they are drawn, and has the mid form of an object drawn in detail. A form's lead is
+ *   `lead` times its reach, or its reach and `leadSeconds` of walking at `speed`, whichever is farther: a walker reaches a form's reach no sooner
+ *   than `leadSeconds` after it is asked for, so a form built and taken up within that is drawn from its reach on (follow-up 2 to work unit 35's
+ *   third armour: 35739's detailed form, asked for at 1.4 times its 3 m reach, came 2.3 m off, after 0.95 s at a walk).
  * The budget is the layer's own share of the walking frame (docs/design/spec.md, Budgets): NEAR's 250,000 triangles and 32 draw calls.
  */
 import type { DetailForm } from '../build/types.js';
@@ -60,13 +63,24 @@ export interface NearRule {
   readonly keep: number;
   /** How far ahead, as a multiple of its reach, a form is built before it is near. */
   readonly lead: number;
+  /** And at least how many seconds ahead of its reach at `speed`, metres a second, the walker's walk (src/walk/walker.ts `MOTION`). */
+  readonly leadSeconds: number;
+  readonly speed: number;
   /** The most triangles and draw calls the forms the layer draws at once may have. */
   readonly triangles: number;
   readonly calls: number;
 }
 
-/** The page's rule (see the header). */
-export const NEAR: NearRule = Object.freeze({ hold: 1.15, keep: 0.85, lead: 1.4, triangles: 250_000, calls: 32 });
+/**
+ * The page's rule (see the header). Its `leadSeconds` covers a detailed form's time from its ask to its first frame on this machine, the build in the
+ * worker and its upload, with half again for a slower one: 35739's, the largest, took 0.95 s from its ask to its first frame in detail.spec's walk.
+ */
+export const NEAR: NearRule = Object.freeze({ hold: 1.15, keep: 0.85, lead: 1.4, leadSeconds: 1.5, speed: 2, triangles: 250_000, calls: 32 });
+
+/** How far from its object a form of reach `reach` is built ahead: `lead` times its reach, or its reach and `leadSeconds` at `speed`, the farther. */
+export function leadOf(reach: number, rule: NearRule = NEAR): number {
+  return Math.max(reach * rule.lead, reach + rule.speed * rule.leadSeconds);
+}
 
 export interface NearSet {
   /** The objects to draw by the layer, by index, in rank order, and the form each is drawn in, in the same order. */
@@ -115,7 +129,7 @@ export function nearSet(objects: readonly NearObject[], eye: Point, drawn: Reado
     const ranked = { index, rank: (distance / outer) * (held ? rule.keep : 1), distance };
     const isNear = distance <= outer * (held ? rule.hold : 1);
     if (isNear) near.push(ranked);
-    if (isNear || distance <= outer * rule.lead) candidates.push(ranked);
+    if (isNear || formsOf(object).some(([, form]) => distance <= leadOf(form.reach, rule))) candidates.push(ranked);
   });
   const order = (a: Ranked, b: Ranked): number => a.rank - b.rank || a.index - b.index;
   near.sort(order);
@@ -146,7 +160,7 @@ export function nearSet(objects: readonly NearObject[], eye: Point, drawn: Reado
     const object = objects[index];
     if (object === undefined) continue;
     for (const [tier, form] of formsOf(object)) {
-      if (distance <= form.reach * rule.lead && chosen.get(index) !== tier && drawn.get(index) !== tier) ahead.push({ index, tier });
+      if (distance <= leadOf(form.reach, rule) && chosen.get(index) !== tier && drawn.get(index) !== tier) ahead.push({ index, tier });
     }
   }
   return { wanted, tiers, ahead, triangles, calls: wanted.length };
