@@ -11,7 +11,7 @@ import { MeshBuilder, tubeInto } from './mesh.js';
 import { ETCHED, FAR_BAND, FIELD_PERIOD, FIRST_KINDS, KIND, SCALE_RUN } from './roles.js';
 import type { Ornament, Palette } from './roles.js';
 import { fieldMetric, gridShading } from './patch-grid.js';
-import { storedNormal } from './stored.js';
+import { storedNormal, storedPattern } from './stored.js';
 import { Box, Vector3, linearOfHex } from './vec.js';
 import type { Matrix4 } from './vec.js';
 
@@ -430,8 +430,8 @@ export class Sculpt {
       finish[k * 2] = f.roughness;
       finish[k * 2 + 1] = f.metalness;
       const fluted = this.flute[k];
-      pattern[k * 4] = this.along[k] ?? 0;
-      pattern[k * 4 + 1] = this.across[k] ?? 0;
+      pattern[k * 4] = storedPattern(this.along[k] ?? 0);
+      pattern[k * 4 + 1] = storedPattern(this.across[k] ?? 0);
       pattern[k * 4 + 2] = this.etch[k] ?? 0;
       pattern[k * 4 + 3] = fluted === undefined ? f.tone : 4 + fluted;
       const own = this.fixed[k];
