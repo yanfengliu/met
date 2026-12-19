@@ -2,7 +2,7 @@
  * The generated catalogue, offline (src/model/collection/catalogue.ts, from scripts/met-catalogue.ts): one CC0 record per pick. Its 93 placeholders'
  * entries come first, in the picks' order, each with its fields, a size inside the rules (5 mm..25 m) and each dimension's source, a kind and display
  * the rules allow, a gallery of its space (or its pick's override), sRGB colours with a grid for each sampled painting, and its provenance (the API
- * URL, the fetch date, the record's and image's hashes). Then the 5 fit-out pieces' records, in their spaces' order (picks.ts `fitOut`): the same
+ * URL, the fetch date, the record's and image's hashes). Then the 6 fit-out pieces' records, in their spaces' order (picks.ts `fitOut`): the same
  * metadata, gallery and provenance, a size from the record or, with its reason, from the pick, never an estimate by kind, and nothing of a
  * placeholder: no kind, no colour, no image. It also states the rules the placeholders rely on: frames hang on walls, objects under 0.6 m stand in
  * vitrines, and only a public-domain record with an image is sampled.
@@ -24,7 +24,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const HASH = /^[0-9a-f]{16}$/;
 /** How many placeholders the collection's steps build, and how many fit-out pieces carry a record: each pinned on its own. */
 const PLACEHOLDERS = 93;
-const FIT_OUT = 5;
+const FIT_OUT = 6;
 
 const picks = SPACES.flatMap((space) => space.picks.map((pick) => ({ space, pick })));
 const fitOutPicks = SPACES.flatMap((space) => (space.fitOut ?? []).map((pick) => ({ space, pick })));
@@ -190,10 +190,11 @@ describe('the catalogue', () => {
     }
     expect(problems).toEqual([]);
     // Both sources occur, so the rule is exercised: the temple and Diana are measured on every axis, the screen and the loggia take their depth from
-    // the pick, and the armour for man and horse, whose record measures its parts apart, every axis.
+    // the pick, and the armours for man and horse, whose records measure their parts apart or give their weights alone, every axis.
     expect(fitOut.map((e) => `${String(e.id)} ${e.sizeFrom.h} ${e.sizeFrom.w} ${e.sizeFrom.d}`)).toEqual([
       '547802 measurements measurements measurements',
       '22874 pick pick pick',
+      '35739 pick pick pick',
       '201926 measurements measurements pick',
       '11998 measurements measurements measurements',
       '133 measurements measurements pick',

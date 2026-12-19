@@ -19,7 +19,8 @@
  *   within its mid form's reach is left at its far form while its mid form fits after the forms of the objects nearer than it, so the ones left
  *   are the farthest; and standing there, what it draws drawn, it keeps them. The worst place's set is `COURT_WORST`, and each detailed object in
  *   the court is within its detailed form's reach of some place of the grid, so the check holds of every one of them. With the Main floor chosen it
- *   draws the same: the floor's cut passes through 22874's lance, and through no other court object, and the cut leaves its far form open.
+ *   draws the same: the floor's cut passes through the lances of 22874 and 35739, and through no other court object, and the cut leaves their far
+ *   forms open.
  * The filter and the reading have their own tests on a fixture that does have such meshes: src/viewer/sight-view.test.ts, sight-cost.test.ts.
  * Red proofs: docs/learning/gate-proofs.md, under this file's name.
  * Bound: the eye stands 1.6 m over each place's floor level as its list gives it, where the walker's settles within centimetres of it; the reading
@@ -58,20 +59,23 @@ const SIGHT_MATERIALS: number = 0;
 /**
  * The places from which the detail layer draws objects, and in which forms, each through a wall or a floor of the Arms and Armor Court, which the
  * near set does not read: the standing armour 22973 in its mid form from the eyes of galleries 374 and 375, 8.6 m and 5.7 m from it through the
- * court's south wall, and the armour for man and horse 22874 in its mid form from gallery 378's, 9.7 m from it through the north wall, and from
- * gallery 681's upstairs, 11.5 m from it through the floor. No spawn, route end or gallery visit stands within the 3 m of either's detailed form.
+ * court's south wall, and from gallery 374's the armour for man and horse 35739 too, 11.6 m off; the armours for man and horse 22874 and 35739 in
+ * their mid forms from gallery 378's, 7.6 m and 9.5 m from them through the north wall, and from gallery 681's upstairs, 9.6 m and 11.3 m from them
+ * through the floor. No spawn, route end or gallery visit stands within the 3 m of any one's detailed form.
  */
 const DETAIL_PLACES: readonly string[] = [
-  'gallery 374: 22973 mid, 18942 triangles in 1 call',
+  'gallery 374: 22973 mid, 35739 mid, 53831 triangles in 2 calls',
   'gallery 375: 22973 mid, 18942 triangles in 1 call',
-  'gallery 378: 22874 mid, 29786 triangles in 1 call',
-  'gallery 681: 22874 mid, 29786 triangles in 1 call',
+  'gallery 378: 22874 mid, 35739 mid, 64675 triangles in 2 calls',
+  'gallery 681: 22874 mid, 35739 mid, 64675 triangles in 2 calls',
 ];
 /**
- * The Arms and Armor Court's worst place for the detail layer (see the header): 22874 and 22973 stand 8.5 m apart, so no place is within 3 m of
- * both, and the most is the larger's detailed form with the other's mid form.
+ * The Arms and Armor Court's worst place for the detail layer (see the header): between the front rank's horses both 22874 and 35739 are within
+ * 3 m, and their detailed forms together, 254,573 triangles, are over the budget, so the first in rank takes its detailed form and the other its
+ * mid form; the most is 35739's detailed form, the largest, with the mid forms of 22874 and of 22973, which no place within 3 m of either armour
+ * for man and horse is within 3 m of.
  */
-const COURT_WORST = '22874 near, 22973 mid, 129048 triangles in 2 calls';
+const COURT_WORST = '35739 near, 22874 mid, 22973 mid, 193195 triangles in 3 calls';
 /** The court's grid: its spacing in metres, and the eye's two heights, 1.6 m over the paving and over the parade's platform (./mmw/armor-court.ts). */
 const COURT_STEP = 0.25;
 const COURT_EYES = [LEVEL_1 + 0.03 + BODY.eye, FREYBERG.y + BODY.eye];
@@ -206,7 +210,7 @@ describe('the finished model’s sight distances', () => {
     expect(unlike.map(({ name, o }) => `${name}: ${String(o?.reach)} m, mid ${String(o?.mid?.reach ?? 'none')}`), `the court’s objects with no mid form or reaches unlike ${court[0]?.name ?? ''}’s`).toEqual([]);
     // The Main floor's cut passes through a court object, so the check under it is not of nothing.
     const crossed = timeline.details.filter((o) => inCourt.has(o.index) && o.box.min.y < MAIN_CUT && o.box.max.y > MAIN_CUT).map((o) => names[o.index]);
-    expect(crossed, 'the court’s objects the Main floor’s cut passes through').toEqual(['22874']);
+    expect(crossed, 'the court’s objects the Main floor’s cut passes through').toEqual(['22874', '35739']);
     const reached = new Set<number>();
     const faults: string[] = [];
     let worst: NearSet | null = null;

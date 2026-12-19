@@ -1,13 +1,14 @@
 /**
  * The kit armours' walk proxies (./far.ts) against the real walker: the step that places each armour as the timeline builds it, its solid pieces as
  * a collision world (src/walk/collision.ts), and the walk mode's own walker (src/walk/walker.ts) on a ground at the armour's floor, stepped at 60
- * frames a second: the standing armour 22973 in the Arms and Armor Court's collection step, on the court's strip, and the armour for man and horse
- * 22874 in the court's parade step (src/model/mmw/armor-court.ts), on the platform's top, turned to face the court's west end. From each of 16
+ * frames a second: the standing armour 22973 in the Arms and Armor Court's collection step, on the court's strip, and the armours for man and horse
+ * 22874 and 35739 as the court's parade step adds each (src/model/mmw/armor-court.ts `addKitRider`), on the platform's top, turned to face the
+ * court's west end. From each of 16
  * bearings round each armour the walker starts 0.6 m outside the armour's plan box grown by its body's radius and walks 3 s toward the box's middle.
  * Each walk meets the proxy, coming within 2 cm of the grown box, and no frame of it has the body's axis more than COLLISION_MARGIN inside that grown
  * box, so the walker is held a body's radius off the armour's plan box, never between its plates, on its stand or under its horse.
- * The world is the armour's step alone on the walker's workspace ground at the armour's floor, so what stops it is the armour's and nothing of the
- * court. The platform the parade stands on is 0.36 m high, over the walker's 0.35 m step, so in the finished model no visitor walks up to 22874;
+ * The world is the armour's step alone (a mounted armour's pieces of the parade's step, apart from the other's beside it) on the walker's workspace
+ * ground at the armour's floor, so what stops it is the armour's and nothing of the court. The platform the parade stands on is 0.36 m high, over the walker's 0.35 m step, so in the finished model no visitor walks up to 22874;
  * src/model/reach.test.ts and src/model/collection/placement.test.ts read the armours in the finished model.
  * The walk reads the proxy alone of each armour: its far form's material is passed (`userData.solid === false`), so the far form's triangles cost
  * the collision nothing.
@@ -21,12 +22,12 @@ import type { Material, Matrix4 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { Timeline } from '../../../build/timeline.js';
-import type { StepDef } from '../../../build/types.js';
+import type { Kit, StepDef } from '../../../build/types.js';
 import { GeometryBvhs } from '../../../walk/bvh-cache.js';
 import { COLLISION_MARGIN, CollisionWorld, collisionMeshes } from '../../../walk/collision.js';
 import { BODY, Walker } from '../../../walk/walker.js';
 import type { WalkInput } from '../../../walk/walker.js';
-import { FREYBERG, armorCourtSteps } from '../../mmw/armor-court.js';
+import { FREYBERG, LOCHNER, addKitRider, armorCourtSteps } from '../../mmw/armor-court.js';
 import { placed } from '../../mmw/shapes.js';
 import { armorSpace } from '../spaces-a.js';
 import { collectionStep } from '../place.js';
@@ -52,7 +53,12 @@ if (standing === undefined) throw new Error('The Arms and Armor Court places no 
 if (parade === undefined) throw new Error('The Arms and Armor Court has no parade step.');
 const ARMOURS: readonly Placed[] = [
   { id: standing.id, step: collectionStep(armorSpace), at: placed(standing.x, standing.floor, standing.z, standing.facing), floor: standing.floor },
-  { id: FREYBERG.id, step: parade, at: placed(FREYBERG.x, FREYBERG.y, FREYBERG.z, FREYBERG.turn), floor: FREYBERG.y },
+  ...[FREYBERG, LOCHNER].map((rider) => ({
+    id: rider.id,
+    step: { ...parade, id: `${parade.id}-${String(rider.id)}`, build: (kit: Kit): void => { addKitRider(kit, rider); } },
+    at: placed(rider.x, rider.y, rider.z, rider.turn),
+    floor: rider.y,
+  })),
 ];
 
 interface Walked {

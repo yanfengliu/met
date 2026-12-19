@@ -2,7 +2,8 @@
  * The fit-out pieces that are themselves objects of the collection (./fit-out.ts; docs/design/spec.md, Collection: Fit-out pieces), on the real sequence:
  * - each part's step tags the pieces that are the object's, and only those, with the object's own ID: every stone of the Temple of Dendur and of its
  *   gate, but not the flagstones, the base course or the rail; Diana's figure and the three blocks of her pedestal, but not the lamps; every piece of
- *   the loggia and of the choir screen. The pieces are told by their materials, which `PARTS` names for each step;
+ *   the loggia and of the choir screen; each armour for man and horse of the parade's front rank, its walk proxy and its far form, beside the
+ *   other's. The pieces are told by their materials, which `PARTS` names for each part, by its object and step;
  * - no step but a part's own carries a fit-out piece's tag, every fit-out record of the catalogue is built by some step, and every artwork tag in the
  *   whole sequence names a catalogue entry, a placeholder's in a collection step and a fit-out record's in its own steps, so the page has a card for
  *   whatever a look or a click can meet;
@@ -40,18 +41,20 @@ import { artworkTag, entryOf, stepArtworks } from './place.js';
 import { SPACES_A, dendurSpace } from './spaces-a.js';
 import { SPACES_B } from './spaces-b.js';
 
-/** Each part's step: the materials of the pieces that are the object's, and of the step's other pieces, by name. */
+/** Each part, by its object and its step: the materials of the pieces that are the object's, and of the step's pieces no fit-out piece's, by name. */
 const PARTS: Readonly<Record<string, { readonly tagged: readonly string[]; readonly plain: readonly string[] }>> = {
-  'dendur-gate': { tagged: ['sandstone'], plain: ['metalDark', 'rn-oldPaving'] },
-  'dendur-temple': { tagged: ['sandstone'], plain: ['rn-oldPaving'] },
-  'engelhard-sculpture': { tagged: ['rn-gilt', 'rn-whiteMarble'], plain: ['glass', 'rn-verdigris'] },
-  'engelhard-loggia': { tagged: ['limestone', 'rn-favrile'], plain: [] },
-  'medieval-hall-choir-screen': { tagged: ['core.gilt', 'core.screenIron', 'limestone'], plain: [] },
-  // The armour for man and horse 22874 is its walk proxy and its far form; the rest is the parade's other riders, banners, chandeliers and organ.
-  'armor-court-parade': { tagged: ['collection-armour', 'collection-armour-proxy'], plain: ['bronze', 'glass', 'metalDark', 'mmwClothBlue', 'mmwClothGold', 'mmwClothRed', 'mmwGilt', 'mmwSteel', 'wood'] },
+  '547802 dendur-gate': { tagged: ['sandstone'], plain: ['metalDark', 'rn-oldPaving'] },
+  '547802 dendur-temple': { tagged: ['sandstone'], plain: ['rn-oldPaving'] },
+  '11998 engelhard-sculpture': { tagged: ['rn-gilt', 'rn-whiteMarble'], plain: ['glass', 'rn-verdigris'] },
+  '133 engelhard-loggia': { tagged: ['limestone', 'rn-favrile'], plain: [] },
+  '201926 medieval-hall-choir-screen': { tagged: ['core.gilt', 'core.screenIron', 'limestone'], plain: [] },
+  // Each armour for man and horse of the front rank is its walk proxy and its far form; the rest is the back rank's riders, banners, chandeliers and organ.
+  '22874 armor-court-parade': { tagged: ['collection-armour', 'collection-armour-proxy'], plain: ['bronze', 'glass', 'metalDark', 'mmwClothBlue', 'mmwClothGold', 'mmwClothRed', 'mmwGilt', 'mmwSteel', 'wood'] },
+  '35739 armor-court-parade': { tagged: ['collection-armour', 'collection-armour-proxy'], plain: ['bronze', 'glass', 'metalDark', 'mmwClothBlue', 'mmwClothGold', 'mmwClothRed', 'mmwGilt', 'mmwSteel', 'wood'] },
 };
 
 const PART_STEPS = FIT_OUT_PIECES.flatMap((piece) => piece.parts.map((part) => ({ id: String(piece.id), ...part })));
+const PART_STEP_IDS: ReadonlySet<string> = new Set(PART_STEPS.map((part) => part.step));
 const COLLECTION_STEPS: ReadonlySet<string> = new Set([...SPACES_A, ...SPACES_B].map((def) => def.id));
 const artworkOf = (tag: PieceTag | null | undefined): string | null => (tag?.kind === 'artwork' ? tag.id : null);
 const names = (materials: Iterable<Material>): string[] => [...new Set([...materials].map((m) => m.name))].sort();
@@ -97,18 +100,20 @@ describe('the fit-out pieces’ tags', () => {
     const records = CATALOGUE.filter((e) => e.display === 'fit-out').map((e) => e.id);
     expect(FIT_OUT_PIECES.map((p) => p.id).sort((a, b) => a - b)).toEqual([...records].sort((a, b) => a - b));
     expect(Object.values(FIT_OUT).sort((a, b) => a - b)).toEqual([...records].sort((a, b) => a - b));
-    expect(PART_STEPS.map((p) => p.step).sort()).toEqual(Object.keys(PARTS).sort());
+    expect(PART_STEPS.map((p) => `${p.id} ${p.step}`).sort()).toEqual(Object.keys(PARTS).sort());
     for (const part of PART_STEPS) expect(Number.isFinite(part.floor) && part.name.length > 0, part.step).toBe(true);
   });
 
   it('tags in each part’s step the pieces that are the object’s, and only those, with its own ID', () => {
     const problems: string[] = [];
     for (const part of PART_STEPS) {
-      const want = PARTS[part.step];
+      const want = PARTS[`${part.id} ${part.step}`];
       if (want === undefined) continue;
       const pieces = collectStep(stepOf(part.step)).pieces;
+      // The step's other fit-out pieces, whose own parts are checked apart.
+      const siblings = new Set(PART_STEPS.filter((p) => p.step === part.step && p.id !== part.id).map((p) => p.id));
       const own = pieces.filter((p) => artworkOf(p.tag) === part.id);
-      const other = pieces.filter((p) => artworkOf(p.tag) !== part.id);
+      const other = pieces.filter((p) => artworkOf(p.tag) !== part.id && !siblings.has(artworkOf(p.tag) ?? ''));
       if (other.some((p) => p.tag !== null)) problems.push(`${part.step}: a piece tagged ${JSON.stringify(other.find((p) => p.tag !== null)?.tag)}`);
       if (names(own.map((p) => p.material)).join(' ') !== want.tagged.join(' ')) problems.push(`${part.step}: its tagged pieces are of ${names(own.map((p) => p.material)).join(', ')}; ${part.name} is of ${want.tagged.join(', ')}`);
       if (names(other.map((p) => p.material)).join(' ') !== want.plain.join(' ')) problems.push(`${part.step}: its untagged pieces are of ${names(other.map((p) => p.material)).join(', ') || 'nothing'}; the rest of the step is of ${want.plain.join(', ') || 'nothing'}`);
@@ -121,6 +126,7 @@ describe('the fit-out pieces’ tags', () => {
     expect(count('dendur-temple', FIT_OUT.templeOfDendur)).toBeGreaterThan(300);
     expect(count('medieval-hall-choir-screen', FIT_OUT.choirScreen)).toBeGreaterThan(300);
     expect(count('armor-court-parade', FIT_OUT.freybergArmour)).toBe(2);
+    expect(count('armor-court-parade', FIT_OUT.lochnerArmour)).toBe(2);
   });
 
   it('gives every artwork tag of the whole sequence a catalogue entry: a placeholder’s in a collection step, a fit-out record’s in its own steps alone', () => {
@@ -148,7 +154,7 @@ describe('the fit-out pieces’ tags', () => {
 
   it('gives every instance the fit-out steps draw the tag of the piece at its matrix', () => {
     const problems: string[] = [];
-    for (const built of tagged.steps.filter((s) => s.def.id in PARTS)) {
+    for (const built of tagged.steps.filter((s) => PART_STEP_IDS.has(s.def.id))) {
       const given = collectStep(built.def).pieces.map((p) => pieceKey(p.geometry.uuid, p.material, p.matrix.elements, artworkOf(p.tag) ?? 'none')).sort();
       const drawn: string[] = [];
       for (const mesh of built.meshes) {

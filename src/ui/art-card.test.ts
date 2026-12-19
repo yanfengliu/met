@@ -1,5 +1,5 @@
 /**
- * The artwork's card content from the catalogue (src/ui/art-card.ts `cardContent`; docs/design/spec.md, Collection: Labels): every one of the 98
+ * The artwork's card content from the catalogue (src/ui/art-card.ts `cardContent`; docs/design/spec.md, Collection: Labels): every one of the 99
  * entries gives a card with its title, its maker or, for a record naming neither artist nor culture, none (the stated fallback: the date alone), its
  * date, its medium, its gallery number and its object page on metmuseum.org under its own object ID, each record's text as plain text on one line (no
  * markup, line break or doubled space, as three titles carry them from the API); the size reads height by width by depth in
@@ -17,8 +17,8 @@ const AXES = [['h', 'height'], ['w', 'width'], ['d', 'depth']] as const;
 
 describe('the artwork’s card', () => {
   it('has every field it shows for every catalogue entry, or its stated fallback', () => {
-    // The 93 placeholders and the 5 fit-out records: 22874's gallery is its pick's, its record giving none (docs/research/collection.md, Galleries).
-    expect(CATALOGUE.length).toBe(98);
+    // The 93 placeholders and the 6 fit-out records: 22874's gallery is its pick's, its record giving none (docs/research/collection.md, Galleries).
+    expect(CATALOGUE.length).toBe(99);
     const problems: string[] = [];
     for (const entry of CATALOGUE) {
       const card = cardContent(entry);

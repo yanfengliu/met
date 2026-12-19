@@ -56,16 +56,37 @@ const COLUMN_H = LEVEL_2_NORTH - SLAB - 0.75 - LEVEL_1;
 const windowX = (k: number): number => X0 + (LENGTH * (k + 0.5)) / WINDOWS;
 
 /**
- * The parade's riders on the platform, facing south toward the court's entrance from the Great Hall side (P7): each one's place on the court's
- * axis and its step to the side. The first, which the court's preset shows largest, is the armour for man and horse presumably made for Baron
- * Pankraz von Freyberg (Met object 22874), built as itself by the armour kit (../collection/armour/mounted.ts); the other four are the generic
- * figure (./armor-figures.ts `mountedArmour`).
+ * The parade's armours for man and horse on the platform, facing south toward the court's entrance from the Great Hall side (P7), in two ranks of
+ * two as the court's photographs of 2025 show them (interior-images.md #104 and #105): each one's place on the court's axis and its step to the
+ * side, 0.95 m either side of the axis, the horse on the riders' left in each rank 0.6 m behind the one on their right (read on #105). In front, on
+ * the riders' right, the armour for man and horse 35739 (its man Kunz Lochner's), and on their left the one presumably made for Baron Pankraz von
+ * Freyberg (Met object 22874), both built as themselves by the armour kit (../collection/armour/mounted.ts); behind them, where the unidentified
+ * horse and 22757 stand, two of the generic figure (./armor-figures.ts `mountedArmour`).
  */
-const RIDERS = [[69.5, -1.1], [73.5, 1.0], [77.5, -0.9], [81.5, 1.1], [85.5, -0.3]] as const;
+const RIDERS = [[70.9, -0.95], [71.5, 0.95], [75.8, -0.95], [76.4, 0.95]] as const;
 const RIDER_Y = LEVEL_1 + 0.36;
 const RIDER_TURN = Math.PI;
-/** The Freyberg armour's Met object ID and its place: its frame's origin (the horse's middle, hooves on the platform) and its turn about the vertical. */
-export const FREYBERG = { id: FIT_OUT.freybergArmour, x: RIDERS[0][0], y: RIDER_Y, z: CZ + RIDERS[0][1], turn: RIDER_TURN } as const;
+/** A kit armour's Met object ID and its place: its frame's origin (the horse's middle, hooves on the platform) and its turn about the vertical. */
+export interface KitRider {
+  readonly id: number;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly turn: number;
+}
+export const LOCHNER = { id: FIT_OUT.lochnerArmour, x: RIDERS[0][0], y: RIDER_Y, z: CZ + RIDERS[0][1], turn: RIDER_TURN } as const;
+export const FREYBERG = { id: FIT_OUT.freybergArmour, x: RIDERS[1][0], y: RIDER_Y, z: CZ + RIDERS[1][1], turn: RIDER_TURN } as const;
+
+/**
+ * A kit armour as the collection places one (../collection/place.ts), each piece tagged with its object ID, a fit-out piece of the court
+ * (../collection/fit-out.ts `artworkKit`): its walk proxy, then its far form declaring its detailed form.
+ */
+export function addKitRider(kit: Kit, rider: KitRider): void {
+  const pieces = artworkKit(kit, rider.id);
+  const at = placed(rider.x, rider.y, rider.z, rider.turn);
+  pieces.add(unitBox(), armourProxyMaterial, at.clone().multiply(armourProxyMatrix(rider.id)));
+  pieces.addDetailed(armourFarGeometry(rider.id), armourFarMaterial, at, null, armourDetail(rider.id));
+}
 
 function buildFloor(kit: Kit): void {
   addBox(kit, mmwMaterials.armorFloor, X0, LEVEL_1, Z0, X1, LEVEL_1 + 0.03, Z1);
@@ -113,19 +134,17 @@ function buildArcades(kit: Kit): void {
 function buildParade(kit: Kit): void {
   const rider = mountedArmour();
   const dark = merged('armor-rider-dark', [[rider.horse], [rider.lance]]);
-  const cloths = [mmwMaterials.clothRed, mmwMaterials.clothBlue];
-  // The Freyberg armour as the collection places a kit armour (../collection/place.ts), each piece tagged with its object ID, a fit-out piece of the
-  // court (../collection/fit-out.ts `artworkKit`): its walk proxy, then its far form declaring its detailed form.
-  const freyberg = artworkKit(kit, FREYBERG.id);
-  const at = placed(FREYBERG.x, FREYBERG.y, FREYBERG.z, FREYBERG.turn);
-  freyberg.add(unitBox(), armourProxyMaterial, at.clone().multiply(armourProxyMatrix(FREYBERG.id)));
-  freyberg.addDetailed(armourFarGeometry(FREYBERG.id), armourFarMaterial, at, null, armourDetail(FREYBERG.id));
+  // The front rank, the kit's armours: 22874 first, as it was added alone before 35739 joined it.
+  addKitRider(kit, FREYBERG);
+  addKitRider(kit, LOCHNER);
+  // The back rank, the generic figure, both in one cloth: placeholders both, and neither colour is the photographs', which show riderless horses
+  // in steel bards there (interior-images.md #105). One cloth draws their caparisons in one mesh, as the wing's 162 meshes need.
   RIDERS.forEach(([x, dz], i) => {
-    if (i === 0) return;
+    if (i < 2) return;
     const m = placed(x, RIDER_Y, CZ + dz, RIDER_TURN);
     kit.add(dark, palette.metalDark, m);
     kit.add(rider.armour, mmwMaterials.steel, m);
-    kit.add(rider.caparison, cloths[i % 2] ?? mmwMaterials.clothRed, m);
+    kit.add(rider.caparison, mmwMaterials.clothRed, m);
   });
   // Heraldic banners on long poles from both walls, at two heights, in three colours (P7).
   const flag = banner();

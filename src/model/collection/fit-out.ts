@@ -1,8 +1,8 @@
 /**
  * Fit-out pieces that are themselves objects of The Met's collection (docs/design/spec.md, Collection: Fit-out pieces; docs/research/collection.md,
  * Fit-out pieces): the Temple of Dendur with its gate, Saint-Gaudens's Diana, Tiffany's loggia from Laurelton Hall, the choir screen from the
- * Cathedral of Valladolid and the armour for man and horse presumably made for Baron Pankraz von Freyberg, the first rider of the Arms and Armor
- * Court's parade. Each is built at its real form by its area's own steps, not by the collection's, so no placeholder is built for it:
+ * Cathedral of Valladolid, and the two armours for man and horse of the Arms and Armor Court's parade's front rank: the one presumably made for
+ * Baron Pankraz von Freyberg and 35739, its man Kunz Lochner's. Each is built at its real form by its area's own steps, not by the collection's, so no placeholder is built for it:
  * picks.ts lists it under its space's `fitOut`, the catalogue keeps its record alone (catalogue.ts, display "fit-out"), and its builder adds its
  * pieces through `artworkKit`, which tags each with its Met object ID as a placeholder's pieces are tagged (place.ts `artworkTag`). So the look
  * target and an orbit-view click find it as they find a placeholder, and the page shows its card (Collection: Labels).
@@ -17,7 +17,7 @@ import { artworkTag } from './place.js';
 import type { FitOutEntry } from './types.js';
 
 /** The Met's object IDs of the fit-out pieces (picks.ts `fitOut`), by the names their builders use. */
-export const FIT_OUT = { templeOfDendur: 547802, diana: 11998, laureltonLoggia: 133, choirScreen: 201926, freybergArmour: 22874 } as const;
+export const FIT_OUT = { templeOfDendur: 547802, diana: 11998, laureltonLoggia: 133, choirScreen: 201926, freybergArmour: 22874, lochnerArmour: 35739 } as const;
 
 /** The catalogue's record of fit-out piece `id`, or a throw naming it and the fix. */
 export function fitOutEntryOf(id: number): FitOutEntry {
@@ -88,4 +88,5 @@ export const FIT_OUT_PIECES: readonly FitOutPiece[] = [
   // Looked at from the court's paving, 3 cm over the main floor (mmw/armor-court.ts `buildFloor`): the parade's platform, 0.36 m, is over the
   // walker's step.
   { id: FIT_OUT.freybergArmour, parts: [{ name: 'the armour for man and horse 22874', step: 'armor-court-parade', floor: MAIN_FLOOR_Y + 0.03 }] },
+  { id: FIT_OUT.lochnerArmour, parts: [{ name: 'the armour for man and horse 35739', step: 'armor-court-parade', floor: MAIN_FLOOR_Y + 0.03 }] },
 ];

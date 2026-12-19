@@ -1,27 +1,32 @@
 /**
  * The detail layer's objects in the browser (docs/design/spec.md, Page: Detail layer): the standing Italian armour for field and tilt, 22973, and
- * the armour for man and horse 22874, the parade's first rider, in the Arms and Armor Court (src/model/collection/armour/far.ts), each detailed form
- * and mid form built in the page's worker and drawn with the patterned material.
- * - Walking up to 22874 with W held, from west of the court on its axis, 14.3 m from it, past its mid form's reach of 12 m and within its lead:
- *   the first frame that draws a patterned form uploads its buffers in the middle of a walk (work unit 35, review 1's coverage gap), and so does the
- *   frame that swaps its mid form for its detailed form within 3 m. The test holds that the page draws nothing at the walk's start, that the mid
- *   form is first drawn in the walk and the detailed form later in it, that 22874 is drawn in one form or the other in every frame from the first,
- *   so its cheap form never shows between, and that the page links no WebGL program in any frame of the walk, counted by a wrapper of `linkProgram`
- *   the test puts in before the page loads: the layer's programs are linked when its first form arrives (src/viewer/detail-layer.ts, Programs),
- *   and the walk starts once the mid form, built ahead, is here. Linked in a frame of the walk, as before the layer linked its programs ahead, the
+ * the armours for man and horse 22874 and 35739, the parade's front rank, in the Arms and Armor Court (src/model/collection/armour/far.ts), each
+ * detailed form and mid form built in the page's worker and drawn with the patterned material.
+ * - Walking up to the front rank with W held, from west of the court on its axis, 15.5 m from 35739 and 16.2 m from 22874, past their mid forms'
+ *   reach of 12 m and within their lead: the first frame that draws each one's patterned form uploads its buffers in the middle of a walk (work unit
+ *   35, review 1's coverage gap), and so does the frame that swaps 35739's mid form for its detailed form within 3 m. The test holds that the page
+ *   draws nothing at the walk's start, that each one's mid form is first drawn in the walk and 35739's detailed form later in it, that from its
+ *   first frame each is drawn in one form or the other in every frame, so its cheap form never shows between, and that the page links no WebGL
+ *   program in any frame of the walk, counted by a wrapper of `linkProgram` the test puts in before the page loads: the layer's programs are linked
+ *   when its first form arrives (src/viewer/detail-layer.ts, Programs), and the walk starts once both mid forms, built ahead, are here. Each frame's
+ *   forms are read from its triangles, the one set of the placed armours' forms that adds up to them. Linked in a frame of the walk, as before the layer linked its programs ahead, the
  *   program stalled it 167 to 183 ms. The test prints every frame's interval around each first draw and the worst of the walk, a reading, not
  *   asserted, since the GPU driver's own cache of compiled shaders can outlive the browser and make a timing warmer than a visitor's first. It runs
  *   first in this file: the e2e workers share one browser, one test at a time in the file's order (playwright.config.ts), and a program linked
  *   once is cached in its GPU process.
  * - Then, each opened under `shot=1`, whose first ready frame shows every wanted form: walking 2 m before 22973, on the parade's platform
- *   (`walk=1&spawn=x,y,z,tx,ty,tz`), the layer holds two objects, draws 22973 in detail, its 55,358 triangles, and 22874, 8.9 m off, in its mid form,
- *   its 29,786, in two calls, none failed, and 22973's mid form, to step down to, is built ahead, kept or still building; walking 2.2 m from
- *   22874, on the court's paving beside the platform, where its card's view stands (src/model/collection/fit-out-testing.ts), the layer draws 22874
- *   alone, in detail, its 110,106 triangles in one call, kept, none failed, and builds ahead its mid form and 22973's, 12.05 m off, just past that
- *   form's reach. Each card is the one shown, the far form answering the look target as the cheap form does, and the page logs no error, so the
- *   worker's module loaded and the patterned program compiled. Before 22973 the armours' polished steel, their far forms' material and the
- *   layer's patterned one, mirrors the court and is lit by the room (`window.__met.steel`, src/viewer/steel-environment.ts `steelFacts`).
- * - From the court's preset at the west end: the layer draws 22874, 10.4 m off, in its mid form, and nothing of 22973, 21 m off.
+ *   (`walk=1&spawn=x,y,z,tx,ty,tz`), the layer holds three objects, draws 22973 in detail, its 55,358 triangles, and 22874 and 35739, 7.0 m and
+ *   7.5 m off, in their mid forms, their 29,786 and 34,889, in three calls, none failed, and 22973's mid form, to step down to, is built ahead, kept
+ *   or still building; walking 2.2 m from 22874 or 2.1 m from 35739, on the court's paving north or south of the platform, where its card's view
+ *   stands (src/model/collection/fit-out-testing.ts), the layer draws it in detail, kept, and the other and 22973, 3.8 or 4.1 m and 11.8 or 10.7 m
+ *   off, in their mid forms, in three calls, none failed: 163,937 triangles, and by 35739 193,195, the most of any place in the court
+ *   (src/model/sight.test.ts `COURT_WORST`); and builds ahead its mid form and the other's detailed form, within its lead. Each card is the one
+ *   shown, the far form answering the look target as the cheap form does, and the page logs no error, so the worker's module loaded and the
+ *   patterned program compiled. Before 22973 the armours' polished steel, their far forms' material and the layer's patterned one, mirrors the
+ *   court and is lit by the room (`window.__met.steel`, src/viewer/steel-environment.ts `steelFacts`).
+ * - From the court's preset at the west end: the layer draws 35739 and 22874, 11.0 m and 11.7 m off, in their mid forms, and nothing of 22973,
+ *   20.8 m off. 22874 stands 0.25 m within its mid form's reach of 12 m (2026-12-19), and the test reads each one's distance from the preset's
+ *   camera to its far form's box itself, so a move that leaves one at its far form fails with its distance.
  * - From an orbit camera straight before 22973's breastplate, its etched bands' ornament is drawn at 2 m on a canvas 720 pixels tall, where a pixel
  *   spans 0.09 of a band, and fades to its mean tone where a pixel spans its strokes (src/viewer/detail-pattern.ts `BAND_FADE`): at 2.9 m on a
  *   canvas 360 pixels tall, in detail, and at 4.5 m on one 720 tall, in its mid form. Each reading is of the speckled pixels about the
@@ -47,17 +52,26 @@ import { FORMS } from '../../src/build/form-kinds.js';
 import type * as Forms from '../../src/build/forms.js';
 import type { FormRegistry, FormReply } from '../../src/build/forms.js';
 import type { FormRecord } from '../../src/build/types.js';
+import { Vector3 } from 'three';
+
 import { MID_DIGESTS, NEAR_DIGESTS } from '../../src/model/collection/armour/digests-testing.js';
-import { armourDetail, PLACED_ARMOURS } from '../../src/model/collection/armour/far.js';
+import { ARMOUR_MID_REACH, armourDetail, armourFarGeometry, PLACED_ARMOURS } from '../../src/model/collection/armour/far.js';
 import { FIT_OUT } from '../../src/model/collection/fit-out.js';
 import { FIT_OUT_VIEWS, spawnText } from '../../src/model/collection/fit-out-testing.js';
+import { FREYBERG, LOCHNER } from '../../src/model/mmw/armor-court.js';
+import { placed } from '../../src/model/mmw/shapes.js';
 import { MAX_PIXELS } from '../../src/viewer/contact-shading.js';
+import { distanceTo } from '../../src/viewer/detail-near.js';
 import { facts, open, settle, watchErrors } from './helpers.js';
 import type { Facts } from './helpers.js';
 
 /** The feet on the parade's platform 2.2 m before 22973's front, looking at its breastplate. */
 const BEFORE = [79.4, 4.45, -80.4, 79.4, 5.1, -82.6] as const;
-const FREYBERG_VIEW = FIT_OUT_VIEWS.find((view) => view.id === FIT_OUT.freybergArmour);
+/** Each armour for man and horse of the front rank by its card's view (src/model/collection/fit-out-testing.ts): what the layer draws from there. */
+const RIDER_VIEWS = [
+  { id: FIT_OUT.freybergArmour, off: '2.2 m', others: '35739, 3.8 m off', triangles: 110_106 + 34_889 + 18_942 },
+  { id: FIT_OUT.lochnerArmour, off: '2.1 m', others: '22874, 4.1 m off', triangles: 144_467 + 29_786 + 18_942 },
+] as const;
 /** The middle of 22973's breastplate, which an orbit camera straight before it looks at; that a click there shows 22973's card is asserted. */
 const BREAST = [79.4, 5.35, -82.6] as const;
 /** How far a pixel's luminance (0 to 1) may stand off the median of its 3 by 3 neighbours before it counts as a speckle. */
@@ -154,10 +168,10 @@ async function reference(page: Page, query: string, width: number, height: numbe
   return { area, facts };
 }
 
-/** The feet west of the court's west opening, on its axis, 14.3 m from 22874, looking east along it to the parade (src/model/mmw/armor-court.ts). */
+/** The feet west of the court's west opening, on its axis, 15.5 m from 35739, looking east along it to the parade (src/model/mmw/armor-court.ts). */
 const WEST_OF_COURT = [54, 4.12, -79.4, 70, 5.72, -79.4] as const;
 
-/** A frame of the walk: its time, the triangles the layer draws after the page's own frame, which runs first in each frame (src/main.ts), and the programs linked by then. */
+/** A frame of the walk: its time, the triangles the layer draws after the page's own frame, which runs first in each frame (src/main.ts), the eye's x and the programs linked by then. */
 interface Frame {
   readonly t: number;
   readonly triangles: number;
@@ -165,8 +179,27 @@ interface Frame {
   readonly links: number;
 }
 
-test.describe('the detail layer, with the armours 22973 and 22874', () => {
-  test('draws 22874 in its mid form, then in detail, in the middle of a walk up to it, never neither, linking no program in the walk', async ({ page }) => {
+/** The placed armours' forms that add up to `triangles`, each armour in one form or none, by every set of them: more than one set to a count fails the walk's test. */
+function formSets(): ReadonlyMap<number, readonly ReadonlyMap<string, 'mid' | 'near'>[]> {
+  const ids = Object.keys(PLACED_ARMOURS);
+  const sets = new Map<number, ReadonlyMap<string, 'mid' | 'near'>[]>();
+  for (let code = 0; code < 3 ** ids.length; code += 1) {
+    const set = new Map<string, 'mid' | 'near'>();
+    let triangles = 0;
+    ids.forEach((id, k) => {
+      const tier = Math.floor(code / 3 ** k) % 3;
+      const armour = PLACED_ARMOURS[Number(id)];
+      if (armour === undefined || tier === 0) return;
+      set.set(id, tier === 1 ? 'mid' : 'near');
+      triangles += tier === 1 ? armour.mid : armour.triangles;
+    });
+    sets.set(triangles, [...(sets.get(triangles) ?? []), set]);
+  }
+  return sets;
+}
+
+test.describe('the detail layer, with the armours 22973, 22874 and 35739', () => {
+  test('draws the front rank in their mid forms, then 35739 in detail, in the middle of a walk up to them, never neither, linking no program in the walk', async ({ page }) => {
     const errors = watchErrors(page);
     await page.addInitScript(() => {
       const links: number[] = [];
@@ -180,8 +213,8 @@ test.describe('the detail layer, with the armours 22973 and 22874', () => {
     });
     const f = await open(page, `walk=1&spawn=${WEST_OF_COURT.join(',')}`);
     expect([f.walk.mode, f.walk.onGround, f.detail.wanted, f.detail.drawn]).toEqual(['walk', true, 0, 0]);
-    // 22874's mid form, built ahead, here, and a frame drawn since, in which the layer had its programs linked.
-    await page.waitForFunction(() => (window.__met?.detail.kept ?? 0) >= 1);
+    // Both mid forms, built ahead, here, and a frame drawn since, in which the layer had its programs linked.
+    await page.waitForFunction(() => (window.__met?.detail.kept ?? 0) >= 2);
     await page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => { requestAnimationFrame(resolve); }); }));
     // Every frame for 7 s with W held.
     await page.keyboard.down('KeyW');
@@ -197,15 +230,14 @@ test.describe('the detail layer, with the armours 22973 and 22874', () => {
       requestAnimationFrame(tick);
     }), 7000);
     await page.keyboard.up('KeyW');
-    // 22874's forms by their triangles, alone or with 22973's mid form, which the walk's end may come within the reach of.
-    const [rider, standing] = [PLACED_ARMOURS[22874], PLACED_ARMOURS[22973]];
-    if (rider === undefined || standing === undefined) throw new Error('The model places no armour 22874 or 22973 (src/model/collection/armour/far.ts).');
-    const his = (triangles: number): 'mid' | 'near' | null => {
-      const own = triangles === standing.mid ? 0 : triangles > standing.mid && [rider.mid, rider.triangles].includes(triangles - standing.mid) ? triangles - standing.mid : triangles;
-      return own === rider.mid ? 'mid' : own === rider.triangles ? 'near' : null;
-    };
-    const first = frames.findIndex((frame) => his(frame.triangles) !== null);
-    const near = frames.findIndex((frame) => his(frame.triangles) === 'near');
+    // Each frame's forms by its triangles: the walk's end may come within 22973's mid form's reach too.
+    const sets = formSets();
+    expect([...sets].filter(([, list]) => list.length > 1).map(([triangles]) => triangles), 'the counts more than one set of the armours’ forms adds up to').toEqual([]);
+    const drawn = frames.map((frame) => sets.get(frame.triangles)?.[0] ?? null);
+    const rank = [String(FIT_OUT.lochnerArmour), String(FIT_OUT.freybergArmour)];
+    const firstOf = (id: string): number => drawn.findIndex((set) => set?.has(id) === true);
+    const [first, second] = rank.map(firstOf) as [number, number];
+    const near = drawn.findIndex((set) => set?.get(rank[0] ?? '') === 'near');
     const linked = frames.flatMap((frame, i) => (i > 0 && frame.links > (frames[i - 1]?.links ?? frame.links) ? [i] : []));
     const intervals = frames.slice(1).map((frame, i) => frame.t - (frames[i]?.t ?? frame.t));
     const around = (k: number): string => intervals.slice(Math.max(0, k - 4), k + 4).map((ms) => ms.toFixed(1)).join(', ');
@@ -213,25 +245,29 @@ test.describe('the detail layer, with the armours 22973 and 22874', () => {
     const median = sorted[Math.floor(sorted.length / 2)] ?? Number.NaN;
     const worst = Math.max(...intervals);
     const at = (k: number): string => `frame ${String(k)} at x ${(frames[k]?.x ?? Number.NaN).toFixed(2)}, the intervals from frame ${String(Math.max(0, k - 4))} ${around(k)} ms`;
-    console.log(`walking up to 22874: ${String(frames.length)} frames over 7 s to x ${(frames.at(-1)?.x ?? Number.NaN).toFixed(2)}, median interval ${median.toFixed(2)} ms; its mid form first drawn in ${at(first)}; in detail in ${at(near)}; the worst ${worst.toFixed(1)} ms, after frame ${String(intervals.indexOf(worst))}; ${String(frames[0]?.links ?? 0)} programs linked before the walk, ${String(linked.length)} in it`);
-    expect(first, 'a frame of the walk draws 22874').toBeGreaterThan(0);
-    expect(his(frames[first]?.triangles ?? 0), 'in its mid form').toBe('mid');
-    expect(near, 'a later frame of the walk draws it in detail').toBeGreaterThan(first);
-    const neither = frames.flatMap((frame, i) => (i >= first && his(frame.triangles) === null ? [`frame ${String(i)}: ${String(frame.triangles)} triangles`] : []));
-    expect(neither, 'the frames from the first that draw 22874 in neither form').toEqual([]);
+    console.log(`walking up to the front rank: ${String(frames.length)} frames over 7 s to x ${(frames.at(-1)?.x ?? Number.NaN).toFixed(2)}, median interval ${median.toFixed(2)} ms; 35739's mid form first drawn in ${at(first)}; 22874's in ${at(second)}; 35739 in detail in ${at(near)}; the worst ${worst.toFixed(1)} ms, after frame ${String(intervals.indexOf(worst))}; ${String(frames[0]?.links ?? 0)} programs linked before the walk, ${String(linked.length)} in it`);
+    const unread = frames.flatMap((frame, i) => (drawn[i] === null ? [`frame ${String(i)}: ${String(frame.triangles)} triangles`] : []));
+    expect(unread, 'the frames whose triangles no set of the armours’ forms adds up to').toEqual([]);
+    for (const id of rank) {
+      expect(firstOf(id), `a frame of the walk draws ${id}`).toBeGreaterThan(0);
+      expect(drawn[firstOf(id)]?.get(id), `${id} first in its mid form`).toBe('mid');
+    }
+    expect(near, 'a later frame of the walk draws 35739 in detail').toBeGreaterThan(first);
+    const neither = frames.flatMap((_, i) => rank.filter((id) => i >= firstOf(id) && drawn[i]?.has(id) !== true).map((id) => `frame ${String(i)}: ${id}`));
+    expect(neither, 'the frames from each one’s first that draw it in neither form').toEqual([]);
     expect(linked, 'the frames of the walk that link a program').toEqual([]);
     expect(Number.isFinite(worst)).toBe(true);
     errors.expectClean();
   });
 
-  test('draws 22973 in detail from 2 m before it and 22874 in its mid form, built in the worker, with 22973’s card', async ({ page }) => {
+  test('draws 22973 in detail from 2 m before it and the front rank in their mid forms, built in the worker, with 22973’s card', async ({ page }) => {
     const errors = watchErrors(page);
     const f = await open(page, `shot=1&walk=1&spawn=${BEFORE.join(',')}`);
     expect(f.warnings).toEqual([]);
     expect([f.walk.mode, f.walk.onGround]).toEqual(['walk', true]);
-    expect({ ...f.detail, building: 0, kept: 0, bytes: 0 }).toEqual({ objects: 2, wanted: 2, drawn: 2, mid: 1, triangles: 55_358 + 29_786, calls: 2, building: 0, kept: 0, failed: 0, bytes: 0 });
-    // The two forms drawn kept, and 22973's mid form, built ahead, kept or building.
-    expect([f.detail.kept >= 2, f.detail.kept + f.detail.building]).toEqual([true, 3]);
+    expect({ ...f.detail, building: 0, kept: 0, bytes: 0 }).toEqual({ objects: 3, wanted: 3, drawn: 3, mid: 2, triangles: 55_358 + 29_786 + 34_889, calls: 3, building: 0, kept: 0, failed: 0, bytes: 0 });
+    // The three forms drawn kept, and 22973's mid form, built ahead, kept or building.
+    expect([f.detail.kept >= 3, f.detail.kept + f.detail.building]).toEqual([true, 4]);
     expect(f.detail.bytes).toBeGreaterThan(0);
     expect(f.label?.id).toBe('22973');
     // The armours' polished steel, their far forms' material and the layer's that draws their forms, mirroring the court and lit by the room.
@@ -239,32 +275,46 @@ test.describe('the detail layer, with the armours 22973 and 22874', () => {
     errors.expectClean();
   });
 
-  test('draws 22874 in detail from 2.2 m off on the court’s paving, built in the worker, with its card', async ({ page }) => {
-    const errors = watchErrors(page);
-    if (FREYBERG_VIEW === undefined) throw new Error('No view of the armour 22874 in src/model/collection/fit-out-testing.ts.');
-    const f = await open(page, `shot=1&walk=1&spawn=${spawnText(FREYBERG_VIEW)}`);
-    expect(f.warnings).toEqual([]);
-    expect([f.walk.mode, f.walk.onGround]).toEqual(['walk', true]);
-    expect({ ...f.detail, building: 0, kept: 0 }).toEqual({ objects: 2, wanted: 1, drawn: 1, mid: 0, triangles: 110_106, calls: 1, building: 0, kept: 0, failed: 0, bytes: f.detail.bytes });
-    // Its form kept, and its mid form and 22973's, built ahead, kept or building.
-    expect([f.detail.kept >= 1, f.detail.kept + f.detail.building]).toEqual([true, 3]);
-    expect(f.detail.bytes).toBeGreaterThan(0);
-    expect(f.label?.id).toBe(String(FIT_OUT.freybergArmour));
-    errors.expectClean();
-  });
+  for (const rider of RIDER_VIEWS) {
+    test(`draws ${String(rider.id)} in detail from ${rider.off} off on the court’s paving, and ${rider.others} and 22973 in their mid forms, built in the worker, with its card`, async ({ page }) => {
+      const errors = watchErrors(page);
+      const view = FIT_OUT_VIEWS.find((v) => v.id === rider.id);
+      if (view === undefined) throw new Error(`No view of the armour ${String(rider.id)} in src/model/collection/fit-out-testing.ts.`);
+      const f = await open(page, `shot=1&walk=1&spawn=${spawnText(view)}`);
+      expect(f.warnings).toEqual([]);
+      expect([f.walk.mode, f.walk.onGround]).toEqual(['walk', true]);
+      expect({ ...f.detail, building: 0, kept: 0 }).toEqual({ objects: 3, wanted: 3, drawn: 3, mid: 2, triangles: rider.triangles, calls: 3, building: 0, kept: 0, failed: 0, bytes: f.detail.bytes });
+      // The three forms drawn kept, and its mid form and the other's detailed form, built ahead, kept or building.
+      expect([f.detail.kept >= 3, f.detail.kept + f.detail.building]).toEqual([true, 5]);
+      expect(f.detail.bytes).toBeGreaterThan(0);
+      expect(f.label?.id).toBe(String(rider.id));
+      errors.expectClean();
+    });
+  }
 
-  test('draws 22874 in its mid form from the court’s preset, and nothing of 22973', async ({ page }) => {
+  test('draws the front rank in their mid forms from the court’s preset, each within its mid form’s reach by the distance it reads, and nothing of 22973', async ({ page }) => {
     const errors = watchErrors(page);
     const f = await open(page, 'shot=1&view=int-arms-armor-court');
     expect(f.view).toBe('int-arms-armor-court');
-    expect([f.detail.objects, f.detail.wanted, f.detail.drawn, f.detail.mid, f.detail.triangles, f.detail.calls, f.detail.failed]).toEqual([2, 1, 1, 1, 29_786, 1, 0]);
+    // Each one's far form's box as the model places it (src/model/mmw/armor-court.ts `addKitRider`), and its distance from the camera, the near
+    // set's eye: 22874's 11.75 m, 0.25 m within the reach (2026-12-19).
+    const eye = new Vector3(...f.camera.position);
+    for (const rider of [FREYBERG, LOCHNER]) {
+      const geometry = armourFarGeometry(rider.id);
+      geometry.computeBoundingBox();
+      const box = geometry.boundingBox?.clone().applyMatrix4(placed(rider.x, rider.y, rider.z, rider.turn));
+      if (box === undefined) throw new Error(`The armour ${String(rider.id)}'s far form has no box.`);
+      const distance = distanceTo(box, eye);
+      expect(distance, `${String(rider.id)}’s far form ${distance.toFixed(2)} m from the preset’s camera, within its mid form’s reach of ${String(ARMOUR_MID_REACH)} m`).toBeLessThanOrEqual(ARMOUR_MID_REACH);
+    }
+    expect([f.detail.objects, f.detail.wanted, f.detail.drawn, f.detail.mid, f.detail.triangles, f.detail.calls, f.detail.failed]).toEqual([3, 2, 2, 2, 29_786 + 34_889, 2, 0]);
     errors.expectClean();
   });
 
   test('draws 22973’s etched bands in their mean tone once a pixel spans their ornament’s strokes, in detail and in its mid form, and at 2 m with their ornament', async ({ page }) => {
     const errors = watchErrors(page);
-    const [standing, rider] = [PLACED_ARMOURS[22973], PLACED_ARMOURS[22874]];
-    if (standing === undefined || rider === undefined) throw new Error('The model places no armour 22973 or 22874 (src/model/collection/armour/far.ts).');
+    const [standing, rider, lochner] = [PLACED_ARMOURS[22973], PLACED_ARMOURS[22874], PLACED_ARMOURS[35739]];
+    if (standing === undefined || rider === undefined || lochner === undefined) throw new Error('The model places no armour 22973, 22874 or 35739 (src/model/collection/armour/far.ts).');
     // From an orbit camera straight before the breastplate's middle, on a canvas `height` pixels tall: the speckles of a region 16 cm wide and 24
     // cm tall about it, read before the click, and with a `scale` those of its reference drawn that many times as wide and tall.
     const look = async (metres: number, height: number, scale: number | null) => {
@@ -298,9 +348,9 @@ test.describe('the detail layer, with the armours 22973 and 22874', () => {
       `22973's breastplate: the share of speckled pixels at 2 m, in detail, ${near.speckled.toFixed(3)}; the share speckled in the frame and not in its reference, drawn four and three times as wide and tall with the bands held at their mean tone, ${nearFaded.added.toFixed(3)} at 2.9 m on the small canvas, in detail, and ${midFaded.added.toFixed(3)} at 4.5 m, in its mid form (the frame's own share ${nearFaded.speckled.toFixed(3)} and ${midFaded.speckled.toFixed(3)}, the reference's ${nearFaded.referenced.toFixed(3)} and ${midFaded.referenced.toFixed(3)})`,
     );
     for (const [where, reading] of [['at 2 m', near], ['at 2.9 m on the small canvas', nearFaded]] as const) {
-      expect([reading.detail.drawn, reading.detail.mid, reading.detail.triangles], `${where}: 22973 in detail, 22874 in its mid form`).toEqual([2, 1, standing.triangles + rider.mid]);
+      expect([reading.detail.drawn, reading.detail.mid, reading.detail.triangles], `${where}: 22973 in detail, the front rank in their mid forms`).toEqual([3, 2, standing.triangles + rider.mid + lochner.mid]);
     }
-    expect([midFaded.detail.drawn, midFaded.detail.mid, midFaded.detail.triangles], 'at 4.5 m: both in their mid forms').toEqual([2, 2, standing.mid + rider.mid]);
+    expect([midFaded.detail.drawn, midFaded.detail.mid, midFaded.detail.triangles], 'at 4.5 m: all three in their mid forms').toEqual([3, 3, standing.mid + rider.mid + lochner.mid]);
     expect(near.speckled, 'at 2 m the ornament is drawn').toBeGreaterThan(0.08);
     expect(nearFaded.added, 'at 2.9 m on the small canvas the detailed form’s bands are their mean tone: pixels speckled in the frame and not in its reference').toBeLessThanOrEqual(0.03);
     expect(midFaded.added, 'at 4.5 m the mid form’s bands are their mean tone: pixels speckled in the frame and not in its reference').toBeLessThanOrEqual(0.03);
@@ -354,7 +404,7 @@ test.describe('the detail layer, with the armours 22973 and 22874', () => {
         workerMs: replies.map((reply) => ('ms' in reply ? reply.ms : Number.NaN)),
       };
     }, { json: JSON.stringify(records), urls });
-    console.log(`the armours ${ids.join(', ')}, each detailed and mid, built in Chrome: on the page's thread ${built.thread.join(', ')} (${built.triangles.join(', ')} triangles, ${built.threadMs.toFixed(0)} ms for all four), in its worker ${built.worker.join(', ')} (${built.workerMs.map((ms) => ms.toFixed(0)).join(', ')} ms); pinned ${pinned.join(', ')}`);
+    console.log(`the armours ${ids.join(', ')}, each detailed and mid, built in Chrome: on the page's thread ${built.thread.join(', ')} (${built.triangles.join(', ')} triangles, ${built.threadMs.toFixed(0)} ms for all ${String(records.length)}), in its worker ${built.worker.join(', ')} (${built.workerMs.map((ms) => ms.toFixed(0)).join(', ')} ms); pinned ${pinned.join(', ')}`);
     expect(built.thread, 'built on the page’s thread').toEqual(pinned);
     expect(built.worker, 'built in the page’s worker').toEqual(pinned);
     errors.expectClean();

@@ -43,11 +43,12 @@ interface Placed {
 
 /**
  * The armours of the kit's tables the model places, by Met object id: standing (./standing.ts STANDING) or mounted (./mounted.ts MOUNTED), with
- * their detailed and mid forms' triangles (held by ./kit.test.ts and ./mounted.test.ts).
+ * their detailed and mid forms' triangles (held by ./kit.test.ts, ./mounted.test.ts and ./lochner.test.ts).
  */
 export const PLACED_ARMOURS: Readonly<Record<number, Placed>> = {
   22973: { kind: 'standing', triangles: 55_358, mid: 18_942 },
   22874: { kind: 'mounted', triangles: 110_106, mid: 29_786 },
+  35739: { kind: 'mounted', triangles: 144_467, mid: 34_889 },
 };
 
 /** Whether the collection places object `id` as a standing kit armour among its placeholders (a mounted one stands in the parade's step). */
