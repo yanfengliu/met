@@ -1,10 +1,12 @@
 /**
- * The Arms and Armor Court's relative tones, read in its render from fixed cameras (work unit 35, the court-colour pass, which set them from the
- * court's photographs; their readings and the render's are in docs/work/35_artifacts-and-exhibits/plan.md). Each value is the pass's reading in
- * this browser, held within 15%: the placed armours' steel against the court's wall; the horses' coat and 35739's olive reins against it, in light,
- * warmth (R/B) and green (G/B); 35739's haute-piece against its breastplate; and the back rank's placeholder steel against the wall, which mirrors
- * the placed armours' court and so reads within their plates' tones in the same frame, where before it read a tenth of them, near black. 35739's far
- * form is held within a tenth of its mid form's tone across the hand-over, 12 m off, where the far form read 14% and 32% lighter before the pass.
+ * The Arms and Armor Court's relative tones, read in its render from fixed cameras (work unit 35: the court-colour pass set them from the court's
+ * photographs, and the steel room pass re-pinned them when the steel came to mirror the court as the page draws it, at its own reflectance; the
+ * photographs' readings and the render's, before and after, are in docs/work/35_artifacts-and-exhibits/plan.md). Each value is the steel room
+ * pass's reading in this browser, held within 15%: the placed armours' steel against the court's wall; the horses' coat and 35739's olive reins
+ * against it, in light, warmth (R/B) and green (G/B); 35739's haute-piece against its breastplate; and the back rank's placeholder steel against
+ * the wall, which mirrors the placed armours' court and so reads within their plates' tones in the same frame, where before the court-colour pass
+ * it read a tenth of them, near black. 35739's far form is held within a tenth of its mid form's tone across the hand-over, 12 m off, where the
+ * far form read 14% and 32% lighter before the court-colour pass.
  * Every box lies wholly inside its part in a render of the same camera that drew each role in a flat colour of its own; a box's reading is its
  * mean linear colour, read from the drawing buffer.
  */
@@ -79,9 +81,9 @@ test('the court’s steel, coat, olive reins, haute-piece and back rank keep the
     rein: [564, 529, 588, 541],
   });
   const wall = c('wall');
-  for (const [part, want] of [['breast', 0.125], ['peytralLeft', 0.265], ['peytralRight', 0.179]] as const) near(c(part).y / wall.y, want, 0.15, `35739’s ${part} against the wall`);
-  near(c('haute').y / c('breast').y, 0.102, 0.15, 'the haute-piece’s face against the breastplate');
-  for (const [part, light, warmth, green] of [['coat', 0.072, 2.21, 1.31], ['rein', 0.077, 2.09, 1.56]] as const) {
+  for (const [part, want] of [['breast', 0.37], ['peytralLeft', 0.645], ['peytralRight', 0.425]] as const) near(c(part).y / wall.y, want, 0.15, `35739’s ${part} against the wall`);
+  near(c('haute').y / c('breast').y, 0.514, 0.15, 'the haute-piece’s face against the breastplate');
+  for (const [part, light, warmth, green] of [['coat', 0.064, 2.356, 1.349], ['rein', 0.067, 2.276, 1.657]] as const) {
     near(c(part).y / wall.y, light, 0.15, `the ${part}’s light against the wall`);
     near(c(part).rb / wall.rb, warmth, 0.15, `the ${part}’s warmth against the wall`);
     near(c(part).gb / wall.gb, green, 0.15, `the ${part}’s green against the wall`);
@@ -105,7 +107,7 @@ test('the court’s steel, coat, olive reins, haute-piece and back rank keep the
   const tone = (part: string): number => a(part).y / a('wall').y;
   const plates = ['peytral35739', 'peytral22874', 'breast35739', 'breast22874'].map(tone);
   const [low, high] = [Math.min(...plates), Math.max(...plates)];
-  for (const [part, want] of [['backLeft', 0.512], ['backRight', 0.499]] as const) {
+  for (const [part, want] of [['backLeft', 0.647], ['backRight', 0.65]] as const) {
     near(tone(part), want, 0.15, `the back rank’s ${part} against the wall`);
     expect.soft(tone(part), `the back rank’s ${part}, ${tone(part).toFixed(3)}, at least the placed armours’ darkest plate, ${low.toFixed(3)}`).toBeGreaterThanOrEqual(low);
     expect.soft(tone(part), `the back rank’s ${part}, ${tone(part).toFixed(3)}, at most the placed armours’ lightest plate, ${high.toFixed(3)}`).toBeLessThanOrEqual(high);
@@ -127,7 +129,7 @@ test('35739’s far form keeps its mid form’s tone where one gives way to the 
     expect(counts, 'the armours the detail layer draws from either camera, and those in their mid forms: 35739 mid, then far').toEqual(drawn);
     return farTone / midTone;
   };
-  near(await pair('58.54,5.71,-84.765', '57.787,5.71,-85.037', [640, 347, 665, 372], [640, 348, 664, 371], [1, 1, 0, 0]), 0.942, 0.1, 'the peytral, far over mid');
-  near(await pair('82.852,5.71,-84.765', '83.604,5.71,-85.037', [617, 339, 643, 366], [618, 340, 643, 366], [3, 3, 1, 1]), 0.983, 0.1, 'the crupper, far over mid');
+  near(await pair('58.54,5.71,-84.765', '57.787,5.71,-85.037', [640, 347, 665, 372], [640, 348, 664, 371], [1, 1, 0, 0]), 0.949, 0.1, 'the peytral, far over mid');
+  near(await pair('82.852,5.71,-84.765', '83.604,5.71,-85.037', [617, 339, 643, 366], [618, 340, 643, 366], [3, 3, 1, 1]), 0.945, 0.1, 'the crupper, far over mid');
   errors.expectClean();
 });
