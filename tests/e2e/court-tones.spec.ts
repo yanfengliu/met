@@ -6,7 +6,9 @@
  * against it, in light, warmth (R/B) and green (G/B); 35739's haute-piece against its breastplate; and the back rank's placeholder steel against
  * the wall, which mirrors the placed armours' court and so reads within their plates' tones in the same frame, where before the court-colour pass
  * it read a tenth of them, near black. 35739's far form is held within a tenth of its mid form's tone across the hand-over, 12 m off, where the
- * far form read 14% and 32% lighter before the court-colour pass.
+ * far form read 14% and 32% lighter before the court-colour pass. And 22973's breastplate seen from above at close range, against the wall, where
+ * the plates mirror the floor before them, which no camera at the floor's height reads, its plates there mirroring the walls: it read near black
+ * when the court the steel mirrors had a floor far darker than the page draws (docs/learning/defect-register.md).
  * Every box lies wholly inside its part in a render of the same camera that drew each role in a flat colour of its own; a box's reading is its
  * mean linear colour, read from the drawing buffer.
  */
@@ -131,5 +133,18 @@ test('35739’s far form keeps its mid form’s tone where one gives way to the 
   };
   near(await pair('58.54,5.71,-84.765', '57.787,5.71,-85.037', [640, 347, 665, 372], [640, 348, 664, 371], [1, 1, 0, 0]), 0.949, 0.1, 'the peytral, far over mid');
   near(await pair('82.852,5.71,-84.765', '83.604,5.71,-85.037', [617, 339, 643, 366], [618, 340, 643, 366], [3, 3, 1, 1]), 0.945, 0.1, 'the crupper, far over mid');
+  errors.expectClean();
+});
+
+test('22973’s steel seen from above at close range keeps its tone against the wall, where its plates mirror the floor', async ({ page }) => {
+  const errors = watchErrors(page);
+  // The gallery's near1 view as an orbit camera: the walker's eye 1.2 m before 22973, looking 38 degrees down at it. From above the breastplate
+  // mirrors the floor before it, where the cameras above, at the floor's height, see plates that mirror the walls. Its box lies on the breastplate's
+  // etched bands and the plain strips between them, all of it steel in the render that drew the steel in a flat colour.
+  await page.setViewportSize({ width: 1600, height: 900 });
+  const above = await open(page, 'shot=1&noui=1&cam=79.4,6.03,-81.4,79.4,5.1,-82.6');
+  expect([above.detail.drawn, above.detail.mid], 'the armours drawn by the detail layer, and those in their mid forms: 22973 in detail').toEqual([3, 2]);
+  const t = await read(page, { wall: [40, 20, 300, 140], breast: [720, 260, 880, 420] });
+  near(t('breast').y / t('wall').y, 0.158, 0.15, '22973’s breastplate from above against the wall');
   errors.expectClean();
 });
