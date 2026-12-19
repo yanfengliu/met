@@ -40,6 +40,8 @@ export interface Mounted {
   /** The reins' role (leather, or steel for a chain), and whether the rider carries a lance. */
   readonly reins: string;
   readonly lance: boolean;
+  /** How much further out to his right, and forward, a rider who carries a lance holds it than the riding pose does, if not `OUT`: metres in his frame, x to his left, z forward. */
+  readonly grip?: readonly [number, number, number];
   /** True draws the far form's etched bands as their mean tone on each plate's coarse grid, with no grid lines of their own (Sculpt `meanBands`). */
   readonly meanFarBands?: boolean;
   /** How the rider sits, where it differs from the kit's riding pose: the trunk's lean and the head's nod (radians), the left knee and ankle. */
@@ -69,7 +71,7 @@ export interface Mounted {
  */
 const OUT = new Vector3(-0.13, 0, 0);
 
-function seated(seat: Mounted['seat'], lance: boolean): Pose {
+function seated(seat: Mounted['seat'], lance: boolean, out = OUT): Pose {
   const base = riding();
   if (seat === undefined) return base;
   const knee = new Vector3(...seat.knee);
@@ -92,7 +94,7 @@ function seated(seat: Mounted['seat'], lance: boolean): Pose {
     head,
     left: { ...left, elbow: back(elbow), wrist: back(wrist), knuckle: back(knuckle) },
     right: lance
-      ? { ...right, elbow: back(base.right.elbow.clone().add(OUT.clone().multiplyScalar(0.6))), wrist: back(base.right.wrist.clone().add(OUT)), knuckle: back(base.right.knuckle.clone().add(OUT)) }
+      ? { ...right, elbow: back(base.right.elbow.clone().add(out.clone().multiplyScalar(0.6))), wrist: back(base.right.wrist.clone().add(out)), knuckle: back(base.right.knuckle.clone().add(out)) }
       : { ...right, elbow: back(mirror(elbow)), wrist: back(mirror(wrist).add(new Vector3(0, -0.01, -0.03))), knuckle: back(mirror(knuckle).add(new Vector3(0, -0.01, -0.03))), curl: base.left.curl, thumb: mirror(base.left.thumb) },
   };
 }
@@ -145,6 +147,10 @@ export const MOUNTED: readonly Mounted[] = [
     colours: LOCHNER_COLOURS,
     reins: 'broad',
     lance: true,
+    // The lance held 3 cm further back than the riding pose holds it: at `OUT` alone its shaft passes through the peytral's right wing, which flares
+    // wider than 22874's. 3 cm, at 1 cm steps, is the least that keeps it 8 mm clear (9.1 mm, of the sabaton by his stirrup; ./lochner.test.ts holds
+    // 5 mm), and the court's photographs show the lance passing by the peytral's rear edge (docs/research/interior-images.md #104).
+    grip: [-0.13, 0, -0.03],
     // Its far form, drawn from 12 m out, keeps no grid lines for its many bands and draws them as their mean tone: 3,909 triangles, where its
     // bands as stripes made it 7,221, against 22874's 4,281 (src/model/mmw/mmw.test.ts holds the wing's 500,000).
     meanFarBands: true,
@@ -205,7 +211,7 @@ export function mountedArmour(piece: Mounted, overrides: Palette = {}, level: Le
   peytral(sc, piece.bard, lofts, clearLegs);
   crupper(sc, lofts, piece.bard);
   saddle(sc, lofts, piece.bard);
-  const pose = seated(piece.seat, piece.lance);
+  const pose = seated(piece.seat, piece.lance, piece.grip === undefined ? OUT : new Vector3(...piece.grip));
   const k = piece.riderHeight / topOf(piece.suit);
   // The rider faces +X and sits with the fork of the body on the saddle's seat.
   const forward = 0.03 + (piece.seat?.forward ?? 0);
