@@ -218,7 +218,7 @@ export function motifShifts(banded: readonly (BandCell | undefined)[], cellOrnam
       shift: length / 2 - middle,
       middle,
       flipAlong: ornament === 'figure' && !rises(sly, sl),
-      flipAcross: ornament === 'roundel' && !rises(say, sa),
+      flipAcross: (ornament === 'roundel' || ornament === 'scales') && !rises(say, sa),
     });
   }
   return motifShift;

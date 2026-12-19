@@ -31,7 +31,7 @@ import { DetailLayer } from './detail-layer.js';
 import type { DetailOptions } from './detail-layer.js';
 import { NEAR } from './detail-near.js';
 import { BAND_FADE, PATTERN_COLOUR, PATTERN_FINISHING, PATTERN_METALNESS, PATTERN_NORMAL, PATTERN_ROUGHNESS, PATTERN_SURROUNDINGS, SURROUNDINGS } from './detail-pattern.js';
-import { BAND_MEAN } from '../model/collection/armour/roles.js';
+import { BAND_FADES, BAND_MEAN } from '../model/collection/armour/roles.js';
 import { exhibitLight } from '../model/collection/exhibit-light.js';
 import { galleryTimeline, localPool, VASES } from './detail-testing.js';
 import type { Vase } from './detail-testing.js';
@@ -306,19 +306,25 @@ describe('the patterned material', () => {
     expect(shader.fragmentShader).toContain(`#include <roughnessmap_fragment>\n${PATTERN_ROUGHNESS}`);
     expect(shader.fragmentShader).toContain(`#include <metalnessmap_fragment>\n${PATTERN_METALNESS}`);
     expect(shader.fragmentShader).toContain(`#include <lights_fragment_end>\n${PATTERN_SURROUNDINGS}\n${exhibitLight}\n${PATTERN_FINISHING}`);
-    // A band fades, as a pixel comes to span its ornament's strokes, to its ornament's mean tone, bitten ground and gilt, by kind (BAND_MEAN); where
-    // it fades, Chrome shows (tests/e2e/detail.spec.ts).
-    const byKind = (key: 'tone' | 'ground' | 'gilt'): string => `vec4(${BAND_MEAN.map((mean) => mean[key].toFixed(3)).join(', ')})`;
+    // A band fades, as a pixel comes to span its ornament's strokes, to its ornament's mean tone, bitten ground and gilt, each kind by its own fade
+    // (BAND_FADES, the running kinds' BAND_FADE) and means (BAND_MEAN), the scales by their own filtering; where it fades, Chrome shows
+    // (tests/e2e/detail.spec.ts).
+    const four = (values: readonly number[], from: number): string => `vec4(${[0, 1, 2, 3].map((k) => (values[from + k] ?? 0).toFixed(3)).join(', ')})`;
+    const byKind = (values: readonly number[]): string => `(dot(ofKind, ${four(values, 0)}) + dot(ofKind2, ${four(values, 4)}))`;
+    const meanOf = (key: 'tone' | 'ground' | 'gilt'): string => byKind(BAND_MEAN.map((mean) => mean[key]));
+    expect(BAND_FADES.slice(0, 4), 'the running kinds’ fade').toEqual([BAND_FADE, BAND_FADE, BAND_FADE, BAND_FADE]);
     for (const line of [
-      `float blur = smoothstep(${BAND_FADE.from.toFixed(2)}, ${BAND_FADE.to.toFixed(2)}, max(length(dFdx(vDetailPattern.xy)), length(dFdy(vDetailPattern.xy))));`,
       'vec4 ofKind = vec4(equal(vec4(kind), vec4(0., 1., 2., 3.)));',
-      `float left = mix(sharp, dot(ofKind, ${byKind('tone')}), blur);`,
-      `float figure = mix(smoothstep(.5, 1., sharp), dot(ofKind, ${byKind('gilt')}), blur);`,
-      `etchGround = inside * mix(clamp((.98 - sharp) / .45, 0., 1.), dot(ofKind, ${byKind('ground')}), blur);`,
+      'vec4 ofKind2 = vec4(equal(vec4(kind), vec4(4., 5., 6., 7.)));',
+      'float span = max(length(dFdx(vDetailPattern.xy)), length(dFdy(vDetailPattern.xy)));',
+      `float blur = smoothstep(${byKind(BAND_FADES.map((f) => f.from))}, ${byKind(BAND_FADES.map((f) => f.to))}, span) * (1. - scaled);`,
+      `float left = mix(sharp, ${meanOf('tone')}, blur);`,
+      `float figure = mix(smoothstep(.5, 1., sharp), ${meanOf('gilt')}, blur);`,
+      `etchGround = inside * mix(clamp((.98 - sharp) / .45, 0., 1.), ${meanOf('ground')}, blur);`,
     ]) expect(PATTERN_COLOUR).toContain(line);
     const tile: unknown = shader.uniforms.detailOrnament?.value;
     if (!(tile instanceof DataTexture)) throw new Error('The patterned material has no tile.');
-    expect([tile.image.width, tile.image.height, shader.uniforms.detailSurroundings?.value]).toEqual([128, 256, SURROUNDINGS]);
+    expect([tile.image.width, tile.image.height, shader.uniforms.detailSurroundings?.value]).toEqual([256, 896, SURROUNDINGS]);
     const plain = compiled(layer.material);
     expect(plain.vertexShader + plain.fragmentShader).not.toContain('detailPattern');
     expect(() => compiled(patterned, (source) => source.replace('#include <color_fragment>', ''))).toThrow(/has no "#include <color_fragment>"/);

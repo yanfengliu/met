@@ -16,7 +16,7 @@ import { Sculpt } from './sculpt.js';
 import type { Level } from './sculpt.js';
 import { chest, hips } from './felt.js';
 import { backplate, breastplate, fauld, gorget, grandguard, shoulderStraps } from './torso.js';
-import type { Trunk } from './torso.js';
+import type { Trunk } from './trunk.js';
 
 export interface Suit {
   readonly trunk: Trunk;
@@ -24,6 +24,8 @@ export interface Suit {
   readonly leftArm: ArmStyle;
   readonly rightArm: ArmStyle;
   readonly legs: LegStyle;
+  /** How far a plate's chord may bow off its surface in the near form, if not the kit's 0.6 mm (./loft.ts). */
+  readonly sag?: number;
 }
 
 /** The top of the reference figure's helmet: its crown and the comb over it. */
@@ -33,7 +35,8 @@ export function topOf(suit: Suit): number {
 
 export function man(suit: Suit, pose: Pose, level: Level = 'near'): Sculpt {
   const sc = new Sculpt('steel', level);
-  sc.as('cloth', () => {
+  if (suit.sag !== undefined) sc.sag = suit.sag;
+  sc.as(suit.trunk.under ?? 'cloth', () => {
     hips(sc, suit.trunk);
   });
   // Everything above the waist leans with the trunk.

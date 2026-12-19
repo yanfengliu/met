@@ -5,145 +5,13 @@
  * `Trunk`, so that a peascod, a globose fluted breast and a wasp-waisted Greenwich one are the same code with other tables.
  */
 import { Vector3 } from './vec.js';
-
 import { bump, clamp, curve, smooth, span } from './curve.js';
-import { buckle, ribbon } from './fittings.js';
+import { buckle, ribbon, rivets } from './fittings.js';
 import { lames, plate, ringNormal, ringPoint, upright } from './loft.js';
-import type { SectionRow } from './loft.js';
+import { plumb } from './upright.js';
 import { ETCHED, etched } from './sculpt.js';
 import type { Sculpt } from './sculpt.js';
-
-export interface Trunk {
-  /** Sections of the breast and of the back, `[y, w, front, back, cz, cx, nf, nb, ridge]`. */
-  readonly breast: readonly SectionRow[];
-  readonly back: readonly SectionRow[];
-  /** The hips under the fauld and culet, and the neck under the gorget. */
-  readonly hips: readonly SectionRow[];
-  readonly neck: readonly SectionRow[];
-  /** The waist line at the side seam, how far the breast's lower edge dips at the centre, and over what share of the half front. */
-  readonly waist: number;
-  readonly dip: number;
-  readonly dipSpan: number;
-  /** The dip's exponent over that share: 1 a straight V to a point at the middle, more a rounder U (1.35 if not given). */
-  readonly vee?: number;
-  /** The top of the breast at the shoulder strap, and how far the neck opening drops at the centre. */
-  readonly top: number;
-  readonly scoop: number;
-  /** Over what share of the half front the neck opening dips (0.62 if not given), and how far the top band's lower edge arches down in the middle (none if not given). */
-  readonly scoopSpan?: number;
-  readonly arch?: number;
-  /** The side seam's angle below the armpit, and the armhole's edge as `[y, angle]` keys above it. */
-  readonly seam: number;
-  readonly armhole: readonly (readonly [number, number])[];
-  /** How far the plate's columns draw together at the waist (1 keeps them parallel, less fans them up from it). */
-  readonly fan: number;
-  /** Etched bands, as ranges of the column coordinate (0 the centre line, 1 the seam and armhole), and the level above which the top is one band. */
-  readonly bands: readonly (readonly [number, number])[];
-  readonly yoke: number;
-  /** A standing figure at the head of the middle band and a roundel at the head of the band either side of it. */
-  readonly medallions?: boolean;
-  /** Etched bands in a V over the breast: from the medial ridge at height share `from` up and out to column `reach` at `to`, each `half` columns
-   * either side of its line. */
-  readonly vees?: { readonly from: number; readonly to: number; readonly reach: number; readonly half: number };
-  /** The fauld and the culet: lames and the depth of the run below the waist (no lames, no culet). */
-  readonly fauld: { readonly count: number; readonly depth: number };
-  /** The fauld's lower edge lifted at the front in a round arch over the fork: its half-width (radians) and its rise at the middle. */
-  readonly fauldArch?: { readonly width: number; readonly rise: number };
-  readonly culet: { readonly count: number; readonly depth: number };
-  /** Flutes over the breast, back and skirt, Maximilian fashion: their number over the half front. */
-  readonly flutes?: { readonly count: number };
-  /** The tilt's reinforce bolted over the left of the breast, the left shoulder and the chin (a grandguard): plain, or under a trellis of ribs. */
-  readonly grandguard?: { readonly trellis: boolean };
-  /** Velvet straps over the shoulders from breast to back. */
-  readonly shoulderStraps: boolean;
-  /** The collar: its foot on the gorget's plates, its top under the helmet's rim, and its lames; `flare` turns its top out that far, roped. */
-  readonly collar: { readonly base: number; readonly top: number; readonly count: number; readonly flare?: number };
-  /** The fork of the felt body. */
-  readonly fork: number;
-}
-
-/** The Italian field armour of about 1570: a peascod breast, long waisted, over narrow hips, its etched bands fanning up from the waist. */
-export const PEASCOD: Trunk = {
-  breast: [
-    [0.955, 0.07, 0.125, 0.1, 0, 0, 1.5, 2, 0.006],
-    [1.0, 0.125, 0.15, 0.1, 0, 0, 1.7, 2, 0.01],
-    [1.03, 0.15, 0.162, 0.1, 0, 0, 1.85, 2, 0.012],
-    [1.08, 0.163, 0.169, 0.105, 0, 0, 1.95, 2, 0.012],
-    [1.14, 0.176, 0.164, 0.11, 0, 0, 2, 2, 0.011],
-    [1.2, 0.18, 0.152, 0.12, 0, 0, 2.05, 2, 0.009],
-    [1.26, 0.178, 0.136, 0.13, 0, 0, 2.1, 2, 0.006],
-    [1.32, 0.17, 0.118, 0.125, 0, 0, 2.1, 2, 0.004],
-    [1.38, 0.155, 0.1, 0.11, 0, 0, 2.1, 2, 0.002],
-    [1.42, 0.135, 0.086, 0.095, 0, 0, 2, 2, 0],
-  ],
-  back: [
-    [0.99, 0.148, 0.12, 0.1, 0, 0, 2, 2.2],
-    [1.03, 0.15, 0.12, 0.098, 0, 0, 2, 2.2],
-    [1.08, 0.162, 0.12, 0.104, 0, 0, 2, 2.3],
-    [1.14, 0.174, 0.12, 0.114, 0, 0, 2, 2.4],
-    [1.2, 0.18, 0.12, 0.128, 0, 0, 2, 2.5],
-    [1.27, 0.18, 0.12, 0.14, 0, 0, 2, 2.5],
-    [1.33, 0.172, 0.12, 0.138, 0, 0, 2, 2.5],
-    [1.38, 0.152, 0.1, 0.118, 0, 0, 2, 2.3],
-    [1.42, 0.12, 0.08, 0.09, 0, 0, 2, 2],
-  ],
-  hips: [
-    [0.745, 0.166, 0.085, 0.116, 0, 0, 2.2, 2.5],
-    [0.8, 0.18, 0.095, 0.142, 0, 0, 2.2, 2.6],
-    [0.87, 0.185, 0.102, 0.15, 0, 0, 2.2, 2.6],
-    [0.94, 0.172, 0.112, 0.136, 0, 0, 2.2, 2.4],
-    [0.99, 0.158, 0.13, 0.112, 0, 0, 2.1, 2.3],
-    [1.03, 0.15, 0.158, 0.1, 0, 0, 2, 2.2],
-  ],
-  neck: [
-    [1.33, 0.125, 0.1, 0.11, 0, 0, 2, 2],
-    [1.385, 0.098, 0.088, 0.096, 0.002, 0, 2, 2],
-    [1.42, 0.086, 0.08, 0.086, 0.004, 0, 2, 2],
-    [1.46, 0.08, 0.077, 0.082, 0.006, 0, 2, 2],
-  ],
-  // The waist's edge runs down in a straight V from the seams, 1.045 m over the sole, to a point on the medial ridge 6.5 cm below them, as in
-  // the front photograph.
-  waist: 1.045,
-  dip: 0.065,
-  dipSpan: 1,
-  vee: 1,
-  // A shallow neck opening, 3 cm deep across most of the front, and the top band arching 2.5 cm lower in the middle, over the roundels and the
-  // figure, as in the photographs.
-  top: 1.4,
-  scoop: 0.03,
-  scoopSpan: 0.85,
-  arch: 0.025,
-  seam: 1.5,
-  armhole: [
-    [1.18, 1.5],
-    [1.205, 1.33],
-    [1.22, 1.12],
-    [1.25, 0.97],
-    [1.28, 0.88],
-    [1.325, 0.87],
-    [1.35, 0.88],
-    [1.4, 1.06],
-  ],
-  fan: 0.42,
-  // A middle band of 3.5 cm and four of 3 cm each side at the chest, 1.2 cm apart, fanning up from the waist: two-thirds of the plate etched,
-  // as in the photographs; over them a top band of 4 cm along the neck, a figure at the head of the middle band and a roundel either side.
-  bands: [
-    [0, 0.075],
-    [0.125, 0.25],
-    [0.3, 0.425],
-    [0.475, 0.6],
-    [0.65, 0.775],
-  ],
-  yoke: 0.84,
-  medallions: true,
-  fauld: { count: 2, depth: 0.046 },
-  // The Field and Tilt armour's fauld, arched over the fork to just under the breastplate's point (DP-13125-002).
-  fauldArch: { width: 0.55, rise: 0.035 },
-  culet: { count: 0, depth: 0 },
-  shoulderStraps: true,
-  collar: { base: 1.385, top: 1.452, count: 5 },
-  fork: 0.745,
-};
+import type { Trunk } from './trunk.js';
 
 const tri = (x: number, a: number, b: number, c: number): number => (x <= a || x >= c ? 0 : x < b ? (x - a) / (b - a) : (c - x) / (c - b));
 const COLUMNS = [0, 0.038, 0.075, 0.1, 0.125, 0.19, 0.25, 0.3, 0.36, 0.425, 0.475, 0.54, 0.6, 0.65, 0.71, 0.775, 0.8, 0.87, 0.94, 1];
@@ -168,9 +36,12 @@ export function breastplate(sc: Sculpt, k: Trunk, off = 0.005): void {
   const flutes = k.flutes;
   // One plate from seam to seam, so that the bands down the middle run unbroken over the medial ridge; columns close either side of the
   // ridge keep its keel crisp.
+  const level = k.level;
   const warp = (v: number, c: number): readonly [number, number] => {
     const u = fanned(k, c, v);
-    const y = bottom(u) + (top(u) - bottom(u)) * v - arch(u, v);
+    const at = (w: number): number => bottom(u) + (top(u) - bottom(u)) * w - arch(u, w);
+    const y =
+      level === undefined || v <= 0.74 ? at(v) : v <= k.yoke ? at(0.74) + ((level - at(0.74)) * (v - 0.74)) / (k.yoke - 0.74) : level + ((top(u) - level) * (v - k.yoke)) / (1 - k.yoke);
     return [y, u * edge(y)];
   };
   // A bold turned roll at the armholes, a lighter one at the neck, and a flange turned out at the waist.
@@ -183,7 +54,7 @@ export function breastplate(sc: Sculpt, k: Trunk, off = 0.005): void {
     off: offAt,
     role: (v, c) => {
       const a = Math.abs(c);
-      if (a > 0.87 || v > 0.94 || v < 0.09 || k.bands.length === 0) return undefined;
+      if (a > 0.87 || v > (level === undefined ? 0.94 : 0.97) || v < 0.09 || k.bands.length === 0) return undefined;
       if (v > k.yoke) return etched('top');
       // The bands fan up from the waist and stop short of the band along the top, which crosses them; at the head of the middle band a
       // standing figure, and a roundel at the head of the band either side of it.
@@ -286,16 +157,22 @@ export function fauld(sc: Sculpt, k: Trunk): void {
     const from = k.waist - 0.004;
     const lift = (t: number, a: number): number =>
       arch === undefined ? 0 : arch.rise * Math.max(0, 1 - (a / arch.width) ** 2) * Math.min(1, Math.max(0, (from - t) / (from - (k.waist - k.fauld.depth))));
+    const at = (t: number, a: number): readonly [number, number] => [t - dipAt(k, a / k.seam) + lift(t, a), a];
+    const band = k.fauldUpright;
+    const straight = band === undefined ? undefined : plumb((t, a) => Math.abs(ringPoint(loft.ring(at(t, a)[0]), a).x), k.waist - k.fauld.depth / 2, 0.2, reach, band, 0.4);
     lames(sc, {
       loft,
-      as: span(-reach, reach, 14),
-      warp: (t, a) => [t - dipAt(k, a / k.seam) + lift(t, a), a],
+      as: straight === undefined ? span(-reach, reach, 14) : [...span(-reach, reach, 14), ...straight.edges, ...straight.edges.map((e) => -e)].sort((p, q) => p - q),
+      warp: straight === undefined ? at : (t, a) => at(t, a + Math.sign(a) * straight.shift(t, Math.abs(a))),
       from: k.waist - 0.004,
       to: k.waist - k.fauld.depth,
       count: k.fauld.count,
       base: 0.004,
       step: 0.006,
-      ...banded,
+      ...(k.fauldBands === undefined
+        ? banded
+        : { role: (_t: number, a: number) => (k.fauldBands?.some(([lo, hi]) => Math.abs(a) > lo && Math.abs(a) < hi) === true || (straight !== undefined && Math.abs(a) > straight.edges[0] && Math.abs(a) < straight.edges[1]) ? ETCHED : undefined) }),
+      ...(straight === undefined ? {} : { roped: 260, roll: 0.002 }),
       edges: '',
       farColumns: 7,
     });
@@ -325,7 +202,7 @@ export function gorget(sc: Sculpt, k: Trunk): void {
     ts: [low - 0.055, low - 0.025, low, low + 0.012],
     as,
     wrap: true,
-    off: (t) => 0.003 + 0.5 * Math.max(0, low - t) * 0.2,
+    off: k.collar.spread === undefined ? (t) => 0.003 + 0.5 * Math.max(0, low - t) * 0.2 : () => k.collar.spread ?? 0,
     role: (t) => (k.bands.length > 0 && t > low - 0.012 ? ETCHED : undefined),
     edge: 0.004,
     edges: 'e',
@@ -333,8 +210,40 @@ export function gorget(sc: Sculpt, k: Trunk): void {
   });
   // Each lame etched along its exposed part, its proud edge turned and roped.
   const flare = k.collar.flare ?? 0;
+  const dip = k.collar.dip;
+  const top = k.collar.top;
+  const warp =
+    dip === undefined
+      ? undefined
+      : (t: number, a: number): readonly [number, number] => {
+          const down = t - (dip[0] + (dip[1] - dip[0]) * clamp((top - t) / (top - low), 0, 1)) * Math.max(0, Math.cos(a)) ** 1.5;
+          const back = k.collar.rise;
+          if (back === undefined) return [down, a];
+          // In the flat arch of the helmet's rim over it (./helmet.ts rimLift).
+          return [down + (back[0] + (back[1] - back[0]) * clamp((top - t) / (top - low), 0, 1)) * Math.max(0, -Math.cos(a)) ** 0.55, a];
+        };
   if (flare === 0) {
-    lames(sc, { loft, as, wrap: true, from: low, to: k.collar.top, count: k.collar.count, base: 0.004, step: 0.004, proud: 'from', edges: k.bands.length > 0 ? 's' : '', roll: 0.0022, roped: 320, ...band, farColumns: 8 });
+    const edged = k.collar.plain === true ? {} : band;
+    lames(sc, { loft, as, wrap: true, from: low, to: top, count: k.collar.count, base: 0.004, step: 0.004, proud: 'from', edges: k.bands.length > 0 ? 's' : '', roll: k.collar.roll ?? 0.0022, roped: 320, ...edged, ...(warp === undefined ? {} : { warp }), farColumns: 8 });
+    const shoulder = k.collar.shoulder;
+    if (shoulder !== undefined) {
+      // Over each shoulder a smooth plate lying on the lames (1.65 cm off the neck, over their rolls), its front corner raised to where the top
+      // lame ends in the front photograph (151931), every edge rolled and roped; the pauldron's top lies on it.
+      const { base, top: high, lift } = shoulder;
+      const raised = (t: number, a: number): readonly [number, number] => {
+        const t1 = t + lift * clamp((shoulder.from + 0.3 - Math.abs(a)) / 0.3, 0, 1) ** 2 * clamp((t - base) / (high - base), 0, 1);
+        return warp === undefined ? [t1, a] : warp(t1, a);
+      };
+      for (const side of [1, -1]) {
+        const across = span(shoulder.from, shoulder.to, 12).map((a) => side * a);
+        plate(sc, { loft, ts: [base, (base + high) / 2, high], as: side > 0 ? across : [...across].reverse(), off: 0.0165, warp: raised, edge: 0.004, edges: 'selr', roll: k.collar.roll ?? 0.0022, roped: 320, farColumns: 4 });
+      }
+    }
+    const at = k.collar.rivets;
+    if (at !== undefined) {
+      const h = (top - low) / k.collar.count;
+      rivets(sc, loft, Array.from({ length: k.collar.count }, (_, j) => at.map((a) => [low + (j + 0.5) * h, a] as const)).flat(), 0.0078, warp, 0.0028);
+    }
     return;
   }
   // A standing collar turned out toward its top, its top edge rolled and roped.

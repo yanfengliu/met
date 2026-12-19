@@ -20,8 +20,8 @@ import { BufferAttribute, BufferGeometry, DoubleSide, Float32BufferAttribute, Ma
 
 import { polishedSteel, roomIrradiance } from '../../../build/steel.js';
 import type { DetailForm } from '../../../build/types.js';
-import { exhibitLight } from '../exhibit-light.js';
-import { sheet } from '../../lib/sheet.js';
+import { exhibitLight } from '../../../model/collection/exhibit-light.js';
+import { sheet } from '../../../model/lib/sheet.js';
 import { standingArmourFar, standingRecord } from './form.js';
 import { mountedArmourFar, mountedRecord } from './mounted-form.js';
 import { finishingLight, SURROUNDINGS, surroundingsLight } from './metal-light.js';

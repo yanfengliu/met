@@ -21,9 +21,9 @@ export interface HorsePose {
    * A head and neck fitted to a photograph, in place of the tuck's: the poll's place (x forward, y up, in metres), the head bent at the poll
    * (radians, the muzzle toward the chest), then turned about the vertical through the poll (radians, toward the horse's left, −Z), and its
    * length from poll to chin. The neck's upper third arches forward to the new poll, its crest bowed up; its last fifth turns with the head,
-   * 17/45 of the head's turn at the poll. Below 0.68 the neck is the tuck's, unchanged.
+   * 17/45 of the head's turn at the poll. Below 0.68 the neck is the tuck's, unchanged, unless `sink` lowers its middle line at 0.68 (metres).
    */
-  readonly head?: { readonly poll: readonly [number, number]; readonly bend: number; readonly turn: number; readonly length: number };
+  readonly head?: { readonly poll: readonly [number, number]; readonly bend: number; readonly turn: number; readonly length: number; readonly sink?: number };
 }
 
 const Zs = new Vector3(0, 0, 1);
@@ -78,7 +78,7 @@ export function horseLofts(pose: HorsePose): HorseLofts {
   const low = [
     [0, 0.49, 1.22, 0],
     [0.3, 0.59, 1.56, 0],
-    [0.68, 0.675 - 0.02 * tuck, 1.93 + 0.01 * tuck, 0],
+    [0.68, 0.675 - 0.02 * tuck, 1.93 + 0.01 * tuck - (fit?.sink ?? 0), 0],
   ];
   // [t, half width, crest, throat]
   const sections = [
@@ -92,8 +92,10 @@ export function horseLofts(pose: HorsePose): HorseLofts {
   const chord = (a: readonly number[], b: readonly number[]): number[] => a.map((v, k) => (k === 0 ? 0.86 : v + ((b[k] ?? v) - v) * (0.18 / 0.32)));
   const mid = low[2] ?? [];
   const crestward = new Vector3(-0.8, 0.6, 0);
-  const tuckNeck = along([...low, [1, tucked.x - 0.03, tucked.y - 0.06, 0]], sections, Zs, crestward);
-  const arched = fit === undefined ? tuckNeck : along([...low, chord(mid, [1, tucked.x - 0.03, tucked.y - 0.06, 0]), [1, poll.x - 0.03, poll.y - 0.06, 0]], [...sections.slice(0, 3), chord(sections[2] ?? [], sections[3] ?? []), ...sections.slice(3)], Zs, crestward);
+  // A sunk neck runs from its lowered middle straight on to the fitted poll.
+  const aim = fit?.sink === undefined ? tucked : poll;
+  const tuckNeck = along([...low, [1, aim.x - 0.03, aim.y - 0.06, 0]], sections, Zs, crestward);
+  const arched = fit === undefined ? tuckNeck : along([...low, chord(mid, [1, aim.x - 0.03, aim.y - 0.06, 0]), [1, poll.x - 0.03, poll.y - 0.06, 0]], [...sections.slice(0, 3), chord(sections[2] ?? [], sections[3] ?? []), ...sections.slice(3)], Zs, crestward);
   const turn = fit?.turn ?? 0;
   const neck: Loft =
     fit === undefined

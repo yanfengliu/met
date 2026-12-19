@@ -5,23 +5,83 @@
  * plates leave it bare: the armpit and the inside of the elbow.
  */
 import { Matrix4, Vector3 } from './vec.js';
-
-import { bump, lerp, smooth, span } from './curve.js';
+import { bump, clamp, lerp, smooth, span } from './curve.js';
 import { rivets } from './fittings.js';
-import { along, hanging, lames, plate, ringPoint } from './loft.js';
+import type { HautePlate } from './haute.js';
+import { couterShield } from './shield.js';
+import type { CouterShield, Under } from './shield.js';
+import { hanging, lames, plate, ringPoint } from './loft.js';
 import type { Loft } from './loft.js';
 import { bone } from './rig.js';
 import type { Side } from './rig.js';
 import { ETCHED, etched } from './sculpt.js';
 import type { Sculpt } from './sculpt.js';
+import { hand } from './gauntlet.js';
+import { pauldron } from './pauldron.js';
 
 export interface ArmStyle {
   /** The pauldron: its size against the Italian one, the lames down the arm below its main plate, how far its wings reach over the chest and the back, and the height of a standing flange (haute-piece). */
-  readonly pauldron: { readonly size: number; readonly down: number; readonly front: number; readonly back: number; readonly haute?: number; readonly flat?: number; readonly round?: number };
-  /** The couter's size against the Italian one, the wing's swell on the outside of the elbow, and a fan standing on the outside, German fashion (its size). */
-  readonly couter: { readonly size: number; readonly wing: number; readonly fan?: number };
+  readonly pauldron: {
+    readonly size: number;
+    readonly down: number;
+    readonly front: number;
+    readonly back: number;
+    readonly flat?: number;
+    readonly round?: number;
+    readonly plain?: boolean;
+    /** The main plate's lower edge and the lames' along the pauldron's axis from the shoulder joint (-0.05 and -0.156 if not given). */
+    readonly split?: number;
+    readonly low?: number;
+    /** A standing flange (haute-piece): one flat plate on the pauldron's top (./haute.ts). */
+    readonly plate?: HautePlate;
+    /** The pauldron's own sections, `[t, w, front, back, cz, cx, nf, nb]` from its apex down, if not the Italian ones. */
+    readonly sections?: readonly (readonly number[])[];
+    /** The wing's inner edge on the chest, as the angle round the pauldron from its front (-0.75 if not given). */
+    readonly wing?: number;
+    /**
+     * The main plate's lower edge and the lames' edges raised `out` along the axis at the outside of the shoulder from where they are at the
+     * wing's edge on the chest, evenly across the front (with the sine of the angle round, so that from the front they run straight); behind
+     * the outside the lames' edges and the main plate's rise `rise` more (fall, if negative) on round to the lames' ends at the angle `to`,
+     * while the main plate's edge drops on to `back` between the angles `lobe`, down over the shoulder blade, its lowest band etched only
+     * from the angle `border` on (all round if not given). Across the front they are bowed up by `bow` in the middle. The main plate's
+     * shift fades to nothing at its apex, the lames' at `floor` (the lowest edge if not given).
+     */
+    readonly slope?: { readonly out: number; readonly back: number; readonly lobe: readonly [number, number]; readonly rise: number; readonly to: number; readonly floor?: number; readonly bow?: number; readonly border?: number };
+    /** How far, in radians, the main plate's edges are drawn round toward the neck at its apex, so that it closes over the top. */
+    readonly close?: number;
+    /** How far the front wing is drawn forward round the chest, over the breastplate's upper corner. */
+    readonly over?: number;
+    /** The share of each lame that its etched band takes, along its lower edge (0.72 banded, 0.32 edged, if not given). */
+    readonly share?: number;
+    /** The first lame (from the main plate down) etched along its edge; every one if not given. */
+    readonly etchFrom?: number;
+    /** The lames' edges roped, a roll of this radius twisted as the main plate's (a plain ridge if not given). */
+    readonly lameRope?: number;
+  };
+  /** The couter's size against the Italian one, the wing's swell on the outside of the elbow, and a fan standing on the outside, German fashion (its size);
+   * or Lochner's fan in front of the bend in place of the wing (./shield.ts), the cop alone round the outside. */
+  readonly couter: { readonly size: number; readonly wing: number; readonly fan?: number; readonly shield?: CouterShield };
   /** The gauntlet's cuff: how far it flares and how far its point runs up the outside of the forearm; mittens have no separate fingers. */
-  readonly cuff: { readonly flare: number; readonly point: number; readonly length?: number };
+  readonly cuff: {
+    readonly flare: number;
+    readonly point: number;
+    readonly length?: number;
+    readonly rivets?: boolean;
+    readonly waist?: number;
+    readonly cone?: boolean;
+    /** A bell instead: its half-widths at the rim and at the wrist, narrowing hard between, its last 1.5 cm nearly straight. */
+    readonly bell?: readonly [number, number];
+    /** The bands' widths round its top and round its lower edge (2.8 and 3.5 cm if not given), and a rope along its lower edge. */
+    readonly bands?: readonly [number, number];
+    readonly roped?: boolean;
+  };
+  /** The lames over the back of the hand, if not the kit's five: this many narrow ones, each roped along its edge, running down to a narrow
+   * roped ridge over the knuckles in place of the knuckle plate; the fingers then fuller, their scales reaching over their joints. */
+  readonly handLames?: number;
+  /** How a fist's bend is shared among the finger's three joints, if not the kit's own. */
+  readonly knuckles?: readonly [number, number, number];
+  /** How far the hand closes for the pose's curl, against the Italian gauntlet's (1). */
+  readonly fist?: number;
   readonly mitten: boolean;
   /** Bands of the second role along the borders and down the plates; brass rivets on the lames. */
   readonly banded: boolean;
@@ -36,6 +96,9 @@ export interface ArmStyle {
   readonly fluted?: boolean;
   /** How stout the arm's plates are across, against the Italian armour's (1). */
   readonly girth?: number;
+  /** A turner of two big ropes round the top of the upper cannon, a band between them, at these distances down the upper arm from its top (Lochner's,
+   * 151931); one roped ridge at 0.13 if not given. */
+  readonly turner?: readonly [number, number];
 }
 
 export const ITALIAN_ARM: ArmStyle = {
@@ -52,99 +115,11 @@ const FULL = (n: number): number[] => span(0, 2 * Math.PI, n).slice(0, -1);
 const HALF = Math.PI / 2;
 
 /**
- * The pauldron, in a frame at the shoulder joint square to the body (X out from the body, Y up, Z forward); `dir` is the upper arm's direction in
- * that frame. A shell over the shoulder, open toward the neck: rings square to an axis that leans with the arm, from the apex beside the neck
- * down the outside of the arm. The main plate above has a flat wing over the chest, its inner edge upright, and a lobe drawn in over the shoulder
- * blade; the lames below it run round from the chest to the back (measured on the front photograph of object 22973).
- */
-function pauldron(sc: Sculpt, style: ArmStyle, dir: Vector3): void {
-  const p = style.pauldron;
-  const k = p.size;
-  const axis = new Vector3(0, 1, 0).lerp(dir.clone().negate(), 0.65).normalize();
-  const spine = [-0.2, 0.12].map((t) => [t, axis.x * t, axis.y * t, axis.z * t]);
-  // [t, w, front, back, cz, cx, nf, nb]: t is the height along the axis from the joint.
-  const sections = [
-    [0.089, 0.0088, 0.008, 0.008, 0, -0.0388, 2.4, 2.4],
-    [0.074, 0.0346, 0.045, 0.05, 0, -0.0216, 2.5, 2.5],
-    [0.0385, 0.0603, 0.07, 0.08, 0, -0.0083, 2.7, 2.6],
-    [0.002, 0.0778, 0.084, 0.096, 0, -0.0013, 2.8, 2.6],
-    [-0.0456, 0.0892, 0.09, 0.102, 0, -0.0007, 2.9, 2.6],
-    [-0.092, 0.0967, 0.088, 0.098, 0, -0.003, 2.8, 2.5],
-    [-0.122, 0.099, 0.082, 0.09, 0, -0.0064, 2.6, 2.4],
-    [-0.156, 0.0969, 0.076, 0.082, 0, -0.0139, 2.5, 2.3],
-  ].map(([t = 0, w = 0, ...rest]) => {
-    // Flattened: the outside (cx + w) drawn in by `in`, the wing on the chest (cx - 0.68 w) left where it is.
-    const drawIn = (p.flat ?? 0) * bump(t, -0.035, 0.13);
-    return [t, w - 0.595 * drawIn, ...rest.slice(0, 3), (rest[3] ?? 0) - 0.405 * drawIn, ...rest.slice(4)];
-  }).map(([t = 0, w = 0, front = 0, back = 0, cz = 0, cx = 0, nf = 2, nb = 2]) => {
-    // Rounder: the sections' exponents drawn toward an ellipse's.
-    const r = p.round ?? 0;
-    return [t, w * k, front * k * p.front, back * k * p.back, cz, cx * k, 2 + (nf - 2) * (1 - r), 2 + (nb - 2) * (1 - r)];
-  });
-  const loft = along(spine, sections);
-  // From the wing's inner edge on the chest, round the outside, to the back.
-  const as = [-0.75, -0.62, -0.42, -0.15, 0.2, 0.6, 1.0, 1.4, 1.82, 2.25, 2.7, 3.1, 3.44, 3.7, 3.94];
-  // The lobe over the shoulder blade: the back of the plates drawn in toward the spine and lying back on the backplate.
-  const lobe = (t: number, a: number): number => smooth((a - Math.PI - 0.15) / 0.65) * bump(t, -0.035, 0.115) * p.back;
-  const move = (q: Vector3, t: number, a: number): void => {
-    const e = lobe(t, a);
-    q.x -= 0.075 * e;
-    q.z -= 0.028 * e;
-  };
-  const split = -0.05;
-  const low = -0.156;
-  // Each lame etched in a band along its exposed part, following it round the arm, as the photographs show.
-  const border = style.banded ? { border: { share: 0.72, role: ETCHED } } : style.edged === true ? { border: { share: 0.32, role: ETCHED } } : {};
-  const fluted = style.fluted === true ? { flutes: (_t: number, a: number) => 50 + a * 5.5 } : {};
-  // The lames first, then the main plate over the first of them.
-  lames(sc, { loft, as, move, from: split, to: low, count: p.down, base: 0.002, step: 0.004, ...border, ...fluted, roped: 0, farColumns: 6 });
-  // The main plate etched all over, as the photographs show it: bands round it from the chest to the back, each 2.4 cm up the plate, abutting
-  // with only their border lines between, and on the outside a roundel in the fourth band; the apex by the neck plain.
-  const BANDS = [split - 0.005, split + 0.019, split + 0.043, split + 0.067, split + 0.091, split + 0.115, 0.083];
-  // The roundel over the third and fourth bands, about 5 cm, on the outside of the shoulder toward the front.
-  const ROUNDEL = [0.05, 0.75];
-  plate(sc, {
-    loft,
-    ts: [...new Set([0.089, 0.083, 0.072, ...BANDS])].sort((x, y) => y - x),
-    as: [...new Set([-0.75, -0.62, -0.5, ...as.slice(2), ...ROUNDEL])].sort((x, y) => x - y),
-    move,
-    ...fluted,
-    off: 0.008,
-    role: (t, a) => {
-      if (!style.banded || t > (BANDS[BANDS.length - 1] ?? 0)) return undefined;
-      const band = BANDS.findIndex((edge, k) => t > edge && t < (BANDS[k + 1] ?? edge));
-      if ((band === 2 || band === 3) && a > (ROUNDEL[0] ?? 0) && a < (ROUNDEL[1] ?? 0)) return etched('roundel', 'roundel');
-      return etched(`band ${String(band)}`);
-    },
-    edge: 0.007,
-    edges: 'elr',
-    roll: 0.003,
-    roped: 240,
-    farRows: 5,
-    farColumns: 6,
-  });
-  if (style.rivets) {
-    const places: [number, number][] = [];
-    const h = (low - split) / p.down;
-    for (let i = 0; i < p.down; i++) for (const a of [-0.52, 2.9]) places.push([split + (i + 0.6) * h, a]);
-    for (const a of [-0.3, 0.4, 1.2, 2.0, 2.9]) places.push([split + 0.004, a]);
-    rivets(sc, loft, places, 0.011);
-  }
-  const haute = p.haute ?? 0;
-  if (haute > 0) {
-    // A standing flange on the main plate, guarding the neck: seen from both sides.
-    const ring = loft.ring(0.04);
-    const rows = [0, 0.5, 1].map((r) => span(-0.4, 3.4, 8).map((a) => ringPoint(ring, a, 0.006).add(new Vector3(-0.012 * r, haute * r * (0.55 + 0.45 * Math.sin(Math.max(0, a) * 0.92)), 0))));
-    sc.patch(rows);
-  }
-}
-
-/**
  * The couter, in a frame through the elbow along the bisector of the arm's two bones (front at angle 0, the outside at π/2, the point of the elbow
  * at π); the elbow is `at` below the frame's origin. A cop over the point and the outside of the elbow, drawn out in front into the wing: an oval
  * shell across the inside of the bend, creased along its middle.
  */
-function couter(sc: Sculpt, style: ArmStyle, at: number): void {
+function couter(sc: Sculpt, style: ArmStyle, at: number, flex: number): void {
   const k = style.couter.size;
   const loft = hanging([
     [at - 0.065, 0.058, 0.06, 0.061],
@@ -162,20 +137,42 @@ function couter(sc: Sculpt, style: ArmStyle, at: number): void {
   const wing = (a: number): number => bump(a, -0.1, 1.3);
   const hh = (a: number): number => (a < -0.2 ? 0.006 + 0.036 * smooth((a + 1.5) / 1.3) : lerp(0.042, 0.031, smooth((a - 0.6) / 1.2)));
   const vs = [-1, -0.78, -0.4, 0, 0.4, 0.78, 1];
+  const shield = style.couter.shield;
   plate(sc, {
     loft,
     ts: vs,
-    as: [-1.5, -1.3, -1.05, -0.75, -0.4, 0, 0.4, 0.8, 1.2, 1.6, 2.0, 2.4, 2.8, 3.2, 3.6, 3.9],
+    // Under Lochner's fan only the cop: from the fan's end round the outside to the point of the elbow.
+    as: shield === undefined ? [-1.5, -1.3, -1.05, -0.75, -0.4, 0, 0.4, 0.8, 1.2, 1.6, 2.0, 2.4, 2.8, 3.2, 3.6, 3.9] : [0.2, 0.4, 0.8, 1.2, 1.6, 2.0, 2.4, 2.8, 3.2, 3.6, 3.9],
     warp: (v, a) => [at + v * hh(a), a],
     off: (v, a) => 0.007 + (0.006 + style.couter.wing * wing(a)) * Math.max(0, 1 - Math.abs(v)) ** 0.8,
     // Bands along the wing's edges and round the cop, and a roundel in the middle of the wing, as on the photographs' couters.
-    role: (v, a) => (!style.banded ? undefined : Math.abs(v) > 0.78 ? ETCHED : Math.abs(v) < 0.4 && a > -0.75 && a < 0.4 ? etched('roundel', 'roundel') : undefined),
+    role: (v, a) => (!style.banded ? undefined : Math.abs(v) > 0.78 ? ETCHED : shield === undefined && Math.abs(v) < 0.4 && a > -0.75 && a < 0.4 ? etched('roundel', 'roundel') : undefined),
     edge: 0.006,
     roll: 0.0026,
     farRows: 3,
     farColumns: 6,
   });
-  if (style.rivets) rivets(sc, loft, [[at, style.banded ? -1.05 : -0.35]], 0.017 + style.couter.wing * wing(style.banded ? -1.05 : -0.35), undefined, 0.006);
+  if (shield !== undefined) {
+    // The faces the fan lies on where it passes over them: the cop's, and the lames' above and below it.
+    const under: Under = (t, az) => {
+      const d = Math.abs(t - at);
+      const cop = az >= 0.2 && d <= hh(az);
+      if (!cop && !(az >= 0.3 && d >= 0.022 && d <= 0.06)) return 0;
+      const off = cop ? 0.007 + (0.006 + style.couter.wing * wing(az)) * Math.max(0, 1 - d / hh(az)) ** 0.8 : 0.009;
+      const ring = loft.ring(t);
+      let [lo, hi] = [0, Math.PI];
+      for (let n = 0; n < 20; n++) {
+        const m = (lo + hi) / 2;
+        const q = ringPoint(ring, m, off);
+        if (Math.atan2(q.x, q.z) < az) lo = m;
+        else hi = m;
+      }
+      const q = ringPoint(ring, (lo + hi) / 2, off);
+      return Math.hypot(q.x, q.z);
+    };
+    // Turned out round the elbow as the arm bends past the standing armour's 34 degrees, all of `turn` at 86 (the mounted armour's).
+    couterShield(sc, at, shield, style.banded, under, (shield.turn ?? 0) * clamp((flex - 0.6) / 0.9));
+  } else if (style.rivets) rivets(sc, loft, [[at, style.banded ? -1.05 : -0.35]], 0.017 + style.couter.wing * wing(style.banded ? -1.05 : -0.35), undefined, 0.006);
   if ((style.couter.fan ?? 0) > 0 && !sc.far) fan(sc, loft, at, style.couter.fan ?? 1);
   const reach = style.pasguard ?? 0;
   if (reach > 0) {
@@ -232,127 +229,15 @@ function fan(sc: Sculpt, loft: Loft, at: number, size: number): void {
   sc.tube(rim, rim.map(() => 0.0026), 5);
 }
 
-/**
- * One finger or thumb: `lengths` of its joints, hanging from `base`, each bent by its share of `curl` toward the palm (−X). Scaled, it is a
- * leather glove finger with two small steel scales to a joint over its back, each lapping the next toward the tip, as the Field and Tilt
- * armour's gauntlets are made; otherwise one plate a joint, leather underneath.
- */
-function finger(sc: Sculpt, base: Matrix4, lengths: readonly number[], r: number, curl: number, scaled = false, fist = false): void {
-  const m = base.clone();
-  // In a fist the first two joints take the most, so that the finger's back shows below the knuckles and its end turns in under the palm.
-  const bends = fist ? [1.6, 1.75, 1.1] : [1.25, 1.5, 1.05];
-  lengths.forEach((length, j) => {
-    m.multiply(new Matrix4().makeRotationZ(-curl * (bends[j] ?? 1)));
-    const from = sc.vertexCount;
-    const r0 = r * (1 - 0.1 * j);
-    const loft = hanging([
-      [0, r0 * 1.08, r0 * 1.08, r0 * 1.08],
-      [length, r0 * 0.9, r0 * 0.9, r0 * 0.9],
-    ]);
-    const last = j === lengths.length - 1;
-    if (scaled && !sc.far) {
-      // A finger is too small for the plates' fine grid: eight sides to the glove, four cells across a scale, smooth-shaded.
-      sc.as('leather', () => {
-        plate(sc, { loft, ts: last ? [0, length, length + r0 * 0.7] : [0, length], as: FULL(8), wrap: true, off: (t) => (t > length ? -r0 * 0.55 : -0.0006), smooth: false });
-      });
-      lames(sc, { loft, as: span(HALF - 1.55, HALF + 1.55, 4), from: -0.003, to: length + (last ? r0 * 0.35 : 0.001), count: 2, base: 0.0008, step: 0.0011, lap: 0.2, edges: '', smooth: false });
-    } else {
-      plate(sc, { loft, ts: last ? [0, length, length + r0 * 0.7] : [0, length], as: FULL(6), wrap: true, off: (t) => (t > length ? -r0 * 0.55 : 0), role: (_t, a) => (Math.cos(a - HALF) < -0.4 ? 'leather' : undefined) });
-    }
-    if (last) {
-      sc.cap(
-        new Vector3(0, -length - r0 * 0.95, 0),
-        FULL(6)
-          .map((a) => ringPoint(loft.ring(length + r0 * 0.7), a, -r0 * 0.55))
-          .reverse(),
-      );
-    }
-    sc.transform(from, m);
-    m.multiply(new Matrix4().makeTranslation(0, -length, 0));
-  });
-}
-
-/** The gauntlet's hand, in the hand's frame (from the wrist toward the knuckles; the back of the hand at +X, the thumb at +Z). */
-function hand(sc: Sculpt, style: ArmStyle, curl: number): void {
-  if (sc.level === 'far') {
-    // The far form: a closed mitten; the mid form has the near form's fingers on its coarser grids.
-    const fist = hanging([
-      [-0.01, 0.031, 0.04, 0.039],
-      [0.08, 0.027, 0.052, 0.048],
-      [0.11, 0.03, 0.05, 0.046, 0.0, -0.012],
-      [0.13, 0.028, 0.042, 0.04, 0.0, -0.03],
-    ]);
-    plate(sc, { loft: fist, ts: [0, 0.05, 0.08, 0.11, 0.13], as: FULL(8), wrap: true, farRows: 5 });
-    return;
-  }
-  const loft = hanging([
-    [-0.01, 0.031, 0.04, 0.039],
-    [0.03, 0.027, 0.048, 0.044],
-    [0.065, 0.025, 0.054, 0.049],
-    [0.095, 0.021, 0.053, 0.049],
-  ]);
-  sc.as('leather', () => {
-    plate(sc, { loft, ts: [0, 0.05, 0.095], as: FULL(10), wrap: true, off: -0.002 });
-  });
-  const back = span(HALF - 1.62, HALF + 1.62, 8);
-  // Five lames over the back of the hand from under the cuff (four for a mitten), each etched along its edge.
-  const count = style.mitten ? 4 : 5;
-  lames(sc, { loft, as: back, from: style.mitten ? -0.008 : -0.02, to: 0.074, count, base: 0.002, step: style.mitten ? 0.004 : 0.0032, ...(style.banded ? { border: { share: style.mitten ? 0.25 : 0.4, role: ETCHED } } : {}) });
-  // Gilt rivets at both ends of each of the hand's lames, where they hang on the leathers inside, as on the photographs' gauntlets.
-  if (style.rivets && !style.mitten) {
-    const h = (0.074 + 0.02) / count;
-    rivets(sc, loft, Array.from({ length: count }, (_, k) => [HALF - 1.1, HALF + 1.1].map((a) => [-0.02 + (k + 0.55) * h, a] as const)).flat(), 0.002 + 0.0032 * 0.65, undefined, 0.0028);
-  }
-  // The knuckle plate, swelling over the knuckles; for separate fingers its edge toward the wrist is turned in a roped ridge across the hand.
-  if (style.mitten) {
-    plate(sc, { loft, ts: [0.07, 0.08, 0.09, 0.1], as: back, off: (t) => 0.006 + 0.006 * bump(t, 0.085, 0.012), edge: 0.005 });
-  } else {
-    plate(sc, { loft, ts: [0.07, 0.078, 0.088, 0.1], as: back, off: (t) => 0.0066 + 0.0035 * bump(t, 0.087, 0.012), edge: 0.004, edges: 's', roll: 0.0026, roped: 320 });
-  }
-  const curled = 0.1 + curl * 0.6;
-  if (style.mitten) {
-    // Mitten: the four fingers under shared lames, three joints.
-    const m = new Matrix4().makeTranslation(0.003, -0.1, 0.002);
-    const lengths = [0.04, 0.03, 0.026];
-    lengths.forEach((length, j) => {
-      m.multiply(new Matrix4().makeRotationZ(-curled * ([1.25, 1.5, 1.05][j] ?? 1)));
-      const from = sc.vertexCount;
-      const mitt = hanging([
-        [0, 0.018, 0.052 - j * 0.003, 0.048 - j * 0.003, 0, 0, 2.6, 2.6],
-        [length, 0.016, 0.049 - j * 0.003, 0.045 - j * 0.003, 0, 0, 2.6, 2.6],
-      ]);
-      plate(sc, { loft: mitt, ts: [0, length * 0.7, length], as: FULL(10), wrap: true, off: 0.002, role: (t, a) => (Math.cos(a - HALF) < -0.3 ? 'leather' : style.banded && t > length * 0.7 ? ETCHED : undefined), edge: 0.003, edges: 'e' });
-      if (j === lengths.length - 1) {
-        sc.as('steel', () => {
-          sc.cap(
-            new Vector3(0, -length, 0),
-            FULL(10)
-              .map((a) => ringPoint(mitt.ring(length), a, 0.002))
-              .reverse(),
-          );
-        });
-      }
-      sc.transform(from, m);
-      m.multiply(new Matrix4().makeTranslation(0, -length, 0));
-    });
-  } else {
-    for (let i = 0; i < 4; i++) {
-      const lengths = [0.036, 0.026, 0.022].map((l) => l * ([0.95, 1.05, 0.98, 0.8][i] ?? 1));
-      finger(sc, new Matrix4().makeTranslation(0.004, -0.096 + Math.abs(i - 1.3) * 0.003, 0.036 - i * 0.0235), lengths, 0.0118 - (i === 3 ? 0.0012 : 0), curled, true, true);
-    }
-  }
-  // The thumb, from the front edge of the hand by the wrist: scaled like the fingers, apart from them.
-  const thumb = new Matrix4().makeTranslation(-0.002, -0.022, 0.04).multiply(new Matrix4().makeRotationX(-0.75)).multiply(new Matrix4().makeRotationY(-0.6));
-  finger(sc, thumb, [0.04, 0.03, 0.026], 0.014, 0.1 + curl * 0.45, !style.mitten);
-}
-
 /** Adds one arm's plates to `sc` for the pose's `side`; `mirror` for the right arm. Parts are named with `name` ('left' or 'right'). */
 export function arm(sc: Sculpt, style: ArmStyle, side: Side, mirror: boolean, name: string): void {
   const girth = style.girth ?? 1;
   const stout = new Matrix4().makeScale(girth, 1, girth);
-  const upper = bone(side.shoulder, side.elbow, mirror).multiply(stout);
+  // The upper arm from its top: the shoulder joint, or where the pose hangs it from.
+  const top = side.root ?? side.shoulder;
+  const upper = bone(top, side.elbow, mirror).multiply(stout);
   const lower = bone(side.elbow, side.wrist, mirror).multiply(stout);
-  const upperLength = side.shoulder.distanceTo(side.elbow);
+  const upperLength = top.distanceTo(side.elbow);
   const lowerLength = side.elbow.distanceTo(side.wrist);
   const placed = (matrix: Matrix4, build: () => void): void => {
     const from = sc.vertexCount;
@@ -363,7 +248,7 @@ export function arm(sc: Sculpt, style: ArmStyle, side: Side, mirror: boolean, na
     // Square to the body at the shoulder joint; the arm's direction as that frame sees it.
     const frame = new Matrix4().makeTranslation(side.shoulder.x, side.shoulder.y, side.shoulder.z);
     if (mirror) frame.multiply(new Matrix4().makeScale(-1, 1, 1));
-    const dir = new Vector3().subVectors(side.elbow, side.shoulder).normalize();
+    const dir = (side.lie?.clone() ?? new Vector3().subVectors(side.elbow, side.shoulder)).normalize();
     if (mirror) dir.x = -dir.x;
     placed(frame, () => {
       pauldron(sc, style, dir);
@@ -379,11 +264,39 @@ export function arm(sc: Sculpt, style: ArmStyle, side: Side, mirror: boolean, na
         [upperLength, 0.057, 0.059, 0.059],
         [upperLength + 0.05, 0.054, 0.056, 0.056],
       ]);
+      const turner = style.turner;
+      // Under a turner the sleeve narrows above it, so that it stays under the pauldron's lames however the arm is posed.
+      const sleeve = turner === undefined ? body : hanging([
+        [-0.05, 0.02, 0.02, 0.02],
+        [0, 0.04, 0.042, 0.042],
+        [turner[0], 0.06, 0.062, 0.062],
+        [0.08, 0.061, 0.063, 0.063],
+        [upperLength, 0.057, 0.059, 0.059],
+        [upperLength + 0.05, 0.054, 0.056, 0.056],
+      ]);
       // The far form has the cannon alone, run the whole length of the bone.
       if (!sc.far) {
         sc.as(style.under, () => {
-          plate(sc, { loft: body, ts: [-0.045, -0.01, 0.06, 0.16, upperLength - 0.02, upperLength + 0.03], as: FULL(10), wrap: true, off: -0.001 });
+          plate(sc, { loft: sleeve, ts: [-0.045, -0.01, 0.06, 0.16, upperLength - 0.02, upperLength + 0.03], as: FULL(10), wrap: true, off: -0.001 });
         });
+      }
+      if (turner !== undefined) {
+        // Lochner's turner (151931, 157946): a band between two big twisted ropes round the top of the cannon, just under the pauldron's lowest
+        // lame; under it a band round the cannon's top, one down its front and one down its back toward the outside, and one round its foot.
+        const [r0, r1] = turner;
+        plate(sc, { loft: body, ts: [r0, (r0 + r1) / 2, r1], as: FULL(16), wrap: true, off: 0.0075, role: () => (style.banded ? ETCHED : undefined), edge: 0.004, edges: 'se', roll: 0.0034, roped: 240, farRows: 2 });
+        const foot = upperLength - 0.063;
+        plate(sc, {
+          loft: body,
+          ts: sc.far ? [r1 - 0.004, (r1 + foot) / 2, upperLength + 0.02] : [r1 - 0.004, r1 + 0.012, r1 + 0.02, (r1 + 0.02 + foot) / 2, foot, upperLength - 0.055, upperLength - 0.03],
+          as: sc.far ? FULL(14) : [0, 0.2, 0.62, 1.04, 1.46, 1.98, 2.42, 2.86, 3.3, 3.74, 4.18, 4.62, 5.06, 5.5, 5.82, 6.083],
+          wrap: true,
+          off: 0.004,
+          role: (t, a) => (style.banded && (t < r1 + 0.012 || ((a < 0.2 || a > 6.083 || Math.abs(a - 2.2) < 0.22) && t > r1 + 0.02 && t < foot) || t > upperLength - 0.055) ? ETCHED : undefined),
+          edge: 0.004,
+          edges: 'e',
+        });
+        return;
       }
       plate(sc, {
         loft: body,
@@ -401,12 +314,13 @@ export function arm(sc: Sculpt, style: ArmStyle, side: Side, mirror: boolean, na
     });
   });
   sc.part(`${name} couter`, () => {
-    const up = new Vector3().subVectors(side.shoulder, side.elbow).normalize();
+    const up = new Vector3().subVectors(top, side.elbow).normalize();
     const down = new Vector3().subVectors(side.wrist, side.elbow).normalize();
     const axis = new Vector3().subVectors(down, up).normalize();
     const reach = 0.066;
+    const flex = Math.PI - Math.acos(clamp(up.dot(down), -1, 1));
     placed(bone(side.elbow.clone().addScaledVector(axis, -reach), side.elbow.clone().addScaledVector(axis, reach), mirror).multiply(stout), () => {
-      couter(sc, style, reach);
+      couter(sc, style, reach, flex);
     });
   });
   sc.part(`${name} lower cannon`, () => {
@@ -418,6 +332,7 @@ export function arm(sc: Sculpt, style: ArmStyle, side: Side, mirror: boolean, na
         [0.16, 0.044, 0.046, 0.047],
         [lowerLength, 0.033, 0.04, 0.04],
       ]);
+      const cannonEnd = lowerLength - (style.cuff.bell !== undefined ? (style.cuff.length ?? 0.105) - 0.03 : 0.03);
       if (!sc.far) {
         sc.as(style.under, () => {
           plate(sc, { loft: body, ts: [-0.03, 0.02, 0.07], as: FULL(10), wrap: true, off: -0.002 });
@@ -425,7 +340,8 @@ export function arm(sc: Sculpt, style: ArmStyle, side: Side, mirror: boolean, na
       }
       plate(sc, {
         loft: body,
-        ts: sc.far ? [0, 0.12, lowerLength - 0.03] : [0.04, 0.064, 0.072, 0.1, 0.14, 0.18, lowerLength - 0.03],
+        // Under a bell cuff the cannon ends 3 cm under the cuff's top, where the bell is still wide, so that it never shows through it.
+        ts: sc.far ? [0, 0.12, cannonEnd] : [0.04, 0.064, 0.072, 0.1, 0.14, 0.18, cannonEnd],
         as: sc.far ? FULL(14) : [0, 0.25, 0.65, 1.0, 1.32, 1.82, 2.2, 2.55, 2.89, 3.39, 3.8, 4.3, 4.8, 5.3, 5.75, 6.033],
         wrap: true,
         off: 0.004,
@@ -438,10 +354,22 @@ export function arm(sc: Sculpt, style: ArmStyle, side: Side, mirror: boolean, na
       // The gauntlet's cuff: flaring up the forearm, with its point on the outside.
       const c = style.cuff;
       const top = lowerLength - (c.length ?? 0.105);
-      const cuff = hanging([
+      // A bell: narrowing hard from its rim to a waist at the wrist. A cone: straight from its top to the wrist.
+      const bell = c.bell;
+      const cuff = bell !== undefined ? hanging([
+        [top - c.point, bell[0], bell[0], bell[0] + 0.002],
+        [top, bell[0] - 0.003, bell[0] - 0.002, bell[0] - 0.001],
+        [lowerLength - 0.015, bell[1] + 0.003, bell[1] + 0.004, bell[1] + 0.004],
+        [lowerLength + 0.004, bell[1], bell[1] + 0.002, bell[1] + 0.002],
+      ]) : c.cone === true ? hanging([
+        [top - c.point, 0.056 + c.flare, 0.056 + c.flare, 0.058 + c.flare],
+        [top, 0.053 + c.flare, 0.054 + c.flare, 0.056 + c.flare],
+        [lowerLength - 0.035, 0.042, 0.046, 0.046],
+        [lowerLength + 0.004, 0.031, 0.038, 0.037],
+      ]) : hanging([
         [top - c.point, 0.056 + c.flare, 0.056 + c.flare, 0.058 + c.flare],
         [top, 0.052 + c.flare, 0.053 + c.flare, 0.055 + c.flare],
-        [top + 0.035, 0.046 + c.flare * 0.3, 0.049 + c.flare * 0.3, 0.05 + c.flare * 0.3],
+        [top + (c.waist ?? 0.035), 0.046 + c.flare * 0.3, 0.049 + c.flare * 0.3, 0.05 + c.flare * 0.3],
         [lowerLength - 0.04, 0.04, 0.045, 0.045],
         [lowerLength + 0.004, 0.031, 0.038, 0.037],
       ]);
@@ -449,28 +377,30 @@ export function arm(sc: Sculpt, style: ArmStyle, side: Side, mirror: boolean, na
       // the front to the inside of the wrist; the band along its edge drawn up with it, so that it keeps its width.
       const peak = HALF - 0.95;
       const pointed = (t: number, a: number): readonly [number, number] => [t <= top + 0.028 + 1e-6 ? t - c.point * (0.5 + 0.5 * Math.cos(a - peak)) ** 2 : t, a];
+      const [topBand, lowBand] = c.bands ?? [0.028, 0.035];
       plate(sc, {
         loft: cuff,
-        ts: [top - 0.016, top - 0.008, top, top + 0.028, top + 0.06, lowerLength - 0.035, lowerLength],
+        // A cuff shorter than 9 cm has no plain stretch between its top band and its lower one.
+        ts: [top - 0.016, top - 0.008, top, top + topBand, ...(c.length !== undefined && c.length < 0.09 ? [] : [top + 0.06]), lowerLength - lowBand, lowerLength],
         as: FULL(16),
         wrap: true,
         warp: pointed,
         off: (t) => 0.007 + 0.005 * bump(t, top - 0.008, 0.009),
         // Etched round its top, down its front and its outside and round its lower edge.
-        role: (t, a) => (style.banded && ((t > top && t < top + 0.028) || (t > top + 0.028 && t < lowerLength - 0.035 && (Math.abs(a - HALF) < 0.25 || a < 0.25 || a > 2 * Math.PI - 0.25)) || t > lowerLength - 0.035) ? ETCHED : undefined),
+        role: (t, a) => (style.banded && ((t > top && t < top + topBand) || (t > top + topBand && t < lowerLength - lowBand && (Math.abs(a - HALF) < 0.25 || a < 0.25 || a > 2 * Math.PI - 0.25)) || t > lowerLength - lowBand) ? ETCHED : undefined),
         ...(style.fluted === true ? { flutes: (_t: number, a: number) => 50 + a * 2.9 } : {}),
         edge: 0.005,
-        edges: 's',
+        // A roped lower edge where the style has one.
+        ...(c.roped === true ? { edges: 'se', roll: 0.0018, roped: 380 } : { edges: 's' }),
         farRows: 3,
       });
       // Gilt rivets round the cuff's top where the photographs show them; the etched cuffs have none.
-      if (style.rivets && !style.banded) rivets(sc, cuff, [0.4, 1.0, 1.6, 2.2, 2.8].map((a) => [top + 0.014, a] as const), 0.008, pointed);
+      if (style.rivets && (!style.banded || c.rivets === true)) rivets(sc, cuff, [0.4, 1.0, 1.6, 2.2, 2.8].map((a) => [top + 0.014, a] as const), 0.008, pointed);
     });
   });
   sc.part(`${name} gauntlet`, () => {
     placed(bone(side.wrist, side.knuckle, mirror, side.thumb).multiply(new Matrix4().makeScale(0.9 * girth, 0.94, 0.9 * girth)), () => {
-      hand(sc, style, side.curl);
+      hand(sc, style, side.curl * (style.fist ?? 1));
     });
   });
 }
-

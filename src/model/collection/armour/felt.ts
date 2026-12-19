@@ -4,7 +4,7 @@ import { Vector3 } from './vec.js';
 import { smooth, span } from './curve.js';
 import { plate, ringPoint, upright } from './loft.js';
 import type { Sculpt } from './sculpt.js';
-import type { Trunk } from './torso.js';
+import type { Trunk } from './trunk.js';
 
 /** The mannequin's felt hips and seat, from the fork to the waist, closed below. */
 export function hips(sc: Sculpt, k: Trunk): void {

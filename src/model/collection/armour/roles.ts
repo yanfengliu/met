@@ -8,8 +8,8 @@ export interface Finish {
   readonly colour: string;
   readonly roughness: number;
   readonly metalness: number;
-  /** What the material draws on the role: etched bands in steel or gilt, gilt bands with gilt figures strewn between them, or mail. */
-  readonly etched?: 'steel' | 'gilt' | 'mail' | 'strewn';
+  /** What the material draws on the role: etched bands in steel or gilt, gilt bands with gilt figures strewn between them, or mail of 9.5 mm or 13.5 mm links. */
+  readonly etched?: 'steel' | 'gilt' | 'mail' | 'coarse mail' | 'strewn';
 }
 
 /** The pseudo-role of a cell that keeps the current role and is etched: the material draws the etching from the `finish` attribute's third value. */
@@ -19,12 +19,30 @@ export const FAR_BAND: Record<string, { readonly tone: number; readonly ground: 
   run: { tone: 0.632, ground: 0.56 },
   roundel: { tone: 0.451, ground: 0.807 },
   figure: { tone: 0.587, ground: 0.623 },
+  field: { tone: 0.642, ground: 0.576 },
+  scales: { tone: 0.907, ground: 0.155 },
+  stacked: { tone: 0.93, ground: 0.105 },
 };
 
-/** What a band carries: the running ornament (a vine scroll, or an interlace when the band is narrow), a roundel medallion or a standing figure. */
-export type Ornament = 'run' | 'roundel' | 'figure';
+/**
+ * What a band carries: the running ornament (a vine scroll, or an interlace when the band is narrow), a roundel medallion, a standing figure, the
+ * etched field (large foliate scrolls drawn at a fixed scale on the plate's own surface, `FIELD_PERIOD`, whatever the cells' shape), a row of
+ * raised scales side by side with their round ends down the band, or a column of scales stacked along it, each lapping the next (35739,
+ * DT271714). A column's cells are given their places by the plate (./loft.ts `PlateSpec.place`).
+ */
+export type Ornament = 'run' | 'roundel' | 'figure' | 'field' | 'scales' | 'stacked';
 /** The tile's rows for each ornament: across a band runs from 2k to 2k + 1 for ornament k (palette.ts reads it). */
-export const KIND: Readonly<Record<Ornament | 'narrow', number>> = { run: 0, narrow: 1, roundel: 2, figure: 3 };
+export const KIND: Readonly<Record<Ornament | 'narrow', number>> = { run: 0, narrow: 1, roundel: 2, figure: 3, field: 4, scales: 5, stacked: 6 };
+/**
+ * The kinds the pattern carries as first encoded (src/viewer/detail-pattern.ts): the third value 1 in a band and the second its rows, 2k + across;
+ * a later kind carries 1 + k in the third value and its own place across in the second, which the field's runs past 1. So the armours placed
+ * before the field and the scales keep their bytes.
+ */
+export const FIRST_KINDS = 4;
+/** The field's period across, in metres: its along runs in these, a repeat of the tile two of them along and one across. */
+export const FIELD_PERIOD = 0.096;
+/** A row of scales' tongues, one every so many band widths (35739, DT271714: an etched lunette and a polished tongue in each). */
+export const SCALE_RUN = 1.25;
 /**
  * Each ornament's mean over its block of the tile, by its kind (`KIND`): its tone (the etched light's multiplier), its share of bitten ground and
  * its share of gilt figure (the patterned material's smoothstep(0.5, 1) of the tone). A band too far for a pixel to draw its ornament is drawn in
@@ -35,9 +53,25 @@ export const BAND_MEAN: readonly { readonly tone: number; readonly ground: numbe
   { tone: 0.647, ground: 0.534, gilt: 0.467 },
   { tone: 0.451, ground: 0.807, gilt: 0.195 },
   { tone: 0.587, ground: 0.623, gilt: 0.377 },
+  { tone: 0.642, ground: 0.576, gilt: 0.428 },
+  { tone: 0.907, ground: 0.155, gilt: 0.837 },
+  { tone: 0.93, ground: 0.105, gilt: 0.889 },
+];
+/**
+ * How much of a band's width a pixel spans, along or across it, where each kind's ornament begins to fade to its mean and where it is gone: the
+ * wide kinds' strokes are 0.09 to 0.18 of a band width, the field's lines and stems 0.024 to 0.08, the scales' lines 0.03 and their lunettes 0.3.
+ */
+export const BAND_FADES: readonly { readonly from: number; readonly to: number }[] = [
+  { from: 0.09, to: 0.18 },
+  { from: 0.09, to: 0.18 },
+  { from: 0.09, to: 0.18 },
+  { from: 0.09, to: 0.18 },
+  { from: 1, to: 2.5 },
+  { from: 0.8, to: 1.6 },
+  { from: 0.8, to: 1.6 },
 ];
 /** How long a motif is, in band widths: a band carrying one is centred on it. */
-export const MOTIF: Readonly<Record<string, number>> = { roundel: 1, figure: 2 };
+export const MOTIF: Readonly<Record<string, number>> = { roundel: 1, figure: 2, scales: 1 };
 
 /**
  * An etched cell of the band `name`: cells of one name that touch make one band, and bands of different names stay apart even where they
@@ -55,6 +89,9 @@ export const ROLES: Palette = {
   // what it mirrors (src/viewer/steel-environment.ts; work unit 35, 6(a)); the gilt a little rougher.
   steel: { colour: '#c2c5c8', roughness: 0.22, metalness: 0.86 },
   gilt: { colour: '#c4a45e', roughness: 0.3, metalness: 0.85 },
+  // Etched deep and filled black: 35739's medallion's ground between the arms of its bright cross (DT271714). Not a metal: a dark metal mirrors
+  // the court's bright sky in a blur and reads light grey under it.
+  blackened: { colour: '#34322f', roughness: 0.7, metalness: 0 },
   mail: { colour: '#74767a', roughness: 0.62, metalness: 0.75, etched: 'mail' },
   void: { colour: '#060606', roughness: 1, metalness: 0 },
   // The mannequins' charcoal felt.

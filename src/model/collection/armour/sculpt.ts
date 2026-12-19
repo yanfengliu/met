@@ -8,9 +8,10 @@
  */
 import { bands, motifShifts } from './band.js';
 import { MeshBuilder, tubeInto } from './mesh.js';
-import { ETCHED, FAR_BAND, KIND } from './roles.js';
+import { ETCHED, FAR_BAND, FIELD_PERIOD, FIRST_KINDS, KIND, SCALE_RUN } from './roles.js';
 import type { Ornament, Palette } from './roles.js';
-import { storedDistanceSq, storedNormal } from './stored.js';
+import { fieldMetric, gridShading } from './patch-grid.js';
+import { storedNormal } from './stored.js';
 import { Box, Vector3, linearOfHex } from './vec.js';
 import type { Matrix4 } from './vec.js';
 
@@ -19,8 +20,6 @@ export type { Finish, Ornament, Palette } from './roles.js';
 
 export type { BandWidths, Built, Level, PatchOptions } from './built.js';
 import type { BandWidths, Built, Level, PatchOptions } from './built.js';
-
-const [a3, b3, c3] = [new Vector3(), new Vector3(), new Vector3()];
 
 export class Sculpt {
   private readonly b = new MeshBuilder();
@@ -44,6 +43,8 @@ export class Sculpt {
   readonly level: Level;
   /** A coarse form, the mid or the far: coarser plates (./grid.ts), its edges without their rolls, and no rivets nor straps. */
   readonly far: boolean;
+  /** How far a plate's chord may bow off its surface in the near form, if not the kit's own (./loft.ts). */
+  sag: number | undefined = undefined;
 
   constructor(role = 'steel', level: Level = 'near') {
     this.current = this.roleIndex(role);
@@ -113,55 +114,7 @@ export class Sculpt {
       return p;
     };
     const key = (i: number, j: number): number => j * nu + (((i % nu) + nu) % nu);
-    const sums = new Float64Array(nu * nv * 3);
-    const add = (k: number, n: Vector3): void => {
-      sums[k * 3] = (sums[k * 3] ?? 0) + n.x;
-      sums[k * 3 + 1] = (sums[k * 3 + 1] ?? 0) + n.y;
-      sums[k * 3 + 2] = (sums[k * 3 + 2] ?? 0) + n.z;
-    };
-    const face = (ka: number, kb: number, kc: number, pa: Vector3, pb: Vector3, pc: Vector3): void => {
-      a3.subVectors(pb, pa);
-      b3.subVectors(pc, pa);
-      c3.crossVectors(a3, b3);
-      add(ka, c3);
-      add(kb, c3);
-      add(kc, c3);
-    };
-    const diagonal: boolean[] = [];
-    for (let j = 0; j < nv - 1; j++) {
-      for (let i = 0; i < cells; i++) {
-        const [pa, pb, pc, pd] = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
-        const [ka, kb, kc, kd] = [key(i, j), key(i + 1, j), key(i + 1, j + 1), key(i, j + 1)];
-        // Split along the shorter diagonal: a curved cell folds least across it. Measured on the corners as the form stores them (./stored.ts): a
-        // cell square in its plane has two equal ones, which in float64 each engine may split its own way (review 2 of work unit 35, F0).
-        const bd = storedDistanceSq(pb, pd) < storedDistanceSq(pa, pc);
-        diagonal.push(bd);
-        if (bd) {
-          face(ka, kb, kd, pa, pb, pd);
-          face(kb, kc, kd, pb, pc, pd);
-        } else {
-          face(ka, kb, kc, pa, pb, pc);
-          face(ka, kc, kd, pa, pc, pd);
-        }
-      }
-    }
-    const normal = (k: number): [number, number, number] => {
-      let [x, y, z] = [sums[k * 3] ?? 0, sums[k * 3 + 1] ?? 0, sums[k * 3 + 2] ?? 0];
-      if (Math.hypot(x, y, z) < 1e-16) {
-        // A pinched point: take the nearest row's normal in the same column.
-        const i = k % nu;
-        const j = Math.floor(k / nu);
-        for (let d = 1; d < nv && Math.hypot(x, y, z) < 1e-16; d++) {
-          for (const jj of [j + d, j - d]) {
-            if (jj < 0 || jj >= nv) continue;
-            const kk = jj * nu + i;
-            [x, y, z] = [sums[kk * 3] ?? 0, sums[kk * 3 + 1] ?? 0, sums[kk * 3 + 2] ?? 0];
-            if (Math.hypot(x, y, z) >= 1e-16) break;
-          }
-        }
-      }
-      return flip ? [-x, -y, -z] : [x, y, z];
-    };
+    const { diagonal, normal } = gridShading(at, key, nu, nv, cells, flip);
     // Each cell's role (−1 for a hole), and for an etched cell its band's name (as a number, −1 for a plain cell) and ornament.
     const cellRole = new Int32Array((nv - 1) * cells).fill(-1);
     const cellBand = new Int32Array((nv - 1) * cells).fill(-1);
@@ -201,7 +154,29 @@ export class Sculpt {
     const seamed = wrap && o.flute !== undefined && this.level !== 'far';
     const plainIds = new Map<number, number>();
     const bandIds = new Map<string, number>();
-    const make = (role: number, column: number, j: number, etched: boolean, along: number, across: number): number => {
+    // The field is drawn at a fixed scale on the plate's own surface (./roles.ts FIELD_PERIOD): each grid point's distance along its row from the
+    // middle column and up its column from the first row, in metres, divided by the period: the material picks each period's motif by where it lies.
+    let metric: Float64Array | undefined;
+    const metricOf = (): Float64Array => (metric ??= fieldMetric(at, nu, nv));
+    const ownPlaces = (ornament: string, i: number, j: number): (readonly [number, number])[] | undefined => {
+      const corners = [
+        [i, j],
+        [i + 1, j],
+        [i + 1, j + 1],
+        [i, j + 1],
+      ] as const;
+      if (ornament === 'field') {
+        const m = metricOf();
+        const period = o.period ?? FIELD_PERIOD;
+        return corners.map(([ci, cj]) => [(m[(cj * (nu + 1) + ci) * 2] ?? 0) / period, (m[(cj * (nu + 1) + ci) * 2 + 1] ?? 0) / period] as const);
+      }
+      if (o.place === undefined) return undefined;
+      const places = corners.map(([ci, cj]) => o.place?.(ci, cj, i, j));
+      return places.every((q) => q !== undefined) ? places : undefined;
+    };
+    // `etched` 0 on plain plate, in a band 1 for the first kinds and 1 + the ornament's kind for the later ones (./roles.ts FIRST_KINDS): the
+    // pattern's third value, which the material reads the kind from.
+    const make = (role: number, column: number, j: number, etched: number, along: number, across: number): number => {
       const p = at(column, j);
       const k = key(column, j);
       const [nx, ny, nz] = normal(k);
@@ -209,8 +184,8 @@ export class Sculpt {
       const wrapped = ((column % nu) + nu) % nu;
       this.roleOf[id] = role;
       this.shades[id] = o.shade?.(wrapped, j) ?? 1;
-      this.etch[id] = etched ? 1 : 0;
-      if (etched) {
+      this.etch[id] = etched;
+      if (etched > 0) {
         this.along[id] = along;
         this.across[id] = across;
       }
@@ -223,7 +198,7 @@ export class Sculpt {
       const id = role * (nu + 1) * nv + j * (nu + 1) + (seam ? nu : ((i % nu) + nu) % nu);
       const known = plainIds.get(id);
       if (known !== undefined) return known;
-      const made = make(role, seam ? nu : i, j, false, 0, 0);
+      const made = make(role, seam ? nu : i, j, 0, 0, 0);
       plainIds.set(id, made);
       return made;
     };
@@ -238,15 +213,28 @@ export class Sculpt {
         if (cell !== undefined) {
           // The running ornament of a narrow band (under 11 mm) is the interlace.
           const ornament = cellOrnament[j * cells + i] ?? 'run';
-          const kind = 2 * (ornament === 'run' ? (cell.width < 0.011 ? KIND.narrow : KIND.run) : KIND[ornament as Ornament]);
+          const k = ornament === 'run' ? (cell.width < 0.011 ? KIND.narrow : KIND.run) : KIND[ornament as Ornament];
+          const kind = k < FIRST_KINDS ? 1 : 1 + k;
+          const row = k < FIRST_KINDS ? 2 * k : 0;
           const motif = motifShift.get(cell.band);
-          ids = cell.corners.map((c) => {
+          const own = ownPlaces(ornament, i, j);
+          if (own !== undefined) {
+            ids = cell.corners.map((c, n) => {
+              const [along, across] = own[n] ?? [0, 0];
+              const made = make(role, c.column, c.row, kind, along, row + across);
+              this.bandWidths.push([made, cell.width]);
+              return made;
+            });
+          } else ids = cell.corners.map((c) => {
             const name = `${String(role)}:${String(cell.band)}:${String(c.column)}:${String(c.row)}`;
             const known = bandIds.get(name);
             if (known !== undefined) return known;
-            const along = motif === undefined ? c.along : (motif.flipAlong ? 2 * motif.middle - c.along : c.along) + motif.shift;
-            const across = motif?.flipAcross === true ? 1 - c.across : c.across;
-            const made = make(role, c.column, c.row, true, along, kind + across);
+            // A row of scales runs both ways from its band's middle, a tongue every SCALE_RUN band widths, their round ends toward the
+            // middle (or toward the ends, by `scaleSense`).
+            const scales = ornament === 'scales' && motif !== undefined;
+            const along = scales ? ((o.scaleSense ?? 1) * Math.abs(c.along - motif.middle)) / SCALE_RUN : motif === undefined ? c.along : (motif.flipAlong ? 2 * motif.middle - c.along : c.along) + motif.shift;
+            const across = !scales && motif?.flipAcross === true ? 1 - c.across : c.across;
+            const made = make(role, c.column, c.row, kind, along, row + across);
             bandIds.set(name, made);
             this.bandWidths.push([made, cell.width]);
             return made;
@@ -428,9 +416,9 @@ export class Sculpt {
         // A far band: the ornament under a pixel, drawn as its mean (./roles.ts FAR_BAND). Gilt is gold on darker gold.
         if (f.etched === 'gilt' || f.etched === 'strewn') return { r: 0.41, g: 0.24, b: 0.049, roughness: 0.4, metalness: 0.9, tone: 0 };
         const mean = FAR_BAND[ornament] ?? FAR_BAND.run;
-        return { r: r * mean.tone, g: g * mean.tone, b: b * mean.tone, roughness: Math.min(1, f.roughness + 0.3 * mean.ground), metalness: f.metalness, tone: 0 };
+        return { r: r * mean.tone, g: g * mean.tone, b: b * mean.tone, roughness: Math.min(1, f.roughness + (ornament === 'field' ? 0.45 : 0.3) * mean.ground), metalness: f.metalness, tone: 0 };
       }
-      return { r, g, b, roughness: f.roughness, metalness: f.metalness, tone: f.etched === 'gilt' ? 1 : f.etched === 'mail' ? 2 : f.etched === 'strewn' ? 3 : 0 };
+      return { r, g, b, roughness: f.roughness, metalness: f.metalness, tone: f.etched === 'gilt' ? 1 : f.etched === 'mail' ? 2 : f.etched === 'coarse mail' ? 2.3 : f.etched === 'strewn' ? 3 : 0 };
     });
     for (let k = 0; k < count; k++) {
       const f = table[this.roleOf[k] ?? 0];

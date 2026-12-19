@@ -12,6 +12,15 @@ export interface PatchOptions {
   readonly shade?: (i: number, j: number) => number;
   /** The flute coordinate of vertex (i, j), 0 or more: the material draws one flute for each unit along it. A closed patch asks it for column `nu` too, its seam. */
   readonly flute?: (i: number, j: number) => number;
+  /**
+   * An etched cell's own place in its ornament, by corner: `[along, across]` at vertex (i, j) of cell (ci, cj), or undefined to keep its band's
+   * (a column of scales whose width changes down it, ./roles.ts `Ornament`). A placed cell keeps its own corners.
+   */
+  readonly place?: (i: number, j: number, ci: number, cj: number) => readonly [number, number] | undefined;
+  /** Which way a row of scales (kind 5) points: 1 (the default), its tongues' round ends toward the band's middle; -1, toward its ends. */
+  readonly scaleSense?: number;
+  /** The etched field's period on this patch, in metres, in place of ./roles.ts `FIELD_PERIOD` (finer etching on a small piece). */
+  readonly period?: number;
 }
 
 /** Etched corners by their band's width: the shares under 15 mm, 15 to 35 mm and over 35 mm, and the widest, in metres. */

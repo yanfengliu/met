@@ -4,37 +4,51 @@
  * quarters (whole plates, or steel straps over velvet), the flanchards under the saddle, and the war saddle with its steel bow and cantle plates.
  */
 import { Vector3 } from './vec.js';
-
 import { smooth, span } from './curve.js';
 import { rivets } from './fittings.js';
 import type { HorseLofts } from './horse.js';
-import { along, lames, plate, ringNormal, ringPoint } from './loft.js';
-import type { Loft } from './loft.js';
+import { lames, plate, ringNormal, ringPoint } from './loft.js';
 import { etched } from './roles.js';
 import { ETCHED } from './sculpt.js';
 import type { Sculpt } from './sculpt.js';
+import { bolsters } from './bolster.js';
 
 export interface Bard {
-  /** The shaffron's rondel: a spike in a star, a twisted spike, or a plain boss; cheek plates; a curled lip over the nose. */
-  readonly shaffron: { readonly spike: 'star' | 'twist' | 'boss'; readonly cheeks: boolean; readonly curl: boolean };
+  /**
+   * The shaffron's rondel: a spike in a star, a twisted spike, or a plain boss; cheek plates; a curled lip over the nose; how much larger its ear
+   * cups are, and how far its lip stands out (metres).
+   */
+  readonly shaffron: { readonly spike: 'star' | 'twist' | 'boss'; readonly cheeks: boolean; readonly curl: boolean; readonly ears?: number; readonly lip?: number };
   /** The crinet: its lames, how far they reach round the neck (radians from the crest), and a mail curtain under them. */
   readonly crinet: { readonly count: number; readonly reach: number; readonly mail: boolean };
-  /** The peytral: side bosses, a scalloped lower edge, and how far it flares. */
-  readonly peytral: { readonly bosses: boolean; readonly scallop: boolean; readonly flare: number };
-  /** The crupper: whole plates, steel straps over velvet, or none. */
-  readonly crupper: 'plate' | 'straps' | 'none';
+  /**
+   * The peytral: side bosses, a scalloped lower edge, and how far it flares; how much deeper its lower edge hangs (metres), and flat medallions low
+   * on each side of the breast in place of the bosses.
+   */
+  /** The peytral; `wrap` fits it to the horse's chest with a swelling, flaring section (35739, DT271714). */
+  readonly peytral: { readonly bosses: boolean; readonly scallop: boolean; readonly flare: number; readonly drop?: number; readonly medallions?: boolean; readonly wrap?: boolean };
+  /**
+   * The crupper: whole plates, steel straps over velvet, or none; or 'skirted', a dome over the quarters etched in rays from the tail above a skirt of
+   * panels flaring out to its lower border (35739).
+   */
+  readonly crupper: 'plate' | 'straps' | 'none' | 'skirted';
   readonly flanchards: boolean;
-  /** Etched bands along the borders and in panels; rivets along the borders. */
+  /** Etched bands along the borders and in panels; rivets along the borders. Etched all over instead, in abutting rows of bands (35739). */
   readonly banded: boolean;
+  readonly field?: boolean;
+  /** Every rim rolled and roped steel, with no cloth edging (35739). */
+  readonly roped?: boolean;
   readonly rivets: boolean;
   /** The rivets' heads: brass ('gilt') or steel. */
   readonly rivetRole?: string;
   /** The role of the saddle's cloth, and of the cloth edging that shows under the plates' borders. */
   readonly cloth: string;
   readonly edging: string;
+  /** The saddle's side panel: from and to along the horse (metres), how far down (radians from the top), and quilted in channels or plain. */
+  readonly panel?: { readonly from: number; readonly to: number; readonly reach: number; readonly channels: boolean; readonly bolster?: boolean };
 }
 
-const Zs = new Vector3(0, 0, 1);
+export const Zs = new Vector3(0, 0, 1);
 const tri = (x: number, a: number, b: number, c: number): number => (x <= a || x >= c ? 0 : x < b ? (x - a) / (b - a) : (c - x) / (c - b));
 /** A list of values from 0 up, mirrored about 0: [0, a, b] gives [−b, −a, 0, a, b]. */
 export const mirrorList = (half: readonly number[]): number[] => [...half.slice(1).map((u) => -u).reverse(), ...half];
@@ -102,9 +116,11 @@ export function crinet(sc: Sculpt, h: HorseLofts, b: Bard): void {
       // the photograph DT271706, and is ragged where its rows of rings end; at the head it is trimmed behind the jaw (0.93 of the neck at the
       // sides, 0.86 at the throat), and it hangs in shallow folds, deepest toward its lower edge.
       const turn = (a: number): number => Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+      // Roped (35739): a curtain of 72 columns hanging in deeper folds, its hem more ragged (DT271714).
+      const columns = b.roped === true ? 72 : 28;
       const ragged = (a: number): number => {
-        const x = Math.sin(Math.round((a * 28) / (2 * Math.PI)) * 12.9898) * 43758.5453;
-        return 0.022 * (x - Math.floor(x));
+        const x = Math.sin(Math.round((a * columns) / (2 * Math.PI)) * 12.9898) * 43758.5453;
+        return (b.roped === true ? 0.045 : 0.022) * (x - Math.floor(x));
       };
       const low = (a: number): number => foot + 0.3 * smooth((turn(a) - 0.9) / (Math.PI - 0.9)) + ragged(a);
       const high = (a: number): number => 0.97 - 0.04 * smooth((turn(a) - 1.2) / 0.4) - 0.07 * smooth((turn(a) - 1.6) / (Math.PI - 1.6));
@@ -112,10 +128,15 @@ export function crinet(sc: Sculpt, h: HorseLofts, b: Bard): void {
         plate(sc, {
           loft: h.neck,
           ts: [0, 0.1, 0.28, 0.5, 0.72, 0.9, 1],
-          as: FULL(28),
+          as: FULL(columns),
           wrap: true,
           warp: (v, a) => [low(a) + (high(a) - low(a)) * v, a],
-          off: (v, a) => 0.008 + 0.006 * (0.5 + 0.5 * Math.sin(a * 13 + v * 2)) * (1 - v),
+          off: (v, a) =>
+            b.roped === true
+              ? 0.008 + 0.016 * (0.5 + 0.5 * Math.sin(a * 9 + v * 2)) * (0.65 + 0.35 * Math.sin(a * 23 + 1)) * (1 - 0.8 * v)
+              : 0.008 + 0.006 * (0.5 + 0.5 * Math.sin(a * 13 + v * 2)) * (1 - v),
+          // Roped (35739): the grid as given, its folds drawn by its columns, which splitting where the surface turns would multiply.
+          ...(b.roped === true ? { refine: false } : {}),
           farRows: 3,
           farColumns: 8,
         });
@@ -141,6 +162,8 @@ export function crinet(sc: Sculpt, h: HorseLofts, b: Bard): void {
       roll: 0.0032,
       rollSides: 3,
       role: (t, u) => {
+        // Etched all over (35739): each lame's face either side of its crest.
+        if (b.field === true) return Math.abs(u) > 0.9 ? b.edging : etched(`lame ${String(Math.floor(lameAt(t)))} ${u < 0 ? 'left' : 'right'}`);
         if (b.banded) return Math.abs(u) > 0.9 ? b.edging : Math.abs(u) < 0.06 ? ETCHED : undefined;
         // A spray of foliage etched across the crest of each lame, on its face clear of the lame over it (DT271706).
         const at = lameAt(t);
@@ -204,191 +227,34 @@ export function crinet(sc: Sculpt, h: HorseLofts, b: Bard): void {
 }
 
 /**
- * The peytral: one bell of plate round the chest from shoulder to shoulder, its lower border turned out like a skirt and cut in lobes over a cloth
- * edging, with a great boss on each shoulder.
- */
-/** How far round the chest the peytral reaches either side (radians from the front), and its upper edge's height at u, −1 to 1 round it. */
-const PEYTRAL_REACH = 1.62;
-// The top edge rises from the breast to the rear corner of each side plate, 1.4 to 1.64 m (the photograph DT271706 overlaid on the render).
-const peytralTop = (u: number): number => 1.4 + 0.24 * Math.abs(u) ** 1.4;
-
-/** The point `off` out from the peytral's loft on its upper edge at u (−1 to 1 round the chest, the right side positive). */
-export function peytralEdge(b: Bard, u: number, off: number): Vector3 {
-  return ringPoint(peytralLoft(b.peytral.flare).ring(peytralTop(u)), u * PEYTRAL_REACH, off);
-}
-
-function peytralLoft(f: number): Loft {
-  return along(
-      [
-        [0.8, 0.4, 0.8, 0],
-        [1.7, 0.4, 1.7, 0],
-      ],
-      // [height, half width, front, back]
-      [
-        [1.04, 0.32 + 0.05 * f, 0.53 + 0.14 * f, 0.34, 0, 0, 2.4, 2],
-        [1.1, 0.318 + 0.03 * f, 0.525 + 0.09 * f, 0.33, 0, 0, 2.4, 2],
-        [1.17, 0.315 + 0.012 * f, 0.52 + 0.04 * f, 0.32, 0, 0, 2.4, 2],
-        [1.26, 0.31, 0.512, 0.31, 0, 0, 2.4, 2],
-        [1.38, 0.3, 0.5, 0.3, 0, 0, 2.3, 2],
-        [1.52, 0.285, 0.47, 0.29, 0, 0, 2.2, 2],
-      ],
-      Zs,
-      new Vector3(1, 0, 0),
-    );
-}
-
-export function peytral(sc: Sculpt, b: Bard): void {
-  sc.part('peytral', () => {
-    const loft = peytralLoft(b.peytral.flare);
-    // The side plates end before the rider's knee, in front of the saddle's panel (DT271706).
-    const reach = PEYTRAL_REACH;
-    const us = mirrorList([0, 0.035, 0.07, 0.14, 0.2, 0.27, 0.34, 0.37, 0.4, 0.43, 0.47, 0.54, 0.6, 0.67, 0.74, 0.77, 0.8, 0.83, 0.87, 0.94, 1]);
-    const top = peytralTop;
-    // The lower border is cut in points hanging down at the middle and at 0.4 and 0.8 of each side, rising in round arcs between them.
-    const lobes = (u: number): number => (b.peytral.scallop ? 0.034 * Math.abs(Math.sin(u * 2.5 * Math.PI)) ** 0.8 : 0);
-    const bottom = (u: number): number => 1.085 + 0.05 * u * u + lobes(u);
-    const warp = (v: number, u: number): readonly [number, number] => [bottom(u) + (top(u) - bottom(u)) * v, u * reach];
-    plate(sc, {
-      loft,
-      ts: [0, 0.045, 0.1, 0.2, 0.36, 0.52, 0.68, 0.84, 0.93, 1],
-      as: us,
-      warp,
-      // The cloth edging hangs just inside the border's turned edge.
-      off: (v) => 0.012 - (v < 0.02 ? 0.007 : 0),
-      role: (v, u) => {
-        const a = Math.abs(u);
-        if (v < 0.045) return b.edging;
-        if (!b.banded) return v < 0.1 || v >= 0.93 ? ETCHED : undefined;
-        return v < 0.2 || (v > 0.84 && v < 0.93) || a < 0.07 || (a > 0.34 && a < 0.4) || a > 0.94 ? ETCHED : undefined;
-      },
-      edge: 0.008,
-      roll: 0.0048,
-      farRows: 4,
-      farColumns: 9,
-    });
-    if (b.peytral.bosses) {
-      for (const side of [-1, 1]) {
-        // A great round boss on each shoulder, low and worked in rays from a small rosette at its crown.
-        // On the shoulder, 70° round from the breast (DT271706).
-        const [y] = warp(0.5, side * 0.7);
-        const a = side * 1.22;
-        const p = ringPoint(loft.ring(y), a, 0.012);
-        const n = ringNormal(loft.ring(y), a);
-        boss(sc, p, n, 0.105, 0.04, 1);
-      }
-    }
-    if (b.rivets) {
-      if (b.banded) {
-        const along1 = [-0.9, -0.74, -0.6, -0.47, -0.3, -0.14, 0, 0.14, 0.3, 0.47, 0.6, 0.74, 0.9];
-        rivets(sc, loft, [...along1.map((u) => [0.13, u] as const), ...along1.map((u) => [0.9, u] as const), ...[0.3, 0.45, 0.6, 0.75].flatMap((v) => [[v, -0.37] as const, [v, 0.37] as const, [v, -0.97] as const, [v, 0.97] as const])], 0.013, warp, 0.0055, b.rivetRole);
-      } else {
-        // Close along both borders, about 5 cm apart, and down the seam through each boss (DT271706).
-        const along1 = span(-0.97, 0.97, 37);
-        const seam = [0.17, 0.26, 0.8, 0.88].flatMap((v) => [[v, -0.59] as const, [v, 0.59] as const]);
-        rivets(sc, loft, [...along1.map((u) => [0.075, u] as const), ...along1.map((u) => [0.965, u] as const), ...seam], 0.013, warp, 0.0045, b.rivetRole);
-      }
-    }
-  });
-}
-
-/** The crupper over the quarters: a dome closed behind, of whole plates or of steel straps over velvet, its lower border cut in lobes; a guard over the root of the tail. */
-export function crupper(sc: Sculpt, h: HorseLofts, b: Bard): void {
-  if (b.crupper === 'none') return;
-  sc.part('crupper', () => {
-    const loft = along(
-      [
-        // Its front edge 6 cm further forward than before, over the saddle panel's rear edge (DT271706 overlaid on the render).
-        [0.8, -0.36, 0.8, 0],
-        [1.7, -0.36, 1.7, 0],
-      ],
-      [
-        [1.0, 0.375, 0.52, 0.27, 0, 0, 2.3, 2],
-        [1.12, 0.37, 0.5, 0.26, 0, 0, 2.3, 2],
-        [1.25, 0.358, 0.48, 0.25, 0, 0, 2.3, 2],
-        [1.36, 0.325, 0.44, 0.24, 0, 0, 2.3, 2],
-        [1.44, 0.25, 0.35, 0.21, 0, 0, 2.2, 2],
-        [1.49, 0.14, 0.2, 0.13, 0, 0, 2, 2],
-        [1.508, 0.03, 0.05, 0.04, 0, 0, 2, 2],
-      ],
-      Zs,
-      new Vector3(-1, 0, 0),
-    );
-    const reach = 2.3;
-    // Columns at the straps' edges: along the spine, three down each side and one along the front edge.
-    const us = mirrorList([0, 0.025, 0.14, 0.278, 0.322, 0.45, 0.578, 0.622, 0.72, 0.808, 0.852, 0.95, 1]);
-    const strapAt = (a: number): boolean => a < 0.025 || (a > 0.278 && a < 0.322) || (a > 0.578 && a < 0.622) || (a > 0.808 && a < 0.852) || a > 0.95;
-    const straps = b.crupper === 'straps';
-    // Over velvet, the lower border is cut in points hanging down between round arcs, as the peytral's is (DT271706: 1.3 m at the points).
-    const bottom = (u: number): number => (straps ? 1.2 + 0.05 * Math.abs(Math.sin((u * Math.PI) / 0.3)) ** 0.7 : 1.04 - 0.022 * Math.abs(Math.sin((u * Math.PI) / 0.3))) + 0.05 * u * u;
-    const top = 1.506;
-    const vs = straps ? [0, 0.05, 0.09, 0.16, 0.23, 0.27, 0.36, 0.52, 0.68, 0.8, 0.9, 0.96, 1] : [0, 0.05, 0.1, 0.2, 0.36, 0.52, 0.68, 0.8, 0.9, 0.96, 1];
-    const warp = (v: number, u: number): readonly [number, number] => {
-      const y0 = bottom(u);
-      // Rows gather toward the dome's top, where the surface turns over.
-      return [y0 + (top - y0) * (1 - (1 - v) ** 1.6), u * reach];
-    };
-    plate(sc, {
-      loft,
-      ts: vs,
-      as: us,
-      warp,
-      off: (v, u) => 0.012 - (v < 0.02 ? 0.007 : 0) + 0.012 * Math.max(0, 1 - Math.abs(u) / 0.05) * smooth(v / 0.3),
-      role: (v, u) => {
-        const a = Math.abs(u);
-        if (v < 0.05) return b.edging;
-        if (straps) {
-          // The border 9 cm deep, etched along both its edges; the straps' plates etched down their middles.
-          if (v < 0.27) return v < 0.09 || v >= 0.23 ? ETCHED : undefined;
-          return strapAt(a) ? (a > 0.95 ? undefined : ETCHED) : 'velvet';
-        }
-        const band = v < 0.2 || strapAt(a);
-        return b.banded && band ? ETCHED : undefined;
-      },
-      edge: 0.007,
-      roll: 0.004,
-      edges: 'slr',
-      farRows: 4,
-      farColumns: 9,
-    });
-    const crown = loft.ring(top);
-    sc.cap(
-      new Vector3(-0.36, top + 0.004, 0),
-      (sc.far ? mirrorList([0, 0.3, 0.6, 1]) : us).map((u) => ringPoint(crown, u * reach, 0.012)),
-    );
-    // The tail guard: a hood of plate over the dock.
-    if (!straps) plate(sc, { loft: h.tail, ts: [-0.05, 0.08, 0.2, 0.3], as: span(-1.9, 1.9, 8), off: 0.014, role: (t) => (b.banded && t > 0.2 ? ETCHED : undefined), edge: 0.006 });
-    if (b.rivets) {
-      const round = straps ? span(-0.95, 0.95, 29) : [-0.9, -0.72, -0.52, -0.38, -0.22, -0.08, 0.08, 0.22, 0.38, 0.52, 0.72, 0.9];
-      rivets(sc, loft, [...round.map((u) => [straps ? 0.16 : 0.14, u] as const), ...[0.34, 0.5, 0.66, 0.8].flatMap((v) => [-0.83, -0.6, -0.3, 0.3, 0.6, 0.83].map((u) => [v, u] as const))], 0.013, warp, 0.0055, b.rivetRole);
-    }
-  });
-}
-
-/**
  * The war saddle: a quilted panel of cream cloth down each side, standing off the horse and over the crupper's front, with a rolled border and
  * upright channels; the seat; and the steel plates of the bow in front of the rider's thighs and of the cantle round his hips. Flanchards hang
  * under it when the bard has them.
  */
 export function saddle(sc: Sculpt, h: HorseLofts, b: Bard): void {
   sc.part('saddle', () => {
-    sc.as(b.cloth, () => {
+    const roped = b.roped === true;
+    if (b.panel?.bolster === true) sc.as(b.cloth, () => { bolsters(sc, h, 0.5, 1.45); });
+    else sc.as(b.cloth, () => {
       // From in front of the rider's knee (x 0.28) to behind the cantle (x -0.36), down to about 1.1 m; its lower corners rounded. The channels
       // run down the panel 6 cm apart, each a soft ridge between two stitched lines; the border rolls round the edge.
-      const x0 = -0.13;
-      const x1 = 0.45;
+      const panel = b.panel ?? { from: -0.13, to: 0.45, reach: 1.72, channels: true };
+      const x0 = panel.from;
+      const x1 = panel.to;
       const channel = 0.06;
       const xs = [x0, x0 + 0.008, x0 + 0.017, x0 + 0.026, x0 + 0.035, x0 + 0.043];
       for (let x = x0 + 0.05; x < x1 - 0.05; x += channel / 5) xs.push(x);
       xs.push(x1 - 0.05, x1 - 0.043, x1 - 0.035, x1 - 0.026, x1 - 0.017, x1 - 0.008, x1);
       // Down to 1.72 rad from the top, a third of the way from the knee to the ankle (DT271706), hanging plumb past the barrel's widest; its
       // border a padded roll.
-      const half = [...span(0.15, 1.5, 14), 1.55, 1.59, 1.63, 1.66, 1.69, 1.71, 1.72];
+      // Scaled to the panel's reach only where it is not the first panel's 1.72, whose angles stay as they were, bit for bit.
+      const half = [...span(0.15, 1.5, 14), 1.55, 1.59, 1.63, 1.66, 1.69, 1.71, 1.72].map((a) => (panel.reach === 1.72 ? a : (a * panel.reach) / 1.72));
       const as = [...half.map((a) => -a).reverse(), ...half];
       // 1 inside the border, falling to 0 at the panel's edge across the 5 cm roll.
-      const rim = (x: number, a: number): number => Math.max(0, Math.min(1, (x - x0) / 0.05, (x1 - x) / 0.05, (1.72 - Math.abs(a)) / 0.2));
+      const rim = (x: number, a: number): number => Math.max(0, Math.min(1, (x - x0) / 0.05, (x1 - x) / 0.05, (panel.reach - Math.abs(a)) / 0.2));
       const round = (x: number): number => 0.14 * (smooth((x - (x1 - 0.1)) / 0.1) + smooth((x0 + 0.12 - x) / 0.12));
       // Each channel a padded swell between two stitched lines, 2 cm high, flat across its crown and falling steeply into the stitching.
-      const ridge = (x: number): number => Math.abs(Math.sin((Math.PI * (x - x0 - 0.05)) / channel)) ** 0.35;
+      const ridge = (x: number): number => (panel.channels ? Math.abs(Math.sin((Math.PI * (x - x0 - 0.05)) / channel)) ** 0.35 : 0.7);
       // The border a padded roll 5 cm wide, a stitched line along its middle.
       const roll = (x: number, a: number): number => {
         const r = rim(x, a);
@@ -417,7 +283,7 @@ export function saddle(sc: Sculpt, h: HorseLofts, b: Bard): void {
     });
     // A plate standing across the horse at `x`: `height` at the middle, falling away to nothing `reach` radians down each side, sweeping round
     // the rider's thighs by `wrap` and leaning by `lean`.
-    const arch = (x: number, height: number, lean: number, wrap: number, reach: number): void => {
+    const arch = (x: number, height: number, lean: number, wrap: number, reach: number, name: string): void => {
       const ring = h.trunk.ring(x);
       const as = span(-reach, reach, sc.level === 'far' ? 4 : sc.far ? 9 : 18);
       const rows = (sc.level === 'far' ? [0, 1] : sc.far ? [0, 0.35, 0.7, 1] : [0, 0.35, 0.7, 0.92, 1]).map((r) =>
@@ -429,24 +295,40 @@ export function saddle(sc: Sculpt, h: HorseLofts, b: Bard): void {
             .add(new Vector3(lean * r * r + wrap * (1 - Math.cos(a)) * r, 0, 0));
         }),
       );
-      const role = b.banded && sc.level !== 'far' ? (_i: number, j: number): string | undefined => (j >= 2 ? ETCHED : undefined) : undefined;
+      // Roped (35739): etched all over in the field, as the bard is.
+      const role = b.banded && sc.level !== 'far' ? (_i: number, j: number): string | undefined => (roped ? (j >= 1 && j < 3 ? etched(`${name} ${String(j)}`, 'field') : undefined) : j >= 2 ? ETCHED : undefined) : undefined;
+      // A plate 6 mm thick (35739): its inner face stands off the outer toward the seat, the two closed at its ends under the rim.
+      const thick = roped ? 0.006 : 0;
+      const inward = new Vector3(x > 0 ? -thick : thick, 0, 0);
+      // Without thickness, the outer face's own points, untouched, so that the armours before 35739 keep their bytes.
+      const inner = thick > 0 ? rows.map((row) => row.map((p) => p.clone().add(inward))) : rows;
       sc.patch(rows, role ? { role } : {});
-      sc.patch(rows, { flip: true, ...(role ? { role } : {}) });
-      // Its upper edge rolled.
-      if (!sc.far) sc.tube(rows[rows.length - 1] ?? [], as.map(() => 0.004), 6);
+      sc.patch(inner, { flip: true, ...(role ? { role } : {}) });
+      if (thick > 0) for (const end of [0, as.length - 1]) sc.patch([rows.map((row) => row[end] ?? new Vector3()), inner.map((row) => row[end] ?? new Vector3())], { flip: end === 0 });
+      // Its upper edge rolled: over both faces, 7 mm (35739).
+      const top = rows[rows.length - 1] ?? [];
+      const rim = thick > 0 ? top.map((p) => p.clone().addScaledVector(inward, 0.5)) : top;
+      if (!sc.far) sc.tube(rim, as.map(() => (roped ? 0.007 : 0.004)), roped ? 10 : 6);
     };
     // The bow's steel stands high in front of the rider's thighs; the cantle's wraps round his hips.
-    arch(0.25, 0.2, 0.03, -0.05, 1.35);
-    arch(-0.19, 0.08, -0.01, 0.07, 0.5);
+    arch(0.25, 0.2, 0.03, -0.05, 1.35, 'bow');
+    // Roped (35739), the cantle's plate stands 11 cm and wraps round the rider's hips (DT271714).
+    arch(-0.19, roped ? 0.11 : 0.08, -0.01, roped ? 0.2 : 0.07, roped ? 1.0 : 0.5, 'cantle');
     if (b.flanchards) {
       for (const side of [-1, 1]) {
         plate(sc, {
           loft: h.trunk,
-          ts: [-0.14, -0.1, 0.02, 0.14, 0.24, 0.28],
-          as: [1.15, 1.25, 1.5, 1.8, 2.02, 2.1].map((a) => side * a),
-          off: (t, a) => 0.03 + 0.03 * smooth((Math.abs(a) - 1.4) / 0.7) + 0.005 * tri(Math.abs(a), 2.02, 2.06, 2.101),
-          role: (t, a) => (Math.abs(a) > 2.02 ? b.edging : b.banded && (Math.abs(a) > 1.8 || t < -0.1 || t > 0.24) ? ETCHED : undefined),
-          edge: 0.006,
+          ts: b.panel === undefined ? [-0.14, -0.1, 0.02, 0.14, 0.24, 0.28] : [-0.24, -0.2, -0.08, 0.04, 0.14, 0.18],
+          as: (roped ? [...span(1.15, 1.93, 11), 2.04, 2.1] : [1.15, 1.25, 1.5, 1.8, 2.02, 2.1]).map((a) => side * a),
+          off: (t, a) => 0.03 + 0.03 * smooth((Math.abs(a) - 1.4) / 0.7) + (roped ? 0 : 0.005 * tri(Math.abs(a), 2.02, 2.06, 2.101)),
+          // Roped (35739): the field, a row of scales above the lower border, the border plain steel (DT271714).
+          role: (t, a) =>
+            roped
+              ? Math.abs(a) > 2.04 ? undefined : Math.abs(a) > 1.93 ? etched('flanchard scales', 'scales') : etched(`flanchard ${String(Math.round(Math.abs(a) / 0.078))}`, 'field')
+              : Math.abs(a) > 2.02 ? b.edging : b.banded && (Math.abs(a) > 1.8 || t < -0.1 || t > 0.24) ? ETCHED : undefined,
+          edge: roped ? 0.01 : 0.006,
+          roll: roped ? 0.008 : 0,
+          roped: roped ? 150 : 0,
         });
       }
     }

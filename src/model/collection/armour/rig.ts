@@ -21,6 +21,11 @@ export interface Side {
   readonly curl: number;
   /** The way the thumb's side of the hand faces: the fingers curl about it. */
   readonly thumb: Vector3;
+  /** Where the upper arm hangs from, if not the shoulder joint: a mannequin that holds its arms out from its sides hangs them from under the
+   * pauldron's outside (23198 as photographed). */
+  readonly root?: Vector3;
+  /** The upper arm's direction the pauldron is fitted to, if the arm is posed apart from it (from the shoulder joint to the elbow if not given). */
+  readonly lie?: Vector3;
 }
 
 export interface Pose {
@@ -82,6 +87,8 @@ export const mirrored = (s: Side): Side => ({
   knuckle: flipX(s.knuckle),
   curl: s.curl,
   thumb: flipX(s.thumb),
+  ...(s.root === undefined ? {} : { root: flipX(s.root) }),
+  ...(s.lie === undefined ? {} : { lie: flipX(s.lie) }),
 });
 
 

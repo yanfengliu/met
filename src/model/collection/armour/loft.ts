@@ -165,6 +165,10 @@ export interface PlateSpec {
   readonly refine?: boolean;
   /** A twisted rope along the turned edges' rolls, this many twists to the metre (the material draws it from the flute coordinate). */
   readonly roped?: number;
+  /** An etched cell's own place in its ornament at grid point (t, a) of the cell whose middle is (ct, ca), or undefined (./built.ts `PatchOptions.place`). */
+  readonly place?: (t: number, a: number, ct: number, ca: number) => readonly [number, number] | undefined;
+  /** Which way its rows of scales point (./built.ts `PatchOptions.scaleSense`). */
+  readonly scaleSense?: number;
 }
 
 const va = new Vector3();
@@ -186,7 +190,7 @@ const MAX_SPLIT = 5;
  * cell between them over all rows (columns) needs. The given values all stay, so that a band or a crease set on them keeps its place; the
  * surface is the plate's own, through its warp, stand-off and move.
  */
-function refine(spec: PlateSpec, ts: readonly number[], as: readonly number[], wrap: boolean): [number[], number[]] {
+function refine(spec: PlateSpec, ts: readonly number[], as: readonly number[], wrap: boolean, maxSag = MAX_SAG): [number[], number[]] {
   const nt = ts.length;
   const na = as.length;
   const point = (t0: number, a0: number, out: Vector3): Vector3 => {
@@ -224,7 +228,7 @@ function refine(spec: PlateSpec, ts: readonly number[], as: readonly number[], w
     if (n0 === undefined || n1 === undefined || q0 === undefined || q1 === undefined || n0.lengthSq() === 0 || n1.lengthSq() === 0) return 1;
     const turn = Math.acos(Math.max(-1, Math.min(1, n0.dot(n1))));
     const sag = (q0.distanceTo(q1) * turn) / 8;
-    return Math.min(MAX_SPLIT, Math.max(1, Math.ceil(Math.sqrt(sag / MAX_SAG) - 1e-9), Math.ceil(turn / MAX_TURN - 1e-9)));
+    return Math.min(MAX_SPLIT, Math.max(1, Math.ceil(Math.sqrt(sag / maxSag) - 1e-9), Math.ceil(turn / MAX_TURN - 1e-9)));
   };
   const outAs: number[] = [];
   for (let i = 0; i < columns; i++) {
@@ -251,7 +255,7 @@ export function plate(sc: Sculpt, spec: PlateSpec): void {
   const { loft } = spec;
   const wrap = spec.wrap === true;
   // The far form keeps the plate's outline on a coarse grid; the near form is made fine enough to show no facet, and the mid form thins that grid.
-  const fine = (): readonly [readonly number[], readonly number[]] => (spec.smooth === false || spec.refine === false ? [spec.ts, spec.as] : refine(spec, spec.ts, spec.as, wrap));
+  const fine = (): readonly [readonly number[], readonly number[]] => (spec.smooth === false || spec.refine === false ? [spec.ts, spec.as] : refine(spec, spec.ts, spec.as, wrap, sc.sag));
   const [ts, as] = sc.level === 'far' ? farGrid(spec, wrap) : sc.level === 'mid' && spec.midFine !== true ? farGrid(spec, wrap, ...fine(), MID_SCALE) : fine();
   const nt = ts.length;
   const na = as.length;
@@ -305,6 +309,8 @@ export function plate(sc: Sculpt, spec: PlateSpec): void {
     ...(flutes === undefined ? {} : { flute: (i: number, j: number) => flutes(ts[j] ?? 0, i >= na ? (as[0] ?? 0) + 2 * Math.PI : (as[i] ?? 0)) }),
     ...(role === undefined ? {} : { role: (i: number, j: number) => role(mid(ts, j, false), mid(as, i, wrap)) }),
     ...(shade === undefined ? {} : { shade: (i: number, j: number) => shade(ts[j] ?? 0, as[i] ?? 0) }),
+    ...(spec.scaleSense === undefined ? {} : { scaleSense: spec.scaleSense }),
+    ...(spec.place === undefined ? {} : { place: (i: number, j: number, ci: number, cj: number) => spec.place?.(ts[j] ?? 0, i >= na ? (as[0] ?? 0) + 2 * Math.PI : (as[i] ?? 0), mid(ts, cj, false), mid(as, ci, wrap)) }),
   });
   if (sc.level !== 'far' && spec.smooth !== false) sc.smoothFrom(surface);
   const depth = sc.level === 'far' ? 0 : (spec.edge ?? 0);
@@ -407,7 +413,7 @@ export interface LamesSpec extends Omit<PlateSpec, 'ts' | 'off'> {
   /** Cells along each lame's exposed height. */
   readonly cells?: number;
   /** A band along each lame's proud edge, as a share of a lame, in another role. */
-  readonly border?: { readonly share: number; readonly role: string };
+  readonly border?: { readonly share: number; readonly role: string; readonly from?: number };
 }
 
 /** Adds a run of lames to `sc`: each tucked under its neighbour's proud edge, shaded where it goes under. */
@@ -429,7 +435,8 @@ export function lames(sc: Sculpt, spec: LamesSpec): void {
       return;
     }
     // The border bands stay, as stripes along each lame's proud edge on the one plate.
-    const edges = Array.from({ length: count }, (_, k) => (towardTo ? from + (k + 1 - border.share) * h : from + (k + border.share) * h));
+    // From the lame `border.from` on (counted from `from`), every lame if not given.
+    const edges = Array.from({ length: count }, (_, k) => (towardTo ? from + (k + 1 - border.share) * h : from + (k + border.share) * h)).filter((_, k) => k >= (border.from ?? 0));
     const ts = [...span(from, to, count + 1), ...edges].sort((p, q) => (to > from ? p - q : q - p));
     const inBorder = (t: number): boolean => edges.some((edge, k) => {
       const proud = towardTo ? from + (k + 1) * h : from + k * h;
@@ -447,7 +454,7 @@ export function lames(sc: Sculpt, spec: LamesSpec): void {
     const start = first ? tucked : tucked - (proud - tucked) * lap;
     const us = [start, tucked + (proud - tucked) * 0.25];
     for (let c = 1; c <= cells; c++) us.push(tucked + (proud - tucked) * (0.25 + (0.75 * c) / cells));
-    const border = spec.border;
+    const border = spec.border !== undefined && k >= (spec.border.from ?? 0) ? spec.border : undefined;
     const edgeAt = border === undefined ? proud : proud - (proud - tucked) * border.share;
     if (border !== undefined) us.splice(us.length - 1, 0, edgeAt);
     const length = proud - start;

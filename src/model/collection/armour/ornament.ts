@@ -9,11 +9,18 @@
  * The bytes are the same on every load and every machine: the drawing uses only +, −, ×, ÷ and square roots (each correctly rounded), no sine,
  * no randomness, no clock; curves are parabolas and circles.
  */
+import { fieldMotifs } from './field.js';
+import { FIELD_CELL, FIELD_TONES } from './field-cell.js';
 
 /** The tile's size: texels along one repeat, texels across one block, and the blocks. */
-export const ORNAMENT_ALONG = 128;
-export const ORNAMENT_ACROSS = 64;
-export const ORNAMENT_KINDS = 4;
+export const ORNAMENT_ALONG = 256;
+export const ORNAMENT_ACROSS = 128;
+export const ORNAMENT_KINDS = 7;
+/** The running kinds (0 to 3) are drawn at half the tile's size and filled out to it, as they were drawn before the field asked for more. */
+const DRAWN = 2;
+/** The running kinds' size as drawn (`runningOrnaments`): texels along one repeat and across one block. */
+export const RUNNING_ALONG = ORNAMENT_ALONG / DRAWN;
+export const RUNNING_ACROSS = ORNAMENT_ACROSS / DRAWN;
 /** The values the material reads: figure, ground and line. */
 const FIGURE = 1;
 const GROUND = 0.34;
@@ -228,18 +235,65 @@ function folds(u: number, v: number): number {
   return Math.min(Math.abs(v - 0.5), Math.abs(Math.abs(v - 0.5) - 0.05 - 0.07 * spread)) - 0.008;
 }
 
-/** The tile's bytes: `ORNAMENT_ALONG` × `ORNAMENT_ACROSS` × `ORNAMENT_KINDS` values, row by row, block by block. */
-export function ornamentTile(): Uint8Array {
-  const data = new Uint8Array(ORNAMENT_ALONG * ORNAMENT_ACROSS * ORNAMENT_KINDS);
-  // One texel across, in band widths: the width over which an edge is smoothed.
-  const t = 1 / ORNAMENT_ACROSS;
+/** The first of the two blocks of the tile that hold the field's four motifs (./field.ts). */
+export const FIELD_BLOCK = 5;
+/** The scales' arch: how far a tongue's round end runs ahead of its sides, in tongues (one along unit). */
+export const SCALE_ARCH = 0.3;
+/** The share of each tongue that is etched lunette, under its arch: kind 5 (rows and rays, alternating with the polished) and kind 6 (lapping). */
+export const SCALE_ETCHED = [0.22, 0.14] as const;
+/** The scales' tones: the etched lunette, the polished tongue and the fine line along its arch, half `SCALE_LINE` of a tongue wide. */
+export const SCALE_TONES = { lunette: 0.7, polished: 0.98, line: 0.35 } as const;
+export const SCALE_LINE = 0.012;
+/** The share of [0, t] where fract lies in [a, a + width]: a periodic pulse's integral, whose difference over a box is the box's share of it. */
+export function pulse(t: number, a: number, width: number): number {
+  const f = t - Math.floor(t);
+  return Math.floor(t) * width + Math.max(0, Math.min(width, f - a));
+}
+/** The share of a box `w` wide centred on `t` where fract lies in [a, a + width]: an exact box filter of the periodic pulse. */
+export function box(t: number, w: number, a: number, width: number): number {
+  return (pulse(t + 0.5 * w, a, width) - pulse(t - 0.5 * w, a, width)) / w;
+}
+/** A tongue's relief, 0 to 1, from its arch (fract `s` at `etched`) to its end, rounder toward its band's middle (`r` 1 there). */
+export function tongue(s: number, etched: number, r: number): number {
+  const t = Math.max(0, Math.min(1, (s - Math.floor(s) - etched) / (1 - etched)));
+  return Math.sin(Math.PI * t) * (0.4 + 0.6 * r);
+}
+
+/**
+ * Scales (kinds 5 and 6; 35739, DT271714): tongues lapping one another along their band, one along unit apart, their round ends toward the lower
+ * along; across, 0 to 1 over the band. Each is an etched lunette under its arch (a share `etched` of it),
+ * then polished steel, a fine dark line along its arch. `fw` is a pixel's span in those units, over which each edge is box-filtered exactly
+ * (`box`). The patterned material draws the same from the band's place, never from the tile
+ * (src/viewer/detail-pattern.ts `detailScales`): the tile's rows give its means.
+ */
+export function scalesAt(u: number, v: number, fw: number, etched: number): { value: number; height: number } {
+  const x = 2 * v - 1;
+  const r = Math.sqrt(Math.max(1e-4, 1 - x * x));
+  const s = u + SCALE_ARCH * r;
+  const w = Math.max(fw, 1e-5);
+  const polished = box(s, w, etched, 1 - etched);
+  const line = box(s, w, etched - SCALE_LINE, 2 * SCALE_LINE);
+  const tone = SCALE_TONES.lunette + (SCALE_TONES.polished - SCALE_TONES.lunette) * polished;
+  return { value: tone + (SCALE_TONES.line - tone) * line, height: tongue(s, etched, r) };
+}
+
+/**
+ * The running kinds (0 to 3) as drawn, `RUNNING_ALONG` × `RUNNING_ACROSS` values a kind, row by row, kind by kind, one texel across (in band widths)
+ * the width over which an edge is smoothed: in bytes, the tile of 22973's and 22874's landing (./ornament.test.ts holds it), which `ornamentTile`
+ * fills out to its own size.
+ */
+export function runningOrnaments(): Float64Array {
+  const along = RUNNING_ALONG;
+  const across = RUNNING_ACROSS;
+  const t = 1 / across;
   const shapes = [vine, interlace, roundel, figure];
-  for (let kind = 0; kind < ORNAMENT_KINDS; kind++) {
+  const drawn = new Float64Array(along * across * 4);
+  for (let kind = 0; kind < 4; kind++) {
     const shape = shapes[kind] ?? vine;
-    for (let y = 0; y < ORNAMENT_ACROSS; y++) {
-      const v = (y + 0.5) / ORNAMENT_ACROSS;
-      for (let x = 0; x < ORNAMENT_ALONG; x++) {
-        const u = ((x + 0.5) / ORNAMENT_ALONG) * 2;
+    for (let y = 0; y < across; y++) {
+      const v = (y + 0.5) / across;
+      for (let x = 0; x < along; x++) {
+        const u = ((x + 0.5) / along) * 2;
         const edge = border(v, t);
         let value = edge.value;
         if (edge.cover < 1) {
@@ -248,13 +302,55 @@ export function ornamentTile(): Uint8Array {
           const inside = Math.max(0, Math.min(1, 0.5 - d / t));
           const outline = Math.max(0, Math.min(1, 0.5 - Math.abs(d - 0.02) / t)) * (1 - inside);
           const ground = hatch(u, v);
-          let field = ground + (FIGURE - ground) * inside;
-          field += (LINE - field) * outline;
-          if (kind === 3) field += (LINE - field) * Math.max(0, Math.min(1, 0.5 - folds(u, v) / t)) * inside;
-          value = field + (edge.value - field) * edge.cover;
+          let worked = ground + (FIGURE - ground) * inside;
+          worked += (LINE - worked) * outline;
+          if (kind === 3) worked += (LINE - worked) * Math.max(0, Math.min(1, 0.5 - folds(u, v) / t)) * inside;
+          value = worked + (edge.value - worked) * edge.cover;
         }
-        data[(kind * ORNAMENT_ACROSS + y) * ORNAMENT_ALONG + x] = Math.round(Math.max(0, Math.min(1, value)) * 255);
+        drawn[(kind * across + y) * along + x] = value;
       }
+    }
+  }
+  return drawn;
+}
+
+/** The tile's bytes: `ORNAMENT_ALONG` × `ORNAMENT_ACROSS` × `ORNAMENT_KINDS` values, row by row, block by block. */
+export function ornamentTile(): Uint8Array {
+  const data = new Uint8Array(ORNAMENT_ALONG * ORNAMENT_ACROSS * ORNAMENT_KINDS);
+  const put = (kind: number, x: number, y: number, value: number): void => {
+    data[(kind * ORNAMENT_ACROSS + y) * ORNAMENT_ALONG + x] = Math.round(Math.max(0, Math.min(1, value)) * 255);
+  };
+  // The running kinds, drawn at half size and filled out.
+  const along = RUNNING_ALONG;
+  const across = RUNNING_ACROSS;
+  const running = runningOrnaments();
+  for (let kind = 0; kind < 4; kind++) {
+    const small = running.subarray(kind * along * across, (kind + 1) * along * across);
+    // Filled out by halves: each texel the mean of the drawn texels about its middle (wrapping along, held at the band's edges across).
+    for (let y = 0; y < ORNAMENT_ACROSS; y++) {
+      const sy = Math.min(across - 1, Math.max(0, (y + 0.5) / DRAWN - 0.5));
+      const y0 = Math.floor(sy);
+      const y1 = Math.min(across - 1, y0 + 1);
+      const fy = sy - y0;
+      for (let x = 0; x < ORNAMENT_ALONG; x++) {
+        const sx = (x + 0.5) / DRAWN - 0.5;
+        const x0 = Math.floor(sx);
+        const fx = sx - x0;
+        const a0 = (x0 + along) % along;
+        const a1 = (x0 + 1 + along) % along;
+        const top = (small[y0 * along + a0] ?? 0) * (1 - fx) + (small[y0 * along + a1] ?? 0) * fx;
+        const bottom = (small[y1 * along + a0] ?? 0) * (1 - fx) + (small[y1 * along + a1] ?? 0) * fx;
+        put(kind, x, y, top * (1 - fy) + bottom * fy);
+      }
+    }
+  }
+  // The field's motifs (./field.ts), two to a block from `FIELD_BLOCK`, in the scales' blocks, which they, drawn from their place, never read;
+  // the field's own block the steel's ground, which keeps the motifs' mipmaps from the figure's block.
+  const motifs = fieldMotifs();
+  for (let y = 0; y < ORNAMENT_ACROSS; y++) {
+    for (let x = 0; x < ORNAMENT_ALONG; x++) {
+      put(4, x, y, FIELD_TONES.ground);
+      for (const m of [0, 1, 2, 3]) if (x < FIELD_CELL) put(FIELD_BLOCK + (m >> 1), (m & 1) * FIELD_CELL + x, y, motifs[m]?.[y * FIELD_CELL + x] ?? FIELD_TONES.ground);
     }
   }
   return data;

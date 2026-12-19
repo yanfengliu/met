@@ -11,7 +11,8 @@ import { along, hanging, lames, plate, ringNormal, ringPoint } from './loft.js';
 import type { Loft } from './loft.js';
 import { LEVEL, bone, facing } from './rig.js';
 import { fauldEdge } from './torso.js';
-import type { Trunk } from './torso.js';
+import { plumb } from './upright.js';
+import type { Trunk } from './trunk.js';
 import type { Side } from './rig.js';
 import { ETCHED } from './sculpt.js';
 import { bendLining, bendPoleyn, fitUnderCuisse } from './knee.js';
@@ -22,7 +23,16 @@ export interface LegStyle {
    * The tasset: 'plate' is one large plate under `count` narrow lames, 'lames' is `count` lames all the way down; its length, how full it swells
    * over the thigh (1 the Italian one), and a scalloped lower edge, Greenwich fashion.
    */
-  readonly tasset: { readonly kind: 'plate' | 'lames'; readonly count: number; readonly length: number; readonly swell: number; readonly scallop?: boolean };
+  readonly tasset: {
+    readonly kind: 'plate' | 'lames';
+    readonly count: number;
+    readonly length: number;
+    readonly swell: number;
+    readonly scallop?: boolean;
+    /** Its middle band running plumb at this [inner, outer] |x| in place of one down its middle, its lames roped along their edges instead of
+     * etched, and a band round its foot (23198, 151931). */
+    readonly upright?: readonly [number, number];
+  };
   /** The poleyn's wing: how far it stands off the outside of the knee. */
   readonly wing: number;
   /** The sabaton's toe: 'round', 'blunt' (narrow, cut square) or 'bear' (the broad German bear-paw). */
@@ -47,7 +57,7 @@ const HALF = Math.PI / 2;
  * The tasset, hanging from the middle of its strap line (front at angle 0, the outside of the thigh at π/2): narrow lames under the fauld, then
  * one curved plate, rounded below and flaring away from the thigh. Its inner edge is cut back in an arch, so that a pair leaves the fork clear.
  */
-function tasset(sc: Sculpt, style: LegStyle, riding: boolean): void {
+function tasset(sc: Sculpt, style: LegStyle, riding: boolean, placing?: Matrix4): void {
   const t = style.tasset;
   const L = t.length;
   const loft = hanging([
@@ -72,18 +82,36 @@ function tasset(sc: Sculpt, style: LegStyle, riding: boolean): void {
     // Each lame's edge rises toward the sides, by up to 2.5 cm at the foot, so that the lames read as hoops round the thigh; the last lame's
     // corners round up into the sides.
     const hoop = (d: number, u: number): number => (riding ? 0 : 0.025 * u * u * (d / L));
-    const warp = (d: number, u: number): readonly [number, number] => [d + tilt(u) * (1 - d / L) - hoop(d, u) - (d > last ? ((d - last) / (L - last)) * rounded(u) : 0), angle(u, d / L)];
+    const hung = (d: number, u: number): readonly [number, number] => [d + tilt(u) * (1 - d / L) - hoop(d, u) - (d > last ? ((d - last) / (L - last)) * rounded(u) : 0), angle(u, d / L)];
+    // An upright band: found where the hung tasset's point has the band's |x|, its column moved down the tasset to keep that x.
+    const band = t.upright;
+    const straight =
+      band === undefined || placing === undefined
+        ? undefined
+        : plumb(
+            (d, u) => {
+              const [dd, a] = hung(d, u);
+              return Math.abs(ringPoint(loft.ring(dd), a).applyMatrix4(placing).x);
+            },
+            L / 2,
+            -0.9,
+            0.9,
+            band,
+            0.6,
+          );
+    const warp = straight === undefined ? hung : (d: number, u: number): readonly [number, number] => hung(d, u + straight.shift(d, u));
     lames(sc, {
       loft,
-      as: us,
+      as: straight === undefined ? us : [...us.filter((u) => Math.abs(u) > 0.3), ...straight.edges, 0.15].sort((p, q) => p - q),
       warp,
       from: 0,
       to: L,
       count: t.count,
       base: 0.003,
       step: 0.006,
-      role: (_d, u) => side(u),
-      ...(style.banded ? { border: { share: 0.45, role: ETCHED } } : {}),
+      role: (d, u) =>
+        straight === undefined ? side(u) : style.banded && (d > L - 0.016 || (u > straight.edges[0] && u < straight.edges[1]) || (Math.abs(u) > 0.78 && Math.abs(u) < 0.95)) ? ETCHED : undefined,
+      ...(straight !== undefined ? { roped: 260, roll: 0.002, cells: 2 } : style.banded ? { border: { share: 0.45, role: ETCHED } } : {}),
       ...(style.fluted === true ? { flutes: (_d: number, u: number) => 50 + u * 6 } : {}),
       farColumns: 5,
     });
@@ -381,8 +409,9 @@ export function leg(sc: Sculpt, style: LegStyle, side: Side, mirror: boolean, na
     const strap = new Vector3(x, fauldEdge(trunk, Math.asin(Math.min(1, Math.abs(x) / 0.148))) + 0.004, side.hip.z + (riding ? 0.03 : 0.006));
     const along = new Vector3().subVectors(side.knee, side.hip).normalize();
     const down = riding ? side.knee.clone().add(new Vector3(0, 0.075, 0)).sub(strap).normalize() : new Vector3(mirror ? -0.06 : 0.06, -1, 0.02).lerp(along, 0.3).normalize();
-    placed(bone(strap, strap.clone().add(down), mirror, new Vector3(0, 0.6, 1).normalize()), () => {
-      tasset(sc, style, riding);
+    const hang = bone(strap, strap.clone().add(down), mirror, new Vector3(0, 0.6, 1).normalize());
+    placed(hang, () => {
+      tasset(sc, style, riding, hang);
     });
   });
   let thighPlates: readonly [number, number] = [0, 0];
