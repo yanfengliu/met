@@ -42,11 +42,14 @@ export function medallion(sc: Sculpt, ch: Chart, r: number): void {
   const ks = level === 'far' ? [1.03, 1, BOSS, 0] : level === 'mid' ? [1.03, 1, LOBED, 0.76, 0.68, BOSS, 0.4, 0.2, 0] : [1.03, 1, 0.84, LOBED, 0.77, 0.71, 0.65, BOSS, 0.45, 0.28, 0.12, 0];
   const lobed = level !== 'far';
   const at = (k: number, q: number, lift = 0): Vector3 => ch(r * k * Math.cos(q), r * k * Math.sin(q), height(k, q, lobed) + lift);
-  const rows = ks.map((k) => Array.from({ length: sides }, (_, i) => at(k, (2 * Math.PI * i) / sides)));
-  // The boss blackened under the bright cross, a dark roundel as the photograph shows it from across the room; far, a dark disc.
-  const role = (_i: number, j: number): string | undefined => {
+  // Far, the columns turned half a column, so that four of the boss's sixteen wedges lie on the diagonals between the cross's arms.
+  const rows = ks.map((k) => Array.from({ length: sides }, (_, i) => at(k, (2 * Math.PI * (level === 'far' ? i + 0.5 : i)) / sides)));
+  // The boss blackened under the bright cross, a dark roundel as the photograph shows it from across the room. Far, the four wedges on the
+  // diagonals alone, a quarter of the boss: the share the cross's widening arms leave dark, as the mid form draws it at 12 m, where the far form
+  // takes over (a dark disc there read as a dark blot).
+  const role = (i: number, j: number): string | undefined => {
     const k = ks[j] ?? 0;
-    if (level === 'far') return k <= BOSS ? 'blackened' : undefined;
+    if (level === 'far') return k <= BOSS && i % 4 === 1 ? 'blackened' : undefined;
     return k === 1 ? etched('medallion rim', 'field') : k <= BOSS ? 'blackened' : undefined;
   };
   sc.patch(rows, { wrap: true, flip: facing(rows, out), role });
