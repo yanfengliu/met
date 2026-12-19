@@ -696,6 +696,15 @@ On the finished work: 0.116 at 2 m, and 0.016 and 0.009 speckled in the frame al
 
 On the finished work with review 4's fixes: 0.111 at 2 m, and 0.015 and 0.009 speckled in the frame alone (the frame's own share 0.048 and 0.015, the reference's 0.043 and 0.008).
 
+### The armours' steel near its supersampled self on the darker steel (work unit 35, after the court-colour pass): `tests/e2e/detail-aa.spec.ts` and `src/viewer/specular-aa.test.ts`
+
+The court-colour pass darkened the steel, #c2c5c8 to #7f7b79, and the mirrored lights fell below white, where their sparkle shows: in `npm run verify` on `d02cc77`, `detail-aa.spec.ts` read 35739's peytral 0.91% speckled at 2 and 6 m against its 4x supersampled self, over the 0.6% bound, and 0.42% at 1 m in the studio's runs. Switching each term off in turn, the reflection of the court speckled (0.07%, 0.19% and 0.14% without it), not the direct light, the gain, the shoulder or the relief. The patterned material now widens its roughness by Tokuyoshi and Kaplanyan's kernel on the shading normal in place of three.js's widening, and reads its normal at the pixel's covered part (`src/viewer/specular-aa.ts`): the peytral 0.19%, 0.39% and 0.00%, the crupper 0.07%, 0.17% and 0.34%.
+
+**Proved red (2026-12-19)**:
+
+- `detail-aa.spec.ts`: red on the steel without the fix, the peytral 0.91% speckled at 2 and 6 m (`d02cc77`, and again on the studio's copy of `eb31a9c`).
+- `src/viewer/specular-aa.test.ts`: the call removed from `src/viewer/detail-material.ts` and restored, its bytes checked: 1 of its 3 tests red, "expected 'varying vec2 vDetailFinish;\nuniform …' to contain 'vec3 normalDx = dFdx( normal ), norma…'".
+
 ### The ornament at 2 m judged by the plate's brightness (work unit 35, after the court-colour pass): `tests/e2e/detail.spec.ts`
 
 The court-colour pass darkened the steel, #c2c5c8 to #7f7b79, and the absolute threshold of 0.06 tied "at 2 m the ornament is drawn" to the plate's brightness: the same ornament read 0.100 on the old steel and 0.068 on the new, under its floor of 0.08, where photograph #91 at the new steel's exposure reads 0.041. At 2 m a speckle is now judged by its window's brightness, the threshold 0.06 times the window's mean over the old steel's 0.545 (`OLD_STEEL_MEAN`); the faded readings keep the absolute threshold. Read relative, those failed on the finished work, 0.055 and 0.034 speckled in the frame alone and the frame's own share 0.129 and 0.072, and as much with the fade always whole, 0.048 and 0.022, 0.121 and 0.062: they counted the court's reflections in the darker steel, not the ornament.
