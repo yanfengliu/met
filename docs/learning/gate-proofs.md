@@ -721,3 +721,25 @@ On the finished work with review 4's fixes: 0.111 at 2 m, and 0.015 and 0.009 sp
 - The horse's coat at a metalness of 0.45, between the bounds (`src/model/collection/sculpture/horse/horse.ts`): red in "mirrors the court by what is metal alone: …", "the armour 22874's far form's metalness: expected [ true, true, [ 0.45098039215686275 ] ] to deeply equal [ true, true, [] ]".
 
 On the finished work, the horse of 22874 from its card's view on the court's floor (`spawn=67,4.14,-82.8,68.7,5.67,-80.5`, 1600 × 900), against 4f91054, before the steel environment: its coat's 49,854 pixels brown in both the same, mean luminance 0.1158 in both, 95% of them unchanged and none by more than 0.077, at its edges against the plate; its legs' 16,421 dark pixels, mean 0.1147 in both. Only the plate changed.
+
+### The third armour in the model (work unit 35, 35739): `tests/e2e/detail.spec.ts`, `src/model/collection/armour/lochner.test.ts` and `src/model/mmw/mmw.test.ts`
+
+Faults the port met (2026-12-19), each red in the test it names before its fix, and one made by hand and undone:
+
+- Chrome's bytes of the detailed form: `detail.spec.ts`'s last test, with 35739 placed, red for its detailed form, Chrome's `71a83bc6` against Node's `03516f4a`, its mid form and the other armours' forms equal. Built in both and compared array by array (the port's `tmp/port-35739/chrome-diff.mjs`), the two differed in six pattern coordinates alone, along a band on the medial line, 2.8e-15 in Node and 0 in Chrome. With `stored.ts` `storedPattern` both build one form, `614118b5` once the lance's grip below moved; 22973's and 22874's bytes unchanged.
+- The lance through the peytral: `lochner.test.ts`, "holds its lance clear of every part but the fist round it, in each of its forms, by every point of their triangles", red at the riding pose's grip, "near: 0.0 mm from the peytral" and the same for the mid and far forms: 35739's peytral flares to 0.51 m off the horse's axis at its right wing, where 22874's reaches 0.34 m. With 35739's own grip 3 cm back, 9.1, 16.7 and 16.5 mm clear.
+- The McKim, Mead & White wing's caps: `mmw.test.ts`, "stay within 500,000 triangles, 162 instanced meshes and 1 step light", red with 35739's far form at 7,221 triangles, "expected 501897 to be less than or equal to 500000", over 163 meshes with the back rank's two generic riders in two caparison colours. With the far bands at their mean tone (3,909 triangles) and one colour for both, 498,585 triangles and 162 meshes.
+- The court preset's reach, made by hand and undone (`tmp/port-35739/plant-preset.py`, the file's SHA-256 the same after): 22874 moved 0.3 m east, away from the preset's camera, red in "draws the front rank in their mid forms from the court's preset, each within its mid form's reach by the distance it reads, …", "22874's far form 12.04 m from the preset's camera, within its mid form's reach of 12 m", where it stands 11.75 m off.
+
+### The detail layer's drawing against its supersampled self (work unit 35, 35739): `tests/e2e/detail-aa.spec.ts`
+
+The fourth studio checkpoint drew each edge of the scales, the etched field, the mail and the flutes box-filtered by its own width on screen, and the scales' relief from its own filtered slope (`src/viewer/detail-pattern.ts`). Proved red (2026-12-19) by the port's `tmp/port-35739/plant-aa.py`, which plants the third checkpoint's drawing in that file and puts it back, its SHA-256 the same before and after: the scales' edges smoothed by the band's span on screen whatever their own width, their relief's normal from screen derivatives of its height, the field fading to its mean as a pixel spans 0.012 to 0.04 of a band and the scales 0.15 to 0.4 (1 to 2.5 and 0.8 to 1.6 as the tree is), the mail's links by a fixed smoothstep, and the flutes' hollows a cosine faded by its span, not box-filtered. 4 of 6 red, each first on the speckle's 0.6%; speckled and stepped, planted against the tree as it is:
+
+- The crupper 1 m off: 3.15% and 5.18%, red; 0.22% and 0.48%.
+- The crupper 2 m off: 5.82% and 7.78%, red; 0.15% and 0.01%.
+- The crupper 6 m off, in its mid form: 1.69% and 3.92%, red; 0.10% and 0.00%.
+- The peytral 1 m off: 0.37% and 1.15%, green, under the 2.5% the studio's bound allows a stepped share at 1 m; 0.14% and 0.30%.
+- The peytral 2 m off: 0.93% and 3.61%, red; 0.09% and 0.17%.
+- The peytral 6 m off, in its mid form: 0.42% and 0.56%, green, the field at its mean in both drawings; 0.35% and 0.56%.
+
+A stepped bound of 1% at 1 m would make the peytral's 1 m view red as well, against at most 0.48% as the tree is; the test keeps the studio's 2.5%.
