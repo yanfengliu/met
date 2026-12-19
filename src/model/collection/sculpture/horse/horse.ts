@@ -22,10 +22,11 @@ export const MID_DETAIL = 0.4;
 
 /** The horse's roles: its coat, its hooves, the tail's hair and the eyes. */
 export const HORSE_ROLES: Palette = {
-  // Dark bronze-brown with a satin sheen: linear (0.10, 0.068, 0.045) on the crests, the shading taking the hollows to about half of it.
-  // The hollows go toward #3b3029 (shading 1: a furrow's or a fold's shade takes the colour down by up to 0.8 of itself), the crests stay
-  // #5a4a3c; less metal than before, so the warm light does not tint the sheen red.
-  coat: { colour: '#554a40', roughness: 0.45, metalness: 0.25, effect: EFFECT.patina, amount: 0.12, shading: 1 },
+  // A matte red-brown, as the court's photographs show the horses (gallery 371 _02, DP272451; work unit 35, the court-colour pass). Its light
+  // and warmth against the wall's lie at the geometric middle of the two photographs', which disagree (R/B 1.53 and 3.24, G/B 1.08 and 1.64):
+  // in the court's render R/B 2.19 to 2.21, G/B 1.31, 0.073 to 0.075 of the wall's light. Shading 1: a furrow's or a fold's shade takes the
+  // colour down by up to 0.8 of itself.
+  coat: { colour: '#765d4d', roughness: 0.85, metalness: 0, effect: EFFECT.patina, amount: 0.12, shading: 1 },
   hoof: { colour: '#4f443a', roughness: 0.4, metalness: 0.35, effect: EFFECT.patina, amount: 0.06, shading: 0.85 },
   hair: { colour: '#463c33', roughness: 0.5, metalness: 0.3, effect: EFFECT.patina, amount: 0.1, shading: 0.95 },
   eye: { colour: '#120e0b', roughness: 0.2, metalness: 0.3, shading: 0.6 },
