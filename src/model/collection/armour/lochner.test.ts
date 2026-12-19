@@ -26,7 +26,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { FORMS } from '../../../build/form-kinds.js';
 import { buildForm, digest, formJob, transferables } from '../../../build/forms.js';
 import type { FormData, FormJob } from '../../../build/forms.js';
-import { MID_DIGESTS, NEAR_DIGESTS } from './digests-testing.js';
+import { FAR_SHAPES, MID_DIGESTS, MID_SHAPES, NEAR_DIGESTS, NEAR_SHAPES, shapeDigest } from './digests-testing.js';
 import { PLACED_ARMOURS } from './far.js';
 import { mountedArmourFar, mountedRecord } from './mounted-form.js';
 import { MOUNTED, mountedArmour } from './mounted.js';
@@ -71,10 +71,12 @@ describe('the armour for man and horse 35739 as the kit builds it', () => {
     if (!('form' in arrived)) throw new Error('The reply lost its form on the way.');
     const form: FormData = arrived.form;
     expect(digest(form), 'through the worker’s path').toBe(NEAR_DIGEST);
+    expect(shapeDigest(form), 'its shape, held apart from its colour').toBe(NEAR_SHAPES[ID]);
     expect(form.pattern?.length, 'a pattern, four floats a vertex').toBe((form.position.length / 3) * 4);
     const far = mountedArmourFar(ID);
     const bytes = (f: typeof far): string => sha256([f.position, f.normal, f.colour, f.finish, f.index]);
     expect([bytes(far), bytes(mountedArmourFar(ID))]).toEqual([FAR_SHA256, FAR_SHA256]);
+    expect(shapeDigest(far), 'its far form’s shape').toBe(FAR_SHAPES[ID]);
     expect(far.pattern, 'the far form draws its bands in its colour').toBeUndefined();
   });
 
@@ -82,6 +84,7 @@ describe('the armour for man and horse 35739 as the kit builds it', () => {
     const record = mountedRecord(ID, 'mid');
     const direct = buildForm(record, FORMS);
     expect(digest(direct), 'Node’s bytes').toBe(MID_DIGEST);
+    expect(shapeDigest(direct), 'its shape').toBe(MID_SHAPES[ID]);
     const job: FormJob = structuredClone({ job: 6, record });
     const reply = formJob(job, FORMS);
     if (!('form' in reply)) throw new Error(`The worker's path failed: ${reply.error}`);
