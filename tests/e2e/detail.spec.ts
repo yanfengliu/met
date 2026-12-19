@@ -47,8 +47,10 @@
  *   came when the court-colour pass darkened the steel, #c2c5c8 to #7f7b79: the absolute threshold read the same ornament 0.100 on the old steel
  *   and 0.068 on the new, where photograph #91 at the new steel's exposure reads 0.041 (work unit 35). Whether a band at a distance shows speckle
  *   the eye would see on screen is a matter of the bytes, which roughly follow perception, so the faded readings keep the absolute SPECKLE: read
- *   relative, they counted the court's reflections in the darker steel, the frame's own share 0.129 and 0.072. The court's colours hold the steel's
- *   brightness against its photographs (tests/e2e/court-tones.spec.ts), so a relative reading cannot pass on a plate too dark to see.
+ *   relative, they counted the court's reflections in the darker steel, the frame's own share 0.129 and 0.072. Bound, accepted (review 7 of work
+ *   unit 35, m3): the relative reading has no floor on the plate's own brightness. tests/e2e/court-tones.spec.ts holds the court's colours against
+ *   their photographs, but it reads 35739's plates and the back rank, never 22973; 22973 draws the placed armours' shared steel role (its palette
+ *   is empty), so a darkening of that role is caught through 35739, and a darkening of 22973 alone, by a palette or a light of its own, is not.
  * - Each armour the model places has its detailed and mid forms built in Chrome from the records the model declares, on the page's thread and in
  *   the page's own module worker (src/viewer/detail-worker.ts, sent its jobs as the page's pool sends them), from the dev server's modules on a page
  *   of its origin that draws nothing, and both have the digests pinned for Node (src/model/collection/armour/digests-testing.ts): Chrome's V8 rounds

@@ -29,8 +29,9 @@ function ceiling(name: string, colour: string, bounce: number): MeshStandardMate
  * (src/viewer/steel-environment.ts), through the same gain, exhibit light and shoulder as their far forms (../collection/armour/far.ts), its diffuse
  * light the room's (`roomIrradiance`), so that it reads as their steel does beside them. Their steel's finish, roughness 0.22 and metalness 0.86
  * (armour/roles.ts), a lighter colour than their #7f7b79: the placeholder's round torso turns half of itself to the court's dark floor, where their
- * plates turn to its walls, and at #7f7b79 the rank read 0.38 of the wall's light from the court's south end (tests/e2e/court-tones.spec.ts), under
- * the placed armours' 0.42 to 0.55; at #a09b99 it reads 0.52. Refuses, naming it, a standard shader without the line it adds the look after.
+ * plates turn to its walls. By a mask render over each figure's steel from the court's south end, the rank read 0.38 of the wall's light at #7f7b79,
+ * under the placed armours' 0.42 to 0.55 by the same mask, and 0.52 at #a09b99; tests/e2e/court-tones.spec.ts holds boxes on its two torsos at
+ * 0.512 and 0.499, within those on the placed armours' plates. Refuses, naming it, a standard shader without the line it adds the look after.
  */
 function backRankSteel(): MeshStandardMaterial {
   const material = polishedSteel(standard('mmwSteel', '#a09b99', 0.22, 0.86));
