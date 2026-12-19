@@ -1,0 +1,112 @@
+/**
+ * The Arms and Armor Court's relative tones, read in its render from fixed cameras (work unit 35, the court-colour pass, which set them from the
+ * court's photographs; their readings and the render's are in docs/work/35_artifacts-and-exhibits/plan.md). Each value is the pass's reading in
+ * this browser, held within 15%: the placed armours' steel against the court's wall; the horses' coat and 35739's olive reins against it, in light,
+ * warmth (R/B) and green (G/B); 35739's haute-piece against its breastplate; and the back rank's placeholder steel against the wall. 35739's far
+ * form is held within a tenth of its mid form's tone across the hand-over, 12 m off, where the far form read 14% and 32% lighter before the pass.
+ * Every box lies wholly inside its part in a render of the same camera that drew each role in a flat colour of its own; a box's reading is its
+ * mean linear colour, read from the drawing buffer.
+ */
+import { expect, test, type Page } from '@playwright/test';
+
+import { open, watchErrors } from './helpers.js';
+
+/** A box in CSS pixels from the canvas's top left: left, top, right, bottom. */
+type Box = readonly [number, number, number, number];
+
+interface Tone {
+  /** Linear luminance. */
+  readonly y: number;
+  /** Linear red over blue, and green over blue. */
+  readonly rb: number;
+  readonly gb: number;
+}
+
+/** Each box's mean linear colour in the frame drawn last (the renderer keeps its drawing buffer). */
+async function read(page: Page, boxes: Readonly<Record<string, Box>>): Promise<(name: string) => Tone> {
+  const got = await page.evaluate((all) => {
+    const canvas = document.querySelector('canvas');
+    const gl = canvas?.getContext('webgl2');
+    if (!canvas || !gl) throw new Error('The page has no WebGL2 canvas.');
+    const [w, h] = [gl.drawingBufferWidth, gl.drawingBufferHeight];
+    const k = w / canvas.clientWidth;
+    const px = new Uint8Array(w * h * 4);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const linear = (v: number): number => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+    const out: Record<string, { y: number; rb: number; gb: number }> = {};
+    for (const [name, [x0, y0, x1, y1]] of Object.entries(all)) {
+      const sum = [0, 0, 0];
+      let n = 0;
+      for (let y = Math.round(y0 * k); y < Math.round(y1 * k); y++) {
+        for (let x = Math.round(x0 * k); x < Math.round(x1 * k); x++) {
+          const i = ((h - 1 - y) * w + x) * 4;
+          for (let c = 0; c < 3; c++) sum[c] = (sum[c] ?? 0) + linear(px[i + c] ?? 0);
+          n++;
+        }
+      }
+      const [r = 0, g = 0, b = 0] = sum.map((s) => s / n);
+      out[name] = { y: 0.2126 * r + 0.7152 * g + 0.0722 * b, rb: r / b, gb: g / b };
+    }
+    return out;
+  }, boxes);
+  return (name) => {
+    const tone = got[name];
+    if (tone === undefined) throw new Error(`No box "${name}" was read.`);
+    return tone;
+  };
+}
+
+/** Holds `got` within `share` of `want`, softly, so that one run names every tone that moved. */
+function near(got: number, want: number, share: number, what: string): void {
+  expect.soft(Math.abs(got / want - 1), `${what}: ${got.toFixed(3)}, held at ${String(want)} within ${String(share * 100)}%`).toBeLessThanOrEqual(share);
+}
+
+test('the court’s steel, coat, olive reins, haute-piece and back rank keep the tones its photographs set, against its wall', async ({ page }) => {
+  const errors = watchErrors(page);
+  // As DP272451, 35739 close from its right front, 3:4: three armours drawn by the detail layer, two of them in their mid forms.
+  await page.setViewportSize({ width: 900, height: 1200 });
+  const close = await open(page, 'shot=1&noui=1&cam=68.6,5.66,-83.6,70.3,5.96,-80.4');
+  expect([close.detail.drawn, close.detail.mid], 'the armours drawn by the detail layer, and those in their mid forms').toEqual([3, 2]);
+  const c = await read(page, {
+    wall: [550, 150, 800, 280],
+    breast: [323, 445, 347, 465],
+    peytralLeft: [365, 715, 405, 745],
+    peytralRight: [530, 747, 570, 777],
+    haute: [319, 374, 331, 382],
+    coat: [347, 950, 371, 990],
+    rein: [564, 529, 588, 541],
+  });
+  const wall = c('wall');
+  for (const [part, want] of [['breast', 0.125], ['peytralLeft', 0.265], ['peytralRight', 0.179]] as const) near(c(part).y / wall.y, want, 0.15, `35739’s ${part} against the wall`);
+  near(c('haute').y / c('breast').y, 0.102, 0.15, 'the haute-piece’s face against the breastplate');
+  for (const [part, light, warmth, green] of [['coat', 0.072, 2.21, 1.31], ['rein', 0.077, 2.09, 1.56]] as const) {
+    near(c(part).y / wall.y, light, 0.15, `the ${part}’s light against the wall`);
+    near(c(part).rb / wall.rb, warmth, 0.15, `the ${part}’s warmth against the wall`);
+    near(c(part).gb / wall.gb, green, 0.15, `the ${part}’s green against the wall`);
+  }
+  // As gallery 371 _02, the front pair from the south at floor level, with the back rank's placeholder figures behind them.
+  await page.setViewportSize({ width: 1500, height: 1000 });
+  await open(page, 'shot=1&noui=1&cam=57.9,5.66,-82,67.454,7.015,-79.375');
+  const a = await read(page, { wall: [1100, 350, 1300, 480], back: [643, 580, 665, 605] });
+  near(a('back').y / a('wall').y, 0.039, 0.15, 'the back rank’s steel against the wall');
+  errors.expectClean();
+});
+
+test('35739’s far form keeps its mid form’s tone where one gives way to the other, 12 m off, before it and behind', async ({ page }) => {
+  const errors = watchErrors(page);
+  // Cameras at eye height 11.6 m and 12.4 m from its far form's box, as the near set measures, either side of the hand-over at 12 m, all on the box's
+  // middle: the peytral from before it, the crupper from behind.
+  const pair = async (mid: string, far: string, midBox: Box, farBox: Box, drawn: readonly number[]): Promise<number> => {
+    const target = '70.696,5.61,-80.368';
+    const m = await open(page, `shot=1&noui=1&cam=${mid},${target}`);
+    const midTone = (await read(page, { part: midBox }))('part').y;
+    const f = await open(page, `shot=1&noui=1&cam=${far},${target}`);
+    const farTone = (await read(page, { part: farBox }))('part').y;
+    const counts = [m.detail.drawn, m.detail.mid, f.detail.drawn, f.detail.mid];
+    expect(counts, 'the armours the detail layer draws from either camera, and those in their mid forms: 35739 mid, then far').toEqual(drawn);
+    return farTone / midTone;
+  };
+  near(await pair('58.54,5.71,-84.765', '57.787,5.71,-85.037', [640, 347, 665, 372], [640, 348, 664, 371], [1, 1, 0, 0]), 0.942, 0.1, 'the peytral, far over mid');
+  near(await pair('82.852,5.71,-84.765', '83.604,5.71,-85.037', [617, 339, 643, 366], [618, 340, 643, 366], [3, 3, 1, 1]), 0.983, 0.1, 'the crupper, far over mid');
+  errors.expectClean();
+});
