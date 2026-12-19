@@ -25,7 +25,7 @@
  *   patterned program compiled. Before 22973 the armours' polished steel, their far forms' material and the layer's patterned one, mirrors the
  *   court and is lit by the room (`window.__met.steel`, src/viewer/steel-environment.ts `steelFacts`).
  * - From the court's preset at the west end: the layer draws 35739 and 22874, 11.0 m and 11.7 m off, in their mid forms, and nothing of 22973,
- *   20.8 m off. 22874 stands 0.25 m within its mid form's reach of 12 m (2026-12-19), and the test reads each one's distance from the preset's
+ *   20.8 m off. 22874 stands 0.26 m within its mid form's reach of 12 m (2026-12-19), and the test reads each one's distance from the preset's
  *   camera to its far form's box itself, so a move that leaves one at its far form fails with its distance.
  * - From an orbit camera straight before 22973's breastplate, its etched bands' ornament is drawn at 2 m on a canvas 720 pixels tall, where a pixel
  *   spans 0.09 of a band, and fades to its mean tone where a pixel spans its strokes (src/viewer/detail-pattern.ts `BAND_FADE`): at 2.9 m on a
@@ -297,7 +297,7 @@ test.describe('the detail layer, with the armours 22973, 22874 and 35739', () =>
     const f = await open(page, 'shot=1&view=int-arms-armor-court');
     expect(f.view).toBe('int-arms-armor-court');
     // Each one's far form's box as the model places it (src/model/mmw/armor-court.ts `addKitRider`), and its distance from the camera, the near
-    // set's eye: 22874's 11.75 m, 0.25 m within the reach (2026-12-19).
+    // set's eye: 22874's 11.74 m, 0.26 m within the reach (2026-12-19).
     const eye = new Vector3(...f.camera.position);
     for (const rider of [FREYBERG, LOCHNER]) {
       const geometry = armourFarGeometry(rider.id);
