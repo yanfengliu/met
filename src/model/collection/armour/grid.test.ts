@@ -10,7 +10,9 @@
  * - A run of lames (./loft.ts `lames`) whose border starts at a later lame draws it on the far form's one plate in the lames it names, each a
  *   stripe within that lame's own strip along its proud edge, whichever way the run goes and whichever edge is proud; 35739's pauldron's run
  *   (./riders.ts: three lames down, the border 0.42 of a lame from the third on) draws its stripe on the far form exactly where the near form's
- *   is (review 5 of work unit 35, M2).
+ *   is (review 5 of work unit 35, M2). Every lame the border names keeps its stripe, over runs of 2 to 10 lames at shares of 0.22 to 0.72 and
+ *   22874's and 35739's crinets (./bard.ts: 10 lames at 0.3, 8 at 0.22): rows spread evenly over the run, as they were before `0ef7a23`, lost a
+ *   stripe wherever no row's middle fell inside it (review 7 of work unit 35, m5).
  * Bound: fixtures on the plate's own grid of lines, which is all the two functions read of a plate; that the real far form of 35739 draws no band
  * as a stripe is ./lochner.test.ts's.
  */
@@ -118,6 +120,15 @@ function strips(run: Run): (readonly [number, number])[] {
   });
 }
 
+/** Whether the row [low, high]'s middle lies inside the strip [edge, proud]. */
+const holds = ([edge, proud]: readonly [number, number], [low, high]: readonly [number, number]): boolean => ((low + high) / 2 - edge) * ((low + high) / 2 - proud) < 0;
+
+/** The rows of the border's role inside no lame's strip. */
+const strays = (run: Run, rows: readonly (readonly [number, number])[]): (readonly [number, number])[] => rows.filter((row) => !strips(run).some((strip) => holds(strip, row)));
+
+/** The lames' strips the border names with no row of its role inside: each a lost stripe. */
+const lost = (run: Run, rows: readonly (readonly [number, number])[]): (readonly [number, number])[] => strips(run).filter((strip) => !rows.some((row) => holds(strip, row)));
+
 describe('a run of lames’ border on the far form', () => {
   it('draws its stripes in the lames the border names, each within that lame’s strip along its proud edge', () => {
     for (const first of [0, 1, 3]) {
@@ -127,11 +138,35 @@ describe('a run of lames’ border on the far form', () => {
           const rows = farBorder(run);
           const label = `from ${String(from)} to ${String(to)}, the border from the lame ${String(first)}, the proud edge toward '${proud}'`;
           expect(rows.length, label).toBeGreaterThan(0);
-          const stray = rows.filter(([low, high]) => !strips(run).some(([edge, proudEdge]) => ((low + high) / 2 - edge) * ((low + high) / 2 - proudEdge) < 0));
-          expect(stray, label).toEqual([]);
+          expect(strays(run, rows), label).toEqual([]);
+          expect(lost(run, rows), `${label}: the lames' strips with no stripe`).toEqual([]);
         }
       }
     }
+  });
+
+  it('keeps every lame’s stripe the border names, over runs of 2 to 10 lames and 22874’s and 35739’s crinets, and draws none outside them', () => {
+    // The crinets (./bard.ts), from the head at 0.985 down to the foot at 0.2, the proud edge toward the foot: 22874's and 35739's.
+    const runs: Run[] = [
+      { from: 0.985, to: 0.2, count: 10, share: 0.3, first: 0, proud: 'to' },
+      { from: 0.985, to: 0.2, count: 8, share: 0.22, first: 0, proud: 'to' },
+    ];
+    for (const count of [2, 3, 5, 8, 10]) {
+      for (const share of [0.22, 0.3, 0.45, 0.6, 0.72]) {
+        for (const first of new Set([0, 1, count - 1])) {
+          for (const proud of ['to', 'from'] as const) {
+            for (const [from, to] of [[0, 0.4], [0.4, 0]] as const) runs.push({ from, to, count, share, first, proud });
+          }
+        }
+      }
+    }
+    const wrong = runs.flatMap((run) => {
+      const rows = farBorder(run);
+      const [missing, stray] = [lost(run, rows).length, strays(run, rows).length];
+      return missing + stray > 0 ? [`${String(run.count)} lames from ${String(run.from)} to ${String(run.to)} at ${String(run.share)}, from the lame ${String(run.first)}, proud toward '${run.proud}': ${String(missing)} lost, ${String(stray)} astray`] : [];
+    });
+    expect(runs.length).toBe(282);
+    expect(wrong).toEqual([]);
   });
 
   it('draws 35739’s pauldron’s border, from its third lame of three, where the near form draws it', () => {
