@@ -44,6 +44,8 @@ export interface Mounted {
   readonly grip?: readonly [number, number, number];
   /** True draws the far form's etched bands as their mean tone on each plate's coarse grid, with no grid lines of their own (Sculpt `meanBands`). */
   readonly meanFarBands?: boolean;
+  /** The far form's colours multiplied by part, where its coarse grid reads lighter than the mid form at the hand-over (`tone`). */
+  readonly farTones?: Readonly<Record<string, number>>;
   /** How the rider sits, where it differs from the kit's riding pose: the trunk's lean and the head's nod (radians), the left knee and ankle. */
   readonly seat?: {
     /** How much further forward than the kit's seat the rider sits, metres. */
@@ -155,6 +157,9 @@ export const MOUNTED: readonly Mounted[] = [
     // Its far form, drawn from 12 m out, keeps no grid lines for its many bands and draws them as their mean tone: 3,909 triangles, where its
     // bands as stripes made it 7,221, against 22874's 4,281 (src/model/mmw/mmw.test.ts holds the wing's 500,000).
     meanFarBands: true,
+    // Its far peytral and crupper read lighter and whiter than its mid form's etched grey at the hand-over, 12 m: each part's tone matched to
+    // the mid form's in the court's render, the light of each within 1% (work unit 35, the court-colour pass).
+    farTones: { peytral: 0.645, crupper: 0.765 },
     seat: { forward: 0.08, lean: 0.12, pitch: 0.1, yaw: -0.1, twist: 0.3, knee: [0.34, 0.615, 0.1], ankle: [0.32, 0.2, 0.05], reins: [[0.22, 1.06, -0.02], [0.12, 1.0, 0.22], [0.08, 0.98, 0.3]] },
   },
   {
@@ -233,5 +238,17 @@ export function mountedArmour(piece: Mounted, overrides: Palette = {}, level: Le
     (p) => p.clone().applyMatrix4(matrix),
     (p) => p.clone().applyMatrix4(lean).applyMatrix4(matrix),
   );
-  return sc.finish(palette({ ...piece.colours, ...overrides }));
+  const built = sc.finish(palette({ ...piece.colours, ...overrides }));
+  if (level === 'far') for (const [part, factor] of Object.entries(piece.farTones ?? {})) tone(built, part, factor);
+  return built;
+}
+
+/** Multiplies the colour of every vertex of `built`'s part `name` by `factor` (Mounted `farTones`). */
+function tone(built: Built, name: string, factor: number): void {
+  const part = built.partNames.indexOf(name);
+  if (part < 0) throw new Error(`mountedArmour: no part "${name}" to tone; it has ${built.partNames.join(', ')}.`);
+  for (let k = 0; k < built.partOf.length; k++) {
+    if (built.partOf[k] !== part) continue;
+    for (let c = k * 3; c < k * 3 + 3; c++) built.colour[c] = (built.colour[c] ?? 0) * factor;
+  }
 }
