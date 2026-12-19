@@ -40,7 +40,15 @@
  *   cannot pass because the reference shares it (review 4 of the steel's landing, M2). Under polished steel's mirror the frame's own share counts
  *   edges a box filter keeps, the bands' mean tone against the plain strips between them, which mirror the court's dark floor and walls, and the
  *   medial ridge's crest: 0.048 at 2.9 m and 0.015 at 4.5 m, and 0.043 and 0.008 in the reference (work unit 35, 6(b)), bounded at 0.06 and 0.03.
- *   Before the fade the share was 0.127, 0.046 and 0.072, read as dark specks at 6 m (work unit 35, Landing 1's Outcome).
+ *   Before the fade the share was 0.127, 0.046 and 0.072, read as dark specks at 6 m (work unit 35, Landing 1's Outcome). At 2 m a speckle is
+ *   judged by its window's own brightness, past it by the bytes alone (`speckles`). Whether the ornament is drawn is a matter of contrast against
+ *   the plate, whatever the plate's brightness, since the etching scales the plate's light by its tone: there the threshold is SPECKLE times the
+ *   window's mean over the old steel's (`OLD_STEEL_MEAN`), about 11% of the window's own mean, which gives the old steel's readings exactly. It
+ *   came when the court-colour pass darkened the steel, #c2c5c8 to #7f7b79: the absolute threshold read the same ornament 0.100 on the old steel
+ *   and 0.068 on the new, where photograph #91 at the new steel's exposure reads 0.041 (work unit 35). Whether a band at a distance shows speckle
+ *   the eye would see on screen is a matter of the bytes, which roughly follow perception, so the faded readings keep the absolute SPECKLE: read
+ *   relative, they counted the court's reflections in the darker steel, the frame's own share 0.129 and 0.072. The court's colours hold the steel's
+ *   brightness against its photographs (tests/e2e/court-tones.spec.ts), so a relative reading cannot pass on a plate too dark to see.
  * - Each armour the model places has its detailed and mid forms built in Chrome from the records the model declares, on the page's thread and in
  *   the page's own module worker (src/viewer/detail-worker.ts, sent its jobs as the page's pool sends them), from the dev server's modules on a page
  *   of its origin that draws nothing, and both have the digests pinned for Node (src/model/collection/armour/digests-testing.ts): Chrome's V8 rounds
@@ -77,8 +85,13 @@ const RIDER_VIEWS = [
 ] as const;
 /** The middle of 22973's breastplate, which an orbit camera straight before it looks at; that a click there shows 22973's card is asserted. */
 const BREAST = [79.4, 5.35, -82.6] as const;
-/** How far a pixel's luminance (0 to 1) may stand off the median of its 3 by 3 neighbours before it counts as a speckle. */
+/** How far a pixel's luminance (0 to 1) may stand off the median of its 3 by 3 neighbours before it counts as a speckle; judged by a window's brightness, in one as bright as `OLD_STEEL_MEAN`. */
 const SPECKLE = 0.06;
+/**
+ * The mean luminance of the 2 m window about 22973's breastplate on the steel before the court-colour pass (#c2c5c8): judged by its brightness, a
+ * window's threshold is SPECKLE times its own mean over this, so a reading on that steel is what it was under the absolute threshold.
+ */
+const OLD_STEEL_MEAN = 0.545;
 /** The patterned material's fade (src/viewer/detail-pattern.ts), and the same held at 1, as the reference's page is served it. */
 const FADE = 'float blur = smoothstep(';
 const HELD = 'float blur = 1. + 0. * smoothstep(';
@@ -126,16 +139,17 @@ async function readWindow(page: Page, halfWidth: number, halfHeight: number, met
 
 /**
  * Which pixels of a window, inside its one-pixel border, are speckled: their luminance stands more than SPECKLE off the median of their 3 by 3
- * neighbours'. An ornament drawn with strokes a pixel wide reads so; a band drawn in its mean tone, or plain plate, does not; a tone's edge a pixel
- * wide does, in a frame and in its reference alike.
+ * neighbours', or `relative`, SPECKLE times the window's mean luminance over `OLD_STEEL_MEAN`. An ornament drawn with strokes a pixel wide reads
+ * so; a band drawn in its mean tone, or plain plate, does not; a tone's edge a pixel wide does, in a frame and in its reference alike.
  */
-function speckles(area: Area): boolean[] {
+function speckles(area: Area, relative = false): boolean[] {
   const at = (x: number, y: number): number => area.luma[y * area.w + x] ?? Number.NaN;
+  const threshold = relative ? (SPECKLE * area.luma.reduce((sum, l) => sum + l, 0)) / area.luma.length / OLD_STEEL_MEAN : SPECKLE;
   const out: boolean[] = [];
   for (let y = 1; y < area.h - 1; y += 1) {
     for (let x = 1; x < area.w - 1; x += 1) {
       const around = [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => at(x + dx, y + dy))).sort((a, b) => a - b);
-      out.push(Math.abs(at(x, y) - (around[4] ?? Number.NaN)) > SPECKLE);
+      out.push(Math.abs(at(x, y) - (around[4] ?? Number.NaN)) > threshold);
     }
   }
   return out;
@@ -335,8 +349,9 @@ test.describe('the detail layer, with the armours 22973, 22874 and 35739', () =>
     const [standing, rider, lochner] = [PLACED_ARMOURS[22973], PLACED_ARMOURS[22874], PLACED_ARMOURS[35739]];
     if (standing === undefined || rider === undefined || lochner === undefined) throw new Error('The model places no armour 22973, 22874 or 35739 (src/model/collection/armour/far.ts).');
     // From an orbit camera straight before the breastplate's middle, on a canvas `height` pixels tall: the speckles of a region 16 cm wide and 24
-    // cm tall about it, read before the click, and with a `scale` those of its reference drawn that many times as wide and tall.
-    const look = async (metres: number, height: number, scale: number | null) => {
+    // cm tall about it, read before the click, `relative` to its brightness or by the bytes, and with a `scale` those of its reference drawn that
+    // many times as wide and tall.
+    const look = async (metres: number, height: number, scale: number | null, relative = false) => {
       const width = (height * 16) / 9;
       await page.setViewportSize({ width, height });
       const z = Number((BREAST[2] + metres).toFixed(3));
@@ -348,7 +363,7 @@ test.describe('the detail layer, with the armours 22973, 22874 and 35739', () =>
       if (canvas === null) throw new Error('The page has no canvas.');
       await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
       await expect.poll(async () => (await facts(page)).label?.id, `the canvas centre, ${String(metres)} m before the breastplate, is 22973`).toBe('22973');
-      const inFrame = speckles(frame);
+      const inFrame = speckles(frame, relative);
       if (scale === null) return { speckled: share(inFrame), added: Number.NaN, referenced: Number.NaN, detail: f.detail };
       const held = await reference(page, query, width, height, metres, scale);
       expect([held.facts.camera.position, held.facts.camera.target, held.facts.camera.fov], `${String(metres)} m: the reference’s camera, the frame’s`).toEqual([f.camera.position, f.camera.target, f.camera.fov]);
@@ -360,11 +375,11 @@ test.describe('the detail layer, with the armours 22973, 22874 and 35739', () =>
     // A pixel spans 0.09 of a 2.5 cm band at 2 m on a canvas 720 pixels tall, where the ornament's finest strokes are drawn, and 0.27 at 2.9 m on
     // one 360 tall, and 0.21 at 4.5 m on one 720 tall, where its broadest are under a pixel (src/viewer/detail-pattern.ts, `BAND_FADE`): what a
     // pixel spans at 6 m on a canvas 960 pixels tall.
-    const near = await look(2, 720, null);
+    const near = await look(2, 720, null, true);
     const nearFaded = await look(2.9, 360, 4);
     const midFaded = await look(4.5, 720, 3);
     console.log(
-      `22973's breastplate: the share of speckled pixels at 2 m, in detail, ${near.speckled.toFixed(3)}; the share speckled in the frame and not in its reference, drawn four and three times as wide and tall with the bands held at their mean tone, ${nearFaded.added.toFixed(3)} at 2.9 m on the small canvas, in detail, and ${midFaded.added.toFixed(3)} at 4.5 m, in its mid form (the frame's own share ${nearFaded.speckled.toFixed(3)} and ${midFaded.speckled.toFixed(3)}, the reference's ${nearFaded.referenced.toFixed(3)} and ${midFaded.referenced.toFixed(3)})`,
+      `22973's breastplate: the share of speckled pixels at 2 m, in detail, judged by its brightness, ${near.speckled.toFixed(3)}; the share speckled in the frame and not in its reference, drawn four and three times as wide and tall with the bands held at their mean tone, ${nearFaded.added.toFixed(3)} at 2.9 m on the small canvas, in detail, and ${midFaded.added.toFixed(3)} at 4.5 m, in its mid form (the frame's own share ${nearFaded.speckled.toFixed(3)} and ${midFaded.speckled.toFixed(3)}, the reference's ${nearFaded.referenced.toFixed(3)} and ${midFaded.referenced.toFixed(3)})`,
     );
     for (const [where, reading] of [['at 2 m', near], ['at 2.9 m on the small canvas', nearFaded]] as const) {
       expect([reading.detail.drawn, reading.detail.mid, reading.detail.triangles], `${where}: 22973 in detail, the front rank in their mid forms`).toEqual([3, 2, standing.triangles + rider.mid + lochner.mid]);

@@ -696,6 +696,16 @@ On the finished work: 0.116 at 2 m, and 0.016 and 0.009 speckled in the frame al
 
 On the finished work with review 4's fixes: 0.111 at 2 m, and 0.015 and 0.009 speckled in the frame alone (the frame's own share 0.048 and 0.015, the reference's 0.043 and 0.008).
 
+### The ornament at 2 m judged by the plate's brightness (work unit 35, after the court-colour pass): `tests/e2e/detail.spec.ts`
+
+The court-colour pass darkened the steel, #c2c5c8 to #7f7b79, and the absolute threshold of 0.06 tied "at 2 m the ornament is drawn" to the plate's brightness: the same ornament read 0.100 on the old steel and 0.068 on the new, under its floor of 0.08, where photograph #91 at the new steel's exposure reads 0.041. At 2 m a speckle is now judged by its window's brightness, the threshold 0.06 times the window's mean over the old steel's 0.545 (`OLD_STEEL_MEAN`); the faded readings keep the absolute threshold. Read relative, those failed on the finished work, 0.055 and 0.034 speckled in the frame alone and the frame's own share 0.129 and 0.072, and as much with the fade always whole, 0.048 and 0.022, 0.121 and 0.062: they counted the court's reflections in the darker steel, not the ornament.
+
+**Proved red (2026-12-19)**, the fault planted in `src/model/collection/armour/roles.ts` on the finished work and undone, its bytes checked, the test run alone through the gate lock:
+
+- A fade that is always whole, the running kinds' `BAND_FADES` from 0 to 0.01 of a band: 0.011 at 2 m judged by its brightness, red at "at 2 m the ornament is drawn", received 0.0106; under the absolute threshold the same fault reads 0.005. The faded readings, by the bytes in both: 0.009 and 0.004 speckled in the frame alone, the frame's own share 0.016 and 0.014.
+
+On the finished work: 0.183 at 2 m judged by its brightness (0.066 by the bytes), and 0.010 and 0.008 speckled in the frame alone (the frame's own share 0.017 and 0.015, the reference's 0.012 and 0.011).
+
 ### The armours' steel environment (work unit 35, 6(b)): `src/viewer/steel-environment.test.ts`
 
 **Proved red (2026-12-18)**, each fault planted on the finished work and undone, its bytes checked; 3 of 3 red in "is every armour the model places, in its far, mid and detailed forms, each mirroring the one environment at one strength, and nothing else of the model or the layer", each "the armour 22874: expected […] to deeply equal […]":
