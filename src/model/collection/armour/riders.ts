@@ -366,8 +366,8 @@ export const BRIGHT: Palette = {
 export const WORKED: Palette = { steel: { colour: '#c6c6c1', roughness: 0.5, metalness: 0.74 }, saddle: { colour: '#d8cfb6', roughness: 0.95, metalness: 0 } };
 
 /**
- * The Lochner group as the court shows it (DP272451, P7): the saddle's velvet nearly black, the bridle and the broad reins of olive cloth, the
- * armour's straps black leather.
+ * The Lochner group as the court shows it (DP272451, P7): the saddle's velvet nearly black, the armour's straps black leather; the bridle and the
+ * broad reins are olive cloth, the role 'rein' (./roles.ts), and its leather (girth, stirrup leathers, glove palms, soles) stays dark.
  */
 export const LOCHNER_COLOURS: Palette = {
   // Black velvet worn grey-brown, as the photographs show the saddle's bolsters and edging (DT271714: about a third of the bright plate).

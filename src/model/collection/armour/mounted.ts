@@ -125,7 +125,8 @@ export const MOUNTED: readonly Mounted[] = [
     suit: LOCHNER,
     riderHeight: 1.75,
     bard: {
-      shaffron: { spike: 'boss', cheeks: true, curl: true, ears: 1.25, lip: 0.075 },
+      // Its bridle the reins' olive cloth (DP272451).
+      shaffron: { spike: 'boss', cheeks: true, curl: true, ears: 1.25, lip: 0.075, bridle: 'rein' },
       crinet: { count: 8, reach: 1.15, mail: true },
       peytral: { bosses: false, scallop: false, flare: 1.1, drop: 0.13, medallions: true, wrap: true },
       crupper: 'skirted',

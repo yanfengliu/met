@@ -172,8 +172,8 @@ export function tack(sc: Sculpt, piece: Mounted, lofts: HorseLofts, pose: Pose, 
       const rein = through(reinWay, sc.far ? 0.08 : 0.012, 0.008);
       // Lochner's reins are broad bands of cloth, 6.5 cm (DP272451, DT271714).
       const broad = piece.reins === 'broad';
-      // Broad (35739): leather 4 mm thick.
-      ribbon(sc, rein, faces(rein), broad ? 0.065 : 0.022, 'leather', broad ? 0.004 : undefined);
+      // Broad (35739): the olive cloth (the role 'rein'), 4 mm thick.
+      ribbon(sc, rein, faces(rein), broad ? 0.065 : 0.022, broad ? 'rein' : 'leather', broad ? 0.004 : undefined);
       if (piece.reins !== 'plated' && !broad) continue;
       // The plated rein (DT271706): from the shank's foot a short strap, then steel plates 34 mm wide on leather, 16 cm long and hinged end to
       // end, riveted along both edges and etched down the middle. On this side it lies just over the peytral's upper edge to the hand.
@@ -200,7 +200,7 @@ export function tack(sc: Sculpt, piece: Mounted, lofts: HorseLofts, pose: Pose, 
       }
       const path = whole.slice(chained);
       const normals = faces(path);
-      ribbon(sc, path, normals, broad ? 0.065 : 0.03, 'leather', broad ? 0.004 : undefined);
+      ribbon(sc, path, normals, broad ? 0.065 : 0.03, broad ? 'rein' : 'leather', broad ? 0.004 : undefined);
       if (sc.far || broad) continue;
       const start = Math.min(path.length - 1, 8);
       const length = 14;

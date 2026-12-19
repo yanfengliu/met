@@ -134,7 +134,8 @@ export function shaffron(sc: Sculpt, h: HorseLofts, b: Bard): void {
       });
     }
     // The bridle: a cheek strap down each side of the face behind the plate's edge to the bit, and a noseband under the plate's flare.
-    sc.as('leather', () => {
+    const bridle = b.shaffron.bridle ?? 'leather';
+    sc.as(bridle, () => {
       for (const side of [-1, 1]) {
         const ts = span(0.02, 0.86, sc.far ? 4 : 12);
         // From behind the ear, under the crown plate behind the eye, forward to the bit at the mouth's corner (DT271706).
@@ -144,7 +145,7 @@ export function shaffron(sc: Sculpt, h: HorseLofts, b: Bard): void {
           ts.map((t) => ringPoint(h.head.ring(t), angle(t), clearHead(t, angle(t), 0.006))),
           ts.map((t) => ringNormal(h.head.ring(t), angle(t))),
           0.024,
-          'leather',
+          bridle,
           0.003,
         );
       }
@@ -155,7 +156,7 @@ export function shaffron(sc: Sculpt, h: HorseLofts, b: Bard): void {
         as.map((a) => ringPoint(band, a, clearHead(0.8, a, 0.006))),
         as.map((a) => ringNormal(band, a)),
         0.026,
-        'leather',
+        bridle,
         0.003,
       );
     });

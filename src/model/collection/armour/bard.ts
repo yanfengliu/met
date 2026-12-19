@@ -16,9 +16,9 @@ import { bolsters } from './bolster.js';
 export interface Bard {
   /**
    * The shaffron's rondel: a spike in a star, a twisted spike, or a plain boss; cheek plates; a curled lip over the nose; how much larger its ear
-   * cups are, and how far its lip stands out (metres).
+   * cups are, how far its lip stands out (metres), and the role its bridle's straps are drawn in, if not leather.
    */
-  readonly shaffron: { readonly spike: 'star' | 'twist' | 'boss'; readonly cheeks: boolean; readonly curl: boolean; readonly ears?: number; readonly lip?: number };
+  readonly shaffron: { readonly spike: 'star' | 'twist' | 'boss'; readonly cheeks: boolean; readonly curl: boolean; readonly ears?: number; readonly lip?: number; readonly bridle?: string };
   /** The crinet: its lames, how far they reach round the neck (radians from the crest), and a mail curtain under them. */
   readonly crinet: { readonly count: number; readonly reach: number; readonly mail: boolean };
   /**
