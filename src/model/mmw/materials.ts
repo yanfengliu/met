@@ -27,14 +27,15 @@ function ceiling(name: string, colour: string, bounce: number): MeshStandardMate
 /**
  * The court's back rank of placeholder armours in polished steel (src/build/steel.ts): the page has it mirror the court the placed armours mirror
  * (src/viewer/steel-environment.ts), through the same gain, exhibit light and shoulder as their far forms (../collection/armour/far.ts), its diffuse
- * light the room's (`roomIrradiance`), so that it reads as their steel does beside them. Their steel's finish, roughness 0.22 and metalness 0.86
- * (armour/roles.ts), a lighter colour than their #7f7b79: the placeholder's round torso turns half of itself to the court's dark floor, where their
- * plates turn to its walls. By a mask render over each figure's steel from the court's south end, the rank read 0.38 of the wall's light at #7f7b79,
- * under the placed armours' 0.42 to 0.55 by the same mask, and 0.52 at #a09b99; tests/e2e/court-tones.spec.ts holds boxes on its two torsos at
- * 0.512 and 0.499, within those on the placed armours' plates. Refuses, naming it, a standard shader without the line it adds the look after.
+ * light the room's (`roomIrradiance`), so that it reads as their steel does beside them. Their own steel, #c4c7c9 at roughness 0.22 and metalness
+ * 1 (armour/roles.ts): the court-colour pass had given the rank a lighter colour than their darker steel, #a09b99 at 0.86 metal, its round torso
+ * turning half of itself to a court that then mirrored its floor near black; with the court mirrored as the page draws it (work unit 35, the steel
+ * room pass) that colour read 0.411 and 0.392 of the wall's light from the court's south end, under the placed armours' plates' 0.548 to 1.195 in
+ * the same frame, where their own steel read 0.647 and 0.650. tests/e2e/court-tones.spec.ts holds boxes on its two torsos within those on the
+ * placed armours' plates. Refuses, naming it, a standard shader without the line it adds the look after.
  */
 function backRankSteel(): MeshStandardMaterial {
-  const material = polishedSteel(standard('mmwSteel', '#a09b99', 0.22, 0.86));
+  const material = polishedSteel(standard('mmwSteel', '#c4c7c9', 0.22, 1));
   const anchor = '#include <lights_fragment_end>';
   material.onBeforeCompile = (shader) => {
     if (shader.fragmentShader.split(anchor).length !== 2) throw new Error(`backRankSteel: three.js's standard shader has no "${anchor}" once to add the steel's look after.`);
