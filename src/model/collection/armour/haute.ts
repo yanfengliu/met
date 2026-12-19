@@ -25,8 +25,6 @@ export interface HautePlate {
   readonly width: number;
   /** Etched: a band along the foot, `border` of the face up from it, and a stripe across the face between two places along `top` (in its points). */
   readonly etch?: { readonly border: number; readonly stripe: readonly [number, number] };
-  /** The face's shade, 0 to 1: it looks down on the body (and the horse), which hide the room's light from it. */
-  readonly shade?: number;
   /** The studs under the rope: how many, and how far down the face (5 and 0.36 if not given). */
   readonly studs?: { readonly count: number; readonly at: number };
   /** The rope's radius (2.6 mm if not given). */
@@ -98,10 +96,8 @@ export function hautePlate(sc: Sculpt, c: HautePlate, rivets: boolean): void {
   // A patch's front is its columns' run crossed with its rows' (foot to top): toward +z, the face; the rear is turned over. On the face the
   // band along the foot and the stripe are etched.
   const first = stripe === undefined ? -1 : places.indexOf(stripe[0]);
-  const shade = c.shade;
   sc.patch(front, {
     ...(border === undefined ? {} : { role: (i: number, j: number) => ((j === 0 && i < nf - 1) || i === first ? ETCHED : undefined) }),
-    ...(shade === undefined ? {} : { shade: () => shade }),
   });
   sc.patch(rear, { flip: true });
   const pairs: [Vector3[], Vector3[]][] = [

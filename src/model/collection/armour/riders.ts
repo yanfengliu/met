@@ -318,9 +318,10 @@ const LOCHNER_PAULDRON: ArmStyle['pauldron'] = {
       [0.0099, 0.1931, 0.1326],
     ],
     width: 0.0132,
-    // DT271714: the face dark, an etched band along its foot and a stripe across its middle, nine studs under a bold rope.
+    // DT271714: an etched band along the face's foot and a stripe across its middle, nine studs under a bold rope. The face darkens by what it
+    // mirrors alone, the steel room's floor below it: DP272451 shows it mid grey, 0.34 of the breastplate's light, the court's render 0.09; the
+    // rest of that gap goes with the haute's geometry (work unit 35, the court-colour pass).
     etch: { border: 0.26, stripe: [2.45, 2.9] },
-    shade: 0.5,
     studs: { count: 9, at: 0.13 },
     rope: 0.0034,
   },

@@ -9,9 +9,9 @@ import type { FormData } from '../../../build/forms.js';
  * drops, is made on positions rounded to float32, as the form stores them (./stored.ts, ../sculpture/out.ts `Out.pos`; review 2 of work unit 35, F0).
  * Another engine may still round otherwise (docs/design/spec.md, Build-step API: Detailed forms).
  */
-export const NEAR_DIGESTS: Readonly<Record<number, string>> = { 22973: '0512a5e0', 22874: '8b408c66', 35739: '651de38c' };
+export const NEAR_DIGESTS: Readonly<Record<number, string>> = { 22973: '0512a5e0', 22874: '8b408c66', 35739: 'e5f29cd0' };
 /** Their mid forms' (./form.ts `standingRecord`, ./mounted-form.ts `mountedRecord`, level 'mid'), held as the detailed forms' are. */
-export const MID_DIGESTS: Readonly<Record<number, string>> = { 22973: 'ef06887b', 22874: '11279b83', 35739: '5931ddde' };
+export const MID_DIGESTS: Readonly<Record<number, string>> = { 22973: 'ef06887b', 22874: '11279b83', 35739: '3d9a4556' };
 
 /**
  * A form's shape alone: a 32-bit FNV-1a, as src/build/forms.ts `digest`, over its positions, normals, index and pattern, and not its colour or finish.
