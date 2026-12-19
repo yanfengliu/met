@@ -200,3 +200,29 @@ Review 7's fixes (`reviews/7_implementation.md`: minor notes and no material fin
 - Gates on `8038087`, neither run on the Apple M5:
   - `npm run verify` passed: 127 files and 1,001 unit tests in 58 s; typecheck, lint, build; 141 e2e tests in 13.3 min. Under it the page was ready 1,852 ms after navigation, the build 546 ms of that.
   - `npm run budgets` held every budget: the unit tests' headroom, and 8 tests tagged @budget in 1.2 min. The page was ready in 2,090 ms, the build 549 ms of it; the collision took 98.5 ms; walking frames ran at a median 8.3 ms; a swing's slowest frame took 10.6 ms of work; 35739 was in detail by 3.00 m, with 43 programs linked before the walk and none in it.
+
+The steel room pass (the coordinator's answer to its checkpoint, 2026-12-19), each change its own commit on main. The gallery's refresh found 22973 near black seen from above at close range (its `near1` view: the steel a mean 51 of 255, 102 before the court-colour pass), against photograph #91's bright etched steel: from above its plates mirror the steel room's floor, then 0.04, far darker than the tan floor the page draws, and court-tones' cameras, near the floor, see plates that mirror the walls. The pass makes what the steel mirrors the court as the page draws it, and the steel physical, rather than tuning one colour to split the difference between views. Of the checkpoint's two variants it took p3; p4, the steel at F0 0.40, fit the photographs' peytrals better (the RMS of ln(render / photograph) over the eight readings below 0.54 against 0.69, and 1.10 before), by tuning the steel to hide the page's court being wrong under the horses.
+
+- The room (`e553678`): the steel room's floor, walls and vault are the court's own light as the page draws it, read from 72 frames at three places on the parade platform, six ways round at four pitches, with the page's ACES and sRGB undone: floor 0.18 (was 0.04), horizon 0.25 (0.16), walls 0.22 (0.12), their openings 0.46 (0.36), vault 0.7 (0.5); rise, skylight and lamps unchanged. A table of the court's light by direction in place of the graded sphere read within 0.13 of it, lighter on the peytrals.
+- The steel (`2a13f43`): #c4c7c9 at roughness 0.22 and metalness 1, polished steel's own reflectance, 0.55 to 0.58; `SURROUNDINGS` 1, and the bias by the reflection's height (0.95 to 1.2) gone. The forms' colour digests are re-pinned, their shape digests the same.
+- The back rank (`4fb2fb2`): `mmwSteel` in the placed armours' steel; at #a09b99 and 0.86 it read 0.411 and 0.392 of the wall, under the placed armours' plates' 0.548 in the same frame.
+- The tones held (`0685fad`): court-tones re-pinned to the pass's readings.
+- The readings, photograph | before (`1db60a9`) | after, by the court-colour pass's boxes matched to the photographs, against the wall, view B's against the floor:
+
+| View | Part | Photograph | Before | After |
+|---|---|---|---|---|
+| A, #104 (_02) | 35739's peytral | 0.324 | 0.497 | 0.802 |
+| A | 22874's peytral | 0.392 | 0.332 | 0.595 |
+| A | the breastplates | 0.450 | 0.311 | 0.575 |
+| B, #105 (_03) | 35739's peytral, against the floor | 0.435 | 0.377 | 0.684 |
+| C, #101 (DP272451) | the breastplate | 0.545 | 0.140 | 0.375 |
+| C | the peytral, left | 0.312 | 0.331 | 0.722 |
+| C | the peytral, right | 0.138 | 0.235 | 0.515 |
+| C | the haute-piece | 0.187 | 0.013 | 0.191 |
+
+- Court-tones' own boxes, held before and now: in view C the breastplate 0.125 to 0.37, the peytral's left 0.265 to 0.645 and right 0.179 to 0.425, the haute-piece over the breastplate 0.102 to 0.514 (#101 0.342); the coat's light, warmth and green 0.072, 2.21 and 1.31 to 0.064, 2.356 and 1.349 (#101 0.056, 3.24 and 1.64), and the reins' 0.077, 2.09 and 1.56 to 0.067, 2.276 and 1.657 (#101 0.076, 1.90 and 1.46), drawn by the armour's own material, whose reflections lost the 1.8 gain; in view A the back rank 0.512 and 0.499 to 0.647 and 0.65, within the plates' 0.548 to 1.195; across the hand-over 35739's peytral 0.942 to 0.949 and its crupper 0.983 to 0.945, its far tones unmoved.
+- The steel close up, its mean sRGB over the pixels the pass changes: near1 51 to 89; the walker 2.2 m from 22973 55 to 94, 2 m from 22874's middle 81 to 100 and from 35739's 71 to 99. Photograph #91 reads 22973's breastplate at 173, under a studio's light, which no court gives.
+- What the readings say: the haute-piece now reads as #101, and the breastplate has come most of the way to it; the peytrals read over their photographs, since they mirror the tan stone the page draws under the horses, and the bright south openings.
+- The docs: the spec's steel environment and court colours, and this record.
+
+Next, no work now (the coordinator, 2026-12-19), with the readings above as its baseline: the riders' peytrals brought to their photographs by two changes together. (1) The parade platform's top in dark wood, as #104 and #105 show it (#105 reads it about sRGB 68, 45, 36), where the page draws the court's tan stone inside a 0.3 m border of #4a3a2c (`src/model/mmw/armor-court.ts` `buildFloor`). (2) Reflections that know where an armour stands, box-projected or a steel room for each place, so that the riders mirror their dark stage while armours standing on the floor, as 22973 does, mirror the stone.
