@@ -124,6 +124,7 @@ Work unit 18 moved Weston's door to its porch's front, and its two walks with it
 
 - No request but to the page's own host: red with a planted fetch of a Collection API record.
 - The optimized dependencies from the port's own cache: under [The dev server's own Vite cache](#the-dev-servers-own-vite-cache-scriptsmet-porttestts-and-testse2enetworkspects), below.
+- No socket (2026-12-19): Vite's live-reload socket timed out connecting under load twice that day, each time failing a test on the console error it logged (touch-walk.spec in a verify of `b89c366`, doors.spec's Great Hall swings in a budgets run). The server the browser tests start (`MET_E2E=1`) now takes no WebSocket and serves its pages without Vite's client (`vite.config.ts`). Red, each at the parts page, through the gate lock, the files restored after, their bytes checked: with `MET_E2E` taken out of `playwright.config.ts`, the page opened `ws://127.0.0.1:5348/?token=…`; with `server.hmr: false` alone, the same; with `server.ws: false` alone, the client still tried twice, and `smoke.spec.ts` failed at both pages on its handshake errors ("Error during WebSocket handshake: Unexpected response code: 200", "[vite] failed to connect to websocket."). As committed: `network.spec.ts` 3 of 3, `smoke.spec.ts` 4 of 4, `touch-walk.spec.ts` 4 of 4 and doors.spec's Great Hall swings passed.
 
 ### `tests/e2e/labels-view.spec.ts`
 

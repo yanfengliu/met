@@ -10,27 +10,33 @@
  * The dev server's own part: every optimized dependency a page asks for comes from the cache of this run's port (scripts/met-port.ts `metCacheDir`),
  * a folder no other Vite server in the checkout writes. From Vite's shared default one, a server started elsewhere in the checkout with other
  * dependencies took the parts page's away mid-run, twice on 2026-12-17 (docs/learning/gate-proofs.md).
+ * And a page opens no WebSocket: the server playwright.config.ts starts takes none and serves its pages without Vite's client (vite.config.ts), whose
+ * live-reload socket no test uses. Its connection timed out under load twice on 2026-12-19, and each time failed a test on the console error it logged
+ * (touch-walk.spec, doors.spec). Bound: a socket a page opens only after the window, or only through input, is not seen.
  */
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 import { MET_CACHE_FOLDER } from '../../scripts/met-port.js';
 
-/** Every URL a page asks for while it loads `path` and settles. */
-async function requests(page: Page, path: string): Promise<string[]> {
-  const seen: string[] = [];
-  page.on('request', (request) => seen.push(request.url()));
+/** Every URL a page asks for while it loads `path` and settles, and every WebSocket it opens. */
+async function requests(page: Page, path: string): Promise<{ urls: string[]; sockets: string[] }> {
+  const urls: string[] = [];
+  const sockets: string[] = [];
+  page.on('request', (request) => urls.push(request.url()));
+  page.on('websocket', (socket) => sockets.push(socket.url()));
   await page.goto(path);
   await page.waitForFunction(() => window.__shotReady === true);
   await page.waitForTimeout(1000);
-  return seen;
+  return { urls, sockets };
 }
 
 for (const path of ['/?shot=1', '/?shot=1&view=int-lehman-galleries', '/parts.html?shot=1']) {
-  test(`${path} asks nothing of any host but its own, and nothing of the research cache`, async ({ page, baseURL }) => {
+  test(`${path} asks nothing of any host but its own, and nothing of the research cache, and opens no socket`, async ({ page, baseURL }) => {
     const origin = new URL(baseURL ?? '').origin;
-    const urls = await requests(page, path);
+    const { urls, sockets } = await requests(page, path);
     expect(urls.length, 'requests recorded').toBeGreaterThan(0);
+    expect(sockets, 'WebSockets the page opened (the browser tests’ server serves no Vite client: vite.config.ts)').toEqual([]);
     const foreign = urls.filter((url) => {
       if (url.startsWith('data:') || url.startsWith('blob:')) return false;
       return new URL(url).origin !== origin;
