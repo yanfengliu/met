@@ -6,9 +6,9 @@
  * wide and tall, its samples averaged in linear light, both within contact shading's limit (src/viewer/contact-shading.ts `MAX_PIXELS`) and so
  * drawn alike, over a window of the armour about the canvas centre that holds no outline: the share of its pixels whose display luminance stands
  * more than 48 levels off the reference's, the speckle, at most 0.6%, and the share more than 24 apart after a 3 by 3 binomial on both, which
- * keeps stair-steps where a filter's shape within a pixel drops out, at most 2.5% at 1 m and 1% at 2 and 6 m: the bounds of work unit 35's fourth
- * studio checkpoint, where every edge of the drawing is box-filtered by its own width on screen (src/viewer/detail-pattern.ts). On this machine
- * (2026-12-19) the six views read at most 0.35% and 0.56%.
+ * keeps stair-steps where a filter's shape within a pixel drops out, at most 1% at every distance (the coordinator, after the port's review 5),
+ * tighter than work unit 35's fourth studio checkpoint's 2.5% at 1 m; there every edge of the drawing came to be box-filtered by its own width on
+ * screen (src/viewer/detail-pattern.ts). On this machine (2026-12-19) the six views read at most 0.35% and 0.56%.
  * Red proof: docs/learning/gate-proofs.md, under this file's name.
  * Bound: six views of one armour, its windows chosen by hand on the frames to hold none of its outline or another object; the reference is the
  * page itself, so what both sizes draw alike, a wrong tone or a missing band, passes: this holds the drawing's aliasing, not its look, which the
@@ -125,10 +125,9 @@ test.describe('the detail layer’s drawing of the armour 35739 against its 4x s
           if (!(Math.abs(binomial(frame.luma, x, y) - binomial(reference.luma, x, y)) <= 24)) stepped += 1;
         }
       }
-      const bound = view.metres === 1 ? 0.025 : 0.01;
       console.log(`35739's ${view.part} ${String(view.metres)} m off, ${String(count)} pixels: ${(100 * speckled / count).toFixed(2)}% speckled and ${(100 * stepped / count).toFixed(2)}% stepped against its 4x supersampled self`);
       expect(speckled / count, 'the share of pixels more than 48 levels off the reference’s').toBeLessThanOrEqual(0.006);
-      expect(stepped / count, `the share more than 24 apart after a 3 by 3 binomial, at most ${String(100 * bound)}%`).toBeLessThanOrEqual(bound);
+      expect(stepped / count, 'the share more than 24 apart after a 3 by 3 binomial, at most 1%').toBeLessThanOrEqual(0.01);
       errors.expectClean();
     });
   }

@@ -733,16 +733,16 @@ Faults the port met (2026-12-19), each red in the test it names before its fix, 
 
 ### The detail layer's drawing against its supersampled self (work unit 35, 35739): `tests/e2e/detail-aa.spec.ts`
 
-The fourth studio checkpoint drew each edge of the scales, the etched field, the mail and the flutes box-filtered by its own width on screen, and the scales' relief from its own filtered slope (`src/viewer/detail-pattern.ts`). Proved red (2026-12-19) by the port's `tmp/port-35739/plant-aa.py`, which plants the third checkpoint's drawing in that file and puts it back, its SHA-256 the same before and after: the scales' edges smoothed by the band's span on screen whatever their own width, their relief's normal from screen derivatives of its height, the field fading to its mean as a pixel spans 0.012 to 0.04 of a band and the scales 0.15 to 0.4 (1 to 2.5 and 0.8 to 1.6 as the tree is), the mail's links by a fixed smoothstep, and the flutes' hollows a cosine faded by its span, not box-filtered. 4 of 6 red, each first on the speckle's 0.6%; speckled and stepped, planted against the tree as it is:
+The fourth studio checkpoint drew each edge of the scales, the etched field, the mail and the flutes box-filtered by its own width on screen, and the scales' relief from its own filtered slope (`src/viewer/detail-pattern.ts`). Proved red (2026-12-19) by the port's `tmp/port-35739/plant-aa.py`, which plants the third checkpoint's drawing in that file and puts it back, its SHA-256 the same before and after: the scales' edges smoothed by the band's span on screen whatever their own width, their relief's normal from screen derivatives of its height, the field fading to its mean as a pixel spans 0.012 to 0.04 of a band and the scales 0.15 to 0.4 (1 to 2.5 and 0.8 to 1.6 as the tree is), the mail's links by a fixed smoothstep, and the flutes' hollows a cosine faded by its span, not box-filtered. Under the studio's stepped bounds, 2.5% at 1 m and 1% at 2 and 6 m, 4 of 6 red, each first on the speckle's 0.6%; speckled and stepped, planted against the tree as it is:
 
 - The crupper 1 m off: 3.15% and 5.18%, red; 0.22% and 0.48%.
 - The crupper 2 m off: 5.82% and 7.78%, red; 0.15% and 0.01%.
 - The crupper 6 m off, in its mid form: 1.69% and 3.92%, red; 0.10% and 0.00%.
-- The peytral 1 m off: 0.37% and 1.15%, green, under the 2.5% the studio's bound allows a stepped share at 1 m; 0.14% and 0.30%.
+- The peytral 1 m off: 0.37% and 1.15%, green under the studio's 2.5% at 1 m, red under 1%; 0.14% and 0.30%.
 - The peytral 2 m off: 0.93% and 3.61%, red; 0.09% and 0.17%.
 - The peytral 6 m off, in its mid form: 0.42% and 0.56%, green, the field at its mean in both drawings; 0.35% and 0.56%.
 
-A stepped bound of 1% at 1 m would make the peytral's 1 m view red as well, against at most 0.48% as the tree is; the test keeps the studio's 2.5%.
+The stepped bound is now 1% at every distance (the coordinator, the third follow-up to 35739). Proved red again (2026-12-19, `tmp/port-35739/boot/aa-e2e.sh`, through the gate lock, the shader file's SHA-256 the same before and after): the same twelve readings, planted and as the tree is, and 5 of 6 red, the peytral 1 m off now on its stepped share, 1.15%; the peytral 6 m off, in its mid form, stays green, its field at its mean in both drawings. As the tree is, all six pass, at most 0.35% speckled and 0.56% stepped.
 
 ### The pattern's tile drawn in the form worker (work unit 35, the first follow-up to 35739): `src/viewer/detail-layer.test.ts` and `src/viewer/detail-builds.test.ts`
 
