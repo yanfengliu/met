@@ -442,7 +442,9 @@ export function lames(sc: Sculpt, spec: LamesSpec): void {
     // From the lame `border.from` on (counted from `from`), every lame if not given.
     const first = border.from ?? 0;
     const edges = Array.from({ length: count }, (_, k) => (towardTo ? from + (k + 1 - border.share) * h : from + (k + border.share) * h)).filter((_, k) => k >= first);
-    const ts = [...span(from, to, count + 1), ...edges].sort((p, q) => (to > from ? p - q : q - p));
+    // The rows at the lames' own boundaries, so that each stripe is a cell of its own: rows spread evenly over the run fell across the stripes,
+    // and a lame whose stripe held no cell's middle lost it (22874's crinet and pauldrons, 35739's crinet; review 5 of work unit 35).
+    const ts = [...span(from, to, count), ...edges].sort((p, q) => (to > from ? p - q : q - p));
     // Each edge with its own lame's proud edge: the edge `n` is the lame `first + n`'s.
     const inBorder = (t: number): boolean => edges.some((edge, n) => {
       const proud = towardTo ? from + (first + n + 1) * h : from + (first + n) * h;
