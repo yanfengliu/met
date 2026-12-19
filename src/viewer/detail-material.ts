@@ -8,8 +8,8 @@
  * The patterned material is the same with a pattern's tile: it draws a patterned kind's forms (./detail-pattern.ts), from both sides, since those
  * are worked sheets of metal open at their edges; its program is its own, so no program reads an attribute its geometry lacks.
  * The patterned one is polished steel (src/build/steel.ts), with the raised reflection and the shoulder polished plate takes: the viewer has it mirror
- * the steel environment, as the armours' far forms do (./steel-environment.ts). The plain one, which draws no armour, mirrors the room, as the
- * collection's other objects do.
+ * the steel environment, as the armours' far forms do (./steel-environment.ts), each pixel's reflection kept near its supersampled self
+ * (./specular-aa.ts). The plain one, which draws no armour, mirrors the room, as the collection's other objects do.
  */
 import { DoubleSide, MeshStandardMaterial } from 'three';
 import type { Texture } from 'three';
@@ -29,6 +29,7 @@ import {
   PATTERN_VERTEX_HEAD,
   SURROUNDINGS,
 } from './detail-pattern.js';
+import { specularAntialiasing } from './specular-aa.js';
 
 /** The attributes a form's geometry has beside its positions, normals and index. */
 export const FORM_COLOUR = 'color';
@@ -67,6 +68,7 @@ export function detailMaterial(pattern?: Texture): MeshStandardMaterial {
     shader.vertexShader = `attribute vec3 ${FORM_FINISH};\nvarying vec2 vDetailFinish;\n${patterned ? PATTERN_VERTEX_HEAD : ''}${vertex.reduce((s, [a, b]) => s.replace(a, b), shader.vertexShader)}`;
     shader.fragmentShader = `varying vec2 vDetailFinish;\n${patterned ? PATTERN_FRAGMENT_HEAD : ''}${fragment.reduce((s, [a, b]) => s.replace(a, b), shader.fragmentShader)}`;
     if (isPolishedSteel(material)) roomIrradiance(shader, material);
+    if (patterned) specularAntialiasing(shader, material.name);
   };
   material.customProgramCacheKey = () => (patterned ? 'met-detail-form-patterned' : 'met-detail-form');
   return material;
