@@ -1,4 +1,4 @@
-import { resolve } from 'node:path';
+import { resolve, sep } from 'node:path';
 
 import { defineConfig } from 'vite';
 import type { Plugin } from 'vite';
@@ -15,10 +15,25 @@ import { metCacheDir, metPort } from './scripts/met-port.js';
  * (`withoutViteClient`), so that no page opens the live-reload socket, which no test uses: on 2026-12-19 its connection timed out twice, under load, and each
  * time failed a test on the console error it logged (touch-walk.spec, doors.spec). Vite 8's client connects whatever the server is set to: with
  * `server.ws: false` alone it tries and logs that error every time, and with `server.hmr: false` it connects as before. Plain `npm run dev` keeps live reload.
+ * The servers watch none of the task-run evidence and local caches git ignores (`unwatched`).
  */
 const port = metPort();
 const e2e = process.env['MET_E2E'] === '1';
 const galleryData = /\/model\/galleries\/(objects-\d+|samples-(?:wall-)?\d+|placements)\.ts$/;
+
+/**
+ * The folders the dev server does not watch, beside Vite's own (.git, node_modules, test-results, its cache and the build's output): the task-run
+ * evidence and local caches git ignores, its met block (.gitignore; AGENTS.md). Vite's watcher opens a handle on every folder it watches as the
+ * server starts, and the page's first answer waited behind it: with tmp/'s 734 folders and .shots/, the server first answered after 10 to 18 s, and
+ * after over 60 s while other work loaded the machine, past the 60 s the browser tests wait for it (playwright.config.ts), on 2026-12-19.
+ */
+const UNWATCHED = ['.shots', 'output', 'tmp', 'test-results', 'playwright-report', 'research/cache', '.claude/worktrees'].map((dir) => resolve(import.meta.dirname, dir));
+
+/** Whether the dev server leaves `path` unwatched: one of UNWATCHED or under one, however its separators are written. */
+function unwatched(path: string): boolean {
+  const full = resolve(path);
+  return UNWATCHED.some((dir) => full === dir || full.startsWith(dir + sep));
+}
 
 /** Vite's client, which `devHtmlHook` puts first in every page's head, in the one form it takes. */
 const VITE_CLIENT = /<script type="module" src="[^"]*\/@vite\/client"><\/script>/g;
@@ -51,7 +66,7 @@ export default defineConfig({
       if (galleryData.test(id)) return { code, map: { mappings: '' } };
     },
   }, ...(e2e ? [withoutViteClient()] : [])],
-  server: { host: '127.0.0.1', port, strictPort: true, ...(e2e ? { ws: false as const } : {}) },
+  server: { host: '127.0.0.1', port, strictPort: true, watch: { ignored: unwatched }, ...(e2e ? { ws: false as const } : {}) },
   preview: { host: '127.0.0.1', port, strictPort: true },
   build: {
     chunkSizeWarningLimit: 1000,
