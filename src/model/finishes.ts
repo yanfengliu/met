@@ -150,6 +150,24 @@ const finish = {
     diffuseColor.rgb *= 1. + .14 * cloud + fade * (tone * vec3(.84, 1., 1.12) - .52 * seam);
     polish = fade * (.13 * tone + .25 * seam);
   `,
+  boards: /* glsl */ `
+    // Boards a seventh of a metre wide along x on the floor's plane, twelve widths long, each row's ends offset; sloped faces carry them too.
+    vec2 q = uv / .14;
+    float row = floor(q.y);
+    q.x += 12. * stoneSeed(vec2(row, 7.));
+    vec2 cell = vec2(floor(q.x / 12.), row);
+    vec2 st = vec2(q.x - 12. * cell.x, q.y - row);
+    vec2 dx = dFdx(q), dy = dFdy(q);
+    vec2 unit = vec2(.14, .36);
+    float seed = stoneSeed(cell);
+    float fibre = textureGrad(finishGrain, st * unit + vec2(seed * 5., seed * 1.6), dx * unit, dy * unit).a;
+    vec2 size = vec2(12., 1.);
+    float seam = joint(st / size, size, abs(dx) + abs(dy), .0095);
+    float fade = 1. - smoothstep(.025, .18, pitch);
+    float tone = .2 * (seed - .5) + .5 * (fibre - .5);
+    diffuseColor.rgb *= 1. + .1 * cloud + fade * (tone * vec3(.84, 1., 1.12) - .52 * seam);
+    polish = fade * (.13 * tone + .25 * seam);
+  `,
 } as const;
 
 export type Finish = keyof typeof finish;

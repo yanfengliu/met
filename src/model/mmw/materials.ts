@@ -70,8 +70,10 @@ export const mmwMaterials = Object.freeze({
   ceilingPlaster: surfaced(ceiling('mmwCeilingPlaster', '#e4dccd', 0.45), 'plaster'),
   /** Arms and Armor Court vault, cream-white (interior.md, P7: vault #ece6da; Robinson 1910). */
   vaultCream: twoSided(ceiling('mmwVaultCream', '#ece6da', 0.62)),
-  /** The low platform under the mounted figures (interior.md, P7: edge #4a3a2c). */
-  armorPlatform: standard('mmwArmorPlatform', '#4a3a2c', 0.6),
+  /** The parade's stage: its deck and the strip inside its band, dark boarded wood (interior-images.md #104 and #105: sRGB 74, 59, 51 and 48, 31, 24). */
+  armorPlatform: surfaced(standard('mmwArmorPlatform', '#6e5240', 0.9), 'boards'),
+  /** The stage's sloped band, a lighter boarded wood (interior-images.md #104 and #105: sRGB 127, 86, 65 and 64, 40, 30). */
+  armorBand: surfaced(standard('mmwArmorBand', '#9a6945', 0.5), 'boards'),
   /** Polished plate armour, steel: the court's back rank of placeholder figures, mirroring the placed armours' court and as light in it. */
   steel: backRankSteel(),
   /** Horses' caparisons and the banners' red. */

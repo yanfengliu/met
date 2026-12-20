@@ -103,11 +103,11 @@ function buildFloor(kit: Kit): void {
   addBox(kit, mmwMaterials.armorFloor, X0, LEVEL_1, Z0, X1, LEVEL_1 + 0.03, Z1);
   // The parade's stage (STAGE): the band up from the paving, the strip inside it, the riser, and the deck on it, its edge 1 cm proud of the riser.
   const [sx0, sz0, sx1, sz1] = STAGE;
-  kit.add(stageBand(), mmwMaterials.armorPlatform, new Matrix4());
+  kit.add(stageBand(), mmwMaterials.armorBand, new Matrix4());
   addBox(kit, mmwMaterials.armorPlatform, sx0 + STAGE_BAND, LEVEL_1, sz0 + STAGE_BAND, sx1 - STAGE_BAND, LEVEL_1 + STAGE_STRIP_Y, sz1 - STAGE_BAND);
   addBox(kit, mmwMaterials.armorFloor, sx0 + STAGE_RISER, LEVEL_1 + STAGE_STRIP_Y, sz0 + STAGE_RISER, sx1 - STAGE_RISER, RIDER_Y - 0.02, sz1 - STAGE_RISER);
   const lip = STAGE_RISER - 0.01;
-  addBox(kit, mmwMaterials.armorFloor, sx0 + lip, RIDER_Y - 0.02, sz0 + lip, sx1 - lip, RIDER_Y, sz1 - lip);
+  addBox(kit, mmwMaterials.armorPlatform, sx0 + lip, RIDER_Y - 0.02, sz0 + lip, sx1 - lip, RIDER_Y, sz1 - lip);
 }
 
 /**
