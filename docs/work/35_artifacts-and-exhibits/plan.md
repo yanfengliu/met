@@ -238,4 +238,40 @@ The parade's stage (the coordinator, 2026-12-19), the first of the two changes, 
 
 The band now reads as the photographs' in tone and warmth, no longer orange in B. The deck stays open: at A's grazing angle it reads 1.8 times its photograph, from the light it mirrors there, and from above in B 0.76 of it; one colour cannot match both, and the measured skylight and lamps of the next change may close it. No held value in `court-tones.spec` moved, for the wood or the shorter stage: each read at its hold, 22973's from above 0.158, since the steel mirrors its code-drawn room, not the floor. Gates on `b810ca3` with this record: `npm run verify` passed (127 files and 1,001 unit tests; typecheck, lint, build; 142 e2e tests in 15.1 min, every hold in `court-tones.spec` met, 22973's from above 0.158; under it the page ready 2,513 ms after navigation, the build 778 ms of that). `npm run budgets` was not rerun: on the same runtime code before it landed its only failure was the wing's mesh cap, since moved to 163, the headroom reporter raised nothing, and its tagged budgets passed (the page ready 1,963 ms after navigation, the build 547 ms of it; the collision 95.3 ms; walking frames at a median 8.3 ms; 35739 in detail by 3.00 m, 43 programs linked before the walk and none in it).
 
-Next (the coordinator, 2026-12-19), with the steel room pass's readings as its baseline: the second change, reflections that know the floor's layout, so that the riders mirror their dark stage while armours standing on the paving, as 22973 does, mirror the stone, with the court's skylight and lamps measured from the page; box-projected, or a floor term projected on its plane in the steel shaders, covering both the standard material's patch and `detail-pattern.ts`; it ends at a checkpoint before it is ported.
+The steel's overhead (the coordinator, 2026-12-19), the second change, landed as the court's skylight and lamps as the page draws them, with one room still for every armour wherever it stands: `2deb346` the overhead, `937cda0` 35739's far form re-matched, `46f3bde` `court-tones.spec` re-pinned. They were measured as the steel room pass measured the room, the page's ACES and sRGB undone, from 28 frames at the front pair's two places (x 69.4 and 70.0, 1.5 m over the paving), six ways round at 20 and 60 degrees up and twice at 85: 0.64 within 21 degrees of the zenith, the skylight's patch, and 0.20 and 0.42 in the lamps' two patches, 34 degrees up toward the north-east and the south-west, their mean 0.31; the vault above 60 degrees 0.59, and nothing the page draws brighter than it (above 30 degrees the 99th percentile 1.02, the brightest pixel 2.15), its lunettes bluish glass and its chandeliers gilt rings. The photographs' skylight and lamps, 3 and 7, brighter than white, had stood there, and they, not the floor, lit the riders' peytrals.
+
+The floor term, the checkpoint's f1, is a dead end. The riders mirroring the stage as the page draws it, its wood 0.376 of the paving's 0.1875 in the same frames (0.357 to 0.444 over 11) and its band 0.658 (over 14), moved their peytrals under 1% (A's 35739 0.802 to 0.800, C's left 0.722 to 0.721), since they mirror the walls and the overhead; it took 35739's haute-piece from 0.191 of the wall to 0.053 against its photograph's 0.187, and 22973's breastplate from above to 0.134, 15% under its hold, its west-facing plates mirroring the stage's back end; with the overhead as well (f2) the haute-piece read 0.053 again. So no room by place was built, and no box projection: the floor is not the lever, and the room is drawn once in code for its load time, its memory and one room for every form (`steel-environment.ts`).
+
+35739's far form, matched to its mid form under the photographs' overhead at 0.645 and 0.765 of its peytral's and crupper's colour, read 0.608 and 0.771 of it under the page's at the 12 m hand-over; it now takes 0.94 and 0.95 and reads 1.002 and 1.004 (trials before: 1.06 and 0.99 read 1.156 and 1.057, 0.95 and 0.95 read 1.012 and 1.004). Only its colour digest moved (`lochner.test.ts` `FAR_SHA256`); every shape digest is as it was.
+
+The eight readings, by the court-colour pass's boxes (B against the floor, the rest against the wall), photograph | `4f8489a` | `21d110d` | after. B's moved at `21d110d` with the stage, its floor reference with it; B sees 35739's far form, so the re-match moved it too.
+
+| Reading | Photograph | `4f8489a` | `21d110d` | After |
+|---|---|---|---|---|
+| A, #104 (_02): 35739's peytral | 0.324 | 0.802 | 0.802 | 0.515 |
+| A: 22874's peytral | 0.392 | 0.595 | 0.595 | 0.471 |
+| A: the breastplates | 0.450 | 0.575 | 0.575 | 0.376 |
+| B, #105 (_03): 35739's peytral | 0.435 | 0.684 | 0.648 | 0.470 |
+| C, #101 (DP272451): the breastplate | 0.545 | 0.375 | 0.375 | 0.331 |
+| C: the peytral, left | 0.312 | 0.722 | 0.722 | 0.567 |
+| C: the peytral, right | 0.138 | 0.515 | 0.515 | 0.373 |
+| C: the haute-piece | 0.187 | 0.191 | 0.191 | 0.191 |
+| RMS of ln(render / photograph) | | 0.694 | 0.690 | 0.486 |
+
+`court-tones.spec`'s holds, photograph | hold | after, each re-pinned to its reading:
+
+| Value | Photograph | Hold | After |
+|---|---|---|---|
+| C: 35739's breastplate | 0.545 | 0.370 | 0.332, away |
+| C: the peytral, left | 0.312 | 0.645 | 0.495, toward |
+| C: the peytral, right | 0.138 | 0.425 | 0.334, toward |
+| C: the haute-piece over the breastplate | 0.342 | 0.514 | 0.573, away |
+| The coat's light, warmth, green | 0.056, 3.24, 1.64 | 0.064, 2.356, 1.349 | the same |
+| The reins' light, warmth, green | 0.076, 1.90, 1.46 | 0.067, 2.276, 1.657 | the same |
+| A: the back rank, left and right | none | 0.647, 0.650 | 0.414, 0.475, within the placed plates' 0.396 to 0.599 |
+| 35739's far form over its mid form: peytral, crupper | 1 | 0.949, 0.945 | 1.002, 1.004 |
+| 22973's breastplate from above | none | 0.158 | 0.155 |
+
+Two move away from their photographs, accepted by the coordinator: 35739's breastplate and the haute-piece over it are lit in the real court by its bright clerestory windows and lamps, which the page does not draw (its brightest surface is the cream vault). 22973's from-above hold is re-pinned to its new reading so that it stays tight. The deck's mismatch stays open: the stage's wood is not polished steel and mirrors the page's room, not the steel's, so the overhead left it as it was (A 0.739 of the floor against 0.408, B 0.246 against 0.323). Gates: each commit passed `npm test` (127 files and 1,001 unit tests), `npm run typecheck` and `npm run lint`, and `court-tones.spec` passed on the re-pinned tree (3 tests, each value at its hold). `npm run verify` on `46f3bde` with this record failed in e2e alone (127 files and 1,001 unit tests, typecheck, lint and build passed; 141 of 142 e2e tests passed in 17.2 min): `detail.spec.ts:350`, 22973's etched bands at 2.9 m on the small canvas, read 0.036 of its pixels speckled in the frame and not in its reference, against its bound of 0.03 (0.026 on step 1's verify, under the photographs' overhead; the frame's own share 0.045 against its 0.06, the reference's 0.014), and the same on a rerun of that test alone. The overhead alone moved it, since 35739's far form is not drawn in that frame. It was reported to the coordinator, its bound untouched. Under it the page was ready 3,949 ms after navigation, the build 1,292 ms of that (2,513 and 778 on step 1's verify), and seven frame times were noted over their budgets, unasserted, which step 1's verify did not show; only constants changed, so they read as the machine's load, not checked. `npm run budgets` was not run, by the coordinator's call: only constants changed (the room's two radiances, the far form's two tones, the test's holds), with no change to frame, build or test cost.
+
+Next (the coordinator, 2026-12-19), no work now: the page's court overhead, its clerestory windows and lamps, drawn as bright as the photographs show, then the steel room's overhead re-measured from the page.
