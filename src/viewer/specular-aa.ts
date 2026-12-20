@@ -10,6 +10,14 @@
  * rolled edge or a boss a few pixels wide that drives the roughness to 1, so the reflection there is bent to the normal and dimmed by a rough
  * surface's albedo, darker than the supersampled pixel; and it leaves the relief's flutes and scales, which turn the shading normal, unwidened.
  *
+ * A direct light's lobe is widened by the same kernel along the two axes of the normal's turn across the pixel, the most it turns and the least,
+ * at right angles: an anisotropic GGX lobe, its alpha² along each axis the material's own plus the kernel's share of the turn along it, as
+ * Tokuyoshi and Kaplanyan filter in projected space ("Stable Geometric Specular Antialiasing with Projected-Space NDF Filtering", 2021). Widened
+ * alike every way, across a crest under a pixel wide, where the normal turns one way only, the lobe's tails reached the exhibit light along the
+ * crest, which no normal in the pixel faces, and the crest drew brighter than any part of the supersampled pixel (22973's medial ridge at 2.9 m,
+ * twice its supersampled mean; work unit 35, the parade's pass). What the plate mirrors keeps the widening alike every way: three.js's filtered
+ * environment has one width a pixel.
+ *
  * The normal is read at the part of the pixel the triangle covers (`centroid`). The page draws with multisampling (./viewer.ts), which shades a
  * triangle once per pixel at the pixel's centre, even where the centre lies outside the triangle; across the narrow triangles of a rolled edge or a
  * boss's rim the normal extrapolated there swings far, and the pixel mirrors another part of the court.
@@ -31,6 +39,40 @@ export const THREE_WIDENING = 'material.roughness += geometryRoughness;';
 /** The copy of the normal read at the pixel's centre, which the kernel differentiates. */
 export const CENTRE_NORMAL = 'vCentreNormal';
 
+/** three.js's lobe for a direct light, alike every way, at the end of its `BRDF_GGX` (`lights_physical_pars_fragment`), which the anisotropic lobe replaces. */
+export const THREE_LOBE = '\t\tfloat V = V_GGX_SmithCorrelated( alpha, dotNL, dotNV );\n\t\tfloat D = D_GGX( alpha, dotNH );\n\t#endif';
+
+/**
+ * The direct lights' lobe, set by the kernel for the pixel: the axis the normal turns most along, and the lobe's alpha along it and at right
+ * angles; and three.js's anisotropic GGX visibility and distribution, which it links only for a material with anisotropy, under names of their own.
+ */
+const LOBE = [
+  'vec3 aaAxis;',
+  'float aaAlphaT, aaAlphaB;',
+  'float aaVisibility( const in float alphaT, const in float alphaB, const in float dotTV, const in float dotBV, const in float dotTL, const in float dotBL, const in float dotNV, const in float dotNL ) {',
+  '\tfloat gv = dotNL * length( vec3( alphaT * dotTV, alphaB * dotBV, dotNV ) );',
+  '\tfloat gl = dotNV * length( vec3( alphaT * dotTL, alphaB * dotBL, dotNL ) );',
+  '\treturn 0.5 / max( gv + gl, EPSILON );',
+  '}',
+  'float aaDistribution( const in float alphaT, const in float alphaB, const in float dotNH, const in float dotTH, const in float dotBH ) {',
+  '\tfloat a2 = alphaT * alphaB;',
+  '\thighp vec3 v = vec3( alphaB * dotTH, alphaT * dotBH, a2 * dotNH );',
+  '\thighp float v2 = dot( v, v );',
+  '\tfloat w2 = a2 / v2;',
+  '\treturn RECIPROCAL_PI * a2 * pow2( w2 );',
+  '}',
+].join('\n');
+
+/** In `BRDF_GGX`'s place for three.js's lobe: the anisotropic one, its axes the kernel's turned into the shading normal's plane, any two where the normal does not turn. */
+export const ANISOTROPIC_LOBE = [
+  '\t\tvec3 aaT = aaAxis - normal * dot( normal, aaAxis );',
+  '\t\taaT = dot( aaT, aaT ) > 1e-6 ? normalize( aaT ) : normalize( cross( normal, abs( normal.y ) < 0.9 ? vec3( 0.0, 1.0, 0.0 ) : vec3( 1.0, 0.0, 0.0 ) ) );',
+  '\t\tvec3 aaB = cross( normal, aaT );',
+  '\t\tfloat V = aaVisibility( aaAlphaT, aaAlphaB, dot( aaT, viewDir ), dot( aaB, viewDir ), dot( aaT, lightDir ), dot( aaB, lightDir ), dotNV, dotNL );',
+  '\t\tfloat D = aaDistribution( aaAlphaT, aaAlphaB, dotNH, dot( aaT, halfDir ), dot( aaB, halfDir ) );',
+  '\t#endif',
+].join('\n');
+
 /**
  * The widening in three.js's place: `material.roughness` is the material's own (at least 0.0525) when it runs, and three.js caps it at 1 after. It
  * differentiates the centre's copy of the normal, faced as three.js faces its own, and turned by `turn`, GLSL that turns `normal` as the shading
@@ -48,6 +90,14 @@ export function kernelWidening(turn = ''): string {
     'aaNormal = normal;',
     '}',
     'vec3 normalDx = dFdx( aaNormal ), normalDy = dFdy( aaNormal );',
+    // The turn's two axes: the eigenvalues of its 2x2 covariance over the pixel's x and y, and the axis of the larger turned back into 3D.
+    'float aaXX = dot( normalDx, normalDx ), aaYY = dot( normalDy, normalDy ), aaXY = dot( normalDx, normalDy );',
+    'float aaSpread = sqrt( pow2( aaXX - aaYY ) + 4.0 * pow2( aaXY ) );',
+    'float aaMost = 0.5 * ( aaXX + aaYY + aaSpread ), aaLeast = max( 0.5 * ( aaXX + aaYY - aaSpread ), 0.0 );',
+    'aaAxis = aaXX >= aaYY ? ( aaMost - aaYY ) * normalDx + aaXY * normalDy : aaXY * normalDx + ( aaMost - aaXX ) * normalDy;',
+    'aaAxis = length( aaAxis ) > 0.0 ? normalize( aaAxis ) : vec3( 0.0 );',
+    `aaAlphaT = min( sqrt( pow4( material.roughness ) + min( ${(2 * SPECULAR_AA.sigma2).toFixed(2)} * aaMost, ${SPECULAR_AA.kappa.toFixed(2)} ) ), 1.0 );`,
+    `aaAlphaB = min( sqrt( pow4( material.roughness ) + min( ${(2 * SPECULAR_AA.sigma2).toFixed(2)} * aaLeast, ${SPECULAR_AA.kappa.toFixed(2)} ) ), 1.0 );`,
     `material.roughness = sqrt( sqrt( pow4( material.roughness ) + min( ${(2 * SPECULAR_AA.sigma2).toFixed(2)} * ( dot( normalDx, normalDx ) + dot( normalDy, normalDy ) ), ${SPECULAR_AA.kappa.toFixed(2)} ) ) );`,
   ].join('\n');
 }
@@ -58,7 +108,8 @@ const VERTEX_NORMAL = 'vNormal = normalize( transformedNormal );';
 const edits = (turn: string) => [
   { stage: 'vertexShader', chunk: 'normal_pars_vertex', from: NORMAL, to: `centroid ${NORMAL}\n${COPY}` },
   { stage: 'vertexShader', chunk: 'normal_vertex', from: VERTEX_NORMAL, to: `${VERTEX_NORMAL}\n${CENTRE_NORMAL} = vNormal;` },
-  { stage: 'fragmentShader', chunk: 'normal_pars_fragment', from: NORMAL, to: `centroid ${NORMAL}\n${COPY}` },
+  { stage: 'fragmentShader', chunk: 'normal_pars_fragment', from: NORMAL, to: `centroid ${NORMAL}\n${COPY}\n${LOBE}` },
+  { stage: 'fragmentShader', chunk: 'lights_physical_pars_fragment', from: THREE_LOBE, to: ANISOTROPIC_LOBE },
   { stage: 'fragmentShader', chunk: 'lights_physical_fragment', from: THREE_WIDENING, to: kernelWidening(turn) },
 ] as const;
 

@@ -1,7 +1,8 @@
 /**
  * The detail layer's geometric specular antialiasing (./specular-aa.ts) as three.js links it: on its standard shader, through the patterned
  * material's own `onBeforeCompile`, the normal read at the covered part of the pixel in both stages and three.js's widening of the roughness
- * replaced by Tokuyoshi and Kaplanyan's kernel with their σ² and κ; the kernel differentiating only the copy of the normal read at the pixel's
+ * replaced by Tokuyoshi and Kaplanyan's kernel with their σ² and κ; the direct lights' lobe widened by it along the two axes of the normal's turn,
+ * in place of three.js's lobe widened alike every way; the kernel differentiating only the copy of the normal read at the pixel's
  * centre, turned by the relief, never the centroid normal or a normal three.js builds on it, read by following the kernel's own declarations and
  * assignments back (review 7 of work unit 35, m1); the plain material left as three.js has it; and a three.js whose shader lacks a chunk or line it
  * changes refused by name. What the change does to pixels is held in Chrome against the supersampled self (tests/e2e/detail-aa.spec.ts).
@@ -12,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 
 import { detailMaterial } from './detail-material.js';
 import { PATTERN_NORMAL, patternTile } from './detail-pattern.js';
-import { CENTRE_NORMAL, kernelWidening, SPECULAR_AA, specularAntialiasing, THREE_WIDENING } from './specular-aa.js';
+import { ANISOTROPIC_LOBE, CENTRE_NORMAL, kernelWidening, SPECULAR_AA, specularAntialiasing, THREE_LOBE, THREE_WIDENING } from './specular-aa.js';
 
 const standard = (edit = (source: string) => source): WebGLProgramParametersWithUniforms => {
   const lib = ShaderLib.standard;
@@ -115,6 +116,21 @@ describe('the detail layer’s geometric specular antialiasing', () => {
     expect(physical.indexOf('material.roughness = max( roughnessFactor, 0.0525 );')).toBeLessThan(physical.indexOf(THREE_WIDENING));
   });
 
+  it('gives the direct lights a lobe widened by the kernel along the two axes of the normal’s turn, in place of three.js’s lobe widened alike every way', () => {
+    const shader = standard();
+    specularAntialiasing(shader, 'test');
+    expect(shader.fragmentShader).not.toContain('#include <lights_physical_pars_fragment>');
+    expect(shader.fragmentShader).toContain(ANISOTROPIC_LOBE);
+    expect(shader.fragmentShader, 'three.js’s lobe gone').not.toContain(THREE_LOBE);
+    for (const name of ['float aaVisibility(', 'float aaDistribution(', 'float aaAlphaT, aaAlphaB;', 'vec3 aaAxis;']) expect(shader.fragmentShader.split(name).length - 1, name).toBe(1);
+    // Declared before BRDF_GGX, which reads them; set by the kernel, which runs before the lights, from the material's own roughness before
+    // the widening alike every way overwrites it: the larger turn's share along the axis, the smaller's across it.
+    expect(shader.fragmentShader.indexOf('float aaAlphaT, aaAlphaB;')).toBeLessThan(shader.fragmentShader.indexOf('vec3 BRDF_GGX('));
+    expect(kernelWidening()).toContain('aaAlphaT = min( sqrt( pow4( material.roughness ) + min( 0.50 * aaMost, 0.18 ) ), 1.0 );');
+    expect(kernelWidening()).toContain('aaAlphaB = min( sqrt( pow4( material.roughness ) + min( 0.50 * aaLeast, 0.18 ) ), 1.0 );');
+    expect(kernelWidening().indexOf('aaAlphaB =')).toBeLessThan(kernelWidening().indexOf('material.roughness = sqrt('));
+  });
+
   it('differentiates the copy of the normal read at the pixel’s centre, turned by the relief, never the centroid normal or one three.js builds on it', () => {
     const patterned = compiled(detailMaterial(patternTile()));
     const kernel = kernelWidening(PATTERN_NORMAL);
@@ -151,7 +167,7 @@ describe('the detail layer’s geometric specular antialiasing', () => {
       );
     }).toThrow('specularAntialiasing: three.js\'s standard shader for "test" has no "#include <normal_pars_vertex>" once.');
     const chunks = ShaderChunk as Record<string, string>;
-    for (const [chunk, line] of [['lights_physical_fragment', THREE_WIDENING], ['normal_vertex', 'vNormal = normalize( transformedNormal );']] as const) {
+    for (const [chunk, line] of [['lights_physical_fragment', THREE_WIDENING], ['lights_physical_pars_fragment', THREE_LOBE], ['normal_vertex', 'vNormal = normalize( transformedNormal );']] as const) {
       const kept = chunks[chunk] ?? '';
       chunks[chunk] = kept.replace(line, '');
       try {
