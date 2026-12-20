@@ -8,7 +8,7 @@
  * Each walk meets the proxy, coming within 2 cm of the grown box, and no frame of it has the body's axis more than COLLISION_MARGIN inside that grown
  * box, so the walker is held a body's radius off the armour's plan box, never between its plates, on its stand or under its horse.
  * The world is the armour's step alone (a mounted armour's pieces of the parade's step, apart from the other's beside it) on the walker's workspace
- * ground at the armour's floor, so what stops it is the armour's and nothing of the court. The platform the parade stands on is 0.36 m high, over the walker's 0.35 m step, so in the finished model no visitor walks up to 22874;
+ * ground at the armour's floor, so what stops it is the armour's and nothing of the court. The stage the parade stands on is 0.33 m over the court's paving, within the walker's 0.35 m step, so in the finished model a visitor walks up to 22874 as here;
  * src/model/reach.test.ts and src/model/collection/placement.test.ts read the armours in the finished model.
  * The walk reads the proxy alone of each armour: its far form's material is passed (`userData.solid === false`), so the far form's triangles cost
  * the collision nothing.

@@ -65,6 +65,17 @@ const windowX = (k: number): number => X0 + (LENGTH * (k + 0.5)) / WINDOWS;
  */
 const RIDERS = [[70.9, -0.95], [71.5, 0.95], [75.8, -0.95], [76.4, 0.95]] as const;
 const RIDER_Y = LEVEL_1 + 0.36;
+/**
+ * The parade's stage as the court's 2025 photographs show it (interior-images.md #104 and #105), measured against the riders standing on it: its
+ * outline at the paving (X0, Z0, X1, Z1, world metres), from 1.65 m before 35739's front hoof (#104, through a camera solved on the door at X 74.9
+ * and the stage's sides) to 2.2 m behind the back rank's rear horse (#105, the ranks' spacing as the rule), 2.4 m either side of the axis; a band STAGE_BAND wide
+ * sloping up to a flat strip STAGE_STRIP_Y over LEVEL_1, and a riser STAGE_RISER in from the outline carrying the deck at RIDER_Y. A visitor walks
+ * up it as onto the platform it replaces (0.33 m over the paving, within the walker's step).
+ */
+const STAGE = [68.9, CZ - 2.4, 78.6, CZ + 2.4] as const;
+const STAGE_BAND = 0.45;
+const STAGE_STRIP_Y = 0.26;
+const STAGE_RISER = 0.65;
 const RIDER_TURN = Math.PI;
 /** A kit armour's Met object ID and its place: its frame's origin (the horse's middle, hooves on the platform) and its turn about the vertical. */
 export interface KitRider {
@@ -90,9 +101,45 @@ export function addKitRider(kit: Kit, rider: KitRider): void {
 
 function buildFloor(kit: Kit): void {
   addBox(kit, mmwMaterials.armorFloor, X0, LEVEL_1, Z0, X1, LEVEL_1 + 0.03, Z1);
-  // The low platform the procession rides on, along the court's axis.
-  addBox(kit, mmwMaterials.armorPlatform, 61.5, LEVEL_1, CZ - 2.2, 88.5, LEVEL_1 + 0.32, CZ + 2.2);
-  addBox(kit, mmwMaterials.armorFloor, 61.8, LEVEL_1 + 0.32, CZ - 1.9, 88.2, LEVEL_1 + 0.36, CZ + 1.9);
+  // The parade's stage (STAGE): the band up from the paving, the strip inside it, the riser, and the deck on it, its edge 1 cm proud of the riser.
+  const [sx0, sz0, sx1, sz1] = STAGE;
+  kit.add(stageBand(), mmwMaterials.armorPlatform, new Matrix4());
+  addBox(kit, mmwMaterials.armorPlatform, sx0 + STAGE_BAND, LEVEL_1, sz0 + STAGE_BAND, sx1 - STAGE_BAND, LEVEL_1 + STAGE_STRIP_Y, sz1 - STAGE_BAND);
+  addBox(kit, mmwMaterials.armorFloor, sx0 + STAGE_RISER, LEVEL_1 + STAGE_STRIP_Y, sz0 + STAGE_RISER, sx1 - STAGE_RISER, RIDER_Y - 0.02, sz1 - STAGE_RISER);
+  const lip = STAGE_RISER - 0.01;
+  addBox(kit, mmwMaterials.armorFloor, sx0 + lip, RIDER_Y - 0.02, sz0 + lip, sx1 - lip, RIDER_Y, sz1 - lip);
+}
+
+/**
+ * The stage's band, one closed piece in world metres: from the stage's outline at the paving (a 3 cm skirt down into it to LEVEL_1) it slopes up and
+ * in by STAGE_BAND to the strip's height, then drops inside to LEVEL_1.
+ */
+function stageBand(): BufferGeometry {
+  const [x0, z0, x1, z1] = STAGE;
+  const ring = (inset: number, y: number): Vector3[] =>
+    [new Vector3(x0 + inset, y, z0 + inset), new Vector3(x1 - inset, y, z0 + inset), new Vector3(x1 - inset, y, z1 - inset), new Vector3(x0 + inset, y, z1 - inset)];
+  const foot = ring(0, LEVEL_1 + 0.03);
+  const base = ring(0, LEVEL_1);
+  const top = ring(STAGE_BAND, LEVEL_1 + STAGE_STRIP_Y);
+  const inner = ring(STAGE_BAND, LEVEL_1);
+  const middle = new Vector3((x0 + x1) / 2, LEVEL_1, (z0 + z1) / 2);
+  const b = new MeshBuilder();
+  // A flat face, wound to face `outward`.
+  const face = (points: readonly Vector3[], outward: Vector3): void => {
+    const [p0, p1, p2] = [points[0], points[1], points[2]].map((p) => p ?? middle) as [Vector3, Vector3, Vector3];
+    const n = new Vector3().subVectors(p1, p0).cross(new Vector3().subVectors(p2, p0));
+    b.polygon(n.dot(outward) >= 0 ? points : [...points].reverse());
+  };
+  for (let k = 0; k < 4; k++) {
+    const j = (k + 1) % 4;
+    const [f0, f1, t0, t1, b0, b1, i0, i1] = [foot[k], foot[j], top[k], top[j], base[k], base[j], inner[k], inner[j]].map((p) => p ?? middle) as [Vector3, Vector3, Vector3, Vector3, Vector3, Vector3, Vector3, Vector3];
+    const out = new Vector3().addVectors(f0, f1).multiplyScalar(0.5).sub(middle).setY(0);
+    face([f0, f1, t1, t0], out.clone().setY(1));
+    face([b0, b1, f1, f0], out);
+    face([b0, b1, i1, i0], new Vector3(0, -1, 0));
+    face([i0, i1, t1, t0], out.clone().negate());
+  }
+  return b.build();
 }
 
 /** Column pairs in the end openings, door surrounds, the balconies' fascia and balustrades, and the impost cornice under the vault. */

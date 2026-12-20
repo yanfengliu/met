@@ -85,8 +85,7 @@ export const FIT_OUT_PIECES: readonly FitOutPiece[] = [
   { id: FIT_OUT.diana, parts: [{ name: 'Diana on her pedestal', step: 'engelhard-sculpture', floor: MAIN_FLOOR_Y }] },
   { id: FIT_OUT.laureltonLoggia, parts: [{ name: 'the loggia from Laurelton Hall', step: 'engelhard-loggia', floor: MAIN_FLOOR_Y }] },
   { id: FIT_OUT.choirScreen, parts: [{ name: 'the choir screen from Valladolid', step: 'medieval-hall-choir-screen', floor: MAIN_FLOOR_Y }] },
-  // Looked at from the court's paving, 3 cm over the main floor (mmw/armor-court.ts `buildFloor`): the parade's platform, 0.36 m, is over the
-  // walker's step.
+  // Looked at from the court's paving, 3 cm over the main floor (mmw/armor-court.ts `buildFloor`), beside the parade's stage.
   { id: FIT_OUT.freybergArmour, parts: [{ name: 'the armour for man and horse 22874', step: 'armor-court-parade', floor: MAIN_FLOOR_Y + 0.03 }] },
   { id: FIT_OUT.lochnerArmour, parts: [{ name: 'the armour for man and horse 35739', step: 'armor-court-parade', floor: MAIN_FLOOR_Y + 0.03 }] },
 ];

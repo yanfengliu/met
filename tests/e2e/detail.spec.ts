@@ -78,8 +78,8 @@ import { distanceTo } from '../../src/viewer/detail-near.js';
 import { budgetCheck, facts, open, settle, watchErrors } from './helpers.js';
 import type { Facts } from './helpers.js';
 
-/** The feet on the parade's platform 2.2 m before 22973's front, looking at its breastplate. */
-const BEFORE = [79.4, 4.45, -80.4, 79.4, 5.1, -82.6] as const;
+/** The feet on the court's paving east of the parade's stage, 2.2 m before 22973's front, looking at its breastplate. */
+const BEFORE = [79.4, 4.14, -80.4, 79.4, 5.1, -82.6] as const;
 /** Each armour for man and horse of the front rank by its card's view (src/model/collection/fit-out-testing.ts): what the layer draws from there. */
 const RIDER_VIEWS = [
   { id: FIT_OUT.freybergArmour, off: '2.2 m', others: '35739, 3.8 m off', triangles: 110_106 + 34_889 + 18_942 },
