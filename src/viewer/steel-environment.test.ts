@@ -63,7 +63,7 @@ function armourMaterials(timeline: Timeline, layer: DetailLayer, id: number): Ma
 }
 
 describe('the court the steel mirrors', () => {
-  it('is the court as the page draws it: its floor below, rising to the horizon, its walls with six openings at the eye’s height, its vault overhead, with a skylight and two lamps brighter than white', () => {
+  it('is the court as the page draws it: its floor below, rising to the horizon, its walls with six openings at the eye’s height, its vault overhead, with a skylight and two lamps as the page draws those directions, none brighter than its vault', () => {
     const e = STEEL_ENVIRONMENT;
     const around = (elevation: number): number[] => Array.from({ length: 360 }, (_, k) => steelRadiance(elevation, (k * Math.PI) / 180));
     expect(steelRadiance(-Math.PI / 2, 0)).toBeCloseTo(e.floor, 6);
@@ -82,8 +82,9 @@ describe('the court the steel mirrors', () => {
     expect([Math.min(e.horizon, e.wall, e.opening, e.vault) > e.floor, Math.max(e.floor, e.horizon, e.wall, e.opening) < e.vault], 'the floor darkest, the vault lightest').toEqual([true, true]);
     const scene = steelEnvironmentScene();
     const panels = scene.children.filter((o): o is Mesh => o instanceof Mesh && !(o.material as MeshBasicMaterial).vertexColors);
-    expect(panels.map((p) => (p.material as MeshBasicMaterial).color.r).sort((a, b) => a - b)).toEqual([e.skylight, e.lamp, e.lamp]);
-    expect(Math.min(e.skylight, e.lamp)).toBeGreaterThan(1);
+    expect(panels.map((p) => (p.material as MeshBasicMaterial).color.r).sort((a, b) => a - b)).toEqual([e.skylight, e.lamp, e.lamp].sort((a, b) => a - b));
+    // The page draws nothing brighter than its cream vault (./steel-environment.ts `STEEL_ENVIRONMENT`): the photographs' skylight and lamps, brighter than white, are not the page's.
+    expect(Math.max(e.skylight, e.lamp), 'the skylight and the lamps under the vault').toBeLessThan(e.vault);
   });
 });
 
