@@ -1,8 +1,10 @@
 /** Check the material bound to each hand-picked work. The old 8 × 8 catalogue means provide an independent
  * reference for colour, orientation and identity without reading the source images or fetching anything. */
 import { Box3, DataTexture, LinearFilter, ShaderLib, SRGBColorSpace, UnsignedByteType, Vector3 } from 'three';
-import type { BufferGeometry, WebGLProgramParametersWithUniforms, WebGLRenderer } from 'three';
+import type { BufferGeometry, WebGLProgramParametersWithUniforms } from 'three';
 import { describe, expect, it } from 'vitest';
+
+import { noRenderer } from '../../build/testing.js';
 
 import { SAMPLE_SIDE } from '../galleries/samples-decode.js';
 import { CATALOGUE } from './catalogue.js';
@@ -75,7 +77,7 @@ describe('the hand-picked collection’s sampled works', () => {
       const { pieces, surfaces } = stepArtworks(def);
       const material = artMaterial(def.space, surfaces);
       const shader = { ...ShaderLib.standard, uniforms: {} } as WebGLProgramParametersWithUniforms;
-      material.onBeforeCompile(shader, {} as WebGLRenderer);
+      material.onBeforeCompile(shader, noRenderer);
       const atlas: unknown = shader.uniforms['artAtlas']?.value;
       const table = artTableOf(material);
       if (!(atlas instanceof DataTexture) || !table) throw new Error('Missing artwork colour data.');

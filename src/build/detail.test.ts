@@ -16,7 +16,7 @@
  * Red proofs: docs/learning/gate-proofs.md, under this file's name.
  */
 import { Box3, BoxGeometry, Matrix4, MeshStandardMaterial, Quaternion, ShaderLib, SphereGeometry, UniformsUtils, Vector3 } from 'three';
-import type { BufferGeometry, InstancedMesh, Material, WebGLProgramParametersWithUniforms, WebGLRenderer } from 'three';
+import type { BufferGeometry, InstancedMesh, Material, WebGLProgramParametersWithUniforms } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { GeometryBvhs } from '../walk/bvh-cache.js';
@@ -24,7 +24,7 @@ import { CHAPTERS } from './chapters.js';
 import { DETAIL_SLOT, FOLD_KEY, foldMaterial, foldState, folds, placeOf, sourceOf, withFold } from './detail.js';
 import { vesselRecord, vesselTriangles } from './forms-testing.js';
 import { seenWithin } from './sight.js';
-import { firstDifference, snapshot } from './testing.js';
+import { firstDifference, noRenderer, snapshot } from './testing.js';
 import type { Snapshot } from './testing.js';
 import { Timeline } from './timeline.js';
 import type { DetailForm, DetailTier, InstanceColour, Kit, PieceTag, StepDef } from './types.js';
@@ -173,7 +173,7 @@ describe('the fold', () => {
   /** `material`'s shader as three.js would hand it over for `lib`, after its onBeforeCompile. */
   function compiled(material: Material, lib = ShaderLib.standard): WebGLProgramParametersWithUniforms {
     const shader = { vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader, uniforms: UniformsUtils.clone(lib.uniforms) } as unknown as WebGLProgramParametersWithUniforms;
-    material.onBeforeCompile(shader, {} as WebGLRenderer);
+    material.onBeforeCompile(shader, noRenderer);
     return shader;
   }
 

@@ -2,12 +2,19 @@
  * Test helpers for the build engine (imported only by `*.test.ts`): a synthetic sequence of steps with composite pieces, a seeded random generator,
  * and byte-exact snapshots of a timeline's meshes and lights.
  */
-import { BoxGeometry, Matrix4, MeshStandardMaterial, PointLight, Quaternion, SphereGeometry, SpotLight, Vector3 } from 'three';
+import { BoxGeometry, Matrix4, MeshStandardMaterial, PointLight, Quaternion, SphereGeometry, SpotLight, Vector3, WebGLRenderer } from 'three';
 
 import { CHAPTERS } from './chapters.js';
 import { DETAIL_SLOT } from './detail.js';
 import type { Timeline } from './timeline.js';
 import type { StepDef } from './types.js';
+
+// A shader hook under test must operate on the supplied shader alone.
+// Fail on a renderer dependency instead of silently giving it missing values.
+export const noRenderer = new Proxy(WebGLRenderer.prototype, {
+  get(_target, key): never { throw new Error(`Shader test read renderer.${String(key)} without WebGL.`); },
+  set(_target, key): never { throw new Error(`Shader test wrote renderer.${String(key)} without WebGL.`); },
+});
 
 /** Deterministic pseudo-random numbers in [0, 1) (mulberry32). */
 export function random(seed: number): () => number {
@@ -83,9 +90,9 @@ export function snapshot(timeline: Timeline): Snapshot {
       name: mesh.name,
       count: mesh.count,
       visible: mesh.visible,
-      matrices: bytes(mesh.instanceMatrix.array as Float32Array),
-      colours: mesh.instanceColor === null ? null : bytes(mesh.instanceColor.array as Float32Array),
-      slots: mesh.geometry.hasAttribute(DETAIL_SLOT) ? bytes(mesh.geometry.getAttribute(DETAIL_SLOT).array as Float32Array) : null,
+      matrices: bytes(mesh.instanceMatrix.array),
+      colours: mesh.instanceColor === null ? null : bytes(mesh.instanceColor.array),
+      slots: mesh.geometry.hasAttribute(DETAIL_SLOT) ? bytes(mesh.geometry.getAttribute(DETAIL_SLOT).array) : null,
     })),
   );
   const lights = timeline.steps.flatMap((step) => step.lights.map((light) => ({ step: step.def.id, intensity: light.intensity, visible: light.visible })));

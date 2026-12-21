@@ -11,8 +11,10 @@
  * materials by ./detail-walk.test.ts too.
  */
 import { Mesh, MeshBasicMaterial, MeshStandardMaterial, ShaderChunk, ShaderLib, Texture, UniformsUtils } from 'three';
-import type { Material, WebGLProgramParametersWithUniforms, WebGLRenderer } from 'three';
+import type { Material, WebGLProgramParametersWithUniforms } from 'three';
 import { describe, expect, it } from 'vitest';
+
+import { noRenderer } from '../build/testing.js';
 
 import { FORMS } from '../build/form-kinds.js';
 import { buildForm, formKey } from '../build/forms.js';
@@ -36,7 +38,7 @@ const lightOf = (): SteelLight => ({ court: new Texture(), room: new Texture(), 
 function linked(material: Material): { readonly fragment: string; readonly uniforms: WebGLProgramParametersWithUniforms['uniforms'] } {
   const standard = ShaderLib.standard;
   const shader = { vertexShader: standard.vertexShader, fragmentShader: standard.fragmentShader, uniforms: UniformsUtils.clone(standard.uniforms) } as unknown as WebGLProgramParametersWithUniforms;
-  material.onBeforeCompile(shader, {} as WebGLRenderer);
+  material.onBeforeCompile(shader, noRenderer);
   const chunks = ShaderChunk as unknown as Record<string, string | undefined>;
   const include = (text: string): string =>
     text.replace(/^[ \t]*#include +<([\w\d./]+)>/gm, (_line, name: string) => {

@@ -8,8 +8,10 @@
  * changes refused by name. What the change does to pixels is held in Chrome against the supersampled self (tests/e2e/detail-aa.spec.ts).
  */
 import { ShaderChunk, ShaderLib, UniformsUtils } from 'three';
-import type { Material, WebGLProgramParametersWithUniforms, WebGLRenderer } from 'three';
+import type { Material, WebGLProgramParametersWithUniforms } from 'three';
 import { describe, expect, it } from 'vitest';
+
+import { noRenderer } from '../build/testing.js';
 
 import { detailMaterial } from './detail-material.js';
 import { PATTERN_NORMAL, patternTile } from './detail-pattern.js';
@@ -22,7 +24,7 @@ const standard = (edit = (source: string) => source): WebGLProgramParametersWith
 
 const compiled = (material: Material): WebGLProgramParametersWithUniforms => {
   const shader = standard();
-  material.onBeforeCompile(shader, {} as WebGLRenderer);
+  material.onBeforeCompile(shader, noRenderer);
   return shader;
 };
 

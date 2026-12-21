@@ -20,15 +20,15 @@
  *   `ornamentTile`) throws, and the pool's workers draw a test tile.
  * Red proofs: docs/learning/gate-proofs.md, under this file's name.
  */
-import { DataTexture, DoubleSide, FrontSide, ShaderLib, UniformsUtils, Vector3 } from 'three';
-import type { BufferGeometry, Group, Material, Mesh, MeshStandardMaterial, WebGLProgramParametersWithUniforms, WebGLRenderer } from 'three';
+import { DataTexture, DoubleSide, FrontSide, Mesh, ShaderLib, UniformsUtils, Vector3 } from 'three';
+import type { BufferGeometry, Group, Material, Object3D, MeshStandardMaterial, WebGLProgramParametersWithUniforms } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
 import { foldState } from '../build/detail.js';
 import { buildForm, digest, formKey } from '../build/forms.js';
 import type { FormRegistry } from '../build/forms.js';
 import { TEST_FORMS, vessel, vesselRecord, vesselTriangles } from '../build/forms-testing.js';
-import { firstDifference, snapshot } from '../build/testing.js';
+import { firstDifference, noRenderer, snapshot } from '../build/testing.js';
 import type { Timeline } from '../build/timeline.js';
 import type { FormAnswer, FormBuilds } from './detail-builds.js';
 import { DetailLayer } from './detail-layer.js';
@@ -79,7 +79,7 @@ describe('the detail layer', () => {
     expect(layer.frame(eye, null, false)).toBe(false);
     expect(layer.settled).toBe(true);
     expect(layer.facts).toEqual({ objects: 5, wanted: 3, drawn: 3, mid: 0, triangles: 3 * vesselTriangles(), calls: 3, building: 0, kept: 3, failed: 0, bytes: layer.facts.bytes });
-    for (const mesh of layer.root.children as Mesh[]) {
+    for (const mesh of layer.root.children.map(expectMesh)) {
       const object = timeline.details[Number(mesh.name.replace('detail:', ''))];
       const vase = VASES[object?.index ?? -1];
       if (object === undefined || vase === undefined) throw new Error(`${mesh.name}: no object.`);
@@ -171,7 +171,7 @@ describe('the detail layer', () => {
     const { layer } = setUp();
     const lib = ShaderLib.standard;
     const shader = { vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader, uniforms: UniformsUtils.clone(lib.uniforms) } as unknown as WebGLProgramParametersWithUniforms;
-    layer.material.onBeforeCompile(shader, {} as WebGLRenderer);
+    layer.material.onBeforeCompile(shader, noRenderer);
     expect(shader.vertexShader).toContain('#include <shadowmap_vertex>\n\n#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0\n  vDirectionalShadowCoord[ 0 ].z -= length(');
     expect(shader.vertexShader).toContain('* detailFinish.z * 8.0;');
     expect(shader.vertexShader).toContain('#include <color_vertex>\nvColor.rgb *= vColor.rgb;');
@@ -218,7 +218,7 @@ describe('the detail layer', () => {
       shared.flush();
     }
     expect(drawn(shared.layer)).toEqual([0, 1, 2]);
-    const meshes = shared.layer.root.children as Mesh[];
+    const meshes = shared.layer.root.children.map(expectMesh);
     expect(meshes.find((m) => m.name === 'detail:0')?.geometry).toBe(meshes.find((m) => m.name === 'detail:2')?.geometry);
     expect(shared.workers.flatMap((w) => w.received).filter((key) => key === formKey(vesselRecord(1)))).toHaveLength(1);
   });
@@ -257,6 +257,15 @@ describe('the detail layer', () => {
   });
 });
 
+function isMesh(child: Object3D): child is Mesh {
+  return child instanceof Mesh;
+}
+
+function expectMesh(child: Object3D): Mesh {
+  if (!isMesh(child)) throw new Error(`Expected ${child.name} to be a mesh.`);
+  return child;
+}
+
 describe('the patterned material', () => {
   /** A plain vessel and a banded one, both within reach of the eye at (2, 1.6, 2). */
   const MIXED: readonly Vase[] = [
@@ -266,13 +275,13 @@ describe('the patterned material', () => {
   const meshOf = (layer: DetailLayer, i: number): Mesh => {
     const mesh = layer.root.getObjectByName(`detail:${String(i)}`);
     if (mesh === undefined) throw new Error(`Object ${String(i)} is not drawn in detail.`);
-    return mesh as Mesh;
+    return expectMesh(mesh);
   };
   /** `material`'s shader from three.js's standard one, `edit` changing its fragment shader first. */
   const compiled = (material: Material, edit = (source: string) => source): WebGLProgramParametersWithUniforms => {
     const lib = ShaderLib.standard;
     const shader = { vertexShader: lib.vertexShader, fragmentShader: edit(lib.fragmentShader), uniforms: UniformsUtils.clone(lib.uniforms) } as unknown as WebGLProgramParametersWithUniforms;
-    material.onBeforeCompile(shader, {} as WebGLRenderer);
+    material.onBeforeCompile(shader, noRenderer);
     return shader;
   };
 
@@ -377,7 +386,7 @@ describe('the patterned material', () => {
     const ended: Material[] = [];
     expect(ways).toHaveLength(2);
     for (const way of ways) {
-      const meshes = way.children as Mesh[];
+      const meshes = way.children.map(expectMesh);
       expect(meshes).toHaveLength(2);
       for (const [i, original] of [layer.material, patterned].entries()) {
         const mesh = meshes[i];

@@ -1,8 +1,10 @@
 /** The real materials should use the same program and grain tile. Geometry with individual
  * sandstone blocks must avoid the limestone shader's synthetic mortar courses. */
 import { DataTexture, LinearMipmapLinearFilter, RepeatWrapping, ShaderLib } from 'three';
-import type { MeshStandardMaterial, WebGLProgramParametersWithUniforms, WebGLRenderer } from 'three';
+import type { MeshStandardMaterial, WebGLProgramParametersWithUniforms } from 'three';
 import { expect, it } from 'vitest';
+
+import { noRenderer } from '../build/testing.js';
 
 import { core } from './core/materials.js';
 import { grainTile, makeGrain } from './finish-grain.js';
@@ -32,7 +34,7 @@ it('selects finishes with one draw-wide uniform and shares the same metre scale 
   const shaders = new Set<string>();
   function kind(material: MeshStandardMaterial): number {
     const shader = { ...ShaderLib.standard, uniforms: {} } as WebGLProgramParametersWithUniforms;
-    material.onBeforeCompile(shader, {} as WebGLRenderer);
+    material.onBeforeCompile(shader, noRenderer);
     programs.add(material.customProgramCacheKey());
     shaders.add(shader.fragmentShader);
     expect(shader.uniforms['finishGrain']?.value).toBe(grainTile());

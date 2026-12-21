@@ -4,8 +4,10 @@
  * The CPU checks the shader's source hook and the sampled data. The browser checks the actual rendering.
  */
 import { LinearFilter, ShaderLib, SRGBColorSpace, UnsignedByteType } from 'three';
-import type { WebGLProgramParametersWithUniforms, WebGLRenderer } from 'three';
+import type { WebGLProgramParametersWithUniforms } from 'three';
 import { describe, expect, it } from 'vitest';
+
+import { noRenderer } from '../../build/testing.js';
 
 import { ATLAS_SIDE, atlasSlots, canvasMaterial, paintingAtlas, slotColour } from './material.js';
 import { GALLERY_OBJECTS } from './objects.js';
@@ -124,7 +126,7 @@ describe('the numbered galleries’ painting atlas', () => {
 
   it('samples the atlas without relying on a vertex-only define in the fragment shader', () => {
     const shader = { ...ShaderLib.standard, uniforms: {} } as WebGLProgramParametersWithUniforms;
-    canvasMaterial(atlas, 'test').onBeforeCompile(shader, {} as WebGLRenderer);
+    canvasMaterial(atlas, 'test').onBeforeCompile(shader, noRenderer);
     expect(shader.uniforms['artAtlas']?.value).toBe(atlas);
     expect(shader.fragmentShader).toContain('texture(artAtlas');
     expect(shader.fragmentShader).not.toContain('USE_INSTANCING_COLOR');
