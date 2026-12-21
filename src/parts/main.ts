@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
+import { clientPoint, resizeViewport } from '../simu/render.js';
 import { catalogue } from './catalogue.js';
 import type { PartEntry } from './entry.js';
 import { boundsOf, buildExhibit, createStage, frame, light, lookUp, viewNamed, VIEWS, type ViewName } from './stage.js';
@@ -123,21 +124,19 @@ function showAll(): THREE.Box3 {
 }
 
 function resize(): void {
-  stage.renderer.setSize(window.innerWidth, window.innerHeight);
-  stage.camera.aspect = window.innerWidth / window.innerHeight;
-  stage.camera.updateProjectionMatrix();
+  resizeViewport(stage.renderer, { clientWidth: window.innerWidth, clientHeight: window.innerHeight }, true, stage.camera);
 }
 
 function placeLabels(): void {
-  const width = window.innerWidth;
-  const height = window.innerHeight;
+  const viewport = { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
   const p = new THREE.Vector3();
   for (const { element, anchor } of labels) {
     p.copy(anchor).project(stage.camera);
     const visible = p.z < 1 && Math.abs(p.x) < 1.2 && Math.abs(p.y) < 1.2;
     element.style.display = visible ? 'block' : 'none';
-    element.style.left = `${String(((p.x + 1) / 2) * width)}px`;
-    element.style.top = `${String(((1 - p.y) / 2) * height + 4)}px`;
+    const point = clientPoint(p, viewport);
+    element.style.left = `${String(point.x)}px`;
+    element.style.top = `${String(point.y + 4)}px`;
   }
 }
 

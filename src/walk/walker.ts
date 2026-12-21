@@ -23,6 +23,7 @@
  */
 import { Line3, MathUtils, Vector3 } from 'three';
 
+import { runSteps } from '../simu/steps.js';
 import type { GroundHit, LineCrossings } from './collision.js';
 import { Footing, insideBetween } from './footing.js';
 
@@ -248,14 +249,8 @@ export class Walker {
 
   /** Advances by `seconds` of wall time (at most 0.25 s) in fixed steps, carrying the remainder. */
   update(seconds: number, input: WalkInput): void {
-    this.accumulator += Math.min(Math.max(seconds, 0), 0.25);
-    let steps = 0;
-    while (this.accumulator >= MOTION.fixedStep && steps < MAX_STEPS_PER_UPDATE) {
-      this.fixedStep(input);
-      this.accumulator -= MOTION.fixedStep;
-      steps += 1;
-    }
-    if (steps === MAX_STEPS_PER_UPDATE) this.accumulator = 0;
+    const pending = this.accumulator + Math.min(Math.max(seconds, 0), 0.25);
+    this.accumulator = runSteps(pending, MOTION.fixedStep, () => { this.fixedStep(input); }, MAX_STEPS_PER_UPDATE);
   }
 
   /**

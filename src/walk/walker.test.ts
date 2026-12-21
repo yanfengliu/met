@@ -17,7 +17,7 @@ import type { Kit, StepDef } from '../build/types.js';
 import { stairFlight, stairLanding } from '../model/lib/index.js';
 import { GeometryBvhs } from './bvh-cache.js';
 import { CollisionWorld, collisionMeshes } from './collision.js';
-import { BODY, MOTION, NO_INPUT, Walker } from './walker.js';
+import { BODY, MOTION, NO_INPUT, WALKER_STATE_SIZE, Walker } from './walker.js';
 import type { WalkInput } from './walker.js';
 
 const FLOOR_Y = -1;
@@ -72,6 +72,30 @@ describe('walker in a box room', () => {
       block(kit, [5, 0, -5], [5.3, 3, 5]);
     }),
   ];
+
+  it('retains half a step through save and restore, then drops the tail at the 30-step limit', () => {
+    const { walker } = walkerOn(room);
+    walker.place(0, 0, 0, 0);
+    const half = MOTION.fixedStep / 2;
+    const saved = new Float64Array(WALKER_STATE_SIZE);
+    walker.update(half, W);
+    walker.save(saved);
+    expect(saved[11]).toBe(half);
+
+    const restored = walkerOn(room).walker;
+    restored.restore(saved);
+    restored.update(1, W);
+    restored.save(saved);
+    expect(saved[11]).toBe(0);
+
+    const reference = walkerOn(room).walker;
+    reference.place(0, 0, 0, 0);
+    for (let i = 0; i < 30; i += 1) reference.update(MOTION.fixedStep, W);
+    const uninterrupted = new Float64Array(WALKER_STATE_SIZE);
+    reference.save(uninterrupted);
+    expect(saved).toEqual(uninterrupted);
+    expect(restored.eye()).toEqual(reference.eye());
+  });
 
   it('stands on the floor with its eye 1.6 m above it', () => {
     const { walker } = walkerOn(room);

@@ -5,6 +5,7 @@
  */
 import { Box3, Vector3 } from 'three';
 
+import { axisGap } from '../../simu/contact.js';
 import { clearAt } from '../collection/clearances.js';
 import type { PlaceholderEntry } from '../collection/types.js';
 import { displayOf, extent, PANEL_DEPTH, PANEL_MARGIN, panelHeight } from './display.js';
@@ -124,7 +125,7 @@ function rails(room: Room, y: number): Rail[] {
 }
 
 function gap(a: Box3, b: Box3): number {
-  return Math.hypot(Math.max(0, a.min.x - b.max.x, b.min.x - a.max.x), Math.max(0, a.min.z - b.max.z, b.min.z - a.max.z));
+  return Math.hypot(axisGap(a.min.x, a.max.x, b.min.x, b.max.x), axisGap(a.min.z, a.max.z, b.min.z, b.max.z));
 }
 
 export interface Arranged {

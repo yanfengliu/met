@@ -13,6 +13,7 @@
 import { Vector3 } from 'three';
 import type { PerspectiveCamera } from 'three';
 
+import { pointerNdc } from '../simu/render.js';
 import type { Hear } from './pointer-arbiter.js';
 
 export const ZOOM = Object.freeze({
@@ -168,6 +169,7 @@ export function bindZoomInput(element: HTMLElement, zoom: (clientX: number, clie
 export function pointerRay(element: HTMLElement, camera: PerspectiveCamera, clientX: number, clientY: number): Vector3 {
   const rect = element.getBoundingClientRect();
   camera.updateMatrixWorld();
-  const ndc = new Vector3(((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1, -((clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1, 0.5);
+  const viewport = { left: rect.left, top: rect.top, width: Math.max(1, rect.width), height: Math.max(1, rect.height) };
+  const ndc = pointerNdc(new Vector3(0, 0, 0.5), viewport, clientX, clientY);
   return ndc.unproject(camera).sub(camera.position).normalize();
 }

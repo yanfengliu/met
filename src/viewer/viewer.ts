@@ -6,6 +6,7 @@
 import { ACESFilmicToneMapping, Mesh, PCFShadowMap, SRGBColorSpace, Scene, WebGLRenderer } from 'three';
 import type { Box3, InstancedMesh, Material, Object3D } from 'three';
 
+import { configureStage, resizeViewport } from '../simu/render.js';
 import { CameraRig } from './camera-rig.js';
 import { CapPass } from './cap-pass.js';
 import { ContactShading, supportsContactShading } from './contact-shading.js';
@@ -52,13 +53,11 @@ export class Viewer {
   ) {
     this.renderer = startRenderer();
     const r = this.renderer;
-    r.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
-    r.toneMapping = ACESFilmicToneMapping;
-    r.toneMappingExposure = 1;
-    r.outputColorSpace = SRGBColorSpace;
-    r.shadowMap.enabled = true;
-    r.shadowMap.type = PCFShadowMap;
-    r.shadowMap.autoUpdate = false;
+    configureStage(r, {
+      pixelRatio: window.devicePixelRatio, pixelRatioCap: MAX_PIXEL_RATIO,
+      toneMapping: ACESFilmicToneMapping, exposure: 1, colorSpace: SRGBColorSpace,
+      shadowType: PCFShadowMap, shadowAutoUpdate: false,
+    });
     r.localClippingEnabled = true;
     r.domElement.setAttribute('aria-label', 'The model of the building; drag to orbit, wheel or pinch to zoom, right-drag to pan');
     r.domElement.setAttribute('role', 'img');
@@ -91,9 +90,7 @@ export class Viewer {
   }
 
   resize(): void {
-    const width = Math.max(1, this.container.clientWidth);
-    const height = Math.max(1, this.container.clientHeight);
-    this.renderer.setSize(width, height);
+    const { width, height } = resizeViewport(this.renderer, this.container, true);
     this.rig.resize(width, height);
   }
 

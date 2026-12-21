@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
+import { configureStage } from '../simu/render.js';
 import { materialFor } from './materials.js';
 import type { PartEntry } from './entry.js';
 
@@ -21,11 +22,10 @@ export interface Stage {
 
 export function createStage(): Stage {
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.9;
+  configureStage(renderer, {
+    pixelRatio: window.devicePixelRatio, pixelRatioCap: 2,
+    toneMapping: THREE.ACESFilmicToneMapping, exposure: 0.9, shadowType: THREE.PCFShadowMap,
+  });
   document.body.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
