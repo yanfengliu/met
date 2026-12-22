@@ -41,8 +41,8 @@ it('bears Diana on the dome, with the bow and arrow to the east as in P5', () =>
     if (v.y < gilt.min.y + .0001) bearing.expandByPoint(v);
     if (v.z > axis.z + .97) arrow.expandByPoint(v);
   }
-  expect(axis.x).toBeCloseTo(71, 5);
-  expect(axis.z).toBeCloseTo(COURT_AXIS_Z - 2.2, 5);
+  expect(axis.x).toBeCloseTo(73.8, 5);
+  expect(axis.z).toBeCloseTo(COURT_AXIS_Z, 5);
   const centre = bearing.getCenter(v);
   expect(bearing.getSize(new Vector3()).x).toBeCloseTo(.2426, 2);
   expect(Math.hypot(centre.x - axis.x, centre.z - axis.z)).toBeLessThan(.001);

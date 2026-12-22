@@ -42,13 +42,6 @@ export const isStand = (m: Material): boolean => materials.has(m);
  * pedestal leaves edges for the light to follow. */
 function body(out: Out, entry: PlaceholderEntry, base: Size): void {
   const { w, d, h } = base;
-  if (entry.id === 11476) {
-    const r = w / 2;
-    const profile = [[0, .018], [.029, .018], [.041, .002], [.063, 0], [.069, .003], [.077, .021],
-      [h - .058, .021], [h - .052, .018], [h - .046, .017], [h - .043, .003], [h - .04, 0], [h - .004, 0], [h, .004]] as const;
-    loft(out, profile.map(([y, cut]) => [0, y / h, 0, (r - cut) / w, (r - cut) / d]), [64, 64], undefined, undefined, 1);
-    return;
-  }
   if (entry.id === 12547 || entry.id === 11477) {
     // DSC06728. A projecting cap with a narrow shadow between the two
     // stones. The water and the transmitted light see the narrower shaft.
@@ -59,7 +52,7 @@ function body(out: Out, entry: PlaceholderEntry, base: Size): void {
     loft(out, steps.map(([y, radius]) => [0, y / h, 0, radius / w, radius / d]), [56, 56], undefined, undefined, 1);
     return;
   }
-  const cut = entry.id === 11952 || entry.id === 11951 ? 1 - Math.SQRT1_2 : .0035;
+  const cut = entry.id === 11952 || entry.id === 11951 || entry.id === 11476 ? 1 - Math.SQRT1_2 : .0035;
   const profile: readonly (readonly [number, number])[] = entry.display === 'vitrine'
     ? [[0, .06], [.048, .06], [.05, .024], [h - .041, .024], [h - .038, .03], [h - .025, .03], [h - .02, 0], [h - .002, 0], [h, .002]]
     : [[0, .016], [.024, .016], [.028, 0], [.052, 0], [.066, .018], [.072, .036],
@@ -95,14 +88,14 @@ function cardDepth(entry: PlaceholderEntry): number {
 /** Shallow chamfered reading plaque on the front of the pedestal, in metres. The two
  * thin edges disappear into the stone. The only face that takes ink is the inclined one. */
 function plaque(out: Out, { w, h, d }: Size, entry: PlaceholderEntry): void {
-  const tablet = entry.id === 12004, round = entry.id === 11476, glass = entry.display === 'vitrine';
+  const tablet = entry.id === 12004, glass = entry.display === 'vitrine';
   const edge = cardDepth(entry);
   const hw = (entry.id === 251838 ? .163 : edge ? .242 : .103) / w;
   const height = entry.id === 251838 ? .131 : edge ? .169 : .084;
   const y = (h - (edge ? .023 : tablet ? .269 : glass ? .069 : .088)) / h;
-  const top = .5 - (edge ? edge - .002 : tablet ? .064 : entry.id === 10105 ? .006 : entry.id === 11951 ? .044 : glass ? .021 : round ? .016 : .033) / d;
+  const top = .5 - (edge ? edge - .002 : tablet ? .064 : entry.id === 10105 ? .006 : entry.id === 11951 ? .044 : glass ? .021 : .033) / d;
   const lip = .5 - (tablet ? .043 : .002) / d, low = y - height / h;
-  const back = top - (round ? .023 : .005) / d;
+  const back = top - .005 / d;
   const a: V3 = [-hw, low, lip], b: V3 = [hw, low, lip], c: V3 = [hw, y, top], f: V3 = [-hw, y, top];
   const ax: V3 = [-hw, low, back], bx: V3 = [hw, low, back], cx: V3 = [hw, y, back], fx: V3 = [-hw, y, back];
   out.polygon([a, b, c, f]);
@@ -161,7 +154,7 @@ function surface(entry: PlaceholderEntry, base: Size, form: BufferGeometry, card
   const court = entry.space === 'engelhard-court', glass = entry.display === 'vitrine';
   const pool = entry.id === DUCK_BASE.id || entry.id === FROG_BASE.id;
   const material = surfaced(new MeshStandardMaterial({
-    color: entry.id === 251929 || entry.id === 247173 ? 0x504f4b : entry.id === 253373 ? 0x878782 : court ? entry.id === 11952 ? 0xc2afa4 : entry.id === 10105 ? 0x99968b : 0xb7b0a7 : 0xd3cfc6,
+    color: entry.id === 251929 || entry.id === 247173 ? 0x504f4b : entry.id === 253373 ? 0x878782 : court ? entry.id === 11952 ? 0xc7bba1 : entry.id === 11476 ? 0xd1c5aa : entry.id === 10105 ? 0x99968b : 0xb7b0a7 : 0xd3cfc6,
     roughness: pool ? .54 : glass ? .8 : .69,
     name: 'sculpture-stand',
   }), pool ? 'plaster' : court ? 'granite' : 'plaster');
@@ -219,7 +212,7 @@ export function standOf(entry: PlaceholderEntry, form: BufferGeometry, m: Matrix
   if (card) plaque(out, base, entry);
   // The octagonal supports present a corner to the viewer. The
   // card sits on the face to its left. Keep the cap within its walk box.
-  if (entry.id === 11952 || entry.id === 11951) {
+  if (entry.id === 11952 || entry.id === 11951 || entry.id === 11476) {
     out.transform(0, turn(-22.5), centre);
     const c = Math.cos(Math.PI / 8);
     for (let i = 0; i < out.pos.length; i += 3) {

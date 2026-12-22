@@ -54,7 +54,7 @@ const GATE_FRONT_Z = GATE_Z + GATE_DEPTH / 2;
  */
 export const DENDUR_FEET = { gate: PLATFORM_Y + 0.15, temple: TEMPLE_FOOT_Y } as const;
 /** Diana's pedestal (roche-north/engelhard.ts `sculpture`): its axis, the half-width of its shaft and the height of its top, where the figure stands. */
-const DIANA = { x: 71.0, z: BANK_DOOR_Z - 2.2, half: .1905, top: F + 2.57221, scale: 2.584 } as const;
+const DIANA = { x: 73.8, z: BANK_DOOR_Z, half: .1905, top: F + 2.57221, scale: 2.584 } as const;
 /** The loggia's front, the plane of its columns' faces toward the court (roche-north/engelhard.ts `loggia`), and its lintel's foot. */
 const LOGGIA_FRONT_X = COURT.minX - 0.25;
 const LOGGIA_LINTEL_Y = F + 0.32 + 3.4 + 0.6;

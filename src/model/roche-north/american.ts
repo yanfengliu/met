@@ -13,7 +13,7 @@ import { GROUND_FLOOR_Y, MAIN_FLOOR_Y } from '../frame.js';
 import { palette } from '../palette.js';
 import { AW1924_PARAPET_Y } from './american-1924.js';
 import { areaMaterials } from './materials.js';
-import { AW1924, AW_EAST_Z, AW_MEZZANINE_Y, AW_NORTH_X, AW_SECOND_FLOOR_Y, AW_STEP_X, AW_WEST_Z_NORTH, AW_WEST_Z_SOUTH, BANK_FRONT_X, COURT, COURT_EAVE_Y, SACKLER_TOWER } from './plan.js';
+import { AW1924, AW_EAST_Z, AW_MEZZANINE_Y, AW_NORTH_X, AW_SECOND_FLOOR_Y, AW_STEP_X, AW_WEST_Z_NORTH, AW_WEST_Z_SOUTH, BANK_FRONT_X, BED_STEPS, COURT, COURT_EAVE_Y, SACKLER_TOWER, TERRACE_Y } from './plan.js';
 import { UNIT_BOX, boxAt, facingMatrix, merge } from './shapes.js';
 
 const T = 1.2;
@@ -62,7 +62,20 @@ function foundations(kit: Kit): void {
   boxAt(kit, areaMaterials.concrete, [49.4, FOOTING_Y + 0.6, AW_WEST_Z_SOUTH], [AW_STEP_X, top, AW_WEST_Z_SOUTH + T]);
   boxAt(kit, areaMaterials.concrete, [AW_STEP_X, FOOTING_Y + 0.6, AW_WEST_Z_NORTH + T], [AW_STEP_X + T, top, AW_WEST_Z_SOUTH + T]);
   boxAt(kit, areaMaterials.concrete, [AW_SLOT.minX, FOOTING_Y + 0.6, AW_SLOT.minZ], [AW_SLOT.maxX, MAIN_FLOOR_Y - 0.05, AW_SLOT.minZ + T]);
-  for (const rect of PLAN) cells(rect, 8, (x0, x1, z0, z1) => { boxAt(kit, areaMaterials.concrete, [x0, top, z0], [x1, MAIN_FLOOR_Y - 0.05, z1]); });
+  // Carry the slab down with the pavement at the north end of the court.
+  // A slab left at the main level would make the descending steps solid.
+  const bay = BED_STEPS.minX;
+  const upper: Rect[] = [
+    [49.4, bay, AW_WEST_Z_SOUTH, AW_EAST_Z],
+    [bay, BANK_FRONT_X, AW_WEST_Z_SOUTH, COURT.minZ],
+    [bay, BANK_FRONT_X, COURT.maxZ, AW_EAST_Z],
+    ...PLAN.slice(1),
+  ];
+  const slab = (rect: Rect, y: number): void => {
+    cells(rect, 8, (x0, x1, z0, z1) => { boxAt(kit, areaMaterials.concrete, [x0, y - SLAB, z0], [x1, y - .05, z1]); });
+  };
+  for (const rect of upper) slab(rect, MAIN_FLOOR_Y);
+  slab([bay, BANK_FRONT_X, COURT.minZ, COURT.maxZ], TERRACE_Y);
 }
 
 function walls(kit: Kit): void {

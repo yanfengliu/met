@@ -16,6 +16,7 @@ import { installDiana } from './figures.js';
 import { courtStandards } from './standards.js';
 import { areaMaterials } from './materials.js';
 import {
+  AW1924,
   AW_EAST_Z,
   AW_MEZZANINE_Y,
   AW_SOUTH_X,
@@ -31,12 +32,13 @@ import {
   COURT_EAVE_Y,
   COURT_POOL,
   EAST_WALK_ROW_Z,
+  TERRACE_Y,
 } from './plan.js';
 import { UNIT_BOX, boxAt, facingMatrix, memo } from './shapes.js';
 
 const F = MAIN_FLOOR_Y;
-const TERRACE_Y = F + 0.45;
-const TERRACE_X = BED_STEPS.maxX;
+
+const TERRACE_X = BED_STEPS.minX;
 /** The curtain wall's head: the west lean-to climbs from it to the court's eave (E: a roof about 30° as in the orthophoto's 8 m glazed strip). */
 const CURTAIN_TOP = F + 15.0;
 const RIDGE_WIDTH = 5.81;
@@ -48,6 +50,33 @@ const POST = memo('rn-post', () => new CylinderGeometry(0.5, 0.5, 1, 16, 1, fals
 
 function post(kit: Kit, material: typeof areaMaterials.whiteSteel, x: number, z: number, y0: number, y1: number, diameter: number): void {
   kit.add(POST, material, new Matrix4().makeTranslation(x, y0, z).multiply(new Matrix4().makeScale(diameter, y1 - y0, diameter)));
+}
+
+/** Rogers's two marbles are on the lower grey pavement. The west
+ * and east ends each have a short side stair behind the planting. */
+function landing(kit: Kit): void {
+  const floor = TERRACE_Y, top = F + .48;
+  boxAt(kit, palette.granite, [TERRACE_X, floor - .08, WEST_EDGE], [BANK_FRONT_X, floor, EAST_EDGE]);
+  const { minX, maxX, steps } = BED_STEPS;
+  const stair = (width: number, x: number, z: number, yaw: number, run: number): void => {
+    const flight = stairFlight({ width, steps, riser: (F - floor) / steps, tread: run / steps, nosing: .014 });
+    kit.add(flight.steps, palette.stoneFloor, new Matrix4().makeRotationY(yaw).setPosition(x, floor, z));
+  };
+  stair(BEDS.northMinZ - BEDS.southMaxZ, maxX, COURT_AXIS_Z, Math.PI / 2, maxX - minX);
+  const edge = (BANK_FRONT_X + BEDS.maxX) * .5, width = BANK_FRONT_X - BEDS.maxX;
+  const sideRun = 1.68;
+  stair(width, edge, WEST_EDGE + sideRun, 0, sideRun);
+  stair(width, edge, EAST_EDGE - sideRun, Math.PI, sideRun);
+  // The low planting turns in two L shapes, with an open landing behind it.
+  for (const [a, b, side] of [[WEST_EDGE, BEDS.southMaxZ, WEST_EDGE], [BEDS.northMinZ, EAST_EDGE, EAST_EDGE - 1.52]] as const) {
+    const length = b - a;
+    const front = hedge({ length: length - .32, height: .58, width: 1.1, seed: 3 });
+    const rear = hedge({ length: BEDS.maxX - minX - 1.84, height: .96, width: 1.21, seed: 8 });
+    boxAt(kit, palette.granite, [minX, floor, a], [minX + 1.52, top, b]);
+    boxAt(kit, palette.granite, [minX + 1.52, floor, side], [BEDS.maxX, top, side + 1.52]);
+    kit.add(front, palette.foliage, new Matrix4().makeRotationY(Math.PI / 2).setPosition(minX + .76, top - .05, (a + b) / 2));
+    kit.add(rear, palette.foliage, new Matrix4().makeTranslation((minX + 1.52 + BEDS.maxX) / 2, top - .05, side + .76));
+  }
 }
 
 function floor(kit: Kit): void {
@@ -64,23 +93,11 @@ function floor(kit: Kit): void {
       boxAt(kit, palette.stoneFloor, [x0 + 0.006, F - 0.08, a + 0.006], [x1 - 0.006, F, b - 0.006]);
     }
   }
-  // The cafe and east walk run on past the terrace to the facade's ends; the terrace before the facade; the flight up to it between the beds.
-  boxAt(kit, palette.stoneFloor, [TERRACE_X, F - 0.08, z0], [AW_STEP_X, F, WEST_EDGE]);
-  boxAt(kit, palette.stoneFloor, [TERRACE_X, F - 0.08, EAST_EDGE], [BANK_FRONT_X, F, AW_EAST_Z]);
-  boxAt(kit, palette.stoneFloor, [TERRACE_X, F - 0.08, WEST_EDGE], [BANK_FRONT_X, TERRACE_Y, EAST_EDGE]);
-  const flight = stairFlight({ width: BEDS.northMinZ - BEDS.southMaxZ, steps: 3, riser: 0.15, tread: (BED_STEPS.maxX - BED_STEPS.minX) / 3, nosing: 0.015 });
-  kit.add(flight.steps, palette.stoneFloor, new Matrix4().compose(new Vector3(BED_STEPS.minX, F, COURT_AXIS_Z), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -Math.PI / 2), new Vector3(1, 1, 1)));
-  // Raised planting beds either side of the flight: granite curbs, soil and low massed planting (P5).
-  for (const [a, b] of [[WEST_EDGE, BEDS.southMaxZ], [BEDS.northMinZ, EAST_EDGE]] as const) {
-    const top = F + 0.62;
-    boxAt(kit, palette.granite, [BEDS.minX, F, a], [BEDS.maxX, top, a + 0.3]);
-    boxAt(kit, palette.granite, [BEDS.minX, F, b - 0.3], [BEDS.maxX, top, b]);
-    boxAt(kit, palette.granite, [BEDS.minX, F, a + 0.3], [BEDS.minX + 0.3, top, b - 0.3]);
-    boxAt(kit, palette.granite, [BEDS.maxX - 0.3, TERRACE_Y, a + 0.3], [BEDS.maxX, top, b - 0.3]);
-    boxAt(kit, palette.bark, [BEDS.minX + 0.3, F, a + 0.3], [BEDS.maxX - 0.3, top - 0.08, b - 0.3]);
-    const planting = hedge({ length: b - a - 1.2, height: 0.8, width: 1.4, seed: 3 });
-    for (const x of [BEDS.minX + 1.2, BEDS.minX + 3.2, BEDS.maxX - 1.2]) kit.add(planting, palette.foliage, new Matrix4().makeTranslation(x, top - 0.1, (a + b) / 2).multiply(new Matrix4().makeRotationY(Math.PI / 2)));
-  }
+  // The cafe and east aisle continue straight at the upper level.
+  boxAt(kit, palette.stoneFloor, [TERRACE_X, F - .08, z0], [AW_STEP_X, F, WEST_EDGE]);
+  boxAt(kit, palette.stoneFloor, [AW_STEP_X, F - .08, AW1924.minZ], [BANK_FRONT_X, F, WEST_EDGE]);
+  boxAt(kit, palette.stoneFloor, [TERRACE_X, F - .08, EAST_EDGE], [BANK_FRONT_X, F, AW_EAST_Z]);
+  landing(kit);
   // The small pool in the court's southern half: a stone curb and the water.
   const { minX, maxX, minZ, maxZ } = COURT_POOL;
   boxAt(kit, palette.granite, [minX, F, minZ], [maxX, F + 0.42, minZ + 0.3]);

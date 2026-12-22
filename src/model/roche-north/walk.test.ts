@@ -1,5 +1,5 @@
 /**
- * The Temple of Dendur hall walked by the walk mode's walker (docs/design/spec.md, Walk mode; work unit 2, M1): the whole sequence's collision,
+ * Four approaches to the lower sculpture landing and the bank door, and the Temple of Dendur hall, walked by the walk mode's walker (docs/design/spec.md, Walk mode; work unit 2, M1): the whole sequence's collision,
  * built as the page builds it, the walker stepped at 60 frames a second. No trap: put in the pool anywhere, the walker walks out onto the walkway
  * beside it without a jump, and walking off the walkway into the pool drops it one step, which it climbs back. The gate, as the real building has it
  * (interior.md, The gate's front and the forecourt): on its axis from the terrace the walker stops at the low rail before the gate's riser, never on it;
@@ -16,8 +16,8 @@ import { GeometryBvhs } from '../../walk/bvh-cache.js';
 import { CollisionWorld, collisionMeshes } from '../../walk/collision.js';
 import { BODY, NO_INPUT, Walker } from '../../walk/walker.js';
 import type { WalkInput } from '../../walk/walker.js';
-import { SACKLER_MAX_Z } from '../frame.js';
-import { DAIS, DAIS_STEPS, DAIS_Y, DENDUR_FLOOR_Y, GATE_RAIL, GATE_THRESHOLD, PLATFORM_Y, POOL, POOL_FLOOR_Y, TEMPLE_AXIS_X } from './plan.js';
+import { MAIN_FLOOR_Y, SACKLER_MAX_Z } from '../frame.js';
+import { COURT_AXIS_Z, DAIS, DAIS_STEPS, DAIS_Y, DENDUR_FLOOR_Y, GATE_RAIL, GATE_THRESHOLD, PLATFORM_Y, POOL, POOL_FLOOR_Y, TEMPLE_AXIS_X, TERRACE_Y } from './plan.js';
 
 const FPS = 60;
 const WALK: WalkInput = { forward: 1, right: 0, run: false };
@@ -58,6 +58,44 @@ const WATER: readonly { readonly name: string; readonly x: readonly [number, num
   { name: 'the south arm', x: [POOL.minX + 0.6, POOL.armSouthMaxX - 0.3], z: [POOL.armMinZ + 0.6, POOL.basinMinZ] },
   { name: 'the north arm', x: [POOL.armNorthMinX + 0.3, POOL.maxX - 0.6], z: [POOL.armMinZ + 0.6, POOL.basinMinZ] },
 ];
+
+describe('the sculpture landing, walked', () => {
+  for (const [x, z, dx, dz] of [
+    [81.78, COURT_AXIS_Z, 1, 0], [81.78, -118.39, 1, 0],
+    [89.98, -128.39, 0, 1], [89.98, -102.76, 0, -1],
+  ] as const) {
+    it('takes four steps down from ' + [x, z].join(', ') + ' and climbs back to the same floor', () => {
+      const levels = new Set<number>();
+      const walk = (fromX: number, y: number, fromZ: number, sign: number): Walker => {
+        const w = standAt(fromX, y, fromZ, dx * sign, dz * sign);
+        expect(w.feet.y).toBeCloseTo(y, 3);
+        levels.clear();
+        hold(w, 2.02, WALK, () => {
+          if (!w.onGround) throw new Error('Airborne at ' + where(w));
+          levels.add(Math.round((w.feet.y - TERRACE_Y) * 1000));
+        });
+        hold(w, .33, NO_INPUT);
+        expect([...levels].sort((a, b) => a - b)).toEqual([0, 150, 300, 450, 600]);
+        return w;
+      };
+      const lower = walk(x, MAIN_FLOOR_Y, z, 1);
+      expect(lower.feet.y).toBeCloseTo(TERRACE_Y, 3);
+      const home = walk(lower.feet.x, TERRACE_Y, lower.feet.z, -1);
+      expect(home.feet.y).toBeCloseTo(MAIN_FLOOR_Y, 3);
+      expect(Math.hypot(home.feet.x - x, home.feet.z - z)).toBeLessThan(.01);
+    });
+  }
+
+  it('climbs five risers from the lower landing to the locked bank doors', () => {
+    const w = standAt(89, TERRACE_Y, COURT_AXIS_Z, 1, 0);
+    const heights = new Set<number>();
+    hold(w, 3, WALK, () => { heights.add(Math.round((w.feet.y - TERRACE_Y) * 1000)); });
+    expect([...heights]).toEqual([0, 150, 300, 450, 600, 750]);
+    expect(w.onGround).toBe(true);
+    expect(w.feet.x).toBeGreaterThan(92.55);
+    expect(w.feet.x).toBeLessThan(93.1);
+  });
+});
 
 describe('the Temple of Dendur hall, walked', () => {
   it('lets a walker out of the pool from anywhere, onto the walkway beside it, at a walk', () => {

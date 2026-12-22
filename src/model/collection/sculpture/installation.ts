@@ -18,8 +18,9 @@ export function installedSize(id: number, size: Size): Size {
   return id === 11477 ? { h: size.h + DRUM_HEIGHT, w: size.w, d: size.d + BEHIND } : size;
 }
 
-/** Barnard's figures and diagonal slab sit obliquely on the granite. */
-export const standAngle = (id: number): number => id === 10105 ? Math.PI / 36 : 0;
+/** Barnard's figures stand obliquely on granite. Bacchante turns
+ * 15 degrees from the east aisle on a square-set octagonal support. */
+export const standAngle = (id: number): number => id === 10105 ? Math.PI / 36 : id === 11476 ? -Math.PI / 12 : 0;
 
 /** Local displacement from pedestal axis to bounding box centre. */
 export function offsetOf(id: number): readonly [number, number] {

@@ -32,13 +32,13 @@ const cameras = pool ? {
   splash: [65.59, 4.64, -113.744, 65.176, 4.444, -114.04],
   side: [66.48, 5.492, -113.09 + azimuth, 64.36, 5.03, -115.39],
 } : {
-  ruth: [78.68, 5.71, -110.65, 80.6, 5.386, -110.27],
+  ruth: [86.23, 5.11, -118.69, 88.15, 4.786, -118.31],
   amazon: [-86.48, 5.71, -17.79, -85.99, 5.909, -14.45],
   detail: [-85.837, 6.231, -15.416, -85.94, 6.102, -14.541],
   side: [-86 + Math.sin(azimuth) * 2, 5.87, -14.45 - Math.cos(azimuth) * 2, -85.98, 6.44, -14.45],
 };
 const query = pool ? 'walk=1&spawn=67.64,4.11,-114.11,64.5,4.84,-114.11'
-  : 'walk=1&spawn=74.4,4.11,-111.15,80.6,5.39,-110.27';
+  : 'walk=1&spawn=81.95,4.11,-118.75,88.15,5.39,-118.31';
 const visit = 'gallery-153', cut = 6;
 const events = pool ? [
   [.4, 'down', 'w'], [1, 'up', 'w'], [4.8, 'down', 'd'], [6.2, 'up', 'd'],
@@ -222,7 +222,14 @@ async function replay(page: Page, hz: number, shorter: boolean, film: boolean): 
   const summary = { hz, shorter, menu, initial, firstNear, near: samples[3 * hz], across: samples[cut * hz], end: samples.at(-1) };
   record('walk-' + String(hz) + (shorter ? '-short' : ''), { ...summary, inputs, drags, samples });
   console.log(JSON.stringify(summary));
-  assert.ok(samples.every(s => s.grounded && Math.abs(s.eye[1] - 5.71) < .003 && [...s.eye, ...s.look].every(Number.isFinite)));
+  // The court descends four 150 mm risers. The walking eye eases
+  // between treads, then stands on the lower level until the gallery cut.
+  assert.ok(samples.every((s, i) => {
+    if (!s.grounded || ![...s.eye, ...s.look].every(Number.isFinite)) return false;
+    if (pool || i >= cut * hz || s.eye[0] < 82.43) return Math.abs(s.eye[1] - 5.71) < .003;
+    if (i >= 3 * hz) return Math.abs(s.eye[1] - 5.11) < .003;
+    return s.eye[1] >= 5.107 && s.eye[1] <= 5.713 && s.eye[1] <= (samples[i - 1]?.eye[1] ?? 5.71) + .001;
+  }));
   const approach = samples[4 * hz - 1];
   if (pool) {
     assert.ok(approach && Math.abs(initial.eye[0] - approach.eye[0] - (shorter ? .8 : 1.2)) < .02);

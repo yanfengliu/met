@@ -11,7 +11,7 @@ const byId = new Map(GALLERY_OBJECTS.map((e) => [e.id, e]));
 // placements in the numbered-room data, so the automatic picker missed them.
 const sculpture: readonly GalleryView[] = [
   { number: '153', title: 'Greek Art · Wounded Amazon', id: 253373, eye: [-86.48, 5.71, -17.79], target: [-85.99, 5.909, -14.45] },
-  { number: '700', title: 'Charles Engelhard Court · Ruth Gleaning', id: 11952, eye: [78.68, 5.71, -110.65], target: [80.6, 5.386, -110.27] },
+  { number: '700', title: 'Charles Engelhard Court · Ruth Gleaning', id: 11952, eye: [86.23, 5.11, -118.69], target: [88.15, 4.786, -118.31] },
 ];
 export const visits: readonly GalleryView[] = [...GALLERY_VIEWS, CUBICULUM_VIEW, ...sculpture].sort((a, b) => a.number.localeCompare(b.number, 'en'));
 export const galleryById = new Map(visits.map((v) => ['gallery-' + v.number, v]));

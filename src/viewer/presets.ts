@@ -115,7 +115,7 @@ export const PRESETS: readonly ViewPreset[] = [
   { id: 'int-great-hall-floor-north', label: 'Great Hall floor, looking north', group: 'interior', camera: look([6, L1 + EYE, -15.6], [30, 13.1, -17.6], 55) },
   { id: 'int-grand-stair-west', label: 'Grand Staircase, looking west', group: 'interior', camera: mapLook([0, L2 + EYE, -27], [0, L2 + 3, -62], 68) },
   { id: 'int-dendur-se', label: 'Temple of Dendur from the south-east', group: 'interior', camera: look([118.8, 6.7, -71.5], [141, 9.5, -90], 35) },
-  { id: 'int-engelhard-north', label: 'American Wing court, looking north', group: 'interior', camera: look([58, 5.71, -115.5], [94, 12.6, -115.5], 50) },
+  { id: 'int-engelhard-north', label: 'American Wing court, looking north', group: 'interior', camera: look([67.195, 5.85, -113.769], [77.195, 7.734, -114.013], 53.94) },
   { id: 'int-greek-roman-court', label: 'Greek and Roman court', group: 'interior', camera: mapLook([-136, L1 + EYE, -3], [-104, L1 + 2.5, -11], 45) },
   { id: 'int-arms-armor-court', label: 'Arms and Armor court', group: 'interior', camera: mapLook([58.5, L1 + EYE, -76.3], [93, L1 + 4.5, -76.3], 50) },
   { id: 'int-medieval-hall-east', label: 'Medieval Sculpture Hall, looking east', group: 'interior', camera: look([0, L1 + EYE, -112.9], [0, L1 + 10.4, -92.9], 62) },

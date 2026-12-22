@@ -15,8 +15,8 @@ import { memo } from './shapes.js';
 
 const PEDESTAL = 2.4384048;
 const SOCKET = 5.1562103 - 2.584 - PEDESTAL;
-const AXIS_X = 71;
-const AXIS_Z = COURT_AXIS_Z - 2.2;
+const AXIS_X = 73.8;
+const AXIS_Z = COURT_AXIS_Z;
 
 // A fine arris catches light on the four long edges. A horizontal pair
 // of stations gives a level shelf, a diagonal pair the raking moulding.

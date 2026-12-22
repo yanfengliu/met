@@ -9,7 +9,7 @@ import { LEVEL_1 } from '../mmw/dims.js';
 import { mmwMaterials } from '../mmw/materials.js';
 import { palette } from '../palette.js';
 import { ARMOR_COURT, ROMAN_COURT } from '../mmw/wings.js';
-import { BEDS, COURT, DUCK_BASE, FROG_BASE, PLATFORM_Y } from '../roche-north/plan.js';
+import { COURT, COURT_AXIS_Z, DUCK_BASE, FROG_BASE, PLATFORM_Y, TERRACE_Y } from '../roche-north/plan.js';
 import { HALL_PIER_Z } from '../core/constants.js';
 import { collectionStep } from './place.js';
 import type { CollectionStepDef, Placement } from './place.js';
@@ -126,15 +126,15 @@ export const medievalSpace: CollectionStepDef = {
 export const medievalCollectionStep = collectionStep(medievalSpace);
 
 // --- The Charles Engelhard Court (gallery 700; roche-north/plan.ts, roche-north/engelhard.ts) ------------------------------------------------------
-// The six spots round the court that the generic marbles held (2 m and 1.6 m in from the colonnades, 1.4 m before the planting beds), and the two
-// fountain bronzes on blocks in the pool, standing on its floor, the court's, under the water.
+// Recovered from the axes, column lines and the foot of the planting
+// beds in the 2019 overhead. See docs/research/court-sculpture.md.
 const ENGELHARD: readonly Placement[] = [
-  { id: 12004, x: 61.5, z: COURT.minZ + 2.0, floor: MAIN_FLOOR_Y, facing: FACE.east },
-  { id: 11951, x: 61.5, z: COURT.maxZ - 2.0, floor: MAIN_FLOOR_Y, facing: FACE.west },
-  { id: 10105, x: 76.0, z: COURT.minZ + 1.6, floor: MAIN_FLOOR_Y, facing: FACE.east },
+  { id: 12004, x: 77.25, z: -120.05, floor: MAIN_FLOOR_Y, facing: FACE.south },
+  { id: 11951, x: 88.15, z: COURT_AXIS_Z + 2.77, floor: TERRACE_Y, facing: FACE.south },
+  { id: 10105, x: 79.7, z: -125.3, floor: MAIN_FLOOR_Y, facing: FACE.east },
   { id: 10909, x: COURT.minX + .54, z: -123.84, floor: MAIN_FLOOR_Y, facing: FACE.north, plinth: .53 },
-  { id: 11476, x: 80.6, z: BEDS.southMaxZ - 1.4, floor: MAIN_FLOOR_Y, facing: FACE.south },
-  { id: 11952, x: 80.6, z: BEDS.northMinZ + 1.4, floor: MAIN_FLOOR_Y, facing: FACE.south },
+  { id: 11476, x: 62.4, z: -102.5, floor: MAIN_FLOOR_Y, facing: Math.PI / 12 },
+  { id: 11952, x: 88.15, z: COURT_AXIS_Z - 2.77, floor: TERRACE_Y, facing: FACE.south },
   DUCK_BASE,
   FROG_BASE,
 ];

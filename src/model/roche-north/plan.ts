@@ -140,7 +140,10 @@ export const EAST_WALK_Z = -95.67;
 export const CAFE_WEST_Z = -136.11;
 /** D: the raised planting beds before the facade (map X 82.43..88.85, Z −127.53..−119.41 and −111.67..−103.54) and the flights by them. */
 export const BEDS = { minX: 82.43, maxX: 88.85, southMaxZ: -119.41, northMinZ: -111.67 } as const;
-export const BED_STEPS = { minX: 82.43, maxX: 84.78 } as const;
+/** The bank landing is below the court floor. Four broad treads descend
+ * between the beds, then five steps lead up to the closed bank door. */
+export const TERRACE_Y = MAIN_FLOOR_Y - .6;
+export const BED_STEPS = { minX: BEDS.minX, maxX: 84.78, steps: 4 } as const;
 export const FACADE_STEPS = { minX: 90.83, maxX: 92.97, minZ: -120.61, maxZ: -110.47 } as const;
 /** D: the small pool in the court's southern half (map X 63.03..65.96, Z −118.46..−112.63). */
 export const COURT_POOL = { minX: 63.03, maxX: 65.96, minZ: -118.46, maxZ: -112.63 } as const;

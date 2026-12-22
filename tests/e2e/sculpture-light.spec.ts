@@ -13,8 +13,8 @@ test('crossing the reach of Ruth preserves the light on the face, locks, grain a
   // The two eyes straddle the 3.75 m boundary by 0.06 mm each. Fix
   // direction, lens, light and resolution, and wait for the actual swap.
   const sample = async (advance: number): Promise<number[]> => {
-    const x = 76.55417398 + advance, z = -110.84424627 + .141934 * advance;
-    const camera = [x, 5.71000017, z, x + .988786681, 5.658966019, z + .140343916];
+    const x = 84.10417398 + advance, z = -118.88424627 + .141934 * advance;
+    const camera = [x, 5.11000017, z, x + .988786681, 5.058966019, z + .140343916];
     const scene = await open(page, 'shot=1&noui=1&cam=' + camera.join(','));
     expect(scene.detail.failed).toBe(0);
     expect(scene.detail.drawn).toBe(advance > 0 ? 1 : 0);

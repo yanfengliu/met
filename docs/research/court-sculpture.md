@@ -14,6 +14,26 @@ Fitting the foot, rim, knee, shoulder and fingers to the front view alone led to
 
 In the front plate scaled to 352 × 624, the crown is near (166, 30), the hanging index finger near (45, 414), the outer edge of the grain near (289, 328), the big toe near (216, 538) and the front rim near (171, 598). A weak perspective fit on the sculptor’s metre coordinates before the final bounding box adjustment is u = 174 + 446x − 32z and v = 555 − 451y + 149z. The test measures the distance to the nearest vertex of each named part at 29 points. This checks the overall reach of each part. It cannot establish the exact outline, which point is visible, the likeness of the face or true depth. Separate surface intersection and ray tests check the contact of knee, hand, wheat, toes and ground.
 
+### Where the figures stand
+
+The Met describes a [lower level at the bank](https://www.metmuseum.org/press-releases/new-american-wing-galleries-2009-exhibitions). Two views of the works themselves help recover the depth. In [the northward view](https://bettebono.com/wp-content/uploads/2019/08/metropolitan-museum-of-art-photo-of-the-american-wing-2.jpg) in Bette Bono’s [2019 report](https://bettebono.com/2019/08/15/the-angels-of-all-angels/) the Rogers pedestals are visible from foot to cap. [A view of the steps behind Nydia](https://www.galleryand.studio/2023/07/22/randolph-rogers-the-blind-girl/) shows the return stairs, rail, deep window reveals and dark flecks on the grey pavement. Viewed at full size. Both are copyrighted. No reuse licence found. All photographs in this section are for study only.
+
+For the overhead, the 2,002 × 931 image is a crop. The best fit puts the principal point at (812.56, 331.70) pixels and the balcony eye at (58.197, 13.176, −115.636) m. The lens in pixels is 1,743.44. The camera faces 2.349° west of north and 12.483° down, with a 0.30° roll. The fit uses the plan’s column lines, bed corners, bank axis and stair ends and the 1.2192 m Diana pedestal. The fitted landing level is 0.65 m below the court and the door is 0.81 m above that. Both estimates have about 0.15 m of uncertainty. The model takes four risers down and five up at 150 mm apiece. Intersecting rays through each Rogers pedestal with two planes separated by its own height gives independent horizontal readings within 6 cm of one another. This is a consistency check, not a survey.
+
+| Support | Centre X, Z in metres | Direction | Evidence and limits |
+| --- | --- | --- | --- |
+| Diana | 73.80, −115.54 | Arrow east | The fit gives 73.82, −115.65. The bank and the pool set the axis. |
+| Hiawatha | 77.25, −120.05 | South | The inscription faces the visitor coming from the pool. The oblique projection gives 77.37, −120.10 at the foot and 77.08, −120.00 at the cap. |
+| The Struggle of the Two Natures in Man | 79.70, −125.30 | East | The long base runs towards the bank. The turn of the marble differs slightly from the support. Allow half a metre. |
+| Ruth | 88.15, −118.31 | South | The projected centre is 88.15, −118.37. |
+| Nydia | 88.15, −112.77 | South | The projected centre is 88.17, −112.82. Both figures have the same setback. Allow half a metre in each position. |
+| Bacchante and Infant Faun | 62.40, −102.50 | 15° north of east | The octagonal stone faces the aisle. Allow 0.6 m and 10° for the figure. |
+| The Milmore Memorial | 59.71, −123.84 | North | West of the opening in the ashlar wall. Its offset along the wall is estimated. |
+
+[Gavin Ashworth’s installation photographs](https://www.themagazineantiques.com/article/renovation-and-refinement/), figures 1 and 2 in *The Magazine Antiques*, May 2009, show the central ensemble before the two Rogers marbles were installed. A projection from eight points onto the floor gives Diana at (73.47, −115.60), Hiawatha at (76.87, −119.83) and Barnard at (79.37, −125.50). [Lia Chang’s June 2015 visit](https://liachang.wordpress.com/2015/07/05/lia-chang-photos-emptymet-tour-with-chief-digital-officer-sree-sreenivasan/) gives X coordinates of 73.96, 77.22 and 79.67. [The House and Mezzanine photographs](https://4wallsnaroof.wordpress.com/2015/06/01/a-day-at-the-met/) show the rail beside the descending flight and the bronze beside the eastern colonnade. Viewed all three sets. Copyrighted by their respective photographers. No open licences found. The arrangement may have changed between photographs.
+
+See also the [entrance standards](standards.md). Material, joints and the number of treads are visual estimates.
+
 ### Other works
 
 The measured bases, inscriptions, figures, reference plates and limits of the reconstructions are documented separately for [Bacchante and Infant Faun](bacchante.md), [the two fountains](pool-figures.md) and [the Milmore Memorial](milmore.md).

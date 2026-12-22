@@ -3,8 +3,8 @@
  * Grosvenor Atterbury's American Wing; since 1980 the north wall of the Charles Engelhard Court (Heckscher pp. 54, 75).
  * Two storeys and seven bays (Heckscher p. 54): a rusticated ground storey with six windows and a central arched door up a flight of steps; an upper storey
  * of seven windows, the central three pedimented between four fluted Ionic pilasters; an entablature with a pediment over the centre (P5, index 18).
- * Measured on P5 against the map's 23.98 m width: string course at 7.5 m, entablature 12.9..14.5 m and pediment apex 16.4 m above the court floor;
- * ground windows 1.45 × 3.4 m from 2.7 m, upper windows 1.4 × 2.66 m from 8.75 m, the door 1.9 × 5.5 m from 1.2 m; bays and pilasters as placed below.
+ * The floor, threshold and window levels refer to the landing below
+ * the main court. See docs/research/court-sculpture.md for the camera fit.
  * Built in three tiers (ground storey, upper storey, entablature and pediment), each merged into one geometry per material, so the front goes up tier by tier.
  * Local frame: origin at the court floor on the facade's centre line, front face at z = 0 facing +Z, x across; placed facing south (world −X).
  */
@@ -17,24 +17,24 @@ import { doorTag } from '../doors.js';
 import { MAIN_FLOOR_Y } from '../frame.js';
 import { palette } from '../palette.js';
 import { areaMaterials } from './materials.js';
-import { BANK_DOOR_Z, BANK_FRONT_X, COURT, FACADE_STEPS } from './plan.js';
+import { BANK_DOOR_Z, BANK_FRONT_X, COURT, FACADE_STEPS, TERRACE_Y } from './plan.js';
 import { UNIT_BOX, boxMatrix, merge, prismZ } from './shapes.js';
 
 const WIDTH = COURT.maxZ - COURT.minZ;
 const HALF = WIDTH / 2;
 const THICK = 1.38;
-const GROUND = 7.5;
+const GROUND = 5.58;
 const UPPER_TOP = 12.9;
 const CORNICE_TOP = 14.5;
 const APEX = 16.4;
 const BAYS: readonly number[] = [-10.4, -7.67, -3.7, 0, 3.7, 7.67, 10.4];
 const PILASTERS: readonly number[] = [-5.56, -1.75, 1.75, 5.56];
-const DOOR = { width: 1.9, height: 5.5, sill: 1.2 } as const;
-const LOW_WINDOW = { width: 1.45, height: 3.4, sill: 2.7 } as const;
-const HIGH_WINDOW = { width: 1.4, height: 2.66, sill: 8.75 } as const;
+const DOOR = { width: 1.9, height: 4.24, sill: .15 } as const;
+const LOW_WINDOW = { width: 1.45, height: 2.82, sill: 1.23 } as const;
+const HIGH_WINDOW = { width: 1.4, height: 2.98, sill: 7.39 } as const;
 const PEDIMENT_HALF = 5.75;
 /** The court's terrace before the facade stands this high above the court floor (engelhard.ts); the door's flight climbs from it. */
-const TERRACE_RISE = 0.45;
+const TERRACE_RISE = TERRACE_Y - MAIN_FLOOR_Y;
 
 /** The facade's frame in the world: its front faces south (world −X) into the court; local x runs along world +Z. */
 export const BANK_FRAME = new Matrix4().compose(new Vector3(BANK_FRONT_X, MAIN_FLOOR_Y, (COURT.minZ + COURT.maxZ) / 2), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -Math.PI / 2), new Vector3(1, 1, 1));
@@ -74,7 +74,7 @@ function groundStone(): Part[] {
     height: GROUND,
     thickness: THICK,
     openings: BAYS.map((x) => (x === 0 ? { shape: 'arch' as const, x, y: DOOR.sill, width: DOOR.width, height: DOOR.height } : { x, y: LOW_WINDOW.sill, width: LOW_WINDOW.width, height: LOW_WINDOW.height })),
-    rustication: { course: 0.48, joint: 0.045, depth: 0.035, start: 1.0, stop: GROUND - 0.45 },
+    rustication: { course: .446, joint: .026, depth: .032, start: .11, stop: GROUND - .45 },
   });
   const course = sweep(stringCourseProfile({ height: 0.42, projection: 0.16 }), [
     [-HALF, GROUND - 0.21, 0],
@@ -86,6 +86,7 @@ function groundStone(): Part[] {
   const centre = (FACADE_STEPS.minZ + FACADE_STEPS.maxZ) / 2 - BANK_DOOR_Z;
   return [
     [body, new Matrix4()],
+    slab([-HALF, TERRACE_RISE, -THICK], [HALF, 0, .08]),
     [course, new Matrix4()],
     [flight.steps, at(centre, TERRACE_RISE, run + (BANK_FRONT_X - FACADE_STEPS.maxX))],
   ];
