@@ -24,61 +24,93 @@ const SEGMENTS = 16;
 /** A body of revolution from an open profile (radius, height) that starts and ends on the axis; its widest radius is 0.5. */
 const turned = (points: readonly V2[]): BufferGeometry => lathe({ closed: false, points }, { segments: SEGMENTS });
 
-/** A tapering limb from `a` to `b`, radii `ra` and `rb`, appended to `builder`. */
-function limb(builder: MeshBuilder, a: readonly [number, number, number], b: readonly [number, number, number], ra: number, rb: number): void {
-  const length = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-  const shaft = turned([
-    [0, 0],
-    [ra, 0],
-    [rb, length],
-    [0, length],
-  ]);
-  const axis = [(b[0] - a[0]) / length, (b[1] - a[1]) / length, (b[2] - a[2]) / length] as const;
-  // Turn +Y onto the limb: about the axis Y × limb by the angle between them.
-  const cx = axis[2];
-  const cz = -axis[0];
-  const sin = Math.hypot(cx, cz);
-  const turn = sin < 1e-9 ? new Matrix4() : new Matrix4().makeRotationAxis(new Vector3(cx / sin, 0, cz / sin), Math.atan2(sin, axis[1]));
-  builder.append(shaft, new Matrix4().makeTranslation(a[0], a[1], a[2]).multiply(turn));
-}
-
-/** A draped body with shoulders and a head, its widest radius 0.4 at the shoulders, from y = 0 to 1, without a base. */
-const BODY: readonly V2[] = [
-  [0, 0],
-  [0.36, 0],
-  [0.33, 0.08],
-  [0.29, 0.3],
-  [0.33, 0.47],
-  [0.28, 0.6],
-  [0.36, 0.72],
-  [0.4, 0.8],
-  [0.15, 0.835],
-  [0.14, 0.86],
-  [0.21, 0.9],
-  [0.21, 0.95],
-  [0.15, 0.985],
-  [0, 1],
+/** Height, centre in plan, half width and half depth. The small
+ * gallery silhouettes have a weight-bearing and a free side, with
+ * a bent forearm crossing the robe. Eight points round the body and
+ * six on the arms leave room for the turn of the wrist and jaw. */
+type Section = readonly [number, number, number, number, number];
+const drape: Section[] = [
+  [0,    0,     .03,  .366, .373],
+  [.052, 0,     .021, .32,  .321],
+  [.27,  .007,  .083, .255, .286],
+  [.46, -.047, -.03,  .302, .29],
+  [.576,-.014,  .014, .232, .226],
+  [.712, .04,   .029, .308, .277],
+  [.787, .038, -.005, .327, .214],
+  [.811, .03,  -.02,  .25,  .18],
+  [.832, .031, -.019, .117, .14],
+  [.86,  .03,   .023, .103, .126],
+  [.873, .06,   .069, .125, .203],
+  [.907, .04,   .045, .159, .22],
+  [.952, .047,  .038, .176, .217],
+  [.987, .034,  .029, .126, .148],
+  [1,    .03,   .018, .046, .06],
 ];
 
-/** One standing body with its arms at its sides, appended to `builder` through `at` (the body's unit frame: radius 0.4, height 1). */
-function body(builder: MeshBuilder, at: Matrix4): void {
-  const figure = new MeshBuilder();
-  figure.append(turned(BODY));
-  for (const s of [-1, 1]) limb(figure, [s * 0.36, 0.79, 0], [s * 0.42, 0.5, 0.06], 0.075, 0.06);
-  builder.append(figure.build(), at);
+const sleeve: Section[] = [
+  [.387,-.315, .166, .026, .033],
+  [.441,-.367, .16,  .057, .081],
+  [.493,-.391, .125, .044, .058],
+  [.626,-.382,-.032, .089, .112],
+  [.76, -.302,-.014, .112, .15],
+  [.804,-.249,-.013, .053, .066],
+];
+
+const fold: Section[] = [
+  [.551, .377, .098, .039, .051],
+  [.596, .374, .088, .094, .149],
+  [.667, .398, .044, .091, .124],
+  [.764, .337, .015, .109, .171],
+  [.802, .279,-.014, .054, .09],
+];
+
+const hand: Section[] = [
+  [.558, .362, .15, .033, .038],
+  [.617, .309, .23, .095, .115],
+  [.703, .14, .329, .069, .066],
+  [.747, .042, .31, .082, .063],
+  [.772,-.044, .222, .048, .048],
+];
+
+function loft(b: MeshBuilder, shape: Section[]): void {
+  const count = shape === drape ? 8 : 6;
+  const rows = shape.map(([y, cx, cz, rx, rz]) => Array.from({ length: count }, (_, i) => {
+    const a = (2 * Math.PI * i) / count;
+    const face = shape === drape && y >= .873;
+    const angle = a + (face ? .25 : 0);
+    let z = cz + Math.cos(angle) * rz;
+    if (face && i === 0 && y === .907) z += .067;
+    if (shape === drape && y <= .46 && i === 0) z -= y === 0 ? .07 : .142;
+    if (shape === drape && y <= .27 && i === 1) z += y === 0 ? .035 : .079;
+    return new Vector3(cx + Math.sin(angle) * rx, y, z);
+  }));
+  const lower = rows[0], upper = rows.at(-1);
+  if (!lower || !upper) throw new Error('Missing figure rings');
+  b.grid(rows, { wrapU: true, flattest: true });
+  b.polygon([...lower].reverse());
+  b.polygon(upper);
 }
 
-/** A standing figure on its own thin base: draped body, shoulders, arms at its sides and a head. */
+const drapedFigure = lazy(() => {
+  const b = new MeshBuilder();
+  for (const part of [drape, sleeve, fold, hand]) loft(b, part);
+  return b.build();
+});
+
+function body(builder: MeshBuilder, at: Matrix4): void {
+  builder.append(drapedFigure(), at);
+}
+
+/** A single figure on a thin stone octagon. */
 export const standingFigure = lazy(() => {
   const b = new MeshBuilder();
-  b.append(
-    turned([
-      [0, 0],
-      [0.5, 0],
-      [0.5, 0.03],
-      [0, 0.03],
-    ]),
-  );
+  const corner = .5 * Math.tan(Math.PI / 8);
+  const edge = [corner, .5, .5, corner, -corner, -.5, -.5, -corner];
+  const ring = (y: number) => edge.map((x, i) => new Vector3(x, y, edge[(i + 2) % 8]));
+  const foot = ring(0), seat = ring(.03);
+  b.grid([foot, seat], { wrapU: true, flat: true });
+  b.polygon(foot.reverse());
+  b.polygon(seat);
   body(b, new Matrix4().makeTranslation(0, 0.03, 0).multiply(new Matrix4().makeScale(1, 0.97, 1)));
   return b.build();
 });
@@ -87,7 +119,7 @@ export const standingFigure = lazy(() => {
 export const figureGroup = lazy(() => {
   const b = new MeshBuilder();
   b.box([-0.5, 0, -0.5], [0.5, 0.04, 0.5]);
-  // Arms reach 0.48 from a body's axis: the taller body spans X −0.5..0.1, the smaller 0.09..0.49.
+  // The larger body stands behind the smaller one, with a gap between the sleeves.
   body(b, new Matrix4().makeTranslation(-0.2, 0.04, -0.05).multiply(new Matrix4().makeScale(0.62, 0.96, 1.1)));
   body(b, new Matrix4().makeTranslation(0.29, 0.04, 0.08).multiply(new Matrix4().makeScale(0.42, 0.62, 0.9)));
   return b.build();

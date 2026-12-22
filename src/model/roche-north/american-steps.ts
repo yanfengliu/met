@@ -64,7 +64,7 @@ export const americanSteps: readonly StepDef[] = [
     chapter: CHAPTER,
     year: '1980',
     title: 'Diana and the lamp standards',
-    detail: "Saint-Gaudens' gilded Diana high on her pedestal, and cast-iron lamp standards before the bank facade and along the colonnades.",
+    detail: "Saint-Gaudens' gilded Diana high on her pedestal, and the pair of bronze lamp standards that once stood at the museum entrance.",
     build: engelhardSculpture,
   },
   engelhardCollectionStep,

@@ -191,8 +191,8 @@ describe('labelling every fit-out piece in the finished model', () => {
       ['the base course under the temple', forecourt, [forecourt[0], DAIS_Y + 0.1, TEMPLE_BASE.maxZ]],
       // Down at the top rail before the gate's front, from the terrace on the axis.
       ['the rail before the gate', [TEMPLE_AXIS_X, PLATFORM_Y + EYE, GATE_RAIL.z + 2], [TEMPLE_AXIS_X, PLATFORM_Y + GATE_RAIL.height - 0.02, GATE_RAIL.z]],
-      // At the post of the lamp standard west of Diana (roche-north/engelhard.ts: X 70.5, 3 m in from the court's west edge), from 2 m north of it.
-      ['a lamp of the court', [72.5, F + EYE, -124.53], [70.5, F + 1.2, -124.53]],
+      // At the shaft of the western entrance standard, from 2 m west of it.
+      ['a lamp of the court', [81.15, F + EYE, -123.04], [81.15, F + 1.2, -121.04]],
     ];
     for (const [name, from, to] of looks) {
       const eye = v(from);

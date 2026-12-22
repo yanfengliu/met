@@ -45,8 +45,8 @@ import { SPACES_B } from './spaces-b.js';
 const PARTS: Readonly<Record<string, { readonly tagged: readonly string[]; readonly plain: readonly string[] }>> = {
   '547802 dendur-gate': { tagged: ['sandstone'], plain: ['metalDark', 'rn-oldPaving'] },
   '547802 dendur-temple': { tagged: ['sandstone'], plain: ['rn-oldPaving'] },
-  '11998 engelhard-sculpture': { tagged: ['rn-gilt', 'rn-whiteMarble'], plain: ['glass', 'rn-verdigris'] },
-  '133 engelhard-loggia': { tagged: ['limestone', 'rn-favrile'], plain: [] },
+  '11998 engelhard-sculpture': { tagged: ['rn-gilt', 'rn-whiteMarble'], plain: ['rn-clearGlass', 'rn-hunt-bronze', 'rn-hunt-filament'] },
+  '133 engelhard-loggia': { tagged: ['limestone', 'rn-favrile'], plain: ['rn-buffWall'] },
   '201926 medieval-hall-choir-screen': { tagged: ['core.gilt', 'core.screenIron', 'limestone'], plain: [] },
   // Each armour for man and horse of the front rank is its walk proxy and its far form; the rest is the back rank's riders, banners, chandeliers and organ.
   '22874 armor-court-parade': { tagged: ['collection-armour', 'collection-armour-proxy'], plain: ['bronze', 'glass', 'metalDark', 'mmwClothBlue', 'mmwClothGold', 'mmwClothRed', 'mmwGilt', 'mmwSteel', 'wood'] },

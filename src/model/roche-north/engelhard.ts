@@ -6,13 +6,14 @@
  */
 import { CylinderGeometry, Matrix4, Quaternion, Vector3 } from 'three';
 
-import { curtainWall, hedge, hippedSkylight, lampPost, stairFlight } from '../lib/index.js';
+import { curtainWall, hedge, hippedSkylight, stairFlight } from '../lib/index.js';
 import type { Kit } from '../../build/types.js';
 import { FIT_OUT, artworkKit } from '../collection/fit-out.js';
 import { MAIN_FLOOR_Y } from '../frame.js';
 import { palette } from '../palette.js';
 import { AW_SLOT } from './american.js';
 import { installDiana } from './figures.js';
+import { courtStandards } from './standards.js';
 import { areaMaterials } from './materials.js';
 import {
   AW_EAST_Z,
@@ -164,17 +165,7 @@ const CAPITAL = memo('rn-loggia-capital', () => new CylinderGeometry(0.42, 0.2, 
 
 function sculpture(kit: Kit): void {
   installDiana(kit);
-  const lamp = lampPost({ height: 5.4, arms: 2 });
-  for (const [x, z] of [
-    [81.6, BEDS.southMaxZ - 0.7],
-    [81.6, BEDS.northMinZ + 0.7],
-    [70.5, WEST_EDGE + 3.0],
-    [70.5, EAST_EDGE - 3.0],
-  ] as const) {
-    const at = new Matrix4().makeTranslation(x, F, z).multiply(new Matrix4().makeRotationY(Math.PI / 2));
-    kit.add(lamp.post, areaMaterials.verdigris, at);
-    kit.add(lamp.lamp, palette.glass, at);
-  }
+  courtStandards(kit);
 }
 
 function glassRoof(kit: Kit): void {
