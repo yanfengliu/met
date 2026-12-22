@@ -28,6 +28,7 @@ import {
   GATE_SLABS,
   GATE_THRESHOLD,
   GATE_WIDTH,
+  GATE_Y,
   GATE_Z,
   PLATFORM,
   PLATFORM_Y,
@@ -42,6 +43,8 @@ import {
   SIDE_STEPS,
   TEMPLE_AXIS_X,
   TEMPLE_BASE,
+  TEMPLE_Y,
+  TEMPLE_Z,
   TERRACE,
 } from './plan.js';
 import { BAY_LINES, addCeiling, addGlassWall, addRoof, glassX } from './sackler-glass.js';
@@ -170,7 +173,7 @@ function pool(kit: Kit): void {
 }
 
 function gate(kit: Kit): void {
-  const y = PLATFORM_Y + 0.15;
+  const y = GATE_Y;
   const hx = GATE_WIDTH / 2;
   flagstones(kit, GATE_SLABS.minX, TEMPLE_AXIS_X - hx, GATE_SLABS.minZ, GATE_SLABS.maxZ, y, 0.15, 51);
   flagstones(kit, TEMPLE_AXIS_X + hx, GATE_SLABS.maxX, GATE_SLABS.minZ, GATE_SLABS.maxZ, y, 0.15, 53);
@@ -186,11 +189,11 @@ function gate(kit: Kit): void {
 
 function temple(kit: Kit): void {
   // The old flagstones of the forecourt on the dais, between the gate and the temple; the temple's base course; then the temple.
-  const y = DAIS_Y + 0.15;
+  const y = TEMPLE_Y;
   flagstones(kit, DAIS.minX, DAIS.maxX, TEMPLE_BASE.maxZ, DAIS_STEPS.minZ, DAIS_Y + 0.04, 0.12, 61);
   flagstones(kit, DAIS.minX + DAIS_STEPS.width, DAIS.maxX - DAIS_STEPS.width, DAIS_STEPS.minZ, DAIS.maxZ, DAIS_Y + 0.04, 0.12, 63);
   boxAt(kit, areaMaterials.oldPaving, [TEMPLE_BASE.minX, DAIS_Y - 0.05, TEMPLE_BASE.minZ], [TEMPLE_BASE.maxX, y, TEMPLE_BASE.maxZ]);
-  const frame = new Matrix4().makeTranslation(TEMPLE_AXIS_X, y, (TEMPLE_BASE.minZ + TEMPLE_BASE.maxZ) / 2);
+  const frame = new Matrix4().makeTranslation(TEMPLE_AXIS_X, y, TEMPLE_Z);
   // The temple's own stones carry the artwork's tag (The Met's 547802), as the gate's do; the flagstones and the base course under it carry none.
   const stones = artworkKit(kit, FIT_OUT.templeOfDendur);
   addTempleWalls(stones, frame);

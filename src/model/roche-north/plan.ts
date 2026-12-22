@@ -87,6 +87,10 @@ export const TEMPLE_BASE = { minX: 129.83, maxX: 137.11, minZ: -92.33, maxZ: -77
 export const TEMPLE_WIDTH = 6.4;
 export const TEMPLE_LENGTH = 12.5;
 export const TEMPLE_HEIGHT = 6.4;
+/** D: midline of the mapped base. E: the two porch columns in P4, spaced 1.9 m on centre. */
+export const TEMPLE_Z = (TEMPLE_BASE.minZ + TEMPLE_BASE.maxZ) / 2;
+export const COLUMN_X = .95;
+export const COLUMN_Z = TEMPLE_LENGTH / 2 - .5;
 /** M: the gate is 8.08 m high (Met API object 547802); E: 4.6 m wide over its corner rolls and 3.35 m deep (DP244278: base width 0.57 of its height). */
 export const GATE_HEIGHT = 8.08;
 export const GATE_WIDTH = 4.6;
@@ -102,6 +106,9 @@ export const FORECOURT = { minX: 127.64, maxX: 139.31, minZ: -82.04, maxZ: -68.5
  */
 export const DAIS = { minX: FORECOURT.minX, maxX: FORECOURT.maxX, minZ: -93.4, maxZ: FORECOURT.maxZ } as const;
 export const DAIS_Y = PLATFORM_Y + 0.75;
+/** E: the gate and temple sit on courses rising 15 cm over their respective terraces. */
+export const TEMPLE_Y = DAIS_Y + .15;
+export const GATE_Y = PLATFORM_Y + .15;
 /** D: the short flights from the terrace up to the dais at the gate's two ends (map steps Z −70.58..−68.54, 1.5 m wide). */
 export const DAIS_STEPS = { width: 1.52, minZ: -70.58 } as const;
 /**

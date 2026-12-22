@@ -124,6 +124,33 @@ test('Gallery 600 shows picture detail, the deep blue partition and parquet at w
   errors.expectClean();
 });
 
+test('both registers of sunk relief survive on the sandstone at Dendur', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await open(page, 'shot=1&noui=1&view=int-dendur-se');
+  // Two patches of the south wall, away from openings and columns. Look for chisel-width
+  // changes across the surface. Bare ashlar and its joints gave 4.7% and 3.5% here.
+  const contrast = await page.evaluate(() => {
+    const gl = document.querySelector('canvas')?.getContext('webgl2');
+    if (!gl) throw new Error('Missing WebGL canvas');
+    const pixels = new Uint8Array(196 * 100 * 4);
+    return [215, 399].map((top) => {
+      gl.readPixels(753, gl.drawingBufferHeight - top - 100, 196, 100, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      let count = 0;
+      for (let y = 0; y < 100; y++) {
+        for (let x = 2; x < 194; x++) {
+          const i = (196 * y + x) * 4 + 1;
+          const neighbours = ((pixels[i - 8] ?? 0) + (pixels[i + 8] ?? 0)) / 2;
+          if (Math.abs((pixels[i] ?? 0) - neighbours) > 14) count++;
+        }
+      }
+      return count / 19200;
+    });
+  });
+  for (const [row, fraction] of contrast.entries()) expect(fraction, row === 0 ? 'upper register' : 'lower register').toBeGreaterThan(.10);
+  errors.expectClean();
+});
+
 test('the workspace ground fades to the sky colour at the horizon', async ({ page }) => {
   const errors = watchErrors(page);
   const f = await open(page, 'shot=1&noui=1&cam=0,900,0,0,900,-1000');
