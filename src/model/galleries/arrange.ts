@@ -12,6 +12,7 @@ import type { PlaceholderEntry } from '../collection/types.js';
 import { displayOf, extent, PANEL_DEPTH, PANEL_MARGIN, panelHeight } from './display.js';
 import type { GalleryPlacement } from './display.js';
 import { FLOOR_MAPS } from './index.js';
+import { CENTRE, SARDIS } from './sardis-plan.js';
 import { bounds, contains, inside } from './site.js';
 import type { Gallery } from './index.js';
 import type { Room, Site } from './site.js';
@@ -191,6 +192,16 @@ export function arrange(site: Site, gallery: Gallery, entries: readonly Placehol
 
   const candidates = cells.filter((c) => doorDistance(doors, c.x, c.z) >= 1.02 && clearAt(c.x, c.z, y, 0.18));
   for (const { entry, size } of standing) {
+    // The two views along the Greek galleries put the Sardis column at
+    // the crossing. Test its measured position before filling the sides.
+    if (entry.id === SARDIS) {
+      const { x, z } = CENTRE;
+      const box = new Box3(new Vector3(x - size.z / 2, y, z - size.x / 2), new Vector3(x + size.z / 2, y + size.y, z + size.x / 2));
+      if (!fits(box, false)) throw new Error('The Artemis column has lost its central position in Gallery 160');
+      placements.push({ id: SARDIS, x, z, floor: y, facing: Math.PI / 2 });
+      used.push({ box, wall: false });
+      continue;
+    }
     // Whole historic rooms are architectural fit-out, not portable objects on plinths.
     if (/^period room/i.test(entry.objectName)) continue;
     let best: { b: Box3; c: Vector3; facing: number } | undefined;

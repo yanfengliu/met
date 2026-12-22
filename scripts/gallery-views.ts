@@ -6,6 +6,7 @@ import type { Timeline } from '../src/build/timeline.js';
 import { displayOf, piecesOf } from '../src/model/galleries/display.js';
 import type { GalleryPlacement } from '../src/model/galleries/display.js';
 import type { Gallery } from '../src/model/galleries/index.js';
+import { SARDIS } from '../src/model/galleries/sardis-plan.js';
 import { inside } from '../src/model/galleries/site.js';
 import type { Site } from '../src/model/galleries/site.js';
 import type { PlaceholderEntry } from '../src/model/collection/types.js';
@@ -37,6 +38,12 @@ export function galleryView(
     const object = piecesOf(display, at)[0];
     if (!object) continue;
     const target = new Vector3(0, 0.5, 0).applyMatrix4(object.matrix);
+    // From the Roman Court threshold one sees the face and carved roll
+    // of the capital, the front edge of the base and the way back to 153.
+    if (entry.id === SARDIS) {
+      const eye = new Vector3(-98.882, at.floor + BODY.eye, -21.236);
+      if (inside(gallery, eye.x, eye.z)) poses.push({ value: 8, eye, target: target.clone().setY(at.floor + 1.956), id: entry.id, y: at.floor, corners: [] });
+    }
     const wall = display.entry.display === 'wall';
     const size = Math.max(display.entry.size.w, display.entry.size.h);
     // A small folio needs a closer look. For deep reliefs measure from the front, not the middle of the stone.

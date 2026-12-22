@@ -11,6 +11,8 @@ import { wallWork } from './wall-work.js';
 import { ceramicOf } from './ceramics.js';
 import { furnitureOf } from './furniture.js';
 import { LION_CUB, lionCub } from './lion-cub.js';
+import { sardis } from './sardis.js';
+import { FOOT, PLATFORM, SARDIS } from './sardis-plan.js';
 
 export interface Display {
   readonly entry: PlaceholderEntry;
@@ -20,6 +22,10 @@ export interface Display {
 /** The fallback for an unfamiliar object name in the generated data is a block. Show furniture on its feet
  * and works on paper in frames. An estimated block depth is replaced by the depth of a mounting board. */
 export function displayOf(entry: PlaceholderEntry): Display {
+  if (entry.id === SARDIS) {
+    const size = { h: entry.size.h + FOOT, w: PLATFORM, d: PLATFORM };
+    return { entry: { ...entry, size, display: 'floor' }, form: sardis() };
+  }
   if (entry.id === LION_CUB) return { entry, form: lionCub() };
   if (entry.id === RAEMKAI) return { entry, form: chapel };
   if (entry.id === PERNEB) {

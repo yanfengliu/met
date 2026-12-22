@@ -23,6 +23,8 @@ import type { GalleryPlacement } from './display.js';
 import { atlasSlots, canvasMaterial, finishColour, finishMaterial, paintingAtlas, slotColour } from './material.js';
 import { GALLERY_OBJECTS } from './objects.js';
 import { GALLERY_PLACEMENTS } from './placements.js';
+import { SARDIS } from './sardis-plan.js';
+import { sardisStone } from './sardis-stone.js';
 import { limestone, RAEMKAI } from './raemkai.js';
 
 export const GALLERY_STEP_PREFIX = 'galleries-objects-';
@@ -67,6 +69,7 @@ export function buildExhibit(kit: Kit, { at, entry }: Exhibit): void {
     if (role === 'object') {
       if (entry.id === MUSICIAN) kit.addTagged(geometry, amphora, matrix, tag);
       else if (entry.id === LION_CUB) kit.addTagged(geometry, quartzite, matrix, tag);
+      else if (entry.id === SARDIS) kit.addTagged(geometry, sardisStone, matrix, tag);
       else if (entry.id === RAEMKAI) kit.addTagged(geometry, limestone, matrix, tag);
       else if (slot !== undefined) kit.addTagged(geometry, canvas(), matrix, tag, slotColour(slot, entry));
       else kit.addTagged(geometry, finishMaterial, matrix, tag, finishColour(entry.colour, entry.medium, display.entry.kind));
