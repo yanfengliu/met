@@ -11,11 +11,12 @@ import { Avenue } from './avenue.js';
 import { EngelhardWater } from './engelhard-water.js';
 import { CameraRig } from './camera-rig.js';
 import { CapPass } from './cap-pass.js';
-import { ContactShading, supportsContactShading } from './contact-shading.js';
+import { ContactShading, MAX_PIXELS, supportsContactShading } from './contact-shading.js';
 import { createEnvironment } from './environment.js';
 import type { Environment } from './environment.js';
 import { RendererError, rendererFailureMessage } from './renderer-error.js';
 import { SectionCut } from './section-cut.js';
+import { withRoomPrograms } from './startup.js';
 import { mirrorSteel, steelFacts } from './steel-environment.js';
 import type { DetailBlend } from './detail-blend.js';
 import type { SteelFacts } from './steel-environment.js';
@@ -42,10 +43,11 @@ function startRenderer(): WebGLRenderer {
   }
 }
 
+export type MountViewer = (container: HTMLElement, model: ViewerModel) => Viewer;
+
 export class Viewer {
   readonly water: EngelhardWater | null;
   private readonly street: Avenue | null;
-  readonly renderer: WebGLRenderer;
   readonly scene = new Scene();
   readonly rig: CameraRig;
   readonly cut = new SectionCut();
@@ -54,18 +56,32 @@ export class Viewer {
   private readonly contacts: ContactShading | null;
   private shadowsDirty = true;
 
-  constructor(
+  /** The renderer can submit the room's shader programs before the model is
+   * ready. Attach its canvas and draw the environment once boot has the bounds. */
+  static start(boot: (mount: MountViewer) => void): void {
+    const renderer = startRenderer();
+    try {
+      configureStage(renderer, {
+        pixelRatio: window.devicePixelRatio, pixelRatioCap: MAX_PIXEL_RATIO,
+        toneMapping: ACESFilmicToneMapping, exposure: 1, colorSpace: SRGBColorSpace,
+        shadowType: PCFShadowMap, shadowAutoUpdate: false,
+      });
+      renderer.localClippingEnabled = true;
+      withRoomPrograms(renderer, () => {
+        boot((container, model) => new Viewer(container, model, renderer));
+      });
+    } catch (error) {
+      renderer.dispose();
+      throw error;
+    }
+  }
+
+  private constructor(
     private readonly container: HTMLElement,
     private readonly model: ViewerModel,
+    readonly renderer: WebGLRenderer,
   ) {
-    this.renderer = startRenderer();
     const r = this.renderer;
-    configureStage(r, {
-      pixelRatio: window.devicePixelRatio, pixelRatioCap: MAX_PIXEL_RATIO,
-      toneMapping: ACESFilmicToneMapping, exposure: 1, colorSpace: SRGBColorSpace,
-      shadowType: PCFShadowMap, shadowAutoUpdate: false,
-    });
-    r.localClippingEnabled = true;
     r.domElement.setAttribute('aria-label', 'The model of the building; drag to orbit, wheel or pinch to zoom, right-drag to pan');
     r.domElement.setAttribute('role', 'img');
     r.domElement.dataset['testid'] = 'canvas';
@@ -102,6 +118,15 @@ export class Viewer {
   resize(): void {
     const { width, height } = resizeViewport(this.renderer, this.container, true);
     this.rig.resize(width, height);
+  }
+
+  /** The room pass links its linear programs at the first draw. A section, a
+   * floor or a canvas outside its limits starts with fog and tone mapping.
+   * Submit those links together once the initial camera and cut are in place. */
+  prepareCanvas(): void {
+    const { width, height } = this.renderer.domElement;
+    if (this.contacts && !this.cut.enabled && width * height <= MAX_PIXELS) return;
+    this.renderer.compile(this.scene, this.rig.camera);
   }
 
   /**

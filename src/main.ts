@@ -42,7 +42,7 @@ import type { CameraPose } from './viewer/presets.js';
 import { readQuery } from './viewer/query.js';
 import { capsMesh } from './viewer/section-cut.js';
 import { SightView } from './viewer/sight-view.js';
-import { Viewer } from './viewer/viewer.js';
+import { Viewer, type MountViewer } from './viewer/viewer.js';
 import { pointerRay } from './viewer/zoom.js';
 
 const READY_FRAMES = 5;
@@ -51,7 +51,7 @@ const MAX_FRAME_SECONDS = 0.1;
 
 const vec = (v: Vector3): [number, number, number] => [v.x, v.y, v.z];
 
-function boot(): void {
+function boot(mount: MountViewer): void {
   const query = readQuery();
   const warnings = [...query.warnings];
   let steps = selectSteps(SEQUENCE, query.solo);
@@ -87,7 +87,7 @@ function boot(): void {
   // is farther from it than that. It refuses here a material that may not carry one, before anything is drawn.
   const sight = new SightView(timeline.steps);
   const available = steps.length === SEQUENCE.length;
-  const viewer = new Viewer(viewport, { root: timeline.root, bounds: timeline.bounds, casterBounds: timeline.casterBounds,
+  const viewer = mount(viewport, { root: timeline.root, bounds: timeline.bounds, casterBounds: timeline.casterBounds,
     fountains: steps.some(step => step.id === 'collection-engelhard-court'),
     materials: timeline.materials, capped, showAvenue: available });
   viewer.scene.add(doors.root);
@@ -326,6 +326,7 @@ function boot(): void {
   });
   resized.observe(viewport);
 
+  viewer.prepareCanvas();
   const stillWater = window.matchMedia('(prefers-reduced-motion: reduce)');
   let frames = 0;
   /** The camera position the last drawn frame was rendered from, and its doors as the meshes drew them (`perf.lastDrawn`). */
@@ -426,7 +427,7 @@ function boot(): void {
 }
 
 try {
-  boot();
+  Viewer.start(boot);
 } catch (error) {
   showError(error);
 }
