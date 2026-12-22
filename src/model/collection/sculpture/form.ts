@@ -4,7 +4,10 @@
 import type { FormBuilder, FormShape } from '../../../build/forms.js';
 import type { DetailForm, FormRecord } from '../../../build/types.js';
 import type { Size } from '../types.js';
+import { eleusis } from './eleusis.js';
+import { eleusisTile } from './eleusis-texture.js';
 import { goddess } from './goddess.js';
+import { milmore } from './milmore.js';
 import { boundsOf, shadeSurface } from './occlusion.js';
 import type { Built } from './out.js';
 import { clamp } from './vec.js';
@@ -19,7 +22,9 @@ interface Carving {
 }
 
 export const CARVINGS: Readonly<Record<number, Carving>> = Object.freeze({
+  10909: { build: milmore, triangles: 148_000, reach: 3.5 },
   248268: { build: goddess, triangles: 65_000, reach: 2.1 },
+  248899: { build: eleusis, triangles: 106_000, reach: 3.25 },
 });
 
 /** The worker drops the placement scale and works directly in metres. */
@@ -66,7 +71,12 @@ export function carving(record: FormRecord, near: boolean): FormShape {
   const { position, normal, index } = built.mesh;
   const colour = Uint8Array.from(built.colour, x => Math.round(255 * Math.sqrt(clamp(x, 0, 1))));
   const finish = Uint8Array.from(built.finish, x => Math.round(255 * clamp(x, 0, 1)));
-  return { position, normal, colour, finish, index: position.length / 3 <= 65535 ? Uint16Array.from(index) : index };
+  const shape = { position, normal, colour, finish, index: position.length / 3 <= 65535 ? Uint16Array.from(index) : index };
+  if (near && id === 248899) {
+    const size = 672;
+    return { ...shape, relief: { width: size * 2 + 1, height: size * 3 + 1, rgba: eleusisTile(size) } };
+  }
+  return shape;
 }
 
 export const sculptureForm: FormBuilder = record => carving(record, true);

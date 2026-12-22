@@ -15,7 +15,7 @@ import { SPACES_A } from './spaces-a.js';
 import { europeanPaintingsSpace, SPACES_B } from './spaces-b.js';
 import type { PlaceholderEntry } from './types.js';
 
-const works = CATALOGUE.filter((e): e is PlaceholderEntry => e.display === 'wall' && e.publicDomain && e.image !== undefined);
+const works = CATALOGUE.filter((e): e is PlaceholderEntry => e.display === 'wall' && e.publicDomain && e.image !== undefined && e.id !== 248899);
 
 /** The shader's +Z face, excluding a relief's recessed border and both forms' sides. */
 function faceOf(form: BufferGeometry): Vector3 {
@@ -69,7 +69,8 @@ describe('the hand-picked collection’s sampled works', () => {
   it('binds each source to its own slot, preserving its colours and proportions on the existing mesh', () => {
     expect(SAMPLE_SIDE).toBe(128);
     expect(works.filter((e) => e.kind === 'frame')).toHaveLength(18);
-    expect(works.filter((e) => e.kind === 'slab')).toHaveLength(2);
+    expect(works.filter((e) => e.kind === 'slab').map(e => e.id)).toEqual([231004]);
+    expect(COLLECTION_SAMPLES.some(([id]) => id === 248899)).toBe(false);
     expect(COLLECTION_SAMPLES.map(([id, digest]) => [id, digest])).toEqual([...works].sort((a, b) => a.id - b.id).map((e) => [e.id, e.image?.sha256]));
     const slots = new Set<number>();
     let shared: DataTexture | undefined;

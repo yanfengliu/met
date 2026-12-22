@@ -5,7 +5,8 @@ import { BufferAttribute, BufferGeometry, MeshStandardMaterial } from 'three';
 import { exhibitLight } from '../exhibit-light.js';
 import type { CatalogueEntry } from '../types.js';
 import { carving, carvingDetail } from './form.js';
-import { surface } from './surface.js';
+import { reliefAddress } from './slab-light.js';
+import { plainAddress, surface } from './surface.js';
 
 const geometries = new Map<number, BufferGeometry>();
 
@@ -21,6 +22,7 @@ export function carvingGeometry(entry: CatalogueEntry): BufferGeometry | undefin
   g.setAttribute('color', new BufferAttribute(colour, 3, true));
   g.setAttribute('detailFinish', new BufferAttribute(finish, 2, true));
   g.setIndex(new BufferAttribute(index, 1));
+  reliefAddress(g, detail.record, true);
   g.name = 'sculpture-' + String(entry.id);
   g.computeBoundingBox();
   g.computeBoundingSphere();
@@ -30,6 +32,7 @@ export function carvingGeometry(entry: CatalogueEntry): BufferGeometry | undefin
 
 export function carvingMaterial(name: string): MeshStandardMaterial {
   const material = new MeshStandardMaterial({ name, vertexColors: true, color: 0xffffff });
+  plainAddress(material);
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = 'attribute vec2 detailFinish;\nvarying vec2 vDetailFinish;\n' + shader.vertexShader
       .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb *= vColor.rgb; vDetailFinish = detailFinish;');

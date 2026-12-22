@@ -5,7 +5,9 @@ import { CATALOGUE } from '../catalogue.js';
 import { carvingDetail } from './form.js';
 
 export const CARVING_DIGESTS: Readonly<Record<number, string>> = {
+  10909: 'd641118a',
   248268: '8e147ced',
+  248899: '114b3d8b',
 };
 
 export function sculptureRecord(id: number): FormRecord {

@@ -18,8 +18,17 @@
  */
 import type { FormRecord, FormValue } from './types.js';
 
+/** Optional fine carving on the front of a relief. RGBA bytes in the work's
+ * local frame, including the light lost in a cut, the lowest row first. */
+export interface ReliefField {
+  readonly width: number;
+  readonly height: number;
+  readonly rgba: Uint8Array;
+}
+
 /** A builder's output, before `buildForm` checks it (see the header). */
 export interface FormShape {
+  readonly relief?: ReliefField;
   readonly position: Float32Array;
   readonly normal: Float32Array;
   /** Three bytes a vertex: the square roots of its linear red, green and blue, times 255. */
@@ -41,6 +50,7 @@ export type FormRegistry = Readonly<Record<string, FormBuilder>>;
 
 /** A built form as the layer draws it: its builder's arrays, checked, the finish's third byte added, and its triangles and bounds. */
 export interface FormData {
+  readonly relief?: ReliefField;
   readonly position: Float32Array;
   readonly normal: Float32Array;
   readonly colour: Uint8Array;
@@ -171,6 +181,12 @@ function checkedForm(kind: string, shape: FormShape, patterned: boolean): FormDa
     three[v * 3 + 2] = sunward;
   }
   const seen = new Set<ArrayBufferLike>([three.buffer]);
+  const relief = shape.relief;
+  if (relief) {
+    const { width, height, rgba } = relief;
+    if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0 ||
+        !(rgba instanceof Uint8Array) || rgba.length !== 4 * width * height || patterned) fail('returned an invalid relief field');
+  }
   return {
     position: owned(position, seen),
     normal: owned(normal, seen),
@@ -178,6 +194,7 @@ function checkedForm(kind: string, shape: FormShape, patterned: boolean): FormDa
     finish: three,
     index: owned(index, seen),
     ...(shape.pattern === undefined ? {} : { pattern: owned(shape.pattern, seen) }),
+    ...(relief ? { relief: { ...relief, rgba: owned(relief.rgba, seen) } } : {}),
     triangles: index.length / 3,
     min,
     max,
@@ -191,8 +208,11 @@ export function buildForm(record: FormRecord, registry: FormRegistry): FormData 
   return checkedForm(record.kind, builder(record), builder.patterned === true);
 }
 
-/** The arrays of `form`, in the order `digest` reads them: a pattern last, so a form without one has the digest it had before patterns. */
-const arraysOf = (form: FormData): readonly ArrayBufferView[] => [form.position, form.normal, form.colour, form.finish, form.index, ...(form.pattern === undefined ? [] : [form.pattern])];
+/** The arrays `digest` reads, in order. The optional surface field follows the shape. */
+const arraysOf = (form: FormData): readonly ArrayBufferView[] => [
+  form.position, form.normal, form.colour, form.finish, form.index,
+  ...(form.pattern === undefined ? [] : [form.pattern]), ...(form.relief ? [form.relief.rgba] : []),
+];
 
 /** A 32-bit FNV-1a digest over every byte of the form, its arrays in a fixed order: equal for equal forms, whatever thread built them. */
 export function digest(form: FormData): string {

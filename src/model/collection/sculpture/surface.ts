@@ -1,6 +1,9 @@
 /** Local stone and metal, in metres. Use the same coordinates for the instanced form and
  * its full resolution carving so the small mineral inclusions stay on the same grain. */
+import type { MeshStandardMaterial } from 'three';
 import { grainTile } from '../../finish-grain.js';
+import { eleusisRelief } from './eleusis-texture.js';
+import { reliefTile } from './slab-light.js';
 import { exhibitLamp, exhibitLight } from '../exhibit-light.js';
 import { KEY } from './occlusion.js';
 
@@ -15,9 +18,11 @@ varying vec3 carvingPosition;
 varying vec3 carvingNormal;
 flat varying vec3 sculptureAxis;
 flat varying vec3 sculptureUp;
+varying vec2 carvingPanel;
 `;
 
 const VERTEX = /* glsl */ `
+  carvingPanel = uv;
   #ifdef USE_INSTANCING
     vec3 carvingScale = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
     carvingPosition = position * carvingScale;
@@ -43,6 +48,12 @@ vec3 grainAt(vec3 p, vec3 w) {
 
 const COLOUR = /* glsl */ `
   mat3 sculptureFrame = mat3(sculptureAxis, sculptureUp, cross(sculptureAxis, sculptureUp));
+  bool reliefFront = carvingPanel.x > .2;
+  vec4 reliefPoint;
+  if (reliefFront) {
+    reliefPoint = eleusisSample(vec2((carvingPanel.x - .25) / .75, carvingPanel.y));
+    diffuseColor.rgb *= reliefPoint.a;
+  }
   vec3 q = carvingPosition;
   vec3 w = pow(abs(carvingNormal), vec3(4.));
   w /= max(.0001, dot(w, vec3(1.)));
@@ -52,6 +63,7 @@ const COLOUR = /* glsl */ `
   float stoneAge = smoothstep(.415, .57, vDetailFinish.x);
   float bronze = smoothstep(.36, .61, vDetailFinish.y);
   float weather = mix(.25 + .86 * stoneAge, .77, bronze);
+  if (reliefFront) weather *= .34;
   vec3 crystal = grainAt(q * 6.83 + .12, w) - vec3(.5, .16, .5);
   float pitting = max(0., -crystal.b - .265) * 1.2;
   float inclusions = .22 * cloud.r - .1 * cloud.g + .18 * grit.r + .14 * grit.b + .2 * crystal.b - pitting;
@@ -60,6 +72,7 @@ const COLOUR = /* glsl */ `
 `;
 
 const NORMAL = /* glsl */ `
+  if (reliefFront) normal = normalize(sculptureFrame * reliefPoint.xyz);
   // Tangent-space relief from the gradient of this same filtered field. Bound the slope
   // at a grazing silhouette so a sub-pixel pit never turns a face inside out.
   vec3 u = dFdx(-vViewPosition), v = dFdy(-vViewPosition);
@@ -70,12 +83,19 @@ const NORMAL = /* glsl */ `
   normal = normalize(normal - gradient / max(max(abs(area), 1.e-13), 4. * length(gradient)));
 `;
 
+/** Supply a constant zero to the shared program on shapes without an address,
+ * as ShaderMaterial does. This avoids a second UV buffer for every statue. */
+export function plainAddress(material: MeshStandardMaterial): void {
+  Object.assign(material, { defaultAttributeValues: { uv: [0, 0] } });
+}
+
 /** The colour and the finish have already been read in the material's vertex shader. */
-export function surface(shader: Shader): void {
+export function surface(shader: Shader, material?: MeshStandardMaterial): void {
   const lamp = exhibitLamp(`sculptureFrame * normalize(vec3(${KEY.join(', ')}))`, 'vec3(3.05, 2.94, 2.73)');
   shader.uniforms['mineral'] = { value: grainTile() };
+  shader.uniforms['eleusisTile'] = reliefTile(material);
   shader.vertexShader = HEAD + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERTEX);
-  shader.fragmentShader = HEAD + GRAIN + shader.fragmentShader
+  shader.fragmentShader = HEAD + GRAIN + eleusisRelief + shader.fragmentShader
     .replace(exhibitLight, `reflectedLight.indirectDiffuse *= .69;\n${lamp}`)
     .replace('#include <color_fragment>', '#include <color_fragment>\n' + COLOUR)
     .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + NORMAL)

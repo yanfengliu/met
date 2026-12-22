@@ -25,8 +25,8 @@
  *   program to draw a form (work unit 35: one took 167 to 183 ms). Linked as the layer was made instead, before any form was asked for, they cost
  *   the ready time of a walking start in the Arms and Armor Court about 200 ms.
  */
-import { Box3, BufferAttribute, BufferGeometry, DataTexture, Group, Mesh, NearestFilter, RedFormat, Sphere, UnsignedByteType, Vector3 } from 'three';
-import type { MeshStandardMaterial, Object3D } from 'three';
+import { DataTexture, Group, Mesh, NearestFilter, RedFormat, UnsignedByteType, Vector3 } from 'three';
+import type { BufferGeometry, MeshStandardMaterial, Object3D } from 'three';
 
 import { foldState, STATE_WIDTH } from '../build/detail.js';
 import type { DetailObject } from '../build/detail.js';
@@ -34,9 +34,11 @@ import { FORMS } from '../build/form-kinds.js';
 import { formBytes, formKey } from '../build/forms.js';
 import type { FormData, FormRegistry } from '../build/forms.js';
 import type { FormRecord } from '../build/types.js';
+import { mountField } from '../model/collection/sculpture/slab-light.js';
 import type { FormAsk, FormBuilds, TileAnswer } from './detail-builds.js';
-import { FORM_COLOUR, FORM_FINISH, detailMaterial } from './detail-material.js';
-import { FORM_PATTERN, fillTile, patternTile } from './detail-pattern.js';
+import { geometryOf, standInForm } from './detail-geometry.js';
+import { detailMaterial } from './detail-material.js';
+import { fillTile, patternTile } from './detail-pattern.js';
 import { NEAR, nearObject, nearSet } from './detail-near.js';
 import type { NearObject, NearRule, NearSet, NearTier } from './detail-near.js';
 import { opensUnderCut } from './section-cut.js';
@@ -81,7 +83,7 @@ export interface DetailOptions {
 
 interface Kept {
   readonly form: FormData;
-  readonly bytes: number;
+  bytes: number;
   geometry: BufferGeometry | null;
   /** Objects drawn in it now. */
   users: number;
@@ -90,34 +92,6 @@ interface Kept {
 }
 
 const EMPTY: NearSet = { wanted: [], tiers: [], ahead: [], triangles: 0, calls: 0 };
-
-/** A form of one triangle with a form's attributes, the pattern's too when `patterned`: a stand-in's, whose program is the one a form of it draws with. */
-function standInForm(patterned: boolean): FormData {
-  return {
-    position: new Float32Array([0, 0, 0, 0.01, 0, 0, 0, 0.01, 0]),
-    normal: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
-    colour: new Uint8Array(9),
-    finish: new Uint8Array(9),
-    index: new Uint16Array([0, 1, 2]),
-    ...(patterned ? { pattern: new Float32Array(12) } : {}),
-    triangles: 1,
-    min: [0, 0, 0],
-    max: [0.01, 0.01, 0],
-  };
-}
-
-function geometryOf(form: FormData): BufferGeometry {
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(form.position, 3));
-  geometry.setAttribute('normal', new BufferAttribute(form.normal, 3));
-  geometry.setAttribute(FORM_COLOUR, new BufferAttribute(form.colour, 3, true));
-  geometry.setAttribute(FORM_FINISH, new BufferAttribute(form.finish, 3, true));
-  if (form.pattern !== undefined) geometry.setAttribute(FORM_PATTERN, new BufferAttribute(form.pattern, 4));
-  geometry.setIndex(new BufferAttribute(form.index, 1));
-  geometry.boundingBox = new Box3(new Vector3(...form.min), new Vector3(...form.max));
-  geometry.boundingSphere = geometry.boundingBox.getBoundingSphere(new Sphere());
-  return geometry;
-}
 
 export class DetailLayer {
   readonly root = new Group();
@@ -439,7 +413,13 @@ export class DetailLayer {
   private enter(i: number, tier: NearTier, kept: Kept): void {
     const object = this.objects[i];
     if (object === undefined) return;
-    kept.geometry ??= geometryOf(kept.form);
+    if (!kept.geometry) {
+      kept.geometry = geometryOf(kept.form, object.detail.record);
+      if (kept.form.relief) mountField(this.material, kept.geometry, kept.form.relief);
+      const bytes = kept.geometry.hasAttribute('uv') ? kept.geometry.getAttribute('uv').array.byteLength : 0;
+      this.bytes += bytes;
+      kept.bytes += bytes;
+    }
     kept.users += 1;
     const mesh = new Mesh(kept.geometry, kept.form.pattern === undefined ? this.material : (this.patterned ?? this.material));
     mesh.name = `detail:${String(i)}${tier === 'mid' ? ':mid' : ''}`;

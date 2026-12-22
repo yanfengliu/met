@@ -11,6 +11,7 @@ export function wallWork(entry: PlaceholderEntry): boolean {
 /** A relief can carry a grid on its existing raised face. Leave installation photographs out.
  * The Raemkai installation, for instance, has its own model of the carved walls. */
 export function sampledPanel(entry: PlaceholderEntry): boolean {
+  if (entry.id === 248899) return false; // Carved fragments of the Great Eleusinian Relief.
   return entry.kind === 'slab' && entry.display === 'wall' && /^(?:relief|panel|stele|stela|frieze)\b/i.test(entry.objectName)
     && entry.publicDomain && entry.image !== undefined && !/gallery/i.test(entry.image.url)
     && Math.min(entry.image.width, entry.image.height) >= 128; // Each cell needs at least one source pixel.
