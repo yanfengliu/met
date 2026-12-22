@@ -4,7 +4,7 @@
 import { bell, curve, oval, place, shell, spot, sweep, TAU, turn } from './carve.js';
 import type { Node } from './carve.js';
 import type { Out } from './out.js';
-import { clamp, mix, noise, smooth, Z } from './vec.js';
+import { clamp, lerp, mix, noise, smooth, Z } from './vec.js';
 import type { V3 } from './vec.js';
 
 export interface Face {
@@ -29,6 +29,9 @@ export interface Face {
   readonly worn?: number;
   readonly young?: number;
   readonly beard?: number;
+
+  /** Follow a wave across the scalp. Return the new row height and radial relief in mm. */
+  readonly comb?: (height: number, angle: number) => readonly [number, number];
   /** Relief of the locks and sockets along one continuous surface of the skull. */
   readonly hair?: (x: number, y: number, z: number) => number;
 }
@@ -188,25 +191,37 @@ function trace(y: number, x: number, s: Face): number {
 /** More stations around the eyes, nose and mouth, with finer angular steps across the face.
  * Closed even where the part is seen from underneath. */
 export function visage(out: Out, s: Face): void {
+  const hair = s.hair ?? s.comb;
   const rows: number[] = [];
   outline.forEach(([h], i) => {
     const next = outline[i + 1]?.[0];
     if (next === undefined) return;
-    const step = h >= -73 && h <= 16 ? 1.08 : s.hair && h > 0 ? 1.52 : 4.2;
+    const step = h >= -73 && h <= 16 ? 1.08 : hair && h > 0 ? 1.52 : 4.2;
     const n = out.far
-      ? (s.hair && h >= -73 && (s.distant ?? 1) > .8 ? 2 : 1)
+      ? (hair && h >= -73 && (s.distant ?? 1) > .8 ? 2 : 1)
       : Math.max(2, Math.round((next - h) * (s.sampling ?? 1) / step));
     for (let k = 0; k < n; k++) rows.push(mix(h, next, k / n));
   });
   rows.push(108);
   const sections = rows.map(y => s.polished ? rounded(y, s) : section(y, s));
-  const angle = (a: number): number => a - (s.polished ? .582 : s.hair ? .45 : .63) * Math.sin(a);
-  const n = out.far ? Math.round((s.hair ? 56 : 32) * (s.distant ?? 1)) : Math.round((s.hair ? 158 : 124) * (s.sampling ?? 1));
+  const at = (height: number, start: number): V3 => {
+    let j = start;
+    while (j > 0 && height < (rows[j] ?? height)) j--;
+    while (j + 1 < rows.length && height > (rows[j + 1] ?? height)) j++;
+    const a = sections[j] ?? [0, 0, 0], b = sections[j + 1];
+    const low = rows[j] ?? height, high = rows[j + 1] ?? height;
+    return b && high > low ? lerp(a, b, (height - low) / (high - low)) : a;
+  };
+  const angle = (a: number): number => a - (s.polished ? .582 : hair ? .45 : .63) * Math.sin(a);
+  const n = out.far ? Math.round((hair ? 56 : 32) * (s.distant ?? 1)) : Math.round((hair ? 158 : 124) * (s.sampling ?? 1));
   const count = rows.length - 1;
   const shades = new Float32Array(n * rows.length);
   shell(out, n, count, (a, t) => {
     const j = Math.round(t * count), i = Math.round(a / TAU * n);
-    const row = rows[j] ?? 0, [w, front, back] = sections[j] ?? [0, 0, 0];
+    const base = rows[j] ?? 0;
+    const wave = s.comb?.(base, angle(a));
+    const row = wave?.[0] ?? base;
+    const [w, front, back] = row === base ? sections[j] ?? [0, 0, 0] : at(row, j);
     const alpha = angle(a), x = w * Math.sin(alpha);
     const h = s.trace && Math.cos(alpha) > 0 ? trace(row, Math.abs(x), s) : row;
     const y = h + (s.young ?? 0) * Math.max(-h, 0) * .17;
@@ -220,7 +235,7 @@ export function visage(out: Out, s: Face): void {
     shades[j * n + i] = cos > 0 ? reliefShade(Math.abs(x), h, s) : 1;
     const wear = (s.worn ?? 0) * (noise(x / 22, y / 18, z / 18) * .58 + noise(x / 6, y / 7, z / 7) * .18);
     const p = s.planes?.([x, y, z]) ?? [x, y, z];
-    const depth = s.hair?.(...p) ?? 0;
+    const depth = wave?.[1] ?? s.hair?.(...p) ?? 0;
     const relief = depth / Math.max(1, Math.hypot(x, y - 5, z + 12));
     return [p[0] + wear * Math.sin(alpha) + p[0] * relief, p[1] + (p[1] - 5) * relief, p[2] + wear * cos + (p[2] + 12) * relief];
   }, (a, t) => shades[Math.round(t * count) * n + Math.round(a / TAU * n)] ?? 1);

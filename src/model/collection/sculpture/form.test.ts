@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { FORMS } from '../../../build/form-kinds.js';
 import { buildForm, digest } from '../../../build/forms.js';
-import { partVolumes } from '../../lib/facing.js';
+import { inwardAlong, partVolumes } from '../../lib/facing.js';
 import { CATALOGUE } from '../catalogue.js';
 import { shadowOf, SHADOW_SIDE } from './contact.js';
 import { CARVING_DIGESTS, sculptureRecord } from './digests-testing.js';
@@ -42,7 +42,11 @@ describe('the sculptures in Engelhard Court and Gallery 153', () => {
       const geometry = new BufferGeometry();
       geometry.setAttribute('position', new BufferAttribute(near.position, 3));
       geometry.setIndex(new BufferAttribute(near.index, 1));
-      const parts = partVolumes(geometry, new Vector3(0, 1, 0));
+      const up = new Vector3(0, 1, 0);
+      const parts = partVolumes(geometry, up);
+      // A skewed end fan can turn back through a fold without reversing the
+      // whole piece. Scan the close version as well as the one used to walk.
+      expect(inwardAlong(geometry, up, 208)).toEqual({ lines: 0, worst: 0, at: null });
       expect(parts.length).toBeGreaterThan(0);
       expect(parts.filter(p => p.volume <= p.noise)).toEqual([]);
       geometry.dispose();

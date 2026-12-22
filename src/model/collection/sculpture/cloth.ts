@@ -1,7 +1,7 @@
 /** A length of drapery carried on two edges. The direction at each station
  * is the outside of the material, which can turn from the figure's front,
  * over the crest of a shoulder and down the back in the same strip. */
-import { shell } from './carve.js';
+import { shell, TAU } from './carve.js';
 import type { Out } from './out.js';
 import { clamp, lerp, mad, norm, smooth } from './vec.js';
 import type { V3 } from './vec.js';
@@ -15,6 +15,8 @@ interface Folds {
   readonly shift?: (p: V3, u: number, s: number) => V3;
   readonly sides?: readonly [number, number];
   readonly density?: number;
+  /** The end rises or dips across its width. Keep both lips at the same station. */
+  readonly shapedHem?: boolean;
   /** Use when the leading edge lies to the viewer’s left on a descending fold. */
   readonly reverse?: boolean;
 }
@@ -35,7 +37,7 @@ export function drape(o: Out, rows: readonly Drapery[], cut: Folds): void {
     const a: V3 = [v(0), v(1), v(2)], b: V3 = [v(3), v(4), v(5)];
     return { s, a, b, axis: norm([v(6), v(7), v(8)]), high: v(9), radius: v(10) };
   });
-  shell(o, o.far ? sides[0] : sides[1], steps, (angle, t) => {
+  const sample = (angle: number, t: number): V3 => {
     const frame = frames[Math.round(t * steps)];
     if (!frame) throw new Error('Drape station missing');
     const { s, a, b, axis, high, radius } = frame;
@@ -44,5 +46,27 @@ export function drape(o: Out, rows: readonly Drapery[], cut: Folds): void {
     const lift = high * 4 * u * (1 - u) + cut.fold(u, s);
     const p = mad(lerp(a, b, u), axis, radius * h + fade * lift);
     return cut.shift ? cut.shift(p, u, s) : p;
-  });
+  };
+  const count = o.far ? sides[0] : sides[1];
+  if (cut.shapedHem) {
+    if (count % 2) throw new Error('A shaped hem needs paired front and back samples');
+    const first = o.grid(count, steps + 1, (i, j) => sample(i * TAU / count, j / steps), { wrap: true });
+    hem(o, first, count, false);
+    hem(o, first + steps * count, count, true);
+  } else shell(o, count, steps, sample);
+}
+
+/** Close each strip across the thickness. A fan from the average of a
+ * scalloped rim would cut the cloth and turn parts of it inside out. */
+function hem(o: Out, first: number, count: number, end: boolean): void {
+  const n = Math.floor(count / 4);
+  const at = (i: number): V3 => {
+    const p = (first + (i + count) % count) * 3;
+    return [o.pos[p] ?? 0, o.pos[p + 1] ?? 0, o.pos[p + 2] ?? 0];
+  };
+  for (let i = -n; i < n; i++) {
+    const indices = [i, i + 1, count / 2 - i - 1, count / 2 - i].map(k => (k + count) % count);
+    const panel = [...new Set(indices)].map(at);
+    o.polygon(end ? panel : panel.reverse());
+  }
 }

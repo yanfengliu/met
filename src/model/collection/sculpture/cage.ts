@@ -134,10 +134,13 @@ export class Cage {
     }
   }
 
-  draw(out: Out, levels = out.far ? 0 : 2): void {
+  /** Model small features on the subdivided surface so normals, silhouettes
+   * and contacts all follow the same continuous deformation. */
+  draw(out: Out, levels = out.far ? 0 : 2, warp?: (p: V3) => V3): void {
     let net: Net = { points: this.points, faces: this.faces };
     for (let i = 0; i < levels; i++) net = refine(net, false);
-    draw(out, refine(net, true));
+    const limit = refine(net, true);
+    draw(out, warp ? { points: limit.points.map(warp), faces: limit.faces } : limit);
   }
 }
 
