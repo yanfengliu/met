@@ -11,9 +11,11 @@ import { Color, DataTexture, FloatType, LinearFilter, MeshStandardMaterial, Near
 import type { Material } from 'three';
 
 import { surfaced } from '../finishes.js';
+import { grainTile } from '../finish-grain.js';
 import { SAMPLE_SIDE, writeSamples } from '../galleries/samples-decode.js';
 import { sampledPanel } from '../galleries/wall-work.js';
 import { exhibitLight } from './exhibit-light.js';
+import { bellRatio } from './philae.js';
 import { COLLECTION_SAMPLES } from './samples.js';
 import type { PlaceholderEntry } from './types.js';
 
@@ -83,7 +85,7 @@ export function artTable(surfaces: readonly ArtSurface[]): DataTexture {
     const [slot, sx, sy] = gridOf(s.entry);
     set(i, 0, [s.x, s.z, sx, sy]);
     set(i, 1, linear(s.entry.colour));
-    set(i, 2, [s.roughness, s.metalness, slot, 0]);
+    set(i, 2, [s.roughness, s.metalness, slot, bellRatio(s.entry.id) > 1 ? 1 : 0]);
   });
   const texture = new DataTexture(data, width, height, RGBAFormat, FloatType);
   texture.magFilter = NearestFilter;
@@ -100,6 +102,7 @@ varying vec3 vArtColour;
 varying vec2 vArtSurface;
 flat varying float vArtSlot;
 varying vec2 vArtUV;
+varying vec4 vCapital;
 `;
 
 const VERTEX_MAIN = /* glsl */ `
@@ -122,6 +125,7 @@ const VERTEX_MAIN = /* glsl */ `
   vArtColour = texelFetch(artTable, ivec2(artBest, 1), 0).rgb;
   vec4 artSurface = texelFetch(artTable, ivec2(artBest, 2), 0);
   vArtSurface = artSurface.xy;
+  vCapital = vec4(position, artSurface.w);
   // Only the frontmost +Z face. A relief also has a recessed +Z face and vertical sides.
   vArtSlot = normal.z > 0.5 && position.z > 0.499 ? artSurface.z : -1.0;
   vec2 artScale = texelFetch(artTable, ivec2(artBest, 0), 0).zw;
@@ -130,6 +134,8 @@ const VERTEX_MAIN = /* glsl */ `
 
 const FRAGMENT_PARS = /* glsl */ `
 uniform highp sampler2D artAtlas;
+uniform sampler2D carvingGrain;
+varying vec4 vCapital;
 varying vec3 vArtColour;
 varying vec2 vArtSurface;
 flat varying float vArtSlot;
@@ -138,6 +144,16 @@ varying vec2 vArtUV;
 
 const FRAGMENT_COLOUR = /* glsl */ `
   vec3 artColour = vArtColour;
+  if (vCapital.w > .5) {
+    vec3 p = vCapital.xyz;
+    vec2 uv = p.xy + vec2(.73, -.35) * p.z;
+    vec3 stone = texture(carvingGrain, uv * 1.72).rgb - .5;
+    float fleck = texture(carvingGrain, uv * 4.6).b - .5;
+    float grain = dot(stone, vec3(.51, .18, .49)) + .46 * fleck;
+    // The stone just behind a petal is shaded by its overhang. Keep the broken top in the light.
+    float unlit = 1. - smoothstep(.315, .403, length(p.xz) - .075 * p.y * p.y);
+    artColour *= vec3(1.05, .99, .92) * max(.19, 1. + grain) * (1. - .41 * unlit * (1. - smoothstep(.81, .92, p.y)));
+  }
   if (vArtSlot >= 0.0 && all(lessThanEqual(abs(vArtUV - 0.5), vec2(0.5)))) {
     // Filter only between this work's outer cell centres. Match the numbered galleries' picture lighting.
     float artSide = ${SAMPLE_SIDE.toFixed(1)};
@@ -164,6 +180,7 @@ export function artMaterial(name: string, surfaces: readonly ArtSurface[]): Mesh
   material.onBeforeCompile = (shader) => {
     atlas ??= makeAtlas();
     shader.uniforms['artAtlas'] = { value: atlas };
+    shader.uniforms['carvingGrain'] = { value: grainTile() };
     shader.uniforms['artTable'] = { value: table };
     shader.uniforms['artCount'] = { value: surfaces.length };
     shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${VERTEX_PARS}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERTEX_MAIN}`);

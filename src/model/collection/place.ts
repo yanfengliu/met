@@ -17,6 +17,7 @@ import { CATALOGUE } from './catalogue.js';
 import { block, bust, canvas, dish, figureGroup, jar, recumbentFigure, slab, standingFigure, unitBox } from './kinds.js';
 import { artMaterial, finishOf, giltMaterial, plinthMaterial, vitrineGlass } from './material.js';
 import type { ArtSurface } from './material.js';
+import { bellRatio, philaeCapital } from './philae.js';
 import { courtFigure } from './sculptures.js';
 import type { PlaceholderEntry } from './types.js';
 
@@ -70,7 +71,7 @@ export function formOf(entry: PlaceholderEntry): BufferGeometry {
     case 'frame':
       return canvas();
     case 'plinth':
-      return block();
+      return philaeCapital(entry.id) ?? block();
   }
 }
 
@@ -149,8 +150,9 @@ export function artworkPieces(entry: PlaceholderEntry, at: Placement, form = for
   const ph = at.plinth ?? pedestal?.h ?? plinthHeight(entry);
   const pw = pedestal?.w ?? Math.max(0.45, w + 0.2);
   const pd = pedestal?.d ?? Math.max(0.45, d + 0.2);
+  const flare = bellRatio(entry.id);
   return [
-    { geometry: form, role: 'object', matrix: placed(at.x, at.floor + ph, at.z, at.facing, w, h, d) },
+    { geometry: form, role: 'object', matrix: placed(at.x, at.floor + ph, at.z, at.facing, w * flare, h, d * flare) },
     { geometry: box, role: 'plinth', matrix: placed(at.x, at.floor, at.z, at.facing, pw, ph, pd) },
   ];
 }

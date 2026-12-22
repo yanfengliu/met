@@ -1,9 +1,9 @@
 # High-quality artifacts and exhibits, the armour first
 
 Status: active
-Owner: Claude on main, from the Windows machine (coordinator)
+Owner: Codex on main for the Dendur and gallery display pass
 Created: 2026-12-17
-Updated: 2026-12-17
+Updated: 2026-12-22
 
 ## Problem and outcome
 
@@ -78,6 +78,10 @@ Counted on 2026-12-17 from the records and placements on main at `248eb36`, by a
 The order follows the census above: after the owner's own subject, the families that fill the most rooms, and first of all the two things that cost least for what they show (step 2's engine and step 3's data).
 
 ## Outcome
+
+### Dendur and gallery displays, 2026-12-22
+
+Resumed on `65c2e08530da8dd0e50124b665522f71b32d62c3`. The first gallery inspection found the block in front of the temple, uncarved walls, plain display hoods and the Berlin Painter's missing reverse. Codex owns Dendur, case optics, integration and verification. The frames worker owns rail finishes, the amphora worker owns object 254896 and the gallery worker maintains a local before and after gallery in `output/museum-gallery/`. Check the finished views against their source photographs, preserve the cards, collision and cuts, run the full gates and record independent review. The rest of the unit including the remaining armours stays open.
 
 On main: the sight distance of Approach 4a (a material's flag, the filter with its guards, their tests and the drawn-cost reading over the finished model), pushed at `74e3a9c` on 2026-12-17 with `npm run verify` and `npm run budgets` passing on this machine. It changes no frame until a material carries the flag, and the Apple M5 has not run the budgets on it. No form of this unit is on main yet.
 
