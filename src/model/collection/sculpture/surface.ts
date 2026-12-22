@@ -5,6 +5,7 @@ import { grainTile } from '../../finish-grain.js';
 import { eleusisRelief } from './eleusis-texture.js';
 import { reliefTile } from './slab-light.js';
 import { exhibitLamp, exhibitLight } from '../exhibit-light.js';
+import { CRYSTAL_FREQUENCY, facets } from './facets.js';
 import { KEY } from './occlusion.js';
 import { sculptureShadow } from './shadow-filter.js';
 
@@ -40,6 +41,7 @@ const VERTEX = /* glsl */ `
 
 const GRAIN = /* glsl */ `
 uniform sampler2D mineral;
+uniform sampler2D facets;
 vec3 grainAt(vec3 p, vec3 w) {
   return texture(mineral, p.yz).rgb * w.x
        + texture(mineral, p.zx).rgb * w.y
@@ -65,23 +67,29 @@ const COLOUR = /* glsl */ `
   float bronze = smoothstep(.36, .61, vDetailFinish.y);
   float weather = mix(.25 + .86 * stoneAge, .77, bronze);
   if (reliefFront) weather *= .34;
-  vec3 crystal = grainAt(q * 6.83 + .12, w) - vec3(.5, .16, .5);
-  float pitting = max(0., -crystal.b - .265) * 1.2;
-  float inclusions = .22 * cloud.r - .1 * cloud.g + .18 * grit.r + .14 * grit.b + .2 * crystal.b - pitting;
+  // Use the same footprints for height, colour and normal, including
+  // the minified faces of the form that is drawn from the aisle.
+  vec3 cell = q * ${String(CRYSTAL_FREQUENCY)} + .12;
+  vec4 cx = texture(facets, cell.yz);
+  vec4 cy = texture(facets, cell.zx);
+  vec4 cz = texture(facets, cell.xy);
+  vec2 flecks = cx.ba * w.x + cy.ba * w.y + cz.ba * w.z;
+  vec2 yz = (cx.rg * 255. - 128.) * (w.x / 512.);
+  vec2 zx = (cy.rg * 255. - 128.) * (w.y / 512.);
+  vec2 xy = (cz.rg * 255. - 128.) * (w.z / 512.);
+  vec3 slope = vec3(zx.y + xy.x, xy.y + yz.x, yz.y + zx.x);
+  float variance = max(0., flecks.y * (255. / 4096.) - dot(slope, slope));
+  float crystal = flecks.x - .5;
+  float pitting = max(0., -crystal - .265) * 1.2;
+  float inclusions = .22 * cloud.r - .1 * cloud.g + .18 * grit.r + .14 * grit.b + .2 * crystal - pitting;
   diffuseColor.rgb *= max(.36, 1. + weather * inclusions);
   diffuseColor.rgb *= 1. + weather * vec3(.03, -.068, -.155) * (cloud.g + .42 * grit.r);
 `;
 
 const NORMAL = /* glsl */ `
   if (reliefFront) normal = normalize(sculptureFrame * reliefPoint.xyz);
-  // Tangent-space relief from the gradient of this same filtered field. Bound the slope
-  // at a grazing silhouette so a sub-pixel pit never turns a face inside out.
-  vec3 u = dFdx(-vViewPosition), v = dFdy(-vViewPosition);
-  vec3 r = cross(v, normal), s = cross(normal, u);
-  float area = dot(u, r);
-  float height = (.00016 * cloud.r + .000092 * crystal.b + .000044 * grit.b - .00011 * pitting) * weather;
-  vec3 gradient = (r * dFdx(height) + s * dFdy(height)) * sign(area);
-  normal = normalize(normal - gradient / max(max(abs(area), 1.e-13), 4. * length(gradient)));
+  vec3 localSlope = sculptureFrame * slope * weather;
+  normal = normalize(normal - (localSlope - normal * dot(normal, localSlope)));
 `;
 
 /** Wide, filtered reflections of the glass roof, west wall and limestone paving.
@@ -118,11 +126,12 @@ export function surface(shader: Shader, material?: MeshStandardMaterial): void {
   sculptureShadow(shader);
   const lamp = exhibitLamp(`sculptureFrame * normalize(vec3(${KEY.join(', ')}))`, 'vec3(3.05, 2.94, 2.73)');
   shader.uniforms['mineral'] = { value: grainTile() };
+  shader.uniforms['facets'] = { value: facets() };
   shader.uniforms['eleusisTile'] = reliefTile(material);
   shader.vertexShader = HEAD + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERTEX);
   shader.fragmentShader = HEAD + GRAIN + eleusisRelief + shader.fragmentShader
     .replace(exhibitLight, `reflectedLight.indirectDiffuse *= .69;\n${lamp}\n${COURT}`)
     .replace('#include <color_fragment>', '#include <color_fragment>\n' + COLOUR)
     .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + NORMAL)
-    .replace('roughnessFactor = vDetailFinish.x;', 'roughnessFactor = vDetailFinish.x;\nroughnessFactor = clamp(roughnessFactor + weather * (.14 * grit.r - .06 * grit.b + .11 * pitting), .15, 1.);');
+    .replace('roughnessFactor = vDetailFinish.x;', 'roughnessFactor = vDetailFinish.x;\nroughnessFactor = clamp(roughnessFactor + weather * (.14 * grit.r - .06 * grit.b + .11 * pitting + 1.8 * weather * variance), .15, 1.);');
 }

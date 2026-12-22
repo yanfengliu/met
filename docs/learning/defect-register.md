@@ -2,6 +2,14 @@
 
 Defects the owner reported, each with the symptom as they saw it, what the investigation found, the cause, and the check that covers the defect's class from now on. An entry stays after its gate lands: this is the list of what the gates could not see, which is where the next defect comes from.
 
+## A two-pixel pattern across the marble in raking light (2026-12-22)
+
+The gallery review found a faint square pattern on the Amazon’s forearm and shin. The normal perturbation came from screen derivatives of the pit height. Neighbouring fragments in a two-by-two group shared the same slope. Over 120 × 172 pixels of the arm at 1600 × 900 the mean horizontal differences across even and odd edges were 2.108 and 4.720 grey levels. Vertical differences were 2.204 and 5.081. The difference between the two populations divided by their sum was 0.389.
+
+Use centred differences in the periodic stone field before minification and filter the slopes in the object's frame. A first sample removed the pattern but made the skin too rough in side light. With heights reduced, the same measurements were 2.963 and 2.932 horizontally, 3.208 and 3.182 vertically. The combined bias fell to 0.005.
+
+`tests/e2e/sculpture-light.spec.ts` samples the drawing buffer directly, holds both axes below 0.09 bias, and bounds the differences and mean to reject either a blank or an excessively rough surface.
+
 ## The Amazon's bent knee broke through the back of the short hem (2026-12-22)
 
 The installed view from behind the pier showed vertical islands of skin in the hanging folds. In a fan of 31 rays cast 790 mm above the bottom of the sculpture, eleven met the leg before the cloth. The largest protrusion was 18.89 mm. The front and oblique collection views did not show it.
