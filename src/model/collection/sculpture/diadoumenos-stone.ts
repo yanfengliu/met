@@ -1,6 +1,6 @@
 /** Original low, irregular slab, the strut remains at both arms and the bars
  * from shin to shin and from the trunk to the standing leg. */
-import { bell, curve, loft, place, shell, spow, TAU } from './carve.js';
+import { bell, curve, loft, place, shell, spow, TAU, turn } from './carve.js';
 import type { Out } from './out.js';
 import { basisFrom, dist, noise, smooth, sub } from './vec.js';
 import type { V3 } from './vec.js';
@@ -15,7 +15,7 @@ const edge = [
 function slab(o: Out): void {
   const n = edge.length * (o.far ? 1 : 3), m = o.far ? 4 : 7;
   const stations = [edge.at(-1) ?? [], ...edge, edge[0] ?? [], edge[1] ?? []];
-  const extra = o.far ? 2 : 13;
+  const extra = o.far ? 2 : 11;
   shell(o, n, m + extra, (a, v) => {
     const j = Math.round(v * (m + extra)), t = Math.min(1, j / m);
     const u = 1 + a * edge.length / TAU;
@@ -30,6 +30,19 @@ function slab(o: Out): void {
     const u0 = -117 + (x + 117) * scale, v0 = 81 + (z - 81) * scale;
     return [u0, 22.6 + .048 * u0 - .021 * v0, v0];
   }, (a, t) => 1 - smooth(.73, .53, t) * (.086 + .061 * Math.sin(7 * a) + .124 * (1 - t)));
+}
+
+/** The dark infill below the raised heel is visible in both front views.
+ * Narrow it towards the toes so its flanks sit back from the arch. */
+function heelWeb(o: Out): void {
+  place(o, [19, 0, -194], turn(64.98), 1, () => {
+    loft(o, [[0, 23, 68, 15, 58], [0, 34, 68, 18, 64],
+      [0, 49, 58, 19, 60], [0, 73, 37, 20, 56], [0, 103, 10, 20, 37], [0, 118, 1, 14, 20]],
+    [8, 17], ([x, y, z]) => {
+      const g = noise(x / 13, y / 9, z / 8);
+      return [x + 2.4 * g, y + 1.6 * g, z + 2.1 * g];
+    }, (_a, u) => .807 - .112 * u, 2);
+  });
 }
 
 function block(o: Out, start: V3, end: V3, width: number, depth: number, forward: V3): void {
@@ -50,6 +63,7 @@ function block(o: Out, start: V3, end: V3, width: number, depth: number, forward
 export function stone(o: Out): void {
   o.part('base', () => { slab(o); });
   o.part('struts', () => {
+    heelWeb(o);
     block(o, [296, 1492, 7], [301, 1640, 105], 27, 26, [.09, -.33, 1]);
     block(o, [-276, 1448, 24], [-293, 1547, 35], 14.5, 39, [.27, 0, 1]);
     block(o, [-101, 397, 18], [27, 422, -35], 30, 22, [.2, 0, 1]);

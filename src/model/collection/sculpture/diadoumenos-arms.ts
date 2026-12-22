@@ -1,10 +1,10 @@
 /** The left arm folds up past the narrow marble bridge to the surviving fist.
  * The opposite arm breaks diagonally above the chip in the forearm. */
-import { bell, loft, spot, sweep } from './carve.js';
+import { bell, loft, place, spot, sweep } from './carve.js';
 import type { Node } from './carve.js';
 import type { Limb } from './limb.js';
 import type { Out } from './out.js';
-import { noise, smooth } from './vec.js';
+import { basisFrom, noise, smooth } from './vec.js';
 
 export const broken: Limb = {
   start: [-.94, -.34, .09], forward: [.18, -.1, 1], end: [-.26, .88, .4],
@@ -56,26 +56,50 @@ export const folded: Limb = {
     const ridge = Math.sin(a * 4 - j * .28) * bell((j - 12.8) / 1.92);
     const tendon = spot((j - 16.7) / 2.1, (y - 1680) / 15) * Math.cos((z - 134) * .27);
     return [x + 11 * outer - 3.2 * ridge, y - 9 * triceps + 6 * crest + 2.1 * tendon,
-      z + 28 * crest - 11 * cord + 3 * ridge];
+      z + 28 * crest - 11 * cord + 3 * ridge - 15.8 * smooth(107, 153, z) *
+        spot((x - 246) / 49, (y - 1647) / 38)];
   },
 };
 
+/** The conspicuous short broken end faces outward. Its remaining joint
+ * tapers at the back of the hand. A series of inward sections picks up
+ * the pitted face of the break and keeps its edge blunt. */
+function stump(o: Out): void {
+  place(o, [268.5, 1652, 163], basisFrom([-.338, -.279, 1], [0, 1, 0]), 1, () => {
+    loft(o, [
+      [9, -14, 2, 13.6, 14], [3.4, -2, 1.5, 14.2, 14], [0, 10, 0, 13.6, 13.8],
+      [-1, 18, 0, 12, 13], [-1, 20, 0, 10.7, 11.2],
+      [-1, 20.4, 0, 8, 8.4], [-1, 20.6, 0, 4, 4], [-1, 20.7, 0, 1.4, 1.4],
+    ], [6, 18], ([x, y, z], a) => {
+      const lip = smooth(10, 20, y);
+      const grain = noise(x / 3.42, y / 5.7, z / 3.67) + .38 * noise(z, x, y);
+      const q = (1 + lip * (.062 * Math.sin(3 * a) + .039 * grain));
+      return [q * x, y + lip * (1.49 * grain + z * .28), q * z];
+    }, (a, t) => .946 + .094 * Math.cos(a) + .044 * Math.sin(9 * a + t * 31), 2);
+  });
+}
+
 function digits(o: Out): void {
   const fingers: Node[][] = [
-    [[236, 1646, 107, 16], [217, 1640, 104, 13], [204, 1639, 114, 12], [202, 1637, 125, 8]],
-    [[239, 1677, 111, 15], [211, 1660, 118, 15], [210, 1638, 128, 12], [218, 1623, 128, 10], [221, 1622, 126, 6]],
-    [[271, 1670, 134, 16], [238, 1672, 138, 15], [219, 1655, 148, 14], [227, 1634, 145, 12], [241, 1617, 136, 8]],
-    [[294, 1666, 139, 15], [266, 1668, 154, 16], [241, 1645, 165, 15], [243, 1617, 158, 13], [249, 1607, 149, 11]],
-    [[297, 1661, 151, 15], [282, 1656, 164, 14], [268, 1649, 174, 13], [263, 1643, 181, 12]],
+    [[236, 1646, 107, 16], [217, 1640, 104, 13], [204, 1639, 114, 12], [202, 1637, 124, 8.36], [203, 1637, 128, 4]],
+    [[241, 1671, 116, 11.5], [211, 1665, 116, 14], [209, 1639, 125, 11.8], [214, 1622, 128, 10.4], [218, 1619, 125, 6.1]],
+    [[266, 1673, 132, 10], [240, 1674, 142, 15], [222, 1651, 146, 13], [230, 1630, 146, 13], [243, 1614, 141, 10]],
+    [[288, 1668, 137, 11.72], [265, 1665, 154, 17], [244, 1644, 166, 16.8], [248, 1619, 157, 14], [254, 1605, 151, 9.8]],
   ];
+  stump(o);
   for (const [index, finger] of fingers.entries()) {
     sweep(o, finger, {
-      sides: [6, 14], steps: 4, depth: .93,
+      sides: [6, index === 3 ? 20 : 16], steps: index === 3 ? 6 : 4, depth: .965,
       warp: ([x, y, z], a, t) => {
-        const broken = smooth(.44, .92, t) * smooth(1, 4, index);
+        const broken = smooth(.44, .77, t) * smooth(1, 3, index);
+        const side = x - 249 + .171 * (y - 1627);
+        const loss = index === 3 ? smooth(.277, .532, t) *
+          Math.max(0, z - 163 + .36 * side - .39 * (y - 1624)) : 0;
         const chip = broken * noise(x / 4, y / 3, z / 4);
         const nail = spot((x - 214) / 7, (y - 1631) / 10) * smooth(131, 138, z);
-        return [x + 1.29 * chip, y + chip * 2.08, z + nail + 1.47 * chip - .74 * Math.cos(3 * a)];
+        const facet = Math.cos(4 * a) * smooth(0, .412, t) * (1 - .51 * smooth(.67, 1, t));
+        return [x + chip - .094 * loss, y + chip * 1.61 - 1.11 * facet,
+          z + nail + 1.61 * chip - 1.03 * facet - .774 * loss];
       },
       shade: (a, t) => .94 + .09 * Math.cos(a) + .05 * Math.cos(4 * Math.PI * t),
     });

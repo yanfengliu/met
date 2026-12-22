@@ -1,6 +1,6 @@
 /** Diadoumenos, 25.78.56. Contacts and hand measurements of the four
  * photographs in docs/research/diadoumenos.md. */
-import { Box3, BufferAttribute, BufferGeometry, Matrix4, Vector3 } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, DoubleSide, Matrix4, Ray, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -140,6 +140,27 @@ for (const near of [false, true]) describe(near ? 'Diadoumenos close view' : 'Di
         const g = pieces.get(name)?.mesh;
         expect(g && tree?.intersectsGeometry(g, matrix), body + ' touches ' + name).toBe(true);
       }
+    }
+    // DT11982 shows the oval fracture in front of the folded hand. Check
+    // the left edge as well as the centre, where the hand can hide the chip.
+    for (const x of [.257, .261, .265]) {
+      const ray = new Ray(new Vector3(x, 1.645, .34), new Vector3(0, 0, -1));
+      const at = (name: string): number => pieces.get(name)?.tree.raycastFirst(ray)?.point.z ?? NaN;
+      expect(at('fist') - at('body')).toBeGreaterThan(.006);
+    }
+    // The turned foot touches the bed at the ball as well as the tips.
+    // Further back, the narrow web meets both heel and slab.
+    for (const [x, z, heel] of [[.15, -.133, false], [.041, -.184, true]] as const) {
+      const ray = new Ray(new Vector3(x, -.04, z), new Vector3(0, 1, 0));
+      const hits = (name: string): number[] =>
+        (pieces.get(name)?.tree.raycast(ray, DoubleSide) ?? []).map(h => h.point.y).sort((a, b) => a - b);
+      const sole = hits('body')[0] ?? NaN, bed = hits('base').at(-1) ?? NaN;
+      if (heel) {
+        const web = hits('struts');
+        expect(web[0]).toBeLessThan(bed);
+        expect(web.at(-1)).toBeGreaterThan(sole);
+        expect(sole - bed).toBeGreaterThan(.044);
+      } else expect(sole).toBeLessThan(bed);
     }
     const marble = b.triangles['marble'] ?? 0, plaster = b.triangles['plaster'] ?? 0;
     expect(plaster).toBeGreaterThan(b.total * .128);

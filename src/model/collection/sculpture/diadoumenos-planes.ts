@@ -20,17 +20,18 @@ function trunk(o: Out, i: number, x: number, y: number, z: number): void {
     d = smooth(29, -61, z) * (6 * spine - 7 * scapula + 4 * bone - 5 * flex + 6 * dimples);
   } else {
     const n = x + 29 - .12 * (y - 1140);
-    const navel = spot(n / 10.2, (y - 1142 - n * .28) / 7.6);
-    const lip = spot(n / 15, (y - 1134 - n * .24) / 5.8);
+    const navel = spot(n / 10.89, (y - 1142 - n * .169) / 5.96);
+    const lip = spot(n / 15, (y - 1134 - n * .151) / 6.2);
     const lower = spot(q / 11.5, (h - 1199) / 74);
     const arch = 1292 - .153 * u - u * u * .00274;
-    const ridge = spot((h - arch) / 15, (u - 50) / 84);
-    const dip = spot((h - arch + 20) / 15, (u - 58) / 70);
+    const ridge = spot((h - arch) / 21, (u - 50) / 84);
+    const dip = spot((h - arch + 23) / 16, (u - 58) / 70);
     const waist = spot((h - 1210 + .18 * u) / 11, (u - 52) / 63);
     const iliac = 101 + (h - 1100) * .23;
     const flank = spot((u - iliac) / 16, (h - 1110) / 75);
     const sternum = spot((q - 4) / 11.4, (h - 1394) / 89);
-    const shelf = 1318 + .0029 * (u - 62) ** 2 + 7 * side;
+    const shelf = 1312 + .0054 * (u - 62) ** 2 + 6 * side;
+    const roll = spot((h - shelf - 40) / 26, (u - 81) / 74);
     const under = spot((h - shelf) / 12, (u - 78) / 59);
     const axilla = spot((u - 160 - (h - 1394) * .61) / 16, (h - 1418) / 60);
     const ridgeX = side < 0 ? -118 : 80, ridgeY = side < 0 ? 1343 : 1351;
@@ -44,11 +45,11 @@ function trunk(o: Out, i: number, x: number, y: number, z: number): void {
     const rib = spot((u - 152) / 28, (h - 1333 + .56 * (u - 156)) / 66);
     const riblets = Math.cos((h - .57 * (u - 152)) * .175) * rib;
     const cords = spot((u - (h - 1512) * .56) / 12, (h - 1565) / 48);
-    d = smooth(38, 109, z) * (-16 * navel + 3.2 * lip - 8 * lower +
-      8 * ridge - 3.8 * dip - 4.9 * waist - 6 * flank - 9 * sternum -
-      6.1 * under - 11 * axilla + 4 * boss + 8 * collar + 2.2 * riblets + 9 * cords -
-      8 * tuck - 4 * hip - 3.6 * crease + 9 * clavicular);
-    o.shade[i] = 1 - smooth(90, 142, z) * (.53 * navel + .084 * lower + .128 * under +
+    d = smooth(38, 109, z) * (-13.3 * navel + 4.71 * lip - 9.61 * lower +
+      8.11 * ridge - 3.27 * dip - 4.11 * waist - 5.31 * flank - 8.42 * sternum -
+      3.38 * under - 7.97 * axilla + 5.79 * boss + 7 * collar + 1.63 * riblets + 7 * cords -
+      8 * tuck - 4 * hip - 3.6 * crease + 9 * clavicular - 6.67 * roll);
+    o.shade[i] = 1 - smooth(90, 142, z) * (.414 * navel + .113 * lower + .128 * under +
       .087 * waist + .074 * sternum + .08 * flank + .088 * tuck + .063 * hip + .056 * axilla);
   }
   o.pos[3 * i + 2] = z + mask * d;
@@ -70,16 +71,60 @@ function legs(o: Out, i: number, x: number, y: number, z: number): void {
   o.pos[3 * i + 2] = z + d + 4 * channels * (1 - front);
 }
 
+/** Resolve the small three-cornered gouge and the navel on the same skin
+ * as their surroundings. Split both incident faces at each selected edge. */
+function refine(o: Out, first: number, from: number): void {
+  const count = o.vertexCount, cuts = new Map<number, number>();
+  const mark = new Uint8Array(count);
+  for (let i = first; i < count; i++) {
+    const x = o.pos[3 * i] ?? 0, y = o.pos[3 * i + 1] ?? 0, z = o.pos[3 * i + 2] ?? 0;
+    if ((Math.abs(x + 429) < 16 && Math.abs(y - 1311) < 19 && z > 165) ||
+        (Math.abs(x + 29) < 16 && Math.abs(y - 1141) < 18 && z > 142)) mark[i] = 1;
+  }
+  function edge(a: number, b: number): number {
+    const key = count * Math.max(a, b) + Math.min(a, b);
+    const cached = cuts.get(key);
+    if (cached !== undefined) return cached;
+    const mid = (v: number[], k: number): number => ((v[3 * a + k] ?? 0) + (v[3 * b + k] ?? 0)) / 2;
+    const id = o.vertex(mid(o.pos, 0), mid(o.pos, 1), mid(o.pos, 2), mid(o.nor, 0), mid(o.nor, 1), mid(o.nor, 2));
+    o.roleOf[id] = o.roleOf[a] ?? 0;
+    cuts.set(key, id);
+    return id;
+  }
+  const end = o.idx.length;
+  for (let j = from; j < end; j += 3) {
+    const a = o.idx[j] ?? 0, b = o.idx[j + 1] ?? 0, c = o.idx[j + 2] ?? 0;
+    if (!mark[a] && !mark[b] && !mark[c]) continue;
+    const [p, q, r] = mark[a] ? [a, b, c] as const : mark[b] ? [b, c, a] as const : [c, a, b] as const;
+    const l = edge(p, q), n = edge(p, r);
+    o.idx[j] = p;
+    o.idx[j + 1] = l;
+    o.idx[j + 2] = n;
+    if (mark[q] || mark[r]) {
+      const m = edge(q, r);
+      o.tri(l, q, m);
+      o.tri(m, r, n);
+      o.tri(l, m, n);
+    } else {
+      o.tri(l, q, r);
+      o.tri(r, n, l);
+    }
+  }
+}
+
 function fracture(o: Out, i: number, x: number, y: number, z: number): void {
-  const chip = spot((x + 429 + .54 * (y - 1310)) / 9.4, (y - 1311) / 11.8) * smooth(164, 190, z);
+  const f = noise(x * .278, y * .443, z * .3);
+  const h = y - 1311, u = x + 429 + .37 * h;
+  const gouge = Math.max(.83 * Math.abs(u) - .29 * h, h + .4 * u, -h * .762);
+  const chip = smooth(10.6, 6.9, gouge + 1.15 * f) * smooth(164, 176, z);
   const centre = smooth(1406, 1428, y) * spot((x + 475) / 13, (z - 181) / 12);
-  const plane = 221 - .362 * (y - 1373) + .29 * Math.abs(x + 452 + .33 * (y - 1393));
+  const plane = 222.4 - .535 * (y - 1372) + .37 * Math.abs(x + 448 + .24 * (y - 1381));
   const cut = Math.max(0, z - plane);
   const broken = smooth(1365, 1382, y) * smooth(-2, 5, z - plane);
-  const erosion = noise(x * .31, y * .5, z * .37) * broken;
-  o.pos[i * 3 + 1] = y - 6 * centre + .82 * erosion;
-  o.pos[i * 3 + 2] = z - 10.8 * chip - .812 * cut + 1.17 * erosion;
-  o.shade[i] = 1 - .58 * chip - .49 * centre + .19 * erosion + .087 * broken;
+  const erosion = f * (broken * smooth(1434, 1414, y) + .73 * chip);
+  o.pos[i * 3 + 1] = y - 7.64 * centre + .791 * erosion;
+  o.pos[i * 3 + 2] = z - chip * (9.48 - .33 * u + .169 * h) - .732 * cut + 1.21 * erosion;
+  o.shade[i] = 1 - (.138 + .031 * h) * chip - .71 * centre + .27 * erosion + .029 * broken;
 }
 
 // Local coordinates across the planted instep. Rubbed oval nail plates and
@@ -106,6 +151,7 @@ function instep(o: Out, i: number, x: number, y: number, z: number): number {
 }
 
 export function modelPlanes(o: Out, first: number, from: number): void {
+  if (!o.far) refine(o, first, from);
   for (let i = first; i < o.vertexCount; i++) {
     const x = o.pos[3 * i] ?? 0, y = o.pos[3 * i + 1] ?? 0, z = o.pos[3 * i + 2] ?? 0;
     const joint = x < -45 ? 465 - .16 * (x + 138) : 584 + .18 * (x - 68);
@@ -114,16 +160,26 @@ export function modelPlanes(o: Out, first: number, from: number): void {
     if (y > 851 && Math.abs(x) < 269) trunk(o, i, x, y, z);
     else if (y < 924 && y > 101) legs(o, i, x, y, z);
     else if (x < -377 && y > 1231) fracture(o, i, x, y, z);
-    if (y < 71) {
+    if (y < 111) {
       // The toes remain one piece with the heel. Settle their lower planes
       // into the bed while preserving the lifted heel and the arch.
       const pressure = smooth(56, 26, y);
       const contact = x < -23
-        ? -smooth(125, 187, z) * (9.6 + 2.21 * smooth(-127, -164, x))
+        ? -smooth(125, 187, z) * (11.3 + 3.41 * smooth(-127, -164, x))
         : smooth(95, 169, x) * (5.1 - 11.6 * smooth(-109, -156, z));
       const bed = x < -23 ? 2.5 : 22;
       const detail = x < -23 && !o.far ? instep(o, i, x, y, z) : 0;
-      o.pos[3 * i + 1] = Math.max(bed + y * .13, y + pressure * contact + detail);
+      // Lower the ball of the turned foot, leaving the lifted heel intact.
+      // The five carved ends turn up slightly where they run onto the slab.
+      const v = .906 * (x - 19) + .423 * (z + 194);
+      const settle = x > -23 ? 16.7 * smooth(65, 136, v) * smooth(188, 149, v) * smooth(111, 38, y) : 0;
+      if (x < -23) {
+        const u = .986 * (x + 106) + .166 * (z - 39);
+        const tip = smooth(183, 242, z) * smooth(68, 22, y);
+        o.pos[3 * i] = x - tip * (u * .104 - 4.24 * smooth(-28, -53, u));
+        o.pos[3 * i + 2] = z - tip * (12.2 * smooth(26, 43, u) - 2.8);
+      }
+      o.pos[3 * i + 1] = Math.max(bed + y * .13, y + pressure * contact + detail - settle);
     }
   }
   dressSurface(o, first, from);
