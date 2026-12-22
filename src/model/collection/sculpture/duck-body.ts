@@ -4,7 +4,7 @@ import { bell, place, spot, TAU, turn } from './carve.js';
 import type { Limb } from './limb.js';
 import type { Out } from './out.js';
 import { chase, navel } from './pool-figures.js';
-import { body, fingers, foot } from './pool-figures-body.js';
+import { body, fingers, foot, toes } from './pool-figures-body.js';
 import { head } from './pool-figures-head.js';
 import { add, noise, rot, smooth } from './vec.js';
 import type { V3 } from './vec.js';
@@ -87,6 +87,11 @@ const low: Limb = {
 
 // The left heel just kisses the marble, the sole and toes turned towards us.
 // The right foot lies over the carapace of the little tortoise.
+const free: V3 = [112, 10, 64], forward: V3 = [.35, .43, .87], back: V3 = [-.02, .88, -.49];
+const weight: V3 = [-46, 43, -38], slant: V3 = [-.72, -.35, .66], backRight: V3 = [-.08, .92, .4];
+const sole = toes(free, forward, back, .925, true, .11);
+const drape = toes(weight, slant, backRight, .871, false, .18);
+
 const heel: Limb = {
   start: [.29, -.94, .17], end: [.39, -.73, .54], forward: [.11, .32, 1],
   rows: [
@@ -96,7 +101,7 @@ const heel: Limb = {
     [85, 88, 19, 31, 33], [91, 76, 21, 27, 29], [96, 64, 24, 24, 26],
     [101, 53, 28, 22, 24], [104, 46, 33, 21, 24],
   ],
-  finish: foot(true, [112, 10, 64], [.33, .55, .8], [-.02, .88, -.49], .925, 5.8),
+  finish: foot(true, free, forward, back, .925, 6, true),
 };
 
 const resting: Limb = {
@@ -107,7 +112,7 @@ const resting: Limb = {
     [-69, 148, 18, 35, 38], [-66, 135, 12, 33, 35], [-63, 124, 4, 32, 34],
     [-58, 114, -4, 29, 32], [-54, 103, -11, 26, 28], [-51, 95, -17, 23, 26],
   ],
-  finish: foot(false, [-46, 43, -38], [-.69, -.31, .71], [-.08, .92, .4], .871, 7.2),
+  finish: foot(false, weight, slant, backRight, .871, -1.7, true),
 };
 
 // A convex kneecap above the short patellar furrow, with the softer pads
@@ -128,18 +133,31 @@ function model([x, y, z]: V3): V3 {
       - 1.9 * spot((x - (left ? 107 : -55)) / 22, (y - (left ? 38 : 75)) / 5);
     return [x, y, z + front * (knee + shin + ankle) + smooth(0, -24, depth) * back];
   }
-  if (z < 26 || y < 391) return [x, y, z];
-  const crease = left ? x - 119 + .13 * (y - 528) : x + 5 - .73 * (y - 445);
-  const v = y - (left ? 528 : 445);
-  const wrist = -2.2 * spot(crease / 3.2, v / 19) + 2.9 * spot((crease + (left ? 12 : -12)) / 11, v / 17);
+  if (z < 26 || y < 350) return [x, y, z];
+  const upper = y > 497;
+  const crease = upper ? x - 119 + .13 * (y - 528) : x + 5 - .73 * (y - 445);
+  const v = y - (upper ? 528 : 445);
+  const wrist = -2.35 * spot(crease / 3.2, v / 19) + 3.3 * spot((crease + (upper ? 12 : -12)) / 11, v / 17);
   const clay = .64 * noise(x / 13, y / 14, z / 19);
-  return [x, y, z + smooth(108, 143, z) * (wrist + clay)];
+  // Sink the pads of the descending hand into the feathering. Work on
+  // the whole palm so that the web between two fingers follows the bend.
+  const length = .796 * (x + 5) - .607 * (y - 445);
+  const pad = smooth(19, 51, length) * smooth(479, 454, y) * smooth(-3, 11, x);
+  const thumb = smooth(125, 96, x) * smooth(512, 570, y);
+  const pinch = 7.5 * spot((x - 89) / 21, (y - 561) / 14);
+  const grip = smooth(55, 122, z);
+  const tip = smooth(0, 26, 86 - x) * smooth(500, 517, y) * smooth(34, 54, x);
+  const swell = 2.9 * spot((x - 94) / 8, (y - 531) / 21) + 2.5 * spot((length - 33) / 9, (y - 424) / 18);
+  const wrap = smooth(137, 116, z);
+  return [x + grip * (tip * (6 + 3 * wrap) - pad * (6.6 + 5 * wrap)), y + grip * 3.6 * pad,
+    z + grip * (wrist + clay + swell - 7.5 * pad - 17 * thumb - pinch - 2 * tip)];
 }
 
 export function boy(out: Out): void {
   out.part('boy', () => {
     chase(out, () => { body(out, {
-      trunk: trunk(), armsAt: 12, left: high, right: low, leftLeg: heel, rightLeg: resting,
+      trunk: trunk(), shape: p => p[1] < 122 ? (p[0] > 0 ? sole : drape)(p) : p,
+      armsAt: 12, left: high, right: low, leftLeg: heel, rightLeg: resting,
       saddle: [[-4, 230, -9], [-5, 229, -33], [-6, 233, -58]],
     }); }, model);
     navel(out, [-4, 336, 43], .81);

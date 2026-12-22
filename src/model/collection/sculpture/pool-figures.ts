@@ -24,13 +24,17 @@ export function patina(out: Out, damp: number): Built {
     const layers = noise(22 * x, 25 * y, 22 * z);
     const mottling = noise(95 * x, 101 * y, 94 * z);
     if ((f[j + 1] ?? 1) < .1) {
-      // Siena's ochre veins run diagonally through the turned drum.
-      const band = noise(15 * x, y * 74 + z * 42 + x * 41 + layers, z * 15);
-      const vein = bell(band * 8) * (.65 + mottling * .53);
-      const value = 1 + .12 * band + .21 * layers + .12 * mottling - .22 * vein;
-      colour[i] = (colour[i] ?? 0) * value;
-      colour[i + 1] = (colour[i + 1] ?? 0) * value * (1 + layers * .17);
-      colour[i + 2] = (colour[i + 2] ?? 0) * value * (1 + layers * .29 + band * .31);
+      // The Siena marble shows cloudy cream inclusions and darker ochre
+      // seams. The broad veining crosses the turned mouldings.
+      const band = noise(11 * x, y * 63 + z * 32 + x * 34 + layers, z * 11);
+      const seam = Math.sin(x * 32 + y * 73 + z * 42 + 1.25 * layers + .42 * mottling);
+      const vein = bell((seam + .31) * 4.3) * (.63 + mottling * .47);
+      const cloudy = smooth(-.19, .52, .63 * layers + .48 * mottling + .68 * band);
+      const cream = (.38 * cloudy + .41 * bell((seam - .24) * 4.7)) * smooth(-.53, .6, band);
+      const value = 1.09 + .18 * band + .14 * layers + .14 * mottling - .28 * vein;
+      colour[i] = Math.min(1, (colour[i] ?? 0) * value + .22 * cream);
+      colour[i + 1] = Math.min(1, (colour[i + 1] ?? 0) * value * (1 + .15 * layers) + .34 * cream);
+      colour[i + 2] = Math.min(1, (colour[i + 2] ?? 0) * value * (1 + .22 * layers + .2 * band) + .49 * cream);
       continue;
     }
     const low = smooth(damp + .052, damp - .025, y);
@@ -122,9 +126,10 @@ export function navel(out: Out, centre: V3, size: number): void {
     }
   }
   const relief = (x: number, y: number): number => {
-    const r = Math.hypot(x, y * .83);
-    return -4.9 * spot(x / 8, y / 12.2) - 4.2 * spot(x / 3.4, (y - 1) / 3.1)
-      + 1.6 * bell((r - 8.6) / 3.1) + 2.8 * spot(x / 4.1, (y + 2) / 1.9);
+    const u = x + .11 * y;
+    const r = Math.hypot(u, y * .83);
+    return -3.4 * spot(u / 7.4, y / 10.8) - 3.5 * spot(u / 3.6, (y - 1) / 3.2)
+      + .68 * bell((r - 8.6) / 3.9) + 1.8 * spot((u - 1.4) / 4.4, (y + 2.7) / 2.25);
   };
   for (let i = 0; i < out.vertexCount; i++) {
     const [x, y, z] = mul(sub(pos(i), centre), 1 / size);
@@ -134,6 +139,6 @@ export function navel(out: Out, centre: V3, size: number): void {
     out.pos[i * 3 + 2] = (out.pos[i * 3 + 2] ?? 0) + h * size;
     const normal = norm(add(n(i), [-dx, -dy, 0]));
     for (let k = 0; k < 3; k++) out.nor[i * 3 + k] = normal[k] ?? 0;
-    out.shade[i] = 1 - .5 * spot(x / 4, y / 5);
+    out.shade[i] = 1 - .36 * spot(x / 4, y / 5);
   }
 }

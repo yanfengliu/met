@@ -9,7 +9,9 @@ import type { V3 } from './vec.js';
 function down([x, y, z]: V3, a: number, t: number): V3 {
   const broad = noise(x / 16, y / 14, z / 16);
   const flakes = noise(.13 * x, .14 * y + .031 * z, .13 * z);
-  const d = 4.6 * broad + 3.2 * flakes - 3.8 * bell((broad + .11 * flakes) * 7);
+  const hollow = bell((broad + .12 * flakes) * 7.4);
+  const flake = Math.tanh(3.7 * flakes);
+  const d = (4.4 * broad + 1.8 * flake - 4.52 * hollow + 1.3 * flakes) * (y > 528 ? .75 : 1);
   const r = d * smooth(0, .15, t) * smooth(1, .82, t);
   return [x + r * Math.sin(a), y, z + r * Math.cos(a)];
 }
@@ -19,16 +21,24 @@ function down([x, y, z]: V3, a: number, t: number): V3 {
 export function bill(out: Out, scale: number, closedAngle: number): void {
   for (const side of [-1, 1]) {
     place(out, [side * 7 * scale, 0, 0], turn(0, 0, -side * closedAngle), scale, () => {
+      const top = side < 0;
+      // Flatten the inner faces, give the upper mandible a hooked nail
+      // and tuck the lower plate underneath. The cast edge is thin.
       loft(out, [
-        [0, -9, 0, 10, 17], [0, 2, 0, 8, 16], [0, 15, 0, 6.5, 14],
-        [side, 31, 0, 6.9, 12], [0, 40, 0, 7.2, 11], [-2 * side, 46, 0, 6, 8],
-        [-3.2 * side, 49, 0, 2.5, 4],
-      ], [6, 13], ([x, y, z]) => {
-        const keel = 1.8 * bell(z / 5) * bell((y - 12) / 18);
-        const nostril = 1.75 * bell((Math.abs(z) - 8) / 2.5) * bell((y - 11) / 5.2);
-        const lip = 1.4 * bell((Math.abs(z) - 11) / 2.6) * bell((y - 29) / 12);
-        return [x + side * (keel - nostril + lip), y, z];
-      }, undefined, 2);
+        [0, -9, 0, 10, 17], [0, 2, 0, 8, 15.8], [0, 14, 0, 6.1, 13.7],
+        [.6 * side, 28, 0, 4.5, 12.6], [.5 * side, 39, 0, 5.1, 13.1],
+        [-.7 * side, 45, 0, 4.2, 10.4], [-2.8 * side, 49, 0, 2.1, 4],
+      ], [6, 16], ([x, y, z], a) => {
+        const u = Math.abs(z), inside = Math.max(0, -side * Math.sin(a));
+        const flare = smooth(2, 25, y);
+        const keel = (top ? 1.73 : .6) * bell(z / 6) * bell((y - 13) / 19);
+        const nostril = top ? 2.36 * bell((u - 8) / 2.8) * bell((y - 12) / 4.5) : 0;
+        const lip = 1.44 * bell((u - 11.8) / 2.5) * bell((y - 29) / 11.4);
+        const nail = top ? 1.28 * bell(z / 6.5) * bell((y - 42.5) / 4.3) : 0;
+        const edge = 1.72 * inside * flare;
+        return [x * (top ? 1 : 1 - .21 * flare) + side * (keel - nostril - lip + edge + nail),
+          y - (top ? 0 : 2.9 * flare), z];
+      }, (a, t) => 1 - .48 * Math.max(0, -side * Math.sin(a)) * Math.sin(t * Math.PI), 2);
     });
   }
   out.as('throat', () => out.part('outlet', () => { oval(out, [0, 10.2 * scale, 0],
@@ -44,9 +54,9 @@ function neck(out: Out): void {
     [146, 712, 91, 13, 12],
   ], [10, 35], down, undefined, 4);
   for (const s of [-1, 1]) {
-    oval(out, [145, 681, 85 + s * 31], [6.3, 5.2, 3.7], turn(5), [6, 13]);
-    if (!out.far) sweep(out, [[136, 677, 85 + s * 32, 1.2], [142, 686, 85 + s * 32, 2.7],
-      [149, 687, 85 + s * 32, 2.6], [154, 682, 85 + s * 30, .9]], { sides: [4, 8] });
+    oval(out, [142, 679, 85 + s * 33.5], [5.6, 4.85, 3.4], turn(5), [6, 13]);
+    if (!out.far) sweep(out, [[133, 676, 85 + s * 29, 1.6], [139, 683, 85 + s * 34, 2.7],
+      [145, 684, 85 + s * 33, 2.6], [151, 680, 85 + s * 27, 1.3]], { sides: [4, 8] });
   }
   place(out, [153, 700, 90], turn(0, 12, -24), 1.12, () => { bill(out, 1, 12); });
 }
@@ -68,18 +78,21 @@ export function vane(out: Out, { start, end, width, arch, tip = 1 }: Quill, id: 
   const m = broad ? 19 : 8;
   shell(out, out.far ? 7 : broad ? 20 : 11, out.far ? 4 : m, (a, t) => {
     const s = Math.sin(a), c = Math.cos(a), k = Math.sin(Math.PI * t);
-    const shaft = -.32 + .14 * Math.sin(4 * t + phi);
+    const shaft = -.27 + .092 * Math.sin(4 * t + phi);
     const score = (t + .096 * Math.abs(s - shaft)) * 34 + phi;
-    const wear = Math.cos(score) * smooth(.27, 1, t) * k;
-    const taper = 1.04 + .05 * k - .52 * t ** 8 - .31 * t ** 25;
-    const w = width * s * taper * (1 - .16 * s + .13 * wear);
+    const wear = Math.cos(score) * smooth(.17, 1, t) * k;
+    const taper = 1.035 + .05 * k - .48 * t ** 9 - .345 * t ** 25;
+    const w = width * s * taper * (1 - .16 * s + .158 * wear);
     const dip = arch * Math.sin(t * 3.1) - width * (tip * .59 * t ** 6 + .09 * k * Math.cos(phi + t * 14));
-    const midrib = bell((s - shaft) * 5.5) - .39 * bell((s - shaft - .24) * 10);
-    const notch = .23 * bell((Math.sin(score) + .73) * 5) * k;
-    const blade = .48 - .25 * t + .29 * midrib - notch;
+    const midrib = bell((s - shaft) * 6) - .42 * bell((s - shaft - .25) * 8);
+    const notch = .245 * bell((Math.sin(score) + .73) * 4.7) * k;
+    const blade = Math.max(.126, (out.far ? .54 : .45) - .24 * t + .273 * midrib - notch);
     const f = width * taper * (c * blade + .08 * s * s + .21 * t * s + .071 * Math.sin(phi + 23 * t) * s * s);
     return add(add(start, mul(delta, t)), add(mul(u, w + dip), mul(v, f)));
-  }, (a, t) => 1 - (.29 * Math.sin(a) ** 4 + .18 * bell((Math.sin(a) + .11) * 10)) * Math.sin(Math.PI * t));
+  }, (a, t) => {
+    const u = Math.sin(a), d = u + .27 - .092 * Math.sin(4 * t + phi);
+    return 1 + Math.sin(Math.PI * t) * (.32 * bell(d * 7.5) - .18 * u ** 4 - .29 * bell((d - .25) * 10));
+  });
 }
 
 // The long right fan spreads to nine different tips. The other curls back
@@ -143,7 +156,7 @@ export function mother(out: Out): void {
       [3, -103, 2, 67, 62], [4, -62, 3, 70, 66], [4, -12, 1, 73, 65],
       [2, 34, -2, 80, 66], [-2, 73, -6, 81, 68], [-3, 108, -8, 75, 60],
       [0, 136, -9, 61, 44], [3, 161, -11, 32, 26], [2, 173, -12, 13, 13],
-    ], [22, 75], down, undefined, 8);
+    ], [22, 72], down, undefined, 8);
   }); });
   out.part('neck', () => { neck(out); });
   out.part('wing', () => { fans(out, flying); });

@@ -80,22 +80,33 @@ function mounted(g: Built, size?: V3): BufferGeometry {
   return geom;
 }
 
-/** Send a ray back along the initial path of the water. It must hit a point
- * in the open throat with no part of a jaw or bill in the way. */
-function outlets(g: Built, geom: BufferGeometry, points: readonly V3[], bearings: readonly number[]): void {
+/** Look back along the initial path of the water, both down the centre
+ * and around the rim. A jaw or bill can clip an otherwise clear stream. */
+function outlets(g: Built, geom: BufferGeometry, points: readonly V3[], bearings: readonly number[], radius: number): void {
   expect(g.partRanges.outlet).toHaveLength(points.length);
   expect(points).toHaveLength(bearings.length);
   const tree = new MeshBVH(geom);
   points.forEach((p, i) => {
     const anchor = new Vector3(...p), a = (bearings[i] ?? 0) * Math.PI / 180;
     const d = new Vector3(Math.sin(a), 2, Math.cos(a)).normalize();
-    const ray = new Ray(anchor.clone().addScaledVector(d, .055), d.negate());
-    const hit = tree.raycastFirst(ray, DoubleSide);
+    const right = new Vector3(Math.cos(a), 0, -Math.sin(a));
+    const up = new Vector3().crossVectors(d, right);
+    const direction = d.negate();
     const range = g.partRanges.outlet?.[i];
-    if (!hit?.face || !range) throw new Error('Expected a fountain outlet');
-    expect(hit.face.a).toBeGreaterThanOrEqual(range[0]);
-    expect(hit.face.a).toBeLessThan(range[1]);
-    expect(hit.point.distanceTo(anchor)).toBeLessThan(.002);
+    if (!range) throw new Error('Expected a fountain outlet');
+    const probe = (p: Vector3): Vector3 => {
+      const ray = new Ray(p.clone().addScaledVector(direction, -.055), direction);
+      const hit = tree.raycastFirst(ray, DoubleSide);
+      if (!hit?.face || hit.face.a < range[0] || hit.face.a >= range[1]) {
+        throw new Error('Obstructed jet at ' + String(bearings[i]) + ' degrees');
+      }
+      return hit.point;
+    };
+    expect(probe(anchor).distanceTo(anchor)).toBeLessThan(.002);
+    for (let j = 0; j < 32; j++) {
+      const angle = j * Math.PI / 16;
+      probe(anchor.clone().addScaledVector(right, radius * Math.sin(angle)).addScaledVector(up, radius * Math.cos(angle)));
+    }
   });
   geom.dispose();
 }
@@ -116,15 +127,20 @@ function part(g: Built, name: string): MeshBVH {
 function grip(g: Built): void {
   const boy = part(g, 'boy'), breast = part(g, 'duck'), turtle = part(g, 'turtle');
   const seg = new Line3(), same = new Matrix4();
-  let high = false, low = false;
+  // At each finger the bronze has to merge into the plumage. A single
+  // contact on the palm can leave a whole thumb suspended in space.
+  const contacts = ([
+    [89, 562, 95], [70, 558, 112], [70, 541, 128], [63, 529, 136], [64, 512, 138],
+    [39, 454, 148], [40, 436, 143], [41, 419, 140], [29, 410, 137], [14, 401, 133],
+  ] as const).map(([x, y, z]) => new Vector3(x, y, z).multiplyScalar(.001));
+  const remaining = new Set(contacts), centre = new Vector3();
   const both = boy.bvhcast(breast, same, {
     intersectsTriangles(a, b) {
       if (a.intersectsTriangle(b, seg)) {
-        const { x, y, z } = seg.start;
-        high ||= x > .049 && x < .105 && y > .5 && z > .11;
-        low ||= x > .011 && x < .053 && y < .447 && z > .12;
+        seg.getCenter(centre);
+        for (const p of remaining) if (centre.distanceTo(p) < .006) remaining.delete(p);
       }
-      return high && low;
+      return remaining.size === 0;
     },
   });
   expect(both).toBe(true);
@@ -146,14 +162,30 @@ describe.each([false, true])('pool figures, near %s', near => {
     expect(portrait.max[1]).toBeGreaterThan(.94);
     expect(dancer.min[0]).toBeLessThan(-.31);
     expect(dancer.max[0]).toBeGreaterThan(.31);
-    outlets(g, mounted(g, [.66, .953, .483]), FROG_SPOUTS, [0, 120, -120]);
+    // The side view of 06.967 shows the heel high, with the toes bearing
+    // directly on the disc. Probe the actual surface at each toe.
+    const body = part(g, 'dancer');
+    const sole = (x: number, z: number): number => {
+      const ray = new Ray(new Vector3(x / 1000, 0, z / 1000), new Vector3(0, 1, 0));
+      const hit = body.raycastFirst(ray, DoubleSide);
+      if (!hit) throw new Error('Missing supporting foot');
+      return hit.point.y;
+    };
+    for (const [x, z] of [[36, 31], [47, 23], [57, 16], [65, 10], [71, 3]] as const) {
+      expect(sole(x, z)).toBeLessThan(disc.max[1]);
+    }
+    const heel = sole(13, -59);
+    expect(heel).toBeGreaterThan(disc.max[1] + .05);
+    expect(heel).toBeLessThan(disc.max[1] + .08);
+    body.geometry.dispose();
+    outlets(g, mounted(g, [.66, .953, .483]), FROG_SPOUTS, [0, 120, -120], .003);
   });
 
   it('holds the breast and lands both turtle and heel on the separate marble plate', () => {
     const g = duck(near), base = duckMount(near);
     checkCasting(g, near ? 100000 : 12000);
     checkCasting(base, near ? 58000 : 12000);
-    expect(g.total + base.total).toBeLessThanOrEqual(near ? 153000 : 24000);
+    expect(g.total + base.total).toBeLessThanOrEqual(near ? 153000 : 22400);
     expect(base.partRanges.duckling).toHaveLength(3);
     expect(base.partRanges.lily).toHaveLength(3);
     expect(base.parts.marble?.max[1]).toBeCloseTo(.41275, 7);
@@ -172,7 +204,7 @@ describe.each([false, true])('pool figures, near %s', near => {
     }
     expect(foot).toBeLessThan(.141);
     expect(rim).toBeLessThan(.148);
-    outlets(base, mounted(base), DUCK_SPOUTS.slice(0, 3), [60, -60, 180]);
-    outlets(g, upper, DUCK_SPOUTS.slice(3), [61]);
+    outlets(base, mounted(base), DUCK_SPOUTS.slice(0, 3), [60, -60, 180], .003);
+    outlets(g, upper, DUCK_SPOUTS.slice(3), [61], .004);
   });
 });
