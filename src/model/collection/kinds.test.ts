@@ -14,7 +14,7 @@ import * as kinds from './kinds.js';
 describe('placeholder forms', () => {
   it('keeps the shared standing silhouettes closed through the elbows, chin and hem', () => {
     for (const [name, form, limit] of [
-      ['single', kinds.standingFigure, 450], ['pair', kinds.figureGroup, 850],
+      ['single', kinds.standingFigure, 360], ['pair', kinds.figureGroup, 675],
     ] as const) {
       const geometry = form();
       expect(attributeProblems(geometry, name)).toEqual([]);

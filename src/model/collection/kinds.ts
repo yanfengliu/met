@@ -24,65 +24,69 @@ const SEGMENTS = 16;
 /** A body of revolution from an open profile (radius, height) that starts and ends on the axis; its widest radius is 0.5. */
 const turned = (points: readonly V2[]): BufferGeometry => lathe({ closed: false, points }, { segments: SEGMENTS });
 
-/** Height, centre in plan, half width and half depth. The small
- * gallery silhouettes have a weight-bearing and a free side, with
- * a bent forearm crossing the robe. Eight points round the body and
- * six on the arms leave room for the turn of the wrist and jaw. */
+/** Height, centre in plan, half width and half depth. The smaller
+ * gallery silhouettes have a weight-bearing and a free side. A strip
+ * of narrower faces runs down the front, modelling the brow, nose
+ * and folded robe without spending the same number on the smooth back. */
 type Section = readonly [number, number, number, number, number];
 const drape: Section[] = [
-  [0,    0,     .03,  .366, .373],
-  [.052, 0,     .021, .32,  .321],
-  [.27,  .007,  .083, .255, .286],
-  [.46, -.047, -.03,  .302, .29],
-  [.576,-.014,  .014, .232, .226],
-  [.712, .04,   .029, .308, .277],
-  [.787, .038, -.005, .327, .214],
-  [.811, .03,  -.02,  .25,  .18],
-  [.832, .031, -.019, .117, .14],
-  [.86,  .03,   .023, .103, .126],
-  [.873, .06,   .069, .125, .203],
-  [.907, .04,   .045, .159, .22],
-  [.952, .047,  .038, .176, .217],
-  [.987, .034,  .029, .126, .148],
-  [1,    .03,   .018, .046, .06],
+  [0,    0,     .03,  .382, .373],
+  [.045,-.02,   .021, .329, .326],
+  [.27,  .007,  .083, .247, .282],
+  [.46, -.047, -.03,  .31,  .297],
+  [.584,-.014,  .014, .24,  .241],
+  [.71,  .04,   .029, .307, .287],
+  [.779, .038, -.005, .322, .222],
+  [.811, .018, -.021, .204, .179],
+  [.858, .013,  .017, .098, .121],
+  [.88,  .057,  .087, .139, .178],
+  [.908, .047,  .066, .159, .201],
+  [.953, .05,   .047, .184, .244],
+  [.99,  .03,   .016, .122, .143],
+  [1,    .025,  .016, .04,  .062],
 ];
 
 const sleeve: Section[] = [
-  [.387,-.315, .166, .026, .033],
-  [.441,-.367, .16,  .057, .081],
-  [.493,-.391, .125, .044, .058],
-  [.626,-.382,-.032, .089, .112],
-  [.76, -.302,-.014, .112, .15],
-  [.804,-.249,-.013, .053, .066],
+  [.383,-.287, .155, .027, .038],
+  [.441,-.367, .16,  .069, .09],
+  [.51, -.392, .117, .049, .064],
+  [.626,-.375,-.032, .094, .118],
+  [.754,-.282,-.005, .128, .17],
+  [.795,-.227, .012, .085, .112],
 ];
 
 const fold: Section[] = [
-  [.551, .377, .098, .039, .051],
-  [.596, .374, .088, .094, .149],
-  [.667, .398, .044, .091, .124],
-  [.764, .337, .015, .109, .171],
-  [.802, .279,-.014, .054, .09],
+  [.548, .365, .116, .053, .06],
+  [.617, .387, .092, .107, .143],
+  [.753, .315, .012, .138, .174],
+  [.804, .246, .005, .086, .093],
 ];
 
 const hand: Section[] = [
   [.558, .362, .15, .033, .038],
   [.617, .309, .23, .095, .115],
   [.703, .14, .329, .069, .066],
-  [.747, .042, .31, .082, .063],
-  [.772,-.044, .222, .048, .048],
+  [.747, .032, .31, .097, .078],
+  [.771,-.031, .257, .035, .052],
 ];
 
-function loft(b: MeshBuilder, shape: Section[]): void {
-  const count = shape === drape ? 8 : 6;
+function loft(b: MeshBuilder, shape: Section[], smaller: boolean): void {
+  const count = shape === drape ? 7 : 5;
   const rows = shape.map(([y, cx, cz, rx, rz]) => Array.from({ length: count }, (_, i) => {
     const a = (2 * Math.PI * i) / count;
-    const face = shape === drape && y >= .873;
-    const angle = a + (face ? .25 : 0);
+    const face = shape === drape && y >= .876;
+    const angle = face ? a - .4 * Math.sin(a) + (smaller ? -.34 : .22) : a;
     let z = cz + Math.cos(angle) * rz;
-    if (face && i === 0 && y === .907) z += .067;
-    if (shape === drape && y <= .46 && i === 0) z -= y === 0 ? .07 : .142;
-    if (shape === drape && y <= .27 && i === 1) z += y === 0 ? .035 : .079;
-    return new Vector3(cx + Math.sin(angle) * rx, y, z);
+    if (face && i === 0) z += y === .908 ? .038 : y === .88 ? .012 : 0;
+    if (shape === drape && y <= .46 && i === 0) z -= y === 0 ? .056 : .094;
+    if (shape === drape && y <= .27 && i === 1) z += y === 0 ? .036 : .091;
+    const x = cx + Math.sin(angle) * rx;
+    const shoulder = shape === drape ? .029 * x * Math.max(0, 1 - Math.abs(y - .779) / .098) : 0;
+    if (smaller) {
+      if (shape === hand || shape === fold) return new Vector3(x, y - Math.max(0, .754 - y) * .45, z);
+      if (face) return new Vector3(x - .052, y - .01 * Math.sin(a) * (1 - y), z);
+    }
+    return new Vector3(x, y + shoulder, z);
   }));
   const lower = rows[0], upper = rows.at(-1);
   if (!lower || !upper) throw new Error('Missing figure rings');
@@ -91,11 +95,13 @@ function loft(b: MeshBuilder, shape: Section[]): void {
   b.polygon(upper);
 }
 
-const drapedFigure = lazy(() => {
+const figure = (smaller: boolean) => lazy(() => {
   const b = new MeshBuilder();
-  for (const part of [drape, sleeve, fold, hand]) loft(b, part);
+  for (const part of [drape, sleeve, fold, hand]) loft(b, part, smaller);
   return b.build();
 });
+
+const drapedFigure = figure(false), companion = figure(true);
 
 function body(builder: MeshBuilder, at: Matrix4): void {
   builder.append(drapedFigure(), at);
@@ -121,7 +127,7 @@ export const figureGroup = lazy(() => {
   b.box([-0.5, 0, -0.5], [0.5, 0.04, 0.5]);
   // The two robes overlap at the centre, with the smaller figure a step in front.
   body(b, new Matrix4().makeTranslation(-0.13, 0.04, -0.05).multiply(new Matrix4().makeScale(0.62, 0.96, 1.1)));
-  body(b, new Matrix4().makeTranslation(0.225, 0.04, 0.107).multiply(new Matrix4().makeScale(0.42, 0.62, 0.9)));
+  b.append(companion(), new Matrix4().makeTranslation(0.236, 0.04, 0.102).multiply(new Matrix4().makeScale(0.414, 0.562, 0.86)));
   return b.build();
 });
 
