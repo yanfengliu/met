@@ -421,29 +421,43 @@ test.describe('the detail layer, with the armours 22973, 22874 and 35739', () =>
       const records = JSON.parse(json) as FormRecord[];
       const forms = (await import(urls.forms)) as typeof Forms;
       const { FORMS: registry } = (await import(urls.kinds)) as { readonly FORMS: FormRegistry };
-      const start = performance.now();
-      const thread = records.map((record) => forms.buildForm(record, registry));
-      const threadMs = performance.now() - start;
+      // Run both independent builds together. Digest each result straight
+      // away, so neither thread has to retain a whole gallery of mesh data.
       const worker = new Worker(urls.worker, { type: 'module' });
-      const replies = await new Promise<FormReply[]>((resolve, reject) => {
-        const got: FormReply[] = [];
-        let count = 0;
-        worker.onmessage = (event: MessageEvent<FormReply>) => {
-          got[event.data.job] = event.data;
-          count += 1;
-          if (count === records.length) resolve(got);
+      try {
+        const waiting = new Promise<{ digest: string; ms: number }[]>((resolve, reject) => {
+          const got: { digest: string; ms: number }[] = [];
+          let count = 0;
+          worker.onmessage = ({ data }: MessageEvent<FormReply>) => {
+            if (!('form' in data)) {
+              reject(new Error(data.error));
+              return;
+            }
+            got[data.job] = { digest: forms.digest(data.form), ms: data.ms };
+            if (++count === records.length) resolve(got);
+          };
+          worker.onerror = (event) => { reject(new Error(`The worker failed: ${event.message}`)); };
+          records.forEach((record, job) => { worker.postMessage({ job, record }); });
+        });
+        const onPage = async () => {
+          let ms = 0;
+          const thread: string[] = [], triangles: number[] = [];
+          for (const record of records) {
+            const start = performance.now();
+            const form = forms.buildForm(record, registry);
+            ms += performance.now() - start;
+            triangles.push(form.triangles);
+            thread.push(forms.digest(form));
+            // Receive transferred forms while the worker keeps carving.
+            await new Promise<void>(resolve => { setTimeout(resolve, 0); });
+          }
+          return { thread, triangles, threadMs: ms };
         };
-        worker.onerror = (event) => { reject(new Error(`The worker failed: ${event.message}`)); };
-        records.forEach((record, job) => { worker.postMessage({ job, record }); });
-      });
-      worker.terminate();
-      return {
-        thread: thread.map((form) => forms.digest(form)),
-        worker: replies.map((reply) => ('form' in reply ? forms.digest(reply.form) : `failed: ${reply.error}`)),
-        triangles: thread.map((form) => form.triangles),
-        threadMs,
-        workerMs: replies.map((reply) => ('ms' in reply ? reply.ms : Number.NaN)),
-      };
+        const [pageForms, replies] = await Promise.all([onPage(), waiting]);
+        return { ...pageForms, worker: replies.map(r => r.digest), workerMs: replies.map(r => r.ms) };
+      } finally {
+        worker.terminate();
+      }
     }, { json: JSON.stringify(records), urls });
     console.log(`the armours ${ids.join(', ')}, each detailed and mid, and the sculptures ${sculptures.join(', ')}, built in Chrome: on the page's thread ${built.thread.join(', ')} (${built.triangles.join(', ')} triangles, ${built.threadMs.toFixed(0)} ms for all ${String(records.length)}), in its worker ${built.worker.join(', ')} (${built.workerMs.map((ms) => ms.toFixed(0)).join(', ')} ms); pinned ${pinned.join(', ')}`);
     expect(built.thread, 'built on the page’s thread').toEqual(pinned);

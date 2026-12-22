@@ -108,8 +108,11 @@ export function carving(record: FormRecord, near: boolean): FormShape {
   shadeSurface(built, near);
   if (!near) fit(built, [1, 1, 1]);
   const { position, normal, index } = built.mesh;
-  const colour = Uint8Array.from(built.colour, x => Math.round(255 * Math.sqrt(clamp(x, 0, 1))));
-  const finish = Uint8Array.from(built.finish, x => Math.round(255 * clamp(x, 0, 1)));
+  // Fill the upload buffers in place. TypedArray.from with a mapper
+  // materialises an intermediate list of up to 350,000 numbers per carving.
+  const colour = new Uint8Array(built.colour.length), finish = new Uint8Array(built.finish.length);
+  for (let i = 0; i < colour.length; i++) colour[i] = Math.round(255 * Math.sqrt(clamp(built.colour[i] ?? 0, 0, 1)));
+  for (let i = 0; i < finish.length; i++) finish[i] = Math.round(255 * clamp(built.finish[i] ?? 0, 0, 1));
   const shape = { position, normal, colour, finish, index: position.length / 3 <= 65535 ? Uint16Array.from(index) : index };
   if (near && id === 248899) {
     const size = 672;

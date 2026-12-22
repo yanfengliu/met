@@ -2,6 +2,12 @@
 
 Defects the owner reported, each with the symptom as they saw it, what the investigation found, the cause, and the check that covers the defect's class from now on. An entry stays after its gate lands: this is the list of what the gates could not see, which is where the next defect comes from.
 
+## Serial work delayed the first usable frame and the mesh check (2026-12-22)
+
+From a cold launch on the local RTX 4090 the entrance took 8.17 s in development. The driver waited on program status inside the first draw, 4.82 s across 48 programs in the instrumented run. Submitting the material family before drawing in the same fog-free, linear target let the driver work on the programs together. The two production entrance canvases matched byte for byte at 1280 × 720. The model alone still took about 1.4 s. The atlas decoder now looks up the four possible colours for each channel pair, preserving integer rounding. All 1,330 reference tiles matched before integration. Check the complete launch against 4 s with `layout.spec.ts` and the release budgets.
+
+The cross-thread comparison also exhausted 30 s twice at local load. Its trace showed the worker's first request 15.4 s into the second run, after the last of 22 main-thread builds. The two builds now run together, digesting each mesh on receipt and yielding between page builds. The identical 22 records and pinned digests passed in 17 s. Every production carving also writes packed finish values directly to preallocated arrays.
+
 ## The grain, sash and hair changed in one frame approaching Ruth (2026-12-22)
 
 The moving study at 30 Hz showed a jump between frames 46 and 47. At the original threshold two eyes 0.12 mm apart saw an average absolute difference of 10.84 grey levels and a 95th percentile of 44.58 in a 119 × 298 rectangle. The cheap and close figures alternate on the boundary of a single box. Their open shapes agree well, but a single switch exposes the kernels and the sharp sides of the folds together.

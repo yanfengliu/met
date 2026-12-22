@@ -66,7 +66,11 @@ export default defineConfig({
       if (galleryData.test(id)) return { code, map: { mappings: '' } };
     },
   }, ...(e2e ? [withoutViteClient()] : [])],
-  server: { host: '127.0.0.1', port, strictPort: true, watch: { ignored: unwatched }, ...(e2e ? { ws: false as const } : {}) },
+  server: {
+    host: '127.0.0.1', port, strictPort: true, watch: { ignored: unwatched },
+    warmup: { clientFiles: ['./index.html', './src/main.ts'] },
+    ...(e2e ? { ws: false as const } : {}),
+  },
   preview: { host: '127.0.0.1', port, strictPort: true },
   build: {
     chunkSizeWarningLimit: 1000,

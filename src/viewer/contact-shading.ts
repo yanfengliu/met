@@ -187,6 +187,7 @@ export class ContactShading {
   private readonly mix = new BlendWindow();
   private readonly patch = new WebGLRenderTarget(1, 1, { ...filtered, depthBuffer: false });
   private primed = false;
+  private linked = false;
 
   constructor() {
     const props = { vertexShader, depthTest: false, depthWrite: false };
@@ -248,6 +249,13 @@ export class ContactShading {
     scene.fog = null;
     const room = (): void => {
       renderer.setRenderTarget(this.room);
+      // Submit every room program before the first draw asks the driver
+      // whether an individual link has finished. Use the actual scene,
+      // lights, fog state and linear target, including a first cropped view.
+      if (!this.linked) {
+        renderer.compile(scene, camera);
+        this.linked = true;
+      }
       renderer.render(scene, camera);
       renderer.setRenderTarget(this.contact);
       this.estimate.render(renderer);
