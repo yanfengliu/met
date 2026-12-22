@@ -1,7 +1,7 @@
 # High-quality artifacts and exhibits, the armour first
 
 Status: active
-Owner: Codex on main for Dendur, display cases and the Fifth Avenue walk
+Owner: Codex on main for Dendur, display cases, the Fifth Avenue walk, Engelhard Court and Gallery 153
 Created: 2026-12-17
 Updated: 2026-12-22
 
@@ -78,6 +78,14 @@ Counted on 2026-12-17 from the records and placements on main at `248eb36`, by a
 The order follows the census above: after the owner's own subject, the families that fill the most rooms, and first of all the two things that cost least for what they show (step 2's engine and step 3's data).
 
 ## Outcome
+
+### Sculpture in Engelhard Court and Gallery 153, 2026-12-22
+
+From `2c932f71d1a3c98624e1c7608bac820383e71fc0` the owner asks for a close likeness of each sculpture in these two rooms. Codex owns the free-standing figures, surfaces, placement, tests and integration. The Milmore and Eleusis workers each own one relief. The gallery worker owns the newest-first local stream at `output/museum-gallery/index.html#recent` and the preserved production reference at `tmp/gallery-current/production-2c932f71`.
+
+Follow a visitor past Rogers’s kneeling Ruth, then use the view menu to visit the Amazon. From the aisle, verify the bent pose and grain across the knee, the braced elbow on the pillar and the gaps at the missing limbs of the neighbouring marbles. Compare the front, a three-quarter view and movement at 1600 × 900. Check the reverse side separately. Watch for stretched faces, feet floating above a stand and the silhouette or colour jumping as the eye approaches. Aim for the 95th percentile below 16.7 ms over at least 150 warm moving frames on the local RTX 4090. Preserve the existing timing, interaction and geometry gates.
+
+The baseline has 894 meshes and 2,741,697 triangles. Recover space for the individual sculptures by storing all five finish values with the instances of ordinary objects in the numbered rooms. Keep the same colours and finishes and compare actual browser frames. Use the existing detail layer for the close carvings, with a distinct closed form for the distant sculpture, picking and collision.
 
 ### Dendur and gallery displays, 2026-12-22
 

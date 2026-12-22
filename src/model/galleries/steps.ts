@@ -1,5 +1,5 @@
 /**
- * The galleries in the finished building, one batch per form and finish across all storeys. The gallery number
+ * The galleries in the finished building, one batch per form across all storeys. The gallery number
  * comes from the object's record. Its position within the room comes from npm run met-place.
  * Compare the gilt frames of interior-images.md #30 and the blue gallery wall of interior-images.md #42.
  */
@@ -20,7 +20,7 @@ import { LION_CUB } from './lion-cub.js';
 import { quartzite } from './quartzite.js';
 import { displayOf, panelMatrix, piecesOf } from './display.js';
 import type { GalleryPlacement } from './display.js';
-import { atlasSlots, canvasMaterial, finishMaterial, linearOf, paintingAtlas, slotColour } from './material.js';
+import { atlasSlots, canvasMaterial, finishColour, finishMaterial, paintingAtlas, slotColour } from './material.js';
 import { GALLERY_OBJECTS } from './objects.js';
 import { GALLERY_PLACEMENTS } from './placements.js';
 import { limestone, RAEMKAI } from './raemkai.js';
@@ -69,7 +69,7 @@ export function buildExhibit(kit: Kit, { at, entry }: Exhibit): void {
       else if (entry.id === LION_CUB) kit.addTagged(geometry, quartzite, matrix, tag);
       else if (entry.id === RAEMKAI) kit.addTagged(geometry, limestone, matrix, tag);
       else if (slot !== undefined) kit.addTagged(geometry, canvas(), matrix, tag, slotColour(slot, entry));
-      else kit.addTagged(geometry, finishMaterial(entry.medium, display.entry.kind), matrix, tag, linearOf(entry.colour));
+      else kit.addTagged(geometry, finishMaterial, matrix, tag, finishColour(entry.colour, entry.medium, display.entry.kind));
     } else if (role === 'plinth') {
       const work = pieces[0];
       if (work?.role !== 'object') throw new Error('Missing object on gallery pedestal.');

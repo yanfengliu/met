@@ -1,12 +1,12 @@
 /**
- * The galleries' objects' materials (docs/design/spec.md, Galleries: Drawing; work unit 34). Thousands of objects share a few materials: one per finish
- * (src/model/collection/material.ts `finishOf`, roughness and metalness by medium), white, each piece drawn in its own colour, which its instanced mesh
- * holds per instance (src/build/types.ts `InstanceColour`; three.js multiplies the material's colour by it). A painting, work on paper, textile or panel with a grid takes the
+ * Materials of the numbered galleries (docs/design/spec.md, Galleries: Drawing). Objects of one form share a batch.
+ * Each piece carries its colour, roughness and metalness on its instance.
+ * A painting, work on paper, textile or panel with a grid takes the
  * canvas material instead: its instance colour holds where its grid lies in one atlas of all the works' cells (red the column of 64, green the row,
  * each a multiple of 1/64), and its front face shows the grid blended between cell centres, as the collection's paintings do; its other faces are dark.
  * The atlas holds up to 64 × 64 sampled works. The blue channel lets reliefs keep their proportions.
  */
-import { Color, DataTexture, LinearFilter, MeshStandardMaterial, RGBAFormat, SRGBColorSpace, UnsignedByteType } from 'three';
+import { DataTexture, LinearFilter, MeshStandardMaterial, RGBAFormat, SRGBColorSpace, UnsignedByteType } from 'three';
 
 import type { InstanceColour } from '../../build/types.js';
 import { exhibitLight } from '../collection/exhibit-light.js';
@@ -18,30 +18,30 @@ import { PAINTING_SAMPLES } from './samples.js';
 import { studyAtlas, studyColour, studySlot } from './study-atlas.js';
 import { sampledPanel, sampledWallWork } from './wall-work.js';
 
-/** A colour '#rrggbb' (sRGB) as linear RGB for an instance. */
-export function linearOf(hex: string): InstanceColour {
-  const c = new Color(hex);
-  return [Math.min(1, Math.max(0, c.r)), Math.min(1, Math.max(0, c.g)), Math.min(1, Math.max(0, c.b))];
-}
-
-const finishes = new Map<string, MeshStandardMaterial>();
-
-/** The shared white material of one finish; each piece's colour comes from its instance. */
-export function finishMaterial(medium: string, kind: string): MeshStandardMaterial {
+/** An instance keeps its three sRGB bytes and the two percentages that finishOf returns. A power
+ * of two divisor lets the complete pair of bytes survive the instance's float32 round trip. */
+export function finishColour(hex: string, medium: string, kind: string): InstanceColour {
+  const rgb = Number.parseInt(hex.slice(1), 16);
   const { roughness, metalness } = finishOf(medium, kind);
-  const key = `${String(roughness)}/${String(metalness)}`;
-  let material = finishes.get(key);
-  if (material === undefined) {
-    material = new MeshStandardMaterial({ color: 0xffffff, roughness, metalness });
-    material.name = `gallery-finish-${key}`;
-    material.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + exhibitLight);
-    };
-    material.customProgramCacheKey = () => 'met-gallery-finish';
-    finishes.set(key, material);
-  }
-  return material;
+  return [((rgb >>> 16) * 256 + Math.round(100 * roughness)) / 65536, (((rgb >>> 8) & 255) * 256 + Math.round(100 * metalness)) / 65536, (rgb & 255) / 256];
 }
+
+/** Draw one batch per object shape across materials. The three.js colour chunk would multiply the
+ * diffuse colour by the encoded values. Unpack them first and convert the colour to linear light. */
+export const finishMaterial = new MeshStandardMaterial({ name: 'gallery-finish', color: 0xffffff });
+finishMaterial.onBeforeCompile = (shader) => {
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <color_fragment>', `
+      vec2 channels = round(vColor.rg * 65536.);
+      vec2 finish = mod(channels, 256.) * .01;
+      vec3 srgb = vec3(floor(channels / 256.), round(vColor.b * 256.)) / 255.;
+      diffuseColor *= sRGBTransferEOTF(vec4(srgb, 1.));
+    `)
+    .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = finish.x;')
+    .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = finish.y;')
+    .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + exhibitLight);
+};
+finishMaterial.customProgramCacheKey = () => 'met-gallery-finish-instance';
 
 const samples = new Map([...PAINTING_SAMPLES, ...WALL_SAMPLES].map((row) => [row[0], row]));
 export const ATLAS_SIDE = 64;
