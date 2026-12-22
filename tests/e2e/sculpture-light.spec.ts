@@ -44,7 +44,7 @@ test('crossing the reach of Ruth preserves the light on the face, locks, grain a
 
 test('the Amazon has visible grain without a two-pixel pattern across the raised arm', async ({ page }) => {
   const errors = watchErrors(page);
-  const scene = await open(page, 'shot=1&noui=1&cam=-85.96,7.023,-15.099,-85.823,6.82,-14.48');
+  const scene = await open(page, 'shot=1&noui=1&cam=-60.19,7.023,-18.851,-60.327,6.82,-19.47');
   expect(scene.detail.failed).toBe(0);
   expect(scene.detail.triangles).toBeGreaterThan(210_000);
   const { size, mean, across, along } = await page.evaluate(() => {

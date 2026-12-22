@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { FORMS } from '../../../build/form-kinds.js';
 import { buildForm, digest } from '../../../build/forms.js';
 import { inwardAlong, partVolumes } from '../../lib/facing.js';
-import { CATALOGUE } from '../catalogue.js';
+import { ON_VIEW } from '../on-view.js';
 import { shadowOf, SHADOW_SIDE } from './contact.js';
 import { CARVING_DIGESTS, sculptureRecord } from './digests-testing.js';
 import { carvingGeometry } from './far.js';
@@ -24,7 +24,7 @@ describe('the sculptures in Engelhard Court and Gallery 153', () => {
 
   for (const id of Object.keys(CARVING_DIGESTS).map(Number)) {
     it(`keeps ${String(id)} on its mount and within its declared cost, the same bytes as in the browser`, () => {
-      const entry = CATALOGUE.find(w => w.id === id);
+      const entry = ON_VIEW.find(w => w.id === id);
       if (!entry) throw new Error('Missing sculpture');
       const far = carvingGeometry(entry);
       const near = buildForm(sculptureRecord(id), FORMS);
@@ -84,7 +84,7 @@ describe('the sculptures in Engelhard Court and Gallery 153', () => {
   });
 
   it('puts the deepest shadow under the foot and casts away from the light', () => {
-    const entry = CATALOGUE.find(w => w.id === 248268);
+    const entry = ON_VIEW.find(w => w.id === 248268);
     const geometry = entry && carvingGeometry(entry);
     if (!entry || !geometry) throw new Error('Missing goddess');
     const shadow = shadowOf(geometry, entry.size, { w: .567, d: .618, h: .9 });

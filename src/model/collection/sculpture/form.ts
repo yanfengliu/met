@@ -6,6 +6,7 @@ import type { DetailForm, FormRecord } from '../../../build/types.js';
 import type { Size } from '../types.js';
 import { bacchante } from './bacchante.js';
 import { amazon } from './amazon.js';
+import { aphrodite } from './aphrodite.js';
 import { barnard } from './barnard.js';
 import { diadoumenos } from './diadoumenos.js';
 import { diana } from './diana.js';
@@ -49,6 +50,7 @@ export const CARVINGS: Readonly<Record<number, Carving>> = Object.freeze({
   10909: { build: milmore, triangles: 203_000, reach: 4.45 },
   11998: { build: diana, triangles: 171_000, reach: 5.15 },
   11951: { build: nydia, triangles: 202_000, reach: 3.85 },
+  856959: { build: aphrodite, triangles: 211_000, reach: 5.25 },
   247173: { build: eirene, triangles: 198_000, reach: 4 },
   251838: { build: diadoumenos, triangles: 195_000, reach: 3.8 },
   251929: { build: warrior, triangles: 194_000, reach: 4 },

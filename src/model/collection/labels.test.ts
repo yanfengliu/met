@@ -1,6 +1,6 @@
 /**
  * Every placeholder can be labelled in the finished model (docs/design/spec.md, Collection: Labels): the whole sequence's Timeline, the page's
- * picker over it (src/viewer/pick.ts, with the timeline's tags) and, for each of the 94 artworks, a visitor standing before it: the eye 1.6 m over the
+ * picker over it (src/viewer/pick.ts, with the timeline's tags) and, for each of the 95 artworks, a visitor standing before it: the eye 1.6 m over the
  * floor its placement names, `STAND` metres out from the object's front along the way it faces, looking at the object's middle. From there the walking
  * eye's look target (src/walk/look.ts) is that artwork, within its 6 m reach, and so is what the orbit view's click query (src/viewer/art-label.ts
  * `ARTWORK_QUERY`) meets along the same ray: no wall, glass that is no artwork's, or other artwork stands between, and a vitrine's glass answers for
@@ -73,7 +73,7 @@ describe('labelling every placeholder in the finished model', () => {
         checked += 1;
       }
     }
-    expect(checked).toBe(94);
+    expect(checked).toBe(95);
     expect(problems).toEqual([]);
   });
 });

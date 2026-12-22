@@ -13,7 +13,7 @@ import type { BufferGeometry, Material } from 'three';
 import type { DetailForm, InstanceColour, Kit, PieceTag, StepDef } from '../../build/types.js';
 import type { ChapterId } from '../../build/chapters.js';
 import { armourDetail, armourFarGeometry, armourFarMaterial, armourProxyMatrix, armourProxyMaterial, isKitArmour } from './armour/far.js';
-import { CATALOGUE } from './catalogue.js';
+import { ON_VIEW } from './on-view.js';
 import { railColour } from './frames.js';
 import { block, bust, canvas, dish, figureGroup, jar, recumbentFigure, slab, standingFigure, unitBox } from './kinds.js';
 import { artMaterial, finishOf, giltMaterial, plinthMaterial, vitrineGlass } from './material.js';
@@ -198,8 +198,8 @@ export function artworkTag(id: number): PieceTag {
  * space's own steps build it (fit-out.ts `fitOutEntryOf`), and nothing here places it.
  */
 export function entryOf(id: number): PlaceholderEntry {
-  const entry = CATALOGUE.find((e) => e.id === id);
-  if (entry === undefined) throw new Error(`Object ${String(id)} is placed but not in src/model/collection/catalogue.ts; add it to picks.ts and regenerate (npm run met-catalogue).`);
+  const entry = ON_VIEW.find((e) => e.id === id);
+  if (entry === undefined) throw new Error(`Object ${String(id)} is placed but not in src/model/collection/on-view.ts; add it to picks.ts and regenerate (npm run met-catalogue).`);
   if (entry.display === 'fit-out') throw new Error(`Object ${String(id)} is a fit-out piece of ${entry.space}, which that space's own steps build: it has no placeholder to place (src/model/collection/fit-out.ts).`);
   return entry;
 }

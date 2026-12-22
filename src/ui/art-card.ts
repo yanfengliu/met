@@ -70,7 +70,7 @@ export function cardContent(entry: CatalogueEntry): ArtCardContent {
     maker: maker === '' ? null : maker,
     date: plainText(entry.date),
     medium: plainText(entry.medium),
-    gallery: `Gallery ${entry.gallery}`,
+    gallery: `Gallery ${entry.gallery}${'publication' in entry.source ? ' · On loan' : ''}`,
     size: sizeText(entry),
     url: entry.url,
   });

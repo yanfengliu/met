@@ -7,7 +7,7 @@ import { B_SOUTH_X, GALLERY_CEILING_Y, PARTITION } from '../core/constants.js';
 import { MAIN_FLOOR_Y, SECOND_FLOOR_Y } from '../frame.js';
 import { HALL_WEST_Z, HALL_X, WALL_BACK_Z } from '../hunt/dims.js';
 import { MAP_WALLS } from '../mmw/plan-data.js';
-import { PARTITION as MMW_PARTITION } from '../mmw/structure.js';
+import { PARTITION as MMW_PARTITION } from '../mmw/dims.js';
 import { COURT_DOORS, COURT_X0 } from '../roche-south/kravis.js';
 import { ROOM_WALL, ROOM_WALLS } from '../roche-south/lehman.js';
 import { collectionStep } from './place.js';
@@ -168,24 +168,24 @@ export const europeanPaintingsSpace: CollectionStepDef = {
 export const europeanPaintingsCollectionStep = collectionStep(europeanPaintingsSpace);
 
 // --- Greek Art, gallery 153 (mmw/plan-data.ts MAP_WALLS: the south link's main-floor walls, on Z −22.1 and −13.0) -------------------------------
-// Marbles and vases either side of route R4, which runs down the gallery's middle (Z −17.625): each 1.45 m before a long wall, between the doors in it
-// (X −79..−77.25, −68.2..−66.45) and west of its open east end (from X −57.4); the Eleusinian relief on the south wall's face.
+// Looking south toward the Sardis column, east is on the left. The
+// Warrior looks up the long aisle. The Amazon and Diadoumenos face
+// across it. See docs/research/gallery-153.md for camera and estimates.
 const GALLERY_153 = MAP_WALLS['south-j']['1'] ?? [];
-const SOUTH_WALL_Z = Math.min(...GALLERY_153.map((s) => s[1]));
-const NORTH_WALL_Z = Math.max(...GALLERY_153.map((s) => s[1]));
-const SOUTH_SIDE = SOUTH_WALL_Z + 1.45;
-const NORTH_SIDE = NORTH_WALL_Z - 1.45;
+const WEST = Math.min(...GALLERY_153.map((s) => s[1]));
+const EAST = Math.max(...GALLERY_153.map((s) => s[1]));
 const GREEK: readonly Placement[] = [
-  { id: 247173, x: -86.0, z: SOUTH_SIDE, floor: MAIN_FLOOR_Y, facing: FACE.east },
-  { id: 251929, x: -82.0, z: SOUTH_SIDE, floor: MAIN_FLOOR_Y, facing: FACE.east },
-  { id: 248899, x: -72.7, z: SOUTH_WALL_Z + MMW_PARTITION / 2, floor: MAIN_FLOOR_Y, facing: FACE.east },
-  { id: 247964, x: -63.0, z: SOUTH_SIDE, floor: MAIN_FLOOR_Y, facing: FACE.east },
-  { id: 252973, x: -59.5, z: SOUTH_SIDE, floor: MAIN_FLOOR_Y, facing: FACE.east },
-  { id: 253373, x: -86.0, z: NORTH_SIDE, floor: MAIN_FLOOR_Y, facing: FACE.west },
-  { id: 251838, x: -82.0, z: NORTH_SIDE, floor: MAIN_FLOOR_Y, facing: FACE.west },
-  { id: 248268, x: -74.5, z: NORTH_SIDE, floor: MAIN_FLOOR_Y, facing: FACE.west },
-  { id: 248902, x: -71.0, z: NORTH_SIDE, floor: MAIN_FLOOR_Y, facing: FACE.west },
-  { id: 247967, x: -62.0, z: NORTH_SIDE, floor: MAIN_FLOOR_Y, facing: FACE.west },
+  { id: 856959, x: -79.54, z: -17.55, floor: MAIN_FLOOR_Y, facing: FACE.north },
+  { id: 247173, x: -71.38, z: -15.6, floor: MAIN_FLOOR_Y, facing: FACE.north },
+  { id: 251929, x: -66.32, z: -17.55, floor: MAIN_FLOOR_Y, facing: FACE.north },
+  { id: 248899, x: -63.21, z: WEST + MMW_PARTITION / 2, floor: MAIN_FLOOR_Y, facing: FACE.east, centre: 1.42 },
+  { id: 247964, x: -64.65, z: EAST - 1.1, floor: MAIN_FLOOR_Y, facing: FACE.west },
+  { id: 252973, x: -69.10, z: EAST - 1.05, floor: MAIN_FLOOR_Y, facing: FACE.west },
+  { id: 253373, x: -60.15, z: -19.50, floor: MAIN_FLOOR_Y, facing: FACE.east },
+  { id: 251838, x: -58.62, z: -14.93, floor: MAIN_FLOOR_Y, facing: FACE.west },
+  { id: 248268, x: -61.87, z: WEST + 1.16, floor: MAIN_FLOOR_Y, facing: FACE.east },
+  { id: 248902, x: -55.86, z: WEST + 1.29, floor: MAIN_FLOOR_Y, facing: FACE.east },
+  { id: 247967, x: -74.72, z: WEST + 1.06, floor: MAIN_FLOOR_Y, facing: FACE.east },
 ];
 
 export const greekGalleriesSpace: CollectionStepDef = {

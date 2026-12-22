@@ -1,7 +1,7 @@
 /** The same bytes on Node, Chrome's main thread and in its worker. Independent of the
  * form registry, so a missing carving, a fallback to a generic or a new untested build fails. */
 import type { FormRecord } from '../../../build/types.js';
-import { CATALOGUE } from '../catalogue.js';
+import { ON_VIEW } from '../on-view.js';
 import { carvingDetail } from './form.js';
 
 export const CARVING_DIGESTS: Readonly<Record<number, string>> = {
@@ -16,6 +16,7 @@ export const CARVING_DIGESTS: Readonly<Record<number, string>> = {
   11998: 'd3d6e0df',
   11951: '4d08eaec',
   247173: '890af4b5',
+  856959: 'a8ed75fb',
   251838: 'fb83c1d3',
   247967: '68cddde9',
   251929: '4eb91bdc',
@@ -25,7 +26,7 @@ export const CARVING_DIGESTS: Readonly<Record<number, string>> = {
 };
 
 export function sculptureRecord(id: number): FormRecord {
-  const work = CATALOGUE.find(e => e.id === id);
+  const work = ON_VIEW.find(e => e.id === id);
   const detail = work && carvingDetail(id, work.size);
   if (!detail) throw new Error(`No placed sculpture ${String(id)}.`);
   return detail.record;

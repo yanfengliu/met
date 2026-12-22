@@ -29,7 +29,7 @@ const MAX_MESHES = 900;
  * horse 22874 and 35739 in the Arms and Armor Court, and the sculptures (src/model/collection/sculpture/form.ts). A new one fails this until its count is stated here, and
  * brings with it its browser test and its drawn cost over the finished model's places.
  */
-const DETAILED_OBJECTS = 20;
+const DETAILED_OBJECTS = 21;
 const KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const finite = (values: readonly number[]): boolean => values.every(Number.isFinite);
 const SITE_BOUNDS = { min: [SITE_MIN_X, -30, SITE_MIN_Z], max: [SITE_MAX_X, 120, SITE_MAX_Z] } as const;

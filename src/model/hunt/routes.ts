@@ -83,12 +83,15 @@ export const ROUTE_R3: Route = {
   endY: MAIN,
 };
 
-/** R4's way round the desk, 4 m west of its middle line (0.57 m clear of it at a walker's radius), then the nave's middle line through every door south. */
+/** R4's way round the desk, 4 m west of its middle line (0.57 m clear of it at a walker's radius), then turn just west of the central marbles in gallery 153. */
 const DESK_PASS_Z = NAVE_MID_Z - 4;
 
+const MARBLE_PASS_Z = NAVE_MID_Z - 1.85;
+const SOUTH_AISLE = [HALL_SPAWN, [8, NAVE_MID_Z], [4, DESK_PASS_Z], [-4, DESK_PASS_Z], [-8, NAVE_MID_Z],
+  [-61.9, NAVE_MID_Z], [-63.75, MARBLE_PASS_Z]] as const;
 export const ROUTE_R4: Route = {
   id: 'R4',
-  points: [HALL_SPAWN, [8, NAVE_MID_Z], [4, DESK_PASS_Z], [-4, DESK_PASS_Z], [-8, NAVE_MID_Z], [-113.5, NAVE_MID_Z]],
+  points: [...SOUTH_AISLE, [-81.53, MARBLE_PASS_Z], [-83.38, NAVE_MID_Z], [-113.5, NAVE_MID_Z]],
   startY: MAIN,
   // The court's green marble field lies 4 cm over the main floor (src/model/mmw/greek-court.ts).
   endY: MAIN + 0.04,
@@ -140,7 +143,7 @@ export const WESTON_APPROACH: readonly [number, number] = [WESTON_DOOR.x - 3.5, 
  */
 export const ROUTE_R7: Route = {
   id: 'R7',
-  points: [...ROUTE_R4.points.slice(0, 5), [GALLERY_153_DOOR_X, NAVE_MID_Z], [GALLERY_153_DOOR_X, GALLERY_199_TURN_Z], [PETRIE_PASSAGE_X, GALLERY_199_TURN_Z], [PETRIE_PASSAGE_X, WESTON_APPROACH[1]], WESTON_APPROACH],
+  points: [...SOUTH_AISLE, [GALLERY_153_DOOR_X, MARBLE_PASS_Z], [GALLERY_153_DOOR_X, GALLERY_199_TURN_Z], [PETRIE_PASSAGE_X, GALLERY_199_TURN_Z], [PETRIE_PASSAGE_X, WESTON_APPROACH[1]], WESTON_APPROACH],
   startY: MAIN,
   endY: MAIN,
 };

@@ -15,6 +15,8 @@ export function installedSize(id: number, size: Size): Size {
   // Include the arrow point and the extended toes at true figure scale.
   if (id === 11998) return { h: size.h, w: 1.5678, d: .4639 };
   if (id === 247173) return { ...size, h: size.h + EIRENE_SLAB };
+  // L.2023.5 includes its 11 cm dark base, made with the stand below.
+  if (id === 856959) return { h: 1.87, w: .68, d: .53 };
   return id === 11477 ? { h: size.h + DRUM_HEIGHT, w: size.w, d: size.d + BEHIND } : size;
 }
 
@@ -27,6 +29,7 @@ export function offsetOf(id: number): readonly [number, number] {
   switch (id) {
     case 11951: return [-.002, .112];
     case 247173: return [-.029, 0];
+    case 856959: return [.014, 0];
     case 253373: return [-.045, 0];
     case 251838: return [.073, .006];
     case 251929: return [-.217, 0];

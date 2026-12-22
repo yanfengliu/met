@@ -8,7 +8,7 @@ import { Ray, Vector3 } from 'three';
 import { chapterRanges, selectSteps } from './build/select.js';
 import { SEQUENCE } from './build/sequence.js';
 import { Timeline } from './build/timeline.js';
-import { CATALOGUE } from './model/collection/catalogue.js';
+import { ON_VIEW } from './model/collection/on-view.js';
 import { displayOf } from './model/galleries/display.js';
 import { GALLERY_OBJECTS } from './model/galleries/objects.js';
 import { DOORS } from './model/doors.js';
@@ -109,7 +109,7 @@ function boot(mount: MountViewer): void {
   const walk = new WalkMode({ canvas: viewer.renderer.domElement, rig, steps: timeline.steps, floorY: viewer.env.groundY, bvhs, hit: (ray, query) => picker.hit(ray, query), doors }, (message) => { console.warn(message); });
   // The artworks' cards (docs/design/spec.md, Collection: Labels): the look target's artwork while walking, the one a click meets in the orbit view.
   const records = new Map(GALLERY_OBJECTS.map((e) => [String(e.id), e]));
-  const cards = new Map<string, ArtCardContent>(CATALOGUE.map((entry) => [String(entry.id), cardContent(entry)]));
+  const cards = new Map<string, ArtCardContent>(ON_VIEW.map((entry) => [String(entry.id), cardContent(entry)]));
   const cardFor = (id: string): ArtCardContent | null => {
     const existing = cards.get(id);
     if (existing) return existing;

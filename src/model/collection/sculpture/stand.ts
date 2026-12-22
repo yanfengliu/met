@@ -8,6 +8,7 @@ import { COURT_WATER, DUCK_BASE, FROG_BASE, POOL_CAP_LIP } from '../../roche-nor
 import type { PlaceholderEntry, Size } from '../types.js';
 import { centre, loft, turn } from './carve.js';
 import { SHADOW_SIDE, shadowOf } from './contact.js';
+import { drums, hamiltonBlock, hamiltonStone } from './hamilton-stand.js';
 import { beside, inscription, isWallCard } from './inscription.js';
 import { installedSize, offsetOf, standAngle } from './installation.js';
 import { nydiaBase, nydiaStone } from './nydia-stand.js';
@@ -30,7 +31,8 @@ export function courtPedestal(id: number): Size | undefined {
     case 247173: return { h: .66, w: .765, d: .68 };
     case 251838: return { h: .72, w: 1, d: .66 };
     case 253373: return { h: .88, w: .78, d: .694 };
-    case 251929: return { h: .54, w: .91, d: 1 };
+    case 856959: return { h: 1.06, w: 1.05, d: 1.028 };
+    case 251929: return { h: .82, w: .91, d: 1 };
     case 11951: return { h: .641, w: .813, d: .813 };
     default: return undefined;
   }
@@ -68,6 +70,7 @@ function body(out: Out, entry: PlaceholderEntry, base: Size): void {
   const block = [[0, .019], [.015, .019], [.022, .002], [.025, 0], [h - .003, 0], [h, .003]] as const;
   const outline: readonly (readonly [number, number, number?])[] = entry.id === 12004 ? saintGaudens
     : beside(entry.id) !== undefined ? memorial
+    : entry.id === 856959 ? hamiltonBlock
     : entry.id === 11951 ? nydiaBase : entry.id === 10105 ? barnard : entry.space === 'greek-galleries' && entry.display === 'plinth' ? block : profile;
   const rings = outline.map(([level, inset, arris]) => {
     const x = w / 2 - inset, z = d / 2 - inset, c = arris ?? Math.min(x, z) * 2 * cut;
@@ -96,15 +99,16 @@ function cardDepth(entry: PlaceholderEntry): number {
  * thin edges disappear into the stone. The only face that takes ink is the inclined one. */
 function plaque(out: Out, { w, h, d }: Size, entry: PlaceholderEntry): void {
   const tablet = entry.id === 12004, glass = entry.display === 'vitrine';
-  const edge = cardDepth(entry);
-  const hw = (entry.id === 251838 ? .163 : edge ? .242 : .103) / w;
-  const height = entry.id === 251838 ? .131 : edge ? .169 : .084;
-  const y = (h - (edge ? .023 : tablet ? .269 : glass ? .069 : .088)) / h;
-  const top = .5 - (edge ? edge - .002 : tablet ? .064 : entry.id === 10105 ? .006 : entry.id === 11951 ? .044 : glass ? .021 : .033) / d;
-  const lip = .5 - (tablet ? .043 : .002) / d, low = y - height / h;
+  const edge = cardDepth(entry), label = entry.id === 856959;
+  const hw = (label ? .111 : entry.id === 251838 ? .163 : edge ? .242 : .103) / w;
+  const height = label ? .058 : entry.id === 251838 ? .131 : edge ? .169 : .084;
+  const dx = label ? .329 / w : 0;
+  const y = label ? .818 / h : (h - (edge ? .023 : tablet ? .269 : glass ? .069 : .088)) / h;
+  const top = label ? .330 / d : .5 - (edge ? edge - .002 : tablet ? .064 : entry.id === 10105 ? .006 : entry.id === 11951 ? .044 : glass ? .021 : .033) / d;
+  const lip = label ? .441 / d : .5 - (tablet ? .043 : .002) / d, low = y - height / h;
   const back = top - .005 / d;
-  const a: V3 = [-hw, low, lip], b: V3 = [hw, low, lip], c: V3 = [hw, y, top], f: V3 = [-hw, y, top];
-  const ax: V3 = [-hw, low, back], bx: V3 = [hw, low, back], cx: V3 = [hw, y, back], fx: V3 = [-hw, y, back];
+  const a: V3 = [dx - hw, low, lip], b: V3 = [dx + hw, low, lip], c: V3 = [dx + hw, y, top], f: V3 = [dx - hw, y, top];
+  const ax: V3 = [dx - hw, low, back], bx: V3 = [dx + hw, low, back], cx: V3 = [dx + hw, y, back], fx: V3 = [dx - hw, y, back];
   out.polygon([a, b, c, f]);
   out.polygon([ax, a, f, fx]);
   out.polygon([b, bx, cx, c]);
@@ -144,8 +148,8 @@ function surface(entry: PlaceholderEntry, base: Size, form: BufferGeometry, card
   const finish = material.onBeforeCompile.bind(material);
   let label: CanvasTexture | undefined;
   let tablet: CanvasTexture | undefined;
-  const poem = entry.id === 12004, nydia = entry.id === 11951;
-  material.customProgramCacheKey = () => pool ? 'met-sculpture-pool' : poem ? 'met-sculpture-tablet' : nydia ? 'met-sculpture-nydia' : 'met-sculpture-stand';
+  const poem = entry.id === 12004, nydia = entry.id === 11951, loan = entry.id === 856959;
+  material.customProgramCacheKey = () => pool ? 'met-sculpture-pool' : poem ? 'met-sculpture-tablet' : nydia ? 'met-sculpture-nydia' : loan ? 'met-sculpture-hamilton' : 'met-sculpture-stand';
   material.onBeforeCompile = (shader, renderer) => {
     finish(shader, renderer);
     sculptureShadow(shader);
@@ -160,7 +164,7 @@ function surface(entry: PlaceholderEntry, base: Size, form: BufferGeometry, card
     shader.fragmentShader = vary + (poem ? 'uniform sampler2D verse;\n' : '') +
       'uniform sampler2D castShadowTile; uniform sampler2D readingLabel;\n' + shader.fragmentShader
       .replace('#include <roughnessmap_fragment>', `
-        ${pool ? poolStone : poem ? plinthStone : nydia ? nydiaStone : ''}
+        ${pool ? poolStone : poem ? plinthStone : nydia ? nydiaStone : loan ? hamiltonStone : ''}
         if (standPoint.y > .99999 && vBuildingNormal.y > .99) {
           diffuseColor.rgb *= texture(castShadowTile, standPoint.xz + .5).r;
         } else if (cardAddress.x >= .9999) {
@@ -182,6 +186,7 @@ export function standOf(entry: PlaceholderEntry, form: BufferGeometry, m: Matrix
   const base = { w: size(0), h: size(4), d: size(8) };
   const out = new Out('stone');
   body(out, entry, base);
+  if (entry.id === 856959) drums(out, base);
   const first = out.vertexCount;
   const card = beside(entry.id) === undefined && entry.id !== 11477 && entry.id !== 12547;
   if (card) plaque(out, base, entry);

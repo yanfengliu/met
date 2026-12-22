@@ -69,7 +69,7 @@ describe('the catalogue', () => {
       if (e.date.trim() === '' || e.medium.trim() === '') problems.push(`${where}: a date or medium is empty, which the card shows`);
       if (e.url !== `https://www.metmuseum.org/art/collection/search/${where}`) problems.push(`${where}: url ${e.url}`);
       if (e.source.url !== `${CATALOGUE_SOURCE.api}${where}`) problems.push(`${where}: source ${e.source.url}`);
-      if (!DAY.test(e.source.fetched) || !DAY.test(e.source.metadataDate) || !HASH.test(e.source.sha256)) problems.push(`${where}: provenance ${JSON.stringify(e.source)}`);
+      if ('publication' in e.source || !DAY.test(e.source.fetched) || !DAY.test(e.source.metadataDate) || !HASH.test(e.source.sha256)) problems.push(`${where}: provenance ${JSON.stringify(e.source)}`);
     }
     for (const e of placeholders) {
       if (e.image !== undefined && (!e.image.url.startsWith('https://images.metmuseum.org/') || !HASH.test(e.image.sha256) || e.image.width < 100 || e.image.height < 100)) problems.push(`${String(e.id)}: image ${JSON.stringify(e.image)}`);

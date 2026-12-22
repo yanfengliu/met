@@ -77,6 +77,8 @@ export const LEVEL_3_NORTH = 15.9;
 export const LEVEL_1M_SOUTH = 9.3;
 /** Floor slab thickness, structure and finish. E. */
 export const SLAB = 0.45;
+/** Interior walls on the room lines, including the Eleusinian Relief's backing. */
+export const PARTITION = 0.45;
 /** Foundations: footings under the outer walls go this far below the ground floor. E. */
 export const FOOTING_DEPTH = 1.2;
 /**

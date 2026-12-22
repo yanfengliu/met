@@ -77,7 +77,7 @@ export interface Size {
   readonly d: number;
 }
 
-/** What the catalogue keeps of every object, and all the artwork's card shows: The Met's CC0 metadata for it, its size and where each came from. */
+/** What the catalogue keeps of every object, and all the artwork's card shows: the published object facts, its size and where each came from. */
 export interface ObjectRecord {
   readonly id: number;
   readonly space: string;
@@ -108,8 +108,10 @@ export interface ObjectRecord {
   readonly sizeFrom: { readonly h: SizeSource; readonly w: SizeSource; readonly d: SizeSource };
   /** The measurement element the size came from, e.g. 'Overall', or 'dimensions text'. */
   readonly element: string;
-  /** Provenance: the API URL, the day it was fetched, the record's metadataDate and the first 16 hex digits of the SHA-256 of the response body. */
-  readonly source: { readonly url: string; readonly fetched: string; readonly metadataDate: string; readonly sha256: string };
+  /** API bodies retain their metadata date and first 16 SHA-256 digits. A loan reported only on the public object page names that publication instead. */
+  readonly source:
+    | { readonly url: string; readonly fetched: string; readonly metadataDate: string; readonly sha256: string }
+    | { readonly url: string; readonly fetched: string; readonly publication: 'Met object page' };
 }
 
 /** An object the collection's steps build a placeholder of: its record, and the placeholder's derived form, display, size and colour. */

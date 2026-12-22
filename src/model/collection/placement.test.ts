@@ -43,6 +43,7 @@ import type { GroundHit, LineCrossings } from '../../walk/collision.js';
 import { BODY } from '../../walk/walker.js';
 import { armourFarMaterial, armourProxyMaterial } from './armour/far.js';
 import { artTableOf, giltMaterial, plinthMaterial, vitrineGlass } from './material.js';
+import { LOANS } from './on-view.js';
 import { SPACES } from './picks.js';
 import { carvingGeometry, sculptureMaterial } from './sculpture/far.js';
 import { isStand } from './sculpture/stand.js';
@@ -209,7 +210,10 @@ describe('a piece meeting an artwork along a vertical line', () => {
 describe('the collection in the finished model', () => {
   it('places every pick once, in its own space’s step, and builds each step in full', () => {
     const placed = DEFS.flatMap((d) => d.placements.map((p) => `${d.space}:${String(p.id)}`)).sort();
-    const picked = SPACES.flatMap((s) => s.picks.map((p) => `${s.id}:${String(p.id)}`)).sort();
+    const picked = [
+      ...SPACES.flatMap((s) => s.picks.map((p) => `${s.id}:${String(p.id)}`)),
+      ...LOANS.map((e) => `${e.space}:${String(e.id)}`),
+    ].sort();
     expect(placed).toEqual(picked);
     const problems: string[] = [];
     for (const def of DEFS) {
