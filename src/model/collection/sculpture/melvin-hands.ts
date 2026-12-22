@@ -1,5 +1,4 @@
 import { hand } from './hand.js';
-import type { Limb } from './limb.js';
 import type { V3 } from './vec.js';
 
 /** These are the two tips of the same control net as the chest and arms.
@@ -7,7 +6,7 @@ import type { V3 } from './vec.js';
 export const rightWrist: V3 = [659, -722, 458];
 export const leftWrist: V3 = [1729, -582, 579];
 
-export const grip: Limb['finish'] = hand({
+export const grip = hand({
   left: false, wrist: rightWrist, knuckles: [590, -659, 448], back: [.03, .02, -1], width: 62,
   // The thumb folds across the raised first two fingers. Their far joints
   // wrap behind the laurel and the last row just touches its front.
@@ -25,7 +24,7 @@ export const grip: Limb['finish'] = hand({
   ],
 });
 
-export const lift: Limb['finish'] = hand({
+export const lift = hand({
   left: true, wrist: leftWrist, knuckles: [1631, -488, 561], back: [-.51, -.74, .29], width: 52,
   // Viewed from below, two bent tips appear below the fold. The others
   // turn behind the lip, where they remain visible from the laurel side.
