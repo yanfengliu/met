@@ -75,7 +75,7 @@ describe('the hang in numbered galleries', () => {
     const populated = new Set(placed.map((id) => records.get(id)?.gallery));
     // 302 is filled under the staircase. 705 has no upper floor in the current model.
     expect([...required].filter((g) => !populated.has(g)).sort()).toEqual(['302', '705']);
-    expect(visits.map((v) => v.number)).toEqual([...populated].sort());
+    expect(visits.map((v) => v.number)).toEqual([...populated, '153', '700'].sort());
     expect(partitions.size).toBe(GALLERY_PLACEMENTS.filter((p) => p.panel).length);
     const stats = new Timeline(galleryObjectSteps).stats();
     expect(stats.meshes).toBeLessThanOrEqual(155);
@@ -136,7 +136,8 @@ describe('the hang in numbered galleries', () => {
     for (const v of visits) {
       const spawn = gallerySpawn('gallery-' + v.number);
       const g = rooms.get(v.number);
-      if (!spawn || !g || records.get(v.id)?.gallery !== v.number) throw new Error('Bad gallery visit ' + v.number);
+      const record = records.get(v.id) ?? CATALOGUE.find(e => e.id === v.id);
+      if (!spawn || !g || record?.gallery !== v.number) throw new Error('Bad gallery visit ' + v.number);
       walker.place(...spawn.feet, spawnYaw(spawn), spawn.pitch * Math.PI / 180);
       if (walker.settle(0) !== 'kept') missed.push(v.number + ' moved when entering');
       const eye = walker.eye();

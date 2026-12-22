@@ -84,6 +84,29 @@ test('a gallery chosen from a cut floor shows its painting, card and walk from t
   errors.expectClean();
 });
 
+test('the sculpture visits face the labelled work at walking height in both wings', async ({ page }) => {
+  const errors = watchErrors(page);
+  await noPointerLock(page);
+  await open(page);
+  for (const [number, id] of [['700', '11952'], ['153', '253373']] as const) {
+    const visit = 'gallery-' + number;
+    await openMenu(page, 'view-menu');
+    await page.getByTestId('gallery-picker').selectOption(visit);
+    await expect(page.getByTestId('view-menu')).toBeHidden();
+    const view = await facts(page);
+    expect(view.view).toBe(visit);
+    expect(view.walk.mode).toBe('orbit');
+    await page.keyboard.press('f');
+    await expect.poll(async () => (await facts(page)).walk.spawn).toBe(visit);
+    await expect.poll(async () => (await facts(page)).label?.id).toBe(id);
+    await expect(page.getByTestId('art-gallery')).toHaveText('Gallery ' + number);
+    const walk = (await facts(page)).walk;
+    expect(walk.onGround).toBe(true);
+    expect(walk.eye).toEqual(view.camera.position.map((p) => expect.closeTo(p, 3)));
+  }
+  errors.expectClean();
+});
+
 test('a direct gallery link can begin a walk in the Boscoreale room', async ({ page }) => {
   const errors = watchErrors(page);
   const entry = await open(page, 'view=gallery-165&walk=1&shot=1');
