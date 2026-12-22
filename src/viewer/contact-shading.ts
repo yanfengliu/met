@@ -6,6 +6,8 @@
 import { DepthTexture, FogExp2, HalfFloatType, NearestFilter, RGFormat, ShaderMaterial, Vector2, Vector4, WebGLRenderTarget } from 'three';
 import type { Object3D, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { BlendWindow, drawDistant } from './detail-blend.js';
+import type { DetailBlend } from './detail-blend.js';
 
 const vertexShader = /* glsl */ `
   void main() {
@@ -80,6 +82,12 @@ const composite = depth + /* glsl */ `
   uniform sampler2D roomLight;
   uniform sampler2D contact;
   uniform vec4 haze;
+  uniform vec4 patchBox;
+  #ifndef STORE_PATCH
+    uniform sampler2D distantLight;
+    uniform vec4 patchWeights;
+    uniform vec4 limits[4];
+  #endif
 
   float obscured(vec2 pixel, float z) {
     // Smooth the half-size estimate only between neighbours on the same surface.
@@ -105,6 +113,9 @@ const composite = depth + /* glsl */ `
 
   void main() {
     vec2 pixel = gl_FragCoord.xy;
+    #ifdef STORE_PATCH
+      pixel += patchBox.xy;
+    #endif
     vec2 uv = pixel / vec2(textureSize(roomDepth, 0));
     vec3 scene = texture(roomLight, uv).rgb;
     float z = distanceAt(uv);
@@ -112,6 +123,25 @@ const composite = depth + /* glsl */ `
       float ao = obscured(pixel, z);
       scene *= max(vec3(.25), exp2(-ao * vec3(4.4, 4.6, 4.85)));
     }
+    #ifdef STORE_PATCH
+      gl_FragColor = vec4(scene, min(z, 65000.));
+      return;
+    #else
+      // Blend the fully shaded light with its counterpart, before the
+      // single display transform. Both include the same-frame occlusion.
+      if (dot(patchWeights, vec4(1.)) > 0. && all(greaterThanEqual(pixel, patchBox.xy))
+         && all(lessThan(pixel, patchBox.zw))) {
+        for (int i = 0; i < 4; ++i) {
+          vec4 b = limits[i];
+          if (patchWeights[i] > 0. && all(greaterThanEqual(pixel, b.xy)) && all(lessThan(pixel, b.zw))) {
+            vec4 also = texelFetch(distantLight, ivec2(pixel - patchBox.xy), 0);
+            scene = mix(scene, also.rgb, patchWeights[i]);
+            z = mix(z, also.a, patchWeights[i]);
+            break;
+          }
+        }
+      }
+    #endif
     gl_FragColor = vec4(scene, 1.);
     // The sky dome does not write depth and, like the direct path, skips ACES.
     bool surface = texture(roomDepth, uv).r < 1.;
@@ -153,15 +183,33 @@ export class ContactShading {
   private readonly size = new Vector2();
   private readonly estimate: FullScreenQuad;
   private readonly display: FullScreenQuad;
+  private readonly save: FullScreenQuad;
+  private readonly mix = new BlendWindow();
+  private readonly patch = new WebGLRenderTarget(1, 1, { ...filtered, depthBuffer: false });
+  private primed = false;
 
   constructor() {
     const props = { vertexShader, depthTest: false, depthWrite: false };
     const uniforms = { roomDepth: { value: this.room.depthTexture }, lens: { value: this.lens } };
     this.estimate = new FullScreenQuad(new ShaderMaterial({ ...props, uniforms, fragmentShader: occlusion }));
+    const light = {
+      ...uniforms, haze: { value: this.haze }, roomLight: { value: this.room.texture }, contact: { value: this.contact.texture },
+      patchBox: { value: this.mix.origin },
+    };
+    this.save = new FullScreenQuad(new ShaderMaterial({
+      ...props, fragmentShader: composite, defines: { STORE_PATCH: 1 }, uniforms: light,
+    }));
     this.display = new FullScreenQuad(new ShaderMaterial({
       ...props, fragmentShader: composite,
-      uniforms: { ...uniforms, haze: { value: this.haze }, roomLight: { value: this.room.texture }, contact: { value: this.contact.texture } },
+      uniforms: {
+        ...light, distantLight: { value: this.patch.texture }, patchWeights: { value: this.mix.weights }, limits: { value: this.mix.boxes },
+      },
     }));
+  }
+
+  /** Keep one allocation even as the projected rectangle changes size. */
+  private reserve(width: number, height: number): void {
+    this.patch.setSize(Math.min(width, Math.floor(3_500_000 / height)), height);
   }
 
   /** Links the programs of `object`'s materials as the room pass draws them, into its target with the fog off; resolves when they are linked (./viewer.ts `compile`). */
@@ -169,8 +217,12 @@ export class ContactShading {
     const fog = scene.fog;
     const target = renderer.getRenderTarget();
     scene.fog = null;
-    renderer.setRenderTarget(this.room);
     try {
+      if (this.room.width > 1 && this.room.height > 1) {
+        this.reserve(this.room.width, this.room.height);
+        renderer.initRenderTarget(this.patch);
+      }
+      renderer.setRenderTarget(this.room);
       return renderer.compileAsync(object, camera, scene);
     } finally {
       scene.fog = fog;
@@ -178,12 +230,13 @@ export class ContactShading {
     }
   }
 
-  render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera): void {
+  render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, changes: readonly DetailBlend[] = []): void {
     const { x: width, y: height } = renderer.getDrawingBufferSize(this.size);
     const fog = scene.fog;
     if (width * height > MAX_PIXELS || !(fog instanceof FogExp2)) {
       this.room.setSize(1, 1);
       this.contact.setSize(1, 1);
+      this.patch.setSize(1, 1);
       renderer.render(scene, camera);
       return;
     }
@@ -193,11 +246,53 @@ export class ContactShading {
     this.lens.set(1 / p[0], 1 / p[5], p[10], p[14]);
     this.haze.set(fog.color.r, fog.color.g, fog.color.b, fog.density);
     scene.fog = null;
-    try {
+    const room = (): void => {
       renderer.setRenderTarget(this.room);
       renderer.render(scene, camera);
       renderer.setRenderTarget(this.contact);
       this.estimate.render(renderer);
+    };
+    try {
+      const held = changes.filter(f => f.far === 1);
+      const area = this.mix.project(changes.filter(f => f.far < 1), camera, width, height);
+      const draw = (): void => {
+        if (area) {
+          // Reserve at most 28 MB on top of the room. Reuse the buffer
+          // across frames even as the projected rectangle changes size.
+          const span = area.right - area.left, rows = area.top - area.bottom;
+          this.reserve(width, height);
+          if (span <= this.patch.width) {
+            // The half resolution filter takes eighteen depth taps within
+            // a disc of radius .34 times the eye distance at most. Leave
+            // these taps and the upsampling kernel inside the first draw.
+            const rim = Math.ceil(.17 * height / this.lens.y) + 8;
+            this.room.scissor.set(area.left - rim, area.bottom - rim, span + 2 * rim, rows + 2 * rim);
+            this.contact.scissor.set(Math.floor(area.left / 2) - 3, Math.floor(area.bottom / 2) - 3,
+              Math.ceil(span / 2) + 6, Math.ceil(rows / 2) + 6);
+            this.room.scissorTest = this.contact.scissorTest = true;
+            try {
+              drawDistant(area.forms, room);
+            } finally {
+              this.room.scissorTest = this.contact.scissorTest = false;
+            }
+            this.patch.viewport.set(0, 0, span, rows);
+            renderer.setRenderTarget(this.patch);
+            this.save.render(renderer);
+          } else this.mix.weights.set(0, 0, 0, 0);
+        }
+        room();
+      };
+      if (held.length) drawDistant(held, draw);
+      else draw();
+      // Link and exercise this short pass with the other compositing
+      // programs at startup, while the target still holds one texel.
+      // Its first draw mid-walk previously occupied a whole frame.
+      if (!this.primed) {
+        this.primed = true;
+        this.patch.viewport.set(0, 0, 1, 1);
+        renderer.setRenderTarget(this.patch);
+        if (!area) this.save.render(renderer);
+      }
     } finally {
       scene.fog = fog;
       renderer.setRenderTarget(null);

@@ -16,6 +16,7 @@ import type { Environment } from './environment.js';
 import { RendererError, rendererFailureMessage } from './renderer-error.js';
 import { SectionCut } from './section-cut.js';
 import { mirrorSteel, steelFacts } from './steel-environment.js';
+import type { DetailBlend } from './detail-blend.js';
 import type { SteelFacts } from './steel-environment.js';
 
 export interface ViewerModel {
@@ -128,7 +129,7 @@ export class Viewer {
     this.shadowsDirty = true;
   }
 
-  render(): void {
+  render(blends: readonly DetailBlend[] = []): void {
     const { renderer, scene, rig } = this;
     rig.updateClipping();
     this.street?.update(rig.camera.position, this.cut.enabled);
@@ -136,7 +137,7 @@ export class Viewer {
       renderer.shadowMap.needsUpdate = true;
       this.shadowsDirty = false;
     }
-    if (this.contacts && !this.cut.enabled) this.contacts.render(renderer, scene, rig.camera);
+    if (this.contacts && !this.cut.enabled) this.contacts.render(renderer, scene, rig.camera, blends);
     else {
       renderer.render(scene, rig.camera);
       if (this.cut.enabled) this.renderCap();

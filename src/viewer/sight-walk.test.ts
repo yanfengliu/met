@@ -170,7 +170,7 @@ describe('the sight filter in the page’s frame, on the real walk mode and came
 
   it('is the order of the page’s own frame: walk mode’s frame, the rig’s update, the filter, whose answer draws the frame, then the card’s check and the render', () => {
     const body = pageFrame();
-    const calls = ['walk.frame(', 'rig.update()', 'if (sight.frame(walk, rig.camera.position)) needsRender = true;', 'artLabel.frame(', 'viewer.render()'];
+    const calls = ['walk.frame(', 'rig.update()', 'if (sight.frame(walk, rig.camera.position)) needsRender = true;', 'artLabel.frame(', 'viewer.render(detail.blends)'];
     const written = calls.map((call) => ({ call, at: body.indexOf(call), again: body.indexOf(call, body.indexOf(call) + 1) }));
     expect(written.filter((w) => w.at < 0 || w.again >= 0).map((w) => `the page’s frame writes "${w.call}" ${w.at < 0 ? 'nowhere' : 'more than once'}`)).toEqual([]);
     expect([...written].sort((a, b) => a.at - b.at).map((w) => w.call), 'the calls in the order the page’s frame writes them').toEqual(calls);

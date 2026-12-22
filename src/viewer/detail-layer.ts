@@ -35,6 +35,8 @@ import { formBytes, formKey } from '../build/forms.js';
 import type { FormData, FormRegistry } from '../build/forms.js';
 import type { FormRecord } from '../build/types.js';
 import { mountField } from '../model/collection/sculpture/slab-light.js';
+import { blendsFor } from './detail-blend.js';
+import type { DetailBlend } from './detail-blend.js';
 import type { FormAsk, FormBuilds, TileAnswer } from './detail-builds.js';
 import { geometryOf, standInForm } from './detail-geometry.js';
 import { detailMaterial } from './detail-material.js';
@@ -321,6 +323,10 @@ export class DetailLayer {
       const tier = this.chosen.tiers[k] ?? 'near';
       return this.drawn.get(i) === tier || this.failed.has(this.key(i, tier));
     });
+  }
+
+  get blends(): readonly DetailBlend[] {
+    return blendsFor(this.objects, this.lastEye, this.meshes, this.bytesOfState, this.state);
   }
 
   get facts(): DetailFacts {

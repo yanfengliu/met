@@ -2,6 +2,14 @@
 
 Defects the owner reported, each with the symptom as they saw it, what the investigation found, the cause, and the check that covers the defect's class from now on. An entry stays after its gate lands: this is the list of what the gates could not see, which is where the next defect comes from.
 
+## The grain, sash and hair changed in one frame approaching Ruth (2026-12-22)
+
+The moving study at 30 Hz showed a jump between frames 46 and 47. At the original threshold two eyes 0.12 mm apart saw an average absolute difference of 10.84 grey levels and a 95th percentile of 44.58 in a 119 × 298 rectangle. The cheap and close figures alternate on the boundary of a single box. Their open shapes agree well, but a single switch exposes the kernels and the sharp sides of the folds together.
+
+Combine the two opaque views over the outer fifth of the reach up to 0.8 m, using their own current depth and contact shading. Prime the small pass at startup. The first version linked it in the walk, with one 24.9 ms interval among 218 moving frames. In two warmed trials every measured interval stayed below 8.6 ms.
+
+`tests/e2e/sculpture-light.spec.ts` checks that the layer actually switches across the boundary, reads both drawing buffers and holds the mean absolute difference below .8 grey level and the 95th percentile below 3. With the new transition these were .06 and 0 after rounding each pixel. `detail-blend.test.ts` covers the weight curve, clearing weights on a cut, projected bounds and restoration on a failed draw.
+
 ## Cut ends at the hip and a high shoulder on the wounded warrior (2026-12-22)
 
 From the aisle, near the warrior’s left hand, the raised ridges on the mantle ended in blocks. At the shoulder their ends projected as spikes and the silhouette rose 41 to 49 pixels too far up the 4000 pixel plate. Surface details had been laid on as separate volumes across a sweeping fold.

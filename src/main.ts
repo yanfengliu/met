@@ -367,7 +367,7 @@ function boot(): void {
     shownArt = artLabel.id === null ? null : cardFor(artLabel.id);
     ui.sync(state());
     if (needsRender || frames < READY_FRAMES) {
-      viewer.render();
+      viewer.render(detail.blends);
       frames += 1;
       drawnFrom.copy(rig.camera.position);
       drawnDoors = doors.drawn();

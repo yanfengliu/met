@@ -8,6 +8,40 @@ import { open, watchErrors } from './helpers.js';
 
 test.use({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1 });
 
+test('crossing the reach of Ruth preserves the light on the face, locks, grain and robe', async ({ page }) => {
+  const errors = watchErrors(page);
+  // The two eyes straddle the 3.75 m boundary by 0.06 mm each. Fix
+  // direction, lens, light and resolution, and wait for the actual swap.
+  const sample = async (advance: number): Promise<number[]> => {
+    const x = 76.55417398 + advance, z = -110.84424627 + .141934 * advance;
+    const camera = [x, 5.71000017, z, x + .988786681, 5.658966019, z + .140343916];
+    const scene = await open(page, 'shot=1&noui=1&cam=' + camera.join(','));
+    expect(scene.detail.failed).toBe(0);
+    expect(scene.detail.drawn).toBe(advance > 0 ? 1 : 0);
+    if (advance > 0) expect(scene.detail.triangles).toBeGreaterThan(180_000);
+    return page.evaluate(() => {
+      const gl = document.querySelector('canvas')?.getContext('webgl2');
+      if (!gl || gl.drawingBufferWidth !== 1600 || gl.drawingBufferHeight !== 900) throw new Error('Expected a native 1600 × 900 buffer');
+      const data = new Uint8Array(119 * 298 * 4);
+      gl.readPixels(745, 296, 119, 298, gl.RGBA, gl.UNSIGNED_BYTE, data);
+      return Array.from({ length: 119 * 298 }, (_, j) => Math.round(.21 * (data[j * 4] ?? 0)
+        + .72 * (data[j * 4 + 1] ?? 0) + .07 * (data[j * 4 + 2] ?? 0)));
+    });
+  };
+  const a = await sample(-.00006), b = await sample(.00006);
+  for (const frame of [a, b]) {
+    expect(frame.filter(v => v > 180).length).toBeGreaterThan(8000);
+    expect(frame.filter(v => v < 110).length).toBeGreaterThan(1500);
+  }
+  const delta = a.map((v, i) => Math.abs(v - (b[i] ?? 0))).sort((x, y) => x - y);
+  const mean = delta.reduce((sum, n) => sum + n, 0) / delta.length;
+  const p95 = delta[Math.floor(.95 * delta.length)] ?? Infinity;
+  console.log('Approaching Ruth at the detail boundary', { mean, p95 });
+  expect(mean).toBeLessThan(.8);
+  expect(p95).toBeLessThan(3);
+  errors.expectClean();
+});
+
 test('the Amazon has visible grain without a two-pixel pattern across the raised arm', async ({ page }) => {
   const errors = watchErrors(page);
   const scene = await open(page, 'shot=1&noui=1&cam=-85.96,7.023,-15.099,-85.823,6.82,-14.48');
