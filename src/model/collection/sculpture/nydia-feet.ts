@@ -1,13 +1,14 @@
 /** Two different bearings. The leading foot takes the weight, the other
  * touches on its toes at the far edge of the circular bed. */
 import { Cage } from './cage.js';
-import { place, shell, spot, TAU } from './carve.js';
+import { bell, place, shell, spot, TAU } from './carve.js';
 import type { Ring } from './carve.js';
 import { foot } from './foot.js';
 import { branch } from './limb.js';
 import { stickBottom, stickTop } from './nydia-body.js';
+import { nail } from './nydia-nails.js';
 import type { Out } from './out.js';
-import { basisFrom, dist, norm, sub, X, Y, Z } from './vec.js';
+import { basisFrom, cross, dist, dot, mad, norm, smooth, sub, X, Y, Z } from './vec.js';
 import type { V3 } from './vec.js';
 
 const right: Ring[] = [
@@ -40,7 +41,33 @@ function leg(o: Out, raised: boolean): void {
     },
     finish: foot(raised, heel, forward, Y, raised ? 1.66 : 1.63, raised ? 2.4 : .28, true),
   });
-  net.draw(o);
+  net.draw(o, o.far ? 0 : raised ? 1 : 2, o.far ? undefined : sole(raised, forward, heel));
+}
+
+// The three central rays meet under the ball of the forward foot. The
+// ankle narrows above it. On the lifted foot the heel remains high above
+// the bed while the inner toes flatten at their point of contact.
+function sole(raised: boolean, direction: V3, heel: V3): (p: V3) => V3 {
+  const along = norm(direction), side = norm(cross(Y, along)), up = cross(along, side);
+  const s = raised ? 1 : -1;
+  const tips = [[-22, 9.65, 101.7, 4.9], [-8, 8.51, 100.3, 3.82], [3.6, 8.1, 96.72, 3.62],
+    [14.3, 7.54, 92.91, 3.22], [23.6, 7.32, 86.72, 2.69]] as const;
+  const k = raised ? 1.66 : 1.63;
+  const detail = tips.map(([x, y, z, r]) => {
+    const p = mad(mad(mad(heel, side, s * x * k), up, (y + (raised ? 1.68 : .17)) * k), along, z * k);
+    return nail(p, along, up, k * r, k * r * .84);
+  });
+  return p => {
+    const delta = sub(p, heel);
+    const x = dot(side, delta), z = dot(along, delta), y = dot(up, delta);
+    if (z > 127) for (const tip of detail) p = tip(p);
+    const join = 5.92 * bell((z - 138 + s * x * .148) / 18.1) * smooth(35, 13, y);
+    const bone = spot((z - 2.74 * s * Math.sign(x)) / 17.2, (y - 71) / 13);
+    const instep = spot((z - 97) / 31.5, (y - 44) / 19);
+    const bridge = 1.1 * Math.cos((x + 6) * .282) * smooth(29, 15, Math.abs(x)) * instep;
+    p = mad(mad(p, side, Math.sign(x) * bone * smooth(12, 30, Math.abs(x)) * 3.48), along, join);
+    return mad(p, up, bridge - .92 * smooth(116, 154, z) * smooth(16, 7, y));
+  };
 }
 
 function staff(o: Out): void {

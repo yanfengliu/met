@@ -124,6 +124,24 @@ function ring(row: number[], j: number): [number, number][] {
 
 const net = stations.map(ring);
 
+// Two diverging ridges above the planted knee, the hollow below the
+// belt and the broad flap crossing the far leg. Work in the direction
+// of the folds to keep the intervening thigh and shin planes smooth.
+function pullLines(p: number, t: number, y: number): number {
+  if (p > 25 || t < -.98 || t > 8.5) return 0;
+  const ridge = (v: number): number => bell(v) - .46 * bell((v - 1.22) / .7);
+  const fold = p + 1.87 * t;
+  const draw = smooth(0, 2, p) * smooth(10, 7, p) * smooth(480, 620, y);
+  const front = draw * (9.8 * ridge((fold - 14.4) / .91) + 8.7 * ridge((fold - 12.8) / .78)
+    + 7.1 * ridge((fold - 10.8) / .81));
+  const valley = 16 * spot((p - 18.6) / 1.3, (t - 6.31) / .69);
+  const distant = p - .58 * t + .23 * Math.sin(t);
+  const flap = smooth(2.45, 4.62, t) * (17 * ridge((distant - 16.11) / .54)
+    + 15 * ridge((distant - 17.7) / .47) + 10 * ridge((distant - 18.4) / .46));
+  const band = smooth(.11, 1.97, p) * smooth(9.2, 7.2, p) * (7 * ridge((t - .33) / .24) + 8 * ridge((t - .81) / .23));
+  return (front - valley + flap + band) * smooth(8.32, 7.32, t);
+}
+
 export function skirt(o: Out): void {
   const end = stations.length - 1;
   const sides = o.far ? 72 : count * 4, div = o.far ? 1 : 4;
@@ -178,7 +196,9 @@ export function skirt(o: Out): void {
     const trim = smooth(-.11, .8, t) * smooth(7.55, 4.9, t);
     const bellows = 8 * Math.sin(2.86 * p + t * 1.6 + Math.cos(2.76 * t)) * smooth(1.64, .24, t);
     const extra = (border + rim + bellows + pull) * trim + stitched;
-    const carved = depth * (wind + cuff + front * knee * 16 - hollow * 39 + (o.far ? .23 : .8) * extra);
+    const drape = pullLines(p, t, y);
+    const carved = depth * (wind + cuff + front * knee * 20 - hollow * 39
+      + (o.far ? .23 : .8) * extra + (o.far ? .46 : 1) * drape);
     const flare = (o.far ? 39 : 23.52) * spot((y - 450) / 184, (x - 113) / 116) * rear * smooth(-150, -275, z);
     const inner = smooth(-1.05, -2, t), roof = smooth(end + 1.02, end + 2, t);
     // The wind drives the cloth away from the right calf, swinging
@@ -191,10 +211,16 @@ export function skirt(o: Out): void {
     const spread = (o.far ? 13.85 : -.94) * smooth(239, 307, xFold);
     const lift = 27 * spot((p - 35) / 1.46, (t - .1) / 2.04);
     const twist = 23 * smooth(146, 302, xFold) * smooth(34, -91, zFold);
-    return [xFold + stream + spread - tuck,
+    // The side panel lies behind the scalloped fold gathered at the cane.
+    const inset = 39 * spot((p - 50) / 2.57, (y - 412) / 93) * smooth(-1.94, -.21, t);
+    // The broad strip in front of the far thigh laps over the open
+    // edge. Its two long crests meet the roll above the inner knee.
+    const fall = spot((xFold - 127) / 54, (y - 381) / 83) * smooth(57, 192, zFold);
+    const reach = spot((xFold - 63) / 25, (y - 438) / 58) * smooth(111, 193, zFold);
+    return [xFold + stream + spread - tuck + inset - 22 * fall,
       mix(y + (t < 1 ? 7 : 58) * (1 - w) - 16 * short * smooth(2.2, .3, t) + lift,
         t < 1 ? 452 : 1040, inner + roof),
-      zFold + twist];
+      zFold + twist + 31 * fall + 6 * reach];
   };
   o.part('shift', () => { shell(o, sides, steps, cut); });
 }

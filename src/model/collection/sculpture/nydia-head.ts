@@ -11,25 +11,29 @@ import type { V3 } from './vec.js';
 
 const edge = [[61], [63], [58], [47], [32], [14], [-2], [-8], [-12], [-20], [-34], [-46], [-55], [-58]];
 
-// Undulations grow from the parting line into the deep S of the outer wave.
-// The crest at the ear turns down towards the nape, behind the pinna.
-function hair(x: number, h: number, z: number): number {
-  const u = Math.abs(x), a = Math.atan2(u, z + 12.6);
-  const arc = a * 4, crown = smooth(49, 96, h);
-  const wave = smooth(21, 59, u) * smooth(-91, -67, z) * smooth(77, 41, h);
-  const bend = wave * (5.5 * Math.sin(.117 * z - .53) + .81 * Math.sin(.197 * z - 1.23));
-  const level = h - bend;
-  const base = curve(edge, arc, 0) - 2.1 * bell(u / 4) + 1.8 * Math.sin(arc + Math.sign(x));
-  const fade = smooth(base - 7, base + 9, level);
-  if (fade === 0) return 0;
-  const phase = (level + z * .4 - .0011 * x * x) * .256;
-  const mass = 3.4 + 8.4 * crown + 6.5 * smooth(27, 69, u) + 4.8 * smooth(-39, -86, z);
-  const part = smooth(-74, 3, z) * bell(x / 2.9);
-  const lip = bell((level - base - 4) / 4);
-  const ridge = 3.6 * Math.sin(phase) - .63 * Math.sin(2 * phase + 1.7)
-    + .65 * Math.sin(3 * phase + 2.7) + .32 * Math.sin(4 * phase);
-  const wavelet = .71 * Math.sin((h + u * .25 + z * .26 + .04 * bend) * .81) * smooth(108, 86, h);
-  return fade * (mass + .84 * lip - 1.74 * part + wave * ridge + wavelet);
+// The part runs down to a shallow cleft on the forehead. Near each temple
+// the rows follow the S of the locks, so the flutes can remain fine even
+// where the hair changes direction several times just above the ear.
+function comb(h: number, angle: number): readonly [number, number] {
+  const a = Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle)));
+  const temple = smooth(.59, 1.13, a) * smooth(2.68, 1.67, a);
+  const base = curve(edge, a * 4, 0) - 2 * bell(a / .071) + 1.2 * Math.sin(4 * angle);
+  const wave = temple * smooth(73, 33, h) * smooth(-71, -46, h);
+  const part = bell(a / .044);
+  const bend = wave * (3.91 * Math.sin(9.2 * a - 6.4 + h * .032)
+    + 1.38 * Math.sin(11.83 * a - 10.2 + h * .026));
+  const fade = smooth(base - 4, base + 5, h);
+  const level = h + bend * smooth(base - 22, base, h);
+  if (fade === 0) return [level, 0];
+  const phase = .352 * h - 4.65 * a + .54 * Math.sin(a * 6.3 + h * .039) - .00086 * h * h;
+  const crest = 1.84 * Math.cos(phase) - .77 * Math.cos(2 * phase + .62) + .54 * Math.sin(3 * phase);
+  const fine = .66 * Math.sin(phase * 3.37 + .56 * Math.cos(a * 8)) + .41 * Math.cos(phase * 2.46);
+  const crown = smooth(49, 96, h);
+  const behindEar = 4.4 * spot((a - 1.86) / .3, (h + 11) / 19);
+  const mass = 3.4 + 8.4 * crown + behindEar
+    + (5.6 * smooth(.4, 1.18, a) + 4.8 * smooth(1.92, 2.6, a)) * smooth(108, 63, h);
+  const ridge = 1.47 * bell((h - base - 3.6) / 3.7) - 1.52 * bell((h - base - 9) / 2.35);
+  return [level, fade * (mass + ridge + wave * crest - 1.98 * part * smooth(108, 98, h) + fine * smooth(106, 94, h))];
 }
 
 /** Fluted sections of a ribbon of hair. The phase stays with the
@@ -87,66 +91,88 @@ function curls(o: Out): void {
   ], .74);
 }
 
-// Read from Postdlf 02 and Proimos. The upper lid falls towards the
-// cheek, turning under the open end of the brow. Fine uninterrupted
-// lines are cut into the face itself, including the parted lips.
+// The smooth plane below the brow and the fine rim of the lid are clear in
+// the close view by Proimos. The high points of the two brows are near the
+// bridge. The lips are parted at the centre and meet at the outer corners.
 function model([x, y, z]: V3): V3 {
   const m = Math.abs(x), fade = smooth(24, 57, z);
   if (!fade || y > 58) return [x, y, z];
-  const brow = spot((m - 18) / 17.9, (y - 16) / 13.8);
-  const cheek = spot((m - 38) / 21, (y + 21) / 18);
-  const round = 4.9 * spot((m - 42) / 21, (y + 46) / 18) + 2.8 * spot(m / 25, (y + 86) / 12);
-  const forehead = spot((m - 9) / 6.7, (y - 27) / 15) - .7 * spot(m / 6.8, (y - 26) / 12);
-  let depth = z + 1.8 * brow + round - 3.2 * cheek + .94 * forehead;
-  const orbit = smooth(6, 19, m) * smooth(52, 37, m) * smooth(-18, -9, y) * smooth(17, 2, y);
+  const brow = spot((m - 16) / 18.6, (y - 16) / 12.5);
+  const cheek = spot((m - 38) / 22, (y + 21) / 18);
+  const round = 5.6 * spot((m - 42) / 21, (y + 46) / 22) + 3.8 * spot(m / 25, (y + 82) / 12);
+  const forehead = spot((m - 9) / 7.7, (y - 27) / 15) - .74 * spot(m / 6.8, (y - 26) / 12);
+  let depth = z + 1.84 * brow + round - 2.6 * cheek + .95 * forehead;
+  const orbit = smooth(4, 15, m) * smooth(57, 41, m) * smooth(-22, -10, y) * smooth(23, 12, y);
   if (orbit) {
-    const u = (m - 29) / 16.3;
-    const v = y + 5.1 - .71 * u;
-    const lid = smooth(1.16, .62, Math.abs(u));
-    const globe = 7.86 * spot(u * 1.1, (y - 1.68) / 8.91);
-    const cut = 1.82 * bell((v - .92) / 2.23) - 1.12 * bell((v + .72) / 1.33);
-    const inner = spot((m - 14.2) / 8, (y - 1.2) / 7.4);
-    const low = spot((m - 27) / 19, (y + 13) / 8.2);
-    depth = mix(depth, 69.3 - .0051 * m * m - 5.9 * inner + globe + lid * cut + 4.18 * low, orbit);
+    const u = (m - 29.8) / 16.9;
+    const v = y + 5.46 - .46 * u - 1.84 * u * u;
+    const lid = smooth(1.21, .71, Math.abs(u));
+    const globe = 8.09 * spot(u * 1.06, (y - .11) / 9.83);
+    const cut = 1.27 * bell((v - .63) / 1.88) - .72 * bell((v + 1.04) / 1.03);
+    const inner = spot((m - 13.65) / 7.84, (y - .8) / 9.42);
+    const rim = spot((m - 25) / 29, (y - 16.5 - 1.85 * bell((m - 16) / 9)) / 10.23);
+    const low = spot((m - 26) / 18.9, (y + 14.8) / 8.5);
+    depth = mix(depth, 71.54 - .0051 * m * m - 5.53 * inner + globe
+      + 6.33 * rim + lid * cut + 4.12 * low, orbit);
   }
-  const nose = smooth(-47, -39, y) * smooth(16, -20, y) * smooth(27, 13, m);
+  const nose = smooth(-53, -40, y) * smooth(18, -3, y) * smooth(30, 16, m);
   if (nose) {
-    const tip = bell((y + 29) / 8.25);
-    const blade = (15.3 + 4.84 * tip) * Math.exp(-Math.pow(m / (9.96 + 1.25 * tip), 2.49)) * smooth(-42, -28, y);
-    const wing = spot((m - 11.39) / 5.5, (y + 33) / 6.44);
-    const nostril = spot((m - 9.4) / 3.14, (y + 36.3 - .24 * (m - 9)) / 1.92);
-    const sill = spot(m / 3.86, (y + 37) / 5.38);
-    depth = mix(depth, 76.5 + blade + 7.91 * wing - 3.16 * nostril + 4.05 * sill, nose);
+    const tip = bell((y + 29.7) / 8.21);
+    const blade = (11 + 8.3 * smooth(6, -29, y) + 2.46 * tip)
+      * Math.exp(-Math.pow(m / (8.95 + 1.4 * tip), 2.2)) * smooth(-40, -27, y);
+    const wing = spot((m - 12.01) / 5.3, (y + 33.71) / 5.43);
+    const nostril = spot((m - 8.72) / 3.54, (y + 36.06 - .18 * (m - 9)) / 1.84);
+    const sill = spot(m / 3.83, (y + 37.41) / 5.28);
+    const philtrum = 1.9 * spot((m - 4.82) / 2.74, (y + 44.5) / 5.7);
+    depth = mix(depth, 76.8 - .0026 * m * m + blade + 10.35 * wing
+      - 4.91 * nostril + 6.34 * sill + philtrum, nose);
   }
-  const lip = smooth(-75, -62, y) * smooth(-39, -48, y) * smooth(29, 16, m);
+  const lip = smooth(-78, -67, y) * smooth(-39, -48, y) * smooth(29, 17, m);
   if (lip) {
-    const v = y + 53.95 - .84 * bell((m - 6) / 4.5) + 1.92 * (m / 19.3) ** 2;
-    const u = bell(m / 15);
-    const crest = 6.78 * bell((v - 3.65) / 3.67) * bell((m - 6) / 10);
-    const lower = 5.21 * bell((y + 59.47) / 4.21) * u;
-    const line = 5.62 * smooth(20, 11, m) * bell(v / (1.52 + 1.12 * u));
-    const corner = 1.47 * spot((m - 20) / 4.5, v / 4);
-    depth = mix(depth, 71.2 + crest + lower - line + 5.68 * u - corner, lip);
+    const v = y + 54.18 - .85 * bell((m - 6) / 4.5) + 3.5 * (m / 18.41) ** 2;
+    const width = smooth(20.7, 11.9, m), open = bell(m / 13.8);
+    const crest = (3.8 + 1.29 * bell((m - 6) / 3.53)) * bell((v - 3.77) / 3.86);
+    const lower = 4.31 * bell((y + 60.18 + .001 * m * m) / 5.44) * bell(m / 13.4);
+    const line = (2.73 + 2.03 * open) * bell(v / (1.29 + 1.38 * open));
+    const corner = 1.55 * spot((m - 17.6) / 3.9, v / 3.26);
+    const chin = 1.11 * spot(m / 16.9, (y + 68.9) / 5.4);
+    depth = mix(depth, 74.45 - .00524 * m * m + 3.47 * spot(m / 15, (y + 52) / 15.3)
+      + width * (crest + lower - line) - corner - chin, lip);
   }
-  const browLift = 4.12 * brow - .91 * spot((m - 40) / 18, (y - 12) / 14);
-  const sweep = 1.27 * spot((m - 46) / 9.4, (y + 4.7) / 10)
-    - 1.23 * spot((m - 26) / 8.9, (y + 5) / 8.1);
-  const stretch = .89 * spot((m - 9.8) / 8, (y + 51) / 7.5) - .8 * spot((m - 19.5) / 6.9, (y + 55) / 6);
-  const roundNose = -1.9 * spot(m / 6.8, (y + 35.7) / 6) + 1.35 * spot((m - 14) / 6.8, (y + 32) / 7.2);
-  return [x, y + fade * (browLift + sweep + stretch + roundNose), mix(z, depth, fade)];
+  const lift = 4.61 * brow - 2.74 * spot((m - 42) / 14, (y - 12) / 10.6);
+  const alae = -1.4 * spot(m / 6.8, (y + 35.7) / 6) + .97 * spot((m - 14) / 6.8, (y + 32) / 7.2);
+  return [x, y + fade * (lift + alae), mix(z, depth, fade)];
 }
 
 function portrait(o: Out): void {
   const first = o.vertexCount, index = o.idx.length;
   visage(o, {
-    polished: true, closed: true, sampling: .833, distant: .79, hair,
+    polished: true, closed: true, sampling: .833, distant: .79, comb,
     width: 1.031, jaw: .014, young: .23, brow: .1, smile: -.28, bridge: 1.17, bow: .8, parted: 1.34,
     planes: model,
   });
+  // Only the slit below the upper lip has a strong occlusion in the marble.
+  for (let i = first; i < o.vertexCount; i++) {
+    const h = o.pos[3 * i + 1] ?? 0;
+    if ((o.pos[3 * i + 2] ?? 0) < 23) continue;
+    const closedLid = smooth(-35, -12, h);
+    const shade = o.shade[i] ?? 1;
+    if (o.far) {
+      // The single row through the closed lids spans both margins in the
+      // distant carving. Carry the shadow of the rolled edge onto this row.
+      const x = Math.abs(o.pos[i * 3] ?? 0);
+      const lid = spot((x - 30) / 15.8, (h + 7.16) / 3.3);
+      const brow = spot((x - 17) / 17.6, (h - 9.72) / 10.4);
+      const lip = spot(x / 17.53, (h + 54) / 4.37);
+      o.shade[i] = shade * (1 - .41 * lid - .17 * brow - .23 * lip);
+    } else {
+      o.shade[i] = mix(shade, 1, .54 * closedLid);
+    }
+  }
   polish(o, first, index, (x, y, z) => {
     const m = Math.abs(x);
     const cut = spot((m - 29) / 20, (y + 5.18) / 3.4) + spot(m / 24, (y + 55) / 4.2);
-    return .42 + smooth(28, 65, z) * (.31 - .39 * cut);
+    return .228 + smooth(28, 65, z) * smooth(54, 36, y) * (.46 - .36 * cut);
   });
   knot(o);
 }

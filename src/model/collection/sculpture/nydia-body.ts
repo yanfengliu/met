@@ -6,9 +6,10 @@ import type { Node } from './carve.js';
 import { hand } from './hand.js';
 import { shoulders } from './limb.js';
 import type { Limb } from './limb.js';
+import { handDetail } from './nydia-nails.js';
 import { polish } from './nydia-polish.js';
 import type { Out } from './out.js';
-import { add, basisFrom, cross, mad, mul, norm, rot, smooth, sub, X } from './vec.js';
+import { add, basisFrom, cross, dot, mad, mul, norm, rot, smooth, sub, X } from './vec.js';
 import type { V3 } from './vec.js';
 
 export const stickTop: V3 = [-310, 897, 324], stickBottom: V3 = [-111, 73, -97];
@@ -97,35 +98,48 @@ const left: Limb = {
     [130, 1105, 378, 54, 54], [127, 1089, 405, 49, 51], [110, 1060, 449, 48, 52],
     [87, 1028, 499, 46, 49], [65, 1006, 529, 44, 45], [42, 992, 544, 45, 45],
     [19, 995, 541, 43, 43], [-3, 1009, 531, 45, 44], [-32, 1034, 514, 43, 41],
-    [-63, 1063, 494, 38, 34], [-89, 1090, 480, 31, 30], [-102, 1108, 475, 31, 26],
-    [...wrist, 33, 23],
+    [-63, 1063, 494, 38, 34], [-86, 1090, 481, 31, 29], [-99, 1108, 478, 30, 25],
+    [...wrist, 32, 23],
   ],
-  finish: hand({ left: true, wrist, knuckles: [-151, 1175, 485], width: 37.8,
+  finish: hand({ left: true, wrist, knuckles: [-151, 1175, 485], width: 38.1,
     back: [.75, .41, .29],
     fingers: [
-      [[-138, 1163, 430, 13], [-142, 1179, 430, 11.9], [-143, 1192, 437, 10.7],
-        [-145, 1201, 444, 9.5], [-150, 1208, 447, 8]],
-      [[-153, 1194, 459, 9.8], [-160, 1204, 470, 10.3], [-164, 1215, 478, 9.9],
-        [-165, 1226, 487, 8.8], [-166, 1232, 492, 8]],
-      [[-162, 1190, 481, 10.2], [-170, 1206, 488, 10.2], [-177, 1217, 494, 9.9],
-        [-182, 1228, 497, 9], [-185, 1236, 497, 7.8]],
-      [[-164, 1178, 499, 10.1], [-175, 1191, 500, 10], [-185, 1201, 501, 9.4],
-        [-192, 1211, 503, 8.4], [-195, 1217, 504, 7.4]],
-      [[-163, 1165, 515, 9.6], [-175, 1172, 517, 9.2], [-184, 1178, 517, 8.6],
-        [-191, 1186, 515, 7.8], [-196, 1193, 514, 6.6]],
+      [[-138, 1163, 431, 13.3], [-142, 1179, 428, 11.8], [-144, 1191, 430, 10.6],
+        [-145, 1202, 435, 9.8], [-147, 1211, 437, 8]],
+      [[-153, 1194, 459, 9.8], [-160, 1204, 470, 10.3], [-161, 1214, 479, 9.7],
+        [-165, 1225, 489, 8.9], [-166, 1232, 495, 7.8]],
+      [[-162, 1190, 481, 10.2], [-168, 1205, 488, 11.1], [-173, 1216, 495, 10.2],
+        [-178, 1227, 499, 9.2], [-182, 1234, 500, 8.1]],
+      [[-164, 1178, 499, 10.1], [-173, 1193, 500, 10.9], [-181, 1204, 503, 10.1],
+        [-187, 1213, 504, 8.8], [-191, 1220, 504, 7.8]],
+      [[-163, 1165, 515, 9.6], [-174, 1176, 516, 9.4], [-183, 1183, 516, 8.9],
+        [-190, 1190, 514, 7.9], [-194, 1197, 512, 6.8]],
     ] }),
 };
+
+// The wrist broadens gradually into the fan of the palm. Ease the abrupt
+// change in angle where the little finger starts farther out than the ulna.
+const [across, along, dorsal] = basisFrom([-.61, .8, .09], [.75, .41, .29]);
+function atWrist(p: V3): V3 {
+  const d = sub(p, wrist);
+  if (dot(d, d) > 3600) return p;
+  const t = dot(d, along), u = dot(d, across), v = dot(d, dorsal);
+  const weight = smooth(-48, -11, t) * smooth(33, 7, t) * smooth(-29, -14, u)
+    * smooth(34, 3, v) * smooth(3600, 1350, dot(d, d));
+  if (weight <= 0) return p;
+  const offset = u + 1.4, h = v - 1.3;
+  const span = 31 + 7.4 * smooth(-3, 38, t);
+  const depth = 27 - 5.1 * smooth(-36, 30, t);
+  const radius = Math.hypot(offset / span, h / depth);
+  const scale = .84 * weight * (1 / Math.max(.73, radius) - 1);
+  return mad(mad(p, across, scale * offset), dorsal, scale * h);
+}
 
 export function body(out: Out): void {
   out.part('figure', () => {
     const net = new Cage(), first = out.vertexCount, index = out.idx.length;
     shoulders(net, trunk(net), 8, left, right);
-    net.draw(out, out.far ? 0 : 2, ([x, y, z]) => {
-      // The heel of the listening hand continues into a broad wrist.
-      const wrist = spot((x + 122) / 29, (y - 1115) / 18) * smooth(427, 491, z);
-      const inner = spot((x + 144) / 19, (y - 1138) / 32) * smooth(464, 493, z);
-      return [x + inner * 5.2, y - inner * 2.3, z + wrist * 4.1 - inner * 2.1];
-    });
+    net.draw(out, out.far ? 0 : 2, p => out.far ? atWrist(p) : handDetail(atWrist(p)));
     polish(out, first, index, (x, y, z) => .83 * spot((x + 121) / 61, (y - 1127) / 29) * smooth(363, 429, z));
   });
 }

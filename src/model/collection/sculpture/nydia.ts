@@ -23,7 +23,8 @@ function surface({ mesh, colour, finish, partRanges }: Built): void {
     const cloud = noise(8 * x, 14 * y - 7 * z + patch * .22, 6 * z);
     const foot = smooth(.077, .006, y);
     const reed = k >= 3 * a && k < 3 * b ? 1 : 0;
-    const rust = smooth(.67, .89, spot) * .23 + foot * .041 + .061 * reed;
+    const tint = .23 - .142 * smooth(1.02, 1.21, y);
+    const rust = smooth(.67, .89, spot) * tint + foot * .041 + .061 * reed;
     const light = .996 + (.016 + .022 * foot) * patch + .022 * cloud - .75 * rust;
     colour[k] = (colour[k] ?? 0) * light;
     colour[k + 1] = (colour[k + 1] ?? 0) * (light - .41 * rust);

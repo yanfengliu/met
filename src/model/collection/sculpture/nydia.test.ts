@@ -1,6 +1,6 @@
 /** Nydia, 99.7.2. Contacts and hand measurements of the five
  * photographs in docs/research/nydia.md. */
-import { Box3, BufferAttribute, BufferGeometry, Matrix4, Vector3 } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, DoubleSide, Matrix4, Ray, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -110,7 +110,7 @@ for (const near of [false, true]) describe(near ? 'Nydia close view' : 'Nydia di
 
   it('preserves catalogue dimensions and the outward faces of every closed solid', () => {
     const g = geometry(b);
-    expect(b.total).toBeLessThanOrEqual(near ? 202_000 : 17_000);
+    expect(b.total).toBeLessThanOrEqual(near ? 195_000 : 15_954);
     expect(attributeProblems(g)).toEqual([]);
     expect(boxProblems(boxOf(g), { min: [-.323, 0, -.481], max: [.318, 1.372, .459] }, .004)).toEqual([]);
     expect(minimumArea(b.mesh)).toBeGreaterThan(1e-12);
@@ -141,7 +141,40 @@ for (const near of [false, true]) describe(near ? 'Nydia close view' : 'Nydia di
         expect(g && tree?.intersectsGeometry(g, matrix), body + ' touches ' + name).toBe(true);
       }
     }
+    // A single intersection with the gathered cloth would allow the cane
+    // to pierce the front of a lower pleat. From the lip of the opening
+    // to the broken capital its full circumference lies inside the fabric.
+    const start = new Vector3(-.111, .073, -.222), end = new Vector3(-.31, .897, .199);
+    const axis = end.clone().sub(start).normalize();
+    const u = new Vector3(1, 0, 0).cross(axis).normalize(), v = u.clone().cross(axis);
+    const ray = new Ray(new Vector3(), new Vector3(.0027, .917, .373).normalize());
+    for (let y = 680; y >= 380; y -= 60) {
+      const centre = start.clone().lerp(end, (y - 73) / 824);
+      for (let i = 0; i < 12; i++) {
+        const a = i * Math.PI / 6;
+        ray.origin.copy(centre).addScaledVector(u, .0131 * Math.sin(a)).addScaledVector(v, .0131 * Math.cos(a));
+        const covered = ['gather', 'shift'].some(name =>
+          (pieces.get(name)?.tree.raycast(ray, DoubleSide).length ?? 0) % 2 === 1);
+        expect(covered, `Exposed staff at ${String(y)} mm, sample ${String(i)}`).toBe(true);
+      }
+    }
     expect(b.triangles['marble']).toBe(b.total);
+  });
+
+  it('cups the ear with the thumb and index on opposite sides', () => {
+    const skull = new MeshBVH(geometry(b, 'head'), { indirect: true });
+    const p = new Vector3();
+    let thumb = Infinity, index = Infinity;
+    for (const [first, last] of b.partRanges['figure'] ?? []) {
+      for (let i = first; i < last; i++) {
+        p.fromArray(b.mesh.position, i * 3);
+        if (p.x > -.137 || p.y < 1.188 || p.z < .286) continue;
+        if (p.z < .326 && thumb > .002) thumb = Math.min(thumb, skull.closestPointToPoint(p)?.distance ?? Infinity);
+        if (p.z > .35 && index > .002) index = Math.min(index, skull.closestPointToPoint(p)?.distance ?? Infinity);
+      }
+    }
+    expect(thumb).toBeLessThan(.002);
+    expect(index).toBeLessThan(.002);
   });
 
   it('preserves the circular bearing and rests the raised foot only on its toes', () => {
