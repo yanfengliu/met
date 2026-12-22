@@ -12,9 +12,10 @@ const metres = (v: number): string => v.toFixed(5);
 const projection = /* glsl */ `
   uniform sampler2D sunkRelief;
   // Return the centre of a sample in the drawing in pixels. Coordinates run down from its top.
-  void carving(vec3 world, vec3 n, out vec2 mark) {
+  void carving(vec3 world, vec3 n, out vec2 mark, out float uSign) {
     vec3 q = world - vec3(${metres(TEMPLE_AXIS_X)}, ${metres(TEMPLE_Y)}, ${metres(TEMPLE_Z)});
     mark = vec2(-1.);
+    uSign = 1.;
     float gate = world.z - ${metres(GATE_Z)};
     if (abs(gate) < 3.) {
       float y = world.y - ${metres(GATE_Y)};
@@ -24,6 +25,7 @@ const projection = /* glsl */ `
       if (y > 5.23 && y < 6.06 && abs(x) < 2.1) mark = vec2(1024. + x * 486., 800. + (6.06 - y) * 475.);
       if (y > 6.83 && y < 7.87) mark = vec2(1024. + x * 451., 800. + (7.87 - y) * 370.);
       if (y < 5.18 && y > .19 && abs(x) > 1.04 && abs(x) < 2.12) {
+        uSign = sign(x);
         mark = vec2(10. + (abs(x) - 1.04) * 455., 1474. + mod(5.18 - y, 2.5) * 226.);
       }
       return;
@@ -44,6 +46,7 @@ const projection = /* glsl */ `
       if (y > 5.422 && y < 6.22 && abs(q.x) < 2.67) mark = vec2(1024. + q.x * 382., 801. + (6.22 - y) * 482.);
       if (y > 4.54 && y < 5.167 && abs(q.x) < 1.89) mark = vec2(1024. + q.x * 538., 801. + (5.167 - y) * 617.);
       if (abs(q.x) > 2.037 && abs(q.x) < 2.962 && y > .2 && y < 5.12) {
+        uSign = sign(q.x);
         mark = vec2(514. + (abs(q.x) - 2.037) * 546., 1474. + mod(5.12 - y, 2.46) * 230.);
       }
       return;
@@ -51,12 +54,17 @@ const projection = /* glsl */ `
     if (abs(q.x) < halfWidth - .12 || abs(n.x) < .9 || y < .14 || abs(q.z) > halfLength - .16) return;
     float z = q.z;
     bool south = q.x < 0.;
+    // The drawing runs toward +Z on both walls. On the north it runs to the viewer's left.
+    uSign = south ? 1. : -1.;
     if (south && z > .12 && z < 1.78) {
       // Serpent on either jamb of the side door and two winged disks on the lintel.
       if (y > 4.58) return;
       if (y > 3.43) mark = vec2((z - .12) * 570., 1476. + (4.58 - y) * 477.);
       else if (y > 2.91) mark = vec2(1024. + (z - .95) * 1190., 802. + mod(3.43 - y, .26) * 1450.);
-      else mark = vec2(1000. + abs(z - .95) * 520., 1476. + (2.91 - y) * 201.);
+      else {
+        uSign = sign(z - .95);
+        mark = vec2(1000. + abs(z - .95) * 520., 1476. + (2.91 - y) * 201.);
+      }
       return;
     }
     if (y < .84) {
@@ -78,7 +86,8 @@ const projection = /* glsl */ `
 const shade = /* glsl */ `
   vec3 face = normalize(vBuildingNormal);
   vec2 mark;
-  carving(p, face, mark);
+  float uSign;
+  carving(p, face, mark, uSign);
   vec2 stoneUV = (abs(face.x) > abs(face.z) ? p.zy : p.xy);
   vec3 grit = texture(finishGrain, stoneUV * 1.82).rgb - .5;
   float wear = texture(finishGrain, stoneUV * .237 + .7).r - .5;
@@ -97,7 +106,7 @@ const shade = /* glsl */ `
     vec3 up = cross(face, tangent);
     float strength = clamp(.79 + .92 * wear + .5 * grit.r, .16, 1.) * (1. - smoothstep(.024, .085, span));
     float slope = strength * 1.36 / sqrt(stepPx);
-    normal = normalize(normal + mat3(viewMatrix) * (dy * up - dx * tangent) * slope);
+    normal = normalize(normal + mat3(viewMatrix) * (dy * up - dx * uSign * tangent) * slope);
     diffuseColor.rgb *= 1. - strength * (.47 * (1. - h) + .11 * (1. - h) * (1. - h));
   }
 `;
