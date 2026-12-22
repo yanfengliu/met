@@ -119,9 +119,9 @@ export const standingFigure = lazy(() => {
 export const figureGroup = lazy(() => {
   const b = new MeshBuilder();
   b.box([-0.5, 0, -0.5], [0.5, 0.04, 0.5]);
-  // The larger body stands behind the smaller one, with a gap between the sleeves.
-  body(b, new Matrix4().makeTranslation(-0.2, 0.04, -0.05).multiply(new Matrix4().makeScale(0.62, 0.96, 1.1)));
-  body(b, new Matrix4().makeTranslation(0.29, 0.04, 0.08).multiply(new Matrix4().makeScale(0.42, 0.62, 0.9)));
+  // The two robes overlap at the centre, with the smaller figure a step in front.
+  body(b, new Matrix4().makeTranslation(-0.13, 0.04, -0.05).multiply(new Matrix4().makeScale(0.62, 0.96, 1.1)));
+  body(b, new Matrix4().makeTranslation(0.225, 0.04, 0.107).multiply(new Matrix4().makeScale(0.42, 0.62, 0.9)));
   return b.build();
 });
 
