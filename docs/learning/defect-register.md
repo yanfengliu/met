@@ -44,6 +44,8 @@ The cause was a choice, not a fault: the catalogue kept as little of a public-do
 
 The owner wrote this of the same page: every standing sculpture was one of nine turned forms with eight-sided parts, the same shape at different sizes.
 
+For Engelhard Court and Gallery 153 the owner asked on 2026-12-22 for each sculpture to resemble the original. In the starting views the goddess had no recognisable face or tenon, the Greek figures shared one posture and the court's bow was separate from its archer. Work unit 35 uses the original view of each installed piece as a reference. Its sculpture tests check individual landmarks as well as the catalogue dimensions and the bytes drawn in Chrome. The first new face also looked suspended over the shelf. A test now checks the dark contact at its foot and the direction of the projected shadow.
+
 Work unit 29's landing B answered it on the old Windows machine (48 and then 50 forms, round parts of 16 sides, each drawn in its object's proportions) and was reviewed there, but it was never pushed; its last state is the local branch `worktree-agent-a419a2463f2a69209` at `49f3df8` on that machine. Work unit 34 redid the figures of the Petrie and Greek and Roman courts (`src/model/collection/sculptures.ts`, held by `sculptures.test.ts` for size, closure and silhouette) and keeps the rest, forms by kind, as its M5.
 
 Open: no test yet says that a surface meant to be round is drawn finely enough and shades smooth, so the old eight sides could come back unseen in any form M5 adds. The check of landing B's repair round asked for that reading on 2026-11-11 (its finding F30, sent to the worker and recorded nowhere else, since the round never landed); M5 owes it.

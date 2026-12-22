@@ -1,0 +1,25 @@
+# Sculpture in the Charles Engelhard Court and Gallery 153
+
+The Met's [Open Access collection](https://www.metmuseum.org/about-the-met/policies-and-documents/open-access) supplies the records and object heights. Images linked below were inspected for shape, wear, colour and display. No pixels or scans of these sculptures enter the meshes, stone, bronze or shadow textures. The model is a reconstruction from photographs. Its sections and the unseen sides are estimates, especially where a catalogue record gives only height.
+
+## Gallery 153
+
+### 10.142.1, marble head of a goddess
+
+[Object 248268](https://www.metmuseum.org/art/collection/search/248268) and [front photograph gr10.124.1.R](https://images.metmuseum.org/CRDImages/gr/original/gr10.124.1.R.jpg), The Met, public domain. Height 55.25 cm, rounded to 553 mm by the catalogue. The record describes a separate head with a convex tenon. Three holes probably held a hair knot.
+
+In the 446 × 624 study the top, eyes, parted lips, chin and foot are near rows 15, 199, 299, 382 and 612. The coils span roughly 280 pixels. The model uses 267 mm across and an estimated 318 mm depth. The 1600 × 900 front view looks from (−74.5, 5.305, −15.255) to (−74.5, 5.287, −14.45). The same five points are near rows 51, 301, 433, 546 and 876. Dividing by each visible height puts the respective centres of the eyes at .308 and .303, the lips at .476 and .463 and the chin at .615 and .600. Remaining differences include perspective, worn features and the visible height of a dark support. The location and depth of the holes, cross sections of the neck and exact shape of the support are inferred.
+
+The central part breaks into seven winding crests each side, irregular where the stone has worn back. The locks, lids, nose and lips share the surface of the skull. The fracture is higher behind the neck. Pale cream stone, stronger staining on the right shoulder of the tenon and a small shadow under its curved foot follow the photograph. The thickness of the sloping card and the metal seat are artistic choices.
+
+### Size evidence for neighbouring works
+
+The [Eirene](https://www.metmuseum.org/art/collection/search/247173) (DT11659), [wounded warrior](https://www.metmuseum.org/art/collection/search/251929) (DP-39853-001), [wounded Amazon](https://www.metmuseum.org/art/collection/search/253373) (DP277772), [Diadoumenos](https://www.metmuseum.org/art/collection/search/251838) (DT11982), [Eleusinian relief](https://www.metmuseum.org/art/collection/search/248899) (DT203390) and [bronze diskos thrower](https://www.metmuseum.org/art/collection/search/247967) (CT16055_001) have public-domain object photographs at The Met. For each frontal view I scaled the extreme points to its height with an allowance for perspective. Plinth edges and side views inform the depth. Each specific estimate is in `src/model/collection/picks.ts`, retaining the height and its source in the original record. The derived sizes are for the complete installed forms.
+
+## Modelling and light
+
+The hand-drawn sections of a figure are in millimetres, with +Y up and +Z forward. Sharp joins use independent face normals at identical positions. Closed sweeps taper through the joints. Two meshes share the same pose. The layer draws the finer one when available near the visitor. Both are fitted to the catalogue box by scaling their points and applying the corresponding inverse transpose to their normals. The larger pieces stay in fixed contact as the eye moves. Fine details may first be visible on approach.
+
+A spiral of 28 depth projections approximates diffuse self-shadow in a close carving. Its coarser model uses ten. Directions near an overhead display lamp count more, with a short falloff for occluders far from a surface. The lamp is 53° above horizontal, forward and left of the work. Its strength and the presence of a lamp at each object are estimates. A separate pair of projections casts contact and directional shadows on the bearing plane. Their soft edges are filtered independently of camera motion. Neither the shadow nor the collision shape changes when a worker finishes a sculpture. Mineral grain, weathering, pits and patina use the same local coordinates at both distances. The gallery's indirect light and the warm fill use the standard physical shader. Stone translucency and mutual shadows between separate objects are approximate.
+
+Case and plinth labels use the catalogue's title, maker or culture, date, medium and accession number, set in local fonts. The popup card retains the full record. Support profiles are estimates inside the existing collision clearances.

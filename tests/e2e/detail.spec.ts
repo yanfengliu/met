@@ -18,7 +18,7 @@
  *   first in this file: the e2e workers share one browser, one test at a time in the file's order (playwright.config.ts), and a program linked
  *   once is cached in its GPU process.
  * - Then, each opened under `shot=1`, whose first ready frame shows every wanted form: walking 2 m before 22973, on the parade's platform
- *   (`walk=1&spawn=x,y,z,tx,ty,tz`), the layer holds three objects, draws 22973 in detail, its 55,358 triangles, and 22874 and 35739, 7.0 m and
+ *   (`walk=1&spawn=x,y,z,tx,ty,tz`), the layer draws 22973 in detail, its 55,358 triangles, and 22874 and 35739, 7.0 m and
  *   7.5 m off, in their mid forms, their 29,786 and 34,889, in three calls, none failed, and 22973's mid form, to step down to, is built ahead, kept
  *   or still building; walking 2.2 m from 22874 or 2.1 m from 35739, on the court's paving north or south of the platform, where its card's view
  *   stands (src/model/collection/fit-out-testing.ts), the layer draws it in detail, kept, and the other and 22973, 3.8 or 4.1 m and 11.8 or 10.7 m
@@ -51,7 +51,7 @@
  *   unit 35, m3): the relative reading has no floor on the plate's own brightness. tests/e2e/court-tones.spec.ts holds the court's colours against
  *   their photographs, but it reads 35739's plates and the back rank, never 22973; 22973 draws the placed armours' shared steel role (its palette
  *   is empty), so a darkening of that role is caught through 35739, and a darkening of 22973 alone, by a palette or a light of its own, is not.
- * - Each armour the model places has its detailed and mid forms built in Chrome from the records the model declares, on the page's thread and in
+ * - Each registered carving and each placed armour has its forms built in Chrome from the records the model declares, on the page's thread and in
  *   the page's own module worker (src/viewer/detail-worker.ts, sent its jobs as the page's pool sends them), from the dev server's modules on a page
  *   of its origin that draws nothing, and both have the digests pinned for Node (src/model/collection/armour/digests-testing.ts): Chrome's V8 rounds
  *   `Math.sin` and its kin otherwise than Node's in the last place, which no test under Node can see (review 2 of work unit 35, F0). Every kind the
@@ -68,6 +68,7 @@ import type { FormRecord } from '../../src/build/types.js';
 import { Vector3 } from 'three';
 
 import { MID_DIGESTS, NEAR_DIGESTS } from '../../src/model/collection/armour/digests-testing.js';
+import { CARVING_DIGESTS, sculptureRecord } from '../../src/model/collection/sculpture/digests-testing.js';
 import { ARMOUR_MID_REACH, ARMOUR_REACH, armourDetail, armourFarGeometry, PLACED_ARMOURS } from '../../src/model/collection/armour/far.js';
 import { FIT_OUT } from '../../src/model/collection/fit-out.js';
 import { FIT_OUT_VIEWS, spawnText } from '../../src/model/collection/fit-out-testing.js';
@@ -304,7 +305,7 @@ test.describe('the detail layer, with the armours 22973, 22874 and 35739', () =>
     const f = await open(page, `shot=1&walk=1&spawn=${BEFORE.join(',')}`);
     expect(f.warnings).toEqual([]);
     expect([f.walk.mode, f.walk.onGround]).toEqual(['walk', true]);
-    expect({ ...f.detail, building: 0, kept: 0, bytes: 0 }).toEqual({ objects: 3, wanted: 3, drawn: 3, mid: 2, triangles: 55_358 + 29_786 + 34_889, calls: 3, building: 0, kept: 0, failed: 0, bytes: 0 });
+    expect({ ...f.detail, building: 0, kept: 0, bytes: 0 }).toEqual({ objects: 3 + Object.keys(CARVING_DIGESTS).length, wanted: 3, drawn: 3, mid: 2, triangles: 55_358 + 29_786 + 34_889, calls: 3, building: 0, kept: 0, failed: 0, bytes: 0 });
     // The three forms drawn kept, and 22973's mid form, built ahead, kept or building.
     expect([f.detail.kept >= 3, f.detail.kept + f.detail.building]).toEqual([true, 4]);
     expect(f.detail.bytes).toBeGreaterThan(0);
@@ -323,7 +324,7 @@ test.describe('the detail layer, with the armours 22973, 22874 and 35739', () =>
       const f = await open(page, `shot=1&walk=1&spawn=${spawnText(view)}`);
       expect(f.warnings).toEqual([]);
       expect([f.walk.mode, f.walk.onGround]).toEqual(['walk', true]);
-      expect({ ...f.detail, building: 0, kept: 0 }).toEqual({ objects: 3, wanted: 3, drawn: 3, mid: 2, triangles: rider.triangles, calls: 3, building: 0, kept: 0, failed: 0, bytes: f.detail.bytes });
+      expect({ ...f.detail, building: 0, kept: 0 }).toEqual({ objects: 3 + Object.keys(CARVING_DIGESTS).length, wanted: 3, drawn: 3, mid: 2, triangles: rider.triangles, calls: 3, building: 0, kept: 0, failed: 0, bytes: f.detail.bytes });
       // The three forms drawn kept, and its mid form and the other's detailed form, built ahead, kept or building.
       expect([f.detail.kept >= 3, f.detail.kept + f.detail.building]).toEqual([true, 5]);
       expect(f.detail.bytes).toBeGreaterThan(0);
@@ -343,7 +344,7 @@ test.describe('the detail layer, with the armours 22973, 22874 and 35739', () =>
       const distance = riderDistance(rider, eye);
       expect(distance, `${String(rider.id)}’s far form ${distance.toFixed(2)} m from the preset’s camera, within its mid form’s reach of ${String(ARMOUR_MID_REACH)} m`).toBeLessThanOrEqual(ARMOUR_MID_REACH);
     }
-    expect([f.detail.objects, f.detail.wanted, f.detail.drawn, f.detail.mid, f.detail.triangles, f.detail.calls, f.detail.failed]).toEqual([3, 2, 2, 2, 29_786 + 34_889, 2, 0]);
+    expect([f.detail.objects, f.detail.wanted, f.detail.drawn, f.detail.mid, f.detail.triangles, f.detail.calls, f.detail.failed]).toEqual([3 + Object.keys(CARVING_DIGESTS).length, 2, 2, 2, 29_786 + 34_889, 2, 0]);
     errors.expectClean();
   });
 
@@ -397,7 +398,7 @@ test.describe('the detail layer, with the armours 22973, 22874 and 35739', () =>
     errors.expectClean();
   });
 
-  test('builds each placed armour’s detailed and mid forms in Chrome, on the page’s thread and in its worker, to the bytes pinned for Node', async ({ page }) => {
+  test('builds each armour and carving in Chrome, on the page’s thread and in its worker, to the bytes pinned for Node', async ({ page }) => {
     const errors = watchErrors(page);
     const ids = Object.keys(PLACED_ARMOURS).map(Number);
     const records = ids.flatMap((id) => {
@@ -405,8 +406,11 @@ test.describe('the detail layer, with the armours 22973, 22874 and 35739', () =>
       if (detail.mid === undefined) throw new Error(`The armour ${String(id)} declares no mid form.`);
       return [detail.record, detail.mid.record];
     });
+    const sculptures = Object.keys(CARVING_DIGESTS).map(Number);
+    records.push(...sculptures.map(sculptureRecord));
     expect([...new Set(records.map((record) => record.kind))].sort(), 'every kind the registry holds').toEqual(Object.keys(FORMS).sort());
     const pinned = ids.flatMap((id) => [NEAR_DIGESTS[id], MID_DIGESTS[id]]);
+    pinned.push(...sculptures.map(id => CARVING_DIGESTS[id]));
     expect([Object.keys(NEAR_DIGESTS), Object.keys(MID_DIGESTS)], 'digests pinned for each armour placed').toEqual([ids.map(String), ids.map(String)]);
     // A page of the dev server's own origin that draws nothing: the modules and the worker are the dev server's, as the model's page loads them.
     await page.route('**/detail-forms', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Detailed forms</title>' }));
@@ -441,7 +445,7 @@ test.describe('the detail layer, with the armours 22973, 22874 and 35739', () =>
         workerMs: replies.map((reply) => ('ms' in reply ? reply.ms : Number.NaN)),
       };
     }, { json: JSON.stringify(records), urls });
-    console.log(`the armours ${ids.join(', ')}, each detailed and mid, built in Chrome: on the page's thread ${built.thread.join(', ')} (${built.triangles.join(', ')} triangles, ${built.threadMs.toFixed(0)} ms for all ${String(records.length)}), in its worker ${built.worker.join(', ')} (${built.workerMs.map((ms) => ms.toFixed(0)).join(', ')} ms); pinned ${pinned.join(', ')}`);
+    console.log(`the armours ${ids.join(', ')}, each detailed and mid, and the sculptures ${sculptures.join(', ')}, built in Chrome: on the page's thread ${built.thread.join(', ')} (${built.triangles.join(', ')} triangles, ${built.threadMs.toFixed(0)} ms for all ${String(records.length)}), in its worker ${built.worker.join(', ')} (${built.workerMs.map((ms) => ms.toFixed(0)).join(', ')} ms); pinned ${pinned.join(', ')}`);
     expect(built.thread, 'built on the page’s thread').toEqual(pinned);
     expect(built.worker, 'built in the page’s worker').toEqual(pinned);
     errors.expectClean();

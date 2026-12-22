@@ -1,0 +1,46 @@
+/** The closed geometry the timeline draws, picks, caps and collides with.
+ * One instance at the artwork's scale. Keep the catalogue material for the other works. */
+import { BufferAttribute, BufferGeometry, MeshStandardMaterial } from 'three';
+
+import { exhibitLight } from '../exhibit-light.js';
+import type { CatalogueEntry } from '../types.js';
+import { carving, carvingDetail } from './form.js';
+import { surface } from './surface.js';
+
+const geometries = new Map<number, BufferGeometry>();
+
+export function carvingGeometry(entry: CatalogueEntry): BufferGeometry | undefined {
+  const found = geometries.get(entry.id);
+  if (found) return found;
+  const detail = carvingDetail(entry.id, entry.size);
+  if (detail === undefined) return;
+  const { position, normal, colour, finish, index } = carving(detail.record, false);
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(position, 3));
+  g.setAttribute('normal', new BufferAttribute(normal, 3));
+  g.setAttribute('color', new BufferAttribute(colour, 3, true));
+  g.setAttribute('detailFinish', new BufferAttribute(finish, 2, true));
+  g.setIndex(new BufferAttribute(index, 1));
+  g.name = 'sculpture-' + String(entry.id);
+  g.computeBoundingBox();
+  g.computeBoundingSphere();
+  geometries.set(entry.id, g);
+  return g;
+}
+
+export function carvingMaterial(name: string): MeshStandardMaterial {
+  const material = new MeshStandardMaterial({ name, vertexColors: true, color: 0xffffff });
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = 'attribute vec2 detailFinish;\nvarying vec2 vDetailFinish;\n' + shader.vertexShader
+      .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb *= vColor.rgb; vDetailFinish = detailFinish;');
+    shader.fragmentShader = 'varying vec2 vDetailFinish;\n' + shader.fragmentShader
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vDetailFinish.x;')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vDetailFinish.y;')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + exhibitLight);
+    surface(shader);
+  };
+  material.customProgramCacheKey = () => 'met-sculpture';
+  return material;
+}
+
+export const sculptureMaterial = carvingMaterial('collection-sculpture');

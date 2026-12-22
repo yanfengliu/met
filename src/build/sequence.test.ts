@@ -26,10 +26,10 @@ const MAX_TRIANGLES = 3_000_000;
 const MAX_MESHES = 900;
 /**
  * The objects of the model with a detailed form (docs/design/spec.md, Page: Detail layer): the standing armour 22973 and the armours for man and
- * horse 22874 and 35739 in the Arms and Armor Court (src/model/collection/armour/far.ts). A new one fails this until its count is stated here, and
+ * horse 22874 and 35739 in the Arms and Armor Court, and the sculptures (src/model/collection/sculpture/form.ts). A new one fails this until its count is stated here, and
  * brings with it its browser test and its drawn cost over the finished model's places.
  */
-const DETAILED_OBJECTS = 3;
+const DETAILED_OBJECTS = 4;
 const KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const finite = (values: readonly number[]): boolean => values.every(Number.isFinite);
 const SITE_BOUNDS = { min: [SITE_MIN_X, -30, SITE_MIN_Z], max: [SITE_MAX_X, 120, SITE_MAX_Z] } as const;

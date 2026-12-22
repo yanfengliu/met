@@ -20,6 +20,9 @@ import { artMaterial, finishOf, giltMaterial, plinthMaterial, vitrineGlass } fro
 import type { ArtSurface } from './material.js';
 import { bellRatio, philaeCapital } from './philae.js';
 import { courtFigure } from './sculptures.js';
+import { carvingGeometry, sculptureMaterial } from './sculpture/far.js';
+import { carvingDetail, SCULPTURE } from './sculpture/form.js';
+import { standOf } from './sculpture/stand.js';
 import type { PlaceholderEntry } from './types.js';
 
 /** Where one artwork stands or hangs. */
@@ -49,6 +52,8 @@ export interface ArtPiece {
   readonly matrix: Matrix4;
   readonly detail?: DetailForm;
   readonly colour?: InstanceColour;
+  /** A profiled support with its work's projected shadow and inscription. */
+  readonly material?: Material;
 }
 
 const UP = new Vector3(0, 1, 0);
@@ -60,6 +65,8 @@ function placed(x: number, y: number, z: number, facing: number, w: number, h: n
 
 /** The form an entry takes: a recumbent figure when it is longer than it is high, a group when it is wide, a dish when it is low and wide. */
 export function formOf(entry: PlaceholderEntry): BufferGeometry {
+  const sculpture = carvingGeometry(entry);
+  if (sculpture) return sculpture;
   const { h, w, d } = entry.size;
   switch (entry.kind) {
     case 'figure':
@@ -101,6 +108,19 @@ export function frameBorder(entry: PlaceholderEntry): number {
 
 /** Every piece of one artwork at its placement; the first is the object itself, whose translation the material keys its colour on. */
 export function artworkPieces(entry: PlaceholderEntry, at: Placement, form = formOf(entry)): ArtPiece[] {
+  const pieces = displayPieces(entry, at, form);
+  const detail = carvingDetail(entry.id, entry.size);
+  if (detail) {
+    const item = pieces[0];
+    if (item?.geometry !== carvingGeometry(entry) || item?.role !== 'object') throw new Error(`Missing sculpture ${String(entry.id)}`);
+    pieces[0] = { ...item, detail };
+    const base = pieces[1];
+    if (base?.role === 'plinth') pieces[1] = { ...base, ...standOf(entry, form, base.matrix) };
+  }
+  return pieces;
+}
+
+function displayPieces(entry: PlaceholderEntry, at: Placement, form: BufferGeometry): ArtPiece[] {
   // An armour the kit builds stands on its own stand, at its own size (./armour/far.ts): first its walk proxy, the unit box over it, which reads as
   // the artwork's body as an object's piece does (its middle, its footprint), then its far form, with its detailed form declared.
   if (isKitArmour(entry.id)) {
@@ -226,8 +246,8 @@ export function collectionStep(def: CollectionStepDef): StepDef {
         if (artwork.length === 0) throw new Error(`Step "${def.id}": object ${String(id)} has no pieces; check its catalogue entry's display.`);
         const tag = artworkTag(id);
         for (const piece of artwork) {
-          if (piece.detail === undefined) kit.addTagged(piece.geometry, material[piece.role], piece.matrix, tag, piece.colour);
-          else kit.addDetailed(piece.geometry, material[piece.role], piece.matrix, tag, piece.detail);
+          if (piece.detail === undefined) kit.addTagged(piece.geometry, piece.material ?? material[piece.role], piece.matrix, tag, piece.colour);
+          else kit.addDetailed(piece.geometry, piece.detail.record.kind === SCULPTURE ? sculptureMaterial : material[piece.role], piece.matrix, tag, piece.detail);
         }
       });
     },

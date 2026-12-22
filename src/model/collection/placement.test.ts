@@ -44,6 +44,8 @@ import { BODY } from '../../walk/walker.js';
 import { armourFarMaterial, armourProxyMaterial } from './armour/far.js';
 import { artTableOf, giltMaterial, plinthMaterial, vitrineGlass } from './material.js';
 import { SPACES } from './picks.js';
+import { carvingGeometry, sculptureMaterial } from './sculpture/far.js';
+import { isStand } from './sculpture/stand.js';
 import { entryOf, stepArtworks } from './place.js';
 import type { ArtPiece, CollectionStepDef } from './place.js';
 import { SPACES_A } from './spaces-a.js';
@@ -79,7 +81,8 @@ function roleOf(material: Material | Material[], def: CollectionStepDef): ArtPie
   if (m === giltMaterial) return 'gilt';
   if (m === armourFarMaterial) return 'armour';
   if (m === armourProxyMaterial) return 'proxy';
-  if (m === (def.plinth ?? plinthMaterial)) return 'plinth';
+  if (m === sculptureMaterial) return 'object';
+  if (m === (def.plinth ?? plinthMaterial) || (m !== undefined && isStand(m))) return 'plinth';
   return m !== undefined && artTableOf(m) !== undefined ? 'object' : 'unknown';
 }
 
@@ -352,11 +355,19 @@ describe('the collection in the finished model', () => {
     expect(triangles).toBeLessThanOrEqual(MAX_TRIANGLES);
   });
 
-  it('gives every drawn object its own artwork’s surface: its table entry is where it stands, and every other 5 cm or more away', () => {
+  it('gives each work its own vertex colours or its own table entry at least 5 cm from every other', () => {
     const problems: string[] = [];
     for (const art of ARTWORKS) {
       for (const piece of art.pieces.filter((p) => p.role === 'object')) {
         const material = Array.isArray(piece.mesh.material) ? piece.mesh.material[0] : piece.mesh.material;
+        if (material === sculptureMaterial) {
+          const geometry = carvingGeometry(entryOf(art.id));
+          const count = piece.geometry.getAttribute('position').count;
+          if (geometry !== piece.geometry || geometry.getAttribute('color').count !== count || geometry.getAttribute('detailFinish').count !== count) {
+            problems.push(`${name(art)}: the carving has lost its own surface`);
+          }
+          continue;
+        }
         const table = material === undefined ? undefined : artTableOf(material);
         const data = table?.image.data;
         if (table === undefined || data === null || data === undefined) {

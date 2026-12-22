@@ -1,0 +1,83 @@
+/** Local stone and metal, in metres. Use the same coordinates for the instanced form and
+ * its full resolution carving so the small mineral inclusions stay on the same grain. */
+import { grainTile } from '../../finish-grain.js';
+import { exhibitLamp, exhibitLight } from '../exhibit-light.js';
+import { KEY } from './occlusion.js';
+
+interface Shader {
+  uniforms: Record<string, { value: unknown }>;
+  vertexShader: string;
+  fragmentShader: string;
+}
+
+const HEAD = /* glsl */ `
+varying vec3 carvingPosition;
+varying vec3 carvingNormal;
+flat varying vec3 sculptureAxis;
+flat varying vec3 sculptureUp;
+`;
+
+const VERTEX = /* glsl */ `
+  #ifdef USE_INSTANCING
+    vec3 carvingScale = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
+    carvingPosition = position * carvingScale;
+    carvingNormal = normalize(normal / carvingScale);
+    sculptureAxis = normalMatrix * (instanceMatrix[0].xyz / carvingScale.x);
+    sculptureUp = normalMatrix * (instanceMatrix[1].xyz / carvingScale.y);
+  #else
+    carvingPosition = position;
+    carvingNormal = normal;
+    sculptureAxis = normalMatrix[0];
+    sculptureUp = normalMatrix[1];
+  #endif
+`;
+
+const GRAIN = /* glsl */ `
+uniform sampler2D mineral;
+vec3 grainAt(vec3 p, vec3 w) {
+  return texture(mineral, p.yz).rgb * w.x
+       + texture(mineral, p.zx).rgb * w.y
+       + texture(mineral, p.xy).rgb * w.z;
+}
+`;
+
+const COLOUR = /* glsl */ `
+  mat3 sculptureFrame = mat3(sculptureAxis, sculptureUp, cross(sculptureAxis, sculptureUp));
+  vec3 q = carvingPosition;
+  vec3 w = pow(abs(carvingNormal), vec3(4.));
+  w /= max(.0001, dot(w, vec3(1.)));
+  vec3 cloud = grainAt(q * 1.93, w) - vec3(.5, .16, .5);
+  vec3 grit = grainAt(q * 13.16, w) - vec3(.5, .16, .5);
+  // Roughly finished ancient stone keeps more mineral stain than a polished marble.
+  float stoneAge = smoothstep(.415, .57, vDetailFinish.x);
+  float bronze = smoothstep(.36, .61, vDetailFinish.y);
+  float weather = mix(.25 + .86 * stoneAge, .77, bronze);
+  vec3 crystal = grainAt(q * 6.83 + .12, w) - vec3(.5, .16, .5);
+  float pitting = max(0., -crystal.b - .265) * 1.2;
+  float inclusions = .22 * cloud.r - .1 * cloud.g + .18 * grit.r + .14 * grit.b + .2 * crystal.b - pitting;
+  diffuseColor.rgb *= max(.36, 1. + weather * inclusions);
+  diffuseColor.rgb *= 1. + weather * vec3(.03, -.068, -.155) * (cloud.g + .42 * grit.r);
+`;
+
+const NORMAL = /* glsl */ `
+  // Tangent-space relief from the gradient of this same filtered field. Bound the slope
+  // at a grazing silhouette so a sub-pixel pit never turns a face inside out.
+  vec3 u = dFdx(-vViewPosition), v = dFdy(-vViewPosition);
+  vec3 r = cross(v, normal), s = cross(normal, u);
+  float area = dot(u, r);
+  float height = (.00016 * cloud.r + .000092 * crystal.b + .000044 * grit.b - .00011 * pitting) * weather;
+  vec3 gradient = (r * dFdx(height) + s * dFdy(height)) * sign(area);
+  normal = normalize(normal - gradient / max(max(abs(area), 1.e-13), 4. * length(gradient)));
+`;
+
+/** The colour and the finish have already been read in the material's vertex shader. */
+export function surface(shader: Shader): void {
+  const lamp = exhibitLamp(`sculptureFrame * normalize(vec3(${KEY.join(', ')}))`, 'vec3(3.05, 2.94, 2.73)');
+  shader.uniforms['mineral'] = { value: grainTile() };
+  shader.vertexShader = HEAD + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERTEX);
+  shader.fragmentShader = HEAD + GRAIN + shader.fragmentShader
+    .replace(exhibitLight, `reflectedLight.indirectDiffuse *= .69;\n${lamp}`)
+    .replace('#include <color_fragment>', '#include <color_fragment>\n' + COLOUR)
+    .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + NORMAL)
+    .replace('roughnessFactor = vDetailFinish.x;', 'roughnessFactor = vDetailFinish.x;\nroughnessFactor = clamp(roughnessFactor + weather * (.14 * grit.r - .06 * grit.b + .11 * pitting), .15, 1.);');
+}

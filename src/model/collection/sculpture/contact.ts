@@ -1,0 +1,53 @@
+/** Contact and cast shadow on a museum pedestal, in its plan coordinates. Compute a
+ * blurred footprint from the actual carving twice, underneath and along the aimed light.
+ * Work on the retained coarse mesh so the shadow cannot jump as a visitor approaches. */
+import type { BufferGeometry } from 'three';
+import { KEY, raster } from './occlusion.js';
+import { clamp } from './vec.js';
+import type { Size } from '../types.js';
+
+export const SHADOW_SIDE = 128;
+const N = SHADOW_SIDE;
+
+/** Normalized sliding box. Empty space beyond the edge of the stand has zero coverage. */
+function spread(field: Float32Array, r: number): Float32Array {
+  const pass = (p: Float32Array): Float32Array => {
+    const q = new Float32Array(p.length);
+    for (let j = 0; j < N; j++) {
+      let sum = 0;
+      for (let i = -r; i < N; i++) {
+        if (i + r < N) sum += p[j * N + i + r] ?? 0;
+        if (i > r) sum -= p[j * N + i - r - 1] ?? 0;
+        if (i >= 0) q[i * N + j] = sum / (2 * r + 1);
+      }
+    }
+    return q;
+  };
+  return pass(pass(field));
+}
+
+export function shadowOf(g: BufferGeometry, size: Size, base: Size): Uint8Array {
+  const p = g.getAttribute('position');
+  const index = g.getIndex()?.array;
+  if (!(index instanceof Uint32Array || index instanceof Uint16Array)) throw new Error('Expected indexed sculpture');
+  const x = new Float32Array(p.count), z = new Float32Array(p.count), depth = new Float32Array(p.count);
+  const project = (dx: number, dz: number): Float32Array => {
+    for (let i = 0; i < p.count; i++) {
+      const h = size.h * p.getY(i);
+      x[i] = N * (.5 + (size.w * p.getX(i) - dx * h) / base.w) - .5;
+      z[i] = N * (.5 + (size.d * p.getZ(i) - dz * h) / base.d) - .5;
+      depth[i] = -h;
+    }
+    const top = new Float32Array(N * N);
+    raster(x, z, depth, index, N, top);
+    return top;
+  };
+  const below = project(0, 0);
+  const foot = spread(below.map(d => Math.exp(38 * d)), 1);
+  const bounce = spread(spread(below.map(d => Math.exp(7 * d)), 5), 6);
+  const cast = project(KEY[0] / KEY[1], KEY[2] / KEY[1]);
+  const contact = spread(cast.map(d => Math.exp(11 * d)), 2);
+  const lamp = spread(spread(cast.map(d => Math.exp(.8 * d) * (1 - Math.exp(11 * d))), 4), 8);
+  return Uint8Array.from(foot, (v, i) => Math.round(255 * clamp(
+    1 - .46 * v - .34 * (bounce[i] ?? 0) - .23 * (contact[i] ?? 0) - .27 * (lamp[i] ?? 0), .047, 1)));
+}
