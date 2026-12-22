@@ -15,6 +15,7 @@ import type { PlaceholderEntry } from '../collection/types.js';
 import { SAMPLE_SIDE, writeSamples } from './samples-decode.js';
 import { WALL_SAMPLES } from './samples-wall.js';
 import { PAINTING_SAMPLES } from './samples.js';
+import { studyAtlas, studyColour, studySlot } from './study-atlas.js';
 import { sampledPanel, sampledWallWork } from './wall-work.js';
 
 /** A colour '#rrggbb' (sRGB) as linear RGB for an instance. */
@@ -60,6 +61,8 @@ export function atlasSlots(entries: readonly PlaceholderEntry[]): Map<number, re
 /** Red and green locate the grid. A relief source may show a detail or a mount. Encode the ratio
  * of the panel's aspect to the source's in blue as r/(1+r) to preserve proportions when cropping. */
 export function slotColour([col, row]: readonly [number, number], entry?: PlaceholderEntry): InstanceColour {
+  const study = entry && studySlot(entry);
+  if (study) return study;
   const ratio = entry?.image && sampledPanel(entry) ? (entry.size.w * entry.image.height) / (entry.size.h * entry.image.width) : 0;
   return [col / ATLAS_SIDE, row / ATLAS_SIDE, ratio / (1 + ratio)];
 }
@@ -92,16 +95,18 @@ export function paintingAtlas(entries: readonly PlaceholderEntry[], slots: Reado
 export function canvasMaterial(source: DataTexture | (() => DataTexture), name: string): MeshStandardMaterial {
   // Collision, placement and headless model tests need no atlas pixel buffer. Decode only on the first actual draw.
   let atlas: DataTexture | undefined;
+  let studies: ReturnType<typeof studyAtlas> | undefined;
   const material = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.78, metalness: 0 });
   material.name = name;
   material.onBeforeCompile = (shader) => {
     atlas ??= typeof source === 'function' ? source() : source;
     shader.uniforms['artAtlas'] = { value: atlas };
+    shader.uniforms['studyAtlas'] = { value: studies ??= studyAtlas() };
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vArtPos;\nvarying vec3 vArtNormal;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvArtPos = position;\nvArtNormal = normal;');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vArtPos;\nvarying vec3 vArtNormal;\nflat varying vec2 vWorkSize;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvArtPos = position;\nvArtNormal = normal;\nvWorkSize = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz));');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform highp sampler2D artAtlas;\nvarying vec3 vArtPos;\nvarying vec3 vArtNormal;')
+      .replace('#include <common>', '#include <common>\nuniform highp sampler2D artAtlas;\nuniform highp sampler2DArray studyAtlas;\nvarying vec3 vArtPos;\nvarying vec3 vArtNormal;\nflat varying vec2 vWorkSize;')
       .replace(
         '#include <color_fragment>',
         // three.js defines USE_INSTANCING_COLOR in the vertex shader only. The fragment receives vColor through USE_COLOR.
@@ -110,13 +115,23 @@ export function canvasMaterial(source: DataTexture | (() => DataTexture), name: 
     float side = ${SAMPLE_SIDE.toFixed(1)};
     vec2 slot = round(vColor.rg * ${ATLAS_SIDE.toFixed(1)});
     vec2 pos = vec2(vArtPos.x, 0.5 - vArtPos.y);
-    if (vColor.b > 0.0) {
-      float ratio = vColor.b / (1.0 - vColor.b);
-      pos *= min(vec2(1.0), vec2(ratio, 1.0 / ratio));
+    if (vColor.b > .99999) {
+      ${studyColour}
+    } else {
+      if (vColor.b > 0.0) {
+        float ratio = vColor.b / (1.0 - vColor.b);
+        pos *= min(vec2(1.0), vec2(ratio, 1.0 / ratio));
+      }
+      vec2 cell = clamp((pos + 0.5) * side, vec2(0.5), vec2(side - 0.5));
+      diffuseColor.rgb *= 1.65 * texture(artAtlas, (slot * side + cell) / vec2(textureSize(artAtlas, 0))).rgb;
     }
-    vec2 cell = clamp((pos + 0.5) * side, vec2(0.5), vec2(side - 0.5));
-    // Local picture lighting. Compensate for the low indirect light on a vertical wall.
-    diffuseColor.rgb *= 1.65 * texture(artAtlas, (slot * side + cell) / vec2(textureSize(artAtlas, 0))).rgb;
+    if (vColor.b == 0. || vColor.b > .99999) {
+      // The 30 mm raised lip blocks more of the picture light along the top.
+      vec2 gap = (.5 - abs(pos)) * vWorkSize;
+      float edge = min(gap.x, gap.y);
+      float upper = (.5 + pos.y) * vWorkSize.y;
+      diffuseColor.rgb *= (1. - .28 * exp(-edge * 205.)) * (1. - .41 * exp(-upper * 86.));
+    }
   } else {
     diffuseColor.rgb *= vec3(0.09, 0.075, 0.06);
   }`,

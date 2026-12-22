@@ -1,0 +1,52 @@
+/** A layer per close study. Mipmaps never reach a neighbouring work, even at a grazing angle. */
+import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace } from 'three';
+
+import type { InstanceColour } from '../../build/types.js';
+import type { PlaceholderEntry } from '../collection/types.js';
+import { SAMPLE_SIDE, writeSamples } from './samples-decode.js';
+import { STUDIES } from './studies.js';
+
+const index = new Map(STUDIES.map(([id], i) => [id, i]));
+export const STUDY_SIDE = SAMPLE_SIDE * 3;
+
+/** Blue = 1 is reserved. In this case red encodes the layer and green marks the oval mount. */
+export function studySlot(entry: PlaceholderEntry): InstanceColour | undefined {
+  const i = index.get(entry.id);
+  if (i === undefined) return;
+  if (!entry.publicDomain || !entry.grid || !entry.image || entry.image.sha256 !== STUDIES[i]?.[1]) {
+    throw new Error('Stale or ineligible study ' + String(entry.id));
+  }
+  return [i / STUDIES.length, entry.id === 439405 ? 1 : 0, 1];
+}
+
+export function studyAtlas(): DataArrayTexture {
+  const stride = STUDY_SIDE * STUDY_SIDE * 4;
+  const data = new Uint8Array(stride * STUDIES.length);
+  STUDIES.forEach(([, , , tiles], layer) => {
+    if (tiles.length !== 9) throw new Error('Incomplete colour study');
+    const view = new DataView(data.buffer, layer * stride, stride);
+    tiles.forEach((packed, i) => { writeSamples(packed, view, STUDY_SIDE, i % 3, Math.floor(i / 3)); });
+  });
+  const atlas = new DataArrayTexture(data, STUDY_SIDE, STUDY_SIDE, STUDIES.length);
+  atlas.colorSpace = SRGBColorSpace;
+  atlas.magFilter = LinearFilter;
+  atlas.minFilter = LinearMipmapLinearFilter;
+  atlas.generateMipmaps = true;
+  atlas.anisotropy = 4;
+  atlas.needsUpdate = true;
+  return atlas;
+}
+
+export const studyColour = /* glsl */ `
+  float layer = round(vColor.r * ${STUDIES.length.toFixed(1)});
+  vec3 paint = texture(studyAtlas, vec3(pos + .5, layer)).rgb;
+  if (vColor.g > .5) {
+    // The pastel 439405 is oval. Its photographed surround is outside the work.
+    float r = length(2. * pos);
+    float aa = max(.0005, fwidth(r));
+    vec3 liner = mix(vec3(.29, .142, .034), vec3(.78, .62, .36), smoothstep(.989 - aa, .989 + aa, r));
+    vec3 card = mix(liner, vec3(.59, .519, .398), smoothstep(1. - aa, 1. + aa, r));
+    paint = mix(paint, card, smoothstep(.974 - aa, .974 + aa, r));
+  }
+  diffuseColor.rgb *= 1.65 * paint;
+`;

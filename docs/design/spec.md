@@ -291,6 +291,8 @@ Placeholders of real objects on view (AGENTS.md non-goals; research, rules and r
 
 ## Galleries
 
+Six close studies also store nine filtered grids per work, forming a 384 × 384 field of area-weighted mean colours. An array texture filters them at distance without crossing frame boundaries. In the gallery canvas material a blue component of 1 selects the study, red gives its layer divided by the layer count and green marks the oval pastel. Every other work keeps the base atlas. See [Galleries research](../research/galleries.md).
+
 The numbered galleries and hand-picked works share [eight frame and mount finishes](../research/frames.md). Each rail carries its profile, orientation and finish variation as an instance colour. Its shader meets the adjacent rail on a mitre, and filters the detail with distance. The glass, supports and frames remain part of the object's pick and collision bounds. Object 254896 has a separate profile and a black slip with hand-drawn figures on both faces ([Berlin Painter](../research/berlin-painter.md)).
 
 The owner, 2026-12-09: "You need to put actual artifacts in the actual rooms. The mapping needs to be based on reality." (work unit 34, `docs/work/34_real-rooms-and-realism/plan.md`).
