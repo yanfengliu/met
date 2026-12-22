@@ -1,0 +1,108 @@
+/** A short silent WebM at 30 fps. Each frame is the VP8 bitstream of a browser WebP.
+ * Every frame is independently decodable for stepping through the hinge and threshold. */
+function integer(value: number): Buffer {
+  let x = value;
+  const bytes: number[] = [];
+  do { bytes.unshift(x & 255); x = Math.floor(x / 256); } while (x > 0);
+  return Buffer.from(bytes);
+}
+
+function element(id: string, payload: Buffer | number | string): Buffer {
+  const data = typeof payload === 'number' ? integer(payload) : Buffer.from(payload);
+  let width = 1;
+  while (data.length >= 128 ** width - 1) width++;
+  return Buffer.concat([Buffer.from(id, 'hex'), integer(128 ** width + data.length), data]);
+}
+
+export function videoFrame(data: string): Buffer {
+  const bytes = Buffer.from(data.slice(data.indexOf(',') + 1), 'base64');
+  for (let i = 12; i + 8 < bytes.length;) {
+    const size = bytes.readUInt32LE(i + 4);
+    if (bytes.toString('ascii', i, i + 4) === 'VP8 ') return bytes.subarray(i + 8, i + 8 + size);
+    i += 8 + size + size % 2;
+  }
+  throw new Error('Chrome did not encode the canvas as lossy WebP');
+}
+
+export function webm(frames: readonly Buffer[], width: number, height: number, fps: number): Buffer {
+  const header = element('1a45dfa3', Buffer.concat([
+    element('4286', 1), element('42f7', 1), element('42f2', 4), element('42f3', 8),
+    element('4282', 'webm'), element('4287', 2), element('4285', 2),
+  ]));
+  const duration = Buffer.alloc(8);
+  duration.writeDoubleBE(frames.length * 1000 / fps);
+  const info = element('1549a966', Buffer.concat([
+    element('2ad7b1', 1_000_000), element('4489', duration), element('4d80', 'met'), element('5741', 'met'),
+  ]));
+  const image = element('e0', Buffer.concat([element('b0', width), element('ba', height)]));
+  const track = element('1654ae6b', element('ae', Buffer.concat([
+    element('d7', 1), element('73c5', 1), element('83', 1), element('86', 'V_VP8'),
+    element('23e383', Math.round(1e9 / fps)), image,
+  ])));
+  const segments = [info, track];
+  const cues: Buffer[] = [];
+  let offset = info.length + track.length;
+  for (let i = 0; i < frames.length; i += fps) {
+    const ms = Math.round(i * 1000 / fps);
+    const blocks = frames.slice(i, i + fps).map((frame, k) => {
+      const block = Buffer.from([0x81, 0, 0, 0x80]);
+      block.writeInt16BE(Math.round(1000 * k / fps), 1);
+      return element('a3', Buffer.concat([block, frame]));
+    });
+    const cluster = element('1f43b675', Buffer.concat([element('e7', ms), ...blocks]));
+    const pos = element('b7', Buffer.concat([element('f7', 1), element('f1', offset)]));
+    cues.push(element('bb', Buffer.concat([element('b3', ms), pos])));
+    segments.push(cluster);
+    offset += cluster.length;
+  }
+  segments.push(element('1c53bb6b', Buffer.concat(cues)));
+  return Buffer.concat([header, element('18538067', Buffer.concat(segments))]);
+}
+
+/** Local playback needs no server. The step buttons land inside each video frame rather than
+ * on the rounded millisecond boundary between two neighbouring VP8 blocks. */
+export function player(fps: number, hasBaseline: boolean): string {
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fifth Avenue to the Great Hall</title>
+<style>
+*{box-sizing:border-box} body{margin:0;background:#171818;color:#faf5e9;font:15px/1.5 system-ui,sans-serif}
+main{width:min(1600px,95vw);margin:0 auto 5vh}header,nav,footer{display:flex;align-items:center;flex-wrap:wrap;gap:.6rem 1rem}
+header{justify-content:space-between;margin:1.2rem 0}h1{margin:0;font:clamp(1.6rem,3vw,2.6rem)/1.1 Georgia,serif}small{letter-spacing:.13em;text-transform:uppercase;color:#d7c2a0}
+video{display:block;width:100%;max-height:76vh;aspect-ratio:16/9;object-fit:contain;background:#111}video[hidden]{display:none}
+nav{margin:1rem 0 .8rem;gap:.5rem}a{color:#f3d1a3;text-decoration-thickness:1px;text-underline-offset:.25em}
+button{font:inherit;border:1px solid #5d5b55;border-radius:.3rem;color:inherit;background:#282928;padding:.4em .82em;cursor:pointer}
+button[aria-pressed=true]{background:#b32639;border-color:#df6471}button:hover{border-color:#fff}button:focus-visible{outline:3px solid #efc38c}
+output{font-variant-numeric:tabular-nums;margin-left:auto}p{color:#c6c2b9;margin:.8rem 0}footer{margin-top:1.3rem}
+</style></head><body><main>
+<header><h1>Fifth Avenue to the Great Hall</h1><small>12 seconds · 1600 × 900 · ${String(fps)} fps</small></header>
+<video src="entrance.webm" poster="frame-000.png" controls muted playsinline preload="auto" aria-label="Revised entrance"></video>
+${hasBaseline ? '<video src="before/entrance.webm" poster="before/frame-000.png" controls muted playsinline hidden preload="auto" aria-label="Earlier entrance"></video>' : ''}
+<nav aria-label="Review the walk">
+${hasBaseline ? '<button data-take="0" aria-pressed="true">Current</button><button data-take="1" aria-pressed="false">Before</button>' : ''}
+<button id="reset">Restart</button><button id="prev">−1 frame</button><button id="next">+1 frame</button>
+<button data-at="4.7">At rest</button><button data-at="5.45">Mid-swing</button><button data-at="10.8">Inside</button>
+<output>0.00 s</output></nav>
+<p>Walk up the last three steps and stop against the doors. Look down to the pulls, press E at 5.10 s and walk through when the leaves clear. The camera lifts to the flowers over the information desk.</p>
+<footer><a href="front.png">Front elevation</a><a href="close.png">Hardware</a><a href="reverse.png">Inside looking out</a><a href="desk.png">Printed guides</a><a href="above.png">Desk from above</a><a href="run.json">Inputs and timings</a><a href="walk-60.json">Camera and door positions</a></footer>
+</main><script>
+const films=[...document.querySelectorAll('video')],fps=${String(fps)};
+let film=films[0];
+const number=()=>Math.min(12*fps-1,Math.floor((film.currentTime+.0005)*fps));
+function update(){document.querySelector('output').textContent=film.currentTime.toFixed(2)+' s   ·   '+(number()+1)+' / '+(12*fps)}
+function seek(t){film.pause();film.currentTime=Math.max(0,Math.min(12-.5/fps,t));update()}
+function step(n){seek((number()+n+.5)/fps)}
+for(const v of films){v.addEventListener('timeupdate',update);v.addEventListener('seeked',update)}
+for(const b of document.querySelectorAll('[data-at]'))b.onclick=()=>seek(+b.dataset.at);
+for(const b of document.querySelectorAll('[data-take]'))b.onclick=()=>{
+  const t=film.currentTime,playing=!film.paused;
+  film.pause();film.hidden=true;film=films[+b.dataset.take];film.hidden=false;seek(t);
+  for(const el of document.querySelectorAll('[data-take]'))el.setAttribute('aria-pressed',String(el===b));
+  if(playing)film.play()
+};
+document.querySelector('#reset').onclick=()=>seek(0);
+document.querySelector('#prev').onclick=()=>step(-1);
+document.querySelector('#next').onclick=()=>step(1);
+document.addEventListener('keydown',e=>{if(e.key===','||e.key==='.'){e.preventDefault();step(e.key==='.'?1:-1)}});
+</script></body></html>`;
+}
