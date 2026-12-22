@@ -4,10 +4,10 @@
  * the rail's position in the frame and a small variation of finish shared by all four pieces.
  */
 import { MeshStandardMaterial } from 'three';
-import type { DataArrayTexture } from 'three';
 
 import type { InstanceColour } from '../../build/types.js';
 import { grainTile } from '../finish-grain.js';
+import { textureUniform } from '../texture-uniform.js';
 import { frameRelief, MOULDINGS } from './frames-relief.js';
 import type { Moulding } from './frames-relief.js';
 import type { PlaceholderEntry } from './types.js';
@@ -134,11 +134,11 @@ const light = /* glsl */ `
   RE_Direct(railLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
 `;
 
-let reliefTile: DataArrayTexture | undefined;
 export const gilt = new MeshStandardMaterial({ name: 'gallery-frame' });
+const reliefTile = textureUniform(gilt, frameRelief);
 gilt.customProgramCacheKey = () => 'met-frame-relief';
 gilt.onBeforeCompile = (shader) => {
-  shader.uniforms['frameRelief'] = { value: reliefTile ??= frameRelief() };
+  shader.uniforms['frameRelief'] = reliefTile;
   shader.uniforms['railGrain'] = { value: grainTile() };
   shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vertex);
   shader.fragmentShader = varying + 'uniform highp sampler2DArray frameRelief;\nuniform sampler2D railGrain;\n' + shader.fragmentShader

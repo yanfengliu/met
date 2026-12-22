@@ -40,7 +40,7 @@ export function carvingMaterial(name: string): MeshStandardMaterial {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vDetailFinish.x;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vDetailFinish.y;')
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + exhibitLight);
-    surface(shader);
+    surface(shader, material, 'far');
   };
   material.customProgramCacheKey = () => 'met-sculpture';
   return material;

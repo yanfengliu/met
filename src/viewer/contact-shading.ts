@@ -9,6 +9,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { prepareTextures } from '../model/texture-uniform.js';
 import { BlendWindow, drawDistant } from './detail-blend.js';
 import type { DetailBlend } from './detail-blend.js';
+import { linkContactPasses } from './startup.js';
 
 const vertexShader = /* glsl */ `
   void main() {
@@ -255,6 +256,7 @@ export class ContactShading {
       // lights, fog state and linear target, including a first cropped view.
       if (!this.linked) {
         const materials = renderer.compile(scene, camera);
+        linkContactPasses(renderer, this.estimate, this.save, this.display);
         renderer.getContext().flush();
         prepareTextures(materials);
         this.linked = true;

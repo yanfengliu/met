@@ -64,20 +64,16 @@ export function turned(b: Inlay, x: number, n: number, points: readonly V2[], fl
   })), flat);
 }
 
-/** Purely procedural drawings. Make each texture once when it is first used
- * by the renderer, so building and checking the architecture needs no DOM. */
-export function enamel(name: string, draw: (c: CanvasRenderingContext2D) => void, width: number, height: number, light = 0): MeshStandardMaterial {
+/** The viewer can start rasterising the glass before the architecture is
+ * built. Compiling a material directly still gets the same drawing, once.
+ * Building and checking the architecture alone needs no DOM. */
+export function enamel(name: string, draw: (c: CanvasRenderingContext2D) => void, width: number, height: number, light = 0) {
   const map = new Texture();
   map.flipY = false;
   map.colorSpace = SRGBColorSpace;
   map.anisotropy = 4;
-  const m = new MeshStandardMaterial({
-    name, vertexColors: true, roughness: light ? .36 : .307, metalness: light ? 0 : .084, map,
-    color: light ? 0x99928d : 0xffffff,
-    ...(light && { emissive: 0xffffff, emissiveMap: map, emissiveIntensity: light }),
-  });
-  m.onBeforeCompile = () => {
-    if (map.version !== 0) return;
+  const texture = (): Texture => {
+    if (map.version !== 0) return map;
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
@@ -86,8 +82,18 @@ export function enamel(name: string, draw: (c: CanvasRenderingContext2D) => void
     draw(c);
     map.image = canvas;
     map.needsUpdate = true;
+    return map;
   };
-  return m;
+  const material = (): MeshStandardMaterial => {
+    const m = new MeshStandardMaterial({
+      name, vertexColors: true, roughness: light ? .36 : .307, metalness: light ? 0 : .084, map,
+      color: light ? 0x99928d : 0xffffff,
+      ...(light && { emissive: 0xffffff, emissiveMap: map, emissiveIntensity: light }),
+    });
+    m.onBeforeCompile = texture;
+    return m;
+  };
+  return { material, texture };
 }
 
 /** Repeatable colour and contour variation within one drawing. */

@@ -56,6 +56,11 @@ function window(frame: Inlay, lights: Inlay): void {
   }
 }
 
+const triptych = enamel('rn-loggia-window', garden, 1668, 878, .52);
+
+/** The drawing shared by the glass and backlight in Northrop's three windows. */
+export const northropTexture = triptych.texture;
+
 function buildLoggia() {
   const stone = new Inlay(), glass = new Inlay(), metal = new Inlay(), shades = new Inlay();
   capitals(stone, glass);
@@ -63,7 +68,7 @@ function buildLoggia() {
   lanterns(metal, shades);
   const frames = new Inlay(), lights = new Inlay();
   window(frames, lights);
-  const glaze = enamel('rn-loggia-favrile', mosaic, 2048, 1280);
+  const glaze = enamel('rn-loggia-favrile', mosaic, 2048, 1280).material();
   // The indents on the small stone corbels share the glass drawing.
   const masonry = surfaced(new MeshStandardMaterial({ name: 'rn-loggia-stone', map: glaze.map, vertexColors: true, roughness: .61 }), 'statuary');
   const surface = masonry.onBeforeCompile.bind(masonry);
@@ -75,13 +80,13 @@ function buildLoggia() {
     ashlar: surfaced(new MeshStandardMaterial({ name: 'rn-loggia-ashlar', color: 0xddd4ca, roughness: .8 }), 'ashlar'),
     installation: [
       [frames.coloured(), surfaced(new MeshStandardMaterial({ name: 'rn-loggia-frame', vertexColors: true, roughness: .82 }), 'plaster')],
-      [lights.coloured(), enamel('rn-loggia-window', garden, 1668, 878, .52)],
+      [lights.coloured(), triptych.material()],
     ] as const,
     loggia: [
       [stone.coloured(), masonry],
       [glass.coloured(), glaze],
       [metal.coloured(), new MeshStandardMaterial({ name: 'rn-loggia-bronze', vertexColors: true, metalness: .49, roughness: .39 })],
-      [shades.coloured(), enamel('rn-loggia-lantern', lanternGlass, 512, 768, .94)],
+      [shades.coloured(), enamel('rn-loggia-lantern', lanternGlass, 512, 768, .94).material()],
     ] as const,
   };
 }

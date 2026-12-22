@@ -13,6 +13,7 @@ import { displayOf } from './model/galleries/display.js';
 import { GALLERY_OBJECTS } from './model/galleries/objects.js';
 import { DOORS } from './model/doors.js';
 import { doorLeavesOf } from './model/lib/window.js';
+import { loggia, northropTexture } from './model/roche-north/loggia.js';
 import { cardContent } from './ui/art-card.js';
 import type { ArtCardContent } from './ui/art-card.js';
 import { showError } from './ui/error-panel.js';
@@ -42,7 +43,7 @@ import type { CameraPose } from './viewer/presets.js';
 import { readQuery } from './viewer/query.js';
 import { capsMesh } from './viewer/section-cut.js';
 import { SightView } from './viewer/sight-view.js';
-import { Viewer, type MountViewer } from './viewer/viewer.js';
+import { Viewer, type MountViewer, type UploadTexture } from './viewer/viewer.js';
 import { pointerRay } from './viewer/zoom.js';
 
 const READY_FRAMES = 5;
@@ -51,7 +52,7 @@ const MAX_FRAME_SECONDS = 0.1;
 
 const vec = (v: Vector3): [number, number, number] => [v.x, v.y, v.z];
 
-function boot(mount: MountViewer): void {
+function boot(mount: MountViewer, upload: UploadTexture): void {
   const query = readQuery();
   const warnings = [...query.warnings];
   let steps = selectSteps(SEQUENCE, query.solo);
@@ -59,6 +60,10 @@ function boot(mount: MountViewer): void {
     warnings.push(`Query parameter solo="${String(query.solo)}" names no chapter; use one of ${chapterRanges(SEQUENCE).map((r) => r.chapter.id).join(', ')}. It is ignored.`);
     steps = SEQUENCE;
   }
+
+  // The 2D canvas can defer drawing the thousands of glass pieces until
+  // WebGL reads the pixels. Let it rasterise while the CPU builds the museum.
+  if (steps.some(step => step.build === loggia)) upload(northropTexture());
 
   // The model's build alone: modules have already loaded, with whatever geometry they build on import. The 4 s budget gate times readyMs,
   // which runs from navigation start and so includes that (tests/e2e/layout.spec.ts).

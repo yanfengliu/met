@@ -5,6 +5,7 @@ import type { BufferGeometry, Matrix4 } from 'three';
 
 import type { InstanceColour } from '../../build/types.js';
 import { grainTile } from '../finish-grain.js';
+import { textureUniform } from '../texture-uniform.js';
 import { caseType, typeCase } from './case-labels.js';
 
 const feet = new WeakMap<BufferGeometry, readonly [number, number]>();
@@ -61,11 +62,13 @@ const finish = /* glsl */ `
 
 export const deck = new MeshStandardMaterial({ name: 'gallery-pedestal', color: 0xd3cfc6, roughness: .83 });
 let paper: ReturnType<typeof typeCase> | undefined;
+const labels = () => paper ??= typeCase();
+const letters = textureUniform(deck, () => labels().letters);
+const lines = textureUniform(deck, () => labels().lines);
 deck.customProgramCacheKey = () => 'met-display-deck';
 deck.onBeforeCompile = (shader) => {
-  const { letters, lines } = paper ??= typeCase();
-  shader.uniforms['caseLetters'] = { value: letters };
-  shader.uniforms['caseLines'] = { value: lines };
+  shader.uniforms['caseLetters'] = letters;
+  shader.uniforms['caseLines'] = lines;
   shader.uniforms['deckFibre'] = { value: grainTile() };
   shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>', `
     #include <begin_vertex>

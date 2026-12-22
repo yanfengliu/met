@@ -2,6 +2,7 @@
  * its full resolution carving so the small mineral inclusions stay on the same grain. */
 import type { MeshStandardMaterial } from 'three';
 import { grainTile } from '../../finish-grain.js';
+import { textureUniform } from '../../texture-uniform.js';
 import { eleusisRelief } from './eleusis-texture.js';
 import { reliefTile } from './slab-light.js';
 import { exhibitLamp, exhibitLight } from '../exhibit-light.js';
@@ -164,12 +165,14 @@ export function plainAddress(material: MeshStandardMaterial): void {
 }
 
 /** The colour and the finish have already been read in the material's vertex shader. */
-export function surface(shader: Shader, material?: MeshStandardMaterial): void {
+export function surface(shader: Shader, material: MeshStandardMaterial, scale: 'far' | 'near' = 'near'): void {
   sculptureShadow(shader);
   const lamp = exhibitLamp(`sculptureFrame * normalize(vec3(${KEY.join(', ')}))`, 'vec3(3.05, 2.94, 2.73)');
   shader.uniforms['mineral'] = { value: grainTile() };
-  shader.uniforms['facets'] = { value: facets() };
-  shader.uniforms['eleusisTile'] = reliefTile(material);
+  // The distant forms share the coarse relief forever. A near material needs
+  // its live slot, which follows uploads and evictions in slab-light.ts.
+  shader.uniforms['facets'] = scale === 'far' ? textureUniform(material, facets) : { value: facets() };
+  shader.uniforms['eleusisTile'] = scale === 'far' ? textureUniform(material, () => reliefTile().value) : reliefTile(material);
   shader.vertexShader = HEAD + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERTEX);
   shader.fragmentShader = HEAD + GRAIN + eleusisRelief + shader.fragmentShader
     .replace(exhibitLight, `reflectedLight.indirectDiffuse *= .69;\n${lamp}\n${COURT}`)

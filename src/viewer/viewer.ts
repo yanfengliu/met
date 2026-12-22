@@ -4,7 +4,7 @@
  * PCF soft shadows re-rendered only when the model or the cut changed, and local clipping for the section cut.
  */
 import { ACESFilmicToneMapping, Mesh, PCFShadowMap, SRGBColorSpace, Scene, WebGLRenderer } from 'three';
-import type { Box3, InstancedMesh, Material, Object3D } from 'three';
+import type { Box3, InstancedMesh, Material, Object3D, Texture } from 'three';
 
 import { configureStage, resizeViewport } from '../simu/render.js';
 import { Avenue } from './avenue.js';
@@ -45,6 +45,7 @@ function startRenderer(): WebGLRenderer {
 }
 
 export type MountViewer = (container: HTMLElement, model: ViewerModel) => Viewer;
+export type UploadTexture = (map: Texture) => void;
 
 export class Viewer {
   readonly water: EngelhardWater | null;
@@ -60,7 +61,7 @@ export class Viewer {
 
   /** The renderer can submit the room's shader programs before the model is
    * ready. Attach its canvas and draw the environment once boot has the bounds. */
-  static start(boot: (mount: MountViewer) => void): void {
+  static start(boot: (mount: MountViewer, upload: UploadTexture) => void): void {
     const renderer = startRenderer();
     try {
       configureStage(renderer, {
@@ -70,7 +71,10 @@ export class Viewer {
       });
       renderer.localClippingEnabled = true;
       withRoomPrograms(renderer, () => {
-        boot((container, model) => new Viewer(container, model, renderer));
+        boot((container, model) => new Viewer(container, model, renderer), map => {
+          renderer.initTexture(map);
+          renderer.getContext().flush();
+        });
       });
     } catch (error) {
       renderer.dispose();

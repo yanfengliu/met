@@ -3,6 +3,7 @@
 import { PMREMGenerator, WebGLRenderTarget } from 'three';
 import type { WebGLRenderer } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import type { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
 import { supportsRoomReflections } from './environment.js';
 
@@ -15,6 +16,23 @@ function compiler(renderer: WebGLRenderer): WebGLRenderer {
   pass.render = (objects, camera) => { renderer.compile(objects, camera); };
   pass.setRenderTarget = () => { /* Keep the linear target bound for every pass. */ };
   return pass;
+}
+
+/** The contact estimate and saved patch use linear output. The final composite
+ * uses the canvas colour space. Ask each quad for its actual mesh and camera. */
+export function linkContactPasses(renderer: WebGLRenderer, estimate: FullScreenQuad, save: FullScreenQuad, display: FullScreenQuad): void {
+  const pass = compiler(renderer);
+  estimate.render(pass);
+  save.render(pass);
+  const target = renderer.getRenderTarget();
+  const face = renderer.getActiveCubeFace();
+  const level = renderer.getActiveMipmapLevel();
+  try {
+    renderer.setRenderTarget(null);
+    display.render(pass);
+  } finally {
+    renderer.setRenderTarget(target, face, level);
+  }
 }
 
 /** Compile for the same linear output as the reflection passes. The texture size
