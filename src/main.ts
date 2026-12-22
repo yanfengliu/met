@@ -86,7 +86,9 @@ function boot(): void {
   // The sight filter (src/viewer/sight-view.ts): walking, a mesh whose material carries a sight distance is hidden, by its layer mask, while the eye
   // is farther from it than that. It refuses here a material that may not carry one, before anything is drawn.
   const sight = new SightView(timeline.steps);
-  const viewer = new Viewer(viewport, { root: timeline.root, bounds: timeline.bounds, casterBounds: timeline.casterBounds, materials: timeline.materials, capped });
+  const available = steps.length === SEQUENCE.length;
+  const viewer = new Viewer(viewport, { root: timeline.root, bounds: timeline.bounds, casterBounds: timeline.casterBounds,
+    materials: timeline.materials, capped, showAvenue: available });
   viewer.scene.add(doors.root);
   // The detail layer (src/viewer/detail-layer.ts): near the eye, an object with a detailed form is drawn in it, built in a worker, its cheap form
   // folded out of the frame. With no object declaring one it starts no worker and draws nothing. Its programs are linked when its first form arrives,
@@ -134,7 +136,6 @@ function boot(): void {
   /** The door the walking eye looks at within reach, as the look target last changed (`onLookTarget`), for the prompt under the crosshair. */
   let doorInView: string | null = null;
   walk.onLookTarget((target) => { doorInView = target?.kind === 'door' ? target.id : null; });
-  const available = steps.length === SEQUENCE.length;
   const presetPose = (id: string): CameraPose | null => {
     const visit = available ? galleryById.get(id) : undefined;
     if (visit) return { position: new Vector3(...visit.eye), target: new Vector3(...visit.target), fov: 55 };

@@ -7,6 +7,7 @@ import { ACESFilmicToneMapping, Mesh, PCFShadowMap, SRGBColorSpace, Scene, WebGL
 import type { Box3, InstancedMesh, Material, Object3D } from 'three';
 
 import { configureStage, resizeViewport } from '../simu/render.js';
+import { Avenue } from './avenue.js';
 import { CameraRig } from './camera-rig.js';
 import { CapPass } from './cap-pass.js';
 import { ContactShading, supportsContactShading } from './contact-shading.js';
@@ -18,6 +19,7 @@ import { mirrorSteel, steelFacts } from './steel-environment.js';
 import type { SteelFacts } from './steel-environment.js';
 
 export interface ViewerModel {
+  readonly showAvenue?: boolean;
   readonly root: Object3D;
   readonly bounds: Box3;
   readonly casterBounds: Box3;
@@ -38,6 +40,7 @@ function startRenderer(): WebGLRenderer {
 }
 
 export class Viewer {
+  private readonly street: Avenue | null;
   readonly renderer: WebGLRenderer;
   readonly scene = new Scene();
   readonly rig: CameraRig;
@@ -65,6 +68,8 @@ export class Viewer {
     container.appendChild(r.domElement);
 
     this.env = createEnvironment(r, this.scene, model.bounds, model.casterBounds);
+    this.street = model.showAvenue ? new Avenue() : null;
+    if (this.street) this.scene.add(this.street);
     this.contacts = supportsContactShading(r) ? new ContactShading() : null;
     this.attach(model.materials);
     this.capPass = new CapPass(model.capped, this.cut.capMaterial);
@@ -126,6 +131,7 @@ export class Viewer {
   render(): void {
     const { renderer, scene, rig } = this;
     rig.updateClipping();
+    this.street?.update(rig.camera.position, this.cut.enabled);
     if (this.shadowsDirty) {
       renderer.shadowMap.needsUpdate = true;
       this.shadowsDirty = false;

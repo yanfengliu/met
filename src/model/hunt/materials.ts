@@ -11,6 +11,7 @@ import type { Material } from 'three';
 
 import { surfaced } from '../finishes.js';
 import { palette } from '../palette.js';
+import { underColumns } from './colonnade.js';
 import { agedBronze, entrancePane } from './entrance-finish.js';
 
 function stone(name: string, colour: string, roughness: number): MeshStandardMaterial {
@@ -45,8 +46,10 @@ export const hunt = Object.freeze({
   domeStone: surfaced(stone('huntDomeStone', '#cdc2a8', 0.88), 'plaster'),
   /** The painted half-domes over the end bays (suggested base #b0663a). */
   halfDome: surfaced(stone('huntHalfDome', '#b0663a', 0.8), 'plaster'),
+  /** A broad, worn polish softens the two point lights in the entrance recess. */
+  floorField: underColumns(surfaced(Object.assign(named(palette.marbleFloor, 'huntFloorField'), { clearcoat: .19, clearcoatRoughness: .34, roughness: .30 }), 'terrazzo')),
   /** The darker marble bands framing the floor's fields (Heckscher: strips of yellow marble; P1 shows them a darker buff than the field). */
-  floorBand: surfaced(new MeshStandardMaterial({ name: 'huntFloorBand', color: new Color('#9a8a70'), roughness: 0.3, metalness: 0 }), 'marble'),
+  floorBand: underColumns(surfaced(new MeshStandardMaterial({ name: 'huntFloorBand', color: new Color('#9a8a70'), roughness: 0.3, metalness: 0 }), 'marble')),
   /** Grey stone of the Grand Staircase's walls and columns (suggested base #a8a49c). */
   stairStone: surfaced(stone('huntStairStone', '#b4afa5', 0.8), 'ashlar'),
   /** Foundations and footings below grade. */

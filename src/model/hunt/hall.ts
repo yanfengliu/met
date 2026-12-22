@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import type { Kit, StepDef } from '../../build/types.js';
 import { palette } from '../palette.js';
 import { balustrade, columnParts, pilasterParts, surround, wall } from '../lib/index.js';
+import { IONIC_D, PORCH_Z } from './colonnade.js';
 import {
   ARCH_INNER_SPAN,
   BALCONY_RAIL_H,
@@ -37,7 +38,6 @@ import { at, box, medallionDisc, UNIT_BOX } from './shapes.js';
 /** The piers stand behind the long-wall lines (the nave's faces are flush with them), this deep into the aisles. */
 export const PIER_DEPTH = 1.5;
 /** Ionic columns of the colonnades and screens: 0.75 m, capitals at Y 9.9 (P1). */
-const IONIC_D = 0.75;
 const IONIC_TOP_Y = 9.9;
 /** The niches in the four centre piers (interior.md: pedimented, now holding flowers). */
 export const HALL_NICHE = { width: 1.4, sill: 0.9, height: 3.0, depth: 0.55 } as const;
@@ -128,9 +128,9 @@ function piers(kit: Kit): void {
 }
 
 function floor(kit: Kit): void {
-  box(kit, palette.marbleFloor, [-HALL_X, MAIN - 0.03, HALL_WEST_Z], [HALL_X, MAIN, WALL_BACK_Z]);
+  box(kit, hunt.floorField, [-HALL_X, MAIN - 0.03, HALL_WEST_Z], [HALL_X, MAIN, WALL_BACK_Z]);
   // The field runs on through each of the facade's arches to its screen, flush with the top of the steps inside the arch.
-  for (const x of BAY_X) box(kit, palette.marbleFloor, [x - ARCH_INNER_SPAN / 2, MAIN - 0.03, WALL_BACK_Z], [x + ARCH_INNER_SPAN / 2, MAIN, SCREEN_Z]);
+  for (const x of BAY_X) box(kit, hunt.floorField, [x - ARCH_INNER_SPAN / 2, MAIN - 0.03, WALL_BACK_Z], [x + ARCH_INNER_SPAN / 2, MAIN, SCREEN_Z]);
   // Darker bands framing the fields: along both long walls, across each pier line, and round the desk's field (interior.md, Floor).
   const y0 = MAIN;
   const y1 = MAIN + 0.012;
@@ -179,8 +179,8 @@ function balcony(kit: Kit): void {
     kit.add(ionic.capital, palette.limestone, m);
   };
   for (const side of SIDES) for (const x of CENTRE_COLUMN_X) place(x, side.z);
-  for (const x of [-1.26, 1.28]) place(x, WALL_BACK_Z - 0.6);
-  for (const s of [-1, 1]) for (const z of END_SCREEN_Z) place(s * 26.05, z);
+  for (const x of [CENTRE_COLUMN_X[1], CENTRE_COLUMN_X[2]]) place(x, PORCH_Z);
+  for (const x of [PIER_X[0], PIER_X[3]]) for (const z of END_SCREEN_Z) place(x, z);
   // Their entablatures, carrying the balcony floor.
   for (const side of SIDES) box(kit, hunt.hallStone, [-6.0, IONIC_TOP_Y, side.z - 0.5], [6.0, y0, side.z + 0.5]);
   box(kit, hunt.hallStone, [-4.15, IONIC_TOP_Y, WALL_BACK_Z - 1.1], [4.15, y0, WALL_BACK_Z]);

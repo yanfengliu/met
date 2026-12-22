@@ -154,23 +154,30 @@ export function deskContents(): BufferGeometry {
   paint(0x876641);
   const slope = Math.atan2(.14, .19);
   const rack = new Matrix4().makeRotationX(-slope).setPosition(0, .917, 2.80);
-  for (let i = 0; i < 8; i++) {
+  // A rack is stocked in runs, with the most-used guides close to its service point.
+  // A dash is an empty slot. Keep this deterministic as people move round the desk.
+  const stockPlan = ['0000111-22300', '33222-0000011', '1110033-22200', '0000-11222233',
+    '00-3320001112', '0033322-11000', '222110000-033', '110002233-000'];
+  for (const [i, plan] of stockPlan.entries()) {
     const start = b.vertexCount;
     for (let j = 0; j < 13; j++) {
-      if ((13 * i + j) % 23 === 7) continue;
+      if (plan[j] === '-') continue;
       const x = (j - 6) * .161 + .005 * (random() - .5);
-      const stock = .007 + random() * .019;
-      const cover = (Math.floor((j + i % 3) / 3.5) + 3 * i) % 4;
+      const stock = .003 + random() * .021;
+      const cover = Number(plan[j]);
+      const height = [.22, .19, .211, .172][cover] ?? .21;
+      const slant = (random() - .5) * .032;
       const first = b.vertexCount;
       // A short stack of folded guides, with the printed face sitting on top.
-      box([x - .076, 0, 0], [x + .076, .22, stock], 0xe2d4b8);
-      b.box([x - .076, 0, stock], [x + .076, .22, stock + .001], ['+z']);
+      box([-.074, 0, 0], [.074, height, stock], 0xddd0ba);
+      b.box([-.074, 0, stock], [.074, height, stock + .001], ['+z']);
       const end = b.vertexCount;
-      const corner = (dx: number, h: number): number => b.vertex(x + dx, h, stock + .001, 0, 0, 1);
-      b.quad(corner(-.076, 0), corner(.076, 0), corner(.076, .22), corner(-.076, .22));
+      const corner = (dx: number, h: number): number => b.vertex(dx, h, stock + .001, 0, 0, 1);
+      b.quad(corner(-.074, 0), corner(.074, 0), corner(.074, height), corner(-.074, height));
       paint(0xffffff);
       covers.set(end, cover);
-      b.transform(first, rack);
+      const lay = new Matrix4().makeRotationZ(slant).setPosition(x, .074 * Math.abs(Math.sin(slant)), 0);
+      b.transform(first, lay.premultiply(rack));
     }
     // The retaining lip and staff terminals face opposite ways.
     box([-1.153, .903, 2.833], [1.153, .94, 2.843], 0xb19a71);

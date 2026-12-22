@@ -52,19 +52,25 @@ const reflected = /* glsl */ `
   float port = (1. - smoothstep(4.05, 4.16, reveal)) * front;
   // Daylight between the buildings across Fifth Avenue. A few degrees either side
   // of the axis the glass sees mostly the street wall, even on the upper panes.
-  float skyline = 1. - smoothstep(.12, .18, abs(R.x) / max(.01, R.z));
-  port *= mix(.027, 1., skyline);
+  float bearing = R.x / max(.01, R.z);
+  float skyline = 1. - smoothstep(.092, .115, abs(bearing - .038));
+  float facade = mix(.005, .024, smoothstep(-.38, .41, bearing));
+  port *= mix(facade, 1., skyline);
   float azimuth = atan(R.x, R.z);
   vec2 angular = vec2(azimuth, R.y);
   vec3 crown = texture(patina, angular * vec2(.86, 1.3)).rgb;
   float twigs = texture(patina, angular * 2.65).b - .5;
-  float top = .083 + .048 * sin(azimuth * 13.) + (crown.r - .5) * .14 + twigs * .044;
+  // The gap follows the street axis between the crowns. Sunlit paving continues
+  // the streak of daylight below the horizon where the glass faces the street.
+  float gap = 1. - smoothstep(.02, .123, abs(azimuth - .046));
+  float top = .066 - .174 * gap + .024 * sin(azimuth * 13.) + (crown.r - .5) * .14 + twigs * .044;
   float haze = .015 + min(.08, fwidth(top) * .82);
   float skylight = smoothstep(top - haze, top + haze, R.y);
-  vec3 sky = mix(vec3(1.15, 1.36, 1.48), vec3(.36, .64, 1.03), smoothstep(.15, .85, R.y));
+  vec3 sky = mix(vec3(2.12, 2.39, 2.55), vec3(.52, .85, 1.4), smoothstep(.15, .85, R.y));
   vec3 trees = vec3(.039, .078, .041) * (.43 + 1.1 * crown.g + .51 * twigs);
-  vec3 street = mix(vec3(.24, .236, .206), trees, smoothstep(-.16, -.04, R.y));
-  vec3 outside = mix(street, sky, skylight);
+  vec3 street = mix(vec3(.36, .346, .304), trees, smoothstep(-.25, -.09, R.y));
+  vec3 daylight = mix(vec3(.64, .62, .57), sky, smoothstep(-.18, .08, R.y));
+  vec3 outside = mix(street, daylight, skylight);
   // A column cuts off a narrow strip of reflected sky on the edge of an oblique pane.
   vec2 ray = normalize(R.xz + vec2(0., .00001));
   vec2 column = vec2(sign(atArch.x) * 1.2, -1.2) - here.xz;
@@ -72,7 +78,8 @@ const reflected = /* glsl */ `
   port *= smoothstep(.278, .306, intercept);
   vec3 mirror = mix(vec3(.024, .025, .031) * (.89 + .21 * crown.g), outside, port);
   float clear = smoothstep(.6, 2.8, length(vViewPosition));
-  float block = mix(.43, .938, clear) * mix(.44, 1., front);
+  float tint = mix(.938, .974, smoothstep(6.55, 6.85, here.y));
+  float block = mix(.43, tint, clear) * mix(.44, 1., front);
   vec3 reflection = mirror * (.24 + .76 * F) + .13 * totalSpecular;
   diffuseColor.a = mix(block, .95, F);
   outgoingLight = vec3(.005, .008, .011) + reflection / diffuseColor.a;

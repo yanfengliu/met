@@ -36,6 +36,6 @@ describe('the Great Hall information desk', () => {
       expect(n.dot(p)).toBeGreaterThan(2);
       expect(n.y).toBeCloseTo(.14 / Math.hypot(.14, .19), 5);
     }
-    expect(sides.every((count) => count === 24 || count === 26)).toBe(true);
+    expect(sides).toEqual(Array.from({ length: 8 }, () => 24));
   });
 });
