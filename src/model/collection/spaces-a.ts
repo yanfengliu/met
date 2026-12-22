@@ -132,7 +132,7 @@ const ENGELHARD: readonly Placement[] = [
   { id: 12004, x: 77.25, z: -120.05, floor: MAIN_FLOOR_Y, facing: FACE.south },
   { id: 11951, x: 88.15, z: COURT_AXIS_Z + 2.77, floor: TERRACE_Y, facing: FACE.south },
   { id: 10105, x: 79.7, z: -125.3, floor: MAIN_FLOOR_Y, facing: FACE.east },
-  { id: 10909, x: COURT.minX + .54, z: -123.84, floor: MAIN_FLOOR_Y, facing: FACE.north, plinth: .53 },
+  { id: 10909, x: COURT.minX + .49, z: COURT_AXIS_Z - 6.91, floor: MAIN_FLOOR_Y, facing: FACE.north },
   { id: 11476, x: 62.4, z: -102.5, floor: MAIN_FLOOR_Y, facing: Math.PI / 12 },
   { id: 11952, x: 88.15, z: COURT_AXIS_Z - 2.77, floor: TERRACE_Y, facing: FACE.south },
   DUCK_BASE,

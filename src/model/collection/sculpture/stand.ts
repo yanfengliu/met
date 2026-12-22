@@ -1,13 +1,14 @@
 /** Pedestals for the individual carvings. Profiles, clipping of the corners and
  * reading angles are estimates from the court photographs. The top remains the
  * original bearing plane and all profiles stay inside the catalogue's walk box. */
-import { BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, RedFormat } from 'three';
-import type { Material, Matrix4 } from 'three';
+import { BufferAttribute, BufferGeometry, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, RedFormat } from 'three';
+import type { CanvasTexture, Material, Matrix4 } from 'three';
 import { surfaced } from '../../finishes.js';
 import { COURT_WATER, DUCK_BASE, FROG_BASE, POOL_CAP_LIP } from '../../roche-north/plan.js';
 import type { PlaceholderEntry, Size } from '../types.js';
 import { centre, loft, turn } from './carve.js';
 import { SHADOW_SIDE, shadowOf } from './contact.js';
+import { beside, inscription, isWallCard } from './inscription.js';
 import { installedSize, offsetOf, standAngle } from './installation.js';
 import { nydiaBase, nydiaStone } from './nydia-stand.js';
 import { Out } from './out.js';
@@ -20,6 +21,7 @@ import type { V3 } from './vec.js';
  * is a separate block. All measures in metres, rounded to the millimetre. */
 export function courtPedestal(id: number): Size | undefined {
   switch (id) {
+    case 10909: return { h: .618, w: 2.673, d: .941 };
     case 10105: return { h: .276, w: 2.8, d: 1.60 };
     case 12004: return { h: .5842 + .14605, w: .694, d: 1.006 };
     case 11476: return { h: .610, w: .838, d: .838 };
@@ -36,7 +38,7 @@ export function courtPedestal(id: number): Size | undefined {
 interface Stand { geometry: BufferGeometry; material: MeshStandardMaterial }
 const stands = new Map<number, Stand>();
 const materials = new WeakSet<Material>();
-export const isStand = (m: Material): boolean => materials.has(m);
+export const isStand = (m: Material): boolean => materials.has(m) || isWallCard(m);
 
 /** A closed profile of planar mitred faces. Cutting the corners even on a rectangular
  * pedestal leaves edges for the light to follow. */
@@ -59,8 +61,12 @@ function body(out: Out, entry: PlaceholderEntry, base: Size): void {
       [h - .066, .036], [h - .061, .028], [h - .053, .028], [h - .046, .012], [h - .038, 0], [h - .003, 0], [h, .004]];
   const barnard = [[0, .021], [.012, .021], [.016, .01], [h - .063, .01], [h - .06, .013],
     [h - .059, .02], [h - .052, .02], [h - .052, .003], [h - .049, 0], [h - .003, 0], [h, .003]] as const;
+  // French's two wall monuments rest on simple steps with a low projecting toe.
+  const memorial = [[0, .004], [.005, 0], [.106, 0], [.11, .006], [.11, .032], [.113, .034],
+    [h - .005, .034], [h, .038]] as const;
   const block = [[0, .019], [.015, .019], [.022, .002], [.025, 0], [h - .003, 0], [h, .003]] as const;
   const outline: readonly (readonly [number, number, number?])[] = entry.id === 12004 ? saintGaudens
+    : beside(entry.id) !== undefined ? memorial
     : entry.id === 11951 ? nydiaBase : entry.id === 10105 ? barnard : entry.space === 'greek-galleries' && entry.display === 'plinth' ? block : profile;
   const rings = outline.map(([level, inset, arris]) => {
     const x = w / 2 - inset, z = d / 2 - inset, c = arris ?? Math.min(x, z) * 2 * cut;
@@ -104,38 +110,6 @@ function plaque(out: Out, { w, h, d }: Size, entry: PlaceholderEntry): void {
   out.polygon([ax, fx, cx, bx]);
   out.polygon([ax, bx, b, a]);
   out.polygon([f, c, cx, fx]);
-}
-
-function inscription(entry: PlaceholderEntry): CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 418;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Canvas unavailable for sculpture label');
-  ctx.fillStyle = '#eee6d3';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = '#2c2924';
-  ctx.font = '40px Arial, sans-serif';
-  ctx.fillText(entry.maker, 48, 66, 928);
-  ctx.font = 'bold 48px Georgia, serif';
-  let y = 137, line = '';
-  const write = (): void => { ctx.fillText(line, 48, y, 928); y += 51; };
-  for (const word of entry.title.split(/\s+/u)) {
-    if (line && ctx.measureText(line + ' ' + word).width > 920 && y <= 188) {
-      write();
-      line = '';
-    }
-    line = line ? line + ' ' + word : word;
-  }
-  write();
-  ctx.font = '38px Arial, sans-serif';
-  ctx.fillText(entry.date, 48, y + 2, 928);
-  ctx.fillText(entry.medium, 48, y + 48, 928);
-  ctx.font = '34px Arial, sans-serif';
-  ctx.fillText(entry.accession, 48, 385, 928);
-  const t = new CanvasTexture(canvas);
-  t.anisotropy = 8;
-  return t;
 }
 
 // Porous pale stone darkens above the water. A broad greenish band
@@ -208,7 +182,7 @@ export function standOf(entry: PlaceholderEntry, form: BufferGeometry, m: Matrix
   const out = new Out('stone');
   body(out, entry, base);
   const first = out.vertexCount;
-  const card = entry.id !== 11477 && entry.id !== 12547;
+  const card = beside(entry.id) === undefined && entry.id !== 11477 && entry.id !== 12547;
   if (card) plaque(out, base, entry);
   // The octagonal supports present a corner to the viewer. The
   // card sits on the face to its left. Keep the cap within its walk box.

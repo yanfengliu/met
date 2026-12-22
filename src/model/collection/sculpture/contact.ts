@@ -45,7 +45,17 @@ export function shadowOf(g: BufferGeometry, size: Size, base: Size, [ox, oz]: re
     return top;
   };
   const below = project(0, 0);
-  const foot = spread(below.map(d => Math.exp(38 * d)), 1);
+  // The physical arris of a bearing can fall anywhere within a pixel.
+  // Carry some of its nearest contact into all eight neighbours of
+  // the mask, including the diagonals at corners. Keep the gentler
+  // falloff for cloth and other parts with an air gap.
+  const source = below.map(d => Math.exp(38 * d));
+  const foot = spread(source, 1);
+  for (let i = N + 1; i < foot.length - N - 1; i++) {
+    if ((source[i] ?? 0) < .95 || i % N === 0 || (i + 1) % N === 0) continue;
+    for (let j = i - N; j <= i + N; j += N)
+      for (let k = j - 1; k <= j + 1; k++) foot[k] = Math.max(foot[k] ?? 0, .455);
+  }
   const bounce = spread(spread(below.map(d => Math.exp(7 * d)), 5), 6);
   const cast = project(KEY[0] / KEY[1], KEY[2] / KEY[1]);
   const contact = spread(cast.map(d => Math.exp(11 * d)), 2);

@@ -4,6 +4,10 @@ The Met's [Open Access collection](https://www.metmuseum.org/about-the-met/polic
 
 ## Charles Engelhard Court
 
+### The south end
+
+Juan Trujillo's 2025 installation photograph for [Best in Glass](https://www.themagazineantiques.com/article/best-in-glass/), as credited in [the loggia notes](loggia.md), shows both of French’s memorials. On the 1,536 pixel image the height of the loggia gives about 70 pixels per metre. Correcting for the projecting plinths puts the centre of the Milmore Memorial 6.9 m to the west of the court axis. Its rectangular support has a shallow projecting foot. The label is on the wall to the right of the sculptor. The reconstruction places the base on a slight setback and the label 1.40 m above the paving. Perspective, lens correction and possible cropping leave a few decimetres of uncertainty in position.
+
 ### 99.7.1, Randolph Rogers, Ruth Gleaning
 
 [The Met](https://www.metmuseum.org/art/collection/search/11952) dates the design to 1850 and this marble to 1855 or 1856. The work measures 116.2 × 60.3 × 61 cm. The separate [Base element](https://collectionapi.metmuseum.org/public/collection/v1/objects/11952) gives 76.52 × 78.74 × 78.74 cm. The circular field is part of the work. The octagon beneath it is a separate museum support. The distance between opposite corners, the mouldings, border, present stone colour and the position of the reading card are inferred.

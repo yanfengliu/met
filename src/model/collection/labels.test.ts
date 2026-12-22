@@ -20,7 +20,7 @@ import { GeometryBvhs } from '../../walk/bvh-cache.js';
 import { LOOK_REACH, lookTarget } from '../../walk/look.js';
 import { artworkPieces, entryOf } from './place.js';
 import type { CollectionStepDef } from './place.js';
-import { SPACES_A } from './spaces-a.js';
+import { engelhardSpace, SPACES_A } from './spaces-a.js';
 import { SPACES_B } from './spaces-b.js';
 
 const DEFS: readonly CollectionStepDef[] = [...SPACES_A, ...SPACES_B];
@@ -36,6 +36,19 @@ beforeAll(() => {
 }, 120_000);
 
 describe('labelling every placeholder in the finished model', () => {
+  for (const [id, z] of [[10909, -124.22]] as const) {
+    it('attributes the independent wall label to the relief ' + String(id), () => {
+      const placement = engelhardSpace.placements.find(p => p.id === id);
+      if (!placement) throw new Error('Missing relief');
+      const origin = new Vector3(60.75, placement.floor + 1.4, z);
+      const ray = new Ray(origin, new Vector3(-1, 0, 0));
+      const hit = picker.hit(ray, ARTWORK_QUERY);
+      expect(hit?.tag?.id).toBe(String(id));
+      expect(hit?.distance).toBeCloseTo(1.5665, 4);
+      expect(lookTarget((r, query) => picker.hit(r, query), origin, ray.direction)?.id).toBe(String(id));
+    });
+  }
+
   it(`finds each artwork as the look target and as the click query's answer from ${String(STAND)} m before it`, () => {
     const problems: string[] = [];
     let checked = 0;

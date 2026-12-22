@@ -22,6 +22,7 @@ import { bellRatio, philaeCapital } from './philae.js';
 import { courtFigure } from './sculptures.js';
 import { carvingGeometry, sculptureMaterial } from './sculpture/far.js';
 import { carvingDetail, SCULPTURE } from './sculpture/form.js';
+import { wallCard } from './sculpture/inscription.js';
 import { installedSize, offsetOf, standAngle } from './sculpture/installation.js';
 import { courtPedestal, standOf } from './sculpture/stand.js';
 import type { PlaceholderEntry } from './types.js';
@@ -115,6 +116,8 @@ export function artworkPieces(entry: PlaceholderEntry, at: Placement, form = for
     const item = pieces[0];
     if (item?.geometry !== carvingGeometry(entry) || item?.role !== 'object') throw new Error(`Missing sculpture ${String(entry.id)}`);
     pieces[0] = { ...item, detail };
+    const card = wallCard(entry, at);
+    if (card) pieces.push(card);
     const base = pieces[1];
     if (base?.role === 'plinth') pieces[1] = { ...base, ...standOf(entry, form, base.matrix) };
   }
