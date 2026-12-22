@@ -74,12 +74,12 @@ function falling(out: Out): void {
     [96, 743, 99, 47, 770, 108, .1, .1, 1, 6, 7],
     [60, 731, 67, 38, 753, 82, .1, .1, 1, 0, 6],
   ], {
-    sides: [32, 92], density: 4,
+    sides: [32, 92], density: 4, faceSteps: 24, ridgeNormals: true,
     fold: (u, s) => {
       const v = 4.68 * u + .138 * Math.sin(s * 1.75 + u * 6) + .118 * Math.cos(7 * u - 1.86 * s) + .16 * Math.sin(s + 4 * u);
       const roll = .051 * Math.cos(3.2 * u + s * .87) * smooth(6, 9, s);
       const p = Math.cos(6.28 * (v + roll));
-      return (out.far ? .58 : 1) * (.57 + .43 * smooth(0, .22, Math.min(u, 1 - u)))
+      return (.57 + .43 * smooth(0, .22, Math.min(u, 1 - u)))
         * (3.3 * p - .77 * p * p + .62 * Math.sin(14 * v + s));
     },
     shift: ([x, y, z], u, s) => {

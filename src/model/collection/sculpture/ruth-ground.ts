@@ -25,7 +25,7 @@ function rosette(o: Out, yaw: number, start: number, size: number, petals: reado
     const bow = length * (.069 - .145 * hash(seed, 2));
     const level = .62 + .38 * hash(seed, 3);
     const phase = 6 * hash(seed, 7);
-    shell(o, o.far ? 8 : 16, o.far ? 5 : 14, (a, t) => {
+    shell(o, o.far ? 6 : 16, o.far ? 4 : 14, (a, t) => {
       const v = -Math.sin(a), up = Math.cos(a);
       const end = Math.sin(Math.PI * t), span = .078 + Math.pow(end, .72) * (.61 + .76 * t);
       const lobes = .16 * Math.sin(6.9 * Math.PI * t + phase + v * .63) + .086 * Math.cos(14 * t + v * 1.7);
@@ -54,7 +54,7 @@ function gleanings(o: Out): void {
 
 export function ground(o: Out): void {
   o.part('base', () => {
-    plinth(o, 279, 286, 28, 2.3, 1, 40);
+    plinth(o, 279, 286, 28, 2.3, 1, o.far ? 36 : 40);
   });
   o.part('gleanings', () => { gleanings(o); });
   o.part('stubble', () => {

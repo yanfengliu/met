@@ -52,7 +52,7 @@ function gather(u: number, s: number): number {
 export function ruthMantle(o: Out): void {
   o.part('mantle', () => {
     drape(o, cloth, {
-      fold: gather, sides: [32, 88], density: 4,
+      fold: gather, sides: [32, 88], density: 4, ridgeNormals: true,
       shift: ([x, y, z], u, s) => {
         const crease = Math.sin((u + smooth(7, 1, s) * .12) * 19);
         return [x, y + 3.2 * crease * spot((s - 4) / 1.8, (u - .91) / .41), z];

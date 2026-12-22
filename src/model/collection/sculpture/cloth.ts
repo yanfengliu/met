@@ -3,7 +3,7 @@
  * over the crest of a shoulder and down the back in the same strip. */
 import { shell, TAU } from './carve.js';
 import type { Out } from './out.js';
-import { clamp, lerp, mad, norm, smooth } from './vec.js';
+import { clamp, dot, lerp, mad, norm, smooth, sub } from './vec.js';
 import type { V3 } from './vec.js';
 
 // Two edges in mm, the direction of lift, the arch and the half thickness.
@@ -15,6 +15,11 @@ interface Folds {
   readonly shift?: (p: V3, u: number, s: number) => V3;
   readonly sides?: readonly [number, number];
   readonly density?: number;
+  /** Columns on the exposed face of a distant strip with its back
+   * pressed against the figure. The section remains closed. */
+  readonly faceSteps?: number;
+  /** Preserve the direction across tighter ridges in the distant mesh. */
+  readonly ridgeNormals?: boolean;
   /** The end rises or dips across its width. Keep both lips at the same station. */
   readonly shapedHem?: boolean;
   /** Roll a hanging lip cut in the XY plane. The depth is relative to the cloth thickness. */
@@ -55,6 +60,36 @@ export function drape(o: Out, rows: readonly Drapery[], cut: Folds): void {
     const first = o.grid(count, steps + 1, (i, j) => sample(i * TAU / count, j / steps), { wrap: true });
     hem(o, first, count, false);
     hem(o, first + steps * count, count, true, cut.rolledLip);
+  } else if (o.far && cut.ridgeNormals) {
+    const front = cut.faceSteps;
+    const angle = (a: number): number => {
+      if (!front) return a;
+      const i = a * count / TAU;
+      if (i > front) return Math.PI * (.5 + (i - front) / (count - front));
+      const v = 2 * i / front - 1;
+      // Spend more samples across the wide middle of the arch where the
+      // folds split. A little clustering at each outer edge keeps it round.
+      return .34 * v * Math.PI / 2 + .66 * Math.asin(clamp(v, -1, 1));
+    };
+    const first = o.vertexCount;
+    shell(o, count, steps, (a, t) => sample(angle(a), t));
+    // On a narrow pleat the average across both adjacent facets can be
+    // almost flat. Project that normal away from the actual tangent at
+    // each column, preserving the broad turn along the length of the cloth.
+    const delta = TAU * .21 / count;
+    for (let i = 0; i < count; i++) {
+      const a = angle(i * TAU / count);
+      const face = smooth(.1, .48, Math.cos(a));
+      if (face === 0) continue;
+      for (let j = 1; j < steps; j++) {
+        const k = (first + j * count + i) * 3, t = j / steps;
+        const n: V3 = [o.nor[k] ?? 0, o.nor[k + 1] ?? 0, o.nor[k + 2] ?? 0];
+        const u = norm(sub(sample(a + delta, t), sample(a - delta, t)));
+        const d = clamp(dot(n, u), -.82, .82);
+        const q = norm(mad(n, u, -.91 * d * face));
+        for (let l = 0; l < 3; l++) o.nor[k + l] = Math.fround(q[l] ?? 0);
+      }
+    }
   } else shell(o, count, steps, sample);
 }
 

@@ -28,6 +28,32 @@ function husks(o: Out, stations: Ear, row: number): void {
   const count = 14 + row % 3;
   const phase = 1.43 * row;
   const at = (t: number): V3 => [v(t, 0), v(t, 1), v(t, 2)];
+  const seedAt = (i: number): number => .039 + (end - .061) * i / (count - 1) + .004 * Math.sin(3 * i + phase);
+  if (o.far) {
+    // Across the aisle one section per seed suffices. Raise the two
+    // front corners alternately, following the bracts at the same
+    // places on the stem. Close the furrow under the long awns.
+    const n = count + 1;
+    const station = (i: number): number => !i ? 0 : i === n ? 1 : seedAt(i - 1);
+    const path = Array.from({ length: n + 1 }, (_, i): Node => {
+      const t = station(i);
+      return [...at(t), v(t, 3)];
+    });
+    const lean = (a: number, i: number): number => i && i < n ? (i % 2 ? 1 : -1) * Math.sin(a + Math.PI / 4) : 0;
+    sweep(o, path, {
+      sides: [4, 4], depth: .92,
+      warp: (p, a, t) => {
+        const i = Math.round(t * n), u = station(i), q = at(u);
+        const axis = norm(sub(at(u + .04), at(u - .04)));
+        const v = sub(p, q), along = cross(axis, v);
+        const turn = add(v, along);
+        const spread = (.756 + .126 * lean(a, i)) * (i === n ? .74 : 1);
+        return mad(q, turn, spread);
+      },
+      shade: (a, t) => .81 + .15 * Math.cos(a + Math.PI / 4) + .24 * lean(a, Math.round(t * n)),
+    });
+    return;
+  }
   sweep(o, stations, {
     sides: [6, 18], depth: .88, steps: 9,
     warp: ([x, y, z], a, t) => {
@@ -40,11 +66,10 @@ function husks(o: Out, stations: Ear, row: number): void {
     },
     shade: (a, t) => .79 - .135 * Math.cos(8 * a) * smooth(end, end + .1, t) + .21 * (1 - bell(Math.sin(a * 2) / .36)) - .13 * Math.cos((53 + row % 3) * t + phase - 2.8 * Math.abs(Math.sin(a))),
   });
-  if (o.far) return;
   // Stagger the two rows by half a kernel. Each narrow bract overlaps the
   // seed below, splaying out from the centre line towards the next.
   for (let i = 0; i < count; i++) {
-    const t = .039 + (end - .061) * i / (count - 1) + .004 * Math.sin(3 * i + phase), sign = i % 2 ? -1 : 1;
+    const t = seedAt(i), sign = i % 2 ? -1 : 1;
     const along = norm(sub(at(t + .04), at(t - .04)));
     const across = norm(cross(along, Z)), top = norm(cross(across, along));
     const p = at(t), r = v(t, 3);
