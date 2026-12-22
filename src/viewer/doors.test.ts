@@ -145,6 +145,33 @@ describe('the door layer', () => {
     expect(Math.min(...drawn(layer, 'side').map(({ box: b }) => b.min.x)), 'into its back, +X of its front, from its back face’s line').toBeCloseTo(10 - ZC + T / 2, 5);
   });
 
+  it('shows the same quarter turn at 30, 60 and 120 Hz, pauses without advancing and recovers after reversal', () => {
+    for (const hz of [30, 60, 120]) {
+      const { layer } = fixture();
+      const from = new Vector3(0, 1.6, 2);
+      layer.sync(0);
+      layer.use('front', from);
+      // 0.7 seconds is exactly 21, 42 and 84 frames at these frequencies.
+      const frames = Math.round(.7 * hz);
+      for (let i = 1; i <= frames; i++) {
+        layer.sync(1 / hz);
+        const expected = 90 * ease(i / frames);
+        expect(facts(layer, 'front')?.angle).toBeCloseTo(expected, 8);
+        layer.sync(0);
+        expect(facts(layer, 'front')?.angle).toBeCloseTo(expected, 8);
+      }
+      layer.sync(1 / hz);
+      expect(facts(layer, 'front')?.state).toBe('open');
+      layer.use('front', from);
+      layer.sync(.35);
+      expect(facts(layer, 'front')?.angle).toBeCloseTo(45, 8);
+      layer.use('front', from);
+      layer.sync(.7);
+      expect(facts(layer, 'front')).toMatchObject({ state: 'open', angle: 90 });
+      expect(facts(layer, 'shut')?.angle).toBe(0);
+    }
+  });
+
   it('opens away from the walker, eased over SWING_SECONDS, and closes or turns back from where it stands', () => {
     const { layer } = fixture();
     layer.sync(0);

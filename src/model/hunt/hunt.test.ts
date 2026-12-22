@@ -6,7 +6,7 @@
  * the wings' front allowance is the spec's moulding rule (up to 1.5 m beyond the line), and pieces of the walls step get 2 cm. Budgets are this area's share
  * from the coordinator (650,000 triangles counting instances, 170 instanced meshes, 2 step lights).
  * The walk routes (plan docs/work/1_first-person-walk, M2; the whole walks are in routes.test.ts): the central doors' glazing is passable to the walk mode
- * and looks like the palette's, while the palette and the other glazing stay solid; the floor is whole behind the three arches' screens and under the
+ * and uses the entrance finishes, while the palette and the other glazing stay solid. The floor is whole behind the three arches' screens and under the
  * Grand Staircase's end arch, flush with the main and the second floor (a 10 cm plan grid over each area, against this area's walk collision,
  * src/walk/collision.ts).
  * The 1880 east front's openings (work unit 23, reviews 0 and 1): a 9 by 9 grid of lines through each clear opening the front lists
@@ -238,7 +238,7 @@ function holes(x0: number, x1: number, z0: number, z1: number, level: number): s
 }
 
 describe('the walk routes through the wing', () => {
-  it("opens the central doors: their leaves solid, their frames, the bronze beside them and their transom lights passable, all looking like the palette's; the palette and the other glazing stay solid", () => {
+  it('opens the central doors with solid leaves and passable surrounds, leaving the palette and other glazing solid', () => {
     const step = huntSteps.find((s) => s.id === 'hunt-windows');
     if (step === undefined) throw new Error('The Hunt chapter has no step hunt-windows.');
     const pieces = collectStep(step).pieces;
@@ -251,7 +251,11 @@ describe('the walk routes through the wing', () => {
     expect(doors.filter((p) => p.tag !== null).map((p) => p.tag?.id), 'the leaves, metal and glass, tagged as their doorway').toEqual(['hunt-entrance-south', 'hunt-entrance-south', 'hunt-entrance-middle', 'hunt-entrance-middle', 'hunt-entrance-north', 'hunt-entrance-north']);
     // The leaves are solid wherever the door layer turns them (src/walk/door-world.ts, work unit 2, M2b); what is fixed round them stays open to a walker.
     expect(doors.filter((p) => (p.tag !== null) === (p.material.userData['solid'] === false)).map((p) => `${p.material.name}${p.tag === null ? '' : ' (a leaf)'}`), 'leaves a walker passes, or fixed door pieces it cannot').toEqual([]);
-    expect(new Set(doors.map((p) => look(p.material))), "the doors' looks: the palette's bronze and dark glass").toEqual(new Set([look(palette.bronze), look(palette.glassDark)]));
+    const aged = palette.bronze.clone();
+    aged.color.set('#443e38');
+    aged.roughness = .43;
+    aged.metalness = .79;
+    expect(new Set(doors.map((p) => look(p.material))), "the doors' looks: aged bronze and dark glass").toEqual(new Set([look(aged), look(palette.glassDark)]));
     const others = pieces.filter((p) => !doors.includes(p) && p.material.userData['solid'] === false);
     expect(others.map((p) => p.material.name), 'passable pieces of hunt-windows other than the doors').toEqual([]);
     // Only the glazing and frame entries: the palette's water and foliage are passable on purpose (src/model/palette.ts, Walking).

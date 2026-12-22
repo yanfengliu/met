@@ -130,7 +130,7 @@ async function expectClean(page: Page, where: string, samples: Sample[]): Promis
  * Up the front steps from the plaza spawn, which stands on the entrance's axis facing the facade: W held straight at the middle door's closed leaves, with
  * Shift until the eye is 8 m out from them, so the walker walks the last 1.9 m even when Shift comes up 1.0 s late. From 1.9 m out until the leaves hold
  * the walker its prompt says "E Open" at every frame (final review, F46: on the axis the eye's ray runs between the pair's leaves), at least 7 frames
- * at a walk with frames capped at 0.1 s, and the leaves hold it a body's radius before them, before the middle of the pair.
+ * at a walk with frames capped at 0.1 s, and the pulls hold it a body's radius before them, before the middle of the pair.
  */
 async function upToTheDoor(page: Page, door: DoorPlan, samples: Sample[], way: string): Promise<Sample> {
   const from = await screenMark(page);
@@ -138,8 +138,8 @@ async function upToTheDoor(page: Page, door: DoorPlan, samples: Sample[], way: s
   const coming = promptOnApproach(await screensSince(page, from), door, 'front', 'E Open');
   expect(coming.near, `${way}: frames walking at the closed door within 1.9 m of its leaves`).toBeGreaterThan(5);
   expect(coming.apart.slice(0, 5), `${way}: frames walking straight at the closed door with no "E Open" (${String(coming.apart.length)} of ${String(coming.near)})`).toEqual([]);
-  const stop = door.front + BODY.radius;
-  expect(Math.abs(held.eye[2] - stop), `${way}: held at ${fmt(held.eye)} by the closed leaves, their front face at Z ${door.front.toFixed(3)}, a body's radius before it Z ${stop.toFixed(3)}`).toBeLessThan(0.01);
+  const stop = door.frontmost + BODY.radius;
+  expect(Math.abs(held.eye[2] - stop), `${way}: held at ${fmt(held.eye)} a body's radius from the outer pulls, near Z ${stop.toFixed(3)}`).toBeLessThan(0.01);
   // Pushed on the pair's 8 mm gap, the body slides a few centimetres along the leaves before it rests, as along any wall it pushes on.
   expect(Math.abs(held.eye[0]), `${way}: held before the middle of the pair at ${fmt(held.eye)}`).toBeLessThan(0.1);
   expect(await doorFacts(page, MIDDLE_DOOR), `${way}: the door that held it`).toMatchObject({ state: 'closed', angle: 0 });
@@ -279,7 +279,8 @@ test.describe('the walk through real input', () => {
     const coming = promptOnApproach(await screensSince(page, from), door, 'back', 'E Open');
     expect(coming.near, 'frames walking at the closed door within 1.9 m of its leaves').toBeGreaterThan(5);
     expect(coming.apart.slice(0, 5), `frames walking straight at the closed door with no "E Open" (${String(coming.apart.length)} of ${String(coming.near)})`).toEqual([]);
-    expect(Math.abs(held.eye[2] - (door.back - BODY.radius)), `held at ${fmt(held.eye)} a body's radius behind the leaves' back face, Z ${door.back.toFixed(3)}`).toBeLessThan(0.01);
+    const inner = door.back - (door.frontmost - door.front);
+    expect(Math.abs(held.eye[2] - (inner - BODY.radius)), `held at ${fmt(held.eye)} a body's radius behind the inner pulls, Z ${inner.toFixed(3)}`).toBeLessThan(0.01);
     await looksAt(page, MIDDLE_DOOR, 'E Open');
     await page.keyboard.press('KeyE');
     expect((await doorIs(page, MIDDLE_DOOR, 'open')).angle, 'a quarter turn out toward the plaza, away from the walker inside').toBe(-90);

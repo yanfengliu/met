@@ -11,6 +11,7 @@ import * as THREE from 'three';
 
 import { MeshBuilder, type V2 } from './builder.js';
 import { cached } from './cache.js';
+import { entranceHardware } from './entrance-hardware.js';
 import { byDetail, checkDetail, integer, oneOf, positive, require, type Detail } from './params.js';
 import type { Profile } from './profile.js';
 import { sweepInto } from './sweep.js';
@@ -219,6 +220,8 @@ export interface DoorParams extends Omit<WindowParams, 'cols' | 'rows'> {
   transom?: number;
   /** Glazed leaves: each a metal frame of stiles and rails `bar` wide round `lights` panes stacked between bars, in place of raised panels. Default false. */
   glazed?: boolean;
+  /** Moulded stops, pulls and scuff plates on the Hunt glazed pairs. */
+  entranceFittings?: boolean;
   /** Panes up each glazed leaf. Default 3. */
   lights?: number;
   /** How far each leaf opens about its hinge, degrees. Default 90. */
@@ -334,6 +337,7 @@ export function doorUnit(params: DoorParams): DoorParts {
     thickness: positive('doorUnit', 'thickness', params.thickness ?? 0.07),
     fanlight: params.fanlight ?? true,
     glazed: params.glazed ?? false,
+    entranceFittings: params.entranceFittings ?? false,
     lights: integer('doorUnit', 'lights', params.lights ?? 3, 1, 12),
     opens: positive('doorUnit', 'opens', params.opens ?? 90),
     swing: oneOf('doorUnit', 'swing', params.swing ?? 'either', ['either', 'back', 'front'] as const),
@@ -366,6 +370,7 @@ export function doorUnit(params: DoorParams): DoorParts {
       const pane = new MeshBuilder();
       if (full.glazed) glazedLeafInto(panel, pane, x0, x1, f + LEAF_GAP, top, zc, t, full.bar, full.lights);
       else panelledLeafInto(panel, x0, x1, f + LEAF_GAP, top, zc, t, full.panels, f, leafWidth, headBottom - f);
+      if (full.entranceFittings && full.glazed) entranceHardware(panel, k === 0, x0, x1, f + LEAF_GAP, top, zc, t, full.bar);
       // The −X leaf turns about +Y and the +X leaf about −Y, so a positive turn swings either toward the unit's back; each about its hinge-side edge.
       const left = k === 0;
       const edge = left ? x0 : x1;

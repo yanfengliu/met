@@ -11,6 +11,7 @@ import { doorTag } from '../doors.js';
 import { palette } from '../palette.js';
 import { PLINTH_WIDTH } from '../lib/column.js';
 import { archivolt, barrelVault, columnParts, doorUnit, MeshBuilder, moulding, surround, windowUnit } from '../lib/index.js';
+import { sweepInto } from '../lib/sweep.js';
 import type { DoorParts } from '../lib/window.js';
 import {
   ARCH_CROWN_Y,
@@ -69,12 +70,49 @@ export const ENTRANCE_DOOR_Z = SCREEN_Z - PLINTH_HALF - DOOR_CLEAR;
 export const ENTRANCE_DOOR_WIDTH = 2 * (SCREEN_COLUMN_X - PLINTH_HALF) - 2 * DOOR_CLEAR;
 /**
  * The entrance doors' transom light, metres from its bar to the head: S8 (Haklai 2012, at full size) shows each opening's leaves up to a transom bar at
- * 119 of its 219 px (54%), a single fixed pane above; of the model's 4.79 m opening that leaves the leaves 2.60 m with the frame's sill.
+ * 119 of its 219 px (54%), a single fixed pane above. Keep 2.60 m for the leaves and sill. The frieze occupies the upper 27 cm of the recess.
  */
-const ENTRANCE_TRANSOM = 2.1;
+const CARVED_HEAD = .27;
+const ENTRANCE_TRANSOM = 2.1 - CARVED_HEAD;
 /** The entrance's door unit (src/model/lib/window.ts `doorUnit`): each opening's pair of glazed leaves in its bronze frame, under its transom light. */
 export function entranceDoor(): DoorParts {
-  return doorUnit({ width: ENTRANCE_DOOR_WIDTH, height: SCREEN_HEAD_Y - MAIN, leaves: 2, glazed: true, lights: 1, transom: ENTRANCE_TRANSOM, frame: 0.09, bar: 0.09, depth: DOOR_DEPTH });
+  return doorUnit({ width: ENTRANCE_DOOR_WIDTH, height: SCREEN_HEAD_Y - MAIN - CARVED_HEAD, leaves: 2, glazed: true, lights: 1, transom: ENTRANCE_TRANSOM, frame: 0.09, bar: 0.09, depth: DOOR_DEPTH, entranceFittings: true });
+}
+
+/** Short returned brass handrails at the three entrance risers, in pairs before the two
+ * columns and singly outside. Positions estimated from exterior.md S8. */
+function grips(kit: Kit): void {
+  const section = Array.from({ length: 14 }, (_, i) => [.022 * Math.cos(i * Math.PI / 7), .022 * Math.sin(i * Math.PI / 7)] as const);
+  const b = new MeshBuilder();
+  sweepInto(b, { closed: true, points: section }, [
+    [0, 0, .185], [0, .887, .185], [0, .926, .178], [0, .96, .153], [0, .984, .118],
+    [0, 1.239, -.518], [0, 1.246, -.56], [0, 1.237, -.6], [0, 1.211, -.632],
+    [0, 1.172, -.65], [0, 1.137, -.652], [0, .32, -.652],
+  ], { up: [1, 0, 0] });
+  for (const [y, z] of [[.32, -.652], [0, .185]] as const) {
+    b.append(new THREE.CylinderGeometry(.045, .061, .019, 24), new THREE.Matrix4().makeTranslation(0, y + .0095, z));
+  }
+  const rail = b.build();
+  for (const x of [-3.28, -1.31, -1.09, 1.09, 1.31, 3.28]) kit.add(rail, palette.metalDark, at(x, LANDING, 0));
+}
+
+/** The shadowed Greek key just within the reveal (exterior.md S10). */
+function carvedHead(kit: Kit, a: number, b: number): void {
+  const z = ENTRANCE_DOOR_Z + .19, y = SCREEN_HEAD_Y - CARVED_HEAD;
+  box(kit, palette.limestoneDark, [a, y, ENTRANCE_DOOR_Z - DOOR_DEPTH], [b, SCREEN_HEAD_Y, z]);
+  for (const h of [.012, .239]) box(kit, palette.limestone, [a, y + h, z], [b, y + h + .019, z + .035]);
+  const pitch = (b - a - .12) / 6;
+  const turns = [[0, 0], [5, 0], [5, 4], [2, 4], [2, 2], [3.5, 2], [3.5, 2.65], [3, 2.65]] as const;
+  for (let k = 0; k < 6; k++) {
+    const x = a + .06 + k * pitch;
+    let u = 0, v = 4;
+    for (const [r, h] of turns) {
+      box(kit, palette.limestone, [x + Math.min(u, r) * pitch / 6, y + .05 + Math.min(v, h) * .036, z],
+        [x + Math.max(u, r) * pitch / 6 + .026, y + .076 + Math.max(v, h) * .036, z + .021]);
+      u = r;
+      v = h;
+    }
+  }
 }
 /** Windows in the side arches stand on a solid base; the central arch has doors to the floor. */
 const WINDOW_SILL_Y = MAIN + 1.1;
@@ -151,6 +189,8 @@ function screen(kit: Kit, x: number, doors: boolean): void {
   }
   if (!doors) for (const [a, b] of OPENINGS) box(kit, palette.limestone, [x + a, MAIN, z0], [x + b, WINDOW_SILL_Y, z1]);
   if (doors) {
+    grips(kit);
+    for (const [a, b] of OPENINGS) carvedHead(kit, a, b);
     // Down to the doors' back face, behind the screen: the pilasters' backs, a pier behind each column, and a lintel over the doors' heads.
     const back = ENTRANCE_DOOR_Z - DOOR_DEPTH;
     for (const s of [-1, 1]) {
@@ -252,7 +292,7 @@ export const archSteps: readonly StepDef[] = [
             kit.addTagged(door.leaf, hunt.doorLeafBronze, m, tag);
             if (door.leafGlass !== undefined) kit.addTagged(door.leafGlass, hunt.doorLeafGlass, m, tag);
             for (const [inner, outer] of [[cx - ENTRANCE_DOOR_WIDTH / 2, x + a], [cx + ENTRANCE_DOOR_WIDTH / 2, x + b]] as const) {
-              box(kit, hunt.doorBronze, [Math.min(inner, outer), bottom, ENTRANCE_DOOR_Z - DOOR_DEPTH], [Math.max(inner, outer), SCREEN_HEAD_Y, ENTRANCE_DOOR_Z]);
+              box(kit, hunt.doorBronze, [Math.min(inner, outer), bottom, ENTRANCE_DOOR_Z - DOOR_DEPTH], [Math.max(inner, outer), SCREEN_HEAD_Y - CARVED_HEAD, ENTRANCE_DOOR_Z]);
             }
             return;
           }

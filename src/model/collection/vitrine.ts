@@ -36,7 +36,9 @@ const glass = /* glsl */ `
   vec3 rim = vec3(.024, .113, .099) + .83 * bevel * vec3(.57, .86, .79);
   vec3 channel = vec3(.06, .053, .043) + lip * vec3(.47, .415, .32);
   outgoingLight = mix(mix(pane, rim, seam), channel, track);
-  diffuseColor.a = mix(mix(fresnel, .76, seam), .99, track);
+  // A camera inspecting the object can cross a corner of the hood. Fade the few
+  // centimetres just in front of the near plane before a cut edge fills the lens.
+  diffuseColor.a = mix(mix(fresnel, .76, seam), .99, track) * smoothstep(.045, .10, vViewPosition.z);
 `;
 
 export const vitrineGlass = new MeshStandardMaterial({

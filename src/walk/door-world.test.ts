@@ -29,6 +29,9 @@ const S: WalkInput = { forward: -1, right: 0, run: false };
 const RUN: WalkInput = { forward: 1, right: 0, run: true };
 /** The leaves' mid-plane in the unit's frame: the frame's depth is 0.14 m (src/model/hunt/arches.ts). */
 const MID = -0.07;
+// A centred walker first meets both 24 mm diameter pulls, on either face. The grip axis
+// is 78 mm proud of the 70 mm leaf and half a stile plus the meeting gap off centre.
+const CONTACT = .035 + .078 + Math.sqrt((BODY.radius + .012) ** 2 - (.045 + .004) ** 2);
 /** Longer than a full swing: one step that would take the door all the way. */
 const SWING_STEP = 1 + MOTION.fixedStep;
 
@@ -72,11 +75,10 @@ describe('the doors that open, against the walker', () => {
     const { layer, walker } = site();
     walker.place(0, 0, 2, INTO);
     hold(walker, layer, 3, W);
-    // The leaves' front face is 3.5 cm in front of their mid-plane; the body stops a radius from it.
-    expect(walker.feet.z, 'stopped in front of the closed door').toBeCloseTo(MID + 0.035 + BODY.radius, 2);
+    expect(walker.feet.z, 'stopped at the outer pulls').toBeCloseTo(MID + CONTACT, 2);
     walker.place(0, 0, -2, OUT);
     hold(walker, layer, 3, W);
-    expect(walker.feet.z, 'stopped behind it').toBeCloseTo(MID - 0.035 - BODY.radius, 2);
+    expect(walker.feet.z, 'stopped at the inner pulls').toBeCloseTo(MID - CONTACT, 2);
     walker.place(0, 0, 1.2, INTO);
     expect(layer.use(ID, walker.eye()), 'E opens it').toBe(true);
     hold(walker, layer, 1, NO_INPUT);
@@ -174,7 +176,8 @@ describe('the doors that open, against the walker', () => {
 
   it('refuses a swing through the walker in one step, though both its ends are clear of it', () => {
     const { layer, world, walker } = site('open');
-    walker.place(0.2, 0, -0.62, INTO);
+    // At x = .20 the open pull just grazes the body. Leave 50 mm clear at that end.
+    walker.place(0.15, 0, -0.62, INTO);
     expect(gap(layer, walker.feet), 'clear of the open leaves').toBeGreaterThan(0);
     layer.set(ID, 0);
     expect(gap(layer, walker.feet), 'clear of the closed leaves').toBeGreaterThan(0);
@@ -207,8 +210,8 @@ describe('the doors that open, against the walker', () => {
     hold(walker, layer, 1.2, NO_INPUT);
     expect(angle(layer)).toBe(0);
     hold(walker, layer, 1, RUN);
-    expect(walker.feet.z, 'a closed door stops a run').toBeCloseTo(MID - 0.035 - BODY.radius, 2);
+    expect(walker.feet.z, 'a closed door stops a run').toBeCloseTo(MID - CONTACT, 2);
     hold(walker, layer, 0.5, S);
-    expect(walker.feet.z, 'and backs off it').toBeLessThan(MID - 0.035 - BODY.radius - 0.3);
+    expect(walker.feet.z, 'and backs off it').toBeLessThan(MID - CONTACT - 0.3);
   });
 });

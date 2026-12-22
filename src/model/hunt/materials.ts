@@ -2,7 +2,7 @@
  * Materials of the Hunt wing that the shared palette (src/model/palette.ts) does not have, each defined once so equal pieces batch (docs/design/spec.md, Batching).
  * Colours: the Great Hall's suggested bases in docs/research/interior.md (The Great Hall, Materials and colours; The Grand Staircase, Elements and colours).
  * Passable copies: the walk mode's collision leaves out a material with `userData.solid === false`. The central doors' frames, the bronze beside them and
- * their transom lights take such copies of the palette's bronze and dark glass, so they look the same but stand open to a walker, as the fixed glazing
+ * their transom lights take copies of the palette's bronze and dark glass with their own finishes. The surrounds stand open to a walker, as the fixed glazing
  * there did; the palette's own entries stay solid, or every window would open too. The doors' leaves are solid (work unit 2, M2b): the walk's collision
  * holds them where the door layer turns them (src/walk/door-world.ts).
  */
@@ -11,6 +11,7 @@ import type { Material } from 'three';
 
 import { surfaced } from '../finishes.js';
 import { palette } from '../palette.js';
+import { agedBronze, entrancePane } from './entrance-finish.js';
 
 function stone(name: string, colour: string, roughness: number): MeshStandardMaterial {
   return new MeshStandardMaterial({ name, color: new Color(colour), roughness, metalness: 0 });
@@ -55,14 +56,14 @@ export const hunt = Object.freeze({
   /** Lantern globes, lit from within. */
   lanternGlow: new MeshStandardMaterial({ name: 'huntLanternGlow', color: new Color('#f3e2c0'), emissive: new Color('#ffd9a0'), emissiveIntensity: 0.9, roughness: 0.5 }),
   /** The central doors' bronze frames and bars, and their transom lights' glass: the palette's bronze and dark glass, passable (see the header). */
-  doorBronze: passable(palette.bronze, 'huntDoorBronze'),
-  doorGlass: passable(palette.glassDark, 'huntDoorGlass'),
+  doorBronze: agedBronze(passable(palette.bronze, 'huntDoorBronze'), false),
+  doorGlass: entrancePane(passable(palette.glassDark, 'huntDoorGlass')),
   /** The glass of the central doors' leaves: the palette's dark glass, solid, which the walk's collision holds where each leaf stands (see the header). */
-  doorLeafGlass: named(palette.glassDark, 'huntDoorLeafGlass'),
+  doorLeafGlass: entrancePane(named(palette.glassDark, 'huntDoorLeafGlass')),
   /**
    * The bronze of the central doors' leaves, which open (src/model/doors.ts): solid, and casting no shadow, so a swing's frames redraw no shadows. With
    * a shadow pass on each, facing into the Great Hall a swing's frame took 1,285 draw calls instead of 654; the shadow given up is faint, at most 15 of
    * 255 in a channel, just inside the open doorways (docs/design/spec.md, Doors: The leaves' shadows; work unit 2, review 5, F23).
    */
-  doorLeafBronze: shadowless(named(palette.bronze, 'huntDoorLeafBronze')),
+  doorLeafBronze: agedBronze(shadowless(named(palette.bronze, 'huntDoorLeafBronze')), true),
 });
