@@ -108,11 +108,13 @@ const finish = {
     polish = .09 * cloud + .17 * floorMask * seam;
   `,
   terrazzo: /* glsl */ `
-    vec4 chips = texture(finishGrain, uv * .39);
-    float fragments = smoothstep(.17, .29, abs(chips.b - .5));
-    float aggregate = (chips.b - .5) * (.4 + .8 * fragments);
-    diffuseColor.rgb *= .985 + .23 * cloud + .16 * fleck + aggregate;
-    polish = .075 + .065 * cloud + .08 * aggregate;
+    // Two aggregate sizes. The larger chips are sparse. The finer layer
+    // breaks up their square footprint in the walker's view of the floor.
+    float chips = texture(finishGrain, uv * .77).b - .5;
+    float sand = texture(finishGrain, mat2(1.16, 1.08, -1.08, 1.16) * uv).b - .5;
+    float aggregate = chips * (.19 + .67 * smoothstep(.27, .43, abs(chips))) + .31 * sand;
+    diffuseColor.rgb *= .961 + .19 * cloud + .12 * fleck + aggregate;
+    polish = .112 + .061 * cloud + .06 * aggregate;
   `,
   marble: /* glsl */ `
     vec2 size = vec2(1.02, 1.02);

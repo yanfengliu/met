@@ -11,6 +11,7 @@ import { lathe, MeshBuilder, ProfilePen, urn } from '../lib/index.js';
 import { MAIN, NAVE_EAST_Z, NAVE_MID_Z, NAVE_WEST_Z, SECOND, SLAB } from './dims.js';
 import { bouquet } from './flowers.js';
 import { HALL_NICHE } from './hall.js';
+import { counterContents, counterStone, deskBody, deskContents, deskVase } from './information-desk.js';
 import { hunt } from './materials.js';
 import { at } from './shapes.js';
 
@@ -21,18 +22,10 @@ const lazy = <T>(make: () => T): (() => T) => {
 
 // The inside floor of each urn is at 0.86 of its height (lib/fittings.ts). Sink the cut ends just into that floor.
 const nicheFlowers = lazy(() => bouquet('niche', 1.1, 1.5, HALL_NICHE.depth - 0.02));
-const deskFlowers = lazy(() => bouquet('desk', 1.3, 2.74, 1.3));
-
-/** The desk: a ring counter round a raised round core (P1), outer radius 3.0 m. */
-const deskBody = lazy(() => {
-  const pen = new ProfilePen(2.25, 0).to(3.0, 0).to(3.0, 1.0).to(2.25, 1.0).to(2.25, 0);
-  const ring = lathe(pen.close(), { segments: 40 });
-  const b = new MeshBuilder();
-  b.append(ring);
-  b.append(lathe(new ProfilePen(0, 0).to(0.95, 0).to(0.95, 1.55).to(0.8, 1.7).to(0, 1.7).open(), { segments: 24 }));
-  return b.build();
-});
-const deskTop = lazy(() => lathe(new ProfilePen(2.15, 1.0).to(3.08, 1.0).to(3.08, 1.08).to(2.15, 1.08).to(2.15, 1.0).close(), { segments: 40 }));
+const deskFlowers = lazy(() => bouquet('desk', 2.55, 2.74, 2.55));
+const desk = lazy(deskBody);
+const fittings = lazy(deskContents);
+const centreUrn = lazy(deskVase);
 
 /** A pendant lantern: an octagonal bronze cage round a lit globe, hung on a rod; origin at its top (the ceiling). */
 const lanternFrame = lazy(() => {
@@ -90,10 +83,9 @@ export const greatHallDesk1970Steps: readonly StepDef[] = [
     build(kit) {
       // P1 shows the desk on the camera's line down the middle of the nave.
       const z = NAVE_MID_Z;
-      kit.add(deskBody(), hunt.hallStone, at(0, MAIN, z));
-      kit.add(deskTop(), palette.wood, at(0, MAIN, z));
-      const vase = urn({ height: 1.3, flowers: false, detail: 'medium' });
-      kit.add(vase.urn, palette.limestone, at(0, MAIN + 1.7, z));
+      kit.add(desk(), counterStone, at(0, MAIN, z));
+      kit.add(fittings(), counterContents, at(0, MAIN, z));
+      kit.add(centreUrn(), palette.limestone, at(0, MAIN + 1.7, z));
       kit.add(deskFlowers(), hunt.flowers, at(0, MAIN + 1.7 + 1.11, z));
     },
   },

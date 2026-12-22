@@ -48,7 +48,7 @@ describe('Great Hall arrangements', () => {
       expect(above + min[1]).toBeLessThanOrEqual(h * 0.86);
       expect(above + min[1]).toBeGreaterThan(h * 0.84);
       expect(above + max[1]).toBeCloseTo(atDesk ? 3.85 : 2.35);
-      expect(Math.max(-min[0], max[0])).toBeCloseTo(atDesk ? 0.65 : 0.55);
+      expect(Math.max(-min[0], max[0])).toBeCloseTo(atDesk ? 1.275 : 0.55);
       if (!atDesk) expect(Math.max(-min[2], max[2])).toBeLessThan(HALL_NICHE.depth / 2);
       const points = p.geometry.getAttribute('position');
       let radius = 0;

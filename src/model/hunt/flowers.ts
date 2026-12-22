@@ -11,6 +11,7 @@ const BARK = new Color('#51382c');
 const TWIG = new Color('#6c4c38');
 const FOLIAGE = [new Color('#304632'), new Color('#52663b'), new Color('#839052')] as const;
 const BLOSSOM = [new Color('#fff1dc'), new Color('#ffded3'), new Color('#f7b8bd'), new Color('#d57588')] as const;
+const SPRAY = [new Color('#fff7da'), new Color('#fffdf2'), new Color('#ffcfa6'), new Color('#ffecdd')] as const;
 const BUD = new Color('#ba546e');
 const POLLEN = new Color('#d99b3c');
 const UP = new Vector3(0, 1, 0);
@@ -82,12 +83,12 @@ export function bouquet(place: 'niche' | 'desk', width: number, height: number, 
     const angle = TURN * i + 0.35 * random();
     const spread = (i + 1) / stems;
     const reach = width * (0.06 + 0.33 * spread);
-    const rise = height * (0.96 - 0.44 * spread ** 2 - 0.12 * random());
+    const rise = height * (0.96 - (desk ? 0.59 : 0.44) * spread ** 2 - 0.12 * random());
     const root = radial(angle, 0.06 * spread, 0);
     const neck = radial(angle, 0.11 * spread, desk ? 0.27 : 0.22);
     const elbow = radial(angle + 0.6 * random() - 0.3, reach * 0.76, rise * 0.61);
     const tip = radial(angle, reach, rise);
-    tubeInto(b, [root, neck, elbow, tip], [0.019, 0.016, 0.012, 0.006], 4);
+    tubeInto(b, [root, neck, elbow, tip], desk ? [.016, .013, .009, .004] : [.019, .016, .012, .006], 4);
     colour(BARK);
 
     // A loose collar of larger leaves just above the rim, then smaller leaves and buds on the flowering wood.
@@ -95,8 +96,9 @@ export function bouquet(place: 'niche' | 'desk', width: number, height: number, 
       const base = neck.clone().lerp(elbow, 0.08 * j);
       leaf(base, angle + 0.9 * j - 0.9, 0.22 + 0.12 * random(), 0.03 + 0.21 * random());
     }
-    const tint = BLOSSOM[Math.floor(random() * BLOSSOM.length)] ?? BLOSSOM[0];
-    const size = desk ? 0.085 : 0.072;
+    const petals = desk ? SPRAY : BLOSSOM;
+    const tint = petals[Math.floor(random() * petals.length)] ?? petals[0];
+    const size = desk ? 0.070 : 0.072;
     bloom(tip, angle, size * 0.8, tint);
     for (let j = 0; j < forks; j++) {
       const t = (j + 0.35 + 0.4 * random()) / forks;
@@ -107,9 +109,19 @@ export function bouquet(place: 'niche' | 'desk', width: number, height: number, 
       colour(TWIG);
       leaf(start, direction + 0.8, 0.12 + 0.09 * random(), random() * 0.18);
       leaf(start.clone().lerp(end, 0.45), direction - 1.1, 0.1 + 0.08 * random(), random() * 0.14);
-      const bud = start.clone().lerp(end, 0.72);
-      blade(bud, bud.clone().add(radial(direction + 1.8, 0.05, 0.07)), UP, 0.028, 0.022, BUD);
-      bloom(end, direction, size * (0.7 + 0.45 * random()), tint);
+      if (desk) {
+        // Clusters along the flowering twig. Fold seven small buds in the same
+        // triangle allowance as a single five-petal flower, heart and large bud.
+        for (let k = 0; k < 7; k++) {
+          const bud = start.clone().lerp(end, .31 + .115 * k);
+          const out = radial(direction + k * TURN, .026 + .039 * random(), .027 + .042 * random());
+          blade(bud, bud.clone().add(out), UP, .024, .019, k % 2 ? tint : SPRAY[1]);
+        }
+      } else {
+        const bud = start.clone().lerp(end, 0.72);
+        blade(bud, bud.clone().add(radial(direction + 1.8, 0.05, 0.07)), UP, 0.028, 0.022, BUD);
+        bloom(end, direction, size * (0.7 + 0.45 * random()), tint);
+      }
     }
   }
 
