@@ -21,6 +21,9 @@ export interface Face {
   readonly brow?: number;
   readonly bridge?: number;
   readonly smile?: number;
+  readonly bow?: number;
+  /** A final local adjustment to this sitter’s face before cutting the hair. */
+  readonly planes?: (p: V3) => V3;
   readonly closed?: boolean;
   readonly parted?: number;
   readonly worn?: number;
@@ -77,7 +80,7 @@ function eyelid(x: number, style: Face): readonly [number, number, number] {
 
 function mouth(x: number, style: Face): readonly [number, number] {
   const u = x / (19.4 + 4 * (style.smile ?? 0)), w = 1 - smooth(.72, 1.12, u);
-  const y = -56 + (style.smile ?? 0) * 6 * Math.min(1, u * u) - 1.4 * u * u + 1.1 * bell((x - 6) / 4);
+  const y = -56 + (style.smile ?? 0) * 6 * Math.min(1, u * u) - 1.4 * u * u + (style.bow ?? 1) * 1.1 * bell((x - 6) / 4);
   return [y, w];
 }
 
@@ -216,9 +219,10 @@ export function visage(out: Out, s: Face): void {
     }
     shades[j * n + i] = cos > 0 ? reliefShade(Math.abs(x), h, s) : 1;
     const wear = (s.worn ?? 0) * (noise(x / 22, y / 18, z / 18) * .58 + noise(x / 6, y / 7, z / 7) * .18);
-    const depth = s.hair?.(x, y, z) ?? 0;
+    const p = s.planes?.([x, y, z]) ?? [x, y, z];
+    const depth = s.hair?.(...p) ?? 0;
     const relief = depth / Math.max(1, Math.hypot(x, y - 5, z + 12));
-    return [x + wear * Math.sin(alpha) + x * relief, y + (y - 5) * relief, z + wear * cos + (z + 12) * relief];
+    return [p[0] + wear * Math.sin(alpha) + p[0] * relief, p[1] + (p[1] - 5) * relief, p[2] + wear * cos + (p[2] + 12) * relief];
   }, (a, t) => shades[Math.round(t * count) * n + Math.round(a / TAU * n)] ?? 1);
   ear(out, -1, s);
   ear(out, 1, s);

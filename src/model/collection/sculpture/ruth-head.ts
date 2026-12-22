@@ -1,48 +1,48 @@
 /** Loose waves across the ear and a low knot at the nape. The cascading locks on
  * Ruth's left follow the projecting edge of her mantle over the shoulder. */
 import { bell, oval, place, spot, sweep, turn } from './carve.js';
-import type { Node } from './carve.js';
+import type { V3 } from './vec.js';
 import { drape } from './cloth.js';
 import type { Out } from './out.js';
 import { visage } from './portrait.js';
 import { smooth } from './vec.js';
 
+// Over the temple the wave vanishes into the stone towards the ear. Cutting
+// it into the portrait itself keeps the groove and the cheek joined in profile.
 function hair(x: number, y: number, z: number): number {
   const a = Math.atan2(x, z + 12), u = Math.abs(a);
-  const wave = Math.sin(y * .127 + z * .047 + Math.sin(a * 2)) + .46 * Math.sin(y * .155 + .033 * x - .027 * z);
-  const border = 70 - 26 * smooth(0, .96, u) - 62 * smooth(.86, 1.42, u) - 19 * smooth(1.37, 1.92, u)
-    - 29 * smooth(1.88, 2.83, u) - 4.7 * wave;
+  const curl = 3.7 * Math.sin(.162 * y - .035 * z + .31 * a) + 2.8 * Math.sin(.09 * y + .07 * x);
+  const temple = smooth(.35, 1.4, u);
+  const crest = 68 - 27 * smooth(0, .99, u) - 45 * smooth(.86, 1.43, u)
+    - 18 * smooth(1.49, 1.89, u) - 35 * smooth(1.85, 2.78, u);
+  const border = crest + curl * temple * smooth(2.73, 1.2, u)
+    + 4.2 * Math.sin(8 * a + .16) * smooth(1.29, .43, u);
   const edge = y - border;
-  const rise = smooth(-4.2, 8, edge);
-  const crestHeight = 5.6 + smooth(101, 71, y) * smooth(1.44, .83, u) * (1.94 * Math.cos(13 * u - .14 * edge) - 1.15 * Math.sin(3 * a + .33 * edge));
-  const ridge = (3.9 * bell((edge - 5) / 6) - 2.4 * bell((edge - 13.3) / 3.2)) * smooth(.08, .41, u) * smooth(1.46, .97, u);
-  const curl = (1 - smooth(1.73, 2.06, u)) * smooth(.13, .51, u) * smooth(95, 55, y);
-  const part = bell(x / 2.4) * smooth(-34, 20, z);
-  const crest = Math.sin(12 * a - y * .129 - 1.8 * wave) + .34 * Math.cos(28 * a + .18 * y + 1.4 * wave);
-  const lines = Math.sin(.28 * y - 1.6 * wave - .092 * z + 1.56 * Math.cos(a * 3));
-  return rise * (crestHeight - 4.3 * part + 1.43 * lines + ridge + (3.16 + 1.74 * wave + 1.46 * crest) * curl
-    + 1.89 * bell((y - border - 8) / 11) + 5.4 * spot((u - 1.46) / .4, (y - 15) / 33));
+  const rise = smooth(-4.3, 9, edge);
+  const part = bell((x + .031 * (y - 60)) / 2.26) * smooth(-41, 30, z);
+  const t = smooth(.23, 1.32, u) * smooth(2.32, 1.67, u);
+  const puff = 14.2 * spot((u - 1.64) / .58, (y - 10) / 34) + 4.1 * spot((u - 1) / .52, (y - 39) / 21);
+  const ridge = 5.8 * bell((edge - 7) / 7.8) - 2.4 * bell((edge - 18.1) / 4.2);
+  const path = .173 * (y - 27 * Math.cos(a)) - 1.34 * Math.cos(7 * a - .037 * y + .9)
+    + .46 * Math.sin(11 * a + .064 * y);
+  const fold = Math.sin(path) - .24 * Math.cos(2 * path + 1.1);
+  const strands = Math.sin(2.9 * path - .08 * x) + .69 * Math.cos(4.7 * path + .065 * z);
+  const swept = (1.52 + 1.64 * t) * fold + .33 * strands;
+  const crown = .96 * Math.cos(.24 * x + .037 * y + .13 * z) - .7 * Math.sin(13 * a + .075 * z) * smooth(101, 86, y);
+  return rise * (6.07 + puff - 4.9 * part * smooth(105, 83, y) + ridge * smooth(.04, .65, u) * smooth(2.02, .93, u)
+    + swept * smooth(93, 52, y) + crown * smooth(20, 72, y));
 }
 
-/** The centre part opens onto the high forehead. The two ridges over
- * the ears break into shorter loops above the hollow of each temple. */
-function waves(out: Out): void {
-  for (const side of [-1, 1]) {
-    const lock = (path: Node[], depth: number): void => {
-      const nodes: Node[] = path.map(([x, y, z, r], k) =>
-        [x * side, y + side * 1.72 * Math.sin(1.41 * k), z, r]);
-      sweep(out, nodes, {
-        front: [side, .48, .94], sides: [5, 15], depth,
-        shade: (a, t) => .9 + .1 * Math.sin(4 * a - 4 * t),
-      });
-    };
-    lock([[40, 57, 45, 4], [54, 49, 40, 7.5], [63, 42, 33, 9.6],
-      [66, 32, 26, 9.6], [67, 22, 25, 9], [71, 10, 24, 8], [75, 1, 17, 9],
-      [78, -5, 7, 6.4], [73, -14, 3, 3]], .86);
-    lock([[64, 53, 18, 4], [72, 44, 17, 8], [76, 34, 17, 9.8], [74, 20, 19, 9],
-      [77, 12, 15, 8.6], [82, 7, 3, 8], [82, 9, -10, 8], [78, 12, -22, 7],
-      [73, 7, -42, 8.4], [61, 4, -53, 4]], .74);
-  }
+function planes([x, y, z]: V3): V3 {
+  const u = Math.abs(x), face = smooth(0, 46, z);
+  const mouth = spot(u / 19, (y + 54) / 11);
+  const chin = spot(u / 37, (y + 87) / 13);
+  const jowl = spot((u - 42) / 17, (y + 52) / 29);
+  const bridge = spot((u - 7) / 7, (y + 27) / 12);
+  const orbit = spot((u - 29) / 14, (y - 1) / 12);
+  const cheek = spot((u - 28) / 22, (y + 34) / 21);
+  return [x * (1 - .024 * chin + .044 * jowl), y + chin * 2.1 - .46 * mouth,
+    z + face * (-2.4 * mouth - 3.9 * chin + 2.7 * jowl + 1.63 * bridge + 2.4 * cheek + 1.74 * orbit)];
 }
 
 function knot(out: Out): void {
@@ -98,10 +98,10 @@ function falling(out: Out): void {
 
 export function ruthHead(out: Out): void {
   out.part('head', () => {
-    place(out, [-36, 1059, 19], turn(19, -11.6, -12.6), .939, () => {
-      visage(out, { width: 1.014, jaw: -.046, brow: .42, bridge: 1.118, smile: -.09, young: .23,
-        trace: true, polished: true, parted: .46, sampling: .825, distant: .9, hair });
-      waves(out);
+    place(out, [-27, 1055, 11], turn(17.8, -21.2, -13.9), .979, () => {
+      visage(out, { width: 1.038, jaw: -.069, brow: .34, bridge: 1.144, smile: -.29, young: .22,
+        trace: true, polished: true, parted: .62, bow: .13, planes, sampling: .844, distant: .9, hair });
+
       knot(out);
     });
   });

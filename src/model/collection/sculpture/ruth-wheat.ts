@@ -11,44 +11,47 @@ type Ear = readonly [Node, Node, Node, Node];
 // First kernels through the tip of each seed head. Where the uncut marble
 // connects adjacent awns, a narrow groove divides them.
 const ears: Ear[] = [
-  [[-63, 534, 166, 6], [-13, 562, 174, 9], [29, 565, 179, 8], [79, 546, 172, 6]],
-  [[-2, 556, 163, 7], [46, 542, 168, 9], [76, 520, 165, 8], [95, 487, 157, 5]],
-  [[-29, 568, 156, 6], [13, 586, 149, 9], [69, 597, 142, 9], [105, 585, 142, 6]],
-  [[62, 576, 153, 7], [99, 545, 162, 10], [119, 504, 166, 9], [124, 469, 163, 6]],
-  [[48, 589, 151, 7], [98, 571, 155, 9], [127, 538, 155, 9], [147, 499, 157, 6]],
-  [[73, 596, 146, 7], [126, 565, 146, 10], [163, 531, 140, 9], [184, 484, 129, 7]],
-  [[81, 611, 139, 8], [137, 588, 134, 10], [188, 551, 123, 9], [224, 507, 100, 6]],
-  [[99, 617, 128, 7], [155, 604, 112, 10], [207, 570, 93, 10], [239, 524, 77, 7]],
-  [[54, 602, 127, 6], [96, 622, 117, 9], [150, 640, 86, 8], [218, 641, 56, 7]],
+  [[-56, 548, 164, 6], [-8, 581, 179, 9.6], [36, 592, 178, 9], [87, 581, 170, 7.5]],
+  [[17, 579, 161, 6.5], [64, 569, 170, 8.8], [95, 550, 163, 7], [118, 518, 137, 3.7]],
+  [[-26, 569, 151, 6], [17, 599, 158, 8.7], [66, 607, 150, 8], [99, 603, 147, 7.4]],
+  [[59, 594, 160, 7], [115, 571, 162, 10.9], [148, 539, 158, 10.6], [159, 501, 154, 9.6]],
+  [[65, 608, 148, 8], [127, 587, 156, 9.7], [156, 560, 158, 9.3], [176, 522, 151, 9.4]],
+  [[96, 615, 138, 8], [154, 590, 144, 11], [196, 550, 136, 10], [218, 499, 125, 10]],
+  [[100, 628, 127, 7], [165, 607, 124, 10.8], [212, 570, 116, 10.2], [238, 528, 102, 9.3]],
+  [[81, 629, 118, 6], [133, 620, 114, 8.7], [174, 611, 96, 8.6], [211, 598, 83, 8]],
+  [[48, 615, 121, 6], [97, 630, 111, 9], [149, 642, 86, 8], [202, 644, 70, 7]],
 ];
 
-function husks(o: Out, stations: Ear): void {
+function husks(o: Out, stations: Ear, row: number): void {
   const v = (t: number, i: number): number => curve(stations, 3 * t, i);
+  const end = .724 + .052 * Math.sin(4.73 * row);
+  const count = 14 + row % 3;
+  const phase = 1.43 * row;
   const at = (t: number): V3 => [v(t, 0), v(t, 1), v(t, 2)];
   sweep(o, stations, {
-    sides: [5, 14], depth: .85, steps: 11,
+    sides: [6, 18], depth: .88, steps: 9,
     warp: ([x, y, z], a, t) => {
       const point = at(t);
-      const chevron = Math.cos(64 * t - 2.8 * Math.abs(Math.sin(a)));
+      const chevron = Math.cos((53 + row % 3) * t + phase - 2.8 * Math.abs(Math.sin(a)));
       const furrow = .17 * bell(Math.sin(a * 2) / .32);
-      const f = smooth(.79, .98, t);
-      const lines = (.118 * (1 + Math.cos(6 * a)) + .061 * Math.cos(3 * a)) * f;
+      const f = smooth(end - .035, end + .089, t);
+      const lines = (.082 * (1 + Math.cos(8 * a)) + .036 * Math.cos(5 * a)) * f;
       return mad([x, y, z], sub([x, y, z], point), (.087 * chevron - furrow) * (1 - f) - lines);
     },
-    shade: (a, t) => .79 - .16 * Math.cos(6 * a) * smooth(.79, .97, t) + .21 * (1 - bell(Math.sin(a * 2) / .36)) - .13 * Math.cos(64 * t - 2.8 * Math.abs(Math.sin(a))),
+    shade: (a, t) => .79 - .135 * Math.cos(8 * a) * smooth(end, end + .1, t) + .21 * (1 - bell(Math.sin(a * 2) / .36)) - .13 * Math.cos((53 + row % 3) * t + phase - 2.8 * Math.abs(Math.sin(a))),
   });
   if (o.far) return;
   // Stagger the two rows by half a kernel. Each narrow bract overlaps the
   // seed below, splaying out from the centre line towards the next.
-  for (let i = 0; i < 16; i++) {
-    const t = .035 + .051 * i, sign = i % 2 ? -1 : 1;
+  for (let i = 0; i < count; i++) {
+    const t = .039 + (end - .061) * i / (count - 1) + .004 * Math.sin(3 * i + phase), sign = i % 2 ? -1 : 1;
     const along = norm(sub(at(t + .04), at(t - .04)));
     const across = norm(cross(along, Z)), top = norm(cross(across, along));
     const p = at(t), r = v(t, 3);
     const place = (x: number, z: number, d: number, w: number): Node =>
       [...add(add(mad(p, top, z * r), mul(along, d)), mul(across, sign * x * r)), w];
-    sweep(o, [place(.09, .54, -6.7, 1.34), place(.32, .65, -2.3, 4.43),
-      place(.51, .67, 2.7, 4.49), place(.79, .4, 8.6, 1.91)], { depth: .73, front: top, sides: [5, 7], steps: 1 });
+    sweep(o, [place(.09, .51, -6.7, 1.66), place(.34, .61, -2.3, 4.28),
+      place(.49, .616, 2.7, 4.23), place(.74, .36, 8.3, 1.33)], { depth: .73, front: top, sides: [5, 7], steps: 1 });
   }
 }
 
@@ -56,21 +59,21 @@ function stems(o: Out): void {
   for (const [i, ear] of ears.entries()) {
     const [x, y, z] = ear[0], f = i / (ears.length - 1);
     if (!o.far || i > 1) {
-      const d = 5.1 * Math.sin(i * 2.17), w = o.far ? 4.6 : 3.1;
+      const d = 5.1 * Math.sin(i * 2.17), w = o.far ? 5.1 : 3.8;
       const r = 14 * f + d, z0 = 142 + d - 12 * f;
       const stalk: Node[] = [
-        [-146 + 1.31 * r, 217 + 27 * f + 13 * Math.sin(4 * i), 118 + d * 1.52, w * .78],
-        [-132 + r, 309, 134 + d - 9 * f, w],
-        [-122 + r, 412, 145 + d - 16 * f, w],
+        [-149 + 1.14 * r, 197 + 36 * f + 8 * Math.sin(4 * i), 152 + d, w * .78],
+        [-136 + r, 309, 149 + d - 4 * f, w],
+        [-120 + r, 412, 150 + d - 13 * f, w],
         [-92 + r * .67, 492, 153 + d - 19 * f, w],
         [-69 + d, 521 + 7 * f, z0 + 8, w],
       ];
-      if (x > -20) stalk.push([-39, 544 + 19 * f, z0 + 14, w]);
-      if (x > 40) stalk.push([3 + d, 553 + 31 * f, 164 - f * 32, w], [33, 570 + 27 * f, 165 - f * 36, w]);
+      if (x > -38) stalk.push([-41, 547 + 16 * f, z0 + 18, w]);
+      if (x > 40) stalk.push([-3 + d, 572 + 22 * f, 172 - f * 32, w], [33, 583 + 24 * f, 165 - f * 36, w]);
       stalk.push([x, y, z, w]);
       sweep(o, stalk, { sides: [4, 7], steps: 2 });
     }
-    husks(o, ear);
+    husks(o, ear, i);
   }
   sweep(o, [[-126, 325, 135, 3], [-129, 343, 122, 10], [-138, 375, 115, 11],
     [-141, 395, 119, 9], [-137, 407, 128, 6], [-133, 399, 134, 2]], { depth: .39 });

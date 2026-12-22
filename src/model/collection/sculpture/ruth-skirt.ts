@@ -9,8 +9,8 @@ import type { Out } from './out.js';
 import { add, rot, smooth, Y, Z } from './vec.js';
 
 function kneeling(o: Out): void {
-  loft(o, [[-60, 62, 12, 53, 100], [-65, 74, -3, 66, 153],
-    [-76, 95, -9, 83, 192], [-76, 123, -13, 88, 212], [-72, 161, -12, 90, 223],
+  loft(o, [[-60, 62, 12, 53, 100], [-65, 71, -3, 66, 153],
+    [-76, 91, -9, 83, 192], [-76, 123, -13, 88, 212], [-72, 161, -12, 90, 223],
     [-64, 199, -12, 94, 213], [-54, 244, -12, 102, 195], [-37, 296, -19, 115, 176],
     [-16, 336, -27, 131, 161], [4, 391, -52, 145, 159], [17, 427, -70, 146, 157],
     [26, 467, -87, 147, 147], [29, 496, -89, 136, 127], [33, 532, -91, 121, 109],
@@ -24,9 +24,9 @@ function kneeling(o: Out): void {
     // Low diagonal tension from hip to kneecap and small ripples against the ground.
     const t = y - 271 + c * 104 + s * 43;
     const tuck = 9.1 * bell((t - 27) / 21) - 8.4 * bell((t - 1) / 12) + 4.8 * bell((t - 98) / 34);
-    const hem = 6.4 * Math.sin(y * .2 + 11 * s + 9 * c) + 5 * Math.cos(10 * a + .062 * y);
+    const hem = 3.3 * Math.sin(y * .153 + 8 * s + 7 * c) + 3.9 * Math.cos(10 * a + .062 * y);
     const inner = -22 * spot((y - 223) / 82, (a - .73) / .56);
-    const drag = 11 * Math.sin(7 * a + .006 * y) + 7 * Math.cos(13 * a + c + y * .008);
+    const drag = 7.1 * Math.sin(7 * a + .006 * y) + 7 * Math.cos(13 * a + c + y * .008);
     const dr = .84 * pleats * waist + tuck * smooth(.61, -.57, s) + inner
       + hem * bell((y - 102) / 31) + drag * smooth(.4, -.79, c) * smooth(578, 413, y);
     const drop = -19 * c * smooth(476, 559, y) - 9 * s * smooth(224, 557, y) + 34 * smooth(432, 553, y) * smooth(-.5, -.97, s) * smooth(.8, .31, c);
@@ -79,12 +79,27 @@ function raised(o: Out): void {
     const outer = 9 * bell((pull - .57) / .19) - 8 * bell((pull + .13) / .12)
       + 8 * bell((pull + .37) / .11) + 6.1 * bell((pull - .2) / .15);
     const folds = 7 * Math.cos(6 * a + j * .5 + .37 * s) - 3.1 * Math.cos(11 * a - j * .33);
-    const taut = 1 - .84 * spot(u / 1.53, (j - 10.5) / 2.2);
-    const amount = taut * (loose * toe + (.6 * pleat + .73 * outer) * smooth(0, 3, j) * smooth(12, 7, j)
+    const taut = 1 - .87 * spot(u / 1.6, (j - 10.8) / 2.95);
+    const amount = taut * (loose * toe + (.36 * pleat + .58 * outer) * smooth(0, 3, j) * smooth(12, 7, j)
       + folds * smooth(9, 14, j) * smooth(19, 16, j) * smooth(-.77, .72, s));
-    const padding = 7 * spot((u - 1.79) / .55, (j - 14) / 3.2);
+    // The folds descending towards the instep start as a fan of shallow
+    // ridges in the fabric stretched over the knee. Only lower down does
+    // the cloth double back on itself and let daylight behind the hem.
+    const outerThigh = smooth(.06, .96, s) * smooth(5.2, 9.6, j) * smooth(16, 11.8, j);
+    const rib = u - .43 - .042 * (12 - j) + .048 * Math.sin(.89 * j + .3);
+    const pinch = 12.4 * bell((rib + .03) / .127) - 6.7 * bell((rib + .19) / .09)
+      + 4.9 * bell((rib + .33) / .083) + 7.4 * bell((rib - .23) / .092);
+    const pleating = pinch * smooth(3, 6.4, j) * smooth(12.1, 9.1, j);
+    const lap = smooth(.5, 4.2, j) * smooth(10.2, 5.4, j);
+    const lip = rib - .14 + .03 * j + .048 * Math.sin(2.4 * j + 2.1 * u);
+    const wing = lap * (26 * bell((lip - .31) / .61) + 13 * bell(lip / .195)
+      - 8 * bell((lip - .28) / .133) + 7 * bell((lip - .63) / .18));
+    const hang = smooth(2.19, 1.1, u) * smooth(-.11, .93, u) * smooth(9, 4, j) * smooth(.3, 3, j);
+    const padding = 7 * spot((u - 1.79) / .55, (j - 14) / 3.2) + pleating + wing
+      + 6.1 * Math.sin(5.7 * u + 2.41 * j) * spot((u - .78) / .74, (j - 3) / 1.4)
+      + 14 * outerThigh * smooth(-.27, .8, c);
     const open = smooth(389, 168, y);
-    return add([x + 28 * open, y, z - 8 * open], rot(m, [s * (w + amount + padding), 0, c * (d + amount + padding)]));
+    return add([x + 28 * open + 12 * outerThigh + 7 * hang, y - 17 * hang, z - 8 * open + 12 * outerThigh + 8 * hang], rot(m, [s * (w + amount + padding), 0, c * (d + amount + padding)]));
   });
 }
 
@@ -96,34 +111,35 @@ function gathered(o: Out): void {
     [118, 712, -124, 103, 718, 55, 1, .17, .12, 21, 16],
     [133, 614, -155, 111, 600, 36, 1, .23, .05, 21, 17],
     [129, 559, -157, 104, 536, 54, 1, .17, .1, 35, 16],
-    [88, 523, -143, 67, 510, 120, 1, .22, .092, 88, 16],
-    [70, 487, -151, 41, 483, 157, 1, .23, .109, 127, 16],
-    [55, 446, -167, 26, 449, 159, 1, .1, .139, 149, 21],
-    [49, 389, -155, 30, 412, 160, 1, -.04, .14, 146, 19],
-    [34, 346, -131, 56, 379, 146, 1, -.19, .107, 117, 19],
-    [23, 298, -105, 79, 332, 114, .94, -.41, .116, 85, 19],
-    [20, 276, -95, 92, 309, 93, .73, -.87, .11, 56, 15],
-    [13, 291, -54, 63, 318, 72, -.43, -1, .03, 7, 10],
+    [88, 523, -143, 67, 510, 120, 1, .22, .20, 88, 16],
+    [70, 487, -151, 41, 483, 157, 1, .23, .27, 127, 16],
+    [55, 446, -167, 26, 449, 159, 1, .1, .343, 146, 21],
+    [49, 389, -155, 30, 412, 160, 1, -.04, .354, 146, 19],
+    [34, 346, -131, 56, 379, 146, 1, -.19, .318, 136, 19],
+    [23, 298, -105, 63, 336, 119, .89, -.49, .17, 97, 16],
+    [15, 277, -92, 57, 298, 103, .66, -.82, .09, 60, 12],
+    [10, 267, -63, 43, 276, 74, .14, -1, .03, 9, 8],
   ], {
     fold: (u, s) => {
       const x = u + .065 * Math.sin(5 * u + s * .98) + .032 * Math.cos(3.2 * u - s * .84);
       const radial = 10 * bell((x - .22) / .11) - 6.5 * bell((x - .35) / .057) + 8 * bell((x - .49) / .11);
       const hip = 9.8 * bell((x - .69) / .076) - 4.8 * bell((x - .8) / .08) + 9 * bell((x - .91) / .069);
-      const sash = s - .37 * Math.sin(5.72 * u + .12 * s) - .41 * u;
-      const gather = 15.6 * bell((sash - 7.14) / .45) - 9.5 * bell((sash - 7.66) / .33)
-        + 6.2 * bell((sash - 8.07) / .46) - 8.3 * bell((sash - 5.15) / .34);
+      const sash = s - 1.1 * Math.sin(4.5 * u - .52) + .66 * u;
+      const gather = 15.6 * bell((sash - 7.74) / .61) - 9.5 * bell((sash - 8.46) / .41)
+        + 6.2 * bell((sash - 8.98) / .56) - 8.3 * bell((sash - 5.15) / .34);
       const slack = smooth(.15, .4, u) * smooth(.99, .7, u);
-      return (radial + hip) * (1.22 - .48 * bell((s - 5.3) / .92)) + gather * slack - 6.2 * bell((s - 3.22) / .31);
+      const slackness = 1.22 - .48 * bell((s - 5.3) / .92);
+      return ((radial + hip) * slackness + gather * slack) * smooth(10.6, 8.2, s) - 6.2 * bell((s - 3.22) / .31);
     },
-    sides: [56, 84],
+    sides: [48, 84], density: 5,
     shift: ([x, y, z], u, s) => {
       const sweep = s + 1.6 * Math.cos(4.9 * u - .4) + 1.1 * u;
       const wave = 9 * bell((sweep - 7.3) / .52) - 10 * bell((sweep - 7.78) / .33)
         + 12 * bell((sweep - 8.32) / .39) - 6 * bell((sweep - 8.78) / .24);
-      const pull = 6 * Math.cos(31 * u - 1.8 * s) + 4 * Math.cos(14 * u + 2 * s);
-      const front = smooth(.56, .9, u) * smooth(1, .91, u);
-      const lift = smooth(4.2, 6.4, s) * smooth(10.7, 8.9, s);
-      const fall = 16 * Math.sin(9 * u + .38) * smooth(4, 8, s) * smooth(11, 9, s);
+      const pull = 5 * Math.cos(29 * u - .94 * s) + 4 * Math.cos(17 * u + 1.5 * s);
+      const front = smooth(.55, .79, u) * smooth(1, .9, u);
+      const lift = smooth(4.2, 6.4, s) * smooth(9.85, 8.14, s);
+      const fall = 8 * Math.sin(9 * u + .38) * smooth(4, 8, s) * smooth(10.2, 8.2, s);
       return [x + wave * lift * .68, y + fall, z + (wave + pull) * lift * front];
     },
   });
@@ -131,24 +147,20 @@ function gathered(o: Out): void {
 
 function trailing(o: Out): void {
   drape(o, [
-    [1, 467, 177, 38, 461, 154, .22, .61, 1, 0, 9],
-    [17, 455, 220, 62, 445, 178, .4, .37, 1, 7, 11],
-    [43, 413, 244, 86, 418, 189, .51, .1, 1, 5, 14],
-    [58, 347, 252, 105, 384, 168, .74, .11, 1, 7, 14],
-    [83, 278, 227, 140, 328, 126, .71, .07, 1, 11, 16],
-    [104, 211, 195, 158, 262, 118, .65, .16, 1, 15, 16],
-    [115, 155, 187, 155, 193, 76, .49, .44, 1, 19, 14],
-    [139, 108, 163, 182, 134, 39, .3, .82, .66, 21, 13],
+    [72, 232, 151, 106, 217, 121, .64, .13, 1, 0, 4],
+    [99, 196, 163, 144, 182, 105, .57, .15, 1, 8, 12],
+    [122, 145, 190, 179, 156, 95, .49, .44, 1, 18, 13],
+    [137, 108, 175, 186, 129, 59, .3, .82, .66, 21, 13],
     [181, 99, 161, 218, 108, 25, .21, 1, .23, 18, 16],
     [217, 87, 124, 252, 100, 24, .21, 1, .13, 7, 15],
-    [240, 61, 111, 252, 67, 46, .21, 1, .06, 0, 8],
+    [239, 52, 101, 250, 59, 40, .24, .95, .11, 0, 8],
   ], {
-    reverse: true,
+    reverse: true, sides: [30, 80], density: 5,
     shift: ([x, y, z]) => [x + 22 * smooth(423, 163, y) - 7 * smooth(162, 65, y), y - 9 * smooth(130, 64, y), z - 11 * smooth(352, 138, y)],
     fold: (u, s) => {
-      const v = u + .08 * Math.sin(.7 * s + u * 3);
+      const v = u + .08 * Math.sin(.7 * (s + 4) + u * 3);
       return 6.2 * bell((v - .19) / .1) - 4 * bell((v - .31) / .09) + 4.2 * bell((v - .57) / .14)
-        + 6 * Math.cos(13 * u - s * 3) * smooth(5, 9, s);
+        + 6 * Math.cos(13 * u - (s + 4) * 3) * smooth(1, 5, s);
     },
   });
 }

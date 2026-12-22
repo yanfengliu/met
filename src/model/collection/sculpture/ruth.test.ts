@@ -13,7 +13,7 @@ const marks = [
   ['locks', 205, 138], ['locks', 214, 223], ['mantle', 114, 275], ['mantle', 141, 315],
   ['sheaf', 151, 325], ['sheaf', 289, 328], ['sheaf', 252, 284], ['sheaf', 121, 429],
   ['raised knee', 133, 357], ['raised knee', 170, 452], ['low knee', 114, 532], ['foot', 216, 538], ['foot', 249, 534],
-  ['hem', 199, 387], ['hem', 292, 502], ['base', 50, 552], ['base', 298, 550], ['base', 171, 598],
+  ['raised knee', 199, 387], ['hem', 292, 502], ['base', 50, 552], ['base', 298, 550], ['base', 171, 598],
 ] as const;
 
 function points(b: Built, name: string, read: (p: Vector3) => void): void {

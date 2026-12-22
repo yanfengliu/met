@@ -1,52 +1,55 @@
 /** The rough stubble field beneath Ruth's foot and skirt. A low turned
  * lip runs under the broken, tooled edge of the earth. */
-import { bell, loft, place, plinth, sweep, turn } from './carve.js';
-import { drape } from './cloth.js';
-import type { Drapery } from './cloth.js';
+import { bell, curve, loft, plinth, shell } from './carve.js';
 import type { Out } from './out.js';
 import { hash, noise, smooth } from './vec.js';
 
-/** Leaves hanging over the left lip. Cut a midrib and serrate the lobes of
- * each blade, with a different rhythm and curl from leaf to leaf. */
-function leaf(o: Out, yaw: number, width: number, bend: number, index: number): void {
-  place(o, [0, 0, 0], turn(yaw), 1, () => {
-    const path = [[164, 74, 0, .32], [194, 90, .03, .72], [221, 94, .13, 1],
-      [247, 87, .22, .92], [263, 82, .56, 1.06], [276, 69, 1.41, .82], [281, 52, 4, .53], [275, 37, 6, .11]] as const;
-    const rows = path.map(([z, y, slope, span], i): Drapery => {
-      const x = i * bend * .14, w = span * width;
-      return [x + w, y, z, x - w, y, z, 0, 1, slope, 3.4 * span, 3.2 * span + 1.36];
-    });
-    drape(o, rows, {
-      sides: [10, 24], density: 2,
-      fold: (u, s) => 2.1 * bell((u - .5) / .07) + 1.1 * Math.cos(4 * s + 5 * Math.abs(u - .5)),
-      shift: ([x, y, z], u, s) => {
-        const phase = s * (3.1 + .17 * index) + 1.91 * index + 1.07 * u;
-        const cut = (1 + .7 * Math.sin(phase)) * .14 * Math.pow(2 * u - 1, 3) * width;
-        return [x + cut * smooth(0, 2, s) * smooth(7, 5.5, s), y, z];
-      },
-    });
-    if (!o.far) {
-      sweep(o, [[0, 76, 170, 2.1], [bend * .13, 95, 194, 3.4], [bend * .28, 104, 220, 2.7],
-        [bend * .42, 97, 246, 2.2], [bend * .58, 89, 265, 2.1], [bend * .73, 72, 282, 1.2]],
-      { sides: [4, 6], steps: 2 });
-    }
-  });
+// A chart over the turned crown. Its coordinate is the distance along the
+// surface, continuing down over the edge. Columns are elevation, two radii
+// and the pitch in degrees of the local normal.
+const field = [
+  [91, 120, 127, 4], [89, 140, 148, 4], [87, 160, 169, 4], [86, 180, 190, 4],
+  [85, 200, 210, 5], [83, 220, 230, 6], [82, 240, 249, 12], [76, 259, 266, 29],
+  [63, 271, 276, 62], [44, 278, 282, 81], [24, 279, 284, 86],
+];
+
+/** Low, serrated leaves from a shared centre. The centre vein, divisions
+ * and upturned lip belong to the leaf, so the field cannot clip through a
+ * separate stem. The pitch follows the radial section over the rim. */
+function rosette(o: Out, yaw: number, start: number, size: number, petals: readonly number[], salt: number): void {
+  const radians = Math.PI / 180;
+  for (const [i, direction] of petals.entries()) {
+    const angle = radians * direction, seed = i * 5 + salt, depth = Math.cos(angle), side = Math.sin(angle);
+    const length = size * (.73 + .34 * hash(seed, 1));
+    const width = size * (.19 + .13 * hash(seed, 4));
+    const bow = length * (.069 - .145 * hash(seed, 2));
+    const level = .62 + .38 * hash(seed, 3);
+    const phase = 6 * hash(seed, 7);
+    shell(o, o.far ? 8 : 16, o.far ? 5 : 14, (a, t) => {
+      const v = -Math.sin(a), up = Math.cos(a);
+      const end = Math.sin(Math.PI * t), span = .078 + Math.pow(end, .72) * (.61 + .76 * t);
+      const lobes = .16 * Math.sin(6.9 * Math.PI * t + phase + v * .63) + .086 * Math.cos(14 * t + v * 1.7);
+      const r = width * v * span * (1 + lobes * v * v) + bow * Math.sin(4.86 * t - .33);
+      const u = length * t + 5.2 * (1 - t);
+      const at = (start + depth * u - side * r - 120) * .05;
+      const heading = yaw * radians + (side * u + depth * r) / 264;
+      const theta = curve(field, at, 3) * radians;
+      const crease = Math.abs(v) * span * (2.4 + 1.35 * Math.sin(phase + 7 * t + v));
+      const vein = bell(v / .16) * (1.81 + .37 * Math.cos(6 * t));
+      const relief = -3.8 + (1 - t) * (level * 7 - 5.8) + smooth(0, .38, t) * 3.7 + level * (3.6 * end + 1.4 * t)
+        + .58 * crease + up * ((3.5 + vein) * span + .64);
+      const over = relief * Math.sin(theta);
+      return [Math.sin(heading) * (curve(field, at, 1) + over), curve(field, at, 0) + relief * Math.cos(theta),
+        Math.cos(heading) * (curve(field, at, 2) + over)];
+    }, (a, t) => .84 + .12 * Math.cos(a) - .14 * bell((t - .27) / .13));
+  }
 }
 
 function gleanings(o: Out): void {
-  for (const [i, [yaw, width, curl]] of ([[ -45, 16, 6], [-58, 23, 11], [-67, 20, -4],
-    [-80, 26, -2], [-91, 16, 2]] as const).entries()) leaf(o, yaw, width, curl, i);
-  if (o.far) return;
-  for (let i = 0; i < 20; i++) {
-    const start = -117 + 307 * hash(i, 0), offset = 7 + hash(i, 2) * 39;
-    if (start > 3 && start < 38) continue;
-    const tilt = (i % 3 - 1) * 3;
-    place(o, [0, 0, 0], turn(start), 1, () => {
-      sweep(o, [[0, 71, 192, .7], [offset * .46, 87, 221, 2.4],
-        [offset * .92, 81 + tilt, 246, 1.9], [offset, 73 + tilt, 267, 1.5],
-        [offset * .88, 57, 271, .64]], { sides: [4, 5], depth: .69, steps: 2 });
-    });
-  }
+  rosette(o, -63, 241, 75, [-116, -73, -29, 2, 35, 83, 134], 41);
+  rosette(o, -84, 233, 62, [-65, -19, 22, 61], 98);
+  rosette(o, -16, 240, 49, [-92, -31, 13, 70, 133], 65);
+  rosette(o, 47, 249, 51, [-43, 2, 66], 127);
 }
 
 export function ground(o: Out): void {
