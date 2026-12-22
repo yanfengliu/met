@@ -20,6 +20,8 @@ Inside, it models the major public spaces: the Great Hall and Grand Staircase, t
 
 The numbered galleries add 4,026 works in 355 rooms. Choose **View → Galleries** and select a number. Try 102 for the Tomb Chapel of Raemkai, 165 for the painted bedroom from Boscoreale, 157 for the Berlin Painter’s amphora or 822 for Van Gogh’s *Wheat Field with Cypresses*. Click a work to see The Met’s record, or press F to walk from that view. Gallery assignments come from The Met. The models, mounts and positions within each gallery are approximations. Some boundaries on the floor map still share an open space in the model.
 
+The entrance, [Great Hall](docs/research/interior.md), [Temple of Dendur](docs/research/dendur.md) and selected exhibits have closer studies. Try the quartzite lion cub in 101, two carved capitals near Dendur in 131, both sides of the amphora in 157, or the brushwork in 822. The display cases carry printed labels. Many other works still use simpler forms.
+
 ## Run it
 
 You need Node 24 (see `.nvmrc`), npm and a browser with WebGL 2.
@@ -30,6 +32,10 @@ npm run dev
 ```
 
 The dev server listens on `http://127.0.0.1:5310/`. Set `MET_PORT` to a whole number from 1024 to 65535 to use another port. The server fails instead of moving to the next port when its port is taken, so a client never reaches another worktree's server.
+
+To start at the landing, visit [the entrance in walk mode](http://127.0.0.1:5310/?walk=1&spawn=0,3.63,6.45,0,5.54,-1.65). Walk forward with **W**, look at the middle doors, press **E** and continue to the flower urn. Turn around to see Fifth Avenue.
+
+With Chrome installed, `npm run entrance` builds the production site, records the 12-second walk and checks it at 30 and 60 Hz and with the doors left shut. Open `output/entrance/index.html` for the film. The same directory holds full-size stills, camera poses, timed input, trajectories and frame timings. Use `npm run entrance -- --seed=9509 --out=output/another-visit` for another inspection angle without replacing the first film.
 
 The page opens on the finished building's Fifth Avenue front, under a short title block that says what the page is and goes at your first move. Press F, or the Walk button, to walk.
 
@@ -208,6 +214,8 @@ The list is in `src/build/chapters.ts`. `src/build/sequence.ts` composes each ch
 The model is checked against photographs of the real building, but the photographs are not in this repository and are never committed. `docs/research/exterior-images.md` and `docs/research/interior-images.md` list each one with its URL, author, licence, what it shows and where the camera stood. Local copies, renders and captures live only under ignored paths: `.shots/`, `output/`, `tmp/` and `research/cache/`. The one exception is `public/preview.jpg`, the render at the top of this file, which is also the picture a shared link to the page shows.
 
 ## Credits
+
+The backdrop across Fifth Avenue uses NYC Office of Technology and Innovation Building Footprints (5zhs-2jue, November 2026) and NYC Department of City Planning PLUTO (64uk-42ks). See [the frontage table and simplifications](docs/research/surroundings.md). The buildings are drawn procedurally.
 
 - Building outline, Fifth Avenue, the plaza's fountains, beds and trees, and the park paths and benches: map data © OpenStreetMap contributors, available under the Open Database Licence (ODbL).
 - NYC Open Data: Building Footprints (dataset 5zhs-2jue, BIN 1083810) for the photogrammetric outline, and the NYC Planimetric Database: Curbs (dataset 5xvt-8cbk) for the curb lines and the Manhattan grid's bearing.

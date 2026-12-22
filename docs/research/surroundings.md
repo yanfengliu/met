@@ -161,6 +161,12 @@ The README's Credits already name OpenStreetMap (ODbL), Building Footprints 5zhs
 - [V5] Along the avenue: Fifth Avenue runs to true 209.03° southward (the grid's −X). At its far end, 1.7 to 2.1 km south, four buildings by Grand Army Plaza stand 4.6° to 5.9° over the plaza eye: the Pierre, the Sherry-Netherland, the General Motors Building and Trump Tower, at bearings 206° to 207° [V12]. West of the avenue the park's trees stand between the plaza and the 57th Street towers. Photographs #33 and #34 look north along the avenue from the landing and the steps instead; the view north was not studied further.
 - [V6] On the park side the sidewalk is edged by the perimeter wall and the park's trees; inside the site (X −215..+200) the model builds them, and beyond it, north and south, the environment's wall and canopy would carry on [P2].
 
+### The entrance backdrop
+
+For the view back from the Great Hall, `src/viewer/avenue.ts` takes 21 fronts from 980 to 1035 Fifth Avenue from [V2]. The model rounds the lots to rectangles, divides overlapping extents at a common edge (notably 980 and 1025), moves most fronts to about Z +52 to clear the edge of the model and trees, and keeps the upper elevations and storey counts. The East 82nd Street opening uses the two lot lines [V3]. Its sidewalks and all five carriageways meet the site's grades at Z +50.
+
+The light masonry, sash windows, dark horizontal courses and oxidised green roof trim follow the appearance of the row in [exterior photographs 33 and 34](exterior-images.md). The window rhythms, street trees, side-street houses and hazy shapes beyond the first block are estimates. Only the fronts use the recorded height and floor data. There is no traffic or walkable city outside the site.
+
 ### From the aerial presets
 
 - [V7] The fit presets look at the model's bounding box (`src/viewer/presets.ts` `fitBox`, vertical field 45°, margin 1.05). Taking that box as the site (X −215..+200, Z −260..+60, `frame.ts`) from Y −3 to +34 (E: the ground to just over the Great Hall's ridge at 33.37), at a 16:9 window (D, by the same formula):

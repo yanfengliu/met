@@ -94,6 +94,12 @@ Materials and colours: photo samples are the median of a small patch of image pi
 
 Lighting: daylight through the dome skylights and the three-part facade windows; pendant lanterns in the end bays below the balcony (P2); concealed and spot lighting on the domes and walls (P1, P2).
 
+### Information desk seen from the balcony
+
+On a second reading of [P1](interior-images.md) at native resolution, the outline described above as round resolves into eight flat runs of pale stone. In the 867 × 690 crop from (2310, 1620), the near run and the flowering crown each span roughly 300 px against about 734 px across the desk. For a desk about 6 m wide this suggests about 2.5 m across the flowers. The model uses 2.55 m. Perspective and the different heights of the flowers and desk make this an estimate.
+
+The inclined lips, rows of folded guides, dark terminals, central tier and spreading branches follow the photograph. Individual guide sizes, four illustrated covers, stock patterns and the shape of each spray are original approximations. Daderot's photograph records one arrangement on 6 February 2020. The display changes with time.
+
 ## The Grand Staircase
 
 Part of the 1902 Hunt building; designated with the Great Hall in 1977.

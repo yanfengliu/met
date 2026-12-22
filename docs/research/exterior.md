@@ -94,6 +94,14 @@ Scale: in S7 the bay between column-pair centres is 687 px. Taking S1's pavilion
 - [H14] Flanking extensions: X ±30.4..±49.6 (S1 vertices at X −49.72 and +49.43, symmetric about the axis), face at Z ≈ −2.0, lower than the pavilion: main cornice top about Y +20.7, a pedimented aedicule window and two caryatids each (painting, sculpture, architecture, music; S11); S9 shows their entablature and a caryatid. **E** confidence low on heights. Correction (2026-10-13, from the mmw modeller's [E41] and [E43], see [W4]): the crowning cornice top is 21.9 (**M** ±0.3), about 1.2 m higher, and plain; the dentilled cornice the caryatids carry starts at the links' cornice top, 17.7.
 - [H15] Base plinth: the landing (Y +3.63) runs across the pavilion; below it the steps (section 5) cover the base, so no rusticated basement is visible at the centre. Rustication appears only as banded joints on the arch piers' lower courses and on the pedestals (S7). **E**.
 
+### Entrance screen and reflections
+
+The 2012 front [S8] and the 2022 low view [S10] show the dark bronze frames, the meander above them, pale stone reveals and three pairs of glazed leaves. Credits and image links are in [exterior-images.md](exterior-images.md), photographs 2 and 4. The six short returned rails follow [S8]. The 27 cm frieze, 24 mm diameter pulls on 320 mm centres and the particular profiles of the glazing beads are estimates. The 0.7 s swing is the existing simulation time. Still photographs give no opening time.
+
+For a repeatable front comparison take 640 × 360 px from (1245, 1280) in the native [S8]. The three bay centres are at about x = 177, 321, 465, the top and bottom of the middle frame at y = 49, 334 and the transom bar near y = 177. In the model use the replay's level front camera at (0, 6.57, 5.43), looking at (0, 6.57, −1.65) with a 45° vertical field, and express both in that same raster. The centres land at about 173, 320, 467, the ends at 53 and 331 and the bar at 172. These are estimates read against the frame edges. The camera matches the openings locally and cannot match the perspective of the long shot for objects nearer the lens.
+
+The middle transom in [S8] sees a bright slot of sky down East 82nd Street. The two others face the shaded buildings. The model uses that contrast and a band of foliage. It does not reproduce the people, temporary signs, lettering or exact reflections at that instant.
+
 ## 4. McKim, Mead & White wings
 
 - [W1] Total Fifth Avenue frontage 304.7 m (1,000 ft). **M** S1 (S2: 307.6 m). Conflicts: the NHL nomination calls the completed MMW front "the new 900-foot facade" (274 m); S11 says the Met "measures almost 1/4-mile (400 m) long", which matches no straight dimension of the outline; the 2014 plaza is quoted at 1,021 ft (311 m), close to the measured frontage (sources in `history.md`).
