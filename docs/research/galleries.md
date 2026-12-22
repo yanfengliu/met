@@ -54,6 +54,12 @@ The December 11 layout adds 4,026 objects in 355 galleries, including 944 sample
 
 ## Object references
 
+### The Lion Cub and labels below the glass
+
+[The Met's record for 66.99.2](https://www.metmuseum.org/art/collection/search/544077) places the early Egyptian Lion Cub in Gallery 101. It is 23.4 cm long, 12.5 cm wide and 12 cm high. The museum describes the folded tail and the lack of a base. Both public domain photographs were inspected for this reconstruction. [DP244929](https://images.metmuseum.org/CRDImages/eg/web-large/DP244929.jpg) shows the shallow brow, damaged ear at the left of the photograph, cloudy quartzite, rusty seam and chin meeting the front paws. [DT8837](https://images.metmuseum.org/CRDImages/eg/web-large/DT8837.jpg) shows the long low back, swollen haunch, rounded muzzle and ears. The stone is one closed surface drawn through a field of blended volumes in millimetres. The curl, far side and buried contact surfaces are estimates.
+
+The Met's [Divine Egypt installation views](https://www.metmuseum.org/exhibitions/divine-egypt/inside-the-exhibition) show case labels inclined toward the reader, close to the seam below the deck. In [the first view](https://cdn.sanity.io/images/cctd4ker/production/643c79b367ffc5bf29f9f5e6f5fa8c80bccbb48d-5120x2881.tif?auto=format&fit=clip&q=75&w=1200) the board casts a shadow over the pedestal. [The second](https://cdn.sanity.io/images/cctd4ker/production/b3066842f6273ab10bdf0f26abaeb2992b93e938-5120x2880.tif?auto=format&fit=clip&q=75&w=1200) shows the inset ends. Both were viewed for reference only, copyright The Metropolitan Museum of Art. The model adapts the installation detail across the numbered galleries with its own typography and the actual title, date, medium and accession of the work inside. Where the text exceeds a line the printed caption is shortened. The digital card retains the full text.
+
 The photographs below are The Met’s public-domain collection images, viewed at the source resolution in the local cache. Only procedural representations are used on the page.
 
 - [Gallery 165, Boscoreale cubiculum, 247017](https://www.metmuseum.org/art/collection/search/247017). Photograph DP143704 shows the painted architecture in four bays, shallow barrel vault, two ribs, gridded light and double border to the mosaic. The record gives the overall dimensions. The pigment drawings, internal profiles and spacing are inferred.

@@ -151,6 +151,33 @@ test('both registers of sunk relief survive on the sandstone at Dendur', async (
   errors.expectClean();
 });
 
+test('the angled label under the Lion Cub carries ink on all four lines and opens its own card', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await open(page, 'shot=1&cam=37.51,4.978,-6.75,36.991,4.83,-6.75');
+  const ink = await page.evaluate(() => {
+    const gl = document.querySelector('canvas')?.getContext('webgl2');
+    if (!gl) throw new Error('Missing WebGL canvas');
+    const patch = new Uint8Array(210 * 4 * 40);
+    return [332, 395, 444, 520].map((y) => {
+      gl.readPixels(494, gl.drawingBufferHeight - y - 40, 210, 40, gl.RGBA, gl.UNSIGNED_BYTE, patch);
+      let dark = 0, paper = 0;
+      for (let k = 1; k < patch.length; k += 4) {
+        if ((patch[k] ?? 255) < 100) dark++;
+        if ((patch[k] ?? 0) > 130) paper++;
+      }
+      return { dark, paper };
+    });
+  });
+  for (const line of ink) {
+    expect(line.dark).toBeGreaterThan(75);
+    expect(line.paper).toBeGreaterThan(5000);
+  }
+  await page.mouse.click(800, 450);
+  await expect(page.getByTestId('art-link')).toHaveAttribute('href', 'https://www.metmuseum.org/art/collection/search/544077');
+  errors.expectClean();
+});
+
 test('the workspace ground fades to the sky colour at the horizon', async ({ page }) => {
   const errors = watchErrors(page);
   const f = await open(page, 'shot=1&noui=1&cam=0,900,0,0,900,-1000');

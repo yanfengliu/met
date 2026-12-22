@@ -103,6 +103,7 @@ varying vec2 vArtSurface;
 flat varying float vArtSlot;
 varying vec2 vArtUV;
 varying vec4 vCapital;
+varying vec3 vCapitalAxis;
 `;
 
 const VERTEX_MAIN = /* glsl */ `
@@ -126,6 +127,7 @@ const VERTEX_MAIN = /* glsl */ `
   vec4 artSurface = texelFetch(artTable, ivec2(artBest, 2), 0);
   vArtSurface = artSurface.xy;
   vCapital = vec4(position, artSurface.w);
+  vCapitalAxis = normal;
   // Only the frontmost +Z face. A relief also has a recessed +Z face and vertical sides.
   vArtSlot = normal.z > 0.5 && position.z > 0.499 ? artSurface.z : -1.0;
   vec2 artScale = texelFetch(artTable, ivec2(artBest, 0), 0).zw;
@@ -136,6 +138,7 @@ const FRAGMENT_PARS = /* glsl */ `
 uniform highp sampler2D artAtlas;
 uniform sampler2D carvingGrain;
 varying vec4 vCapital;
+varying vec3 vCapitalAxis;
 varying vec3 vArtColour;
 varying vec2 vArtSurface;
 flat varying float vArtSlot;
@@ -146,9 +149,15 @@ const FRAGMENT_COLOUR = /* glsl */ `
   vec3 artColour = vArtColour;
   if (vCapital.w > .5) {
     vec3 p = vCapital.xyz;
-    vec2 uv = p.xy + vec2(.73, -.35) * p.z;
-    vec3 stone = texture(carvingGrain, uv * 1.72).rgb - .5;
-    float fleck = texture(carvingGrain, uv * 4.6).b - .5;
+    // Project by the normal so the flecks on the bed and the returns stay granular.
+    vec3 blend = pow(abs(vCapitalAxis), vec3(4.));
+    blend /= max(.001, dot(blend, vec3(1.)));
+    vec3 stone = texture(carvingGrain, p.xy * 1.72).rgb * blend.z
+      + texture(carvingGrain, p.yz * 1.72).rgb * blend.x
+      + texture(carvingGrain, p.zx * 1.72).rgb * blend.y - .5;
+    float fleck = texture(carvingGrain, p.xy * 4.6).b * blend.z
+      + texture(carvingGrain, p.yz * 4.6).b * blend.x
+      + texture(carvingGrain, p.zx * 4.6).b * blend.y - .5;
     float grain = dot(stone, vec3(.51, .18, .49)) + .46 * fleck;
     // The stone just behind a petal is shaded by its overhang. Keep the broken top in the light.
     float unlit = 1. - smoothstep(.315, .403, length(p.xz) - .075 * p.y * p.y);

@@ -43,9 +43,23 @@ function bell(b: MeshBuilder, lip: number, worn: boolean): void {
     [.62, 0, 1.09, 1.09], [.74, 0, lip - .16, lip - .16], [.84, 0, lip - .056, lip - .056],
     [.89, 0, lip, lip], [.955, 0, lip - .03, lip - .03], [1, 0, lip - .14, lip - .14],
   ];
+  // The broken face is a shallow undulating bed. Carry the chipping in from the rim for
+  // a few centimetres only, so no long triangle fans connect each chip to the centre.
+  const rim = profile.length - 1;
+  const rings = 17;
+  for (let k = 1; k <= rings; k++) {
+    const r = (lip - .14) * .85 * (1 - (k - 1) / rings);
+    profile.push([.987, 0, r, r]);
+  }
   carve(b, 0, profile, 120, (p, a, j) => {
     if (j === 0) return;
     const phase = worn ? 1.7 : .5;
+    if (j > rim) {
+      const wave = Math.sin(13 * p.x + phase) * Math.cos(11 * p.z) + .38 * Math.sin(22 * p.z + 7 * p.x);
+      const tooth = Math.sin(47 * p.x + 24 * p.z + phase) * Math.cos(53 * p.z - 15 * p.x);
+      p.y += Math.min(1, (rim + rings - j) / 3) * (.006 * wave + .0028 * tooth);
+      return;
+    }
     const broken = Math.abs(.52 * Math.sin(5 * a + phase) + .24 * Math.sin(13 * a - phase) + .18 * Math.sin(22 * a + j) + .12 * Math.sin(37 * a));
     const loss = Math.max(0, j - 5) * .25 * (broken ** 2 * (worn ? .09 : .051) + .008 * Math.sin(49 * a + j));
     const factor = 1 - loss - .009 * (1 - Math.cos(6 * a));

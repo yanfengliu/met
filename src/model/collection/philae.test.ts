@@ -18,6 +18,7 @@ it('gives both capitals a circular foot, flared bell, cut leaves and distinct da
     const pos = form.getAttribute('position');
     const scale = new Vector3().setFromMatrixScale(stone.matrix);
     const foot: number[] = [], lowerLeaves: number[] = [], crown: number[] = [];
+    const bed = new Set<number>();
     let height = 0;
     for (let i = 0; i < pos.count; i++) {
       const p = new Vector3().fromBufferAttribute(pos, i).multiply(scale);
@@ -25,6 +26,7 @@ it('gives both capitals a circular foot, flared bell, cut leaves and distinct da
       if (p.y === 0 && r > .1) foot.push(r);
       if (p.y > .26 && p.y < .34) lowerLeaves.push(r);
       if (p.y > .72) crown.push(r);
+      if (p.y > .85 && r < .25) bed.add(Math.round(1000 * r));
       height = Math.max(height, p.y);
     }
     expect(height).toBeCloseTo(.9);
@@ -33,6 +35,7 @@ it('gives both capitals a circular foot, flared bell, cut leaves and distinct da
     expect(Math.max(...foot)).toBeCloseTo(.33, 4);
     expect(Math.max(...lowerLeaves) - Math.min(...lowerLeaves)).toBeGreaterThan(.06);
     expect(Math.max(...crown)).toBeGreaterThan(.41);
+    expect(bed.size).toBeGreaterThan(10);
     crowns.add(Math.max(...crown));
   }
   expect(crowns.size).toBe(2);

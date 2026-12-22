@@ -5,6 +5,7 @@ import { expect, it } from 'vitest';
 import { Timeline } from '../../build/timeline.js';
 import { vitrineGlass } from '../collection/material.js';
 import { MUSICIAN } from './berlin-profile.js';
+import { caseLines, labelled } from './case-labels.js';
 import { deck } from './deck.js';
 import { galleryObjectSteps } from './steps.js';
 
@@ -26,7 +27,12 @@ it('matches every glazed gallery deck to its own hood and fits the shadow to the
         }
         if (!mesh.instanceColor) throw new Error('Missing object footprint');
         tint.fromBufferAttribute(mesh.instanceColor, i);
-        if (tint.z === 1) glazed.add(id);
+        if (tint.z > 0) {
+          const label = labelled[tint.z * 8192 - 1];
+          if (!label || String(label.id) !== id) throw new Error('Wrong printed label ' + id);
+          glazed.add(id);
+          if (id === '544077') expect(caseLines(label)).toEqual(['Lion Cub', 'ca. 3100–2900 BCE', 'Quartzite', '66.99.2']);
+        }
         if (id === String(MUSICIAN)) {
           mesh.getMatrixAt(i, m);
           foot = tint.x * new Vector3().setFromMatrixScale(m).x * 2;

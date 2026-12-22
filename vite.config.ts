@@ -19,7 +19,7 @@ import { metCacheDir, metPort } from './scripts/met-port.js';
  */
 const port = metPort();
 const e2e = process.env['MET_E2E'] === '1';
-const galleryData = /\/model\/galleries\/(objects-\d+|samples-(?:wall-)?\d+|placements)\.ts$/;
+const galleryData = /\/model\/galleries\/(objects-\d+|samples-(?:wall-)?\d+|placements|studies)\.ts$/;
 
 /**
  * The folders the dev server does not watch, beside Vite's own (.git, node_modules, test-results, its cache and the build's output): the task-run
@@ -81,6 +81,9 @@ export default defineConfig({
           groups: [{
             debugName: 'gallery-data',
             name: (id) => galleryData.exec(id)?.[1] ?? null,
+          }, {
+            debugName: 'collection-data',
+            name: (id) => /\/model\/collection\/(?:samples-\d+|catalogue)\.ts$/.test(id) ? 'collection-data' : null,
           }],
         },
       },
