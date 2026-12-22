@@ -2,6 +2,14 @@
 
 Defects the owner reported, each with the symptom as they saw it, what the investigation found, the cause, and the check that covers the defect's class from now on. An entry stays after its gate lands: this is the list of what the gates could not see, which is where the next defect comes from.
 
+## Frame rate changed the distance walked between the same two key events (2026-12-22)
+
+In the scripted visit to Ruth on the earlier production build, the eye positions at 30 and 60 Hz diverged by up to 36.4 mm. After 2.3 seconds holding W at 30 Hz a flat-floor reproduction travelled 4.616667 m instead of 4.6 m. With the key held throughout, the original constant-interval test hid this extra tick.
+
+Subtracting successive millisecond timestamps can leave an elapsed interval fractionally below a whole number of 120 Hz steps. One tick of movement then used the next key state. The walker now supplies a tolerance of 0.1 nanoseconds to the existing stepper. This covers rounding after a day of wall time. The quarter-second clamp, fractional carry and 30-step cap stay in place.
+
+**Check** in `src/walk/walker.test.ts` starts and stops the walk at the same times after accumulating millisecond timestamps at 30, 60 and 120 Hz. All three must coast to 4.6 m within half a micrometre. The test failed on the original update at 30 Hz and passed with the tolerance.
+
 ## The armour's steel near-black from above, missed by floor-level tone cameras (2026-12-19)
 
 The coordinator found it refreshing the owner's render gallery after the court-colour pass (work unit 35): 22973 seen from above at close range, the gallery's near1 view with the walker 1.2 m before it on the parade platform looking 38 degrees down, read near-black gunmetal, the mean over its steel fallen from 102 to 52 of 255, against photograph #91's bright grey etched steel. `tests/e2e/court-tones.spec.ts` passed throughout.

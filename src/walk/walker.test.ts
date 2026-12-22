@@ -97,6 +97,23 @@ describe('walker in a box room', () => {
     expect(restored.eye()).toEqual(reference.eye());
   });
 
+  it('assigns a change of key to the same tick at 30, 60 and 120 Hz after subtracting frame timestamps', () => {
+    // Walk towards Ruth for 2.3 s, then let the velocity decay. Repeated
+    // addition in milliseconds and conversion of the differences to seconds
+    // are intentional. A constant 1/fps hides errors at the key boundaries.
+    for (const fps of [30, 60, 120]) {
+      const { walker } = walkerOn([floor]);
+      walker.place(0, 0, 0, 0);
+      let now = 100;
+      for (let i = 0; i < 5 * fps; i++) {
+        const last = now;
+        now += 1000 / fps;
+        walker.update((now - last) / 1000, i >= .4 * fps && i < 2.7 * fps ? W : NO_INPUT);
+      }
+      expect(-walker.eye().z, String(fps) + ' Hz').toBeCloseTo(2.3 * MOTION.walk, 6);
+    }
+  });
+
   it('stands on the floor with its eye 1.6 m above it', () => {
     const { walker } = walkerOn(room);
     walker.place(0, 0, 0, 0);

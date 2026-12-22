@@ -82,6 +82,9 @@ const HEADROOM_SLOP = 1e-3;
  */
 const FOOT_SLACK = 1e-6;
 const MAX_STEPS_PER_UPDATE = 30;
+// Subtracting millisecond timestamps and repeated division can leave the
+// interval a few picoseconds short. Allow for that even a day into a visit.
+const STEP_TOLERANCE = 1e-10;
 
 /** What the keys ask for: `forward` and `right` in [-1, 1] (back and left are negative), running, nothing else. */
 export interface WalkInput {
@@ -250,7 +253,7 @@ export class Walker {
   /** Advances by `seconds` of wall time (at most 0.25 s) in fixed steps, carrying the remainder. */
   update(seconds: number, input: WalkInput): void {
     const pending = this.accumulator + Math.min(Math.max(seconds, 0), 0.25);
-    this.accumulator = runSteps(pending, MOTION.fixedStep, () => { this.fixedStep(input); }, MAX_STEPS_PER_UPDATE);
+    this.accumulator = runSteps(pending, MOTION.fixedStep, () => { this.fixedStep(input); }, MAX_STEPS_PER_UPDATE, STEP_TOLERANCE);
   }
 
   /**
