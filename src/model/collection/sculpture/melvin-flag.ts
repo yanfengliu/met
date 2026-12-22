@@ -18,7 +18,13 @@ function star(b: Marble, cloth: Patch, u: number, v: number, w: number, h: numbe
       const [x, y, z] = cloth(u + w * mix(p[0], q[0], t), v + h * mix(p[1], q[1], t));
       return [x, y, z - 1.18, 1.34, 3.18];
     });
-    b.cut(rows, 0, 7, { steps: 1, shade: a => .997 - .071 * Math.max(0, Math.sin(a)) });
+    // Give the ends enough rake to meet the adjoining raised rib even
+    // on a nearly horizontal ray. The relief stays 2 mm proud throughout.
+    const first = rows[0], last = rows[steps];
+    if (!first || !last) throw new Error('Missing star tip');
+    const dx = last[0] - first[0], dy = last[1] - first[1];
+    const angle = Math.atan2(dx, (dy < 0 ? -1 : 1) * Math.max(Math.abs(dy), .33 * Math.abs(dx)));
+    b.cut(rows, 0, 7, { angle, steps: 1, shade: a => .997 - .071 * Math.max(0, Math.sin(a)) });
   }
 }
 

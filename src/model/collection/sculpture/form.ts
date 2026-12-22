@@ -46,7 +46,7 @@ export const CARVINGS: Readonly<Record<number, Carving>> = Object.freeze({
   12547: { build: frog, triangles: 97_000, reach: 3.2 },
   11952: { build: ruth, triangles: 187_000, reach: 3.75 },
   10912: { build: melvin, triangles: 228_000, reach: 4.42 },
-  10909: { build: milmore, triangles: 148_000, reach: 3.5 },
+  10909: { build: milmore, triangles: 203_000, reach: 4.45 },
   11998: { build: diana, triangles: 171_000, reach: 5.15 },
   11951: { build: nydia, triangles: 202_000, reach: 3.85 },
   247173: { build: eirene, triangles: 198_000, reach: 4 },

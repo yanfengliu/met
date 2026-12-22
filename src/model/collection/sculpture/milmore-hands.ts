@@ -94,7 +94,7 @@ function carve(b: Stone): void {
     [825, 149, 91, 17, 13.5, -15.2], [822, 146, 88, 15.6, 11.2, -13.4],
     [820, 144, 83, 12, 8, -10.5], [818, 142, 80, 7, 5.4, -6]], 13, 32, {
     angle: -2.306, steps: 3, polish: 1,
-    shade: (a, t) => .982 - .074 * Math.exp(-(((t * 26 - 4.8) / .58) ** 2)) * Math.max(0, Math.cos(a)),
+    shade: (a, t) => .99 - .047 * Math.exp(-(((t * 26 - 3.1) / .63) ** 2)) * Math.max(0, Math.cos(a)),
     shape: ([x, y, z], a, t) => {
       const c = Math.cos(a), s = Math.sin(a);
       const shoulder = Math.exp(-(((t * 26 - 7.2) / 2.53) ** 2));

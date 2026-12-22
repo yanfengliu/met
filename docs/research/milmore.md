@@ -25,13 +25,23 @@ I checked the assembled geometry in a perspective view from (−0.845, 0.763, 11
 | Peak of leading wing | 392, 47 | 391, 48 | 391, 48 |
 | Lowest feather on the left | 209, 930 | 209, 930 | 209, 932 |
 | Lowest feather on the right | 737, 856 | 737, 858 | 737, 858 |
-| Crown of hood | 507, 88 | 507, 89 | 506, 89 |
-| Hanging sleeve | 644, 511 | 647, 511 | 644, 508 |
+| Crown of hood | 507, 88 | 506, 89 | 506, 89 |
+| Hanging sleeve | 644, 511 | 646, 513 | 648, 513 |
 | Poppy | 510, 586 | 511, 586 | 513, 585 |
-| Angel's nose | 555, 185 | 554, 183 | 555, 181 |
-| Sculptor's nose | 1021, 225 | 1021, 225 | 1023, 227 |
+| Angel's nose | 555, 185 | 555, 182 | 556, 182 |
+| Sculptor's nose | 1021, 225 | 1021, 225 | 1020, 226 |
+| Sculptor's raised armhole | 988, 330 | 987, 330 | 988, 329 |
+| Left shirt tail | 895, 570 | 894, 570 | 894, 570 |
+| Right shirt tail | 1058, 546 | 1058, 547 | 1057, 547 |
+| Cloth below the bent knee | 925, 811 | 925, 811 | 925, 811 |
 | Head of chisel | 865, 98 | 864, 99 | 864, 99 |
-| Raised shoe | 1018, 844 | 1018, 844 | 1019, 844 |
-| Heel at base | 1100, 935 | 1103, 935 | 1104, 935 |
+| Raised shoe | 1018, 844 | 1018, 844 | 1017, 843 |
+| Heel at base | 1100, 935 | 1100, 935 | 1098, 935 |
 
-Both levels use the same hand-drawn body sections and profile lines. The close version adds the small coverts, pins, carved lettering and finer folds, with a curved return at the hood and sleeve hems. The lettering uses narrow V-shaped channels whose lips sit slightly above the field. The fingers follow an arc about the chisel's inclined axis. The tests check that the chisel physically meets the sphinx and both hands in each version. The widths and hidden backs of the folds, the exact projection of the limbs, the rear of the stone and the individual feather and hair patterns remain estimates from the available angles. The assembled relief uses closed, overlapping surfaces.
+Both levels use the same hand-drawn body sections and profile lines. The hood turns down from a double arch to the angel's left shoulder in the image. The gathered edge of the upper garment lifts over the long fold at her hip. A shorter set of creases appears between this edge and the skirt. At the right, the raised armhole and the two shoulder blades follow the twist of the sculptor's shirt down to the sash. Each side of the bent shin follows a separate curve in DT96. Rotating the cross sections between those curves brings the heel and the underside of his raised shoe towards us. One fold of the rolled cloth falls in front of the shin and another hangs behind the ankle.
+
+I estimated the two horizontal bearing surfaces at 95 and 643 mm above the bottom of the marble from DT96. The lower one supports the sculptor's standing foot and the upper one his bent knee. At both resolutions, tests cast rays up at the toe, heel and knee, check the joins at the waist and shoulders and verify that the chisel meets the sphinx and both hands. The fingers follow an arc about the chisel's inclined axis.
+
+The narrow shirt tail turns behind the sculptor's hip. Its seam must spread slightly at the sash to keep the folded edge from crossing the lining. A vertical seam there produced a 2.46 mm inverted pocket in a walking query. The test checks the four original crossing lines on the installed relief and the shirt alone on grids of 64 and 208 lines per side at each resolution.
+
+The close version adds the smaller coverts, pins, carved lettering and finer folds, with a curved return at the hood and sleeve hems. The lettering uses narrow V-shaped channels whose lips sit slightly above the field. A common warm off-white stone colour keeps both figures in the same marble. It is a visual estimate under the simulated court lighting. The assembled relief uses closed, overlapping surfaces. Some visible joins remain at the hair, sleeve and knee. The widths and hidden backs of the folds, the projection of the limbs, the unfinished surface of the sphinx, the rear of the stone and the individual feather and hair patterns remain estimates from the available angles.

@@ -20,5 +20,5 @@ export function milmore(near: boolean): Built {
   sculptor(b);
   hands(b);
   faces(b);
-  return b.finish({ marble: { colour: '#e6ded2', roughness: .43, metalness: 0 } });
+  return b.finish({ marble: { colour: '#ebe4d8', roughness: .45, metalness: 0, shading: .85 } });
 }
