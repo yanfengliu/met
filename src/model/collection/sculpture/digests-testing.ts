@@ -5,7 +5,7 @@ import { CATALOGUE } from '../catalogue.js';
 import { carvingDetail } from './form.js';
 
 export const CARVING_DIGESTS: Readonly<Record<number, string>> = {
-  11476: '71981249',
+  11476: 'f16564a7',
   10105: 'abbaebd2',
   12004: '1461d4b9',
   11477: 'ad811317',

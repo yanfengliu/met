@@ -7,16 +7,18 @@ import type { Limb } from './limb.js';
 import type { Out } from './out.js';
 import { add, rot, smooth } from './vec.js';
 import type { V3 } from './vec.js';
-import { cradle, reach } from './bacchante-arms.js';
+import { cradle, fingertips, reach } from './bacchante-arms.js';
 import { lift, planted, toes } from './bacchante-feet.js';
 import { planes } from './bacchante-planes.js';
+
+type Leg = Limb | ((cage: Cage, ring: number[]) => void);
 
 /** Upper arms and legs are part of the trunk, including the two webs under the
  * arms. The line dividing the lower ring into two loops is the saddle between
  * the legs. Its three vertices belong to both loops in opposite order. */
 export function figure(
   cage: Cage, trunk: number[][], saddle: readonly V3[], shoulder: number,
-  left: Limb, right: Limb, raised: Limb, supporting: Limb,
+  left: Limb, right: Limb, raised: Leg, supporting: Leg,
 ): void {
   const base = trunk[0] ?? [];
   const mid = cage.row(saddle);
@@ -29,8 +31,12 @@ export function figure(
   const ring = (loop: number[], offset: number): number[] =>
     loop.slice(offset).concat(loop.slice(0, offset));
   // Offset the first ring towards the midline to follow the inward turn.
-  branch(cage, ring([...base.slice(0, 13).reverse(), ...mid], 11), raised);
-  branch(cage, ring([base[0] ?? 0, ...base.slice(12).reverse(), ...mid.reverse()], 2), supporting);
+  const leg = (root: number[], pose: Leg): void => {
+    if (typeof pose === 'function') pose(cage, root);
+    else branch(cage, root, pose);
+  };
+  leg(ring([...base.slice(0, 13).reverse(), ...mid], 11), raised);
+  leg(ring([base[0] ?? 0, ...base.slice(12).reverse(), ...mid.reverse()], 2), supporting);
 }
 
 // Centres, half widths, half depths, rotation around the spine, lateral rise.
@@ -111,7 +117,7 @@ export function bacchanteBody(out: Out): void {
     figure(cage, body(cage), [[-66, 978, -7], [-59, 958, -56], [-47, 959, -103]],
       14, cradle, reach, lift, planted);
     const first = out.vertexCount;
-    cage.draw(out);
+    cage.draw(out, out.far ? 0 : 2, out.far ? undefined : fingertips);
     planes(out, first);
   });
   toes(out);

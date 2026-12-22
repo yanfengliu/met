@@ -19,12 +19,18 @@ The CC0 statements apply to the specific files at Commons. The current object re
 
 I marked 43 features across the three photographs and used the rim of the circular bronze base as a common origin. A least-squares fit of the camera angles and scale gave working estimates of their positions in three dimensions. The main figures use branching subdivision surfaces through the shoulders, wrists, palms and hips. The two heads have separate profiles. The finish combines local variation in colour, normal and roughness with the court's bronze material.
 
-The test projects the finished sculpture into each photograph at 1200 pixels high and compares 34 points to the nearest projected vertex of the named part. The error below is the largest distance among those points in each view. The camera angles are estimates relative to DT251834. These checks constrain the gesture and silhouette. They cannot certify the intervening surface or the visibility of a particular point.
+I revisited the child and the two hands using enlarged details from the same three plates. I marked the raised toe, knee and ankle, the lower knee and thigh, the child's splayed hand and the dancer's index finger in each. The test projects the finished sculpture into each photograph at 1200 pixels high and compares 55 points, including those 21 additional marks, to the nearest projected vertex of the named part. The error below is the largest distance among those points in each view. The camera angles are estimates relative to DT251834. These checks constrain the gesture and silhouette. They cannot certify the intervening surface or the visibility of a particular point.
 
 | Photograph | Study width | Yaw | Points | Largest close error | Largest distant error |
 | --- | --- | --- | --- | --- | --- |
-| DT251834 | 960 px | 0° | 15 | 2.84 px | 4.45 px |
-| 4603-POS.IT | 945 px | +29.73° | 9 | 4.18 px | 4.92 px |
-| ap97.19.R | 798 px | −18.99° | 10 | 1.77 px | 3.39 px |
+| DT251834 | 960 px | 0° | 22 | 3.95 px | 4.51 px |
+| 4603-POS.IT | 945 px | +29.73° | 16 | 4.40 px | 4.83 px |
+| ap97.19.R | 798 px | −18.99° | 17 | 1.89 px | 4.55 px |
+
+## Knees, hands and supports
+
+The child's raised shin folds tightly against the thigh, with the toes turning towards the viewer. The lower shin turns back under the dancer's supporting forearm. This bend appears clearly in 4603-POS.IT. From a low angle in the court the knee can hide much of that foot. I checked the installed figure at 30° to either side and from below, and adjusted the folds and the width of the instep. Each leg runs continuously from hip to forefoot. Each toe has a separate closed root that overlaps the foot. On the model, cross sections through the lower leg from knee to ankle measure about 60, 52 and 40 mm across. These are checks on the model's taper. The photographs give no direct measurement of these widths.
+
+The dancer's thumb and curled fingers meet the vine. Her other fingers wrap around the child's ribs. The child's raised elbow rests on her arm, fingers around a trailing lock. The free hand lies across the belly. The model uses small overlaps where surfaces press together. At both levels of detail the test finds contact within 9 mm of each of the five intended grips on the vine and four fingertips at the ribs. It checks the depth of the elbow against the shoulder, the contact of three fingers on the belly and the thickness of the raised instep. The precise tucked finger positions, course of the stem through the fist, broken end of the sprig and contours inside the knee folds remain estimates.
 
 The Bulletin cover and 4603-POS.IT show a nearly vertical return from the ball of the right foot into the base and a short, low ledge of toes ahead of it. DT251834 resolves separate toes. I represented that load-bearing shape by a continuous ball and five tapered, overlapping toes. From the extreme side the digits overlap visually and the contact still has a short, squared silhouette. The photographs do not resolve the underside or establish a separate metal web, so I have not added one. The left foot hangs clear. The unseen back, the thickness of the grape stems, the exact paths of the curls and the local patina remain estimates.
