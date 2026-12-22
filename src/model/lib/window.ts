@@ -277,6 +277,13 @@ export interface SwingingPart {
 /** Each door's `leaf` and `leafGlass` geometry, to its leaves' parts of it (`doorLeavesOf`). */
 const leafParts = new WeakMap<THREE.BufferGeometry, readonly SwingingPart[]>();
 
+/** The slab behind projecting hardware. A pick through the seam must stop at
+ * this depth, even when the pulls extend beyond the door frame on both faces. */
+const fittedDepths = new WeakMap<THREE.BufferGeometry, readonly [number, number]>();
+export function fittedLeafDepth(geometry: THREE.BufferGeometry): readonly [number, number] | undefined {
+  return fittedDepths.get(geometry);
+}
+
 /**
  * The leaves that make up `geometry` when it is a door's `leaf` or `leafGlass` (doorUnit), each with its own geometry, hinge and swing, from −X; undefined
  * for any other geometry. A door layer turns each about its hinge in place of the closed piece (src/viewer/doors.ts).
@@ -401,6 +408,7 @@ export function doorUnit(params: DoorParams): DoorParts {
       leaf: all.build(),
       leaves: Object.freeze(leaves),
     };
+    if (full.entranceFittings && full.glazed) fittedDepths.set(parts.leaf, Object.freeze([zc - t / 2, zc + t / 2] as const));
     leafParts.set(parts.leaf, Object.freeze(leaves.map((l) => Object.freeze({ geometry: l.panel, hinge: l.hinge, swing: l.swing }))));
     if (full.glazed) {
       parts.leafGlass = sheet(allGlass.build());

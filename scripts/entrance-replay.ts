@@ -12,7 +12,7 @@ import type * as Film from './entrance-film.js';
 const { player, webm, videoFrame } = await import(new URL('./entrance-film.ts', import.meta.url).href) as typeof Film;
 const option = (flag: string, fallback: string): string => process.argv.find((v) => v.startsWith(flag + '='))?.slice(flag.length + 1) ?? fallback;
 const quick = process.argv.includes('--quick');
-const dir = resolve(option('--out', 'output/entrance'));
+const dir = resolve(option('--out', quick ? 'output/entrance-draft' : 'output/entrance'));
 const port = Number(process.env['MET_PORT'] ?? 5310);
 const size = { width: 1600, height: 900 };
 const door = 'hunt-entrance-middle';
@@ -178,19 +178,24 @@ async function timing(page: Page) {
       const tick = (): Promise<number> => new Promise((resolveFrame) => requestAnimationFrame(resolveFrame));
       for (let i = 0; i < 32; i++) await tick();
       const intervals: number[] = [];
-      const count = met.perf.framesRendered;
       let start = await tick();
-      const z = met.walk.eye?.[2] ?? 0;
+      let last = met.perf.lastDrawn;
+      const count = last.frame;
+      const z = last.camera[2];
       for (let i = 0; i < 180; i++) {
         const now = await tick();
-        intervals.push(now - start);
+        const current = met.perf.lastDrawn;
+        // An idle frame at the closed doors must never improve the result.
+        if (current.frame > last.frame && current.camera[2] < last.camera[2] - .001) intervals.push(now - start);
+        last = current;
         start = now;
       }
-      const distance = z - (met.walk.eye?.[2] ?? 0);
+      const distance = z - last.camera[2];
       const sorted = [...intervals].sort((a, b) => a - b);
+      const moving = sorted.length;
       return { device, buffer: [gl.drawingBufferWidth, gl.drawingBufferHeight], distance,
-        rendered: met.perf.framesRendered - count, ready: met.perf.readyMs, build: met.perf.buildMs, work: met.walk.frameMs,
-        median: sorted[89], p95: sorted[170], intervals, gpuSyncMs: met.benchmark(12) };
+        rendered: last.frame - count, moving, ready: met.perf.readyMs, build: met.perf.buildMs, work: met.walk.frameMs,
+        median: sorted[Math.ceil(moving * .5) - 1], p95: sorted[Math.ceil(moving * .95) - 1], intervals, gpuSyncMs: met.benchmark(12) };
     });
   } finally { await page.keyboard.up('w'); }
 }
@@ -217,6 +222,8 @@ try {
       }
       await controlled(page);
       const samples = await replay(page, 60, true, true);
+      const camera = await page.evaluate(() => window.__met?.camera);
+      assert.deepEqual(camera?.position, samples.at(-1)?.eye, 'Save the final camera of the filmed walk');
       let comparison = null;
       if (!quick) {
         const slower = await replay(page, 30, true, false);
@@ -228,9 +235,8 @@ try {
         console.log('Largest difference before E (m)', control);
         assert.ok(control < .021);
         comparison = { maxZDifferenceM: drift, beforeEDifferenceM: control };
-        assert.ok(perf && perf.distance > 1 && perf.rendered >= 150);
+        assert.ok(perf && perf.distance > 1 && perf.moving >= 150, 'Insufficient moving frames before door contact');
       }
-      const camera = await page.evaluate(() => window.__met?.camera);
       writeFileSync(join(dir, 'run.json'), JSON.stringify({ size, camera, cameras, query, seconds, seed, fps, events, drags, perf, comparison,
         filmTime: 'video frame i samples the walk at i / 30 + 1 / 60 seconds', stillFov: 45,
         quality: 'Default, DPR 1, ACES exposure 1, native WebGL2, no frame generation', errors }, null, 2));

@@ -7,14 +7,14 @@
  * hit query alone (src/viewer/pick.ts `register` with `zoom: false`; src/viewer/doors.ts `registerWith`), tagged with their doors: it is in no scene, so
  * no camera draws it, and the zoom's pick passes it, heading only for what is drawn (work unit 2, review 18, F50); nothing else reads it: no shadow, no cap
  * pass, no collision. Walls in front still hide a box, as they hide the leaves, and the section cut passes through it above the cut, as through them.
- * Bound: a box covers its door's closed pieces' boxes, which for a door unit's leaves is the opening its frame leaves them; it holds a door's pieces
+ * Bound: a box covers the opening only as deep as the leaves, excluding projecting fittings. It holds a door's pieces
  * placed at one matrix, as a door unit's are, or at matrices that move each other's boxes rigidly.
  */
 import { Box3, BoxGeometry, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, Vector3 } from 'three';
 import type { BufferGeometry } from 'three';
 
 import type { PieceTag } from '../build/types.js';
-import { LEAF_GAP } from '../model/lib/window.js';
+import { fittedLeafDepth, LEAF_GAP } from '../model/lib/window.js';
 
 /** One door as the doorways need it: its tag, and its closed pieces, each a geometry at its final world matrix. */
 export interface DoorwayOf {
@@ -80,7 +80,11 @@ function doorwayBox(door: DoorwayOf): Matrix4 {
   const box = new Box3();
   for (const { geometry, matrix } of door.pieces) {
     if (geometry.boundingBox === null) geometry.computeBoundingBox();
-    const own = geometry.boundingBox ?? new Box3();
+    const own = geometry.boundingBox?.clone() ?? new Box3();
+    // The closed leaf is between its two hinge faces. The eye can hit a real pull
+    // ahead of it, but the same depth at the jamb must still belong to the jamb.
+    const depth = fittedLeafDepth(geometry);
+    if (depth) [own.min.z, own.max.z] = depth;
     const into = new Matrix4().multiplyMatrices(toFirst, matrix);
     for (let c = 0; c < 8; c += 1) box.expandByPoint(corner.set((c & 1) !== 0 ? own.max.x : own.min.x, (c & 2) !== 0 ? own.max.y : own.min.y, (c & 4) !== 0 ? own.max.z : own.min.z).applyMatrix4(into));
   }

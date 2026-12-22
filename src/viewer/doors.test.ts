@@ -19,6 +19,8 @@ import { firstDifference, random, snapshot } from '../build/testing.js';
 import { Timeline } from '../build/timeline.js';
 import type { PieceTag, StepDef } from '../build/types.js';
 import { doorLeavesOf, doorUnit } from '../model/lib/window.js';
+import { ENTRANCE_DOOR_Z, entranceDoor } from '../model/hunt/arches.js';
+import { MAIN } from '../model/hunt/dims.js';
 import { GeometryBvhs } from '../walk/bvh-cache.js';
 import { CapPass } from './cap-pass.js';
 import { DoorLayer, SWING_SECONDS, ease, hingeTurn } from './doors.js';
@@ -285,6 +287,31 @@ describe('the door layer', () => {
         }
       }
     }
+  });
+
+  it('keeps the projecting pulls pickable without masking the fixed jamb at an angle', () => {
+    const d = entranceDoor();
+    const m = new Matrix4().makeTranslation(0, MAIN, ENTRANCE_DOOR_Z);
+    const timeline = new Timeline([step('entrance', (kit) => {
+      kit.add(d.frame, bronze, m);
+      kit.addTagged(d.leaf, bronze, m, tag('middle'));
+      if (d.leafGlass) kit.addTagged(d.leafGlass, glass, m, tag('middle'));
+    })]);
+    const layer = new DoorLayer(timeline.steps, (i) => timeline.restingPieces(i), [{ id: 'middle', locked: false }], doorLeavesOf, 'closed');
+    const picker = new ModelPicker(timeline.steps.flatMap(s => s.meshes), new GeometryBvhs(), -1, { enabled: false, height: 0 }, new Layers(), (mesh, i) => timeline.tagOf(mesh, i));
+    layer.registerWith(picker);
+    const shoot = (x: number, y: number, z: number) => {
+      const eye = new Vector3(0, 5.71, -1.10);
+      const ray = new Ray(eye, new Vector3(x, y, z).sub(eye).normalize());
+      return picker.hit(ray, { accept: t => t?.kind === 'door', throughTransparent: true });
+    };
+    for (const sign of [-1, 1]) {
+      expect(shoot(sign * .70, 5.71, ENTRANCE_DOOR_Z)).toBeNull();
+      const pull = shoot(sign * .049, MAIN + 1.03, ENTRANCE_DOOR_Z + .043);
+      expect(pull?.tag?.id).toBe('middle');
+      expect(pull?.distance).toBeLessThan(.78);
+    }
+    expect(shoot(0, 5.71, ENTRANCE_DOOR_Z)?.tag?.id).toBe('middle');
   });
 
   it('stands a closed door’s doorway for the hit query alone, over its leaves and the gaps round them, which the zoom passes, and takes it away while the door opens (review 17, F46; review 18, F50)', () => {
