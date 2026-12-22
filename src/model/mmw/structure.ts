@@ -5,15 +5,17 @@
 import type { Material } from 'three';
 
 import type { Kit } from '../../build/types.js';
+import { paving } from '../collection/paving.js';
 import { palette } from '../palette.js';
-import { FOOTING_DEPTH, LEVEL_G, OUTER_WALL, SLAB } from './dims.js';
+import { FOOTING_DEPTH, LEVEL_G, OUTER_WALL, PARTITION, SLAB, SOUTH_LINK } from './dims.js';
+import { buildJaharis, jaharisWall } from './jaharis.js';
 import { MAP_WALLS } from './plan-data.js';
 import { addBox } from './shapes.js';
 import { insideAny, subtract } from './wings.js';
 import type { Rect, Storey, Wing } from './wings.js';
 
 /** Interior masonry partitions on the map's room lines, centred on them. E: the section cut reads them as solid. The collection hangs a relief on one (src/model/collection/spaces-b.ts). */
-export const PARTITION = 0.45;
+export { PARTITION } from './dims.js';
 
 /** Lays one slab: the union of `rects` less `voids`, its top at `y`. */
 function slab(kit: Kit, material: Material, rects: readonly Rect[], voids: readonly Rect[], y: number, thickness: number): void {
@@ -45,7 +47,11 @@ export function buildFloors(kit: Kit, wings: readonly Wing[]): void {
   wings.forEach((wing) => {
     wing.storeys.forEach((storey) => {
       if (storey.level === 'G') return;
-      slab(kit, palette.stoneFloor, storey.slab, storey.voids ?? [], storey.y, SLAB);
+      if (wing.block === 'south-j' && storey.level === '1') {
+        const gallery: Rect = [SOUTH_LINK.x0, -22.1, SOUTH_LINK.x1, -13];
+        slab(kit, palette.stoneFloor, storey.slab, [...(storey.voids ?? []), gallery], storey.y, SLAB);
+        slab(kit, paving('greek'), [gallery], storey.voids ?? [], storey.y, SLAB);
+      } else slab(kit, palette.stoneFloor, storey.slab, storey.voids ?? [], storey.y, SLAB);
     });
   });
 }
@@ -62,8 +68,10 @@ function wallTop(wing: Wing, index: number, storey: Storey, x: number, z: number
 export function buildPartitions(kit: Kit, wings: readonly Wing[], skip: readonly Rect[] = []): void {
   wings.forEach((wing) => {
     const walls = MAP_WALLS[wing.block];
+    if (wing.block === 'south-j') buildJaharis(kit);
     wing.storeys.forEach((storey, s) => {
       for (const [x0, z0, x1, z1] of walls[storey.level] ?? []) {
+        if (wing.block === 'south-j' && storey.level === '1' && jaharisWall(z0, z1)) continue;
         const mx = (x0 + x1) / 2;
         const mz = (z0 + z1) / 2;
         if (insideAny(skip, mx, mz)) continue;

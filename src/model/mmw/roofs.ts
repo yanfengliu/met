@@ -16,6 +16,7 @@ import type { Kit } from '../../build/types.js';
 import { MeshBuilder, ridgeSkylight } from '../lib/index.js';
 import { palette } from '../palette.js';
 import { END_PARAPET_Y, END_ROOF_Y, LEVEL_2_FRONT, LEVEL_2_NORTH, LINK_ROOF_Y, LINK_TIER, MORGAN_ROOF_Y, PARTY_WALL, SLAB, SOUTH_HIP_RISE, SOUTH_LINK } from './dims.js';
+import { DIFFUSER } from './jaharis-plan.js';
 import { mmwMaterials } from './materials.js';
 import { merged } from './merge.js';
 import { addBox, placed } from './shapes.js';
@@ -169,12 +170,16 @@ export function buildSouthRoofs(kit: Kit): void {
   const j = interior('south-j');
   const well1 = wing('south-j').lightWells[0]?.rect;
   deck(kit, mmwMaterials.roofDeck, j, [SOUTH_SKYLIGHT_153, SOUTH_FRONT_RANGE, ...(well1 === undefined ? [] : [well1])], LINK_ROOF_Y);
-  deck(kit, mmwMaterials.roofDeck, [SOUTH_SKYLIGHT_153, SOUTH_FRONT_RANGE], [], LINK_ROOF_Y - 0.5);
+  deck(kit, mmwMaterials.roofDeck, [SOUTH_FRONT_RANGE], [], LINK_ROOF_Y - 0.5);
+  // Only the thin diffuser sits below the ridges of Gallery 153. A
+  // full 45 cm floor slab here would pass right through the coffers.
+  const [ax, az, bx, bz] = SOUTH_SKYLIGHT_153;
+  addBox(kit, mmwMaterials.roofDeck, ax, DIFFUSER - .016, az, bx, DIFFUSER, bz);
   ridges(
     kit,
     'south-ridges',
     [
-      { rect: SOUTH_SKYLIGHT_153, y: LINK_ROOF_Y - 0.5, alongX: true, pitch: 28 },
+      { rect: SOUTH_SKYLIGHT_153, y: DIFFUSER, alongX: true, pitch: 28 },
       { rect: SOUTH_FRONT_RANGE, y: LINK_ROOF_Y - 0.5, alongX: true, pitch: 22 },
     ],
   );

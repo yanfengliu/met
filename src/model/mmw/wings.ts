@@ -3,6 +3,7 @@
  * Plan positions are the Met floor map's (interior.md, Plan source) moved into the world frame with MAP_Z_SHIFT, rounded to 5 cm; levels are dims.ts's.
  */
 import { LEVEL_1, LEVEL_1M_SOUTH, LEVEL_2_FRONT, LEVEL_2_NORTH, LEVEL_3_NORTH, LEVEL_G, LINK_ROOF_Y, END_ROOF_Y, MORGAN, MORGAN_ROOF_Y, NORTH_END, NORTH_LINK, OUTER_WALL, PARTY_WALL, SLAB, SOUTH_END, SOUTH_LINK } from './dims.js';
+import { VAULT_WELL } from './jaharis-plan.js';
 import type { PlanBlock, PlanLevel } from './plan-data.js';
 
 /** An axis-aligned plan rectangle [x0, z0, x1, z1] in world metres. */
@@ -125,7 +126,7 @@ export const WINGS: readonly Wing[] = [
     storeys: [
       { level: 'G', y: LEVEL_G, top: LEVEL_1 - SLAB, slab: J_IN },
       { level: '1', y: LEVEL_1, top: LEVEL_2_FRONT - SLAB, slab: J_IN },
-      { level: '2', y: LEVEL_2_FRONT, top: LINK_UNDERSIDE, slab: J_IN },
+      { level: '2', y: LEVEL_2_FRONT, top: LINK_UNDERSIDE, slab: J_IN, voids: [VAULT_WELL] },
     ],
     roofVoids: [],
     // exterior.md section 2, well (1).

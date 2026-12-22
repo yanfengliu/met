@@ -1,0 +1,104 @@
+/** Cool honed stone at 153, warmer paving around the court. All positions
+ * are in building metres, including the separate landing below the bank.
+ * Keep one linear-light program and one two-channel tile for each room. */
+import { DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, RGFormat, Vector4 } from 'three';
+
+import { surfaced } from '../finishes.js';
+import { MAIN_FLOOR_Y } from '../frame.js';
+import { CENTRE, HALFWIDTH, NORTH, SOUTH } from '../mmw/jaharis-plan.js';
+import { COURT_AXIS_Z, COURT_POOL } from '../roche-north/plan.js';
+import { textureUniform } from '../texture-uniform.js';
+import { BOUNDS, installations } from './floor-casters.js';
+import type { FloorRoom } from './floor-casters.js';
+import { pavingShade, SCALE } from './sculpture/paving-shade.js';
+
+function illumination(room: FloorRoom): DataTexture {
+  const r = BOUNDS[room];
+  const map = new DataTexture(pavingShade(r, installations(room)), r.width, r.height, RGFormat);
+  map.name = room + '-exhibit-light';
+  map.magFilter = LinearFilter;
+  map.minFilter = LinearMipmapLinearFilter;
+  map.generateMipmaps = true;
+  map.anisotropy = 4;
+  map.needsUpdate = true;
+  return map;
+}
+
+const { minX, maxX, minZ, maxZ } = COURT_POOL;
+const colour = /* glsl */ `
+  if (vBuildingNormal.y > .98) {
+    bool greek = p.x < 0.;
+    float h = p.y - ${MAIN_FLOOR_Y.toFixed(3)};
+    vec2 floorSlot = (p.xz - plate.xy) * plate.zw;
+    vec2 shadow = texture(exhibitShade, floorSlot).rg;
+    vec2 floorUV = vec2(p.x, p.z - (greek ? ${CENTRE.toFixed(5)} : ${COURT_AXIS_Z.toFixed(5)}));
+    vec2 course = greek ? vec2(1.187, 1.235) : vec2(1.512, 1.483);
+    vec2 blocks = floorUV / course + vec2(.312, .5);
+    vec2 footprintXZ = fwidth(floorUV);
+    float pore = joint(blocks, course, footprintXZ, greek ? .00172 : .0027);
+    float lip = joint(blocks, course, footprintXZ, greek ? .0035 : .0041);
+    float tint = stoneSeed(floor(blocks)) - .5;
+    vec2 face = floorUV * mat2(.594,.28,-.27,.627) + tint * 2.715;
+    vec4 plateGrain = texture(finishGrain, face);
+    vec4 streak = texture(finishGrain, face * vec2(.71, .87) + .33 * plateGrain.r);
+    float polishMark = (.82 - .55 * smoothstep(.01,.12,pitch)) * (.051 * streak.g + .049 * plateGrain.g);
+    float vein = plateGrain.r - .5;
+    float ash = .20 * tint + .11 * vein + .059 * cloud + .064 * fleck + polishMark;
+    float edge = .19 * lip - .61 * pore;
+    vec3 stone = greek ? vec3(.338,.332,.334) : vec3(.52,.451,.343);
+    stone *= vec3(1. + ash + edge) + (.13 * tint + .07 * cloud) * vec3(.84,.28,-.43);
+    float skylight = 1.;
+    float shade = shadow.r;
+    vec3 tintLight = vec3(1.);
+    if (greek) {
+      float offset = abs(floorUV.y);
+      float ends = min(p.x - (${SOUTH.toFixed(3)}), ${NORTH.toFixed(3)} - p.x);
+      float doorX = abs(mod(p.x + 67.325 + 5.4,10.8) - 5.4);
+      float room = max(${HALFWIDTH.toFixed(4)} - offset, .91 - doorX);
+      float pier = length(vec2(ends - .165, offset - 2.626));
+      float jamb = length(vec2(ends, max(0., 3.71 - offset)));
+      float contact = max(0., min(room, min(pier - .51, jamb)));
+      shade *= (1. - .43 * exp(-contact * 14.)) * (1. - .23 * exp(-contact * 1.81));
+      skylight = (.91 + .23 * exp(-.14 * offset * offset)) * (.67 + .33 * smoothstep(-.4,4.7,ends));
+      float sun = exp(-.27 * pow(abs(mod(p.x + 68.9 + 5.6, 11.2) - 5.6), 2.));
+      skylight *= 1. + .07 * sun;
+      tintLight = vec3(.974,1.009,1.08);
+    } else {
+      vec2 edgePool = abs(floorUV - vec2(${((minX + maxX) / 2).toFixed(4)}, ${((minZ + maxZ) / 2 - COURT_AXIS_Z).toFixed(4)}))
+        - vec2(${((maxX - minX) / 2).toFixed(4)}, ${((maxZ - minZ) / 2).toFixed(4)});
+      float pool = length(max(vec2(0.),edgePool));
+      float wall = min(p.x - 59.17, 92.33 - p.x);
+      float contact = max(0., min(pool, abs(wall)));
+      shade *= (1. - .38 * exp(-18. * contact)) * (1. - .195 * exp(-contact * 2.4));
+      float roof = .5 + .5 * cos(1.08143 * (p.x - 61.91));
+      skylight = (.85 + .13 * roof) * (.8 + .2 * smoothstep(0., 7., abs(wall)));
+      tintLight = mix(vec3(1.004,.968,.898), vec3(.923,.968,1.003), smoothstep(-6.,12.,-floorUV.y));
+    }
+    float cool = greek ? .82 : .94;
+    vec3 spill = vec3(.34,.222,.105) * shadow.g;
+    diffuseColor.rgb = stone * shade * (skylight * tintLight * cool + spill);
+    roughnessFactor = clamp((greek ? .39 : .47) + .15 * tint + .08 * vein + .07 * pore + .06 * abs(h), .31, .63);
+  }
+`;
+
+const cache = new Map<FloorRoom, MeshStandardMaterial>();
+export function paving(room: FloorRoom): MeshStandardMaterial {
+  const hit = cache.get(room);
+  if (hit) return hit;
+  const material = surfaced(new MeshStandardMaterial({
+    name: room + '-paving', color: room === 'greek' ? 0xaca79e : 0xc3b298, roughness: .62,
+  }), 'plaster');
+  const prepare = material.onBeforeCompile.bind(material);
+  const light = textureUniform(material, () => illumination(room));
+  const r = BOUNDS[room];
+  material.customProgramCacheKey = () => 'met-paving';
+  material.onBeforeCompile = (shader, renderer) => {
+    prepare(shader, renderer);
+    shader.uniforms['exhibitShade'] = light;
+    shader.uniforms['plate'] = { value: new Vector4(r.x, r.z, SCALE / r.width, SCALE / r.height) };
+    shader.fragmentShader = 'uniform sampler2D exhibitShade; uniform vec4 plate;\n' +
+      shader.fragmentShader.replace('#include <metalnessmap_fragment>', colour + '\n#include <metalnessmap_fragment>');
+  };
+  cache.set(room, material);
+  return material;
+}

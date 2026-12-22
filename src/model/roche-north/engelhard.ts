@@ -8,6 +8,7 @@ import { CylinderGeometry, Matrix4, Quaternion, Vector3 } from 'three';
 
 import { curtainWall, hedge, hippedSkylight, stairFlight } from '../lib/index.js';
 import type { Kit } from '../../build/types.js';
+import { paving } from '../collection/paving.js';
 import { loggia } from './loggia.js';
 import { MAIN_FLOOR_Y } from '../frame.js';
 import { palette } from '../palette.js';
@@ -56,7 +57,7 @@ function post(kit: Kit, material: typeof areaMaterials.whiteSteel, x: number, z:
  * and east ends each have a short side stair behind the planting. */
 function landing(kit: Kit): void {
   const floor = TERRACE_Y, top = F + .48;
-  boxAt(kit, palette.granite, [TERRACE_X, floor - .08, WEST_EDGE], [BANK_FRONT_X, floor, EAST_EDGE]);
+  boxAt(kit, paving('court'), [TERRACE_X, floor - .08, WEST_EDGE], [BANK_FRONT_X, floor, EAST_EDGE]);
   const { minX, maxX, steps } = BED_STEPS;
   const stair = (width: number, x: number, z: number, yaw: number, run: number): void => {
     const flight = stairFlight({ width, steps, riser: (F - floor) / steps, tread: run / steps, nosing: .014 });
@@ -82,21 +83,13 @@ function landing(kit: Kit): void {
 function floor(kit: Kit): void {
   // Paving from the loggia strip to the terrace, under the cafe and along the east walk.
   const z0 = AW_WEST_Z_SOUTH + 0.4;
-  const nx = Math.round((TERRACE_X - COURT.southX) / 1.5);
-  const nz = Math.round((AW_EAST_Z - z0) / 1.5);
-  for (let i = 0; i < nx; i++) {
-    for (let k = 0; k < nz; k++) {
-      const x0 = COURT.southX + ((TERRACE_X - COURT.southX) * i) / nx;
-      const x1 = COURT.southX + ((TERRACE_X - COURT.southX) * (i + 1)) / nx;
-      const a = z0 + ((AW_EAST_Z - z0) * k) / nz;
-      const b = z0 + ((AW_EAST_Z - z0) * (k + 1)) / nz;
-      boxAt(kit, palette.stoneFloor, [x0 + 0.006, F - 0.08, a + 0.006], [x1 - 0.006, F, b - 0.006]);
-    }
-  }
+  // Keep the paving continuous around the pool. The course joints and
+  // their fine chamfers are resolved in building metres by the material.
+  boxAt(kit, paving('court'), [COURT.southX, F - .08, z0], [TERRACE_X, F, AW_EAST_Z]);
   // The cafe and east aisle continue straight at the upper level.
-  boxAt(kit, palette.stoneFloor, [TERRACE_X, F - .08, z0], [AW_STEP_X, F, WEST_EDGE]);
-  boxAt(kit, palette.stoneFloor, [AW_STEP_X, F - .08, AW1924.minZ], [BANK_FRONT_X, F, WEST_EDGE]);
-  boxAt(kit, palette.stoneFloor, [TERRACE_X, F - .08, EAST_EDGE], [BANK_FRONT_X, F, AW_EAST_Z]);
+  boxAt(kit, paving('court'), [TERRACE_X, F - .08, z0], [AW_STEP_X, F, WEST_EDGE]);
+  boxAt(kit, paving('court'), [AW_STEP_X, F - .08, AW1924.minZ], [BANK_FRONT_X, F, WEST_EDGE]);
+  boxAt(kit, paving('court'), [TERRACE_X, F - .08, EAST_EDGE], [BANK_FRONT_X, F, AW_EAST_Z]);
   landing(kit);
   // The small pool in the court's southern half: a stone curb and the water.
   const { minX, maxX, minZ, maxZ } = COURT_POOL;
