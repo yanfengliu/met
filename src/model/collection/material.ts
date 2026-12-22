@@ -198,15 +198,10 @@ export function artMaterial(name: string, surfaces: readonly ArtSurface[]): Mesh
 /** The plinths and vitrine bases: a painted, pale stone-grey finish. */
 export const plinthMaterial = surfaced(new MeshStandardMaterial({ name: 'collectionPlinth', color: new Color('#d3cfc6'), roughness: 0.85, metalness: 0 }), 'plaster');
 
-/** The same unit-box rails and beaded finish as the numbered galleries (interior-images.md #30). */
-export { gilt as giltMaterial } from '../galleries/decoration.js';
+/** The same profiled rails as the numbered galleries. */
+export { gilt as giltMaterial } from './frames.js';
 
-/** The vitrines' glass: clear, never casting shadows (transparent), solid to a walker. */
-export const vitrineGlass = (() => {
-  const material = new MeshStandardMaterial({ name: 'collectionVitrineGlass', color: new Color('#dfe8ea'), roughness: 0.05, metalness: 0, transparent: true, opacity: 0.18, depthWrite: false });
-  material.userData['castShadow'] = false;
-  return material;
-})();
+export { vitrineGlass } from './vitrine.js';
 
 /** Roughness and metalness of an object by its medium (the first word that matches): metals shine, glazed ceramics gleam, paint and stone are matte. */
 export function finishOf(medium: string, kind: string): { readonly roughness: number; readonly metalness: number } {

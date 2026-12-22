@@ -10,10 +10,11 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import type { BufferGeometry, Material } from 'three';
 
-import type { DetailForm, Kit, PieceTag, StepDef } from '../../build/types.js';
+import type { DetailForm, InstanceColour, Kit, PieceTag, StepDef } from '../../build/types.js';
 import type { ChapterId } from '../../build/chapters.js';
 import { armourDetail, armourFarGeometry, armourFarMaterial, armourProxyMatrix, armourProxyMaterial, isKitArmour } from './armour/far.js';
 import { CATALOGUE } from './catalogue.js';
+import { railColour } from './frames.js';
 import { block, bust, canvas, dish, figureGroup, jar, recumbentFigure, slab, standingFigure, unitBox } from './kinds.js';
 import { artMaterial, finishOf, giltMaterial, plinthMaterial, vitrineGlass } from './material.js';
 import type { ArtSurface } from './material.js';
@@ -47,6 +48,7 @@ export interface ArtPiece {
   readonly role: 'object' | 'plinth' | 'glass' | 'gilt' | 'armour' | 'proxy';
   readonly matrix: Matrix4;
   readonly detail?: DetailForm;
+  readonly colour?: InstanceColour;
 }
 
 const UP = new Vector3(0, 1, 0);
@@ -127,11 +129,12 @@ export function artworkPieces(entry: PlaceholderEntry, at: Placement, form = for
     if (border > 0) {
       const depth = d + FRAME_PROUD;
       const c = out(depth / 2);
-      const bar = (along: number, y: number, bw: number, bh: number): ArtPiece => {
+      const bar = (rail: 'top' | 'bottom' | 'left' | 'right', along: number, y: number, bw: number, bh: number): ArtPiece => {
         const p = c.clone().addScaledVector(side, along);
-        return { geometry: box, role: 'gilt', matrix: placed(p.x, y, p.z, at.facing, bw, bh, depth) };
+        return { geometry: box, role: 'gilt', matrix: placed(p.x, y, p.z, at.facing, bw, bh, depth), colour: railColour(entry, rail) };
       };
-      pieces.push(bar(0, bottom + h, w + 2 * border, border), bar(0, bottom - border, w + 2 * border, border), bar(-(w + border) / 2, bottom, border, h), bar((w + border) / 2, bottom, border, h));
+      pieces.push(bar('top', 0, bottom + h, w + 2 * border, border), bar('bottom', 0, bottom - border, w + 2 * border, border),
+        bar('left', -(w + border) / 2, bottom, border, h), bar('right', (w + border) / 2, bottom, border, h));
     }
     return pieces;
   }
@@ -223,7 +226,7 @@ export function collectionStep(def: CollectionStepDef): StepDef {
         if (artwork.length === 0) throw new Error(`Step "${def.id}": object ${String(id)} has no pieces; check its catalogue entry's display.`);
         const tag = artworkTag(id);
         for (const piece of artwork) {
-          if (piece.detail === undefined) kit.addTagged(piece.geometry, material[piece.role], piece.matrix, tag);
+          if (piece.detail === undefined) kit.addTagged(piece.geometry, material[piece.role], piece.matrix, tag, piece.colour);
           else kit.addDetailed(piece.geometry, material[piece.role], piece.matrix, tag, piece.detail);
         }
       });

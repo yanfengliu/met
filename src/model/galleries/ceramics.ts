@@ -10,6 +10,7 @@ import { dish } from '../collection/kinds.js';
 import type { PlaceholderEntry } from '../collection/types.js';
 import { MeshBuilder, lathe, sweep } from '../lib/index.js';
 import type { V2 } from '../lib/index.js';
+import { berlinProfile, MUSICIAN } from './berlin-profile.js';
 
 /** A handle or spout with an oval section, swept in the plane of the silhouette and capped at both ends. */
 function fitting(body: MeshBuilder, path: readonly V2[], radius: number, paired = false): void {
@@ -35,6 +36,7 @@ function vessel(profile: readonly V2[], fittings?: (body: MeshBuilder) => void):
 }
 
 const shapes = {
+  berlin: berlinProfile,
   amphora: () => vessel([
     [0, 0], [0.22, 0], [0.22, 0.036], [0.15, 0.065], [0.32, 0.22], [0.45, 0.4], [0.5, 0.54], [0.48, 0.62],
     [0.4, 0.69], [0.19, 0.77], [0.18, 0.92], [0.24, 0.95], [0.24, 1], [0.17, 1], [0.145, 0.9], [0, 0.84],
@@ -74,8 +76,9 @@ const shapes = {
 type Shape = keyof typeof shapes;
 const shared = new Map<Shape, BufferGeometry>();
 
-function shapeOf({ kind, objectName, size }: PlaceholderEntry): Shape | undefined {
+function shapeOf({ id, kind, objectName, size }: PlaceholderEntry): Shape | undefined {
   if (kind !== 'vessel') return undefined;
+  if (id === MUSICIAN) return 'berlin';
   const name = objectName.trim().toLowerCase();
   if (/\b(?:fragment|lid|cover|knob|bail|handle of|in the form of)\b/.test(name)) return undefined;
   if (/\b(?:dish|plate|bowl|basin)\b/.test(name) && size.d < size.w * 0.2 && Math.abs(size.h - size.w) < size.w * 0.1) return 'plate';

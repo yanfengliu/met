@@ -44,12 +44,15 @@ describe('named gallery vessels', () => {
       expect(ceramicOf(entry)).toBe(form);
       forms.add(form);
     }
-    expect(forms.size).toBe(8);
+    const berlin = shape(254896);
+    expect(berlin).toBeDefined();
+    expect(berlin).not.toBe(shape(248292));
+    expect(forms.size).toBe(9);
     const up = new Vector3(0, 1, 0);
     for (const form of forms) {
       expect(attributeProblems(form)).toEqual([]);
       expect(boxOf(form)).toEqual({ min: [-0.5, 0, -0.5], max: [0.5, 1, 0.5] });
-      expect(triangles(form)).toBeLessThanOrEqual(550);
+      expect(triangles(form)).toBeLessThanOrEqual(form === berlin ? 19000 : 550);
       expect(openAlong(form, up)).toBeNull();
       expect(inwardAlong(form, up, 32).worst).toBe(0);
       const parts = partVolumes(form, up);

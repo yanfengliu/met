@@ -8,12 +8,13 @@ import type { Material } from 'three';
 
 import type { Kit, StepDef } from '../../build/types.js';
 import { unitBox } from '../collection/kinds.js';
-import { plinthMaterial, vitrineGlass } from '../collection/material.js';
+import { giltMaterial, vitrineGlass } from '../collection/material.js';
 import { artworkTag } from '../collection/place.js';
 import type { PlaceholderEntry } from '../collection/types.js';
 import { MeshBuilder } from '../lib/index.js';
 import { cubiculum } from './cubiculum.js';
-import { amphora, gilt, MUSICIAN } from './decoration.js';
+import { amphora, MUSICIAN } from './berlin-painter.js';
+import { contact, deck } from './deck.js';
 import { displayOf, panelMatrix, piecesOf } from './display.js';
 import type { GalleryPlacement } from './display.js';
 import { atlasSlots, canvasMaterial, finishMaterial, linearOf, paintingAtlas, slotColour } from './material.js';
@@ -50,14 +51,18 @@ export function buildExhibit(kit: Kit, { at, entry }: Exhibit): void {
   const tag = artworkTag(entry.id);
   const slot = SLOTS.get(entry.id);
   if (at.panel) kit.add(unitBox(), panels, panelMatrix(display, at));
-  for (const { role, geometry, matrix } of piecesOf(display, at)) {
+  const pieces = piecesOf(display, at);
+  for (const { role, geometry, matrix, colour } of pieces) {
     if (role === 'object') {
       if (entry.id === MUSICIAN) kit.addTagged(geometry, amphora, matrix, tag);
       else if (entry.id === RAEMKAI) kit.addTagged(geometry, limestone, matrix, tag);
       else if (slot !== undefined) kit.addTagged(geometry, canvas(), matrix, tag, slotColour(slot, entry));
       else kit.addTagged(geometry, finishMaterial(entry.medium, display.entry.kind), matrix, tag, linearOf(entry.colour));
-    } else if (role === 'plinth') kit.addTagged(pedestal, plinthMaterial, matrix, tag);
-    else kit.addTagged(geometry, role === 'glass' ? vitrineGlass : gilt, matrix, tag);
+    } else if (role === 'plinth') {
+      const work = pieces[0];
+      if (work?.role !== 'object') throw new Error('Missing object on gallery pedestal.');
+      kit.addTagged(pedestal, deck, matrix, tag, contact(work.geometry, work.matrix, matrix, display.entry.display === 'vitrine'));
+    } else kit.addTagged(geometry, role === 'glass' ? vitrineGlass : giltMaterial, matrix, tag, colour);
   }
 }
 
