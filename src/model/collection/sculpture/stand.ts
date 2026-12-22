@@ -2,9 +2,10 @@
  * reading angles are estimates from the court photographs. The top remains the
  * original bearing plane and all profiles stay inside the catalogue's walk box. */
 import { BufferAttribute, BufferGeometry, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, RedFormat } from 'three';
-import type { CanvasTexture, Material, Matrix4 } from 'three';
+import type { Material, Matrix4 } from 'three';
 import { surfaced } from '../../finishes.js';
 import { COURT_WATER, DUCK_BASE, FROG_BASE, POOL_CAP_LIP } from '../../roche-north/plan.js';
+import { textureUniform } from '../../texture-uniform.js';
 import type { PlaceholderEntry, Size } from '../types.js';
 import { centre, loft, turn } from './carve.js';
 import { SHADOW_SIDE, shadowOf } from './contact.js';
@@ -146,16 +147,16 @@ function surface(entry: PlaceholderEntry, base: Size, form: BufferGeometry, card
   texture.anisotropy = 4;
   texture.needsUpdate = true;
   const finish = material.onBeforeCompile.bind(material);
-  let label: CanvasTexture | undefined;
-  let tablet: CanvasTexture | undefined;
+  const label = textureUniform(material, () => card ? inscription(entry) : texture);
   const poem = entry.id === 12004, nydia = entry.id === 11951, loan = entry.id === 856959;
+  const tablet = poem ? textureUniform(material, plinthScript) : null;
   material.customProgramCacheKey = () => pool ? 'met-sculpture-pool' : poem ? 'met-sculpture-tablet' : nydia ? 'met-sculpture-nydia' : loan ? 'met-sculpture-hamilton' : 'met-sculpture-stand';
   material.onBeforeCompile = (shader, renderer) => {
     finish(shader, renderer);
     sculptureShadow(shader);
     shader.uniforms['castShadowTile'] = { value: texture };
-    shader.uniforms['readingLabel'] = { value: card ? (label ??= inscription(entry)) : texture };
-    if (poem) shader.uniforms['verse'] = { value: tablet ??= plinthScript() };
+    shader.uniforms['readingLabel'] = label;
+    if (tablet) shader.uniforms['verse'] = tablet;
     const vary = 'varying vec3 standPoint; varying vec2 cardAddress;\n';
     shader.vertexShader = vary + shader.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>

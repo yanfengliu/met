@@ -6,6 +6,7 @@
 import { DepthTexture, FogExp2, HalfFloatType, NearestFilter, RGFormat, ShaderMaterial, Vector2, Vector4, WebGLRenderTarget } from 'three';
 import type { Object3D, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { prepareTextures } from '../model/texture-uniform.js';
 import { BlendWindow, drawDistant } from './detail-blend.js';
 import type { DetailBlend } from './detail-blend.js';
 
@@ -253,7 +254,9 @@ export class ContactShading {
       // whether an individual link has finished. Use the actual scene,
       // lights, fog state and linear target, including a first cropped view.
       if (!this.linked) {
-        renderer.compile(scene, camera);
+        const materials = renderer.compile(scene, camera);
+        renderer.getContext().flush();
+        prepareTextures(materials);
         this.linked = true;
       }
       renderer.render(scene, camera);

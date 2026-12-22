@@ -10,6 +10,7 @@ import { DataTexture, LinearFilter, MeshStandardMaterial, RGBAFormat, SRGBColorS
 
 import type { InstanceColour } from '../../build/types.js';
 import { exhibitLight } from '../collection/exhibit-light.js';
+import { textureUniform } from '../texture-uniform.js';
 import { finishOf } from '../collection/material.js';
 import type { PlaceholderEntry } from '../collection/types.js';
 import { SAMPLE_SIDE, writeSamples } from './samples-decode.js';
@@ -93,15 +94,14 @@ export function paintingAtlas(entries: readonly PlaceholderEntry[], slots: Reado
 
 /** The canvas material over `atlas`: the front face (+Z of the unit canvas, src/model/collection/kinds.ts) shows the instance's painting. */
 export function canvasMaterial(source: DataTexture | (() => DataTexture), name: string): MeshStandardMaterial {
-  // Collision, placement and headless model tests need no atlas pixel buffer. Decode only on the first actual draw.
-  let atlas: DataTexture | undefined;
-  let studies: ReturnType<typeof studyAtlas> | undefined;
+  // Collision, placement and headless model tests need no atlas pixel buffer.
   const material = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.78, metalness: 0 });
   material.name = name;
+  const atlas = textureUniform(material, () => typeof source === 'function' ? source() : source);
+  const studies = textureUniform(material, studyAtlas);
   material.onBeforeCompile = (shader) => {
-    atlas ??= typeof source === 'function' ? source() : source;
-    shader.uniforms['artAtlas'] = { value: atlas };
-    shader.uniforms['studyAtlas'] = { value: studies ??= studyAtlas() };
+    shader.uniforms['artAtlas'] = atlas;
+    shader.uniforms['studyAtlas'] = studies;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vArtPos;\nvarying vec3 vArtNormal;\nflat varying vec2 vWorkSize;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvArtPos = position;\nvArtNormal = normal;\nvWorkSize = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz));');
