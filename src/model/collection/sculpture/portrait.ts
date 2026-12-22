@@ -15,6 +15,8 @@ export interface Face {
   readonly distant?: number;
   /** Follow the contours of open eyes and the lips with the portrait grid. */
   readonly trace?: boolean;
+  /** Omit the separate ear when enclosed by a low roll of hair. */
+  readonly coveredEars?: boolean;
   /** Cheek and jaw width relative to the tranquil head of Rogers's Ruth. */
   readonly width?: number;
   readonly jaw?: number;
@@ -239,6 +241,7 @@ export function visage(out: Out, s: Face): void {
     const relief = depth / Math.max(1, Math.hypot(x, y - 5, z + 12));
     return [p[0] + wear * Math.sin(alpha) + p[0] * relief, p[1] + (p[1] - 5) * relief, p[2] + wear * cos + (p[2] + 12) * relief];
   }, (a, t) => shades[Math.round(t * count) * n + Math.round(a / TAU * n)] ?? 1);
+  if (s.coveredEars) return;
   ear(out, -1, s);
   ear(out, 1, s);
 }

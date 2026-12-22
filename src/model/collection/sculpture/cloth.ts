@@ -17,6 +17,8 @@ interface Folds {
   readonly density?: number;
   /** The end rises or dips across its width. Keep both lips at the same station. */
   readonly shapedHem?: boolean;
+  /** Roll a hanging lip cut in the XY plane. The depth is relative to the cloth thickness. */
+  readonly rolledLip?: number;
   /** Use when the leading edge lies to the viewer’s left on a descending fold. */
   readonly reverse?: boolean;
 }
@@ -52,18 +54,34 @@ export function drape(o: Out, rows: readonly Drapery[], cut: Folds): void {
     if (count % 2) throw new Error('A shaped hem needs paired front and back samples');
     const first = o.grid(count, steps + 1, (i, j) => sample(i * TAU / count, j / steps), { wrap: true });
     hem(o, first, count, false);
-    hem(o, first + steps * count, count, true);
+    hem(o, first + steps * count, count, true, cut.rolledLip);
   } else shell(o, count, steps, sample);
 }
 
 /** Close each strip across the thickness. A fan from the average of a
  * scalloped rim would cut the cloth and turn parts of it inside out. */
-function hem(o: Out, first: number, count: number, end: boolean): void {
+function hem(o: Out, first: number, count: number, end: boolean, turn?: number): void {
   const n = Math.floor(count / 4);
   const at = (i: number): V3 => {
     const p = (first + (i + count) % count) * 3;
     return [o.pos[p] ?? 0, o.pos[p + 1] ?? 0, o.pos[p + 2] ?? 0];
   };
+  if (turn) {
+    if (4 * n !== count) throw new Error('The front and back of a rolled hem must meet');
+    // The rim turns in an ellipse toward its underside. Taper its
+    // radius with the actual width so the last angular station at
+    // either edge closes in one point without a pinched end.
+    const steps = o.far ? 2 : 6;
+    o.grid(2 * n + 1, steps + 1, (i, j) => {
+      const f = at(i - n), b = at(3 * n - i);
+      if (!j || i === 0 || i === 2 * n) return f;
+      if (j === steps) return b;
+      const a = j * Math.PI / steps;
+      const p = lerp(f, b, .5 - .5 * Math.cos(a));
+      return [p[0], p[1] - turn * Math.abs(f[2] - b[2]) * Math.sin(a), p[2]];
+    });
+    return;
+  }
   for (let i = -n; i < n; i++) {
     const indices = [i, i + 1, count / 2 - i - 1, count / 2 - i].map(k => (k + count) % count);
     const panel = [...new Set(indices)].map(at);
