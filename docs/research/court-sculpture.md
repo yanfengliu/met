@@ -2,6 +2,20 @@
 
 The Met's [Open Access collection](https://www.metmuseum.org/about-the-met/policies-and-documents/open-access) supplies the records and object heights. Images linked below were inspected for shape, wear, colour and display. No pixels or scans of these sculptures enter the meshes, stone, bronze or shadow textures. The model is a reconstruction from photographs. Its sections and the unseen sides are estimates, especially where a catalogue record gives only height.
 
+## Charles Engelhard Court
+
+### 99.7.1, Randolph Rogers, Ruth Gleaning
+
+[The Met](https://www.metmuseum.org/art/collection/search/11952) dates the design to 1850 and this marble to 1855 or 1856. The work measures 116.2 × 60.3 × 61 cm. The separate [Base element](https://collectionapi.metmuseum.org/public/collection/v1/objects/11952) gives 76.52 × 78.74 × 78.74 cm. The circular field is part of the work. The octagon beneath it is a separate museum support. The distance between opposite corners, the mouldings, border, present stone colour and the position of the reading card are inferred.
+
+The Met’s [front plate](https://images.metmuseum.org/CRDImages/ad/original/99.7.1.jpg), public domain, resolves the parted lips and brows, the waves covering the tops of the ears, the rolled diagonal edge crossing the bodice, ears of grain cut blunt across their awns, the leading toes and the leaves curling over the lip of a rough field. Postdlf’s [first view](https://commons.wikimedia.org/wiki/File:Ruth_Gleaning_01.jpg) and [profile](https://commons.wikimedia.org/wiki/File:Ruth_Gleaning_02.jpg) on Wikimedia Commons, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), inform the pitch of the head, projection of the raised knee, droop of the loose hand and cloth behind the shoulders. These photographs are for study only. Details on the back, the number of grains, edges hidden in shadow and the precise winding of the cloth are estimates.
+
+In the front plate scaled to 352 × 624, the crown is near (166, 30), the hanging index finger near (45, 414), the outer edge of the grain near (289, 328), the big toe near (216, 538) and the front rim near (171, 598). A weak perspective fit on the sculptor’s metre coordinates before the final bounding box adjustment is u = 174 + 446x − 32z and v = 555 − 451y + 149z. The test measures the distance to the nearest vertex of each named part at 29 points. This checks the overall reach of each part. It cannot establish the exact outline, which point is visible, the likeness of the face or true depth. Separate surface intersection and ray tests check the contact of knee, hand, wheat, toes and ground.
+
+### Other works
+
+The measured bases, inscriptions, figures, reference plates and limits of the reconstructions are documented separately for [Bacchante and Infant Faun](bacchante.md), [the two fountains](pool-figures.md) and [the Milmore Memorial](milmore.md).
+
 ## Gallery 153
 
 ### 10.142.1, marble head of a goddess

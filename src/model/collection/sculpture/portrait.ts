@@ -8,6 +8,13 @@ import { clamp, mix, noise, smooth, Z } from './vec.js';
 import type { V3 } from './vec.js';
 
 export interface Face {
+  /** Relative angular and vertical sampling, for portraits seen as part of a full figure. */
+  readonly sampling?: number;
+  /** Smooth transitions through the temples and jaw on polished portraits. */
+  readonly polished?: boolean;
+  readonly distant?: number;
+  /** Follow the contours of open eyes and the lips with the portrait grid. */
+  readonly trace?: boolean;
   /** Cheek and jaw width relative to the tranquil head of Rogers's Ruth. */
   readonly width?: number;
   readonly jaw?: number;
@@ -47,6 +54,20 @@ function section(y: number, style: Face): readonly [number, number, number] {
   return [width * (1 + jaw), curve(outline, u, 2), curve(outline, u, 3)];
 }
 
+/** A soft turn through stations of unequal spacing. Filter in millimetres,
+ * keeping the ends at the pole of the skull and under the chin fixed. */
+function rounded(h: number, s: Face): V3 {
+  const offset = Math.min(4, (108 - h) / 4, (h + 100) / 4);
+  let x = 0, y = 0, z = 0;
+  for (const [j, w] of [1, 8, 28, 56, 70, 56, 28, 8, 1].entries()) {
+    const p = section(h + (j - 4) * offset, s);
+    x += p[0] * w;
+    y += p[1] * w;
+    z += p[2] * w;
+  }
+  return [x / 256, y / 256, z / 256];
+}
+
 function eyelid(x: number, style: Face): readonly [number, number, number] {
   const u = clamp((x - 30) / 15.7, -1, 1);
   const span = Math.pow(Math.max(0, 1 - u * u), .74);
@@ -75,15 +96,17 @@ function features(x0: number, y: number, s: Face): number {
   // Upper orbital margin, deep inner corner, globe and the stronger upper lid.
   if (y > -45 && y < 52) {
     const [upper, lower, span] = eyelid(x, s);
-    const width = 1 - smooth(14.7, 18, Math.abs(x - 30));
+    const width = s.trace ? 1 - smooth(11.8, 16.3, Math.abs(x - 30)) : 1 - smooth(14.7, 18, Math.abs(x - 30));
     z += (2.7 + 2.35 * strength) * spot((x - 28) / 23, (y - brow) / 7);
     z -= 7.3 * spot((x - 28) / 21, (y - 2) / 12);
     z -= 7.4 * spot((x - 15) / 8, (y - 2.2) / 8);
     z -= 1.3 * spot((x - 50) / 10, (y - 3) / 9);
     z += (6 - 2.5 * (s.closed ? 1 : 0)) * spot((x - 30) / 14.3, y / 8.8);
-    z += width * (2.8 * bell((y - upper - .85) / 1.9) - 1.75 * bell((y - upper - 3.8) / 1.85));
-    z -= width * 1.35 * bell((y - upper + .8) / .83);
-    if (!s.closed) z += span * (2 * bell((y - lower + 1.1) / 1.52) - 1.45 * bell((y - lower - .55) / .8));
+    z += width * ((s.polished ? 2.25 : 2.8) * bell((y - upper - .85) / (s.polished ? 2.46 : 1.9))
+      - (s.polished ? 1.22 : 1.75) * bell((y - upper - 3.8) / 1.85));
+    z -= width * (s.polished ? .69 : 1.35) * bell((y - upper + .8) / (s.polished ? 1.27 : .83));
+    if (!s.closed) z += span * ((s.polished ? 1.4 : 2) * bell((y - lower + 1.1) / (s.polished ? 2.12 : 1.52))
+      - (s.polished ? .79 : 1.45) * bell((y - lower - .55) / (s.polished ? 1.13 : .8)));
     z += 1.4 * spot((x - 30) / 20, (y + 8) / 5);
   }
   // Nasion, narrow bridge, tip, short wings and the cut of the nostrils.
@@ -91,6 +114,10 @@ function features(x0: number, y: number, s: Face): number {
   const b = bell((y - 14) / 15), t = bell((y + 31) / 8), eroded = s.worn ?? 0;
   const w = 8.2 + 4.6 * b + 3.1 * t;
   z += (s.bridge ?? 1) * (1 - .35 * youth) * (8 + 8 * smooth(14, -31, y) + 4 * t) * nasal * Math.exp(-Math.pow(x / w, 2.3));
+  if (s.trace) {
+    z += 2.6 * spot((x - 27) / 12, (y + 2.6) / 4.8) - 1.1 * spot((x - 31) / 14, (y + 6.3) / 1.2);
+    z += 1.46 * spot((x - 11) / 4.3, (y + 32.9) / 4.7) - .91 * spot(x / 8, (y + 32.7) / 4);
+  }
   z += (9 - 4 * eroded) * spot((x - 10) / 5.2, (y + 34) / 5.8);
   z -= 4.3 * spot((x - 9) / 3.55, (y + 37.6 - .27 * (x - 9)) / 1.6);
   z += 2.3 * spot(x / 3, (y + 39) / 4.3);
@@ -114,7 +141,7 @@ function reliefShade(x: number, y: number, s: Face): number {
   if (x < 53 && y > -14 && y < 16) {
     const [top, low, span] = eyelid(x, s);
     f -= .32 * bell((y - top + 1) / 1.08) * (1 - smooth(14, 17, Math.abs(x - 30)));
-    f -= .11 * span * bell((y - low - 1) / 1.36);
+    f -= (s.trace ? .23 : .11) * span * bell((y - low - 1) / 1.36);
     f -= .13 * spot((x - 27) / 18, y / 10);
   }
   if (y < -27 && x < 27) {
@@ -140,6 +167,21 @@ function ear(out: Out, side: number, s: Face): void {
   });
 }
 
+/** Match the direction of the rim with the vertex rows. A straight grid
+ * cuts alternating teeth in the shadow on a very narrow curved lip. */
+function trace(y: number, x: number, s: Face): number {
+  if (y < -27 && y > -82 && x < 31) {
+    const [line] = mouth(x, s);
+    return y + (line + 56) * bell((y + 56) / 8.6) * smooth(31, 22, x);
+  }
+  if (y < -25 || y > 24 || x < 7 || x > 52) return y;
+  const [top, low, span] = eyelid(x, s);
+  const k = smooth(0, .57, span);
+  const lift = (top - 5.8) * bell((y - 5.8) / 7.5);
+  const drop = (low + 5.9) * bell((y + 5.9) / 6.2);
+  return y + .89 * (lift + drop) * k;
+}
+
 /** More stations around the eyes, nose and mouth, with finer angular steps across the face.
  * Closed even where the part is seen from underneath. */
 export function visage(out: Out, s: Face): void {
@@ -147,19 +189,23 @@ export function visage(out: Out, s: Face): void {
   outline.forEach(([h], i) => {
     const next = outline[i + 1]?.[0];
     if (next === undefined) return;
-    const n = out.far ? (s.hair && h >= -73 ? 2 : 1) : Math.max(2, Math.round((next - h) / (h >= -73 && h <= 16 ? 1.08 : s.hair && h > 0 ? 1.52 : 4.2)));
+    const step = h >= -73 && h <= 16 ? 1.08 : s.hair && h > 0 ? 1.52 : 4.2;
+    const n = out.far
+      ? (s.hair && h >= -73 && (s.distant ?? 1) > .8 ? 2 : 1)
+      : Math.max(2, Math.round((next - h) * (s.sampling ?? 1) / step));
     for (let k = 0; k < n; k++) rows.push(mix(h, next, k / n));
   });
   rows.push(108);
-  const sections = rows.map(y => section(y, s));
-  const angle = (a: number): number => a - (s.hair ? .45 : .63) * Math.sin(a);
-  const n = s.hair ? (out.far ? 56 : 158) : (out.far ? 32 : 124);
+  const sections = rows.map(y => s.polished ? rounded(y, s) : section(y, s));
+  const angle = (a: number): number => a - (s.polished ? .582 : s.hair ? .45 : .63) * Math.sin(a);
+  const n = out.far ? Math.round((s.hair ? 56 : 32) * (s.distant ?? 1)) : Math.round((s.hair ? 158 : 124) * (s.sampling ?? 1));
   const count = rows.length - 1;
   const shades = new Float32Array(n * rows.length);
   shell(out, n, count, (a, t) => {
     const j = Math.round(t * count), i = Math.round(a / TAU * n);
-    const h = rows[j] ?? 0, [w, front, back] = sections[j] ?? [0, 0, 0];
+    const row = rows[j] ?? 0, [w, front, back] = sections[j] ?? [0, 0, 0];
     const alpha = angle(a), x = w * Math.sin(alpha);
+    const h = s.trace && Math.cos(alpha) > 0 ? trace(row, Math.abs(x), s) : row;
     const y = h + (s.young ?? 0) * Math.max(-h, 0) * .17;
     const middle = (front + back) * .5, radius = (front - back) * .5;
     const cos = Math.cos(alpha);
