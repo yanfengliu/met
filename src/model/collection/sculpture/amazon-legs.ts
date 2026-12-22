@@ -26,8 +26,8 @@ const standing = [
   [-237, 55, 689, 91, 690, -52, -10],
   [-239, 62, 743, 87, 742, -72, -9],
   [-241, 70, 788, 82, 787, -86, -8],
-  [-245, 76, 839, 78, 829, -105, -7],
-  [-249, 78, 886, 76, 880, -112, -7],
+  [-245, 73, 839, 78, 829, -89, -7],
+  [-249, 66, 886, 76, 880, -72, -7],
 ] as const;
 
 const bent = [
@@ -46,10 +46,10 @@ const bent = [
   [-69, 57, 615, 157, 638, 17, 10],
   [-69, 58, 635, 155, 660, 4, 10],
   [-69, 59, 660, 155, 682, -19, 10],
-  [-68, 62, 707, 153, 719, -38, 10],
-  [-66, 71, 759, 144, 760, -54, 9],
-  [-66, 79, 802, 131, 800, -68, 7],
-  [-66, 82, 848, 122, 855, -75, 7],
+  [-68, 62, 707, 153, 719, -36, 10],
+  [-66, 65, 759, 144, 760, -35, 9],
+  [-67, 67, 802, 131, 800, -33, 7],
+  [-70, 58, 848, 122, 855, -26, 7],
 ] as const;
 
 function leg(o: Out, raised: boolean): void {
@@ -72,7 +72,14 @@ function leg(o: Out, raised: boolean): void {
     const angle = v(6) * Math.PI / 180;
     const grain = .88 * noise(s * 7, y / 19, z / 22) + 1.7 * noise(s * 3, y / 54, z / 43);
     const arch = raised ? 10.9 * c * smooth(379, 283, y) : 0;
-    return [v(0) + Math.cos(angle) * s * width + arch + grain * s, y, z - Math.sin(angle) * s * width
+    // From the oblique plates the knee of the supporting leg falls
+    // well in front of its toes in projection. The other turns out.
+    const bend = smooth(293, 609, y) * smooth(985, 769, y);
+    const calf = bell((y - 429) / 95);
+    const dx = raised ? 13 * calf + 7 * bend : -10 * calf - 2 * bend;
+    const dz = raised ? 25 * bend + 4 * calf : 66 * bend - 9 * calf + 27 * smooth(714, 849, y);
+    const bulk = width + 5.2 * calf + 5.3 * bend - (raised ? 0 : 9 * smooth(713, 853, y));
+    return [v(0) + dx + Math.cos(angle) * s * bulk + arch + grain * s, y, z + dz - Math.sin(angle) * s * bulk
       + crest + 7 * knee - 3.4 * groove * Math.max(0, c) - muscle + grain * c];
   })));
   cage.skin(rows);
@@ -83,7 +90,14 @@ function leg(o: Out, raised: boolean): void {
   } else {
     foot(false, [-183, 81, -15], [-.25, 0, .97], [0, 1, 0], 2.06, -1.3, true)(cage, ankle, [0, -1, 0], [-.14, 0, .99]);
   }
-  cage.draw(o);
+  cage.draw(o, undefined, ([x, y, z]) => {
+    // The surviving tips are broader near the ground. File off the
+    // worn front of the supporting toes and bury their undersides.
+    const toe = smooth(149, 105, y) * (raised ? smooth(-113, -63, z) : smooth(119, 174, z));
+    const nick = noise(x / 7.4, y / 6, z / 4.3);
+    const chip = smooth(201, 214, z) * (7.1 + 3.6 * noise(x / 4.9, y / 5.4));
+    return [x + toe * nick, y + toe * (nick - (raised ? 1 : 5.6)), z + toe * (1.57 * nick - chip)];
+  });
 }
 
 export function amazonLegs(o: Out): void {

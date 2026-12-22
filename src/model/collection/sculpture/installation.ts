@@ -4,10 +4,13 @@
 import type { Size } from '../types.js';
 import type { Built } from './out.js';
 
+// The stated height of 06.311 excludes its low, oval marble bed.
+export const EIRENE_SLAB = .05;
 export const DRUM_HEIGHT = .41275;
 const BEHIND = .055;
 
 export function installedSize(id: number, size: Size): Size {
+  if (id === 247173) return { ...size, h: size.h + EIRENE_SLAB };
   return id === 11477 ? { h: size.h + DRUM_HEIGHT, w: size.w, d: size.d + BEHIND } : size;
 }
 
@@ -17,6 +20,8 @@ export const standAngle = (id: number): number => id === 10105 ? Math.PI / 36 : 
 /** Local displacement from pedestal axis to bounding box centre. */
 export function offsetOf(id: number): readonly [number, number] {
   switch (id) {
+    case 11951: return [-.002, .112];
+    case 247173: return [-.029, 0];
     case 253373: return [-.045, 0];
     case 251838: return [.073, .006];
     case 251929: return [-.217, 0];

@@ -1,15 +1,15 @@
 /** The chiton hangs from the right shoulder alone. It flares into a fan
  * over the belt and gathers in a second, deeper loop at the left hip. */
-import { bell, curve, shell, sweep, TAU } from './carve.js';
+import { bell, curve, shell, TAU } from './carve.js';
 import { drape } from './cloth.js';
 import type { Out } from './out.js';
 import { noise, smooth } from './vec.js';
 
 function shoulder(o: Out): void {
   drape(o, [
-    [-13, 1245, -99, -271, 1258, -29, 0, 0, -1, 0, 27],
-    [-23, 1299, -105, -252, 1314, -35, 0, 0, -1, 36, 23],
-    [-45, 1386, -118, -242, 1372, -46, 0, 0, -1, 33, 17],
+    [-39, 1240, -25, -238, 1258, 8, 0, 0, -1, 0, 27],
+    [-29, 1290, -78, -242, 1314, 7, 0, 0, -1, 36, 23],
+    [-45, 1386, -114, -232, 1372, -37, 0, 0, -1, 33, 17],
     [-69, 1445, -132, -229, 1419, -55, 0, 0, -1, 27, 21],
     [-99, 1508, -138, -194, 1461, -106, 0, 0, -1, 9, 17],
     [-126, 1561, -115, -170, 1537, -118, 0, 0, -1, 5, 14],
@@ -65,48 +65,71 @@ function looseEdge(o: Out): void {
   });
 }
 
-// Independent rims show between the fan and the wound. The upper one
-// rises under the pin, the lowest disappears into the loop by the belt.
+// DP278758 shows one deep lap. Four grooves part the lower face, with
+// an oblique nick across the ridges. Follow the edge from behind the
+// shoulder to the short fan under the fastening.
 function rims(o: Out): void {
-  const sites = [[-133, 1408, -122], [-201, 1395, -97], [-251, 1385, -56],
-    [-270, 1378, 8], [-267, 1377, 61], [-243, 1386, 99], [-213, 1404, 126],
-    [-183, 1436, 158], [-161, 1476, 178], [-151, 1517, 176], [-151, 1556, 150]] as const;
-  for (let i = 0; i < 5; i++) {
-    const cut = 1 - i / 6;
-    sweep(o, sites.slice(0, 11 - Math.floor(i * .6)).map(([x, y, z], j) => {
-      const end = smooth(5, 9, j), swell = bell((j - 3) / 2.2);
-      const r = 16.64 + 2.8 * Math.cos(i * 2.68 - j * .46);
-      const toe = smooth(7, 10 - Math.floor(i * .6), j);
-      return [x - i * (1.83 * swell + 3.2 * end) + end * 4, y - i * (19 + end * 16)
-        + 6.2 * Math.sin(1.8 * i + j * .64), z + 3.2 * i * (1 - 1.1 * end) - 12 * toe,
-      r * (.59 + .41 * smooth(0, 2, j)) * (1 - end * cut * .61 - .19 * toe)];
-    }), { sides: [7, 17], depth: .63, front: [0, 0, -1], steps: 5, warp: ([x, y, z], a, t) => {
-      const v = 1.73 * Math.sin(101 * t - a * 2 - 2 * i) * smooth(.93, .55, t);
-      return [x + .67 * v, y + v - .38 * Math.sin(a * 3), z + 1.14 * v];
-    } });
-  }
+  drape(o, [
+    [-126, 1465, -68, -123, 1287, -42, 0, 0, -1, 0, 12],
+    [-164, 1452, -96, -168, 1284, -64, 0, 0, -1, 5, 18],
+    [-203, 1431, -96, -209, 1280, -62, -.42, 0, -.94, 8, 18],
+    [-249, 1403, -63, -244, 1276, -41, -.72, 0, -.68, 7, 19],
+    [-276, 1385, -27, -263, 1277, -7, -.94, 0, -.35, 10, 20],
+    [-286, 1381, 23, -288, 1264, 34, -1, 0, 0, 9, 17],
+    [-284, 1384, 64, -284, 1265, 76, -.96, 0, .28, 9, 17],
+    [-256, 1395, 99, -254, 1280, 105, -.62, 0, .81, 7, 15],
+    [-212, 1411, 132, -218, 1284, 133, -.53, 0, .91, 5, 14],
+    [-181, 1448, 155, -187, 1291, 144, -.52, 0, .94, 4, 15],
+    [-161, 1481, 171, -151, 1302, 142, -.21, 0, 1, 2, 12],
+    [-150, 1526, 162, -123, 1346, 129, 0, 0, 1, 1, 9],
+    [-149, 1555, 126, -116, 1419, 116, 0, 0, 1, 0, 6],
+  ], {
+    sides: [36, 98], density: 4,
+    fold: (u, k) => {
+      const fan = .51 * smooth(6, 10.5, k) * (1 - u);
+      const line = 4.87 * u + .094 * Math.sin(k * 1.14 - 7.2 * u) + .11 * Math.cos(k * .38 + 10.4 * u);
+      const phase = TAU * (line + fan);
+      const v = Math.cos(phase - .91);
+      const edge = smooth(0, .06, Math.min(u, 1 - u));
+      const h = .84 * edge * (o.far ? .62 : 1) * (6.4 + 1.92 * Math.sin(.84 * k + 3.7 * u));
+      const chisel = Math.sin(3.92 * k - 4.43 * u + .57 * Math.cos(k * 1.88 + 8.4 * u));
+      const cut = 1.67 * bell(chisel / .41) * (.68 + .32 * Math.sin(18.6 * u + 2 * k));
+      return h * (v - .52 * v * v + .21 * Math.sin(2 * phase + .36) - .26 * cut);
+    },
+  });
 }
 
 function gathering(o: Out): void {
-  const row = [[.056, 155, 111], [.004, 204, 159], [.064, 221, 181],
-    [.23, 228, 187], [.57, 222, 184], [.89, 193, 168], [1, 163, 151], [1.07, 141, 119]];
-  shell(o, o.far ? 72 : 206, o.far ? 9 : 25, (a, t) => {
-    const k = t * 7, s = Math.sin(a), c = Math.cos(a);
-    const front = smooth(.26, 1, c);
-    const knot = front * bell((s - .12) / .35);
-    const upper = 1283 - 34 * s + 7 * Math.cos(a * 4 + .6);
-    const low = 1112 - 42 * s + 91 * knot + 21 * Math.cos(a * 3) * front;
-    const lower = low + 8 * Math.cos(14 * a + .56) - 41 * bell((a - 1.06) / .57);
-    const y = lower + (upper - lower) * curve(row, k, 0);
-    const path = a + .23 * c * (1 - t) * (1 - .56 * knot) + .079 * Math.sin(5 * a + 2.68 * t);
-    const pleat = 29 * path + 1.04 * Math.cos(8 * a - 3 * t);
-    const d = Math.cos(pleat);
-    const m = 14 * (d - .47 * d * d + .21 * Math.sin(pleat * 2 + 1.8));
-    const r = (o.far ? .68 : 1) * m * smooth(.084, .35, t) * smooth(1, .72, t)
-      + 1.4 * noise(s * 27, y / 11, c * 27);
-    return [-137 + (curve(row, k, 1) + r) * s + 16 * t, y,
-      38 + (curve(row, k, 2) + r + 16 * knot) * c];
-  }, (a, t) => .945 - .13 * bell((t - .17) / .09) + .053 * Math.cos(26 * a + Math.sin(4 * a)));
+  // Follow the returned lower rim, then rise towards the tighter belt.
+  // The whole cross section turns about a point inside the waist. Keep the
+  // angular stations in order even in the narrow space behind the knot.
+  const row = [[.12, .59], [.01, .84], [.044, .968], [.21, 1], [.53, .977],
+    [.85, .919], [.99, .83], [1.047, .761], [1.063, .62]];
+  shell(o, o.far ? 70 : 220, o.far ? 10 : 29, (a, t) => {
+    const k = t * 8, s = Math.sin(a), c = Math.cos(a);
+    const front = smooth(.1, .89, c);
+    const knot = smooth(.35, .91, c) * bell((s - .069) / .304);
+    const draped = smooth(.15, .65, s) * smooth(.1, .42, c);
+    const cut = smooth(.16, -.74, c) * smooth(.55, -.24, s);
+    const left = smooth(.6, -.51, s);
+    const upper = 1281 - 27 * s + 12 * knot + 6 * Math.cos(a * 4 + .6);
+    const low = 1136 + 39 * left + 51 * knot - 50 * draped + 8 * Math.cos(5 * a);
+    const wave = Math.cos(14 * a + .37) + .52 * Math.sin(11 * a - .52);
+    const path = a + .166 * c * (1 - t) * (1 - .55 * knot) + .072 * Math.sin(4 * a + 3.68 * t);
+    const q = 31 * path + .786 * Math.cos(8 * a - 2.62 * t) + .32 * Math.sin(a * 11 + 5.3 * t);
+    const d = Math.cos(q);
+    const folds = (o.far ? 8 : 11.9) * (.72 + .28 * front) * (d - .37 * d * d + .25 * Math.cos(q * 2 + .9));
+    const y = low + (upper - low) * curve(row, k, 0)
+      + (7.7 * wave - 3.2 * d) * smooth(.86, .2, t);
+    const level = curve(row, k, 1);
+    const relief = smooth(.043, .32, t) * smooth(.97, .62, t) * folds
+      + 1.6 * noise(s * 25, y / 14, c * 25);
+    const w = 228 - 65 * cut - 28 * smooth(.48, .97, s);
+    const h = 172 - 44 * cut + 18 * front * left + 7 * knot;
+    const loop = .96 - .21 * draped;
+    const r = level * loop;
+    return [-134 + (w * r + relief) * s + 13 * t, y, 63 + (h * r + relief) * c];
+  }, (a, t) => .945 - .093 * bell((t - .15) / .09) + .037 * Math.cos(26 * a + Math.sin(4 * a)));
 }
 
 export function amazonChiton(o: Out): void {

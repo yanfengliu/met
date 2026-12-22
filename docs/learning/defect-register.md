@@ -2,6 +2,14 @@
 
 Defects the owner reported, each with the symptom as they saw it, what the investigation found, the cause, and the check that covers the defect's class from now on. An entry stays after its gate lands: this is the list of what the gates could not see, which is where the next defect comes from.
 
+## The Amazon's bent knee broke through the back of the short hem (2026-12-22)
+
+The installed view from behind the pier showed vertical islands of skin in the hanging folds. In a fan of 31 rays cast 790 mm above the bottom of the sculpture, eleven met the leg before the cloth. The largest protrusion was 18.89 mm. The front and oblique collection views did not show it.
+
+The continuation of the shin inside the skirt still widened at its top while the folded stone narrowed. Tapering the hidden end and carrying the skirt round the back kept the visible knee at the measured position. A rounded underside removed a second defect, bands of flat facets visible at a low angle.
+
+`src/model/collection/sculpture/amazon.test.ts` checks both knees at three heights each from 31 directions in both meshes. Every ray must meet the leg and must first cross the skirt. The same test file constrains the outer silhouette, openings and supports.
+
 ## Frame rate changed the distance walked between the same two key events (2026-12-22)
 
 In the scripted visit to Ruth on the earlier production build, the eye positions at 30 and 60 Hz diverged by up to 36.4 mm. After 2.3 seconds holding W at 30 Hz a flat-floor reproduction travelled 4.616667 m instead of 4.6 m. With the key held throughout, the original constant-interval test hid this extra tick.

@@ -12,9 +12,11 @@ export const CARVING_DIGESTS: Readonly<Record<number, string>> = {
   11952: 'd1b3ad99',
   12547: 'fb5a7443',
   10909: '9b56cb2d',
+  11951: '358352d1',
+  247173: '890af4b5',
   251838: '0098cb94',
   251929: 'fed39999',
-  253373: '01c53aa2',
+  253373: '24c66734',
   248268: '7fc9c5ed',
   248899: '114b3d8b',
 };

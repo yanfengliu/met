@@ -120,14 +120,47 @@ const low: Limb = {
     const fold = rear * inside * smooth(1, 0, i);
     return [x - 14 * k - 11 * pit - 9 * fold + 11 * inside * bell((i - 1.5) / .96),
       y + 12 * k - 2 * pit - 13 * fold + 14 * Math.max(0, -k),
-      z + 1.68 * tool + 4 * Math.max(0, Math.cos(a)) * smooth(2, 0, i)];
+      z + 1.01 * tool + 4 * Math.max(0, Math.cos(a)) * smooth(2, 0, i)];
   },
 };
+
+/** Map the two shallow changes of plane at the broken arm end. */
+function brokenEnd(x: number, y: number, z: number): number {
+  const rim = smooth(124, 141, z) * smooth(102, 135, x) * bell((y - 1267) / 63);
+  return rim * (.72 * noise(x / 4, y / 3.8, 11) - 1.86 * smooth(1266, 1257, y + .13 * (x - 156)));
+}
+
+/** Restore the inclination of the shoulders and model the small planes
+ * on the limit surface. The stone under the lifted arm carries the four
+ * trails, so keep that junction still while raising the outer shoulder. */
+export function amazonSurface([x, y, z]: V3): V3 {
+  const front = smooth(47, 117, z);
+  const socket = spot((x - 128) / 89, (y - 1586) / 82);
+  const shoulder = spot((x - 72) / 151, (y - 1641) / 105);
+  const deltoid = spot((x + 276) / 94, (y - 1668) / 93);
+  const flank = smooth(-182, -253, x) * bell((y - 1452) / 110);
+  const arm = spot((x + 377) / 68, (y - 1917) / 84);
+  const neck = spot((x + 109) / 95, (y - 1764) / 92);
+  const chest = front * spot((x - 22) / 92, (y - 1489) / 79);
+  const lower = front * spot((x - 24) / 63, (y - 1390 - .23 * x) / 28);
+  const edge = front * spot((x - 60) / 64, (y - 1466) / 50);
+  const point = front * spot((x - 58) / 11.4, (y - 1463) / 11.1);
+  const clavicle = 1593 - .17 * x + .0016 * (x + 24) ** 2;
+  const collar = 4.9 * smooth(8, 56, z) * spot((x + 21) / 89, (y - clavicle) / 9.8);
+  const throat = spot((x + 61) / 21, (y - 1618) / 27) * front;
+  const notch = smooth(-55, -126, z) * smooth(1570, 1294, y) * smooth(-115, -244, x);
+  const back = smooth(1390, 1176, y) * smooth(44, -57, z) * smooth(99, -11, x);
+  const thumb = smooth(-113, -20, x) * smooth(1867, 1940, y);
+  const lip = brokenEnd(x, y, z);
+  return [x + 38 * deltoid - 16 * arm - 8 * socket - 16 * flank + 11 * neck + 12 * thumb + 11.3 * edge + 3.6 * point + 3 * chest,
+    y + 63 * shoulder + 20 * deltoid + 5.6 * arm + 1.4 * thumb,
+    z + lip - 5 * neck - 41 * deltoid - 21 * socket + 51 * notch + 53 * back - 8 * chest - 7 * lower + 7 * edge + 7 * point + collar - 6 * throat];
+}
 
 export function amazonBody(o: Out): void {
   o.part('torso', () => {
     const net = new Cage();
     shoulders(net, chest(net), 9, low, high);
-    net.draw(o);
+    net.draw(o, undefined, amazonSurface);
   });
 }

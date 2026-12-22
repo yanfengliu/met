@@ -8,6 +8,7 @@ import type { PlaceholderEntry, Size } from '../types.js';
 import { centre, loft, turn } from './carve.js';
 import { SHADOW_SIDE, shadowOf } from './contact.js';
 import { installedSize, offsetOf, standAngle } from './installation.js';
+import { nydiaBase, nydiaStone } from './nydia-stand.js';
 import { Out } from './out.js';
 import { sculptureShadow } from './shadow-filter.js';
 import { plinthScript, plinthStone, saintGaudens } from './tablet.js';
@@ -22,6 +23,7 @@ export function courtPedestal(id: number): Size | undefined {
     case 12004: return { h: .5842 + .14605, w: .694, d: 1.006 };
     case 11476: return { h: .610, w: .838, d: .838 };
     case 11952: return { h: .765, w: .787, d: .787 };
+    case 247173: return { h: .66, w: .765, d: .68 };
     case 251838: return { h: .72, w: 1, d: .66 };
     case 253373: return { h: .88, w: .78, d: .694 };
     case 251929: return { h: .54, w: .91, d: 1 };
@@ -55,7 +57,7 @@ function body(out: Out, entry: PlaceholderEntry, base: Size): void {
     loft(out, steps.map(([y, radius]) => [a / w, y / h, b / d, radius / w, radius / d]), [56, 56], undefined, undefined, 1);
     return;
   }
-  const cut = entry.id === 11952 ? 1 - Math.SQRT1_2 : entry.id === 11951 ? .11 : .0035;
+  const cut = entry.id === 11952 || entry.id === 11951 ? 1 - Math.SQRT1_2 : .0035;
   const profile: readonly (readonly [number, number])[] = entry.display === 'vitrine'
     ? [[0, .06], [.048, .06], [.05, .024], [h - .041, .024], [h - .038, .03], [h - .025, .03], [h - .02, 0], [h - .002, 0], [h, .002]]
     : [[0, .016], [.024, .016], [.028, 0], [.052, 0], [.066, .018], [.072, .036],
@@ -64,7 +66,7 @@ function body(out: Out, entry: PlaceholderEntry, base: Size): void {
     [h - .059, .02], [h - .052, .02], [h - .052, .003], [h - .049, 0], [h - .003, 0], [h, .003]] as const;
   const block = [[0, .019], [.015, .019], [.022, .002], [.025, 0], [h - .003, 0], [h, .003]] as const;
   const outline: readonly (readonly [number, number, number?])[] = entry.id === 12004 ? saintGaudens
-    : entry.id === 10105 ? barnard : entry.space === 'greek-galleries' && entry.display === 'plinth' ? block : profile;
+    : entry.id === 11951 ? nydiaBase : entry.id === 10105 ? barnard : entry.space === 'greek-galleries' && entry.display === 'plinth' ? block : profile;
   const rings = outline.map(([level, inset, arris]) => {
     const x = w / 2 - inset, z = d / 2 - inset, c = arris ?? Math.min(x, z) * 2 * cut;
     const front = z - cardDepth(entry);
@@ -85,7 +87,7 @@ function body(out: Out, entry: PlaceholderEntry, base: Size): void {
 
 /** The forward projection of the angled labels in the Greek gallery, within the walk box. */
 function cardDepth(entry: PlaceholderEntry): number {
-  return entry.id === 253373 ? .056 : entry.id === 251929 ? .061 : entry.id === 251838 ? .016 : 0;
+  return entry.id === 253373 || entry.id === 247173 ? .056 : entry.id === 251929 ? .061 : entry.id === 251838 ? .016 : 0;
 }
 
 /** Shallow chamfered reading plaque on the front of the pedestal, in metres. The two
@@ -96,7 +98,7 @@ function plaque(out: Out, { w, h, d }: Size, entry: PlaceholderEntry): void {
   const hw = (entry.id === 251838 ? .163 : edge ? .242 : .103) / w;
   const height = entry.id === 251838 ? .131 : edge ? .169 : .084;
   const y = (h - (edge ? .023 : tablet ? .269 : glass ? .069 : .088)) / h;
-  const top = .5 - (edge ? edge - .002 : tablet ? .064 : entry.id === 10105 ? .006 : glass ? .021 : round ? .016 : .033) / d;
+  const top = .5 - (edge ? edge - .002 : tablet ? .064 : entry.id === 10105 ? .006 : entry.id === 11951 ? .044 : glass ? .021 : round ? .016 : .033) / d;
   const lip = .5 - (tablet ? .043 : .002) / d, low = y - height / h;
   const back = top - (round ? .023 : .005) / d;
   const a: V3 = [-hw, low, lip], b: V3 = [hw, low, lip], c: V3 = [hw, y, top], f: V3 = [-hw, y, top];
@@ -144,7 +146,7 @@ function inscription(entry: PlaceholderEntry): CanvasTexture {
 function surface(entry: PlaceholderEntry, base: Size, form: BufferGeometry, card: boolean): MeshStandardMaterial {
   const court = entry.space === 'engelhard-court', glass = entry.display === 'vitrine';
   const material = surfaced(new MeshStandardMaterial({
-    color: entry.id === 251929 ? 0x504f4b : entry.id === 253373 ? 0x878782 : court ? entry.id === 11952 ? 0xc2afa4 : entry.id === 10105 ? 0x99968b : 0xb7b0a7 : 0xd3cfc6,
+    color: entry.id === 251929 || entry.id === 247173 ? 0x504f4b : entry.id === 253373 ? 0x878782 : court ? entry.id === 11952 ? 0xc2afa4 : entry.id === 10105 ? 0x99968b : 0xb7b0a7 : 0xd3cfc6,
     roughness: glass ? .8 : .69,
     name: 'sculpture-stand',
   }), court ? 'granite' : 'plaster');
@@ -158,8 +160,8 @@ function surface(entry: PlaceholderEntry, base: Size, form: BufferGeometry, card
   const finish = material.onBeforeCompile.bind(material);
   let label: CanvasTexture | undefined;
   let tablet: CanvasTexture | undefined;
-  const poem = entry.id === 12004;
-  material.customProgramCacheKey = () => poem ? 'met-sculpture-tablet' : 'met-sculpture-stand';
+  const poem = entry.id === 12004, nydia = entry.id === 11951;
+  material.customProgramCacheKey = () => poem ? 'met-sculpture-tablet' : nydia ? 'met-sculpture-nydia' : 'met-sculpture-stand';
   material.onBeforeCompile = (shader, renderer) => {
     finish(shader, renderer);
     sculptureShadow(shader);
@@ -174,7 +176,7 @@ function surface(entry: PlaceholderEntry, base: Size, form: BufferGeometry, card
     shader.fragmentShader = vary + (poem ? 'uniform sampler2D verse;\n' : '') +
       'uniform sampler2D castShadowTile; uniform sampler2D readingLabel;\n' + shader.fragmentShader
       .replace('#include <roughnessmap_fragment>', `
-        ${poem ? plinthStone : ''}
+        ${poem ? plinthStone : nydia ? nydiaStone : ''}
         if (standPoint.y > .99999 && vBuildingNormal.y > .99) {
           diffuseColor.rgb *= texture(castShadowTile, standPoint.xz + .5).r;
         } else if (cardAddress.x >= .9999) {
@@ -199,9 +201,9 @@ export function standOf(entry: PlaceholderEntry, form: BufferGeometry, m: Matrix
   const first = out.vertexCount;
   const card = entry.id !== 11477 && entry.id !== 12547;
   if (card) plaque(out, base, entry);
-  // The octagonal support under Ruth presents a corner to the viewer. The
+  // The octagonal supports present a corner to the viewer. The
   // card sits on the face to its left. Keep the cap within its walk box.
-  if (entry.id === 11952) {
+  if (entry.id === 11952 || entry.id === 11951) {
     out.transform(0, turn(-22.5), centre);
     const c = Math.cos(Math.PI / 8);
     for (let i = 0; i < out.pos.length; i += 3) {

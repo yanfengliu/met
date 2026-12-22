@@ -1,5 +1,6 @@
 /** Local details in DP277772 and DP278758. The little trails are cut in
  * low relief on the rib cage, falling from one point just under the arm. */
+import { amazonSurface } from './amazon-body.js';
 import { loft, place, sweep, turn } from './carve.js';
 import type { Node } from './carve.js';
 import type { Out } from './out.js';
@@ -19,7 +20,7 @@ const rivulets: readonly (readonly Node[])[] = [
 /** At the right the toes merge with the bed. At the left the heel is held
  * up, and a much taller, rough mass is left behind the small toes. */
 function beds(o: Out): void {
-  place(o, [26, 82, -93], turn(29), 1, () => {
+  place(o, [27, 82, -90], turn(29), 1, () => {
     loft(o, [[-2, 0, -1, 45, 19], [-2, 6, 1, 49, 23], [0, 17, 0, 50, 23],
       [0, 29, -7, 49, 22], [3, 46, -11, 46, 21], [6, 61, -20, 37, 17], [7, 75, -22, 19, 11]],
     [12, 42], ([x, y, z], a, t) => {
@@ -27,9 +28,9 @@ function beds(o: Out): void {
       return [x + 1.5 * grain, y + .76 * t * grain, z + grain + 1.24 * Math.sin(9 * a + t * 2)];
     });
   });
-  place(o, [-224, 82, 165], turn(-24), 1, () => {
-    loft(o, [[0, 0, -5, 51, 16], [0, 4, -4, 54, 20], [0, 8, -6, 51, 21],
-      [2, 15, -9, 46, 18], [2, 20, -12, 42, 15]], [10, 37],
+  place(o, [-229, 79, 158], turn(-24), 1, () => {
+    loft(o, [[0, 0, -5, 51, 16], [0, 6, -4, 42, 16], [0, 11, -6, 42, 16],
+      [1, 15, -9, 42, 17], [0, 20, -12, 39, 15]], [10, 37],
     ([x, y, z], a) => [x, y, z + 1.3 * Math.sin(4 * a) + 1.42 * noise(x / 5, y / 6, z / 9)]);
   });
 }
@@ -37,13 +38,13 @@ function beds(o: Out): void {
 /** The two interrupted strands and the tight turn at the belt. */
 function bridle(o: Out): void {
   const double = (p: readonly Node[]): void => {
-    sweep(o, p, { sides: [6, 14], depth: .86 });
+    sweep(o, p.map(([x, y, z, r]) => [x, y - 5, z - 6, r]), { sides: [6, 14], depth: 1.02 });
   };
   double([[-244, 1310, 108, 6], [-215, 1319, 140, 9], [-183, 1316, 170, 9],
     [-151, 1313, 182, 8.6], [-125, 1310, 192, 9], [-104, 1312, 199, 7],
-    [-86, 1311, 202, 7], [-73, 1307, 200, 8], [-67, 1299, 183, 6]]);
+    [-86, 1311, 202, 7], [-73, 1307, 194, 8], [-74, 1299, 182, 6]]);
   double([[-153, 1311, 174, 7], [-139, 1302, 191, 8], [-119, 1296, 203, 7],
-    [-100, 1293, 207, 5.4], [-79, 1291, 212, 7], [-62, 1285, 215, 7], [-55, 1276, 198, 5]]);
+    [-100, 1293, 207, 5.4], [-79, 1291, 212, 7], [-65, 1285, 209, 7], [-67, 1276, 190, 5]]);
   double([[-106, 1270, 196, 8], [-105, 1281, 213, 9], [-92, 1291, 217, 8],
     [-82, 1306, 209, 8], [-80, 1314, 191, 5], [-84, 1319, 177, 3.6]]);
   double([[-158, 1291, 185, 5], [-151, 1298, 195, 7], [-149, 1308, 194, 7.1],
@@ -56,7 +57,8 @@ export function amazonCuts(o: Out): void {
   if (!o.far) {
     o.part('wound', () => {
       for (const trail of rivulets) {
-        sweep(o, trail, { front: [-.8, 0, .6], depth: .84, steps: 4, sides: [5, 12] });
+        const path = trail.map(([x, y, z, r]): Node => [...amazonSurface([x, y, z]), r]);
+        sweep(o, path, { front: [-.8, 0, .6], depth: .72, steps: 4, sides: [5, 12] });
       }
     });
   }

@@ -6,6 +6,7 @@ import { amazonHead } from './amazon-head.js';
 import { amazonLegs } from './amazon-legs.js';
 import { amazonSkirt } from './amazon-skirt.js';
 import { amazonStone } from './amazon-stone.js';
+import { amazonWear } from './amazon-wear.js';
 import { finish } from './carve.js';
 import { Out } from './out.js';
 import type { Built } from './out.js';
@@ -19,9 +20,9 @@ export function amazon(near: boolean): Built {
   amazonChiton(out);
   amazonHead(out);
   amazonCuts(out);
-  return finish(out, {
-    marble: { colour: '#e5d9c9', roughness: .51, metalness: 0 },
-    plaster: { colour: '#d6cbbc', roughness: .64, metalness: 0 },
+  return amazonWear(finish(out, {
+    marble: { colour: '#e6dcd0', roughness: .51, metalness: 0 },
+    plaster: { colour: '#dcd3c7', roughness: .64, metalness: 0 },
     base: { colour: '#dbd4c9', roughness: .615, metalness: 0 },
-  });
+  }));
 }

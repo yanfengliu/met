@@ -98,6 +98,7 @@ const routes: readonly Route[] = Object.values(routeModule).filter(isRoute);
 interface Place {
   readonly name: string;
   readonly eye: Vector3;
+  readonly forward?: Vector3;
 }
 
 const spawnPlaces: Place[] = SPAWNS.map((s) => ({ name: `spawn ${s.id}`, eye: new Vector3(s.feet[0], s.feet[1] + BODY.eye, s.feet[2]) }));
@@ -110,7 +111,11 @@ const routePlaces: Place[] = routes.flatMap((r) => {
     { name: `${r.id} end`, eye: new Vector3(last[0], r.endY + BODY.eye, last[1]) },
   ];
 });
-const visitPlaces: Place[] = visits.map((v) => ({ name: `gallery ${v.number}`, eye: new Vector3(...v.eye) }));
+// The visit to 153 starts closer to Eirene, but facing the Amazon.
+const visitPlaces: Place[] = visits.map(v => {
+  const eye = new Vector3(...v.eye);
+  return { name: `gallery ${v.number}`, eye, forward: new Vector3(...v.target).sub(eye).normalize() };
+});
 const places: readonly Place[] = [...spawnPlaces, ...routePlaces, ...visitPlaces];
 let read: readonly (Place & { readonly cost: DrawnCost })[] | undefined;
 const nearObjects: readonly NearObject[] = timeline.details.map(nearObjectOf);
@@ -197,7 +202,7 @@ describe('the finished model’s sight distances', () => {
   });
 
   it(`draw in detail within the detail layer's budget from every place, and from ${String(DETAIL_PLACES.length)} alone`, () => {
-    const sets = places.map((p) => ({ name: p.name, set: nearSet(nearObjects, p.eye, new Map(), null) }));
+    const sets = places.map((p) => ({ name: p.name, set: nearSet(nearObjects, p.eye, new Map(), null, NEAR, p.forward) }));
     expect(sets.filter((s) => s.set.triangles > NEAR.triangles || s.set.calls > NEAR.calls).map((s) => s.name)).toEqual([]);
     expect(sets.filter((s) => s.set.wanted.length > 0).map((s) => `${s.name}: ${told(s.set)}`)).toEqual(DETAIL_PLACES);
   });

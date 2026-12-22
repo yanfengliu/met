@@ -10,14 +10,16 @@ import { barnard } from './barnard.js';
 import { diadoumenos } from './diadoumenos.js';
 import { duck } from './duck.js';
 import { duckMount } from './duck-mount.js';
+import { eirene } from './eirene.js';
 import { eleusis } from './eleusis.js';
 import { eleusisTile } from './eleusis-texture.js';
 import { frog } from './frog.js';
 import { goddess } from './goddess.js';
 import { hiawatha } from './hiawatha.js';
-import { installedSize, onDrum } from './installation.js';
+import { EIRENE_SLAB, installedSize, onDrum } from './installation.js';
 import type { Sculpture } from './installation.js';
 import { milmore } from './milmore.js';
+import { nydia } from './nydia.js';
 import { boundsOf, shadeSurface } from './occlusion.js';
 import type { Built } from './out.js';
 import { ruth } from './ruth.js';
@@ -41,6 +43,8 @@ export const CARVINGS: Readonly<Record<number, Carving>> = Object.freeze({
   12547: { build: frog, triangles: 97_000, reach: 3.2 },
   11952: { build: ruth, triangles: 187_000, reach: 3.75 },
   10909: { build: milmore, triangles: 148_000, reach: 3.5 },
+  11951: { build: nydia, triangles: 202_000, reach: 3.85 },
+  247173: { build: eirene, triangles: 198_000, reach: 4 },
   251838: { build: diadoumenos, triangles: 195_000, reach: 3.8 },
   251929: { build: warrior, triangles: 194_000, reach: 4 },
   253373: { build: amazon, triangles: 226_000, reach: 4.1 },
@@ -91,6 +95,7 @@ export function carving(record: FormRecord, near: boolean): FormShape {
   if (!entry || record.kind !== SCULPTURE) throw new Error(`Unknown sculpture ${String(id)}`);
   const size = ['w', 'h', 'd'].map(k => numberOf(record, k));
   let built: Sculpture = entry.build(near);
+  if (id === 247173) size[1] = (size[1] ?? 0) + EIRENE_SLAB;
   fit(built, size);
   if (id === 11477) {
     const dimensions = installedSize(id, { w: numberOf(record, 'w'), h: numberOf(record, 'h'), d: numberOf(record, 'd') });

@@ -1,0 +1,21 @@
+# Eirene, the personification of peace, in Gallery 153
+
+[The Met, 06.311](https://www.metmuseum.org/art/collection/search/247173), Roman, Early Imperial, Julio-Claudian, ca. 14–68 CE. Marble, possibly Pentelic. Rogers Fund, 1906. The museum dates the original bronze by Kephisodotos to 375/374–360/359 BCE. It stood in the Athenian Agora. Eirene wore a peplos and a cloak, held a sceptre in her right hand and carried Ploutos and a cornucopia on her left arm. This reconstruction follows the surviving marble in New York. The head, arms, child and attributes are missing.
+
+## Evidence for the carving
+
+The Met’s [DT11659](https://images.metmuseum.org/CRDImages/gr/original/DT11659.jpg) shows the broken neck and shoulders, the diagonal folds gathered across the chest, the uneven lower edge of the upper garment and the contrasting treatment of the legs. Both sandals are visible above a chipped oval plinth. The [small plate](https://images.metmuseum.org/CRDImages/gr/web-large/DT11659.jpg) gives a 459 × 625 grid for hand readings. Both sizes are [Open Access, CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+[PerryPlanet’s 2009 photograph](https://commons.wikimedia.org/wiki/File:Newyork_metropolitanmuseumart.jpg), released into the public domain by the photographer, shows the recess for the figure’s right arm. The dark, nearly rectangular feature in its centre is interpreted as the remnant of a fixing in a mortise. Its material and depth are uncertain. This view also shows the fold turning back below the recess, stepped returns at the right hip, tucked loops under the overfold and ochre marks on the flexed knee.
+
+[Gorup de Besanez’s gallery view from 2008](https://commons.wikimedia.org/wiki/File:Ame02052_01.jpg), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), shows the full sculpture and the proportions of the dark rectangular pedestal and slanted label. [Jeff Gunn’s view from 2013](https://commons.wikimedia.org/wiki/File:New_York_City_%288896229047%29.jpg), [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/), shows the position in relation to the wounded warrior and the aisle. The photographs are visual references only. All geometry, colour and weathering are generated locally.
+
+## Scale and checks
+
+The [museum dimensions](https://collectionapi.metmuseum.org/public/collection/v1/objects/247173) give a height of 69¾ inches, about 1.772 m, **excluding the plinth**. In the 2541 × 1648 gallery photograph about 238 pixels cover the figure and 7 more the plinth. This gives about 50 mm for the low marble base. The resulting fitted height is 1.822 m. Width and depth retain the catalogue estimates of 0.738 and 0.536 m. The pedestal is estimated at 0.765 × 0.68 m in plan and 0.66 m high. The centre of the fitted box lies 29 mm to the viewer’s left of the pedestal axis.
+
+The front of DT11659 faces local +Z. The carving uses 3.55 mm per small-plate unit before fitting. The edge of the raised cloak, the gathering under it and the long pleats on the supporting leg have separate profiles, with undercut hems that can be seen from below. On the viewer’s left the marble follows the bent knee almost to the ankle and exposes a worn foot turned outwards. On the right a narrow fold descends across the other sandal. Relief in the cloth, individual chips, the reverse, the rear contour of the plinth and the depth of the work are estimates.
+
+Each foot is one surface from ankle to toe. The ridges vary in length and relief, with the blunt ends on the viewer’s left almost worn into the foot. The low folds over the other sandal leave three ridges visible. On the more distant mesh, shallow grooves between the folds across the chest take extra shade to preserve the shadow under the lip.
+
+At both levels of detail, rays from the front test the visible parts at the arm socket, breaks, gathered cloth, projecting hip, feet and plinth. Depth checks compare the paired ridges on the chest, the bend of the knee, a deep flute next to the central hanging fold and the three exposed toes. Intersection tests check contacts between successive layers and where the feet meet the stone. Face orientation and normal length are checked after conversion to single precision.

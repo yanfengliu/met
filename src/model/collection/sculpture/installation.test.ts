@@ -25,7 +25,7 @@ function installation(id: number) {
   return { at, support, bearing, shape, object: nearObject(shape, work.detail) };
 }
 
-for (const [id, h, diameter] of [[11476, .610, .838], [11952, .765, .787], [11477, .55, .464], [12547, .55, .486]] as const) {
+for (const [id, h, diameter] of [[11476, .610, .838], [11952, .765, .787], [11951, .641, .813], [11477, .55, .464], [12547, .55, .486]] as const) {
   it('centres the foot of ' + String(id) + ' on its pedestal', () => {
     const { at, support, bearing, shape } = installation(id);
     const axis = support.getCenter(new Vector3()), ring = bearing.getCenter(new Vector3());
@@ -40,7 +40,7 @@ for (const [id, h, diameter] of [[11476, .610, .838], [11952, .765, .787], [1147
 
 for (const [id, w, h, d, card] of [
   [10105, 2.8, .276, 1.6, 0], [12004, .694, .73025, 1.006, 0],
-  [251838, 1, .72, .66, .016], [251929, .91, .54, 1, .061], [253373, .78, .88, .694, .056],
+  [247173, .765, .66, .68, .056], [251838, 1, .72, .66, .016], [251929, .91, .54, 1, .061], [253373, .78, .88, .694, .056],
 ] as const) {
   it('keeps the actual bearing of ' + String(id) + ' and its shadow within the dressed top', () => {
     const at = [...engelhardSpace.placements, ...greekGalleriesSpace.placements].find(work => work.id === id);
