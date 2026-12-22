@@ -66,31 +66,37 @@ function cap(o: Out, row: number, n: number, reverse: boolean): void {
   // Sew across the short span between corresponding points of the two
   // faces so even the deepest folds need no long triangles at the hem.
   const q = n / 4;
-  if (reverse) {
-    // At the hip the marble turns under. Round the edge from each
-    // projecting crest to its own point on the back, preserving the
-    // changes in thickness and the short worn returns in the channels.
-    const steps = o.far ? 3 : 8;
-    o.grid(2 * q + 1, steps + 1, (i, j) => {
-      const p = at(i - q), b = at(3 * q - i);
-      if (i === 0 || i === 2 * q || j === 0) return p;
-      if (j === steps) return b;
-      const a = j * Math.PI / steps, t = .5 - .5 * Math.cos(a);
-      const x = p[0] + t * (b[0] - p[0]);
-      const z = p[2] + t * (b[2] - p[2]);
-      const thick = Math.max(0, p[2] - b[2]);
-      const edge = 1.25 + .57 * Math.cos(x * .17) + .44 * noise(x / 9.1, z / 8.5);
-      const sag = Math.sin(a) * Math.min(13.5, thick * .46);
-      const wear = 1 - .38 * bell((x + 141) / 14) + .14 * Math.cos(.074 * z - x * .21);
-      return [x, p[1] + t * (b[1] - p[1]) - sag * (.73 * wear + .28 * edge), z];
-    }, { flip: true, shade: (_i, j) => .96 - .14 * Math.sin(j * Math.PI / steps) });
-    return;
-  }
-  for (let i = -q; i < q; i++) {
-    const p = [at(i), at(i + 1)];
-    if (i + 1 < q) p.push(at(2 * q - i - 1));
-    if (i > -q) p.push(at(2 * q - i));
-    o.polygon(p);
+  // Both ends turn under, with the shorter turn behind the arm. Round the edge from each
+  // projecting crest to its own point on the back, preserving the
+  // changes in thickness and the short worn returns in the channels.
+  const steps = o.far ? 3 : reverse ? 8 : 5;
+  const first = o.grid(2 * q + 1, steps + 1, (i, j) => {
+    const p = at(i - q), b = at(3 * q - i);
+    if (i === 0 || i === 2 * q || j === 0) return p;
+    if (j === steps) return b;
+    const a = j * Math.PI / steps, t = .5 - .5 * Math.cos(a);
+    const x = p[0] + t * (b[0] - p[0]);
+    const z = p[2] + t * (b[2] - p[2]);
+    const thick = Math.max(0, reverse ? p[2] - b[2] : b[2] - p[2]);
+    const edge = 1.25 + .57 * Math.cos(x * .17) + .44 * noise(x / 9.1, z / 8.5);
+    const sag = Math.sin(a) * Math.min(reverse ? 13.5 : 8, thick * (reverse ? .46 : .39));
+    const wear = 1 - .38 * bell((x + 141) / 14) + .14 * Math.cos(.074 * z - x * .21);
+    return [x, p[1] + t * (b[1] - p[1]) - sag * (.73 * wear + .28 * edge), z];
+  }, { flip: reverse, shade: (_i, j) => .96 - .14 * Math.sin(j * Math.PI / steps) });
+  // Across the sweep's two seams carry on the local tone and the
+  // bisector of the normals. The creases between folds stay sharp.
+  const span = 2 * q + 1;
+  for (let i = 1; i < 2 * q; i++) {
+    for (const j of [0, steps]) {
+      const a = row + (j === 0 ? i + 3 * q : 3 * q - i) % n;
+      const b = first + j * span + i;
+      const sum = (k: number): number => (o.nor[3 * a + k] ?? 0) + (o.nor[3 * b + k] ?? 0);
+      const length = Math.hypot(sum(0), sum(1), sum(2));
+      if (length > 1.3) {
+        for (let k = 0; k < 3; k++) o.nor[3 * a + k] = o.nor[3 * b + k] = Math.fround(sum(k) / length);
+      }
+      o.shade[b] = o.shade[a] ?? 1;
+    }
   }
 }
 
