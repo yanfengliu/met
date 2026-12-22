@@ -9,6 +9,7 @@ import { CENTRE, HALFWIDTH, NORTH, SOUTH } from '../mmw/jaharis-plan.js';
 import { COURT_AXIS_Z, COURT_POOL } from '../roche-north/plan.js';
 import { textureUniform } from '../texture-uniform.js';
 import { BOUNDS, installations } from './floor-casters.js';
+import { floorReflection, gloss } from './paving-gloss.js';
 import type { FloorRoom } from './floor-casters.js';
 import { pavingShade, SCALE } from './sculpture/paving-shade.js';
 
@@ -43,10 +44,10 @@ const colour = /* glsl */ `
     vec4 streak = texture(finishGrain, face * vec2(.71, .87) + .33 * plateGrain.r);
     float polishMark = (.82 - .55 * smoothstep(.01,.12,pitch)) * (.051 * streak.g + .049 * plateGrain.g);
     float vein = plateGrain.r - .5;
-    float ash = .20 * tint + .11 * vein + .059 * cloud + .064 * fleck + polishMark;
-    float edge = .19 * lip - .61 * pore;
-    vec3 stone = greek ? vec3(.338,.332,.334) : vec3(.52,.451,.343);
-    stone *= vec3(1. + ash + edge) + (.13 * tint + .07 * cloud) * vec3(.84,.28,-.43);
+    float ash = .142 * tint + .135 * vein + .09 * cloud + .064 * fleck + polishMark;
+    float edge = .21 * lip - .735 * pore;
+    vec3 stone = greek ? vec3(.369,.354,.342) : vec3(.52,.451,.343);
+    stone *= vec3(1. + ash + edge) + (.077 * tint + .07 * cloud) * vec3(.84,.28,-.43);
     float skylight = 1.;
     float shade = shadow.r;
     vec3 tintLight = vec3(1.);
@@ -62,7 +63,7 @@ const colour = /* glsl */ `
       skylight = (.91 + .23 * exp(-.14 * offset * offset)) * (.67 + .33 * smoothstep(-.4,4.7,ends));
       float sun = exp(-.27 * pow(abs(mod(p.x + 68.9 + 5.6, 11.2) - 5.6), 2.));
       skylight *= 1. + .07 * sun;
-      tintLight = vec3(.974,1.009,1.08);
+      tintLight = vec3(.996,1.006,1.055);
     } else {
       vec2 edgePool = abs(floorUV - vec2(${((minX + maxX) / 2).toFixed(4)}, ${((minZ + maxZ) / 2 - COURT_AXIS_Z).toFixed(4)}))
         - vec2(${((maxX - minX) / 2).toFixed(4)}, ${((maxZ - minZ) / 2).toFixed(4)});
@@ -98,6 +99,7 @@ export function paving(room: FloorRoom): MeshStandardMaterial {
     shader.uniforms['plate'] = { value: new Vector4(r.x, r.z, SCALE / r.width, SCALE / r.height) };
     shader.fragmentShader = 'uniform sampler2D exhibitShade; uniform vec4 plate;\n' +
       shader.fragmentShader.replace('#include <metalnessmap_fragment>', colour + '\n#include <metalnessmap_fragment>');
+    floorReflection(shader, gloss[room], gloss.landing);
   };
   cache.set(room, material);
   return material;

@@ -5,12 +5,12 @@ import { Box3, Color, InstancedBufferAttribute, InstancedMesh, Matrix4, Scene, V
 import type { Object3D } from 'three';
 import { COURT, COURT_EAVE_Y, COURT_WATER } from '../model/roche-north/plan.js';
 
-const room = new Box3(
+const court = new Box3(
   new Vector3(COURT.southX - 9, COURT_WATER - .01, COURT.minZ - 20),
   new Vector3(COURT.maxX + 6, COURT_EAVE_Y + 12, COURT.maxZ + 14),
 );
 
-function inRoom(mesh: InstancedMesh, matrix: Matrix4, box: Box3): InstancedMesh | null {
+function inRoom(room: Box3, mesh: InstancedMesh, matrix: Matrix4, box: Box3): InstancedMesh | null {
   const all = mesh.boundingBox;
   if (!all) return mesh;
   if (!room.intersectsBox(all)) return null;
@@ -51,18 +51,18 @@ export class CourtReflection {
   private readonly keep: Object3D[] = [];
   private readonly root: Object3D | undefined;
 
-  constructor(private readonly scene: Scene) {
+  constructor(private readonly scene: Scene, room: Box3 = court, exterior = true) {
     const box = new Box3(), matrix = new Matrix4();
     this.root = scene.children.find(child => child.name === 'model');
     for (const group of this.root?.children ?? []) {
       // The west curtain wall faces Central Park. Even trees beyond
       // the museum reflect in the water between the vertical mullions.
       if (group.name.startsWith('site-')) {
-        this.keep.push(group);
+        if (exterior) this.keep.push(group);
         continue;
       }
       for (const child of group.children) {
-        const item = child instanceof InstancedMesh ? inRoom(child as InstancedMesh, matrix, box) : child;
+        const item = child instanceof InstancedMesh ? inRoom(room, child as InstancedMesh, matrix, box) : child;
         if (item) this.keep.push(item);
       }
     }

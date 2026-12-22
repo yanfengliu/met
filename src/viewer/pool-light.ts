@@ -13,20 +13,20 @@ import { COURT_WATER, DUCK_BASE, FROG_BASE, POOL_CAP_LIP } from '../model/roche-
 
 const level = COURT_WATER + .001;
 const up = new Vector3(0, 1, 0);
-const plane = new Plane(up, -level);
+
 const normal = new Plane();
 const direction = new Vector3();
 const clip = new Vector4(), corner = new Vector4();
 
-export function reflectedView(eye: PerspectiveCamera, mirror: PerspectiveCamera): boolean {
-  if (eye.position.y <= level + 1e-5) return false;
+export function reflectedView(eye: PerspectiveCamera, mirror: PerspectiveCamera, height = level): boolean {
+  if (eye.position.y <= height + 1e-5) return false;
   mirror.copy(eye, false);
-  mirror.position.y = 2 * level - eye.position.y;
+  mirror.position.y = 2 * height - eye.position.y;
   mirror.up.copy(up).applyQuaternion(eye.quaternion).reflect(up).negate();
   eye.getWorldDirection(direction);
   mirror.lookAt(direction.reflect(up).add(mirror.position));
   mirror.updateMatrixWorld();
-  normal.copy(plane).applyMatrix4(mirror.matrixWorldInverse);
+  normal.set(up, -height).applyMatrix4(mirror.matrixWorldInverse);
   clip.set(normal.normal.x, normal.normal.y, normal.normal.z, normal.constant);
   corner.set(Math.sign(clip.x), Math.sign(clip.y), 1, 1).applyMatrix4(mirror.projectionMatrixInverse);
   // A tilted frustum may intersect the bronze but no water. In that
