@@ -1,4 +1,5 @@
 /** Generate the galleries' hang from the model as built, offline. See docs/research/galleries.md. */
+import { NORTHROP } from '../src/model/roche-north/plan.js';
 import { SEQUENCE } from '../src/build/sequence.js';
 import { Timeline } from '../src/build/timeline.js';
 import { arrange } from '../src/model/galleries/arrange.js';
@@ -22,7 +23,7 @@ export function generate(): string {
   const site = new Site(new Timeline(structure));
   const byGallery = new Map<string, typeof GALLERY_OBJECTS>();
   for (const e of GALLERY_OBJECTS) {
-    if (e.id !== CUBICULUM_VIEW.id) byGallery.set(e.gallery, [...(byGallery.get(e.gallery) ?? []), e]);
+    if (e.id !== CUBICULUM_VIEW.id && e.id !== NORTHROP) byGallery.set(e.gallery, [...(byGallery.get(e.gallery) ?? []), e]);
   }
   const placed: GalleryPlacement[] = [];
   const left: number[] = [];
@@ -40,8 +41,8 @@ export function generate(): string {
     }
     if (got.left.length) console.log(`${g.number}: ${String(got.placements.length)} placed, ${String(got.left.length)} left`);
   }
-  if (placed.length === 0 || new Set([CUBICULUM_VIEW.id, ...placed.map((p) => p.id), ...left]).size !== GALLERY_OBJECTS.length) throw new Error('Incomplete or duplicate gallery objects');
-  console.log(`${String(placed.length + 1)} placed in ${String(rooms)} galleries, ${String(left.length)} left of ${String(GALLERY_OBJECTS.length)}`);
+  if (placed.length === 0 || new Set([CUBICULUM_VIEW.id, NORTHROP, ...placed.map((p) => p.id), ...left]).size !== GALLERY_OBJECTS.length) throw new Error('Incomplete or duplicate gallery objects');
+  console.log(`${String(placed.length + 2)} placed in ${String(rooms)} galleries, ${String(left.length)} left of ${String(GALLERY_OBJECTS.length)}`);
   const byId = new Map(GALLERY_OBJECTS.map((e) => [e.id, e]));
   const built = new Timeline([...structure, {
     id: 'arrangement', title: 'The new displays', chapter: 'koch-plaza-2014',

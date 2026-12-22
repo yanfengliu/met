@@ -9,7 +9,7 @@ import { LEVEL_1, LEVEL_2_FRONT, SLAB, SOUTH_LINK } from './dims.js';
 import { CENTRE, DECK, HALFWIDTH, NORTH, OPENINGS, ORDER, OUTER, PORTAL, SOUTH, SPRING } from './jaharis-plan.js';
 import { galleryStone } from './jaharis-stone.js';
 import { jaharisVault } from './jaharis-vault.js';
-import { placed } from './shapes.js';
+import { addBox, placed } from './shapes.js';
 
 const END = [SOUTH, NORTH] as const;
 const SIGNS = [-1, 1] as const;
@@ -36,6 +36,19 @@ const base: readonly Band[] = [[0, .196, .028], [.196, .216, .049], [.216, .248,
 
 /** The backs of the walls meet the adjacent ceilings. Above the
  * projecting cornice the two spandrels close the second-storey well. */
+function bayWalls(kit: Kit): void {
+  // Keep the backs as separate solid stretches. The adjacent galleries
+  // hang their wall pieces directly on these faces.
+  for (const s of SIGNS) {
+    const z = CENTRE + s * INNER, far = z + s * RETURN;
+    let start = SOUTH_LINK.x0;
+    for (const end of [...OPENINGS.map(x => x - GAP), SOUTH_LINK.x1]) {
+      addBox(kit, galleryStone('stone'), start, LEVEL_1, Math.min(z, far), end, LEVEL_1 + UPPER_SOFFIT, Math.max(z, far));
+      start = end + 2 * GAP;
+    }
+  }
+}
+
 function masonry(b: MeshBuilder): void {
   for (const s of SIGNS) {
     const z = CENTRE + s * INNER;
@@ -45,7 +58,7 @@ function masonry(b: MeshBuilder): void {
     };
     let start = SOUTH_LINK.x0;
     const pier = (end: number) => {
-      wall(start, end, 0, UPPER_SOFFIT, 0, -RETURN);
+      // The upright stone itself is in bayWalls.
       for (const [y0, y1, reach] of base) wall(start, end, y0, y1, reach, 0);
     };
     for (const door of OPENINGS) {
@@ -142,6 +155,7 @@ let saved: Surfaces | undefined;
 export function buildJaharis(kit: Kit): void {
   const { walls, vault, ionic } = saved ??= construct();
   const floor = new Matrix4().makeTranslation(0, LEVEL_1, 0);
+  bayWalls(kit);
   kit.add(walls, galleryStone('stone'), floor);
   kit.add(vault, galleryStone('vault'), floor);
   for (const x of END) for (const s of SIGNS) {

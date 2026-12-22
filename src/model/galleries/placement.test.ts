@@ -16,6 +16,7 @@ import { CollisionWorld, collisionMeshes } from '../../walk/collision.js';
 import { lookTarget } from '../../walk/look.js';
 import { spawnYaw } from '../../walk/spawns.js';
 import { Walker } from '../../walk/walker.js';
+import { NORTHROP } from '../roche-north/plan.js';
 import { CATALOGUE } from '../collection/catalogue.js';
 import { WALL_GAP } from '../collection/place.js';
 import { clear, openings } from './arrange.js';
@@ -33,10 +34,10 @@ import { galleryObjectSteps } from './steps.js';
 const built = new Timeline(SEQUENCE);
 const rooms = new Map(galleries().map((g) => [g.number, g]));
 const records = new Map(GALLERY_OBJECTS.map((e) => [e.id, e]));
-const placed = [...GALLERY_PLACEMENTS.map((p) => p.id), CUBICULUM_VIEW.id];
+const placed = [...GALLERY_PLACEMENTS.map((p) => p.id), CUBICULUM_VIEW.id, NORTHROP];
 const pieces = new Map<number, Box3[]>();
 const partitions = new Map<string, Box3>();
-for (const step of built.steps.filter((s) => galleryObjectSteps.includes(s.def))) {
+for (const step of built.steps.filter((s) => galleryObjectSteps.includes(s.def) || s.def.id === 'engelhard-loggia')) {
   const indices = step.meshes.map(() => 0);
   for (const p of built.restingPieces(step.index)) {
     const mesh = step.meshes[p.mesh];
@@ -44,6 +45,7 @@ for (const step of built.steps.filter((s) => galleryObjectSteps.includes(s.def))
     const i = indices[p.mesh] ?? 0;
     indices[p.mesh] = i + 1;
     const tag = built.tagOf(mesh, i);
+    if (step.def.id === 'engelhard-loggia' && tag?.id !== String(NORTHROP)) continue;
     if (tag?.kind === 'artwork') {
       const id = Number(tag.id);
       pieces.set(id, [...(pieces.get(id) ?? []), p.box]);
@@ -70,6 +72,8 @@ describe('the hang in numbered galleries', () => {
     expect(placed.length).toBeGreaterThanOrEqual(4000);
     expect([...placed, ...GALLERY_LEFT].sort((a, b) => a - b)).toEqual([...records.keys()].sort((a, b) => a - b));
     expect(new Set(pieces.keys())).toEqual(new Set(placed));
+    expect(pieces.get(NORTHROP)).toHaveLength(1);
+    expect(GALLERY_PLACEMENTS.some(p => p.id === NORTHROP)).toBe(false);
     expect(CATALOGUE.filter((e) => records.has(e.id))).toEqual([]);
     const required = new Set(GALLERY_OBJECTS.map((e) => e.gallery));
     const populated = new Set(placed.map((id) => records.get(id)?.gallery));

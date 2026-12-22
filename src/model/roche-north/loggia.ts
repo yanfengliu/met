@@ -4,6 +4,7 @@
 import { MeshStandardMaterial } from 'three';
 
 import type { Kit } from '../../build/types.js';
+import { NORTHROP } from './plan.js';
 import { FIT_OUT, artworkKit } from '../collection/fit-out.js';
 import { surfaced } from '../finishes.js';
 import { MAIN_FLOOR_Y } from '../frame.js';
@@ -108,7 +109,9 @@ export function loggia(plain: Kit): void {
   boxAt(plain, g.ashlar, [x + .137, y + 6.468, z - HALF - .19], [x + .154, y + 6.518, z + HALF + .19]);
   // The approach is level in the current installation. The wall inside
   // gallery 701 carries Northrop's window on the axis of the central bay.
-  for (const [geometry, material] of g.installation) plain.add(geometry, material, base);
+  const [[frame, surround], [lights, panes]] = g.installation;
+  plain.add(frame, surround, base);
+  plain.addTagged(lights, panes, base, { kind: 'artwork', id: String(NORTHROP) });
   const tagged = artworkKit(plain, FIT_OUT.laureltonLoggia);
   for (const [geometry, material] of g.loggia) tagged.add(geometry, material, base);
 }

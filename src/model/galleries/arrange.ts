@@ -6,6 +6,7 @@
 import { Box3, Vector3 } from 'three';
 
 import { axisGap } from '../../simu/contact.js';
+import { COURT_AXIS_Z } from '../roche-north/plan.js';
 import { clearAt } from '../collection/clearances.js';
 import type { PlaceholderEntry } from '../collection/types.js';
 import { displayOf, extent, PANEL_DEPTH, PANEL_MARGIN, panelHeight } from './display.js';
@@ -152,6 +153,9 @@ export function arrange(site: Site, gallery: Gallery, entries: readonly Placehol
   const hung = displays.filter((d) => d.entry.display === 'wall').sort((a, b) => b.size.x - a.size.x);
   const standing = displays.filter((d) => d.entry.display !== 'wall').sort((a, b) => b.size.x * b.size.z - a.size.x * a.size.z);
   const fits = (b: Box3, wall: boolean): boolean => {
+    // Keep the full span of the three Linden Hall lights clear from the
+    // arcade. A free floor cell can otherwise conceal the entire window.
+    if (gallery.number === '701' && b.min.z < COURT_AXIS_Z + 3.72 && b.max.z > COURT_AXIS_Z - 3.72) return false;
     if (used.some((u) => gap(u.box, b) < (u.wall && wall ? 0.12 : 0.82))) return false;
     if (!contains(gallery, b) || !clear(b, y, doors, wall)) return false;
     const body = b.clone();

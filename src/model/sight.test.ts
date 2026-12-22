@@ -73,7 +73,7 @@ const DETAIL_PLACES: readonly string[] = [
   'gallery 378: 22874 mid, 35739 mid, 64675 triangles in 2 calls',
   'gallery 681: 22874 mid, 35739 mid, 64675 triangles in 2 calls',
   'gallery 700: 11952 near, 187000 triangles in 1 call',
-  'gallery 701: 10912 near, 228000 triangles in 1 call',
+  'gallery 701: 10909 near, 203000 triangles in 1 call',
 ];
 /**
  * The Arms and Armor Court's worst place for the detail layer (see the header): between the front rank's horses both 22874 and 35739 are within

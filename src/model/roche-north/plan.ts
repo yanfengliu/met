@@ -130,6 +130,9 @@ export const BANK_FRONT_X = 92.95;
 export const BANK_DOOR_Z = -115.54;
 /** D: the court's centre line, on the bank door. */
 export const COURT_AXIS_Z = BANK_DOOR_Z;
+/** Agnes Northrop's three-part window, mounted behind the central bay.
+ * Retain its numbered-gallery record and give its glass its own pick. */
+export const NORTHROP = 899795;
 /** D: column centres of the cafe rows and the east walk (map columns, 5.81 m on centres). */
 export const COLUMN_XS: readonly number[] = [59.18, 65.0, 70.81, 76.62, 82.44, 88.25];
 export const CAFE_WEST_ROW_Z = -135.22;

@@ -35,7 +35,8 @@ import { Timeline } from '../../build/timeline.js';
 import type { Kit, PieceTag, StepDef } from '../../build/types.js';
 import { GALLERY_OBJECTS } from '../galleries/objects.js';
 import { galleryObjectSteps } from '../galleries/steps.js';
-import { CATALOGUE } from './catalogue.js';
+import { NORTHROP } from '../roche-north/plan.js';
+import { ON_VIEW } from './on-view.js';
 import { FIT_OUT, FIT_OUT_PIECES, artworkKit, fitOutEntryOf } from './fit-out.js';
 import { artworkTag, entryOf, stepArtworks } from './place.js';
 import { SPACES_A, dendurSpace } from './spaces-a.js';
@@ -46,7 +47,7 @@ const PARTS: Readonly<Record<string, { readonly tagged: readonly string[]; reado
   '547802 dendur-gate': { tagged: ['sandstone'], plain: ['metalDark', 'rn-oldPaving'] },
   '547802 dendur-temple': { tagged: ['sandstone'], plain: ['rn-oldPaving'] },
   '11998 engelhard-sculpture': { tagged: ['rn-gilt', 'rn-whiteMarble'], plain: ['rn-clearGlass', 'rn-hunt-bronze', 'rn-hunt-filament'] },
-  '133 engelhard-loggia': { tagged: ['rn-loggia-bronze', 'rn-loggia-favrile', 'rn-loggia-lantern', 'rn-loggia-stone'], plain: ['rn-loggia-ashlar', 'rn-loggia-frame', 'rn-loggia-window'] },
+  '133 engelhard-loggia': { tagged: ['rn-loggia-bronze', 'rn-loggia-favrile', 'rn-loggia-lantern', 'rn-loggia-stone'], plain: ['rn-loggia-ashlar', 'rn-loggia-frame'] },
   '201926 medieval-hall-choir-screen': { tagged: ['core.gilt', 'core.screenIron', 'limestone'], plain: [] },
   // Each armour for man and horse of the front rank is its walk proxy and its far form; the rest is the back rank's riders, banners, chandeliers and organ.
   '22874 armor-court-parade': { tagged: ['collection-armour', 'collection-armour-proxy'], plain: ['bronze', 'glass', 'metalDark', 'mmwClothBlue', 'mmwClothGold', 'mmwClothRed', 'mmwGilt', 'mmwSteel', 'wood'] },
@@ -97,7 +98,7 @@ beforeAll(() => {
 
 describe('the fit-out pieces’ tags', () => {
   it('names a step and a floor for every fit-out record of the catalogue, and a record for every piece', () => {
-    const records = CATALOGUE.filter((e) => e.display === 'fit-out').map((e) => e.id);
+    const records = ON_VIEW.filter((e) => e.display === 'fit-out').map((e) => e.id);
     expect(FIT_OUT_PIECES.map((p) => p.id).sort((a, b) => a - b)).toEqual([...records].sort((a, b) => a - b));
     expect(Object.values(FIT_OUT).sort((a, b) => a - b)).toEqual([...records].sort((a, b) => a - b));
     expect(PART_STEPS.map((p) => `${p.id} ${p.step}`).sort()).toEqual(Object.keys(PARTS).sort());
@@ -112,6 +113,11 @@ describe('the fit-out pieces’ tags', () => {
       const pieces = collectStep(stepOf(part.step)).pieces;
       // The step's other fit-out pieces, whose own parts are checked apart.
       const siblings = new Set(PART_STEPS.filter((p) => p.step === part.step && p.id !== part.id).map((p) => p.id));
+      if (part.step === 'engelhard-loggia') {
+        const window = pieces.filter(p => artworkOf(p.tag) === String(NORTHROP));
+        expect(window.map(p => p.material.name)).toEqual(['rn-loggia-window']);
+        siblings.add(String(NORTHROP));
+      }
       const own = pieces.filter((p) => artworkOf(p.tag) === part.id);
       const other = pieces.filter((p) => artworkOf(p.tag) !== part.id && !siblings.has(artworkOf(p.tag) ?? ''));
       if (other.some((p) => p.tag !== null)) problems.push(`${part.step}: a piece tagged ${JSON.stringify(other.find((p) => p.tag !== null)?.tag)}`);
@@ -136,11 +142,11 @@ describe('the fit-out pieces’ tags', () => {
     for (const step of tagged.steps) {
       const ids = new Set(step.tags.flatMap((list) => (list ?? []).flatMap((tag) => artworkOf(tag) ?? [])));
       for (const id of ids) {
-        if (galleryObjectSteps.includes(step.def)) {
+        if (galleryObjectSteps.includes(step.def) || (step.def.id === 'engelhard-loggia' && id === String(NORTHROP))) {
           if (!galleryIds.has(id)) problems.push(`${step.def.id}: artwork ${id} has no gallery record`);
           continue;
         }
-        const entry = CATALOGUE.find((e) => String(e.id) === id);
+        const entry = ON_VIEW.find((e) => String(e.id) === id);
         if (entry === undefined) problems.push(`${step.def.id}: artwork ${id} is tagged but the catalogue holds no entry, so the page has no card for it`);
         else if (entry.display === 'fit-out') {
           built.add(`${id} ${step.def.id}`);

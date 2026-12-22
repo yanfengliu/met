@@ -38,14 +38,15 @@ describe('Tiffany loggia above the two court fountains', () => {
       expect(p.material).toBe(next.pieces[i]?.material);
       expect(p.geometry).toBe(next.pieces[i]?.geometry);
       expect(p.matrix.elements).toEqual(next.pieces[i]?.matrix.elements);
-      if (/-(?:ashlar|window|frame)$/.test(p.material.name)) expect(p.tag).toBeNull();
+      if (/-(?:ashlar|frame)$/.test(p.material.name)) expect(p.tag).toBeNull();
+      else if (p.material.name === 'rn-loggia-window') expect(p.tag).toEqual({ kind: 'artwork', id: '899795' });
       else expect(p.tag).toEqual({ kind: 'artwork', id: '133' });
     }
   });
 
   it('sets the 7.010 × 6.401 m screen across the court axis, on the paving', () => {
     const box = new Box3();
-    for (const [i, mesh] of meshes.entries()) if (pieces[i]?.tag) box.expandByObject(mesh);
+    for (const [i, mesh] of meshes.entries()) if (pieces[i]?.tag?.id === '133') box.expandByObject(mesh);
     expect(box.min.y).toBeCloseTo(MAIN_FLOOR_Y, 5);
     expect(box.max.x).toBeCloseTo(59.32, 5);
     expect(box.getCenter(new Vector3()).z).toBeCloseTo(COURT_AXIS_Z, 5);
@@ -60,6 +61,7 @@ describe('Tiffany loggia above the two court fountains', () => {
     }
     for (const x of [-2.28, 0, 2.28]) {
       expect(hit(x, 1.7)?.material.name).toBe('rn-loggia-window');
+      expect(hit(x, 1.7)?.tag?.id).toBe('899795');
       expect(hit(x, 2.94)?.material.name).toBe('rn-loggia-lantern');
       expect(hit(x, 3.44)?.material.name).toBe('rn-loggia-bronze');
       expect(hit(x, 2, -.326, 0, 1, 0)?.material.name).toBe('rn-loggia-bronze');
