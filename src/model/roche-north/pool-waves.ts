@@ -63,7 +63,7 @@ export class PoolWaves {
     this.tick = start - 2 * RIPPLE_HZ;
     for (const [i, jet] of this.jets.entries()) {
       const t = this.time - jet.flight;
-      let j = Math.floor(t / jet.period) - 1;
+      let j = 2 * (Math.floor(t / jet.period) - 1);
       while (packet(jet, j).time <= t) j++;
       this.cursor[i] = j;
     }

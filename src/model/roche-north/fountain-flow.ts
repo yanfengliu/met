@@ -93,10 +93,17 @@ export function radiusAt(jet: Jet, t: number): number {
   return jet.radius * Math.sqrt(jet.speed / speed);
 }
 
-/** Leading edge of parcel i. Adjacent packets tile the volume without
- * gaps. Vary the phase less than half a period so arrivals stay ordered. */
+/** A neck leaves a large bead and a much smaller satellite. Divide the
+ * original interval, never add volume for the second drop. Randomise
+ * which goes first so the spacing pattern cannot lock to the camera. */
 export function released(jet: Jet, i: number): number {
-  return (i + .63 * (sample(jet.seed, i) - .5)) * jet.period;
+  const k = Math.floor(i / 2);
+  const a = k + .87 * (sample(jet.seed, k) - .5);
+  if (i % 2 === 0) return a * jet.period;
+  const b = k + 1 + .87 * (sample(jet.seed, k + 1) - .5);
+  const satellite = .008 + .398 * sample(jet.seed + 16, k) ** 2;
+  const fraction = sample(jet.seed + 36, k) < .5 ? satellite : 1 - satellite;
+  return (a + (b - a) * fraction) * jet.period;
 }
 
 export interface Parcel {
@@ -113,7 +120,7 @@ export function packet(jet: Jet, i: number): Parcel {
   // Lateral spread once the neck breaks. No vertical impulse, so both
   // the primary fall time and the airborne mass remain known.
   const angle = Math.PI * 2 * sample(jet.seed + 47, i);
-  const drift = .053 * sample(jet.seed + 91, i);
+  const drift = (.046 + .026 * Math.max(0, 1 - radius / (.0018 + jet.radius))) * sample(jet.seed + 91, i);
   return { time: (a + b) * .5, radius, dx: Math.sin(angle) * drift, dz: Math.cos(angle) * drift, phase: angle };
 }
 
@@ -129,9 +136,10 @@ export function parcelAt(jet: Jet, parcel: Parcel, age: number, out = new Vector
  * small. Use a fraction of the normal speed for the secondary flight. */
 export function rebound(jet: Jet, drop: Parcel, t: number, out: Vector3): Vector3 {
   parcelAt(jet, drop, jet.flight, out);
-  const up = (GRAVITY * jet.flight - jet.velocity.y) * (.126 + .084 * Math.sin(drop.phase * 4));
-  out.x += t * (Math.cos(drop.phase * 3) * .41 + jet.velocity.x * .19);
+  const up = (GRAVITY * jet.flight - jet.velocity.y) * (.146 + .101 * Math.sin(drop.phase * 4));
+  const spread = .25 + .17 * Math.cos(drop.phase * 6);
+  out.x += t * (Math.cos(drop.phase * 3) * spread + jet.velocity.x * .19);
   out.y += t * (up - .5 * GRAVITY * t);
-  out.z += t * (Math.sin(drop.phase * 3) * .41 + jet.velocity.z * .19);
+  out.z += t * (Math.sin(drop.phase * 3) * spread + jet.velocity.z * .19);
   return out;
 }

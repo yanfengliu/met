@@ -61,16 +61,23 @@ export function webm(frames: readonly Buffer[], width: number, height: number, f
 
 /** Local playback needs no server. The step buttons land inside each video frame rather than
  * on the rounded millisecond boundary between two neighbouring VP8 blocks. */
-export function player(fps: number, hasBaseline: boolean, film: 'entrance' | 'sculpture' = 'entrance'): string {
+export function player(fps: number, hasBaseline: boolean, film: 'entrance' | 'sculpture' | 'fountains' = 'entrance'): string {
+  const pool = film === 'fountains';
   const sculpture = film === 'sculpture';
-  const title = sculpture ? 'Ruth and the Wounded Amazon' : 'Fifth Avenue to the Great Hall';
-  const markers = sculpture
+  const title = pool ? 'The two fountains in Engelhard Court' : sculpture ? 'Ruth and the Wounded Amazon' : 'Fifth Avenue to the Great Hall';
+  const markers = pool
+    ? '<button data-at="0">Frog Fountain</button><button data-at="2.5">Water</button><button data-at="6.5">Boy and Duck</button><button data-at="11.6">The pair</button>'
+    : sculpture
     ? '<button data-at="1.4">Approach</button><button data-at="3.1">The sheaf</button><button data-at="6">Gallery 153</button><button data-at="9.6">The raised hand</button>'
     : '<button data-at="4.7">At rest</button><button data-at="5.45">Mid-swing</button><button data-at="10.8">Inside</button>';
-  const description = sculpture
+  const description = pool
+    ? 'Follow the water from the three frogs into the pool. Step to the right to see the duck and the three smaller birds, then back away to see the pair.'
+    : sculpture
     ? 'Walk toward Ruth in the Charles Engelhard Court. Follow the wheat up to her face and step around the pedestal. The gallery picker takes you to the Wounded Amazon at six seconds. Follow the folds up to the hand resting on her hair.'
     : 'Walk up the last three steps and stop against the doors. Look down to the pulls, press E at 5.10 s and walk through when the leaves clear. The camera lifts to the flowers over the information desk.';
-  const links = sculpture
+  const links = pool
+    ? '<a href="frogs.png">Pool</a><a href="duck.png">Duck</a><a href="splash.png">Splash</a><a href="side.png">Side study</a><a href="run.json">Inputs and timings</a><a href="walk-60.json">Camera and water</a>'
+    : sculpture
     ? '<a href="ruth.png">Ruth</a><a href="amazon.png">Amazon</a><a href="detail.png">Drapery</a><a href="side.png">Side study</a><a href="run.json">Inputs and timings</a><a href="walk-60.json">Camera and detail</a>'
     : '<a href="front.png">Front elevation</a><a href="close.png">Hardware</a><a href="reverse.png">Inside looking out</a><a href="desk.png">Printed guides</a><a href="above.png">Desk from above</a><a href="run.json">Inputs and timings</a><a href="walk-60.json">Camera and door positions</a>';
   return `<!doctype html>

@@ -66,6 +66,36 @@ describe('Engelhard Court water in world metres', () => {
     }
   });
 
+  it('divides a neck into a large drop and a satellite without creating mass or synchronising the streams', () => {
+    const runs: number[][] = [];
+    for (const seed of [700, 907, 5811, 20623]) {
+      const trace: number[] = [];
+      let sum = 0, firstSmaller = 0, total = 0, worst = 0;
+      for (const jet of makeJets(1, seed)) {
+        for (let k = -512; k < 512; k += 2) {
+          const a = packet(jet, k), b = packet(jet, k + 1);
+          const input = jet.discharge * (released(jet, k + 2) - released(jet, k));
+          const actual = (4 * Math.PI / 3) * (a.radius ** 3 + b.radius ** 3);
+          worst = Math.max(worst, Math.abs(actual / input - 1));
+          const fraction = Math.min(a.radius, b.radius) ** 3 / (a.radius ** 3 + b.radius ** 3);
+          if (fraction < .00799 || fraction > .40601) throw new Error('Satellite volume outside the split');
+          if (a.radius < b.radius) firstSmaller++;
+          sum += fraction;
+          total++;
+          if (k === 0) trace.push(fraction);
+        }
+      }
+      // The squared uniform variate has mean 1/3. Allow .01 about the
+      // analytic ratio and four percentage points on the order of release.
+      expect(Math.abs(sum / total - (.008 + .398 / 3))).toBeLessThan(.01);
+      expect(Math.abs(firstSmaller / total - .5)).toBeLessThan(.04);
+      expect(worst).toBeLessThan(1e-12);
+      expect(new Set(trace).size).toBe(7);
+      runs.push(trace);
+    }
+    expect(new Set(runs.map(v => v.join(','))).size).toBe(runs.length);
+  });
+
   it('quarter pressure halves discharge and quarters the rise at the same outlets', () => {
     const slow = makeJets(.25);
     for (const [i, jet] of jets.entries()) {

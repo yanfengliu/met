@@ -1,84 +1,95 @@
-/** Meter-scale correspondences for the reflected eye, then the live
- * layer's clock and visibility. Pixel and input tests run in Chrome. */
-import { PerspectiveCamera, Scene, Vector3, Vector4 } from 'three';
+/** The ballistic parcels, the visible airborne drops and the short
+ * impact sheets use the same time in seconds and the same impact point. */
+import { Matrix4, MeshBasicMaterial, PerspectiveCamera, Scene, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { makeJets, POOL_START } from '../model/roche-north/fountain-flow.js';
 import { COURT_WATER } from '../model/roche-north/plan.js';
 import { EngelhardWater } from './engelhard-water.js';
-import { reflectedView } from './pool-light.js';
+import { PoolCrowns } from './pool-crowns.js';
+import { PoolSpray } from './pool-spray.js';
 
-const level = COURT_WATER + .001;
-const centre = new Vector3(64.5, level, -115.54);
-function view(x: number, y: number, z: number): PerspectiveCamera {
-  const eye = new PerspectiveCamera(45, 16 / 9, .1, 1e4);
-  eye.position.set(x, y, z);
-  eye.lookAt(centre);
-  eye.updateMatrixWorld();
-  return eye;
-}
-
-describe('Engelhard Court reflected in the sculpture pool', () => {
-  it('maps the same water points into the two views and clips the submerged room', () => {
-    const reflected = new PerspectiveCamera();
-    for (const eye of [view(60.4, 5.75, -115.55), view(66.43, 5.32, -110.78), view(64.5, 13, -115.54),
-      view(62.7, 4.47, -116)]) {
-      expect(reflectedView(eye, reflected)).toBe(true);
-      expect(reflected.position.y).toBeCloseTo(2 * level - eye.position.y, 8);
-      const forward = eye.getWorldDirection(new Vector3());
-      // Height is reflected. The vertical screen coordinate is flipped.
-      for (const [x, z] of [[0, 0], [.41, -.27], [-.49, .33]] as const) {
-        const p = centre.clone().add(new Vector3(x, 0, z));
-        const q = p.clone().project(eye);
-        const mirror = p.clone().project(reflected);
-        expect(mirror.x).toBeCloseTo(q.x, 6);
-        expect(mirror.y).toBeCloseTo(-q.y, 6);
-        expect(mirror.z).toBeCloseTo(-1, 6);
-        const depth = (dy: number): number => {
-          const clip = new Vector4(p.x, p.y + dy, p.z, 1)
-            .applyMatrix4(reflected.matrixWorldInverse).applyMatrix4(reflected.projectionMatrix);
-          return clip.z + clip.w;
-        };
-        expect(depth(.01)).toBeGreaterThan(0);
-        expect(depth(-.01)).toBeLessThan(0);
+describe('water on the display layer', () => {
+  it('raises a local sheet only at an energetic impact, then retires it', () => {
+    const at = new Vector3(65.14, COURT_WATER, -114.7);
+    const rim = new PoolCrowns(new MeshBasicMaterial());
+    rim.add(at, .002, 0, 4, .008);
+    rim.add(at, .005, 0, 4, .05);
+    rim.upload();
+    expect(rim.mesh.geometry.drawRange.count).toBe(0);
+    const inspect = (t: number) => {
+      rim.count = 0;
+      rim.add(at, .005, .456, 4, t);
+      rim.upload();
+      expect(rim.count).toBe(1);
+      const g = rim.mesh.geometry;
+      const p = g.getAttribute('position'), crest = g.getAttribute('crest');
+      const used = Math.max(...Array.from(g.index?.array.slice(0, g.drawRange.count) ?? [])) + 1;
+      let height = 0, light = 0, radius = 0;
+      for (let i = 0; i < used; i++) {
+        const v = new Vector3().fromBufferAttribute(p, i).sub(at);
+        height = Math.max(height, v.y);
+        radius = Math.max(radius, Math.hypot(v.x, v.z));
+        light = Math.max(light, crest.getX(i));
       }
-      expect(eye.getWorldDirection(new Vector3()).distanceTo(forward)).toBe(0);
+      return { height, light, radius };
+    };
+    const hit = inspect(0), peak = inspect(.01), last = inspect(.043);
+    expect(hit.height).toBeLessThan(.000001);
+    expect(hit.light).toBe(0);
+    expect(peak.height).toBeGreaterThan(.011);
+    expect(peak.height).toBeLessThan(.025);
+    expect(peak.light).toBeGreaterThan(.8);
+    expect(last.radius).toBeGreaterThan(peak.radius);
+    expect(last.radius).toBeLessThan(.055);
+    expect(last.height).toBeLessThan(.0001);
+    expect(last.light).toBeLessThan(.01);
+  });
+
+  it('fits the drop and impact buffers up to maximum pressure and replays every instance', () => {
+    const instance = new Matrix4();
+    for (const gain of [0, .00001, .25, 1, 1.25]) {
+      const spray = new PoolSpray(makeJets(gain));
+      const count = (seconds: number): number => {
+        spray.update(seconds);
+        if (spray.drops.count > spray.drops.instanceMatrix.count) throw new Error('Too many parcels');
+        return spray.drops.count;
+      };
+      const initial = count(POOL_START);
+      const poses = spray.drops.instanceMatrix.array.slice(0, 16 * initial);
+      for (let i = 0; i < 37; i++) {
+        const n = count(POOL_START + i / 8);
+        if (gain >= 1) expect(n).toBeGreaterThan(250);
+        if (!gain) expect(n).toBe(0);
+        for (let j = 0; j < n; j++) {
+          spray.drops.getMatrixAt(j, instance);
+          if (!(instance.determinant() > 0) || !instance.elements.every(Number.isFinite)) throw new Error('Malformed parcel');
+        }
+      }
+      expect(count(POOL_START)).toBe(initial);
+      expect(spray.drops.instanceMatrix.array.slice(0, 16 * initial).every((v, i) => v === poses[i])).toBe(true);
     }
   });
 
-  it('skips the mirror when looking away or standing in the sheet', () => {
-    const mirror = new PerspectiveCamera(), eye = view(61, 5.7, -115);
-    eye.lookAt(61, 7, -115);
-    expect(reflectedView(eye, mirror)).toBe(false);
-    expect(reflectedView(view(64, level, -114), mirror)).toBe(false);
-    expect(mirror.projectionMatrix.elements.every(Number.isFinite)).toBe(true);
-  });
-
-  it('allocates once, advances only when visible and resumes without adding hidden time', () => {
-    const court = new Scene();
-    const layer = new EngelhardWater(court, true);
-    const here = view(61, 5.75, -115), elsewhere = view(-70, 5.71, -15);
-    expect(layer.frame(elsewhere, false, .2)).toBe(false);
-    expect(layer.frame(here, true, .2)).toBe(false);
+  it('allocates on approach, pauses for the section and off camera, and resumes at the same instant', () => {
+    const scene = new Scene(), layer = new EngelhardWater(scene, true);
+    const camera = new PerspectiveCamera(55, 16 / 9, .01, 200);
+    camera.position.set(67, 5.71, -115.54);
+    camera.lookAt(92, 5.7, -115.54);
+    expect(layer.frame(camera, false, .5)).toBe(false);
     expect(layer.facts).toBeNull();
-    expect(court.children).toHaveLength(0);
-    expect(layer.frame(here, false, .2)).toBe(true);
-    const start = layer.facts;
-    expect(start).toMatchObject({ jets: 7, time: 7.25, visible: true });
-    expect(start?.drops).toBeGreaterThan(190);
-    expect(layer.frame(here, false, 0)).toBe(false);
-    expect(layer.facts).toEqual(start);
-    expect(layer.frame(here, false, .25)).toBe(true);
-    expect(layer.facts?.time).toBe(7.5);
-    const away = here.clone();
-    away.lookAt(59, 5.75, -115);
-    expect(layer.frame(away, false, .25)).toBe(true);
-    expect(layer.facts?.visible).toBe(false);
-    expect(court.children.every(child => !child.visible)).toBe(true);
-    expect(layer.frame(elsewhere, false, .25)).toBe(false);
-    expect(layer.frame(here, false, .25)).toBe(true);
-    expect(layer.facts?.time).toBe(7.5);
-    expect(court.children).toHaveLength(2);
-    expect(court.children.every(child => child.visible)).toBe(true);
-    expect(layer.frame(here, true, .25)).toBe(true);
-    expect(layer.facts?.visible).toBe(false);
+    camera.lookAt(64.5, 4.9, -115.54);
+    expect(layer.frame(camera, false, .5)).toBe(true);
+    expect(layer.facts).toMatchObject({ visible: true, time: POOL_START, jets: 7 });
+    expect(layer.frame(camera, false, .25)).toBe(true);
+    const saved = layer.facts;
+    expect(saved?.time).toBe(POOL_START + .25);
+    expect(layer.frame(camera, true, 1)).toBe(true);
+    expect(scene.children.every(c => !c.visible)).toBe(true);
+    camera.lookAt(92, 5.7, -115.54);
+    expect(layer.frame(camera, false, 1)).toBe(false);
+    camera.lookAt(64.5, 4.9, -115.54);
+    expect(layer.frame(camera, false, 1)).toBe(true);
+    expect(layer.facts).toEqual(saved);
+    expect(scene.children.every(c => c.visible)).toBe(true);
   });
 });
