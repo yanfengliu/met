@@ -1,6 +1,6 @@
 /**
  * The artworks' piece tags (docs/design/spec.md, Collection: Labels; Build-step API: Piece tags) on the real sequence's collection steps: every piece of
- * every one of the 95 installed works (its object, plinth, vitrine base and glass, frame) is tagged with its own object's ID (kind artwork, with its Met
+ * every one of the 96 installed works (its object, plinth, vitrine base and glass, frame) is tagged with its own object's ID (kind artwork, with its Met
  * object ID), each piece told to its artwork by the pieces `stepArtworks` gives each placement; every instance a collection step's meshes draw holds
  * the tag of the piece kit.addTagged put at its matrix; no mesh split, and the tags change nothing else: built with every piece untagged instead, each
  * step makes the same meshes (geometry, material, instance count, in the same order), the same triangles and pieces, and the same instance matrices

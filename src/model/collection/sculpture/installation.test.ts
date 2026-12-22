@@ -1,6 +1,6 @@
 /** The floor is the same at both distances. Test the bearings of the installed
  * works, including turns, rather than treating a bounding box as their support. */
-import { Box3, ShaderLib, Vector3 } from 'three';
+import { Box3, DoubleSide, Mesh, MeshBasicMaterial, Raycaster, ShaderLib, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { collectStep } from '../../../build/kit.js';
 import { installDiana } from '../../roche-north/figures.js';
@@ -76,6 +76,37 @@ it('seats the thrower’s two pins on the shelf inside the case', () => {
   for (const pin of pins) expect(pin.min.y).toBeCloseTo(top, 6);
 });
 
+it('leaves the entire printed face of each small label exposed', () => {
+  const paper = new MeshBasicMaterial({ side: DoubleSide });
+  const ray = new Raycaster();
+  let count = 0;
+  for (const at of [...engelhardSpace.placements, ...greekGalleriesSpace.placements]) {
+    const [work, base] = artworkPieces(entryOf(at.id), at);
+    if (!work?.detail || base?.role !== 'plinth') continue;
+    const pos = base.geometry.getAttribute('position'), uv = base.geometry.getAttribute('uv');
+    const corners: Vector3[] = [];
+    for (let i = 0; i < pos.count; i++) {
+      if (uv.getX(i) >= 1) corners.push(new Vector3().fromBufferAttribute(pos, i).applyMatrix4(base.matrix));
+    }
+    if (!corners.length) continue; // Wall cards and the pool
+    const [a, b, c, d] = corners;
+    if (!a || !b || !c || !d) throw new Error('Incomplete text face');
+    const n = new Vector3().crossVectors(b.clone().sub(a), d.clone().sub(a)).normalize();
+    const block = new Mesh(base.geometry, paper);
+    block.applyMatrix4(base.matrix);
+    block.updateMatrixWorld();
+    for (const u of [.04, .5, .96]) for (const v of [.04, .5, .96]) {
+      const point = a.clone().lerp(b, u).lerp(d.clone().lerp(c, u), v);
+      ray.set(point.addScaledVector(n, 1), n.clone().negate());
+      const hit = ray.intersectObject(block)[0];
+      expect(hit?.distance, String(at.id)).toBeCloseTo(1, 5);
+      expect(hit?.uv?.x).toBeCloseTo(1 + u, 4);
+    }
+    count++;
+  }
+  expect(count).toBeGreaterThanOrEqual(13);
+});
+
 function installation(id: number) {
   const at = engelhardSpace.placements.find(work => work.id === id);
   if (!at) throw new Error('No such installation');
@@ -111,7 +142,7 @@ for (const [id, h, diameter] of [[11476, .610, .838], [11952, .765, .787], [1195
 }
 
 for (const [id, w, h, d, card] of [
-  [10912, 1.58, .608, .847, 0],
+  [250556, .51, .95, .50, .028], [10912, 1.58, .608, .847, 0],
   [10909, 2.673, .618, .941, 0], [10105, 2.8, .276, 1.6, 0], [12004, .694, .73025, 1.006, 0],
   [247173, .765, .66, .68, .056], [251838, 1, .72, .66, .016], [251929, .91, .82, 1, .061], [253373, .78, .88, .694, .056],
 ] as const) {

@@ -189,6 +189,7 @@ export const SPACES: readonly SpacePicks[] = [
     galleries: ['153'],
     picks: [
       // These records measure height alone. See docs/research/court-sculpture.md for the projections.
+      { id: 250556, size: { w: .477, d: .279, reason: 'Across the surviving shoulders and the broken hip in DP-14287-141, DP107602 and DP107603. Excludes the two pins.' } },
       { id: 247173, size: { w: .738, d: .536, reason: 'Width of the broken mantle in DT11659, depth inferred from the oval foot.' } },
       { id: 251929, size: { w: 1.063, d: .694, reason: 'Raised elbow to the far corner of the platform, depth from the advancing foot and the support in DP-39853-001.' } },
       { id: 253373, size: { w: .708, d: .515, reason: 'Elbow to the plinth edge in DP277772, with the plinth depth from the two oblique views.' } },

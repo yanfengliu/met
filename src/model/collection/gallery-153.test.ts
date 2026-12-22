@@ -26,13 +26,14 @@ function project(id: number, u: number, v: number): number {
 it('recovers the long view from the north, including the orientation of the Amazon and Diadoumenos', () => {
   for (const [id, u, v] of [
     [251929, 716, 633], [253373, 1076, 772], [247173, 585, 594],
-    [247964, 359, 654], [252973, 453, 609],
+    [250556, 500, 690], [247964, 359, 654], [252973, 453, 609],
   ] as const) expect(project(id, u, v), String(id)).toBeLessThan(10);
   // The edge of the photograph cuts off the bottom of this step.
   expect(project(251838, 120, 841)).toBeLessThan(24);
   const facing = (id: number) => greekGalleriesSpace.placements.find(p => p.id === id)?.facing;
   expect(facing(251929)).toBeCloseTo(Math.PI / 2, 6);
   expect(facing(253373)).toBe(0);
+  expect(facing(250556)).toBeCloseTo(Math.PI, 6);
   expect(facing(251838)).toBeCloseTo(Math.PI, 6);
 });
 

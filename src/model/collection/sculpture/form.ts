@@ -27,6 +27,7 @@ import { nydia } from './nydia.js';
 import { boundsOf, shadeSurface } from './occlusion.js';
 import type { Built } from './out.js';
 import { ruth } from './ruth.js';
+import { torso } from './torso.js';
 import { warrior } from './warrior.js';
 import { clamp } from './vec.js';
 
@@ -51,6 +52,7 @@ export const CARVINGS: Readonly<Record<number, Carving>> = Object.freeze({
   11998: { build: diana, triangles: 171_000, reach: 5.15 },
   11951: { build: nydia, triangles: 202_000, reach: 3.85 },
   856959: { build: aphrodite, triangles: 211_000, reach: 5.25 },
+  250556: { build: torso, triangles: 120_000, reach: 2.7 },
   247173: { build: eirene, triangles: 198_000, reach: 4 },
   251838: { build: diadoumenos, triangles: 195_000, reach: 3.8 },
   251929: { build: warrior, triangles: 194_000, reach: 4 },

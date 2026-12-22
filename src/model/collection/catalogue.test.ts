@@ -1,5 +1,5 @@
 /**
- * The generated catalogue, offline (src/model/collection/catalogue.ts, from scripts/met-catalogue.ts): one CC0 record per pick. Its 94 placeholders'
+ * The generated catalogue, offline (src/model/collection/catalogue.ts, from scripts/met-catalogue.ts): one CC0 record per pick. Its 95 placeholders'
  * entries come first, in the picks' order, each with its fields, a size inside the rules (5 mm..25 m) and each dimension's source, a kind and display
  * the rules allow, a gallery of its space (or its pick's override), sRGB colours with a grid for each sampled painting, and its provenance (the API
  * URL, the fetch date, the record's and image's hashes). Then the 6 fit-out pieces' records, in their spaces' order (picks.ts `fitOut`): the same
@@ -23,7 +23,7 @@ const HEX = /^#[0-9a-f]{6}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const HASH = /^[0-9a-f]{16}$/;
 /** How many placeholders the collection's steps build, and how many fit-out pieces carry a record: each pinned on its own. */
-const PLACEHOLDERS = 94;
+const PLACEHOLDERS = 95;
 const FIT_OUT = 6;
 
 const picks = SPACES.flatMap((space) => space.picks.map((pick) => ({ space, pick })));

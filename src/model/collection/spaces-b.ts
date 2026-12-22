@@ -182,6 +182,7 @@ const GREEK: readonly Placement[] = [
   { id: 247964, x: -64.65, z: EAST - 1.1, floor: MAIN_FLOOR_Y, facing: FACE.west },
   { id: 252973, x: -69.10, z: EAST - 1.05, floor: MAIN_FLOOR_Y, facing: FACE.west },
   { id: 253373, x: -60.15, z: -19.50, floor: MAIN_FLOOR_Y, facing: FACE.east },
+  { id: 250556, x: -62.74, z: -15.82, floor: MAIN_FLOOR_Y, facing: FACE.west },
   { id: 251838, x: -58.62, z: -14.93, floor: MAIN_FLOOR_Y, facing: FACE.west },
   { id: 248268, x: -61.87, z: WEST + 1.16, floor: MAIN_FLOOR_Y, facing: FACE.east },
   { id: 248902, x: -55.86, z: WEST + 1.29, floor: MAIN_FLOOR_Y, facing: FACE.east },

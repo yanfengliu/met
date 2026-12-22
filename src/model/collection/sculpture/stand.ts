@@ -29,6 +29,7 @@ export function courtPedestal(id: number): Size | undefined {
     case 12004: return { h: .5842 + .14605, w: .694, d: 1.006 };
     case 11476: return { h: .610, w: .838, d: .838 };
     case 11952: return { h: .765, w: .787, d: .787 };
+    case 250556: return { h: .95, w: .51, d: .50 };
     case 247173: return { h: .66, w: .765, d: .68 };
     case 251838: return { h: .72, w: 1, d: .66 };
     case 253373: return { h: .88, w: .78, d: .694 };
@@ -93,7 +94,12 @@ function body(out: Out, entry: PlaceholderEntry, base: Size): void {
 
 /** The forward projection of the angled labels in the Greek gallery, within the walk box. */
 function cardDepth(entry: PlaceholderEntry): number {
-  return entry.id === 253373 || entry.id === 247173 ? .056 : entry.id === 251929 ? .061 : entry.id === 251838 ? .016 : 0;
+  if (entry.id === 253373 || entry.id === 247173) return .056;
+  if (entry.id === 251929) return .061;
+  if (entry.id === 251838) return .016;
+  // Straight blocks are flush. Reserve the thickness of the projecting
+  // tablet before shaping the front of the post and its narrow toe.
+  return entry.space === 'greek-galleries' && entry.display === 'plinth' && entry.id !== 856959 ? .028 : 0;
 }
 
 /** Shallow chamfered reading plaque on the front of the pedestal, in metres. The two
@@ -101,10 +107,11 @@ function cardDepth(entry: PlaceholderEntry): number {
 function plaque(out: Out, { w, h, d }: Size, entry: PlaceholderEntry): void {
   const tablet = entry.id === 12004, glass = entry.display === 'vitrine';
   const edge = cardDepth(entry), label = entry.id === 856959;
-  const hw = (label ? .111 : entry.id === 251838 ? .163 : edge ? .242 : .103) / w;
-  const height = label ? .058 : entry.id === 251838 ? .131 : edge ? .169 : .084;
+  const narrow = edge > 0 && w < .60;
+  const hw = (narrow ? .139 : label ? .111 : entry.id === 251838 ? .163 : edge ? .242 : .103) / w;
+  const height = narrow ? .106 : label ? .058 : entry.id === 251838 ? .131 : edge ? .169 : .084;
   const dx = label ? .329 / w : 0;
-  const y = label ? .818 / h : (h - (edge ? .023 : tablet ? .269 : glass ? .069 : .088)) / h;
+  const y = label ? .818 / h : (h - (narrow ? .046 : edge ? .023 : tablet ? .269 : glass ? .069 : .088)) / h;
   const top = label ? .330 / d : .5 - (edge ? edge - .002 : tablet ? .064 : entry.id === 10105 ? .006 : entry.id === 11951 ? .044 : glass ? .021 : .033) / d;
   const lip = label ? .441 / d : .5 - (tablet ? .043 : .002) / d, low = y - height / h;
   const back = top - .005 / d;
@@ -134,7 +141,7 @@ function surface(entry: PlaceholderEntry, base: Size, form: BufferGeometry, card
   const court = entry.space === 'engelhard-court', glass = entry.display === 'vitrine';
   const pool = entry.id === DUCK_BASE.id || entry.id === FROG_BASE.id;
   const material = surfaced(new MeshStandardMaterial({
-    color: entry.id === 251929 || entry.id === 247173 ? 0x504f4b : entry.id === 253373 ? 0x878782 : court ? entry.id === 11952 ? 0xc7bba1 : entry.id === 11476 ? 0xd1c5aa : entry.id === 10105 ? 0x99968b : 0xb7b0a7 : 0xd3cfc6,
+    color: entry.id === 250556 ? 0x53535b : entry.id === 251929 || entry.id === 247173 ? 0x504f4b : entry.id === 253373 ? 0x878782 : court ? entry.id === 11952 ? 0xc7bba1 : entry.id === 11476 ? 0xd1c5aa : entry.id === 10105 ? 0x99968b : 0xb7b0a7 : 0xd3cfc6,
     roughness: pool ? .54 : glass ? .8 : .69,
     name: 'sculpture-stand',
   }), pool ? 'plaster' : court ? 'granite' : 'plaster');

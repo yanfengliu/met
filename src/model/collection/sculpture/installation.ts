@@ -14,6 +14,8 @@ export function installedSize(id: number, size: Size): Size {
   // The listed 28.101 width and depth fall inside the projected outline.
   // Include the arrow point and the extended toes at true figure scale.
   if (id === 11998) return { h: size.h, w: 1.5678, d: .4639 };
+  // H. 838 mm of stone above two pins with approximately 68 mm of clear air.
+  if (id === 250556) return { ...size, h: size.h + .068 };
   if (id === 247173) return { ...size, h: size.h + EIRENE_SLAB };
   // L.2023.5 includes its 11 cm dark base, made with the stand below.
   if (id === 856959) return { h: 1.87, w: .68, d: .53 };
@@ -28,6 +30,7 @@ export const standAngle = (id: number): number => id === 10105 ? Math.PI / 36 : 
 export function offsetOf(id: number): readonly [number, number] {
   switch (id) {
     case 11951: return [-.002, .112];
+    case 250556: return [.0125, -.0167];
     case 247173: return [-.029, 0];
     case 856959: return [.014, 0];
     case 253373: return [-.045, 0];

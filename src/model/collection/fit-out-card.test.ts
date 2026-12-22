@@ -38,7 +38,7 @@ import type { PickHit } from '../../viewer/pick.js';
 import { GeometryBvhs } from '../../walk/bvh-cache.js';
 import { GALLERY_OBJECTS } from '../galleries/objects.js';
 import { GALLERY_LEFT } from '../galleries/placements.js';
-import { CATALOGUE } from './catalogue.js';
+import { ON_VIEW } from './on-view.js';
 import { FIT_OUT, FIT_OUT_PIECES } from './fit-out.js';
 import { DENDUR_FEET, FIT_OUT_VIEWS, orbitPosition } from './fit-out-testing.js';
 import type { FitOutView } from './fit-out-testing.js';
@@ -185,7 +185,7 @@ describe('a clicked artwork’s card against what the camera draws of it, in the
       });
     }
     const unplaced = new Set(GALLERY_LEFT);
-    const expected = [...CATALOGUE, ...GALLERY_OBJECTS.filter((e) => !unplaced.has(e.id))];
+    const expected = [...ON_VIEW, ...GALLERY_OBJECTS.filter((e) => !unplaced.has(e.id))];
     expect(held.size, 'each catalogue entry and every placed gallery record has its own tag').toBe(expected.length);
     expect([...held.keys()].sort()).toEqual(expected.map((e) => String(e.id)).sort());
     const several = [...held].filter(([, of]) => of.steps.size > 1).map(([id, of]) => `${id}: ${[...of.steps.keys()].sort().join(', ')}`);
