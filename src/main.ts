@@ -328,6 +328,7 @@ function boot(): void {
   let frames = 0;
   /** The camera position the last drawn frame was rendered from, and its doors as the meshes drew them (`perf.lastDrawn`). */
   const drawnFrom = new Vector3();
+  const forward = new Vector3();
   let drawnDoors: readonly DoorDrawn[] = [];
   let readyMs: number | null = null;
   let last = performance.now();
@@ -360,7 +361,8 @@ function boot(): void {
     // check and the render read them, so walk mode entered or left, a spawn and each step show in the frame that draws them.
     if (sight.frame(walk, rig.camera.position)) needsRender = true;
     // The detail layer for the same camera and cut: forms enter and leave before the frame is drawn, all at once when still (Detail layer).
-    if (detail.frame(rig.camera.position, viewer.cut.enabled ? viewer.cut.height : null, query.shot)) needsRender = true;
+    forward.set(0, 0, -1).applyQuaternion(rig.camera.quaternion);
+    if (detail.frame(rig.camera.position, viewer.cut.enabled ? viewer.cut.height : null, query.shot, forward)) needsRender = true;
     artLabel.frame(walk.active, drawnView);
     shownArt = artLabel.id === null ? null : cardFor(artLabel.id);
     ui.sync(state());

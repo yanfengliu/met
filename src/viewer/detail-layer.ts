@@ -121,6 +121,7 @@ export class DetailLayer {
   private readonly failed = new Map<string, string>();
   private chosen: NearSet = EMPTY;
   private readonly lastEye = new Vector3(Number.NaN, Number.NaN, Number.NaN);
+  private readonly lastLook = new Vector3();
   private lastCut: number | null = null;
   private stale = true;
   private frames = 0;
@@ -230,7 +231,7 @@ export class DetailLayer {
    * Brings the layer up to date for a frame drawn from `eye`, with the section cut at `cut` (null when off); `still` lets every wanted form that is
    * here enter at once. Returns whether what the frame draws changed.
    */
-  frame(eye: Vector3, cut: number | null, still: boolean): boolean {
+  frame(eye: Vector3, cut: number | null, still: boolean, forward?: Vector3): boolean {
     if (this.objects.length === 0) return false;
     this.frames += 1;
     const tile = this.builds.takeTile();
@@ -256,8 +257,11 @@ export class DetailLayer {
       }
     }
     if (this.kept.size > 0) this.startLinking();
-    if (this.stale || cut !== this.lastCut || !(eye.distanceToSquared(this.lastEye) <= 1e-6)) {
-      this.chosen = nearSet(this.near, eye, this.drawn, cut, this.rule);
+    const turned = forward ? forward.distanceToSquared(this.lastLook) > 1e-6 : this.lastLook.lengthSq() > 0;
+    if (this.stale || turned || cut !== this.lastCut || !(eye.distanceToSquared(this.lastEye) <= 1e-6)) {
+      this.chosen = nearSet(this.near, eye, this.drawn, cut, this.rule, forward);
+      if (forward) this.lastLook.copy(forward);
+      else this.lastLook.set(0, 0, 0);
       this.lastEye.copy(eye);
       this.lastCut = cut;
       this.stale = false;

@@ -42,6 +42,34 @@ const ahead = (answer: NearSet): [number, NearTier][] => answer.ahead.map((step)
 const RULE: NearRule = { hold: 1.2, keep: 0.8, lead: 1.5, leadSeconds: 0, speed: 2, triangles: 10_000, calls: 8 };
 
 describe('the near set', () => {
+  it('favours the sculpture in view on a turn, while keeping its neighbours built, under the same budget', () => {
+    const work = (z: number): NearObject => ({ ...object(0, z, 5, 6400, 2), sculpture: true });
+    const works = [work(1.3), work(-5.3)];
+    const forward = eye(0, -1, 0), back = eye(0, 1, 0);
+    const a = nearSet(works, eye(0), drawnAs(0), null, RULE, forward);
+    expect(pairs(a)).toEqual([[1, 'near']]);
+    expect(a.triangles).toBe(6400);
+    const b = nearSet(works, eye(0), drawnAs(1), null, RULE, back);
+    expect(pairs(b)).toEqual([[0, 'near']]);
+    expect(ahead(nearSet(works, eye(0), none, null, RULE, back))).toEqual([[1, 'near']]);
+    // Turning must neither extend reach nor override a cut. A pure distance
+    // audit and existing objects with mid forms still use the distance order.
+    expect(pairs(nearSet([work(-6)], eye(0), none, null, RULE, forward))).toEqual([]);
+    expect(pairs(nearSet(works, eye(0), none, 1.5, RULE, forward))).toEqual([]);
+    expect(pairs(nearSet(works, eye(0), none, null, RULE))).toEqual([[0, 'near']]);
+    expect(pairs(nearSet(works.map(o => ({ ...o, sculpture: false })), eye(0), none, null, RULE, forward))).toEqual([[0, 'near']]);
+  });
+
+  it('does not switch between adjacent sculptures for a small jitter at equal rank', () => {
+    const works = [-1, 1].map(x => ({ ...object(x, -3, 5, 6400, 2), sculpture: true }));
+    for (const sign of [-1, 1]) {
+      const heading = eye(.015 * sign, -Math.sqrt(1 - .015 ** 2), 0);
+      for (const held of [0, 1]) {
+        expect(nearSet(works, eye(0), drawnAs(held), null, RULE, heading).wanted).toEqual([held]);
+      }
+    }
+  });
+
   it('measures to the box, 0 inside it, and takes an object within its reach', () => {
     expect(distanceTo(object(0, 0).box, eye(0, 0, 0.5))).toBe(0);
     expect(distanceTo(object(0, 0).box, eye(3.5, 0, 0.5))).toBe(3);
