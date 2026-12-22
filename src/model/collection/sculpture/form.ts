@@ -4,12 +4,19 @@
 import type { FormBuilder, FormShape } from '../../../build/forms.js';
 import type { DetailForm, FormRecord } from '../../../build/types.js';
 import type { Size } from '../types.js';
+import { bacchante } from './bacchante.js';
+import { duck } from './duck.js';
+import { duckMount } from './duck-mount.js';
 import { eleusis } from './eleusis.js';
 import { eleusisTile } from './eleusis-texture.js';
+import { frog } from './frog.js';
 import { goddess } from './goddess.js';
+import { installedSize, onDrum } from './installation.js';
+import type { Sculpture } from './installation.js';
 import { milmore } from './milmore.js';
 import { boundsOf, shadeSurface } from './occlusion.js';
 import type { Built } from './out.js';
+import { ruth } from './ruth.js';
 import { clamp } from './vec.js';
 
 export const SCULPTURE = 'sculpture';
@@ -22,6 +29,10 @@ interface Carving {
 }
 
 export const CARVINGS: Readonly<Record<number, Carving>> = Object.freeze({
+  11477: { build: duck, triangles: 153_000, reach: 3.2 },
+  11476: { build: bacchante, triangles: 171_000, reach: 4.25 },
+  12547: { build: frog, triangles: 97_000, reach: 3.2 },
+  11952: { build: ruth, triangles: 187_000, reach: 3.75 },
   10909: { build: milmore, triangles: 148_000, reach: 3.5 },
   248268: { build: goddess, triangles: 65_000, reach: 2.1 },
   248899: { build: eleusis, triangles: 106_000, reach: 3.25 },
@@ -41,7 +52,7 @@ function numberOf(record: FormRecord, name: string): number {
 
 /** Stretch the complete carving, including the negative spaces, and apply the inverse
  * transpose to normals. The distant form's remaining scale comes from its instance. */
-function fit(built: Built, dimensions: readonly number[]): void {
+function fit(built: Sculpture, dimensions: readonly number[]): void {
   const { position, normal } = built.mesh, { min, max } = boundsOf(position);
   const scale = max.map((v, k) => (dimensions[k] ?? 1) / (v - (min[k] ?? 0)));
   const centre = min.map((v, k) => k === 1 ? v : .5 * (v + (max[k] ?? 0)));
@@ -55,7 +66,12 @@ function fit(built: Built, dimensions: readonly number[]): void {
       normal[i + k] = n;
     }
     length = Math.sqrt(length);
-    for (let k = 0; k < 3; k++) normal[i + k] = (normal[i + k] ?? 0) / length;
+    // Across JS engines the residual of two cancelling terms on an axial
+    // face can differ by a few quadrillionths, e.g. in the foundry stamp.
+    for (let k = 0; k < 3; k++) {
+      const value = (normal[i + k] ?? 0) / length;
+      normal[i + k] = Math.abs(value) < 1e-12 ? 0 : value;
+    }
   }
 }
 
@@ -64,8 +80,13 @@ export function carving(record: FormRecord, near: boolean): FormShape {
   const entry = CARVINGS[id];
   if (!entry || record.kind !== SCULPTURE) throw new Error(`Unknown sculpture ${String(id)}`);
   const size = ['w', 'h', 'd'].map(k => numberOf(record, k));
-  const built = entry.build(near);
+  let built: Sculpture = entry.build(near);
   fit(built, size);
+  if (id === 11477) {
+    const dimensions = installedSize(id, { w: numberOf(record, 'w'), h: numberOf(record, 'h'), d: numberOf(record, 'd') });
+    built = onDrum(built, duckMount(near));
+    fit(built, [dimensions.w, dimensions.h, dimensions.d]);
+  }
   shadeSurface(built, near);
   if (!near) fit(built, [1, 1, 1]);
   const { position, normal, index } = built.mesh;

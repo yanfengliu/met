@@ -22,7 +22,8 @@ import { bellRatio, philaeCapital } from './philae.js';
 import { courtFigure } from './sculptures.js';
 import { carvingGeometry, sculptureMaterial } from './sculpture/far.js';
 import { carvingDetail, SCULPTURE } from './sculpture/form.js';
-import { standOf } from './sculpture/stand.js';
+import { installedSize, offsetOf } from './sculpture/installation.js';
+import { courtPedestal, standOf } from './sculpture/stand.js';
 import type { PlaceholderEntry } from './types.js';
 
 /** Where one artwork stands or hangs. */
@@ -67,7 +68,7 @@ function placed(x: number, y: number, z: number, facing: number, w: number, h: n
 export function formOf(entry: PlaceholderEntry): BufferGeometry {
   const sculpture = carvingGeometry(entry);
   if (sculpture) return sculpture;
-  const { h, w, d } = entry.size;
+  const { h, w, d } = installedSize(entry.id, entry.size);
   switch (entry.kind) {
     case 'figure':
       return courtFigure(entry) ?? (Math.max(w, d) > 1.15 * h ? recumbentFigure() : w > 0.7 * h ? figureGroup() : standingFigure());
@@ -86,7 +87,7 @@ export function formOf(entry: PlaceholderEntry): BufferGeometry {
 
 /** Plinth heights by form: a low one under a long or block-like object, else one that lifts a small object's middle toward eye height. */
 export function plinthHeight(entry: PlaceholderEntry): number {
-  const { h, w, d } = entry.size;
+  const { h, w, d } = installedSize(entry.id, entry.size);
   const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
   if (entry.kind === 'plinth') return clamp(1.0 - h / 2, 0.2, 0.8);
   if (Math.max(w, d) > 1.15 * h) return clamp(0.9 - h / 2, 0.2, 0.6);
@@ -130,7 +131,7 @@ function displayPieces(entry: PlaceholderEntry, at: Placement, form: BufferGeome
       { geometry: armourFarGeometry(entry.id), role: 'armour', matrix: at0, detail: armourDetail(entry.id) },
     ];
   }
-  const { h, w, d } = entry.size;
+  const { h, w, d } = installedSize(entry.id, entry.size);
   const box = unitBox();
   if (entry.display === 'wall') {
     const normal = new Vector3(Math.sin(at.facing), 0, Math.cos(at.facing));
@@ -169,13 +170,18 @@ function displayPieces(entry: PlaceholderEntry, at: Placement, form: BufferGeome
     ];
   }
   if (entry.display === 'floor') return [{ geometry: form, role: 'object', matrix: placed(at.x, at.floor, at.z, at.facing, w, h, d) }];
-  const pedestal = entry.pedestal;
+  const pedestal = entry.pedestal ?? courtPedestal(entry.id);
   const ph = at.plinth ?? pedestal?.h ?? plinthHeight(entry);
   const pw = pedestal?.w ?? Math.max(0.45, w + 0.2);
   const pd = pedestal?.d ?? Math.max(0.45, d + 0.2);
   const flare = bellRatio(entry.id);
+  // MacMonnies's raised knee and outstretched arm displace the centre
+  // of the bounding box. Centre the bronze foot ring on the stone.
+  const [dx, dz] = offsetOf(entry.id);
+  const x = at.x + dx * Math.cos(at.facing) + dz * Math.sin(at.facing);
+  const z = at.z - dx * Math.sin(at.facing) + dz * Math.cos(at.facing);
   return [
-    { geometry: form, role: 'object', matrix: placed(at.x, at.floor + ph, at.z, at.facing, w * flare, h, d * flare) },
+    { geometry: form, role: 'object', matrix: placed(x, at.floor + ph, z, at.facing, w * flare, h, d * flare) },
     { geometry: box, role: 'plinth', matrix: placed(at.x, at.floor, at.z, at.facing, pw, ph, pd) },
   ];
 }

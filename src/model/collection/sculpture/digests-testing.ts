@@ -5,8 +5,12 @@ import { CATALOGUE } from '../catalogue.js';
 import { carvingDetail } from './form.js';
 
 export const CARVING_DIGESTS: Readonly<Record<number, string>> = {
-  10909: 'd641118a',
-  248268: '8e147ced',
+  11476: '71981249',
+  11477: '0af15c76',
+  11952: '7f3e8e3a',
+  12547: 'fb5a7443',
+  10909: '9b56cb2d',
+  248268: '7fc9c5ed',
   248899: '114b3d8b',
 };
 

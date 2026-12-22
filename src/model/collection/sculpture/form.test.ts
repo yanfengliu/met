@@ -1,16 +1,19 @@
 /** Landmarks of the actual worker forms, not just their unscaled studies. See
  * docs/research/court-sculpture.md. The retained form provides the pick, contact,
  * cuts and collision at every distance. Changing its extents leaves a phantom hit. */
+import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { FORMS } from '../../../build/form-kinds.js';
 import { buildForm, digest } from '../../../build/forms.js';
+import { partVolumes } from '../../lib/facing.js';
 import { CATALOGUE } from '../catalogue.js';
 import { shadowOf, SHADOW_SIDE } from './contact.js';
 import { CARVING_DIGESTS, sculptureRecord } from './digests-testing.js';
 import { carvingGeometry } from './far.js';
 import { CARVINGS, carving } from './form.js';
 import { goddess } from './goddess.js';
+import { installedSize } from './installation.js';
 
 describe('the sculptures in Engelhard Court and Gallery 153', () => {
   it('has independent Node and Chrome expectations for every work', () => {
@@ -25,7 +28,7 @@ describe('the sculptures in Engelhard Court and Gallery 153', () => {
       if (!entry) throw new Error('Missing sculpture');
       const far = carvingGeometry(entry);
       const near = buildForm(sculptureRecord(id), FORMS);
-      const { w, h, d } = entry.size;
+      const { w, h, d } = installedSize(id, entry.size);
       expect(far?.boundingBox?.min.toArray()).toEqual([-.5, 0, -.5]);
       expect(far?.boundingBox?.max.toArray()).toEqual([.5, 1, .5]);
       expect(near.min).toEqual([Math.fround(-w / 2), 0, Math.fround(-d / 2)]);
@@ -33,6 +36,16 @@ describe('the sculptures in Engelhard Court and Gallery 153', () => {
       expect(near.triangles).toBeLessThanOrEqual(CARVINGS[id]?.triangles ?? 0);
       expect(near.triangles).toBeGreaterThan((far?.index?.count ?? Infinity) / 3);
       expect(digest(near)).toBe(CARVING_DIGESTS[id]);
+      // The walk and the cut only see the distant form. Check the actual
+      // close mesh too. A whole reversed fold can have smooth, locally
+      // consistent normals and still disappear from one side.
+      const geometry = new BufferGeometry();
+      geometry.setAttribute('position', new BufferAttribute(near.position, 3));
+      geometry.setIndex(new BufferAttribute(near.index, 1));
+      const parts = partVolumes(geometry, new Vector3(0, 1, 0));
+      expect(parts.length).toBeGreaterThan(0);
+      expect(parts.filter(p => p.volume <= p.noise)).toEqual([]);
+      geometry.dispose();
     });
   }
 

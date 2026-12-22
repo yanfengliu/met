@@ -1,7 +1,7 @@
 /** Self-shading for sculpture under diffuse skylight. Integrate the cosine-weighted
  * visible sky of the carving from a deterministic spiral of orthographic depth maps.
  * Bake once, in the builder. No camera data, texture upload or per-frame pass. */
-import type { Built } from './out.js';
+import type { Sculpture } from './installation.js';
 import { clamp } from './vec.js';
 
 /** Bounds of a closed shell. */
@@ -67,7 +67,7 @@ function diffuse(shade: Float32Array, index: Uint32Array, normal: Float32Array):
 /** Axis of the gallery's local lamp. Also used to cast the shadow onto the stand. */
 export const KEY = [-.46, .8, .39] as const;
 
-export function incidentSky({ mesh }: Built, samples: number, size: number): Float32Array {
+export function incidentSky({ mesh }: Sculpture, samples: number, size: number): Float32Array {
   const { position, normal, index } = mesh;
   const { min, max } = boundsOf(position);
   const [mx = 0, my = 0, mz = 0] = max.map((v, j) => (v + (min[j] ?? 0)) * .5);
@@ -110,7 +110,7 @@ export function incidentSky({ mesh }: Built, samples: number, size: number): Flo
 }
 
 /** Leave some bounce in deep cavities. The finish is slightly duller in a recess. */
-export function shadeSurface(sculpture: Built, near: boolean): void {
+export function shadeSurface(sculpture: Sculpture, near: boolean): void {
   const occlusion = incidentSky(sculpture, near ? 28 : 10, near ? 356 : 128);
   const { colour, finish } = sculpture;
   for (let j = 0; j < occlusion.length; j++) {

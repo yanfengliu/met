@@ -6,6 +6,7 @@ import { eleusisRelief } from './eleusis-texture.js';
 import { reliefTile } from './slab-light.js';
 import { exhibitLamp, exhibitLight } from '../exhibit-light.js';
 import { KEY } from './occlusion.js';
+import { sculptureShadow } from './shadow-filter.js';
 
 interface Shader {
   uniforms: Record<string, { value: unknown }>;
@@ -83,6 +84,29 @@ const NORMAL = /* glsl */ `
   normal = normalize(normal - gradient / max(max(abs(area), 1.e-13), 4. * length(gradient)));
 `;
 
+/** Wide, filtered reflections of the glass roof, west wall and limestone paving.
+ * The broad lobes include the diffusing glass. Keep the normal and the reflected
+ * ray in building axes, so the highlights travel as one walks around the bronze.
+ * The room and direct sources still supply the small highlights. */
+const COURT = /* glsl */ `
+  if (bronze > 0.) {
+    vec3 ray = inverseTransformDirection(reflect(-geometryViewDir, geometryNormal), viewMatrix);
+    float blur = .085 + .85 * material.roughness * material.roughness;
+    float sky = smoothstep(.54 - blur, .54 + blur, ray.y - .22 * abs(ray.z));
+    float glass = smoothstep(.59 - blur, .59 + blur, -ray.z)
+                * smoothstep(.06 - blur, .06 + blur, ray.y);
+    float floorLight = 1. - smoothstep(-.31 - blur, -.31 + blur, ray.y);
+    float balconies = 1. - smoothstep(.025, .19 + blur, abs(ray.y - .18));
+    vec3 stone = mix(vec3(.26, .232, .19), vec3(.58, .49, .38), floorLight);
+    vec3 court = stone * (1. - .42 * balconies) + vec3(.92, 1.02, 1.18) * glass
+               + vec3(1.19, 1.23, 1.29) * sky;
+    vec3 response = EnvironmentBRDF(geometryNormal, geometryViewDir, material.specularColor,
+                                     material.specularF90, material.roughness);
+    float cavity = smoothstep(.005, .082, max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b));
+    reflectedLight.indirectSpecular += bronze * mix(.31, .94, cavity) * response * court;
+  }
+`;
+
 /** Supply a constant zero to the shared program on shapes without an address,
  * as ShaderMaterial does. This avoids a second UV buffer for every statue. */
 export function plainAddress(material: MeshStandardMaterial): void {
@@ -91,12 +115,13 @@ export function plainAddress(material: MeshStandardMaterial): void {
 
 /** The colour and the finish have already been read in the material's vertex shader. */
 export function surface(shader: Shader, material?: MeshStandardMaterial): void {
+  sculptureShadow(shader);
   const lamp = exhibitLamp(`sculptureFrame * normalize(vec3(${KEY.join(', ')}))`, 'vec3(3.05, 2.94, 2.73)');
   shader.uniforms['mineral'] = { value: grainTile() };
   shader.uniforms['eleusisTile'] = reliefTile(material);
   shader.vertexShader = HEAD + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERTEX);
   shader.fragmentShader = HEAD + GRAIN + eleusisRelief + shader.fragmentShader
-    .replace(exhibitLight, `reflectedLight.indirectDiffuse *= .69;\n${lamp}`)
+    .replace(exhibitLight, `reflectedLight.indirectDiffuse *= .69;\n${lamp}\n${COURT}`)
     .replace('#include <color_fragment>', '#include <color_fragment>\n' + COLOUR)
     .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + NORMAL)
     .replace('roughnessFactor = vDetailFinish.x;', 'roughnessFactor = vDetailFinish.x;\nroughnessFactor = clamp(roughnessFactor + weather * (.14 * grit.r - .06 * grit.b + .11 * pitting), .15, 1.);');

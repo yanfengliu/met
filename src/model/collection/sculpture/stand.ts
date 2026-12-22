@@ -5,9 +5,24 @@ import { BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, LinearFilt
 import type { Material, Matrix4 } from 'three';
 import { surfaced } from '../../finishes.js';
 import type { PlaceholderEntry, Size } from '../types.js';
+import { centre, loft, turn } from './carve.js';
 import { SHADOW_SIDE, shadowOf } from './contact.js';
+import { installedSize, offsetOf } from './installation.js';
 import { Out } from './out.js';
+import { sculptureShadow } from './shadow-filter.js';
 import type { V3 } from './vec.js';
+
+/** 'Base' dimensions in the collection records. The catalogue only takes elements
+ * called 'Pedestal', as a base can also be part of the object. Here the support
+ * is a separate block. All measures in metres, rounded to the millimetre. */
+export function courtPedestal(id: number): Size | undefined {
+  switch (id) {
+    case 11476: return { h: .610, w: .838, d: .838 };
+    case 11952: return { h: .765, w: .787, d: .787 };
+    case 11951: return { h: .641, w: .813, d: .813 };
+    default: return undefined;
+  }
+}
 
 interface Stand { geometry: BufferGeometry; material: MeshStandardMaterial }
 const stands = new Map<number, Stand>();
@@ -18,7 +33,23 @@ export const isStand = (m: Material): boolean => materials.has(m);
  * pedestal leaves edges for the light to follow. */
 function body(out: Out, entry: PlaceholderEntry, base: Size): void {
   const { w, d, h } = base;
-  const cut = entry.id === 11952 ? .28 : entry.id === 11951 ? .11 : .0035;
+  if (entry.id === 11476) {
+    const r = w / 2;
+    const profile = [[0, .018], [.029, .018], [.041, .002], [.063, 0], [.069, .003], [.077, .021],
+      [h - .058, .021], [h - .052, .018], [h - .046, .017], [h - .043, .003], [h - .04, 0], [h - .004, 0], [h, .004]] as const;
+    loft(out, profile.map(([y, cut]) => [0, y / h, 0, (r - cut) / w, (r - cut) / d]), [64, 64], undefined, undefined, 1);
+    return;
+  }
+  if (entry.id === 12547 || entry.id === 11477) {
+    // Disc and spout positions are offset from the bounding box of the
+    // figure leaning over them. The shadow still uses the full box.
+    const frog = entry.id === 12547;
+    const a = frog ? -.0034 : 0, b = frog ? -.0354 : 0, r = frog ? .243 : .232;
+    const steps = [[0, r - .003], [.004, r], [h - .009, r], [h - .003, r - .001], [h, r - .005]] as const;
+    loft(out, steps.map(([y, radius]) => [a / w, y / h, b / d, radius / w, radius / d]), [56, 56], undefined, undefined, 1);
+    return;
+  }
+  const cut = entry.id === 11952 ? 1 - Math.SQRT1_2 : entry.id === 11951 ? .11 : .0035;
   const profile: readonly (readonly [number, number])[] = entry.display === 'vitrine'
     ? [[0, .06], [.048, .06], [.05, .024], [h - .041, .024], [h - .038, .03], [h - .025, .03], [h - .02, 0], [h - .002, 0], [h, .002]]
     : [[0, .016], [.024, .016], [.028, 0], [.052, 0], [.066, .018], [.072, .036],
@@ -42,12 +73,12 @@ function body(out: Out, entry: PlaceholderEntry, base: Size): void {
 
 /** Shallow chamfered reading plaque on the front of the pedestal, in metres. The two
  * thin edges disappear into the stone. The only face that takes ink is the inclined one. */
-function plaque(out: Out, { w, h, d }: Size, glass: boolean): void {
+function plaque(out: Out, { w, h, d }: Size, glass: boolean, round: boolean): void {
   const hw = .103 / w, height = .084;
   const y = (h - (glass ? .069 : .088)) / h;
-  const top = .5 - (glass ? .021 : .033) / d;
+  const top = .5 - (glass ? .021 : round ? .016 : .033) / d;
   const lip = .5 - .002 / d, low = y - height / h;
-  const back = top - .005 / d;
+  const back = top - (round ? .023 : .005) / d;
   const a: V3 = [-hw, low, lip], b: V3 = [hw, low, lip], c: V3 = [hw, y, top], f: V3 = [-hw, y, top];
   const ax: V3 = [-hw, low, back], bx: V3 = [hw, low, back], cx: V3 = [hw, y, back], fx: V3 = [-hw, y, back];
   out.polygon([a, b, c, f]);
@@ -97,7 +128,7 @@ function surface(entry: PlaceholderEntry, base: Size, form: BufferGeometry, card
     roughness: glass ? .8 : .69,
     name: 'sculpture-stand',
   }), court ? 'granite' : 'plaster');
-  const texture = new DataTexture(shadowOf(form, entry.size, base), SHADOW_SIDE, SHADOW_SIDE, RedFormat);
+  const texture = new DataTexture(shadowOf(form, installedSize(entry.id, entry.size), base, offsetOf(entry.id)), SHADOW_SIDE, SHADOW_SIDE, RedFormat);
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearMipmapLinearFilter;
   texture.generateMipmaps = true;
@@ -108,6 +139,7 @@ function surface(entry: PlaceholderEntry, base: Size, form: BufferGeometry, card
   material.customProgramCacheKey = () => 'met-sculpture-stand';
   material.onBeforeCompile = (shader, renderer) => {
     finish(shader, renderer);
+    sculptureShadow(shader);
     shader.uniforms['castShadowTile'] = { value: texture };
     shader.uniforms['readingLabel'] = { value: card ? (label ??= inscription(entry)) : texture };
     const vary = 'varying vec3 standPoint; varying vec2 cardAddress;\n';
@@ -140,7 +172,22 @@ export function standOf(entry: PlaceholderEntry, form: BufferGeometry, m: Matrix
   body(out, entry, base);
   const first = out.vertexCount;
   const card = entry.id !== 11477 && entry.id !== 12547;
-  if (card) plaque(out, base, entry.display === 'vitrine');
+  if (card) plaque(out, base, entry.display === 'vitrine', entry.id === 11476);
+  // The octagonal support under Ruth presents a corner to the viewer. The
+  // card sits on the face to its left. Keep the cap within its walk box.
+  if (entry.id === 11952) {
+    out.transform(0, turn(-22.5), centre);
+    const c = Math.cos(Math.PI / 8);
+    for (let i = 0; i < out.pos.length; i += 3) {
+      out.pos[i] = (out.pos[i] ?? 0) * c;
+      out.pos[i + 2] = (out.pos[i + 2] ?? 0) * c;
+      const x = out.nor[i] ?? 0, y = c * (out.nor[i + 1] ?? 0), z = out.nor[i + 2] ?? 0;
+      const length = Math.hypot(x, y, z);
+      out.nor[i] = x / length;
+      out.nor[i + 1] = y / length;
+      out.nor[i + 2] = z / length;
+    }
+  }
   const uv = new Float32Array(out.vertexCount * 2);
   if (card) uv.set([1, 0, 2, 0, 2, 1, 1, 1], first * 2);
   const g = new BufferGeometry();
