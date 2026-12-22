@@ -20,6 +20,7 @@
     "budgets": "node scripts/budgets.ts",
     "shots": "node scripts/capture.ts shots",
     "entrance": "npm run build && node scripts/entrance-replay.ts",
+    "sculpture": "npm run build && node scripts/sculpture-visit.ts",
     "sweep": "node scripts/capture.ts sweep",
     "met-catalogue": "node scripts/met-catalogue.ts",
     "met-floormap": "node scripts/met-floormap.ts",
