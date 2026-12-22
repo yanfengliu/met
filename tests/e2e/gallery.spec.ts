@@ -107,6 +107,38 @@ test('the sculpture visits face the labelled work at walking height in both wing
   errors.expectClean();
 });
 
+test('in Engelhard Court turning in place gives the detailed form to the work in front', async ({ page }) => {
+  const errors = watchErrors(page);
+  await noPointerLock(page);
+  const start = await open(page, 'walk=1&spawn=76.98,4.11,-121.61,75.8,5.55,-125.89');
+  if (!start.walk.eye) throw new Error('The court walk did not start');
+  // Barnard is farther than Bacchante at these feet. Each fits, the two
+  // together exceed the budget. Two 794 px drags at .0013 radians per px
+  // turn the gaze just over 118 degrees from one figure to the other.
+  const look = async (right: boolean): Promise<void> => {
+    for (let i = 0; i < 2; i++) {
+      await page.mouse.move(right ? 224 : 1018, 345);
+      await page.mouse.down();
+      await page.mouse.move(right ? 1018 : 224, 345, { steps: 4 });
+      await page.mouse.up();
+    }
+  };
+  const triangles = async () => (await facts(page)).detail.triangles;
+  expect(start.detail.triangles).toBeGreaterThan(185_000);
+  await look(true);
+  await expect.poll(async () => {
+    const cost = await triangles();
+    return cost > 145_000 && cost <= 171_000;
+  }).toBe(true);
+  await look(false);
+  await expect.poll(triangles).toBe(start.detail.triangles);
+  const returned = await facts(page);
+  // Grounding on the same paving triangle can shift Y by two ulps.
+  expect(returned.walk.eye).toEqual([start.walk.eye[0], expect.closeTo(start.walk.eye[1], 9), start.walk.eye[2]]);
+  expect(returned.detail.failed).toBe(0);
+  errors.expectClean();
+});
+
 test('a direct gallery link can begin a walk in the Boscoreale room', async ({ page }) => {
   const errors = watchErrors(page);
   const entry = await open(page, 'view=gallery-165&walk=1&shot=1');

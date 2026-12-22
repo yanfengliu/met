@@ -26,7 +26,8 @@ function spread(field: Float32Array, r: number): Float32Array {
   return pass(pass(field));
 }
 
-export function shadowOf(g: BufferGeometry, size: Size, base: Size, [ox, oz]: readonly [number, number] = [0, 0]): Uint8Array {
+export function shadowOf(g: BufferGeometry, size: Size, base: Size, [ox, oz]: readonly [number, number] = [0, 0], turn = 0): Uint8Array {
+  const c = Math.cos(turn), s = Math.sin(turn);
   const p = g.getAttribute('position');
   const index = g.getIndex()?.array;
   if (!(index instanceof Uint32Array || index instanceof Uint16Array)) throw new Error('Expected indexed sculpture');
@@ -34,8 +35,9 @@ export function shadowOf(g: BufferGeometry, size: Size, base: Size, [ox, oz]: re
   const project = (dx: number, dz: number): Float32Array => {
     for (let i = 0; i < p.count; i++) {
       const h = size.h * p.getY(i);
-      x[i] = N * (.5 + (ox + size.w * p.getX(i) - dx * h) / base.w) - .5;
-      z[i] = N * (.5 + (oz + size.d * p.getZ(i) - dz * h) / base.d) - .5;
+      const a = ox + size.w * p.getX(i) - dx * h, b = oz + size.d * p.getZ(i) - dz * h;
+      x[i] = N * (.5 + (c * a - s * b) / base.w) - .5;
+      z[i] = N * (.5 + (s * a + c * b) / base.d) - .5;
       depth[i] = -h;
     }
     const top = new Float32Array(N * N);

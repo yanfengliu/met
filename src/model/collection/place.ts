@@ -22,7 +22,7 @@ import { bellRatio, philaeCapital } from './philae.js';
 import { courtFigure } from './sculptures.js';
 import { carvingGeometry, sculptureMaterial } from './sculpture/far.js';
 import { carvingDetail, SCULPTURE } from './sculpture/form.js';
-import { installedSize, offsetOf } from './sculpture/installation.js';
+import { installedSize, offsetOf, standAngle } from './sculpture/installation.js';
 import { courtPedestal, standOf } from './sculpture/stand.js';
 import type { PlaceholderEntry } from './types.js';
 
@@ -175,14 +175,13 @@ function displayPieces(entry: PlaceholderEntry, at: Placement, form: BufferGeome
   const pw = pedestal?.w ?? Math.max(0.45, w + 0.2);
   const pd = pedestal?.d ?? Math.max(0.45, d + 0.2);
   const flare = bellRatio(entry.id);
-  // MacMonnies's raised knee and outstretched arm displace the centre
-  // of the bounding box. Centre the bronze foot ring on the stone.
+  // Keep each bearing in place even if a foot or an arm overhangs it.
   const [dx, dz] = offsetOf(entry.id);
   const x = at.x + dx * Math.cos(at.facing) + dz * Math.sin(at.facing);
   const z = at.z - dx * Math.sin(at.facing) + dz * Math.cos(at.facing);
   return [
     { geometry: form, role: 'object', matrix: placed(x, at.floor + ph, z, at.facing, w * flare, h, d * flare) },
-    { geometry: box, role: 'plinth', matrix: placed(at.x, at.floor, at.z, at.facing, pw, ph, pd) },
+    { geometry: box, role: 'plinth', matrix: placed(at.x, at.floor, at.z, at.facing + standAngle(entry.id), pw, ph, pd) },
   ];
 }
 

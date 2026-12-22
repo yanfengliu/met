@@ -5,12 +5,14 @@ import type { FormBuilder, FormShape } from '../../../build/forms.js';
 import type { DetailForm, FormRecord } from '../../../build/types.js';
 import type { Size } from '../types.js';
 import { bacchante } from './bacchante.js';
+import { barnard } from './barnard.js';
 import { duck } from './duck.js';
 import { duckMount } from './duck-mount.js';
 import { eleusis } from './eleusis.js';
 import { eleusisTile } from './eleusis-texture.js';
 import { frog } from './frog.js';
 import { goddess } from './goddess.js';
+import { hiawatha } from './hiawatha.js';
 import { installedSize, onDrum } from './installation.js';
 import type { Sculpture } from './installation.js';
 import { milmore } from './milmore.js';
@@ -29,6 +31,8 @@ interface Carving {
 }
 
 export const CARVINGS: Readonly<Record<number, Carving>> = Object.freeze({
+  10105: { build: barnard, triangles: 205_000, reach: 4.65 },
+  12004: { build: hiawatha, triangles: 170_000, reach: 3.8 },
   11477: { build: duck, triangles: 153_000, reach: 3.2 },
   11476: { build: bacchante, triangles: 171_000, reach: 4.25 },
   12547: { build: frog, triangles: 97_000, reach: 3.2 },

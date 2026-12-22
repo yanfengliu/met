@@ -11,9 +11,14 @@ export function installedSize(id: number, size: Size): Size {
   return id === 11477 ? { h: size.h + DRUM_HEIGHT, w: size.w, d: size.d + BEHIND } : size;
 }
 
+/** Barnard's figures and diagonal slab sit obliquely on the granite. */
+export const standAngle = (id: number): number => id === 10105 ? Math.PI / 36 : 0;
+
 /** Local displacement from pedestal axis to bounding box centre. */
 export function offsetOf(id: number): readonly [number, number] {
   switch (id) {
+    case 10105: return [-.10, .01];
+    case 12004: return [.139, .025];
     case 11476: return [.057, .082];
     case 11952: return [-.0106, 0];
     case 11477: return [.039, .019 - BEHIND * .5];

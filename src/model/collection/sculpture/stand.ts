@@ -7,9 +7,10 @@ import { surfaced } from '../../finishes.js';
 import type { PlaceholderEntry, Size } from '../types.js';
 import { centre, loft, turn } from './carve.js';
 import { SHADOW_SIDE, shadowOf } from './contact.js';
-import { installedSize, offsetOf } from './installation.js';
+import { installedSize, offsetOf, standAngle } from './installation.js';
 import { Out } from './out.js';
 import { sculptureShadow } from './shadow-filter.js';
+import { plinthScript, plinthStone, saintGaudens } from './tablet.js';
 import type { V3 } from './vec.js';
 
 /** 'Base' dimensions in the collection records. The catalogue only takes elements
@@ -17,6 +18,8 @@ import type { V3 } from './vec.js';
  * is a separate block. All measures in metres, rounded to the millimetre. */
 export function courtPedestal(id: number): Size | undefined {
   switch (id) {
+    case 10105: return { h: .276, w: 2.8, d: 1.60 };
+    case 12004: return { h: .5842 + .14605, w: .694, d: 1.006 };
     case 11476: return { h: .610, w: .838, d: .838 };
     case 11952: return { h: .765, w: .787, d: .787 };
     case 11951: return { h: .641, w: .813, d: .813 };
@@ -54,8 +57,11 @@ function body(out: Out, entry: PlaceholderEntry, base: Size): void {
     ? [[0, .06], [.048, .06], [.05, .024], [h - .041, .024], [h - .038, .03], [h - .025, .03], [h - .02, 0], [h - .002, 0], [h, .002]]
     : [[0, .016], [.024, .016], [.028, 0], [.052, 0], [.066, .018], [.072, .036],
       [h - .066, .036], [h - .061, .028], [h - .053, .028], [h - .046, .012], [h - .038, 0], [h - .003, 0], [h, .004]];
-  const rings = profile.map(([level, inset]) => {
-    const x = w / 2 - inset, z = d / 2 - inset, c = Math.min(x, z) * 2 * cut;
+  const barnard = [[0, .021], [.012, .021], [.016, .01], [h - .063, .01], [h - .06, .013],
+    [h - .059, .02], [h - .052, .02], [h - .052, .003], [h - .049, 0], [h - .003, 0], [h, .003]] as const;
+  const outline: readonly (readonly [number, number, number?])[] = entry.id === 12004 ? saintGaudens : entry.id === 10105 ? barnard : profile;
+  const rings = outline.map(([level, inset, arris]) => {
+    const x = w / 2 - inset, z = d / 2 - inset, c = arris ?? Math.min(x, z) * 2 * cut;
     return [[x - c, z], [x, z - c], [x, -z + c], [x - c, -z],
       [-x + c, -z], [-x, -z + c], [-x, z - c], [-x + c, z]].map(([a = 0, b = 0]): V3 => [a / w, level / h, b / d]);
   });
@@ -73,11 +79,12 @@ function body(out: Out, entry: PlaceholderEntry, base: Size): void {
 
 /** Shallow chamfered reading plaque on the front of the pedestal, in metres. The two
  * thin edges disappear into the stone. The only face that takes ink is the inclined one. */
-function plaque(out: Out, { w, h, d }: Size, glass: boolean, round: boolean): void {
+function plaque(out: Out, { w, h, d }: Size, entry: PlaceholderEntry): void {
+  const tablet = entry.id === 12004, round = entry.id === 11476, glass = entry.display === 'vitrine';
   const hw = .103 / w, height = .084;
-  const y = (h - (glass ? .069 : .088)) / h;
-  const top = .5 - (glass ? .021 : round ? .016 : .033) / d;
-  const lip = .5 - .002 / d, low = y - height / h;
+  const y = (h - (tablet ? .269 : glass ? .069 : .088)) / h;
+  const top = .5 - (tablet ? .064 : entry.id === 10105 ? .006 : glass ? .021 : round ? .016 : .033) / d;
+  const lip = .5 - (tablet ? .043 : .002) / d, low = y - height / h;
   const back = top - (round ? .023 : .005) / d;
   const a: V3 = [-hw, low, lip], b: V3 = [hw, low, lip], c: V3 = [hw, y, top], f: V3 = [-hw, y, top];
   const ax: V3 = [-hw, low, back], bx: V3 = [hw, low, back], cx: V3 = [hw, y, back], fx: V3 = [-hw, y, back];
@@ -124,11 +131,12 @@ function inscription(entry: PlaceholderEntry): CanvasTexture {
 function surface(entry: PlaceholderEntry, base: Size, form: BufferGeometry, card: boolean): MeshStandardMaterial {
   const court = entry.space === 'engelhard-court', glass = entry.display === 'vitrine';
   const material = surfaced(new MeshStandardMaterial({
-    color: court ? entry.id === 11952 ? 0xc2afa4 : 0xb7b0a7 : 0xd3cfc6,
+    color: court ? entry.id === 11952 ? 0xc2afa4 : entry.id === 10105 ? 0x99968b : 0xb7b0a7 : 0xd3cfc6,
     roughness: glass ? .8 : .69,
     name: 'sculpture-stand',
   }), court ? 'granite' : 'plaster');
-  const texture = new DataTexture(shadowOf(form, installedSize(entry.id, entry.size), base, offsetOf(entry.id)), SHADOW_SIDE, SHADOW_SIDE, RedFormat);
+  const footprint = shadowOf(form, installedSize(entry.id, entry.size), base, offsetOf(entry.id), standAngle(entry.id));
+  const texture = new DataTexture(footprint, SHADOW_SIDE, SHADOW_SIDE, RedFormat);
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearMipmapLinearFilter;
   texture.generateMipmaps = true;
@@ -136,19 +144,24 @@ function surface(entry: PlaceholderEntry, base: Size, form: BufferGeometry, card
   texture.needsUpdate = true;
   const finish = material.onBeforeCompile.bind(material);
   let label: CanvasTexture | undefined;
-  material.customProgramCacheKey = () => 'met-sculpture-stand';
+  let tablet: CanvasTexture | undefined;
+  const poem = entry.id === 12004;
+  material.customProgramCacheKey = () => poem ? 'met-sculpture-tablet' : 'met-sculpture-stand';
   material.onBeforeCompile = (shader, renderer) => {
     finish(shader, renderer);
     sculptureShadow(shader);
     shader.uniforms['castShadowTile'] = { value: texture };
     shader.uniforms['readingLabel'] = { value: card ? (label ??= inscription(entry)) : texture };
+    if (poem) shader.uniforms['verse'] = { value: tablet ??= plinthScript() };
     const vary = 'varying vec3 standPoint; varying vec2 cardAddress;\n';
     shader.vertexShader = vary + shader.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
       standPoint = position;
       cardAddress = uv;`);
-    shader.fragmentShader = vary + 'uniform sampler2D castShadowTile; uniform sampler2D readingLabel;\n' + shader.fragmentShader
+    shader.fragmentShader = vary + (poem ? 'uniform sampler2D verse;\n' : '') +
+      'uniform sampler2D castShadowTile; uniform sampler2D readingLabel;\n' + shader.fragmentShader
       .replace('#include <roughnessmap_fragment>', `
+        ${poem ? plinthStone : ''}
         if (standPoint.y > .99999 && vBuildingNormal.y > .99) {
           diffuseColor.rgb *= texture(castShadowTile, standPoint.xz + .5).r;
         } else if (cardAddress.x >= .9999) {
@@ -172,7 +185,7 @@ export function standOf(entry: PlaceholderEntry, form: BufferGeometry, m: Matrix
   body(out, entry, base);
   const first = out.vertexCount;
   const card = entry.id !== 11477 && entry.id !== 12547;
-  if (card) plaque(out, base, entry.display === 'vitrine', entry.id === 11476);
+  if (card) plaque(out, base, entry);
   // The octagonal support under Ruth presents a corner to the viewer. The
   // card sits on the face to its left. Keep the cap within its walk box.
   if (entry.id === 11952) {

@@ -5,6 +5,8 @@ import { expect, it } from 'vitest';
 import { nearObject, nearSet, NEAR } from '../../../viewer/detail-near.js';
 import { artworkPieces, entryOf } from '../place.js';
 import { engelhardSpace } from '../spaces-a.js';
+import { SHADOW_SIDE, shadowOf } from './contact.js';
+import { offsetOf, standAngle } from './installation.js';
 import { sculptureShadow } from './shadow-filter.js';
 
 function installation(id: number) {
@@ -32,6 +34,32 @@ for (const [id, h, diameter] of [[11476, .610, .838], [11952, .765, .787], [1147
     expect(support.getSize(new Vector3()).x).toBeCloseTo(diameter, 5);
     expect(Math.hypot(ring.x - axis.x, ring.z - axis.z)).toBeLessThan(.003);
     expect(shape.max.y - bearing.min.y).toBeCloseTo(entryOf(id).size.h + (id === 11477 ? .41275 : 0), 6);
+  });
+}
+
+for (const [id, w, h, d] of [[10105, 2.8, .276, 1.6], [12004, .694, .73025, 1.006]] as const) {
+  it('keeps the actual bearing of ' + String(id) + ' and its shadow within the dressed top', () => {
+    const at = engelhardSpace.placements.find(work => work.id === id);
+    if (!at) throw new Error('No such installation');
+    const entry = entryOf(id), [work, stand] = artworkPieces(entry, at);
+    if (!work || !stand) throw new Error('Missing work');
+    const tile = shadowOf(work.geometry, entry.size, { w, h, d }, offsetOf(id), standAngle(id));
+    const transform = stand.matrix.clone().invert().multiply(work.matrix);
+    const pos = work.geometry.getAttribute('position'), p = new Vector3();
+    let faces = 0, dark = 0;
+    for (let i = 0; i < pos.count; i++) {
+      if (pos.getY(i) > .00005) continue;
+      p.fromBufferAttribute(pos, i).applyMatrix4(transform);
+      expect(p.y).toBeCloseTo(1, 5);
+      const rim = id === 12004 ? .039 : .003;
+      expect(Math.abs(p.x) * w).toBeLessThan(w / 2 - rim);
+      expect(Math.abs(p.z) * d).toBeLessThan(d / 2 - rim);
+      const x = Math.floor((p.x + .5) * SHADOW_SIDE), z = Math.floor((p.z + .5) * SHADOW_SIDE);
+      if ((tile[z * SHADOW_SIDE + x] ?? 255) < 208) dark++;
+      faces++;
+    }
+    expect(faces).toBeGreaterThan(2);
+    expect(dark / faces).toBeGreaterThan(.74);
   });
 }
 
