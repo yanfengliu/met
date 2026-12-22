@@ -22,6 +22,9 @@ export function courtPedestal(id: number): Size | undefined {
     case 12004: return { h: .5842 + .14605, w: .694, d: 1.006 };
     case 11476: return { h: .610, w: .838, d: .838 };
     case 11952: return { h: .765, w: .787, d: .787 };
+    case 251838: return { h: .72, w: 1, d: .66 };
+    case 253373: return { h: .88, w: .78, d: .694 };
+    case 251929: return { h: .54, w: .91, d: 1 };
     case 11951: return { h: .641, w: .813, d: .813 };
     default: return undefined;
   }
@@ -59,11 +62,14 @@ function body(out: Out, entry: PlaceholderEntry, base: Size): void {
       [h - .066, .036], [h - .061, .028], [h - .053, .028], [h - .046, .012], [h - .038, 0], [h - .003, 0], [h, .004]];
   const barnard = [[0, .021], [.012, .021], [.016, .01], [h - .063, .01], [h - .06, .013],
     [h - .059, .02], [h - .052, .02], [h - .052, .003], [h - .049, 0], [h - .003, 0], [h, .003]] as const;
-  const outline: readonly (readonly [number, number, number?])[] = entry.id === 12004 ? saintGaudens : entry.id === 10105 ? barnard : profile;
+  const block = [[0, .019], [.015, .019], [.022, .002], [.025, 0], [h - .003, 0], [h, .003]] as const;
+  const outline: readonly (readonly [number, number, number?])[] = entry.id === 12004 ? saintGaudens
+    : entry.id === 10105 ? barnard : entry.space === 'greek-galleries' && entry.display === 'plinth' ? block : profile;
   const rings = outline.map(([level, inset, arris]) => {
     const x = w / 2 - inset, z = d / 2 - inset, c = arris ?? Math.min(x, z) * 2 * cut;
-    return [[x - c, z], [x, z - c], [x, -z + c], [x - c, -z],
-      [-x + c, -z], [-x, -z + c], [-x, z - c], [-x + c, z]].map(([a = 0, b = 0]): V3 => [a / w, level / h, b / d]);
+    const front = z - cardDepth(entry);
+    return [[x - c, front], [x, front - c], [x, -z + c], [x - c, -z],
+      [-x + c, -z], [-x, -z + c], [-x, front - c], [-x + c, front]].map(([a = 0, b = 0]): V3 => [a / w, level / h, b / d]);
   });
   const end = rings.length - 1;
   out.polygon([...(rings[0] ?? [])].reverse());
@@ -77,13 +83,20 @@ function body(out: Out, entry: PlaceholderEntry, base: Size): void {
   });
 }
 
+/** The forward projection of the angled labels in the Greek gallery, within the walk box. */
+function cardDepth(entry: PlaceholderEntry): number {
+  return entry.id === 253373 ? .056 : entry.id === 251929 ? .061 : entry.id === 251838 ? .016 : 0;
+}
+
 /** Shallow chamfered reading plaque on the front of the pedestal, in metres. The two
  * thin edges disappear into the stone. The only face that takes ink is the inclined one. */
 function plaque(out: Out, { w, h, d }: Size, entry: PlaceholderEntry): void {
   const tablet = entry.id === 12004, round = entry.id === 11476, glass = entry.display === 'vitrine';
-  const hw = .103 / w, height = .084;
-  const y = (h - (tablet ? .269 : glass ? .069 : .088)) / h;
-  const top = .5 - (tablet ? .064 : entry.id === 10105 ? .006 : glass ? .021 : round ? .016 : .033) / d;
+  const edge = cardDepth(entry);
+  const hw = (entry.id === 251838 ? .163 : edge ? .242 : .103) / w;
+  const height = entry.id === 251838 ? .131 : edge ? .169 : .084;
+  const y = (h - (edge ? .023 : tablet ? .269 : glass ? .069 : .088)) / h;
+  const top = .5 - (edge ? edge - .002 : tablet ? .064 : entry.id === 10105 ? .006 : glass ? .021 : round ? .016 : .033) / d;
   const lip = .5 - (tablet ? .043 : .002) / d, low = y - height / h;
   const back = top - (round ? .023 : .005) / d;
   const a: V3 = [-hw, low, lip], b: V3 = [hw, low, lip], c: V3 = [hw, y, top], f: V3 = [-hw, y, top];
@@ -131,7 +144,7 @@ function inscription(entry: PlaceholderEntry): CanvasTexture {
 function surface(entry: PlaceholderEntry, base: Size, form: BufferGeometry, card: boolean): MeshStandardMaterial {
   const court = entry.space === 'engelhard-court', glass = entry.display === 'vitrine';
   const material = surfaced(new MeshStandardMaterial({
-    color: court ? entry.id === 11952 ? 0xc2afa4 : entry.id === 10105 ? 0x99968b : 0xb7b0a7 : 0xd3cfc6,
+    color: entry.id === 251929 ? 0x504f4b : entry.id === 253373 ? 0x878782 : court ? entry.id === 11952 ? 0xc2afa4 : entry.id === 10105 ? 0x99968b : 0xb7b0a7 : 0xd3cfc6,
     roughness: glass ? .8 : .69,
     name: 'sculpture-stand',
   }), court ? 'granite' : 'plaster');

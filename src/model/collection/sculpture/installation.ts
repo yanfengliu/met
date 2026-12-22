@@ -17,6 +17,9 @@ export const standAngle = (id: number): number => id === 10105 ? Math.PI / 36 : 
 /** Local displacement from pedestal axis to bounding box centre. */
 export function offsetOf(id: number): readonly [number, number] {
   switch (id) {
+    case 253373: return [-.045, 0];
+    case 251838: return [.073, .006];
+    case 251929: return [-.217, 0];
     case 10105: return [-.10, .01];
     case 12004: return [.139, .025];
     case 11476: return [.057, .082];

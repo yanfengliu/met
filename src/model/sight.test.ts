@@ -57,13 +57,15 @@ import { ARMOR_COURT } from './mmw/wings.js';
  */
 const SIGHT_MATERIALS: number = 0;
 /**
- * The places from which the detail layer draws objects, and in which forms, each through a wall or a floor of the Arms and Armor Court, which the
- * near set does not read: the standing armour 22973 in its mid form from the eyes of galleries 374 and 375, 8.6 m and 5.7 m from it through the
+ * Visits 153 and 700 face the Amazon and Ruth. The other results include the wounded warrior near Gallery 159, and armour seen through floors or walls. The
+ * near set does not read these barriers. It selects the standing armour 22973 in its mid form from the eyes of galleries 374 and 375, 8.6 m and 5.7 m from it through the
  * court's south wall, and from gallery 374's the armour for man and horse 35739 too, 11.6 m off; the armours for man and horse 22874 and 35739 in
  * their mid forms from gallery 378's, 7.6 m and 9.5 m from them through the north wall, and from gallery 681's upstairs, 9.6 m and 11.3 m from them
- * through the floor. The Engelhard Court visit is next to Ruth. No spawn, route end or gallery visit stands within 3 m of a detailed armour.
+ * through the floor. No spawn, route end or gallery visit stands within 3 m of a detailed armour.
  */
 const DETAIL_PLACES: readonly string[] = [
+  'gallery 153: 253373 near, 226000 triangles in 1 call',
+  'gallery 159: 251929 near, 194000 triangles in 1 call',
   'gallery 374: 22973 mid, 35739 mid, 53831 triangles in 2 calls',
   'gallery 375: 22973 mid, 18942 triangles in 1 call',
   'gallery 378: 22874 mid, 35739 mid, 64675 triangles in 2 calls',

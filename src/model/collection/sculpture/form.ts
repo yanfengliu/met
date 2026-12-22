@@ -5,7 +5,9 @@ import type { FormBuilder, FormShape } from '../../../build/forms.js';
 import type { DetailForm, FormRecord } from '../../../build/types.js';
 import type { Size } from '../types.js';
 import { bacchante } from './bacchante.js';
+import { amazon } from './amazon.js';
 import { barnard } from './barnard.js';
+import { diadoumenos } from './diadoumenos.js';
 import { duck } from './duck.js';
 import { duckMount } from './duck-mount.js';
 import { eleusis } from './eleusis.js';
@@ -19,6 +21,7 @@ import { milmore } from './milmore.js';
 import { boundsOf, shadeSurface } from './occlusion.js';
 import type { Built } from './out.js';
 import { ruth } from './ruth.js';
+import { warrior } from './warrior.js';
 import { clamp } from './vec.js';
 
 export const SCULPTURE = 'sculpture';
@@ -38,6 +41,9 @@ export const CARVINGS: Readonly<Record<number, Carving>> = Object.freeze({
   12547: { build: frog, triangles: 97_000, reach: 3.2 },
   11952: { build: ruth, triangles: 187_000, reach: 3.75 },
   10909: { build: milmore, triangles: 148_000, reach: 3.5 },
+  251838: { build: diadoumenos, triangles: 195_000, reach: 3.8 },
+  251929: { build: warrior, triangles: 194_000, reach: 4 },
+  253373: { build: amazon, triangles: 226_000, reach: 4.1 },
   248268: { build: goddess, triangles: 65_000, reach: 2.1 },
   248899: { build: eleusis, triangles: 106_000, reach: 3.25 },
 });

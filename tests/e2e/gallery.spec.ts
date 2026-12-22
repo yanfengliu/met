@@ -100,6 +100,8 @@ test('the sculpture visits face the labelled work at walking height in both wing
     await expect.poll(async () => (await facts(page)).walk.spawn).toBe(visit);
     await expect.poll(async () => (await facts(page)).label?.id).toBe(id);
     await expect(page.getByTestId('art-gallery')).toHaveText('Gallery ' + number);
+    await expect.poll(async () => (await facts(page)).detail.drawn).toBe(1);
+    expect((await facts(page)).detail.failed).toBe(0);
     const walk = (await facts(page)).walk;
     expect(walk.onGround).toBe(true);
     expect(walk.eye).toEqual(view.camera.position.map((p) => expect.closeTo(p, 3)));
