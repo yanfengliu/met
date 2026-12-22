@@ -34,6 +34,18 @@ The nearest frog stream in DSC06728 appears to rise about a fifth of the bronze'
 
 The model allows a two-to-one initial rise to run at all seven mouths. At each level of detail, `pool-figures.test.ts` checks a stream radius of 3 mm for each frog and duckling and 4 mm for the adult duck. The test looks back towards each opening from 55 mm along the stream, tracing one ray down the centre and 32 around the rim. Each ray must reach the matching outlet clear of the lip, jaw and bill. These dimensions describe the model's clearance.
 
+[The Met’s account of the 2009 installation](https://www.metmuseum.org/press-releases/new-american-wing-galleries-2009-exhibitions) confirms that the pool was rebuilt for the two working bronzes. DSC06728 and [Douglas Yeo’s photograph](https://www.yeodoug.com/resources/dc_french/angel_of_death/dcfrench_american_wing_01.jpg) (© Douglas Yeo, 2009, viewed for study) place the low figure east of the duck. French’s Milmore marble stands immediately west of the Tiffany arcade on the south wall, facing the water. The placement before the study showed the backs of both bronzes and left the memorial on the opposite wall.
+
+Projecting two circular caps of 486 and 464 mm diameter from about (66.2, 5.39, −111.24) fits their four marked heights in DSC06728 within 10 pixels in the 700 × 468 source. The ellipse centres, arm span and three frogs suggest northward bearings of about 78° for Scudder’s bronze and 90° for MacMonnies’s, measured from positive Z. The diameters, height of 550 mm, 45 mm cap and 14 mm overhang are estimates. Neither water pressure nor the shallow lip profile is documented.
+
+## Water model
+
+The nominal rises above the mouths are 164–178 mm for the frogs, 153–169 mm for the smaller birds and 135 mm for the upper bird. The last one is an interpretation. The flow leaves a circular section with a 2 to 1 ratio of vertical to horizontal speed. The area times the speed stays constant in the thread. Ballistic fall uses 9.80665 m/s². Each seeded drop accounts for the flow between consecutive releases. The breakup length and sideways velocity, fraction of momentum entering the surface, scattered splash and splash colour are estimated. The model omits pump noise, evaporation, wind and air drag.
+
+At 120 steps per second the strikes excite a damped wave equation on a 194 × 436 grid. The side walls and immersed cylindrical stones reflect the waves. A single propagation speed represents short rings, with no dispersive or viscous flow below the surface. The eye reflected across the water plane draws the visible court clipped at that plane. Surface slopes disturb that reflection. The transmitted ray intersects a model of the walls, supports and bottom. This approach cannot reproduce all internal reflections or light focused onto the lining.
+
+The clock starts with two seconds of preceding disturbance. A still capture, reduced motion preference, hidden tab or view away from the pool stops advancement. A cut suppresses the layer. The dry sculptures and pool stay in the permanent geometry for sectioning and picking.
+
 The depth of hidden sections, back of the figures, hair, individual feathers and fine relief are interpretations. The casts' inscriptions and foundry marks are too small to reconstruct reliably from these views.
 
 The three studio photographs are available as CC0 files on Wikimedia Commons. The current Met object pages restrict image downloads. The early book plate is public domain. The Met publications and Happy Traveler installation photograph were consulted for reference with no licence to redistribute assumed. Research copies stay outside version control. All geometry, colour variation and surface relief in the scene are procedural.

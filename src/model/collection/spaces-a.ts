@@ -9,7 +9,7 @@ import { LEVEL_1 } from '../mmw/dims.js';
 import { mmwMaterials } from '../mmw/materials.js';
 import { palette } from '../palette.js';
 import { ARMOR_COURT, ROMAN_COURT } from '../mmw/wings.js';
-import { BEDS, COURT, COURT_POOL, PLATFORM_Y } from '../roche-north/plan.js';
+import { BEDS, COURT, DUCK_BASE, FROG_BASE, PLATFORM_Y } from '../roche-north/plan.js';
 import { HALL_PIER_Z } from '../core/constants.js';
 import { collectionStep } from './place.js';
 import type { CollectionStepDef, Placement } from './place.js';
@@ -132,11 +132,11 @@ const ENGELHARD: readonly Placement[] = [
   { id: 12004, x: 61.5, z: COURT.minZ + 2.0, floor: MAIN_FLOOR_Y, facing: FACE.east },
   { id: 11951, x: 61.5, z: COURT.maxZ - 2.0, floor: MAIN_FLOOR_Y, facing: FACE.west },
   { id: 10105, x: 76.0, z: COURT.minZ + 1.6, floor: MAIN_FLOOR_Y, facing: FACE.east },
-  { id: 10909, x: 76.0, z: COURT.maxZ - 1.6, floor: MAIN_FLOOR_Y, facing: FACE.west },
+  { id: 10909, x: COURT.minX + .54, z: -123.84, floor: MAIN_FLOOR_Y, facing: FACE.north, plinth: .53 },
   { id: 11476, x: 80.6, z: BEDS.southMaxZ - 1.4, floor: MAIN_FLOOR_Y, facing: FACE.south },
   { id: 11952, x: 80.6, z: BEDS.northMinZ + 1.4, floor: MAIN_FLOOR_Y, facing: FACE.south },
-  { id: 11477, x: 64.5, z: COURT_POOL.minZ + 1.6, floor: MAIN_FLOOR_Y, facing: FACE.south, plinth: 0.55 },
-  { id: 12547, x: 64.5, z: COURT_POOL.maxZ - 1.6, floor: MAIN_FLOOR_Y, facing: FACE.south, plinth: 0.55 },
+  DUCK_BASE,
+  FROG_BASE,
 ];
 
 export const engelhardSpace: CollectionStepDef = {

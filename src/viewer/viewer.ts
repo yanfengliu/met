@@ -8,6 +8,7 @@ import type { Box3, InstancedMesh, Material, Object3D } from 'three';
 
 import { configureStage, resizeViewport } from '../simu/render.js';
 import { Avenue } from './avenue.js';
+import { EngelhardWater } from './engelhard-water.js';
 import { CameraRig } from './camera-rig.js';
 import { CapPass } from './cap-pass.js';
 import { ContactShading, supportsContactShading } from './contact-shading.js';
@@ -20,6 +21,7 @@ import type { DetailBlend } from './detail-blend.js';
 import type { SteelFacts } from './steel-environment.js';
 
 export interface ViewerModel {
+  readonly fountains?: boolean;
   readonly showAvenue?: boolean;
   readonly root: Object3D;
   readonly bounds: Box3;
@@ -41,6 +43,7 @@ function startRenderer(): WebGLRenderer {
 }
 
 export class Viewer {
+  readonly water: EngelhardWater | null;
   private readonly street: Avenue | null;
   readonly renderer: WebGLRenderer;
   readonly scene = new Scene();
@@ -72,6 +75,7 @@ export class Viewer {
     this.street = model.showAvenue ? new Avenue() : null;
     if (this.street) this.scene.add(this.street);
     this.contacts = supportsContactShading(r) ? new ContactShading() : null;
+    this.water = model.fountains ? new EngelhardWater(this.scene, this.contacts !== null) : null;
     this.attach(model.materials);
     this.capPass = new CapPass(model.capped, this.cut.capMaterial);
     this.scene.add(model.root);
@@ -137,6 +141,7 @@ export class Viewer {
       renderer.shadowMap.needsUpdate = true;
       this.shadowsDirty = false;
     }
+    this.water?.reflect(renderer, rig.camera);
     if (this.contacts && !this.cut.enabled) this.contacts.render(renderer, scene, rig.camera, blends);
     else {
       renderer.render(scene, rig.camera);

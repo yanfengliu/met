@@ -4,6 +4,7 @@
 import { BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, RedFormat } from 'three';
 import type { Material, Matrix4 } from 'three';
 import { surfaced } from '../../finishes.js';
+import { COURT_WATER, DUCK_BASE, FROG_BASE, POOL_CAP_LIP } from '../../roche-north/plan.js';
 import type { PlaceholderEntry, Size } from '../types.js';
 import { centre, loft, turn } from './carve.js';
 import { SHADOW_SIDE, shadowOf } from './contact.js';
@@ -49,12 +50,13 @@ function body(out: Out, entry: PlaceholderEntry, base: Size): void {
     return;
   }
   if (entry.id === 12547 || entry.id === 11477) {
-    // Disc and spout positions are offset from the bounding box of the
-    // figure leaning over them. The shadow still uses the full box.
-    const frog = entry.id === 12547;
-    const a = frog ? -.0034 : 0, b = frog ? -.0354 : 0, r = frog ? .243 : .232;
-    const steps = [[0, r - .003], [.004, r], [h - .009, r], [h - .003, r - .001], [h, r - .005]] as const;
-    loft(out, steps.map(([y, radius]) => [a / w, y / h, b / d, radius / w, radius / d]), [56, 56], undefined, undefined, 1);
+    // DSC06728. A projecting cap with a narrow shadow between the two
+    // stones. The water and the transmitted light see the narrower shaft.
+    const r = entry.id === FROG_BASE.id ? FROG_BASE.radius : DUCK_BASE.radius;
+    const shaft = r - POOL_CAP_LIP;
+    const steps = [[0, shaft], [h - .051, shaft], [h - .048, shaft - .003], [h - .046, shaft - .003],
+      [h - .045, r - .003], [h - .042, r], [h - .005, r], [h - .001, r - .002], [h, r - .004]] as const;
+    loft(out, steps.map(([y, radius]) => [0, y / h, 0, radius / w, radius / d]), [56, 56], undefined, undefined, 1);
     return;
   }
   const cut = entry.id === 11952 || entry.id === 11951 ? 1 - Math.SQRT1_2 : .0035;
@@ -143,13 +145,27 @@ function inscription(entry: PlaceholderEntry): CanvasTexture {
   return t;
 }
 
+// Porous pale stone darkens above the water. A broad greenish band
+// at the wet edge, broken by fine vertical traces below the overhang.
+const poolStone = /* glsl */ `
+  vec2 path = vec2(vBuildingPosition.x + vBuildingPosition.z, vBuildingPosition.y);
+  vec4 dampGrain = texture(finishGrain, path * vec2(1.82, .25));
+  float waterline = vBuildingPosition.y - ${COURT_WATER.toFixed(3)};
+  float dry = smoothstep(.002, .066, waterline - .027 * (dampGrain.r - .5));
+  float underCap = smoothstep(.88, .916, standPoint.y) * (1. - smoothstep(.917, .927, standPoint.y));
+  diffuseColor.rgb *= mix(vec3(.52, .57, .52), vec3(1.), dry);
+  diffuseColor.rgb *= (1. + .18 * (dampGrain.g - .5)) * (1. - .53 * underCap);
+`;
+
 function surface(entry: PlaceholderEntry, base: Size, form: BufferGeometry, card: boolean): MeshStandardMaterial {
   const court = entry.space === 'engelhard-court', glass = entry.display === 'vitrine';
+  const pool = entry.id === DUCK_BASE.id || entry.id === FROG_BASE.id;
   const material = surfaced(new MeshStandardMaterial({
     color: entry.id === 251929 || entry.id === 247173 ? 0x504f4b : entry.id === 253373 ? 0x878782 : court ? entry.id === 11952 ? 0xc2afa4 : entry.id === 10105 ? 0x99968b : 0xb7b0a7 : 0xd3cfc6,
-    roughness: glass ? .8 : .69,
+    roughness: pool ? .54 : glass ? .8 : .69,
     name: 'sculpture-stand',
-  }), court ? 'granite' : 'plaster');
+  }), pool ? 'plaster' : court ? 'granite' : 'plaster');
+  if (pool) material.color.set(0xb9b6a4);
   const footprint = shadowOf(form, installedSize(entry.id, entry.size), base, offsetOf(entry.id), standAngle(entry.id));
   const texture = new DataTexture(footprint, SHADOW_SIDE, SHADOW_SIDE, RedFormat);
   texture.magFilter = LinearFilter;
@@ -161,7 +177,7 @@ function surface(entry: PlaceholderEntry, base: Size, form: BufferGeometry, card
   let label: CanvasTexture | undefined;
   let tablet: CanvasTexture | undefined;
   const poem = entry.id === 12004, nydia = entry.id === 11951;
-  material.customProgramCacheKey = () => poem ? 'met-sculpture-tablet' : nydia ? 'met-sculpture-nydia' : 'met-sculpture-stand';
+  material.customProgramCacheKey = () => pool ? 'met-sculpture-pool' : poem ? 'met-sculpture-tablet' : nydia ? 'met-sculpture-nydia' : 'met-sculpture-stand';
   material.onBeforeCompile = (shader, renderer) => {
     finish(shader, renderer);
     sculptureShadow(shader);
@@ -176,7 +192,7 @@ function surface(entry: PlaceholderEntry, base: Size, form: BufferGeometry, card
     shader.fragmentShader = vary + (poem ? 'uniform sampler2D verse;\n' : '') +
       'uniform sampler2D castShadowTile; uniform sampler2D readingLabel;\n' + shader.fragmentShader
       .replace('#include <roughnessmap_fragment>', `
-        ${poem ? plinthStone : nydia ? nydiaStone : ''}
+        ${pool ? poolStone : poem ? plinthStone : nydia ? nydiaStone : ''}
         if (standPoint.y > .99999 && vBuildingNormal.y > .99) {
           diffuseColor.rgb *= texture(castShadowTile, standPoint.xz + .5).r;
         } else if (cardAddress.x >= .9999) {

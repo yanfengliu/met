@@ -144,6 +144,17 @@ export const BED_STEPS = { minX: 82.43, maxX: 84.78 } as const;
 export const FACADE_STEPS = { minX: 90.83, maxX: 92.97, minZ: -120.61, maxZ: -110.47 } as const;
 /** D: the small pool in the court's southern half (map X 63.03..65.96, Z −118.46..−112.63). */
 export const COURT_POOL = { minX: 63.03, maxX: 65.96, minZ: -118.46, maxZ: -112.63 } as const;
+/** The installation and the seven jets use these same three datums.
+ * The spout coordinates already include the duck's offset on the drum. */
+export const COURT_WATER = MAIN_FLOOR_Y + .32;
+/** E: from DSC06728. The centres are the stone axes. The cast of
+ * Frog Fountain leans out over its disc, so shift its bounding box. */
+const poolBase = { x: 64.5, floor: MAIN_FLOOR_Y, plinth: .55 } as const;
+export const DUCK_BASE = { ...poolBase, id: 11477, facing: Math.PI / 2, z: COURT_POOL.minZ + 1.6, radius: .232 } as const;
+export const FROG_BASE = { ...poolBase, id: 12547, facing: Math.PI * 78 / 180, z: COURT_POOL.maxZ - 1.6, radius: .243 } as const;
+export const POOL_CAP_LIP = .014;
+export const FROG_CENTRE = [.0034, .0354] as const;
+
 /** M: 70 ft (21.3 m) from the court floor to the skylight, as built in 1980 (Christian Science Monitor, 19 June 1980). */
 export const COURT_EAVE_Y = MAIN_FLOOR_Y + 21.3;
 /**

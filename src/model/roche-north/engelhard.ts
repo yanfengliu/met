@@ -130,6 +130,11 @@ function colonnades(kit: Kit): void {
 }
 
 function loggia(plain: Kit): void {
+  // The ashlar wall returns flush to the columns on both sides. The
+  // Milmore marble stands against its western half (Yeo, 2009).
+  for (const [a, b] of [[WEST_EDGE, COURT_AXIS_Z - 3.5], [COURT_AXIS_Z + 3.5, EAST_EDGE]] as const) {
+    boxAt(plain, areaMaterials.buffWall, [COURT.minX - .54, F, a], [COURT.minX, AW_MEZZANINE_Y - .4, b]);
+  }
   // Tiffany's loggia from Laurelton Hall (about 1905; 21 × 23 ft, Met API object 133): limestone, four columns with Favrile-glass capitals, facing the court.
   // It is one object of the collection, so every piece of it carries the artwork's tag and a look or a click on it shows its card.
   const kit = artworkKit(plain, FIT_OUT.laureltonLoggia);

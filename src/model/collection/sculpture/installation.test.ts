@@ -81,7 +81,10 @@ function installation(id: number) {
   if (!at) throw new Error('No such installation');
   const [work, base] = artworkPieces(entryOf(id), at);
   if (!work?.detail || !base?.geometry.boundingBox || !work.geometry.boundingBox) throw new Error('Incomplete work');
-  const support = base.geometry.boundingBox.clone().applyMatrix4(base.matrix);
+  // Transform the stone itself. The corners of a turned local bounding box
+  // can project well outside the circular section of the actual support.
+  const support = new Box3(), ring = base.geometry.getAttribute('position'), point = new Vector3();
+  for (let i = 0; i < ring.count; i++) support.expandByPoint(point.fromBufferAttribute(ring, i).applyMatrix4(base.matrix));
   const shape = work.geometry.boundingBox.clone().applyMatrix4(work.matrix);
   const bearing = new Box3();
   const p = new Vector3(), pos = work.geometry.getAttribute('position');
@@ -98,7 +101,10 @@ for (const [id, h, diameter] of [[11476, .610, .838], [11952, .765, .787], [1195
     expect(support.min.y).toBeCloseTo(at.floor, 6);
     expect(support.max.y).toBeCloseTo(at.floor + h, 6);
     expect(bearing.min.y).toBeCloseTo(support.max.y, 6);
-    expect(support.getSize(new Vector3()).x).toBeCloseTo(diameter, 5);
+    // Half a 56-sided segment at most separates a tangent from a vertex.
+    const width = support.getSize(new Vector3()).x;
+    expect(width).toBeLessThanOrEqual(diameter + 1e-6);
+    expect(width).toBeGreaterThanOrEqual(diameter * Math.cos(Math.PI / 56) - 1e-6);
     expect(Math.hypot(ring.x - axis.x, ring.z - axis.z)).toBeLessThan(.003);
     expect(shape.max.y - bearing.min.y).toBeCloseTo(entryOf(id).size.h + (id === 11477 ? .41275 : 0), 6);
   });

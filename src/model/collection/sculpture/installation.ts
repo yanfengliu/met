@@ -1,6 +1,7 @@
 /** The centre of a statue's measured box need not be above its point of support.
  * All dimensions in metres. The Met lists the marble drum of Boy and Duck
  * separately. Its back duckling projects 55 mm beyond the bronze group. */
+import { FROG_CENTRE } from '../../roche-north/plan.js';
 import type { Size } from '../types.js';
 import type { Built } from './out.js';
 
@@ -32,6 +33,7 @@ export function offsetOf(id: number): readonly [number, number] {
     case 12004: return [.139, .025];
     case 11476: return [.057, .082];
     case 11952: return [-.0106, 0];
+    case 12547: return FROG_CENTRE;
     case 11477: return [.039, .019 - BEHIND * .5];
     default: return [0, 0];
   }

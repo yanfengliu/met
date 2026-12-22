@@ -103,8 +103,7 @@ const ENGELHARD_PASSAGE_X = (ENGELHARD_PASSAGE.a + ENGELHARD_PASSAGE.b) / 2;
  * west down 102 past the end of its north wall (Z −24.75); north to X 54.41, then west along it by the south side of the Grace Rainey Rogers Auditorium,
  * through galleries 377 and 370 at the Arms and Armor Court's south end and through 370's door into 373 (on Z −86.0); north along 373 and 374 to the
  * passage into the court; west through it into the court's east walk, south along it to X 72.0, and west between two of its columns (X 70.81 and 76.62)
- * into the court, 1.5 m off a lamp standard (X 70.5) and clear of French's relief from the Milmore Memorial north of the line
- * (src/model/collection/spaces-a.ts).
+ * into the court, clear of the bank steps on the north and French's memorial by the south loggia.
  */
 export const ROUTE_R6: Route = {
   id: 'R6',

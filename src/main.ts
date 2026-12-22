@@ -88,6 +88,7 @@ function boot(): void {
   const sight = new SightView(timeline.steps);
   const available = steps.length === SEQUENCE.length;
   const viewer = new Viewer(viewport, { root: timeline.root, bounds: timeline.bounds, casterBounds: timeline.casterBounds,
+    fountains: steps.some(step => step.id === 'collection-engelhard-court'),
     materials: timeline.materials, capped, showAvenue: available });
   viewer.scene.add(doors.root);
   // The detail layer (src/viewer/detail-layer.ts): near the eye, an object with a detailed form is drawn in it, built in a worker, its cheap form
@@ -325,6 +326,7 @@ function boot(): void {
   });
   resized.observe(viewport);
 
+  const stillWater = window.matchMedia('(prefers-reduced-motion: reduce)');
   let frames = 0;
   /** The camera position the last drawn frame was rendered from, and its doors as the meshes drew them (`perf.lastDrawn`). */
   const drawnFrom = new Vector3();
@@ -363,6 +365,8 @@ function boot(): void {
     // The detail layer for the same camera and cut: forms enter and leave before the frame is drawn, all at once when still (Detail layer).
     forward.set(0, 0, -1).applyQuaternion(rig.camera.quaternion);
     if (detail.frame(rig.camera.position, viewer.cut.enabled ? viewer.cut.height : null, query.shot, forward)) needsRender = true;
+    const waterStep = query.shot || stillWater.matches || document.hidden || readyMs === null ? 0 : seconds;
+    if (viewer.water?.frame(rig.camera, viewer.cut.enabled, waterStep)) needsRender = true;
     artLabel.frame(walk.active, drawnView);
     shownArt = artLabel.id === null ? null : cardFor(artLabel.id);
     ui.sync(state());
@@ -408,6 +412,7 @@ function boot(): void {
     get label() { return shownArt === null ? null : snapshot({ id: shownArt.id, title: shownArt.title }); },
     get doors() { return snapshot(doors.facts()); },
     get detail() { return snapshot(detail.facts); },
+    get water() { return snapshot(viewer.water?.facts ?? null); },
     get steel() { return snapshot(viewer.steelFacts([...timeline.materials, ...detail.materials])); },
     perf: Object.freeze({
       buildMs,
