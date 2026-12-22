@@ -3,6 +3,7 @@
 import { BufferAttribute, BufferGeometry, Line3, Matrix4, Ray, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { describe, expect, it } from 'vitest';
+import { partVolumes } from '../../lib/facing.js';
 import type { Built } from './out.js';
 import { warrior } from './warrior.js';
 
@@ -38,6 +39,12 @@ function contacts(g: Built, near: boolean): void {
     meet('tree', 'body', p => p.x < -.06 && p.y > .935);
     meet('tree', 'sword', p => p.y > .775);
     meet('tree', 'sword', p => p.y < .32);
+    // Every visible lip, including the points over the hip, should be
+    // part of the original fold. An added tube leaves its cut end visible.
+    expect(g.partRanges.cloak).toHaveLength(1);
+    const mantle = partVolumes(tree('cloak').geometry, new Vector3(0, 1, 0));
+    expect(mantle).toHaveLength(1);
+    expect(mantle[0]?.parts).toBe(1);
     meet('body', 'cloak', p => p.y > 1.86);
     meet('body', 'cloak', p => p.y < 1.13);
     meet('body', 'fragments', p => p.y < 1.24);
@@ -111,20 +118,48 @@ function plate(g: Built, near: boolean): void {
   ] as const;
   const rad = Math.PI / 180, a = .05 * rad, b = 15.7283 * rad, r = -.7618 * rad;
   const p = new Vector3();
+  const project = (i: number): readonly [number, number] => {
+    const { x, y, z } = p.fromArray(g.mesh.position, 3 * i);
+    const u = x * Math.cos(a) - z * Math.sin(a), w = x * Math.sin(a) + z * Math.cos(a);
+    const v = w * Math.sin(b) - y * Math.cos(b), d = w * Math.cos(b) + y * Math.sin(b);
+    const k = 218.6 / (1 - d / 5.21186);
+    return [248.551 + k * (u * Math.cos(r) - v * Math.sin(r)), 566.3914 + k * (u * Math.sin(r) + v * Math.cos(r))];
+  };
   for (const [part, px, py] of marks) {
     let nearest = Infinity;
     for (const [first, end] of g.partRanges[part] ?? []) {
       for (let j = first; j < end; j++) {
-        const { x, y, z } = p.fromArray(g.mesh.position, 3 * j);
-        const u = x * Math.cos(a) - z * Math.sin(a), w = x * Math.sin(a) + z * Math.cos(a);
-        const v = w * Math.sin(b) - y * Math.cos(b), d = w * Math.cos(b) + y * Math.sin(b);
-        const k = 218.6 / (1 - d / 5.21186);
-        const dx = 248.551 + k * (u * Math.cos(r) - v * Math.sin(r)) - px;
-        const dy = 566.3914 + k * (u * Math.sin(r) + v * Math.cos(r)) - py;
-        nearest = Math.min(nearest, dx * dx + dy * dy);
+        const [x, y] = project(j);
+        nearest = Math.min(nearest, (x - px) ** 2 + (y - py) ** 2);
       }
     }
     expect(Math.sqrt(nearest), `${part} at ${String(px)}, ${String(py)}`).toBeLessThan(near ? 3.5 : 6);
+  }
+  // Top silhouette across the shoulder. Read the first intersection at
+  // each column on the 4000 px plate, relative to the crop at (1170, 734).
+  const crest = [[170, 64], [190, 68], [212, 72], [240, 63], [260, 61], [280, 66],
+    [297, 78], [317, 95], [339, 110], [357, 117], [380, 128]] as const;
+  const top = crest.map((): number => Infinity);
+  const span = g.partRanges.cloak?.[0];
+  if (!span) throw new Error('Missing mantle');
+  const [first, end] = span;
+  const points = Array.from({ length: end - first }, (_, j) => {
+    const [x, y] = project(first + j);
+    return { x: x * 4000 / 624 - 1170, y: y * 4000 / 624 - 734 };
+  });
+  const index = g.mesh.index;
+  for (let j = 0; j < index.length; j++) {
+    const u = points[(index[j] ?? -1) - first];
+    if (!u) continue;
+    const v = points[(index[j % 3 === 2 ? j - 2 : j + 1] ?? -1) - first];
+    if (!v || u.x === v.x) continue;
+    for (const [k, [x]] of crest.entries()) {
+      const t = (x - u.x) / (v.x - u.x);
+      if (t >= 0 && t <= 1) top[k] = Math.min(top[k] ?? Infinity, u.y + (v.y - u.y) * t);
+    }
+  }
+  for (const [k, [x, y]] of crest.entries()) {
+    expect(Math.abs((top[k] ?? Infinity) - y), 'mantle column ' + String(x)).toBeLessThan(11);
   }
 }
 

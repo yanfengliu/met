@@ -1,6 +1,6 @@
 /** Detailed sculpture in the American Wing and Gallery 153. Worker-safe. The two
  * resolutions come from the same poses. Only their sampling density and the finest
- * marks change. Both have exactly the catalogue extents, with the origin under the work. */
+ * marks change. Both have exactly the installed extents, with the origin under the work. */
 import type { FormBuilder, FormShape } from '../../../build/forms.js';
 import type { DetailForm, FormRecord } from '../../../build/types.js';
 import type { Size } from '../types.js';
@@ -8,6 +8,8 @@ import { bacchante } from './bacchante.js';
 import { amazon } from './amazon.js';
 import { barnard } from './barnard.js';
 import { diadoumenos } from './diadoumenos.js';
+import { diana } from './diana.js';
+import { diskos } from './diskos.js';
 import { duck } from './duck.js';
 import { duckMount } from './duck-mount.js';
 import { eirene } from './eirene.js';
@@ -16,7 +18,7 @@ import { eleusisTile } from './eleusis-texture.js';
 import { frog } from './frog.js';
 import { goddess } from './goddess.js';
 import { hiawatha } from './hiawatha.js';
-import { EIRENE_SLAB, installedSize, onDrum } from './installation.js';
+import { installedSize, onDrum } from './installation.js';
 import type { Sculpture } from './installation.js';
 import { milmore } from './milmore.js';
 import { nydia } from './nydia.js';
@@ -43,11 +45,13 @@ export const CARVINGS: Readonly<Record<number, Carving>> = Object.freeze({
   12547: { build: frog, triangles: 97_000, reach: 3.2 },
   11952: { build: ruth, triangles: 187_000, reach: 3.75 },
   10909: { build: milmore, triangles: 148_000, reach: 3.5 },
+  11998: { build: diana, triangles: 171_000, reach: 5.15 },
   11951: { build: nydia, triangles: 202_000, reach: 3.85 },
   247173: { build: eirene, triangles: 198_000, reach: 4 },
   251838: { build: diadoumenos, triangles: 195_000, reach: 3.8 },
   251929: { build: warrior, triangles: 194_000, reach: 4 },
   253373: { build: amazon, triangles: 226_000, reach: 4.1 },
+  247967: { build: diskos, triangles: 66_000, reach: 2.15 },
   248268: { build: goddess, triangles: 65_000, reach: 2.1 },
   248899: { build: eleusis, triangles: 106_000, reach: 3.25 },
 });
@@ -93,15 +97,14 @@ export function carving(record: FormRecord, near: boolean): FormShape {
   const id = numberOf(record, 'id');
   const entry = CARVINGS[id];
   if (!entry || record.kind !== SCULPTURE) throw new Error(`Unknown sculpture ${String(id)}`);
-  const size = ['w', 'h', 'd'].map(k => numberOf(record, k));
+  const size = { w: numberOf(record, 'w'), h: numberOf(record, 'h'), d: numberOf(record, 'd') };
+  const dimensions = installedSize(id, size);
   let built: Sculpture = entry.build(near);
-  if (id === 247173) size[1] = (size[1] ?? 0) + EIRENE_SLAB;
-  fit(built, size);
   if (id === 11477) {
-    const dimensions = installedSize(id, { w: numberOf(record, 'w'), h: numberOf(record, 'h'), d: numberOf(record, 'd') });
+    fit(built, [size.w, size.h, size.d]);
     built = onDrum(built, duckMount(near));
-    fit(built, [dimensions.w, dimensions.h, dimensions.d]);
   }
+  fit(built, [dimensions.w, dimensions.h, dimensions.d]);
   shadeSurface(built, near);
   if (!near) fit(built, [1, 1, 1]);
   const { position, normal, index } = built.mesh;

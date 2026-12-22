@@ -1,6 +1,6 @@
-/** The Eleusinian relief's front only. The sides, rear and other carvings use zero
+/** The Eleusinian relief's front and two metal finishes. Most other carvings use zero
  * addresses. The first quarter of the horizontal address range is reserved for that
- * sentinel. Quantization is below 0.01 texel in the 449 × 673 field. */
+ * sentinel and the two finish codes. Quantization is below 0.01 texel in the 449 × 673 field. */
 import { BufferAttribute, DataTexture, LinearFilter, LinearMipmapLinearFilter } from 'three';
 import type { BufferGeometry, MeshStandardMaterial } from 'three';
 
@@ -9,6 +9,15 @@ import type { FormRecord } from '../../../build/types.js';
 import { ELEUSIS_HEIGHT, ELEUSIS_WIDTH, eleusisTile } from './eleusis-texture.js';
 
 export function reliefAddress(g: BufferGeometry, record: FormRecord, unit = false): number {
+  if (record.id === 247967 || record.id === 11998) {
+    // Distinguish the gilding from the patinated cast in its case. Keep
+    // the two-byte address on the same material at both resolutions.
+    const codes = new Uint8Array(g.getAttribute('position').count * 2);
+    const code = record.id === 247967 ? 32 : 12;
+    for (let i = 0; i < codes.length; i += 2) codes[i] = code;
+    g.setAttribute('uv', new BufferAttribute(codes, 2, true));
+    return codes.byteLength;
+  }
   if (record.id !== 248899) return 0;
   const width = unit ? 1 : Number(record.w), height = unit ? 1 : Number(record.h);
   const p = g.getAttribute('position'), n = g.getAttribute('normal');

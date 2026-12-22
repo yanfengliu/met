@@ -36,7 +36,7 @@ type Position = (a: number, t: number) => V3;
 const identity: Warp = p => p;
 const tau = (i: number, n: number): number => i * TAU / n;
 
-function cap(out: Out, first: number, count: number, end: boolean, mid?: V3): void {
+export function cap(out: Out, first: number, count: number, end: boolean, mid?: V3): void {
   const at = (i: number): V3 => [out.pos[i * 3] ?? 0, out.pos[i * 3 + 1] ?? 0, out.pos[i * 3 + 2] ?? 0];
   const points = Array.from({ length: count }, (_, i) => at(first + i));
   const c = mid ?? mul(points.reduce(add, centre), 1 / count);

@@ -12,7 +12,7 @@ import { FIT_OUT, artworkKit } from '../collection/fit-out.js';
 import { MAIN_FLOOR_Y } from '../frame.js';
 import { palette } from '../palette.js';
 import { AW_SLOT } from './american.js';
-import { DIANA } from './figures.js';
+import { installDiana } from './figures.js';
 import { areaMaterials } from './materials.js';
 import {
   AW_EAST_Z,
@@ -158,18 +158,7 @@ function loggia(plain: Kit): void {
 const CAPITAL = memo('rn-loggia-capital', () => new CylinderGeometry(0.42, 0.2, 0.6, 12, 2).translate(0, 0.3, 0));
 
 function sculpture(kit: Kit): void {
-  // Saint-Gaudens' Diana (1892–93, cast 1928, 101¾ in), gilded, high on a white pedestal, and the lamp standards. The marbles round the court and the
-  // bronzes in the pool are the collection's (src/model/collection/spaces-a.ts), built in the next step.
-  // P5: about 11 m in front of the camera at the court's south end and 2 m west of the centre line, with the facade 33 m away.
-  const dx = 71.0;
-  const dz = COURT_AXIS_Z - 2.2;
-  // The figure and the pedestal that shows her carry the artwork's tag (The Met's 11998), as a placeholder and its plinth do; the lamps carry none.
-  const diana = artworkKit(kit, FIT_OUT.diana);
-  boxAt(diana, areaMaterials.whiteMarble, [dx - 0.75, F, dz - 0.75], [dx + 0.75, F + 0.5, dz + 0.75]);
-  boxAt(diana, areaMaterials.whiteMarble, [dx - 0.5, F + 0.5, dz - 0.5], [dx + 0.5, F + 4.1, dz + 0.5]);
-  boxAt(diana, areaMaterials.whiteMarble, [dx - 0.62, F + 4.1, dz - 0.62], [dx + 0.62, F + 4.3, dz + 0.62]);
-  // She draws her bow toward the park (world −Z): her local −X turned onto world −Z.
-  diana.add(DIANA, areaMaterials.gilt, new Matrix4().makeTranslation(dx, F + 4.3, dz).multiply(new Matrix4().makeRotationY(Math.PI / 2)).multiply(new Matrix4().makeScale(2.58, 2.58, 2.58)));
+  installDiana(kit);
   const lamp = lampPost({ height: 5.4, arms: 2 });
   for (const [x, z] of [
     [81.6, BEDS.southMaxZ - 0.7],

@@ -35,6 +35,7 @@
 import { Layers, Ray, Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { sourceOf } from '../../build/detail.js';
 import { SEQUENCE } from '../../build/sequence.js';
 import { Timeline } from '../../build/timeline.js';
 import type { Vec3 } from '../../build/types.js';
@@ -49,7 +50,7 @@ import { placeOf, spawnYaw } from '../../walk/spawns.js';
 import { MOTION, NO_INPUT, Walker } from '../../walk/walker.js';
 import type { Settled } from '../../walk/walker.js';
 import { MAIN_FLOOR_Y } from '../frame.js';
-import { DIANA } from '../roche-north/figures.js';
+import { dianaGeometry } from '../roche-north/figures.js';
 import { DAIS, DAIS_Y, GATE_RAIL, PLATFORM_Y, TEMPLE_AXIS_X, TEMPLE_BASE } from '../roche-north/plan.js';
 import { FIT_OUT, FIT_OUT_PIECES, fitOutEntryOf } from './fit-out.js';
 import { EYE, FIT_OUT_VIEWS, orbitPosition, spawnText } from './fit-out-testing.js';
@@ -161,7 +162,7 @@ describe('labelling every fit-out piece in the finished model', () => {
     const eye = eyeOf(view.feet);
     const target = lookTarget((ray, query) => picker.hit(ray, query), eye, v(view.aim).sub(eye).normalize());
     expect(target?.id).toBe(String(FIT_OUT.diana));
-    expect(target?.hit.mesh.geometry, 'the piece met is the figure').toBe(DIANA);
+    expect(target && sourceOf(target.hit.mesh.geometry), 'the piece met is the figure').toBe(dianaGeometry());
     expect(target?.distance ?? Number.POSITIVE_INFINITY).toBeLessThan(LOOK_REACH.artwork);
   });
 

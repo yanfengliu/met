@@ -10,6 +10,12 @@ The Met’s [DP-39853-001](https://images.metmuseum.org/CRDImages/gr/original/DP
 
 Two oblique views from the gallery help separate the limbs and supports. [Rodney’s view](https://commons.wikimedia.org/wiki/File:A_Wounded_Warrior_%28ca._AD_138_-_181%29_%281254638768%29.jpg) shows the foreshortened left arm, raised edge of the mantle, back foot, tree and dark pedestal with its slanted label. [Mary Harrsch’s low view](https://commons.wikimedia.org/wiki/File:Marble_statue_of_a_wounded_warrior_Roman_Antonine_period_138-181_CE_copy_of_a_Greek_statue_of_460-450_BCE_%281%29_%28746784799%29.jpg) shows the weight on the left leg, the inward turn of the bent right leg, the undersides of the cloak and the abrupt changes in surface weathering. Both are [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). The photographs are visual references only. Geometry and colours are generated locally.
 
+## Shoulder, fracture and hanging edge
+
+On the 2744 × 4000 version of DP-39853-001, the outline of the mantle dips beside the neck before climbing to the shoulder and running down over the arm. In the original projection it was 41 to 49 pixels too high over much of that run. The test now takes the uppermost intersection of a triangle with each of eleven columns of the photograph. All must lie within 11 pixels of the hand readings at both distances. The displaced lower folds continue in one surface from the neck to the underside of the hem. The undulations beneath the hem and the back of the return are estimates based on the low views.
+
+The surviving top of the helmet is broken across several planes. Successively smaller rings around a centre point had made a radial pattern in the fracture. A grid follows the separate broken planes out to the perimeter. The centre and left shoulder of the break follow the plate more closely than the edges above the ears. The reverse and the depth of each loss are estimated.
+
 ## Scale, fit and checks
 
 The [museum measurements](https://collectionapi.metmuseum.org/public/collection/v1/objects/251929) give a height of 87 inches, 220.98 cm. The installed size rounds this to 2.21 m and retains the catalogue’s estimates of 1.063 m wide and 0.694 m deep. The model before fitting spans about 1.107 × 0.702 m in plan. The front in DP-39853-001 faces local +Z. The raised right hand extends to the viewer’s left, shifting the fitted centre of the sculpture 217 mm to that side of the pedestal axis.

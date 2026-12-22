@@ -2,6 +2,12 @@
 
 Defects the owner reported, each with the symptom as they saw it, what the investigation found, the cause, and the check that covers the defect's class from now on. An entry stays after its gate lands: this is the list of what the gates could not see, which is where the next defect comes from.
 
+## Cut ends at the hip and a high shoulder on the wounded warrior (2026-12-22)
+
+From the aisle, near the warrior’s left hand, the raised ridges on the mantle ended in blocks. At the shoulder their ends projected as spikes and the silhouette rose 41 to 49 pixels too far up the 4000 pixel plate. Surface details had been laid on as separate volumes across a sweeping fold.
+
+Cut the grooves and vary the height of each lip on the mantle itself. Round each crest through the thickness of the cloth at the low end. In `src/model/collection/sculpture/warrior.test.ts` the entire mantle must be a single welded part at both distances, all triangles must face out along their vertex normals and the crest must follow the plate in eleven columns. The original blocks and shoulder fail the first and last checks respectively.
+
 ## A two-pixel pattern across the marble in raking light (2026-12-22)
 
 The gallery review found a faint square pattern on the Amazon’s forearm and shin. The normal perturbation came from screen derivatives of the pit height. Neighbouring fragments in a two-by-two group shared the same slope. Over 120 × 172 pixels of the arm at 1600 × 900 the mean horizontal differences across even and odd edges were 2.108 and 4.720 grey levels. Vertical differences were 2.204 and 5.081. The difference between the two populations divided by their sum was 0.389.

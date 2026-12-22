@@ -116,6 +116,35 @@ const finish = {
     diffuseColor.rgb *= .961 + .19 * cloud + .12 * fleck + aggregate;
     polish = .112 + .061 * cloud + .06 * aggregate;
   `,
+  // White marble on the square pier and turned adapter. The slab edges
+  // are in the profile, so no tile joints should cross the shaft.
+  statuary: /* glsl */ `
+    vec2 q = mat2(.73, .49, -.52, .83) * uv;
+    vec4 field = texture(finishGrain, q * .55);
+    vec4 detail = texture(finishGrain, q * 2.81 + .29);
+    float silk = field.g * (.15 + .85 * field.r);
+    float stain = max(0., detail.g - .35) * smoothstep(.36, .8, field.r);
+    float milk = .067 * (field.r - .5) + .053 * cloud + .041 * (detail.r - .5) + .044 * fleck;
+    diffuseColor.rgb *= 1. + milk - vec3(.087, .108, .14) * silk
+        - vec3(.085, .126, .161) * stain;
+    polish = .026 * cloud + .047 * silk + .008 * fleck;
+  `,
+  // The recuperated facade is built of broad, greyed coursed blocks.
+  // Mouldings, returns and shafts keep a finer uninterrupted grain.
+  bank: /* glsl */ `
+    vec2 unit = vec2(1.14, .46);
+    vec2 q = (uv - vec2(.28, .18)) / unit;
+    q.x += .5 * mod(floor(q.y), 2.);
+    float salt = stoneSeed(floor(q));
+    float jointCover = joint(q, unit, footprint, .0047);
+    float wall = smoothstep(.9998, 1., axis.x) * (1. - smoothstep(.075, .6, pitch));
+    vec2 cut = mat2(.45, .077, -.31, .51) * uv;
+    vec4 field = textureGrad(finishGrain, cut + vec2(.83, 1.17) * salt, dFdx(cut), dFdy(cut));
+    float veil = field.g * (.22 + .8 * field.r);
+    diffuseColor.rgb *= 1. + .138 * cloud + .082 * fleck + .126 * (field.r - .5)
+      - .118 * veil + wall * (.117 * (salt - .5) - .53 * jointCover);
+    polish = .07 * cloud + .18 * jointCover * wall + .04 * veil;
+  `,
   marble: /* glsl */ `
     vec2 size = vec2(1.02, 1.02);
     vec2 tile = uv / size;

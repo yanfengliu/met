@@ -54,7 +54,7 @@ const GATE_FRONT_Z = GATE_Z + GATE_DEPTH / 2;
  */
 export const DENDUR_FEET = { gate: PLATFORM_Y + 0.15, temple: TEMPLE_FOOT_Y } as const;
 /** Diana's pedestal (roche-north/engelhard.ts `sculpture`): its axis, the half-width of its shaft and the height of its top, where the figure stands. */
-const DIANA = { x: 71.0, z: BANK_DOOR_Z - 2.2, half: 0.5, top: F + 4.3, scale: 2.58 } as const;
+const DIANA = { x: 71.0, z: BANK_DOOR_Z - 2.2, half: .1905, top: F + 2.57221, scale: 2.584 } as const;
 /** The loggia's front, the plane of its columns' faces toward the court (roche-north/engelhard.ts `loggia`), and its lintel's foot. */
 const LOGGIA_FRONT_X = COURT.minX - 0.25;
 const LOGGIA_LINTEL_Y = F + 0.32 + 3.4 + 0.6;
@@ -90,25 +90,25 @@ export const FIT_OUT_VIEWS: readonly FitOutView[] = [
     click: [TEMPLE_AXIS_X - TEMPLE_WIDTH / 2, TEMPLE_FOOT_Y + 2, TEMPLE_Z - 2],
   },
   {
-    // From the court's floor 3 m north of the pedestal, at the eye's height on its shaft; clicked on the figure's hips, 0.52 of her height up her
-    // axis, where she is widest, from the court's preset.
+    // From the floor 3 m north of the tall square shaft. Pick the hip in the
+    // court preset. It lies just east of the standing foot.
     id: FIT_OUT.diana,
     step: 'engelhard-sculpture',
     name: 'Diana’s pedestal, from the court’s floor',
     feet: [DIANA.x + DIANA.half + 3, F, DIANA.z],
     aim: [DIANA.x + DIANA.half, F + EYE, DIANA.z],
     orbit: { preset: 'int-engelhard-north' },
-    click: [DIANA.x, DIANA.top + 0.52 * DIANA.scale, DIANA.z],
+    click: [DIANA.x - .073, DIANA.top + .52 * DIANA.scale, DIANA.z + .066],
   },
   {
-    // The figure herself from the same place: the eye turned up to her torso, 0.6 of her height up her axis, 5.6 m off.
+    // Look up at the torso from the same place. Click the high band above the shaft, beyond Boy and Duck.
     id: FIT_OUT.diana,
     step: 'engelhard-sculpture',
     name: 'Diana’s figure, looked up at from the court’s floor',
     feet: [DIANA.x + DIANA.half + 3, F, DIANA.z],
-    aim: [DIANA.x, DIANA.top + 0.6 * DIANA.scale, DIANA.z],
+    aim: [DIANA.x - .058, DIANA.top + .6 * DIANA.scale, DIANA.z + .064],
     orbit: { preset: 'int-engelhard-north' },
-    click: [DIANA.x - DIANA.half, F + 2.5, DIANA.z],
+    click: [DIANA.x - .203, F + 2.321, DIANA.z],
   },
   {
     // From the court's floor 3 m before the loggia's column 1.375 m north of its axis, at the eye's height; clicked on its lintel over the Favrile

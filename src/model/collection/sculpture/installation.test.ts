@@ -2,13 +2,79 @@
  * works, including turns, rather than treating a bounding box as their support. */
 import { Box3, ShaderLib, Vector3 } from 'three';
 import { expect, it } from 'vitest';
+import { collectStep } from '../../../build/kit.js';
+import { installDiana } from '../../roche-north/figures.js';
+import { COURT_AXIS_Z } from '../../roche-north/plan.js';
+import { MAIN_FLOOR_Y } from '../../frame.js';
 import { nearObject, nearSet, NEAR } from '../../../viewer/detail-near.js';
-import { artworkPieces, entryOf } from '../place.js';
+import { artworkPieces, entryOf, VITRINE } from '../place.js';
 import { engelhardSpace } from '../spaces-a.js';
 import { greekGalleriesSpace } from '../spaces-b.js';
 import { SHADOW_SIDE, shadowOf } from './contact.js';
 import { offsetOf, standAngle } from './installation.js';
 import { sculptureShadow } from './shadow-filter.js';
+
+it('bears Diana on the dome, with the bow and arrow to the east as in P5', () => {
+  const { pieces } = collectStep({ id: 'diana', title: 'Diana', chapter: 'site', build: installDiana });
+  const [plinth, pier, marble, figure] = pieces;
+  if (!plinth || !pier || !marble || !figure?.detail) throw new Error('Missing part of 28.101');
+  const bounds = pieces.map(({ geometry, matrix }) => {
+    geometry.computeBoundingBox();
+    if (!geometry.boundingBox) throw new Error('Empty piece');
+    return geometry.boundingBox.clone().applyMatrix4(matrix);
+  });
+  const [slab, pillar, drum, gilt] = bounds;
+  if (!slab || !pillar || !drum || !gilt) throw new Error('Missing bounds');
+  const floor = MAIN_FLOOR_Y;
+  expect(slab.min.y).toBeCloseTo(floor, 6);
+  expect(slab.getSize(new Vector3()).x).toBeCloseTo(1.2192, 5);
+  expect(slab.max.y).toBeCloseTo(pillar.min.y, 6);
+  expect(pillar.max.y).toBeCloseTo(floor + 2.4384, 5);
+  expect(pillar.max.y).toBeCloseTo(drum.min.y, 6);
+  expect(drum.max.y).toBeCloseTo(gilt.min.y, 6);
+  expect(gilt.max.y).toBeCloseTo(floor + 5.15621, 5);
+  const axis = drum.getCenter(new Vector3());
+  const p = figure.geometry.getAttribute('position'), bearing = new Box3(), arrow = new Box3();
+  const v = new Vector3();
+  for (let j = 0; j < p.count; j++) {
+    v.fromBufferAttribute(p, j).applyMatrix4(figure.matrix);
+    if (v.y < gilt.min.y + .0001) bearing.expandByPoint(v);
+    if (v.z > axis.z + .97) arrow.expandByPoint(v);
+  }
+  expect(axis.x).toBeCloseTo(71, 5);
+  expect(axis.z).toBeCloseTo(COURT_AXIS_Z - 2.2, 5);
+  const centre = bearing.getCenter(v);
+  expect(bearing.getSize(new Vector3()).x).toBeCloseTo(.2426, 2);
+  expect(Math.hypot(centre.x - axis.x, centre.z - axis.z)).toBeLessThan(.001);
+  expect(arrow.max.z - axis.z).toBeCloseTo(1.014, 2);
+  expect(arrow.getCenter(v).y - gilt.min.y).toBeCloseTo(1.81, 1);
+});
+
+it('seats the thrower’s two pins on the shelf inside the case', () => {
+  const at = greekGalleriesSpace.placements.find(p => p.id === 247967);
+  if (!at) throw new Error('Missing 07.286.87');
+  const [work, shelf, glass] = artworkPieces(entryOf(at.id), at);
+  if (!work?.detail || !shelf || !glass) throw new Error('Incomplete case');
+  glass.geometry.computeBoundingBox();
+  shelf.geometry.computeBoundingBox();
+  if (!glass.geometry.boundingBox || !shelf.geometry.boundingBox) throw new Error('Empty case');
+  const inside = glass.geometry.boundingBox.clone().applyMatrix4(glass.matrix);
+  const top = at.floor + VITRINE.base;
+  expect(shelf.geometry.boundingBox.clone().applyMatrix4(shelf.matrix).max.y).toBeCloseTo(top, 6);
+  const pos = work.geometry.getAttribute('position'), v = new Vector3();
+  const pins = [new Box3(), new Box3()];
+  let clearance = Infinity;
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i).applyMatrix4(work.matrix);
+    clearance = Math.min(clearance, v.x - inside.min.x, inside.max.x - v.x, v.z - inside.min.z, inside.max.z - v.z, inside.max.y - v.y);
+    if (v.y - top < .0001) {
+      // Exclude the toe, which rests forward of both mounting pins.
+      if (v.z > at.z) pins[v.x < at.x ? 0 : 1]?.expandByPoint(v);
+    }
+  }
+  expect(clearance).toBeGreaterThan(.149);
+  for (const pin of pins) expect(pin.min.y).toBeCloseTo(top, 6);
+});
 
 function installation(id: number) {
   const at = engelhardSpace.placements.find(work => work.id === id);

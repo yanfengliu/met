@@ -52,6 +52,8 @@ vec3 grainAt(vec3 p, vec3 w) {
 const COLOUR = /* glsl */ `
   mat3 sculptureFrame = mat3(sculptureAxis, sculptureUp, cross(sculptureAxis, sculptureUp));
   bool reliefFront = carvingPanel.x > .2;
+  bool goldLeaf = carvingPanel.x > .025 && carvingPanel.x < .074;
+  bool caseBronze = carvingPanel.x > .09 && carvingPanel.x < .16;
   vec4 reliefPoint;
   if (reliefFront) {
     reliefPoint = eleusisSample(vec2((carvingPanel.x - .25) / .75, carvingPanel.y));
@@ -81,6 +83,33 @@ const COLOUR = /* glsl */ `
   float variance = max(0., flecks.y * (255. / 4096.) - dot(slope, slope));
   float crystal = flecks.x - .5;
   float pitting = max(0., -crystal - .265) * 1.2;
+  if (caseBronze) {
+    // Dark green oxide with minute specks of warmer metal at its
+    // worn edges. Sample in metres on both the viewing and return sides.
+    vec3 skin = grainAt(q * 34.9 + .37, w) - vec3(.5, .16, .5);
+    float cut = smoothstep(.19, .42, -crystal + .36 * skin.r + .21 * grit.r);
+    float oxide = smoothstep(.06, .46, grit.r * .63 + skin.r + .41 * skin.b);
+    float wear = smoothstep(.22, .51, skin.b + .69 * crystal - .39 * grit.r);
+    diffuseColor.rgb *= 1. + vec3(-.14, .23, .15) * oxide
+                            + vec3(.47, .24, -.09) * wear + .34 * skin.r;
+    pitting += .19 * cut;
+    weather = .94 + .23 * cut + .21 * oxide;
+  }
+  if (goldLeaf) {
+    // The leaf remains bright over broad areas. Minute pinholes expose
+    // darker bronze, with a few fine scratches along the forearm and back.
+    float edgeWear = 1. - smoothstep(.014, .072, q.y);
+    vec3 rub = grainAt(vec3(q.x * 1.3, q.y * 1.14, q.z) * 7.57 + .67, w) - vec3(.5, .16, .5);
+    vec3 scuff = grainAt(q * vec3(2.71, 22.8, 8.9), w) - vec3(.5, .16, .5);
+    float aged = .8 * rub.r + .32 * cloud.r + .39 * grit.r + .15 * edgeWear;
+    float wear = smoothstep(.26, .47, aged + .33 * grit.b + .22 * crystal);
+    float pore = smoothstep(.37, .52, -crystal - .38 * grit.b + .35 * aged);
+    float hairline = smoothstep(.28, .44, scuff.b + .37 * scuff.r) * smoothstep(.05, .28, aged);
+    float base = min(.91, .61 * wear + .89 * pore + .48 * hairline);
+    diffuseColor.rgb *= vec3(1.02, 1.085, 1.04) - base * vec3(.93, 1.04, .97);
+    pitting += .74 * base;
+    weather = .48 + .56 * base + .13 * aged;
+  }
   float inclusions = .22 * cloud.r - .1 * cloud.g + .18 * grit.r + .14 * grit.b + .2 * crystal - pitting;
   diffuseColor.rgb *= max(.36, 1. + weather * inclusions);
   diffuseColor.rgb *= 1. + weather * vec3(.03, -.068, -.155) * (cloud.g + .42 * grit.r);
@@ -108,6 +137,19 @@ const COURT = /* glsl */ `
     vec3 stone = mix(vec3(.26, .232, .19), vec3(.58, .49, .38), floorLight);
     vec3 court = stone * (1. - .42 * balconies) + vec3(.92, 1.02, 1.18) * glass
                + vec3(1.19, 1.23, 1.29) * sky;
+    if (caseBronze) {
+      // A white case floor, a pair of pale reveals and the high side light.
+      float reveals = 1. - smoothstep(.036, .072 + blur, abs(abs(ray.x) - .72));
+      court = mix(vec3(.48, .455, .421), vec3(1.24, 1.14, 1.05), floorLight)
+              + vec3(.93, .95, .98) * sky + vec3(.52, .52, .5) * reveals;
+      reflectedLight.indirectDiffuse += .43 * diffuseColor.rgb;
+    }
+    if (goldLeaf) {
+      // Broken bands of sky between the ribs read across the curved
+      // metal. The reflected pattern stays in the room as the eye moves.
+      float rib = .5 + .5 * cos(19. * atan(ray.x, max(.02, ray.y)));
+      court *= mix(.95, 1.16 - .31 * rib, sky);
+    }
     vec3 response = EnvironmentBRDF(geometryNormal, geometryViewDir, material.specularColor,
                                      material.specularF90, material.roughness);
     float cavity = smoothstep(.005, .082, max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b));

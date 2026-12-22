@@ -1,8 +1,7 @@
 /** The strongly pleated mantle runs across the left shoulder. Following
  * the high and low ridges separately keeps the long crossing folds in
  * front and the irregular turned-under edge below the left hip. */
-import { bell, curve, loft, TAU } from './carve.js';
-import type { Node } from './carve.js';
+import { bell, curve, spot, TAU } from './carve.js';
 import type { Out } from './out.js';
 import { noise, smooth } from './vec.js';
 import type { V3 } from './vec.js';
@@ -10,13 +9,13 @@ import type { V3 } from './vec.js';
 // Centre line from hem over shoulder to the back, half width, fall on
 // the arm side, depth change across the fold and wrap around the flank.
 const path = [
-  [-126, 1004, 134, 101, 23,   9, 24], [-126, 1010, 136, 101, 23,  9, 24],
-  [-126, 1024, 137, 100, 22,   8, 24], [-129, 1068, 134, 95, 17,  4, 21],
-  [-141, 1122, 125, 85,   9,  -6, 20], [-153, 1183, 103, 72,  1, -14, 21],
-  [-151, 1238, 82, 66,    4, -26, 26], [-140, 1290, 63, 70, -5, -29, 23],
-  [-127, 1353, 46, 65,   -9, -36, 18], [-118, 1415, 11, 61, -15, -47, 19],
-  [-112, 1486, -12, 65, -13, -52, 18], [-103, 1554, -21, 63, -13, -54, 20],
-  [-94, 1620, -23, 65,   -8, -48, 19], [-80, 1678, -32, 59, -11, -49, 19],
+  [-127, 1004, 134, 102, 23,   9, 24], [-127, 1010, 136, 102, 23,  9, 24],
+  [-126, 1024, 137, 102, 22,   8, 24], [-126, 1068, 134, 99, 17,  4, 21],
+  [-135, 1122, 125, 91,   9,  -6, 20], [-142, 1183, 103, 83,  1, -14, 21],
+  [-139, 1238, 82, 76,    4, -29, 27], [-125, 1290, 63, 75, -5, -32, 23],
+  [-107, 1353, 46, 79,   -9, -36, 18], [-100, 1415, 17, 70, -15, -44, 19],
+  [-96, 1486, -4, 70, -13, -45, 18], [-89, 1554, -18, 71, -13, -51, 20],
+  [-84, 1620, -23, 71,   -8, -48, 19], [-79, 1678, -32, 60, -11, -49, 19],
   [-86, 1743, -39, 57,  -15, -41, 24], [-89, 1804, -61, 67, -14, -45, 21],
   [-80, 1854, -95, 71, -17, -36, 23], [-79, 1883, -132, 76, -16, -25, 18],
   [-77, 1899, -175, 77, -18, -16, 11], [-74, 1889, -219, 76, -19, -11, 11],
@@ -46,6 +45,19 @@ const tracks = [
   [-.6, -.39, .18, .34, .59],
 ] as const;
 
+// Five grooves from the turned bottom edge up to the gathers at the
+// hip. The roll at right separates into two triangular tips. Each tip
+// rolls back into a fold on the same piece of marble.
+const lower = [
+  [-.7, -.32, .005, .186, .54], [-.69, -.33, .006, .183, .51],
+  [-.66, -.37, -.018, .182, .47], [-.57, -.32, -.093, .218, .48],
+  [-.47, -.27, .011, .229, .51], [-.44, -.14, .03, .31, .57],
+  [-.51, -.239, .015, .214, .55], [-.53, -.239, .039, .17, .401],
+  [-.71, -.343, -.098, .124, .442], [-.71, -.406, -.124, .123, .537],
+  [-.748, -.474, -.274, .051, .465], [-.731, -.471, -.24, .062, .462],
+  [-.702, -.432, -.09, .249, .684], [-.67, -.396, -.165, .326, .732],
+] as const;
+
 function cap(o: Out, row: number, n: number, reverse: boolean): void {
   const at = (i: number): V3 => {
     const j = 3 * (row + (i + n) % n);
@@ -54,22 +66,47 @@ function cap(o: Out, row: number, n: number, reverse: boolean): void {
   // Sew across the short span between corresponding points of the two
   // faces so even the deepest folds need no long triangles at the hem.
   const q = n / 4;
+  if (reverse) {
+    // At the hip the marble turns under. Round the edge from each
+    // projecting crest to its own point on the back, preserving the
+    // changes in thickness and the short worn returns in the channels.
+    const steps = o.far ? 3 : 8;
+    o.grid(2 * q + 1, steps + 1, (i, j) => {
+      const p = at(i - q), b = at(3 * q - i);
+      if (i === 0 || i === 2 * q || j === 0) return p;
+      if (j === steps) return b;
+      const a = j * Math.PI / steps, t = .5 - .5 * Math.cos(a);
+      const x = p[0] + t * (b[0] - p[0]);
+      const z = p[2] + t * (b[2] - p[2]);
+      const thick = Math.max(0, p[2] - b[2]);
+      const edge = 1.25 + .57 * Math.cos(x * .17) + .44 * noise(x / 9.1, z / 8.5);
+      const sag = Math.sin(a) * Math.min(13.5, thick * .46);
+      const wear = 1 - .38 * bell((x + 141) / 14) + .14 * Math.cos(.074 * z - x * .21);
+      return [x, p[1] + t * (b[1] - p[1]) - sag * (.73 * wear + .28 * edge), z];
+    }, { flip: true, shade: (_i, j) => .96 - .14 * Math.sin(j * Math.PI / steps) });
+    return;
+  }
   for (let i = -q; i < q; i++) {
     const p = [at(i), at(i + 1)];
     if (i + 1 < q) p.push(at(2 * q - i - 1));
     if (i > -q) p.push(at(2 * q - i));
-    o.polygon(reverse ? p.reverse() : p);
+    o.polygon(p);
   }
 }
 
 function fabric(o: Out): void {
-  const n = o.far ? 48 : 116, count = (path.length - 1) * (o.far ? 1 : 4);
+  const n = o.far ? 52 : 128, count = o.far ? 30 : 112;
   const rows = Array.from({ length: count + 1 }, (_, i) => {
-    const t = i * (path.length - 1) / count;
+    const t = o.far
+      ? i <= 16 ? i * .75 : i - 4
+      : i <= 60 ? i / 5 : i <= 84 ? 12 + (i - 60) / 4 : 18 + 8 * (i - 84) / 28;
     const at = (j: number): number => curve(path, t, j);
     const delta = (j: number): number => curve(path, t + .25, j) - curve(path, t - .25, j);
     const dy = delta(1), dz = delta(2), k = Math.hypot(dy, dz);
-    const line = Array.from({ length: 5 }, (_, j) => curve(tracks, t / 2, j));
+    const line = Array.from({ length: 5 }, (_, j) => {
+      const w = smooth(11, 14, t);
+      return curve(tracks, t / 2, j) * w + curve(lower, Math.min(t, 13), j) * (1 - w);
+    });
     return { x: at(0), y: at(1), z: at(2), w: at(3), fall: at(4), bend: at(5), wrap: at(6),
       ny: -dz / k * smooth(12, 16, t) * smooth(25, 22, t),
       nz: t <= 12 ? 1 : t >= 24 ? -1 : dy / k, line, t };
@@ -88,7 +125,7 @@ function fabric(o: Out): void {
     let cut = 0;
     for (let f = 0; f < r.line.length; f++) {
       const u = p - (r.line[f] ?? 0);
-      const width = .135 + .034 * Math.cos(t * .7 + f * 4.8);
+      const width = .138 + .022 * Math.cos(t * .7 + f * 4.8) - .023 * smooth(13, 11, t);
       const strength = .83 + .28 * Math.sin(t * .52 + f * 2.3);
       cut = Math.max(cut, strength * (.51 * bell(u / width) + .62 * bell(u / (width * .65))));
     }
@@ -104,77 +141,54 @@ function fabric(o: Out): void {
     const fold = 33 - carving * (21 * cut + 12 * cross + 10 * pinch) + .63 * thin + .43 * edge + .23 * gouge;
     const h = (returns ? -24 + .19 * fold : Math.max(3.5, fold)) * Math.sqrt(Math.min(1, Math.abs(c) * 2.1));
     const hem = (4.5 * Math.sin(s * 9) - 6 * Math.cos(21 * s + .26) - 17 * bell((s + .78) / .15) - 3 * bell((s - .44) / .16)) * end;
-    const rough = .97 * grain * (1 - .84 * end);
-    const depth = h + rough;
-    shade[j * n + i] = 1 - (returns ? .14 : .52 * cut + .25 * cross + .16 * pinch - .012 * gouge);
+    const rough = .81 * grain * (1 - .93 * end);
+    // Over the shoulder the ridges broaden. The deepest channels close
+    // as the stone turns over the crest, especially beside the neck.
+    const top = smooth(14.96, 17.57, t) * smooth(21.7, 18.8, t);
+    const drop = 25.5 - 16.3 * bell((s + .013) / .37) + 1.7 * s;
+    const level = top * smooth(.04, .57, c);
+    const lip = smooth(.05, -.72, s) * bell((t - 16.33) / 1.78);
+    const gather = 22 * lip * bell((s + .56) / .282) * smooth(.03, .41, c);
+    // The innermost lip turns across the chest. The two upper ridges
+    // narrow and divide at the crest, without exposed ends at the neck.
+    const accent = smooth(.08, .42, c);
+    const lipPath = s + .832 + .29 * (t - 12.51);
+    const flap = accent * smooth(10.1, 11.23, t) * smooth(13.18, 12.27, t);
+    const fan = accent * smooth(12.44, 14.7, t) * smooth(18.34, 16.19, t);
+    const spur = s - .03 - .2 * Math.sin(3.2 + .85 * t) - .052 * (t - 15.6);
+    const split = bell((spur + .047) / .124) - .71 * bell((spur - .105) / .09);
+    const tip = bell(lipPath / .151);
+    const under = bell((lipPath - .184) / .111);
+    const low = smooth(12.4, 10.48, t) * smooth(.6, 2.53, t) * accent;
+    const tongue = s - .24 - .072 * (t - 9.24) ** 2;
+    const flapTop = smooth(8.86, 9.51, t) * smooth(11.16, 10.48, t);
+    const flapBase = smooth(7.38, 8.03, t) * smooth(9.24, 8.62, t);
+    const edgeLine = t - 8.91 + .92 * (s - .38);
+    const undercut = bell((edgeLine - .17) / .156) * bell((s - .465) / .22)
+      + .94 * bell((t - 7.73 + .49 * (s - .29)) / .126) * bell((s - .43) / .39);
+    const outcrop = 12.1 * bell(tongue / .183) * flapTop
+      + 19.4 * spot((s - .421) / .227, (edgeLine - .39) / .248)
+      + 18.8 * bell((s - .37) / .275) * flapBase
+      + 8.3 * spot((s - .534) / .199, (t - 10.67) / .19);
+    const vane = bell((s - .102 + .04 * Math.sin(t)) / .102) * bell((t - 6.27) / 1.08);
+    const bruise = spot((s + .54) / .521, (t - 6.08 + .22 * s) / .874);
+    const apron = low * (outcrop + 13 * vane - 5.2 * undercut + 7 * bruise
+      + .82 * grain + 2.7 * pit + .25 * thin);
+    const depth = h + rough + level * (.72 * (20 - h)) + apron
+      + flap * (15.8 * tip - 3.1 * under) + 7 * fan * split;
+    const earth = low * (.29 * undercut + .21 * bruise - .128 * pit);
+    shade[j * n + i] = 1 - (returns ? .14 : (.52 - .23 * level) * cut
+      + .25 * cross + .16 * pinch - .012 * gouge + .28 * flap * under - .16 * fan * split + earth);
     return [
       r.x + s * r.w + 7 * turn * Math.sin(s * 2.1 + t * .84),
-      r.y + r.ny * depth + r.fall * s + hem,
-      r.z + r.nz * depth + r.bend * s - r.wrap * s * s,
+      r.y + r.ny * depth + r.fall * s + hem - top * drop + .54 * gather * smooth(17.84, 16.4, t),
+      r.z + r.nz * depth + r.bend * s - r.wrap * s * s + 25 * lip + .77 * gather,
     ];
   }, { wrap: true, shade: (i, j) => shade[j * n + i] ?? 1 });
   cap(o, start, n, true);
   cap(o, start + count * n, n, false);
 }
 
-// Return edges picked out in silhouette and in the oblique views. A
-// single height field would fill in the gap beneath each folded lip.
-const edges: (readonly Node[])[] = [
-  // The two long, diverging edges above and across the chest.
-  [[-130, 1879, -78, 7], [-132, 1836, -26, 12], [-125, 1787, -2, 10],
-    [-121, 1730, 8, 11], [-115, 1688, 10, 12], [-96, 1648, 9, 13],
-    [-88, 1615, 0, 10], [-93, 1576, -3, 6]],
-  [[-91, 1902, -127, 6], [-75, 1841, -54, 11], [-65, 1783, -39, 12],
-    [-71, 1734, -22, 10], [-62, 1682, -21, 7], [-77, 1614, -30, 3]],
-  [[-44, 1724, -49, 7], [-46, 1669, -39, 10], [-50, 1619, -29, 13],
-    [-64, 1573, -18, 14], [-90, 1547, 2, 13], [-103, 1519, 16, 8],
-    [-107, 1477, 13, 3.2]],
-  // Turned flap near the wrist and chipped edge across the hip.
-  [[-97, 1538, -3, 5], [-89, 1491, 10, 9], [-83, 1450, 15, 12],
-    [-80, 1410, 15, 18], [-89, 1374, 28, 10]],
-  [[-82, 1436, 10, 7], [-99, 1400, 32, 11], [-122, 1379, 58, 13],
-    [-131, 1345, 73, 8], [-145, 1306, 80, 5]],
-  [[-130, 1365, 65, 8], [-122, 1320, 73, 13], [-108, 1296, 78, 15],
-    [-99, 1271, 67, 13], [-95, 1251, 62, 8]],
-  // The long return folds meet at the pinched area over the thigh.
-  [[-157, 1438, 45, 6], [-166, 1387, 68, 11], [-183, 1336, 88, 12],
-    [-202, 1294, 94, 13], [-201, 1268, 97, 17], [-202, 1235, 112, 10]],
-  [[-175, 1262, 98, 6], [-170, 1217, 118, 9], [-158, 1178, 131, 9],
-    [-129, 1132, 151, 11], [-92, 1092, 164, 16], [-78, 1053, 164, 12],
-    [-68, 1023, 146, 6]],
-  [[-137, 1246, 92, 6], [-123, 1200, 114, 10], [-105, 1162, 131, 10],
-    [-73, 1130, 138, 14], [-55, 1104, 148, 12], [-44, 1070, 131, 7]],
-  // Broken returning points at the bottom of the cloth.
-  [[-205, 1200, 113, 9], [-196, 1149, 135, 13], [-197, 1095, 148, 15],
-    [-186, 1053, 159, 19], [-177, 1016, 165, 13], [-181, 989, 144, 8]],
-  [[-171, 1120, 145, 6], [-160, 1085, 153, 9], [-147, 1049, 170, 11],
-    [-133, 1024, 177, 12], [-119, 1004, 164, 8]],
-];
-
-function borders(o: Out): void {
-  for (const [i, edge] of edges.entries()) {
-    const sections = [...edge].reverse().map(([x, y, z, w], j) => {
-      const depth = 15 + w * .63;
-      const end = j === 0 || j + 1 === edge.length;
-      const lip = end ? (i < 7 ? -10 : -2) : .61 * w;
-      return [x, y, z - depth + lip, 1.44 * w, depth] as const;
-    });
-    // The back of each turn goes several centimetres into the slab.
-    // Shear its two faces together, then rough out the projecting arris.
-    const side = i % 2 ? -1 : 1;
-    loft(o, sections, [6, 14], ([x, y, z], a, t) => {
-      const s = Math.sin(a), c = Math.cos(a);
-      const worn = .56 + .54 * smooth(1640, 1150, y);
-      const chip = worn * (3.6 * noise(x / 11, y / 12, z / 12) + 1.4 * Math.sin(y * .24 + i));
-      const lip = 5.6 * Math.sin(2 * a) * side - 4.9 * Math.abs(s) + chip;
-      const crease = -6.2 * bell((s + .31 * side) / .32) * c;
-      return [x + side * 1.4 * c, y, z + side * 4.7 * s
-        + (lip + crease) * smooth(.01, .49, c) * smooth(.0, .13, t) * smooth(1, .87, t)];
-    }, (a, t) => .89 - .33 * bell((Math.sin(a) + .31 * side) / .32)
-      - .21 * smooth(.47, -.12, Math.cos(a)) - .17 * smooth(.18, 0, t));
-  }
-}
-
 export function cloak(o: Out): void {
-  o.as('mantle', () => { o.part('cloak', () => { fabric(o); borders(o); }); });
+  o.as('mantle', () => { o.part('cloak', () => { fabric(o); }); });
 }

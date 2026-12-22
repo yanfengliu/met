@@ -198,7 +198,7 @@ export const SPACES: readonly SpacePicks[] = [
       { id: 247964 },
       { id: 248902 },
       { id: 252973 },
-      { id: 247967, size: { w: .091, d: .082, reason: 'The broken arm, raised elbow and offset feet in CT16055_001 and its reverse view.' } },
+      { id: 247967, size: { w: .086, d: .066, reason: 'Fitted to CT16055_001, the reverse and three plates in Richter, no. 78. Includes the disk and the surviving foot.' } },
     ],
   },
 ];

@@ -1,0 +1,23 @@
+# Bronze diskos thrower in Gallery 153
+
+[The Met, 07.286.87](https://www.metmuseum.org/art/collection/search/247967), Greek, Classical, ca. 480–460 BCE. Bronze. Rogers Fund, 1907. The thrower starts to shift his weight onto the toes of his right foot. His left hand holds the diskos near his head, before the transfer to his right hand. The museum’s audio guide, stop 1018, draws attention to the raised ears and drilled eyes. [The Greek Miracle](https://www.nga.gov/sites/default/files/migrate_images/content/dam/ngaweb/research/publications/pdfs/the-greek-miracle.pdf#page=107) describes the empty pupils, downturned mouth and grip of the toes.
+
+## Views and surviving parts
+
+The Met’s [CT16055_001](https://images.metmuseum.org/CRDImages/gr/original/CT16055_001.jpg) shows the disk almost edge on and the extent of the arm and ankle breaks. The red patch on the right pectoral, the ochre streak on the left thigh and the painted number on the heel are visible in this view. [GR792](https://images.metmuseum.org/CRDImages/gr/original/GR792.jpg) gives a second exposure of the front. [GR791](https://images.metmuseum.org/CRDImages/gr/original/GR791.jpg) shows the back, the placement of the thumb on the other face of the disk and the two pins below the athlete. All three photographs were inspected as references and are [Open Access, CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+Gisela M. A. Richter, [Greek, Etruscan and Roman Bronzes](https://upload.wikimedia.org/wikipedia/commons/6/63/Greek%2C_Etruscan_and_Roman_bronzes_%28IA_gri_33125009778404%29.pdf#page=99), The Metropolitan Museum of Art, 1915, no. 78, pp. 48–51, public domain. The middle of the three photographs on plate 78 shows the circular face of the disk, the bend of the elbow and the projection of the chest. The old display base in that plate partly hides the feet. Richter records a solid casting, removal of crust from the dark green patina and repairs to a bent disk.
+
+The condition entry on p. 51 names the missing foot as the right one. The photographs show the right foot surviving on the same side as the broken arm. The left leg ends at the ankle. Both Richter’s account of the stance on p. 48 and [E. Norman Gardiner, Greek Athletic Sports and Festivals, fig. 83](https://www.gutenberg.org/cache/epub/59952/pg59952-images.html) place the right leg forward.
+
+## Scale and construction
+
+[The Met’s measurements](https://collectionapi.metmuseum.org/public/collection/v1/objects/247967) give only the height, 24.51 cm. Richter reported 23.5 cm for the figure. The model uses the current measurement from the plane of the toes and pin ends to the top of the disk, rounded to 245 mm in the case. The difference between the recorded heights remains unexplained.
+
+A perspective fit used 37 landmarks marked by hand where visible in the front and back photographs and the three views on plate 78. These included the rim, elbow, chin, two knees and points of support. With the front toward local +Z, the estimated camera angles around the figure are 0°, 160°, −17°, −88° and 133°. The front view spans about 160 pixels from toes to elbow on the [490 × 624 plate](https://images.metmuseum.org/CRDImages/gr/web-large/CT16055_001.jpg). At about 1.86 pixels per millimetre near the figure’s centre this suggests a width of 86 mm. The nearly lateral 1915 view gives a depth of about 66 mm between the broken upper arm and the forward elbow, allowing for camera tilt and perspective. Both dimensions are estimates.
+
+The body, arm, hand and foot share a continuous surface with the head across the nape and throat. Four fingers and the thumb grip opposite faces of a slightly irregular disk about 30.5 mm across. The modern pins are modelled to the same ground plane as the toes. The short pin under the right heel and the longer one in the left ankle stand about 20 mm left and 13 mm right of the fitted centre, respectively, at depths of 8 mm and 16 mm behind it.
+
+The dark green mottling, bright rubbed areas and red and ochre marks are generated locally. The small red strokes on the inner heel follow the surface and use the accession number to complete the partially legible marking. The lettering, colour, ear contours, thickness of the disk, fracture surfaces and screw threads are estimates. No photograph or scan is used at runtime.
+
+At both distances, section rays check the contact of all five digits with the disk and the overlap of the pins with the heel and ankle. The tests also check toe height, the clearance under the broken ankle, edge pairing, face orientation and unit normals after conversion to single precision.

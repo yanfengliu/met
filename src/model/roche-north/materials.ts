@@ -6,6 +6,7 @@
  */
 import { Color, DoubleSide, MeshPhysicalMaterial, MeshStandardMaterial } from 'three';
 
+import { carvingMaterial } from '../collection/sculpture/far.js';
 import { surfaced } from '../finishes.js';
 
 function stone(name: string, colour: string, roughness: number): MeshStandardMaterial {
@@ -44,13 +45,13 @@ export const areaMaterials = Object.freeze({
   /** Rough-hewn pale blocks at the platform's west end, suggesting the cliff (P4). */
   roughStone: surfaced(stone('rn-roughStone', '#c9c1b2', 0.95), 'sandstone'),
   /** Grey-white marble of the Branch Bank facade (interior.md: #c8c8c4). */
-  bankMarble: surfaced(stone('rn-bankMarble', '#cfcfca', 0.6), 'marble'),
+  bankMarble: surfaced(stone('rn-bankMarble', '#c7c4bc', 0.62), 'bank'),
   /** White marble sculpture and pedestals in the court (P5). */
-  whiteMarble: surfaced(stone('rn-whiteMarble', '#ecebe6', 0.4), 'marble'),
+  whiteMarble: surfaced(stone('rn-whiteMarble', '#f1f0eb', 0.39), 'statuary'),
   /** Verdigris cast-iron lamp standards (interior.md: #3d5a4a by eye). */
   verdigris: new MeshStandardMaterial({ name: 'rn-verdigris', color: new Color('#3f5e4d'), roughness: 0.55, metalness: 0.5 }),
   /** Saint-Gaudens' Diana, gilded (interior.md: #c49a4a by eye). */
-  gilt: new MeshStandardMaterial({ name: 'rn-gilt', color: new Color('#c9a050'), roughness: 0.3, metalness: 1 }),
+  gilt: carvingMaterial('rn-gilt'),
   /** Favrile glass of the Tiffany loggia's capitals: iridescent blue-green (Met API object 133). */
   favrile: new MeshStandardMaterial({ name: 'rn-favrile', color: new Color('#3f8a8f'), roughness: 0.22, metalness: 0.55 }),
   /** Concrete of foundations and structural slabs, below the finishes. */

@@ -10,6 +10,9 @@ export const DRUM_HEIGHT = .41275;
 const BEHIND = .055;
 
 export function installedSize(id: number, size: Size): Size {
+  // The listed 28.101 width and depth fall inside the projected outline.
+  // Include the arrow point and the extended toes at true figure scale.
+  if (id === 11998) return { h: size.h, w: 1.5678, d: .4639 };
   if (id === 247173) return { ...size, h: size.h + EIRENE_SLAB };
   return id === 11477 ? { h: size.h + DRUM_HEIGHT, w: size.w, d: size.d + BEHIND } : size;
 }
