@@ -55,9 +55,9 @@ const GATE_FRONT_Z = GATE_Z + GATE_DEPTH / 2;
 export const DENDUR_FEET = { gate: PLATFORM_Y + 0.15, temple: TEMPLE_FOOT_Y } as const;
 /** Diana's pedestal (roche-north/engelhard.ts `sculpture`): its axis, the half-width of its shaft and the height of its top, where the figure stands. */
 const DIANA = { x: 73.8, z: BANK_DOOR_Z, half: .1905, top: F + 2.57221, scale: 2.584 } as const;
-/** The loggia's front, the plane of its columns' faces toward the court (roche-north/engelhard.ts `loggia`), and its lintel's foot. */
-const LOGGIA_FRONT_X = COURT.minX - 0.25;
-const LOGGIA_LINTEL_Y = F + 0.32 + 3.4 + 0.6;
+/** The loggia's front, the plane of its columns' faces toward the court (roche-north/loggia.ts), and its lintel's foot. */
+const LOGGIA_FRONT_X = COURT.minX;
+const LOGGIA_LINTEL_Y = F + 5.727;
 /**
  * An armour for man and horse on the parade's platform (mmw/armor-court.ts `FREYBERG`, `LOCHNER`), turned to face the court's west end: the point of
  * its peytral 0.8 m before its frame's origin toward its head, 1.2 m over its hooves (armour/mounted.ts), and the court's paving it is looked at from.
@@ -111,15 +111,15 @@ export const FIT_OUT_VIEWS: readonly FitOutView[] = [
     click: [DIANA.x - .203, F + 2.321, DIANA.z],
   },
   {
-    // From the court's floor 3 m before the loggia's column 1.375 m north of its axis, at the eye's height; clicked on its lintel over the Favrile
-    // band, from a camera in the court: the court's preset stands inside the loggia, looking out.
+    // From the court's floor 3 m before the loggia's column 1.14 m east of its axis, at the eye's height; clicked on its lintel over the Favrile
+    // band, from a camera on the north side of the pool.
     id: FIT_OUT.laureltonLoggia,
     step: 'engelhard-loggia',
     name: 'the loggia from Laurelton Hall, from the court',
-    feet: [LOGGIA_FRONT_X + 3.05, F, BANK_DOOR_Z + 1.375],
-    aim: [LOGGIA_FRONT_X - 0.15, F + EYE, BANK_DOOR_Z + 1.375],
-    orbit: { position: [76, F + 7, BANK_DOOR_Z] },
-    click: [LOGGIA_FRONT_X + 0.15, LOGGIA_LINTEL_Y + 0.9, BANK_DOOR_Z + 1],
+    feet: [LOGGIA_FRONT_X + 3.05, F, BANK_DOOR_Z + 1.14],
+    aim: [LOGGIA_FRONT_X - 0.15, F + EYE, BANK_DOOR_Z + 1.14],
+    orbit: { position: [70.24, F + 3.8, BANK_DOOR_Z] },
+    click: [LOGGIA_FRONT_X + 0.15, LOGGIA_LINTEL_Y + .563, BANK_DOOR_Z + 1],
   },
   {
     // From the nave 3 m east of the screen, before the post 3.2 m north of its axis, at the eye's height; clicked on the lowest frieze's gilt

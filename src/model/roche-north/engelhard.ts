@@ -8,7 +8,7 @@ import { CylinderGeometry, Matrix4, Quaternion, Vector3 } from 'three';
 
 import { curtainWall, hedge, hippedSkylight, stairFlight } from '../lib/index.js';
 import type { Kit } from '../../build/types.js';
-import { FIT_OUT, artworkKit } from '../collection/fit-out.js';
+import { loggia } from './loggia.js';
 import { MAIN_FLOOR_Y } from '../frame.js';
 import { palette } from '../palette.js';
 import { AW_SLOT } from './american.js';
@@ -128,7 +128,7 @@ function colonnades(kit: Kit): void {
     post(kit, areaMaterials.whiteSteel, x, EAST_WALK_ROW_Z, F, COURT_EAVE_Y, 0.56);
     post(kit, areaMaterials.whiteSteel, x, CAFE_WEST_ROW_Z, F, AW_MEZZANINE_Y, 0.42);
   }
-  // Balconies at one level (P5): over the cafe on the park side, over the east walk and over the loggia's strip, all glass-fronted.
+  // Balconies at one level (P5): over the cafe on the park side, over the east walk and over the loggia's strip, where the ashlar rises above the slab.
   const y = AW_MEZZANINE_Y;
   boxAt(kit, areaMaterials.concrete, [COURT.southX, y - 0.4, AW_WEST_Z_SOUTH + 1.4], [AW_STEP_X, y, WEST_EDGE]);
   boxAt(kit, areaMaterials.whiteSteel, [COURT.southX, y - 0.55, WEST_EDGE - 0.08], [AW_STEP_X, y + 0.02, WEST_EDGE + 0.04]);
@@ -136,9 +136,8 @@ function colonnades(kit: Kit): void {
   boxAt(kit, areaMaterials.concrete, [COURT.southX, y - 0.4, EAST_EDGE], [BANK_FRONT_X, y, AW_EAST_Z]);
   boxAt(kit, areaMaterials.whiteSteel, [COURT.southX, y - 0.55, EAST_EDGE - 0.04], [BANK_FRONT_X, y + 0.02, EAST_EDGE + 0.08]);
   glassFront(kit, COURT.southX, EAST_EDGE + 0.1, BANK_FRONT_X, EAST_EDGE + 0.1, y);
-  boxAt(kit, areaMaterials.concrete, [COURT.southX, y - 0.4, WEST_EDGE], [COURT.minX, y, EAST_EDGE]);
-  boxAt(kit, areaMaterials.whiteSteel, [COURT.minX - 0.04, y - 0.55, WEST_EDGE], [COURT.minX + 0.08, y + 0.02, EAST_EDGE]);
-  glassFront(kit, COURT.minX - 0.1, WEST_EDGE, COURT.minX - 0.1, EAST_EDGE, y);
+  // The loggia and its ashlar parapet face the south balcony slab.
+  boxAt(kit, areaMaterials.concrete, [COURT.southX, y - .4, WEST_EDGE], [COURT.minX - .03, y, EAST_EDGE]);
   // The 2009 stair in the south-west corner up to the mezzanine balcony.
   const steps = 32;
   const stair = stairFlight({ width: 1.35, steps, riser: (AW_MEZZANINE_Y - F) / steps, tread: 0.27, cheeks: { width: 0.12, height: 0.95 } });
@@ -146,39 +145,6 @@ function colonnades(kit: Kit): void {
   kit.add(stair.steps, palette.stoneFloor, at);
   if (stair.cheeks !== undefined) kit.add(stair.cheeks, areaMaterials.clearGlass, at);
 }
-
-function loggia(plain: Kit): void {
-  // The ashlar wall returns flush to the columns on both sides. The
-  // Milmore marble stands against its western half (Yeo, 2009).
-  for (const [a, b] of [[WEST_EDGE, COURT_AXIS_Z - 3.5], [COURT_AXIS_Z + 3.5, EAST_EDGE]] as const) {
-    boxAt(plain, areaMaterials.buffWall, [COURT.minX - .54, F, a], [COURT.minX, AW_MEZZANINE_Y - .4, b]);
-  }
-  // Tiffany's loggia from Laurelton Hall (about 1905; 21 × 23 ft, Met API object 133): limestone, four columns with Favrile-glass capitals, facing the court.
-  // It is one object of the collection, so every piece of it carries the artwork's tag and a look or a click on it shows its card.
-  const kit = artworkKit(plain, FIT_OUT.laureltonLoggia);
-  const x0 = COURT.southX + 0.05;
-  const front = COURT.minX - 0.25;
-  const z = COURT_AXIS_Z;
-  const half = 3.5;
-  const base = F + 0.32;
-  const shaftTop = base + 3.4;
-  const lintel = shaftTop + 0.6;
-  boxAt(kit, palette.limestone, [x0, F, z - half], [front + 0.3, base, z + half]);
-  for (const dz of [-3.1, -1.375, 1.375, 3.1]) {
-    post(kit, palette.limestone, front - 0.15, z + dz, base, shaftTop - 0.05, 0.36);
-    kit.add(CAPITAL, areaMaterials.favrile, new Matrix4().makeTranslation(front - 0.15, shaftTop - 0.6, z + dz));
-  }
-  boxAt(kit, palette.limestone, [x0, lintel, z - half], [front + 0.15, lintel + 1.05, z + half]);
-  boxAt(kit, palette.limestone, [x0, shaftTop, z - half], [front + 0.05, lintel, z - half + 0.5]);
-  boxAt(kit, palette.limestone, [x0, shaftTop, z + half - 0.5], [front + 0.05, lintel, z + half]);
-  boxAt(kit, areaMaterials.favrile, [front - 0.02, lintel + 0.3, z - half + 0.6], [front + 0.17, lintel + 0.7, z + half - 0.6]);
-  boxAt(kit, palette.limestone, [x0, lintel + 1.05, z - half - 0.15], [front + 0.4, lintel + 1.3, z + half + 0.15]);
-  // The loggia's back wall with its door, and its roof.
-  boxAt(kit, palette.limestone, [x0, base, z - half], [x0 + 0.35, lintel, z + half]);
-}
-
-/** The loggia's capitals: a swelling cluster of glass blossoms round the column head. */
-const CAPITAL = memo('rn-loggia-capital', () => new CylinderGeometry(0.42, 0.2, 0.6, 12, 2).translate(0, 0.3, 0));
 
 function sculpture(kit: Kit): void {
   installDiana(kit);
