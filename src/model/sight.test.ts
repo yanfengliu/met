@@ -57,7 +57,7 @@ import { ARMOR_COURT } from './mmw/wings.js';
  */
 const SIGHT_MATERIALS: number = 0;
 /**
- * R6 ends near Diana. Visits 153 and 700 face the Amazon and Ruth. The other results include the wounded warrior near Gallery 159, and armour seen through floors or walls. The
+ * R6 ends near Diana. Visits 153 and 700 face the Amazon and Ruth. The other results include the warrior by 159, Mourning Victory by 701, and armour seen through floors or walls. The
  * near set does not read these barriers. It selects the standing armour 22973 in its mid form from the eyes of galleries 374 and 375, 8.6 m and 5.7 m from it through the
  * court's south wall, and from gallery 374's the armour for man and horse 35739 too, 11.6 m off; the armours for man and horse 22874 and 35739 in
  * their mid forms from gallery 378's, 7.6 m and 9.5 m from them through the north wall, and from gallery 681's upstairs, 9.6 m and 11.3 m from them
@@ -72,6 +72,7 @@ const DETAIL_PLACES: readonly string[] = [
   'gallery 378: 22874 mid, 35739 mid, 64675 triangles in 2 calls',
   'gallery 681: 22874 mid, 35739 mid, 64675 triangles in 2 calls',
   'gallery 700: 11952 near, 187000 triangles in 1 call',
+  'gallery 701: 10912 near, 228000 triangles in 1 call',
 ];
 /**
  * The Arms and Armor Court's worst place for the detail layer (see the header): between the front rank's horses both 22874 and 35739 are within

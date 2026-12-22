@@ -44,7 +44,7 @@ export function inscription(entry: PlaceholderEntry): CanvasTexture {
 
 /** Signed displacement towards the east from the centre of the relief. */
 export function beside(id: number): number | undefined {
-  return id === 10909 ? -1.77 : undefined;
+  return id === 10909 ? -1.77 : id === 10912 ? 1.05 : undefined;
 }
 
 function paper() {

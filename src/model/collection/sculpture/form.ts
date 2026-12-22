@@ -20,6 +20,7 @@ import { goddess } from './goddess.js';
 import { hiawatha } from './hiawatha.js';
 import { installedSize, onDrum } from './installation.js';
 import type { Sculpture } from './installation.js';
+import { melvin } from './melvin.js';
 import { milmore } from './milmore.js';
 import { nydia } from './nydia.js';
 import { boundsOf, shadeSurface } from './occlusion.js';
@@ -44,6 +45,7 @@ export const CARVINGS: Readonly<Record<number, Carving>> = Object.freeze({
   11476: { build: bacchante, triangles: 171_000, reach: 4.25 },
   12547: { build: frog, triangles: 97_000, reach: 3.2 },
   11952: { build: ruth, triangles: 187_000, reach: 3.75 },
+  10912: { build: melvin, triangles: 228_000, reach: 4.42 },
   10909: { build: milmore, triangles: 148_000, reach: 3.5 },
   11998: { build: diana, triangles: 171_000, reach: 5.15 },
   11951: { build: nydia, triangles: 202_000, reach: 3.85 },

@@ -21,6 +21,7 @@ import type { V3 } from './vec.js';
  * is a separate block. All measures in metres, rounded to the millimetre. */
 export function courtPedestal(id: number): Size | undefined {
   switch (id) {
+    case 10912: return { h: .608, w: 1.58, d: .847 };
     case 10909: return { h: .618, w: 2.673, d: .941 };
     case 10105: return { h: .276, w: 2.8, d: 1.60 };
     case 12004: return { h: .5842 + .14605, w: .694, d: 1.006 };

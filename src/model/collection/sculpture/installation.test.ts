@@ -69,7 +69,7 @@ it('seats the thrower’s two pins on the shelf inside the case', () => {
     clearance = Math.min(clearance, v.x - inside.min.x, inside.max.x - v.x, v.z - inside.min.z, inside.max.z - v.z, inside.max.y - v.y);
     if (v.y - top < .0001) {
       // Exclude the toe, which rests forward of both mounting pins.
-      if (v.z > at.z) pins[v.x < at.x ? 0 : 1]?.expandByPoint(v);
+      if (pos.getZ(i) < 0) pins[pos.getX(i) < 0 ? 0 : 1]?.expandByPoint(v);
     }
   }
   expect(clearance).toBeGreaterThan(.149);
@@ -111,6 +111,7 @@ for (const [id, h, diameter] of [[11476, .610, .838], [11952, .765, .787], [1195
 }
 
 for (const [id, w, h, d, card] of [
+  [10912, 1.58, .608, .847, 0],
   [10909, 2.673, .618, .941, 0], [10105, 2.8, .276, 1.6, 0], [12004, .694, .73025, 1.006, 0],
   [247173, .765, .66, .68, .056], [251838, 1, .72, .66, .016], [251929, .91, .54, 1, .061], [253373, .78, .88, .694, .056],
 ] as const) {

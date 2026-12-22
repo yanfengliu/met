@@ -108,7 +108,7 @@ export const SPACES: readonly SpacePicks[] = [
     title: 'The Charles Engelhard Court',
     galleries: ['700'],
     // Six marbles and bronzes round the court and the two fountain bronzes in its pool.
-    picks: [{ id: 12004 }, { id: 11951 }, { id: 11952 }, { id: 10105 }, { id: 10909 }, { id: 11476 }, { id: 11477 }, { id: 12547 }],
+    picks: [{ id: 12004 }, { id: 11951 }, { id: 11952 }, { id: 10105 }, { id: 10909 }, { id: 11476 }, { id: 11477 }, { id: 12547 }, { id: 10912 }],
     // Saint-Gaudens's Diana on her pedestal, and Tiffany's loggia from Laurelton Hall at the court's south end (roche-north/engelhard.ts).
     fitOut: [
       { id: 11998 },
