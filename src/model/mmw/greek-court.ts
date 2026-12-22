@@ -11,13 +11,13 @@ import { CylinderGeometry, Matrix4 } from 'three';
 import type { BufferGeometry } from 'three';
 
 import type { Kit, StepDef } from '../../build/types.js';
-import { column, hippedSkylight, lathe, MeshBuilder, moulding, ProfilePen } from '../lib/index.js';
+import { hippedSkylight, lathe, MeshBuilder, moulding, ProfilePen } from '../lib/index.js';
 import { palette } from '../palette.js';
 import { END_ROOF_Y, LEVEL_1, LEVEL_2_FRONT, SLAB, SOUTH_HIP_RISE } from './dims.js';
+import { courtColumn } from './court-columns.js';
 import { mmwMaterials } from './materials.js';
 import { merged } from './merge.js';
-import { addBox, placed } from './shapes.js';
-import { inwardLoop } from './shapes.js';
+import { addBox, boxMatrix, inwardLoop, placed, UNIT_BOX } from './shapes.js';
 import { ROMAN_COURT, ROMAN_WELL } from './wings.js';
 import type { Rect } from './wings.js';
 
@@ -68,7 +68,7 @@ function buildFloor(kit: Kit): void {
 
 /** The 1926 peristyle: twenty fluted Doric columns, the entablature round the court and over the end openings, and the porticoes' flat ceilings. */
 function buildPeristyle(kit: Kit): void {
-  const shaft = column({ order: 'doric', diameter: DORIC_D, height: DORIC_H, fluted: true });
+  const shaft = courtColumn('peristyle', DORIC_D, DORIC_H);
   PERISTYLE.forEach(([x, z]) => { kit.add(shaft, palette.limestone, placed(x, LEVEL_1, z)); });
   END_X.forEach((x) => {
     SHORT_Z.forEach((z) => {
@@ -78,15 +78,20 @@ function buildPeristyle(kit: Kit): void {
   const top = LEVEL_1 + DORIC_H;
   const half = 0.45;
   // The entablature's beam round the peristyle and across the end openings.
-  addBox(kit, palette.limestone, PX0 - half, top, PZ0 - half, PX1 + half, ENTABLATURE_TOP, PZ0 + half);
-  addBox(kit, palette.limestone, PX0 - half, top, PZ1 - half, PX1 + half, ENTABLATURE_TOP, PZ1 + half);
-  addBox(kit, palette.limestone, PX0 - half, top, PZ0 + half, PX0 + half, ENTABLATURE_TOP, PZ1 - half);
-  addBox(kit, palette.limestone, PX1 - half, top, PZ0 + half, PX1 + half, ENTABLATURE_TOP, PZ1 - half);
-  for (const x of END_X) addBox(kit, palette.limestone, x - half, top, -24.4, x + half, ENTABLATURE_TOP, -10.8);
+  const beams: [BufferGeometry, Matrix4][] = [];
+  const beam = (x0: number, z0: number, x1: number, z1: number): void => {
+    beams.push([UNIT_BOX, boxMatrix(x0, top, z0, x1, ENTABLATURE_TOP, z1)]);
+  };
+  beam(PX0 - half, PZ0 - half, PX1 + half, PZ0 + half);
+  beam(PX0 - half, PZ1 - half, PX1 + half, PZ1 + half);
+  beam(PX0 - half, PZ0 + half, PX0 + half, PZ1 - half);
+  beam(PX1 - half, PZ0 + half, PX1 + half, PZ1 - half);
+  for (const x of END_X) beam(x - half, -24.4, x + half, -10.8);
   // Its architrave, frieze and cornice mouldings on the court side.
   const identity = new Matrix4();
   const face = grow(COLUMN_LINE, -half);
   const lines = merged('roman-court-entablature', [
+    ...beams,
     [moulding({ profile: 'architrave', path: inwardLoop(face, top), closed: true, height: 0.42, projection: 0.06 })],
     [moulding({ profile: 'cornice-plain', path: inwardLoop(face, top + 0.82), closed: true, height: 0.38, projection: 0.34 })],
   ]);
@@ -169,11 +174,17 @@ function buildUpperStorey(kit: Kit): void {
   addBox(kit, palette.plaster, wx0 - t, y0, wz0 + t, wx0 + t, y1, wz1 - t);
   addBox(kit, palette.plaster, wx1 - t, y0, wz0 + t, wx1 + t, y1, wz1 - t);
   // Ionic half-columns on the walls' inner faces, over the Doric columns, on a podium band: their axes on the face, half embedded.
-  const ionic = column({ order: 'ionic', diameter: IONIC_D, height: IONIC_H, fluted: false, detail: 'low' });
+  const ionic = courtColumn('upper', IONIC_D, IONIC_H);
   const podiumTop = y0 + PODIUM;
   const [fx0, fz0, fx1, fz1] = grow(ROMAN_WELL, -t);
-  for (const x of ROW_X) for (const z of [fz0, fz1]) kit.add(ionic, palette.limestone, placed(x, podiumTop, z));
-  for (const x of [fx0, fx1]) for (const z of SHORT_Z) kit.add(ionic, palette.limestone, placed(x, podiumTop, z));
+  for (const x of ROW_X) {
+    kit.add(ionic, palette.limestone, placed(x, podiumTop, fz0));
+    kit.add(ionic, palette.limestone, placed(x, podiumTop, fz1, Math.PI));
+  }
+  for (const z of SHORT_Z) {
+    kit.add(ionic, palette.limestone, placed(fx0, podiumTop, z, Math.PI / 2));
+    kit.add(ionic, palette.limestone, placed(fx1, podiumTop, z, -Math.PI / 2));
+  }
   const identity = new Matrix4();
   const face = grow(ROMAN_WELL, -t);
   const lines = merged('roman-court-upper', [

@@ -15,16 +15,17 @@ import type { Kit, StepDef } from '../../build/types.js';
 import { armourDetail, armourFarGeometry, armourFarMaterial, armourProxyMaterial, armourProxyMatrix } from '../collection/armour/far.js';
 import { FIT_OUT, artworkKit } from '../collection/fit-out.js';
 import { unitBox } from '../collection/kinds.js';
-import { balustrade, column, MeshBuilder, moulding, surround, wall, windowUnit } from '../lib/index.js';
+import { balustrade, MeshBuilder, moulding, surround, wall, windowUnit } from '../lib/index.js';
 import { palette } from '../palette.js';
 import { banner, chandelier, mountedArmour, organCase } from './armor-figures.js';
+import { balconyBaluster, courtColumn } from './court-columns.js';
 import { extrudeOutline } from './facade-parts.js';
 import { lunetteVault } from './lunette-vault.js';
 import { merged } from './merge.js';
 import { LEVEL_1, LEVEL_2_NORTH, MORGAN_ROOF_Y, SLAB } from './dims.js';
 import { mmwMaterials } from './materials.js';
 import { ARMOR_ROOF } from './roofs.js';
-import { addBox, inwardLoop, placed } from './shapes.js';
+import { addBox, boxMatrix, inwardLoop, placed, UNIT_BOX } from './shapes.js';
 import { ARMOR_COURT } from './wings.js';
 
 const [X0, Z0, X1, Z1] = ARMOR_COURT;
@@ -144,37 +145,40 @@ function stageBand(): BufferGeometry {
 
 /** Column pairs in the end openings, door surrounds, the balconies' fascia and balustrades, and the impost cornice under the vault. */
 function buildArcades(kit: Kit): void {
-  const shaft = column({ order: 'ionic', diameter: COLUMN_D, height: COLUMN_H, fluted: false, detail: 'medium' });
+  const trim: [BufferGeometry, Matrix4][] = [];
+  const shaft = courtColumn('armour', COLUMN_D, COLUMN_H);
   for (const x of [X0, X1]) {
     for (const z of END_COLUMNS_Z) {
-      kit.add(shaft, palette.limestone, placed(x, LEVEL_1, z));
+      // In P7 the volute faces look down the long axis of the court.
+      kit.add(shaft, palette.limestone, placed(x, LEVEL_1, z, Math.PI / 2));
     }
     // The beam over each end opening, carried by the columns.
-    addBox(kit, palette.limestone, x - 0.45, LEVEL_1 + COLUMN_H, Z0 + 2.55, x + 0.45, LEVEL_2_NORTH - SLAB, Z1 - 2.6);
+    trim.push([UNIT_BOX, boxMatrix(x - 0.45, LEVEL_1 + COLUMN_H, Z0 + 2.55, x + 0.45, LEVEL_2_NORTH - SLAB, Z1 - 2.6)]);
   }
   const door = surround({ width: 1.75, height: 4.2, head: 'cornice', trim: 0.3 });
   for (const x of DOOR_X) {
-    kit.add(door, palette.limestone, placed(x, LEVEL_1, Z0));
-    kit.add(door, palette.limestone, placed(x, LEVEL_1, Z1, Math.PI));
+    trim.push([door, placed(x, LEVEL_1, Z0)], [door, placed(x, LEVEL_1, Z1, Math.PI)]);
+  }
+  // Turned stone balusters on both balconies (P7). The plinth and handrail set the clear height of the urns.
+  const height = 1.05, plinthHeight = 0.16, railHeight = 0.15;
+  const rail = balustrade({ length: SPAN - 0.9, height, plinthHeight, railHeight, balusterSpacing: 0.32 });
+  const urn = balconyBaluster(height - plinthHeight - railHeight, 0.196);
+  for (const [x, turn] of [[X0 + 0.25, -Math.PI / 2], [X1 - 0.25, Math.PI / 2]] as const) {
+    const m = placed(x, LEVEL_2_NORTH, CZ, turn);
+    trim.push([rail.rail, m], [rail.plinth, m], [rail.posts, m]);
+    for (const at of rail.balusters) trim.push([urn, m.clone().multiply(at)]);
   }
   // Inside the court the mouldings hang inward from a clockwise loop.
   const loop = (y: number): [number, number, number][] => inwardLoop(ARMOR_COURT, y);
   const identity = new Matrix4();
   const lines = merged('armor-court-mouldings', [
+    ...trim,
     [moulding({ profile: 'string-course', path: loop(LEVEL_2_NORTH - SLAB - 0.15), closed: true, height: 0.75, projection: 0.35 })],
     [moulding({ profile: 'cornice-plain', path: loop(VAULT_SPRING_Y - 0.6), closed: true, height: 0.6, projection: 0.5 })],
   ]);
   kit.add(lines, palette.limestone, identity);
   // The end walls over the balconies, from the galleries' ceiling to the vault's springing.
   for (const x of [X0, X1]) addBox(kit, palette.plaster, x - 0.3, CLERESTORY_FOOT, Z0, x + 0.3, VAULT_SPRING_Y, Z1);
-  // Stone balustrades across both balconies on the second floor (P7: turned balusters at the far end).
-  const rail = balustrade({ length: SPAN - 0.9, height: 1.05, balusterSpacing: 0.32 });
-  const railStone = merged('armor-court-balustrade', [[rail.rail], [rail.plinth], [rail.posts]]);
-  for (const [x, turn] of [[X0 + 0.25, -Math.PI / 2], [X1 - 0.25, Math.PI / 2]] as const) {
-    const m = placed(x, LEVEL_2_NORTH, CZ, turn);
-    kit.add(railStone, palette.limestone, m);
-    for (const b of rail.balusters) kit.add(rail.baluster, palette.limestone, m.clone().multiply(b));
-  }
 }
 
 /** The procession of mounted armours, the banners on the long walls, two ring chandeliers, glazed cases and the organ case on the north balcony. */
@@ -209,7 +213,7 @@ function buildParade(kit: Kit): void {
   // Two ring chandeliers hung from the vault's crown.
   const drop = VAULT_CROWN_Y - (LEVEL_1 + 11.5);
   const ring = chandelier(drop);
-  for (const x of [CX - LENGTH / 4, CX + LENGTH / 4]) kit.add(ring, mmwMaterials.gilt, placed(x, VAULT_CROWN_Y, CZ));
+  const gilt: [BufferGeometry, Matrix4][] = [CX - LENGTH / 4, CX + LENGTH / 4].map((x) => [ring, placed(x, VAULT_CROWN_Y, CZ)]);
   // Glazed cases against the long walls, between the doors.
   const caseXs = [61.0, 70.4, 79.4, 88.4] as const;
   for (const x of caseXs) {
@@ -224,22 +228,28 @@ function buildParade(kit: Kit): void {
   const organ = organCase();
   const m = placed(X1 + 0.3, LEVEL_2_NORTH, CZ, -Math.PI / 2);
   kit.add(organ.case, palette.wood, m);
-  kit.add(organ.pipes, mmwMaterials.gilt, m);
+  gilt.push([organ.pipes, m]);
+  kit.add(merged('armor-gilt', gilt), mmwMaterials.gilt, new Matrix4());
 }
 
 /** The clerestory walls with their windows, the barrel vault and the gabled roof over the court. */
 function buildVault(kit: Kit): void {
   const [rx0, , rx1] = ARMOR_ROOF;
-  const width = rx1 - rx0;
+  // Stop the long walls against the inner faces of the end walls, leaving each corner of the clerestory solid once.
+  const width = rx1 - rx0 - CLERESTORY_T;
   const centre = (rx0 + rx1) / 2;
   const openings = Array.from({ length: WINDOWS }, (_, k) => ({ shape: 'arch' as const, x: windowX(k) - centre, y: WINDOW_SILL - CLERESTORY_FOOT, width: WINDOW_WIDTH, height: WINDOW_HEIGHT }));
-  // One wall geometry serves both sides: the north side's is the south side's turned half round, so its windows mirror about the court's centre.
+  // A half-turn about Y reverses the north wall's horizontal axis. Keep both sets of openings in register with the vault.
   const south = wall({ width, height: EAVES_Y - CLERESTORY_FOOT, thickness: CLERESTORY_T, openings });
   const north = wall({ width, height: EAVES_Y - CLERESTORY_FOOT, thickness: CLERESTORY_T, openings: openings.map((o) => ({ ...o, x: -o.x })) });
-  kit.add(south, palette.limestone, placed(centre, CLERESTORY_FOOT, Z0));
-  kit.add(north, palette.limestone, placed(centre, CLERESTORY_FOOT, Z1, Math.PI));
-  // Gable end walls.
-  for (const x of [rx0, rx1]) addBox(kit, palette.limestone, x - CLERESTORY_T / 2, CLERESTORY_FOOT, Z0 - CLERESTORY_T, x + CLERESTORY_T / 2, EAVES_Y, Z1 + CLERESTORY_T);
+  const roof = gableRoof();
+  kit.add(merged('armor-clerestory', [
+    [south, placed(centre, CLERESTORY_FOOT, Z0)],
+    [north, placed(centre, CLERESTORY_FOOT, Z1, Math.PI)],
+    [roof.gables],
+    ...[rx0, rx1].map((x) =>
+      [UNIT_BOX, boxMatrix(x - CLERESTORY_T / 2, CLERESTORY_FOOT, Z0 - CLERESTORY_T, x + CLERESTORY_T / 2, EAVES_Y, Z1 + CLERESTORY_T)] as const),
+  ]), palette.limestone, new Matrix4());
   // Clerestory glazing, set back in the reveals; seen from the court, its fronts face in.
   const glazing = windowUnit({ width: WINDOW_WIDTH, height: WINDOW_HEIGHT, shape: 'arch', cols: 3, rows: 2, frame: 0.1, bar: 0.05 });
   const glazingMetal = merged('armor-clerestory-metal', [[glazing.frame], [glazing.bars]]);
@@ -252,15 +262,15 @@ function buildVault(kit: Kit): void {
   }
   // The vault: plain and cream-white (P7; Robinson in 1910), pierced by the windows' lunettes.
   const vault = lunetteVault({ span: SPAN, rise: VAULT_RISE, length: LENGTH, windows: Array.from({ length: WINDOWS }, (_, k) => windowX(k) - CX), width: WINDOW_WIDTH, sill: WINDOW_SILL - VAULT_SPRING_Y, jamb: WINDOW_JAMB - VAULT_SPRING_Y });
-  kit.add(vault, mmwMaterials.vaultCream, placed(CX, VAULT_SPRING_Y, CZ));
   // Tympana closing the vault's ends over the end walls.
   const end = tympanum();
-  kit.add(end, mmwMaterials.vaultCream, placed(X0, VAULT_SPRING_Y, CZ, Math.PI / 2));
-  kit.add(end, mmwMaterials.vaultCream, placed(X1, VAULT_SPRING_Y, CZ, -Math.PI / 2));
-  // Gabled metal roof from the eaves to a ridge along the court's axis, over limestone gables.
-  const roof = gableRoof();
-  kit.add(roof.roof, palette.roofLead, placed(0, 0, 0));
-  kit.add(roof.gables, palette.limestone, placed(0, 0, 0));
+  const plaster = merged('armor-vault', [
+    [vault],
+    [end, placed(-LENGTH / 2, 0, 0, Math.PI / 2)],
+    [end, placed(LENGTH / 2, 0, 0, -Math.PI / 2)],
+  ]);
+  kit.add(plaster, mmwMaterials.vaultCream, placed(CX, VAULT_SPRING_Y, CZ));
+  kit.add(roof.roof, palette.roofLead, new Matrix4());
 }
 
 let tympanumCache: BufferGeometry | null = null;

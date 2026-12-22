@@ -26,7 +26,7 @@ export interface LunetteVaultParams {
 
 /** Segments over the vault's crown band; samples across each window's head (cosine-spaced, dense at the springings). */
 const CROWN_STEPS = 40;
-const HEAD_SAMPLES = 20;
+const HEAD_STEPS = 12; // per quarter-circle
 /** The vault's thickness at its crown, and over the tunnels' heads, metres. */
 const BACK = 0.3;
 
@@ -37,74 +37,66 @@ export function lunetteVault(p: LunetteVaultParams): BufferGeometry {
   const at = (x: number, phi: number): Vector3 => new Vector3(x, p.rise * Math.sin(phi), a * Math.cos(phi));
   /** Angle on the +Z side where the intrados reaches height y. */
   const phiAt = (y: number): number => Math.asin(Math.min(1, Math.max(0, y / p.rise)));
-  const headTop = (dx: number): number => p.jamb + Math.sqrt(Math.max(0, r * r - dx * dx));
-  /** Sample x positions across a window centred at xc, from xc − r to xc + r. */
-  const samples = (xc: number): number[] => Array.from({ length: HEAD_SAMPLES + 1 }, (_, k) => xc - r * Math.cos((Math.PI * k) / HEAD_SAMPLES));
+  const centres = [...p.windows].sort((x, y) => x - y);
   const b = new MeshBuilder();
 
-  const edges = new Set<number>([-L, L]);
-  for (const xc of p.windows) for (const x of samples(xc)) edges.add(x);
-  for (let x = -L; x < L; x += 1.5) if (!p.windows.some((xc) => Math.abs(x - xc) < r)) edges.add(x);
-  const xs = [...edges].filter((x) => x >= -L && x <= L).sort((u, v) => u - v);
-
-  /**
-   * The angular ranges of the intrados kept at x, each with its segment count. Every slice breaks at the same angles (the sill's and the jambs' heights), so
-   * neighbouring slices share their edge vertices and no T-junction cracks open; across a window the jamb band is the hole and the crown band starts at the head.
-   */
-  const lo = phiAt(p.sill);
-  const jamb = phiAt(p.jamb);
-  const kept = (x: number, xc: number | undefined): [number, number, number][] => {
-    if (xc === undefined) {
-      return [
-        [0, lo, 1],
-        [lo, jamb, 1],
-        [jamb, Math.PI - jamb, CROWN_STEPS],
-        [Math.PI - jamb, Math.PI - lo, 1],
-        [Math.PI - lo, Math.PI, 1],
-      ];
-    }
-    const hi = phiAt(headTop(x - xc));
-    return [
-      [0, lo, 1],
-      [hi, Math.PI - hi, CROWN_STEPS],
-      [Math.PI - lo, Math.PI, 1],
-    ];
+  // A barrel is straight along its axis. Cut it in horizontal courses, splitting a course only where a window
+  // breaks it. A window's many head samples need not be carried over the vault's whole crown.
+  const vertex = (x: number, phi: number): number => {
+    const normal = new Vector3(0, -Math.sin(phi) / p.rise, -Math.cos(phi) / a).normalize();
+    return b.vertexAt(at(x, phi), normal, x, a * phi);
+  };
+  const strip = (x0: number, x1: number, phi: number, x2: number, x3: number, next: number): void => {
+    const l = vertex(x0, phi), r = vertex(x1, phi), u = vertex(x2, next), v = vertex(x3, next);
+    if (next > phi) b.quad(l, u, v, r);
+    else b.quad(l, r, v, u);
+  };
+  const whole = (xs: readonly number[], phi: number, next: number): void => {
+    for (let k = 1; k < xs.length; k++) strip(xs[k - 1] ?? -L, xs[k] ?? L, phi, xs[k - 1] ?? -L, xs[k] ?? L, next);
   };
 
-  for (let i = 0; i + 1 < xs.length; i += 1) {
-    const x0 = xs[i] ?? 0;
-    const x1 = xs[i + 1] ?? 0;
-    if (x1 - x0 < 1e-6) continue;
-    const mid = (x0 + x1) / 2;
-    const xc = p.windows.find((c) => Math.abs(mid - c) < r);
-    const r0 = kept(x0, xc);
-    const r1 = kept(x1, xc);
-    r0.forEach((range, k) => {
-      const [s0, e0, steps] = range;
-      const [s1, e1] = r1[k] ?? range;
-      const rows: Vector3[][] = [];
-      for (let j = 0; j <= steps; j += 1) {
-        const t = j / steps;
-        rows.push([at(x0, s0 + (e0 - s0) * t), at(x1, s1 + (e1 - s1) * t)]);
-      }
-      // u along X, v round the arc from +Z over the top: their cross product points away from the axis, so flip to face the room.
-      b.grid(rows, { flip: true });
-    });
+  // Half widths of the window from sill to crown. A shared row at each change of slope keeps both
+  // the piers and the little tunnel soffits on exactly the same edge. Include a true apex.
+  const opening: [number, number][] = [[r, p.sill]];
+  for (let i = 1; i <= 3; i++) opening.push([r, p.sill + (p.jamb - p.sill) * i / 3]);
+  for (let i = 1; i < HEAD_STEPS; i++) {
+    const angle = Math.PI / 2 * i / HEAD_STEPS;
+    opening.push([r * Math.cos(angle), p.jamb + r * Math.sin(angle)]);
   }
+  opening.push([0, p.jamb + r]);
+  const sill = [-L, ...centres.flatMap((x) => [x - r, x + r]), L];
+  for (const side of [1, -1]) {
+    const angle = (y: number): number => side > 0 ? phiAt(y) : Math.PI - phiAt(y);
+    whole(sill, angle(0), angle(p.sill));
+    for (let i = 1; i < opening.length; i++) {
+      const [w0, y0] = opening[i - 1] ?? [r, p.sill];
+      const [w1, y1] = opening[i] ?? [0, p.jamb + r];
+      let x0 = -L, x1 = -L;
+      for (const x of centres) {
+        strip(x0, x - w0, angle(y0), x1, x - w1, angle(y1));
+        x0 = x + w0;
+        x1 = x + w1;
+      }
+      strip(x0, L, angle(y0), x1, L, angle(y1));
+    }
+  }
+  const apex = phiAt(p.jamb + r);
+  const crown = (i: number): number => apex + (Math.PI - 2 * apex) * i / CROWN_STEPS;
+  const bays = [-L, ...centres, L];
+  for (let i = 1; i <= CROWN_STEPS; i++) whole(bays, crown(i - 1), crown(i));
 
-  // The tunnels: each window's outline (up the +x jamb, over the head, down the −x jamb, along the sill) swept from the wall plane to the intrados.
-  for (const xc of p.windows) {
-    const head = samples(xc).reverse().map((x): [number, number] => [x, headTop(x - xc)]);
-    const outline: [number, number][] = [[xc + r, p.sill], ...head, [xc - r, p.sill]];
+  // Sill, jambs and round head of each tunnel. The outline faces the opening from the stone on both sides.
+  for (const xc of centres) {
+    const outline = [...opening, ...opening.slice(0, -1).reverse().map(([x, y]) => [-x, y] as const)];
     for (const side of [1, -1]) {
-      for (let k = 0; k < outline.length; k += 1) {
+      for (let k = 0; k < outline.length; k++) {
         const pa = outline[k];
         const pb = outline[(k + 1) % outline.length];
         if (pa === undefined || pb === undefined) continue;
         const za = side * a * Math.cos(phiAt(pa[1]));
         const zb = side * a * Math.cos(phiAt(pb[1]));
-        const quad = [new Vector3(pa[0], pa[1], side * a), new Vector3(pb[0], pb[1], side * a), new Vector3(pb[0], pb[1], zb), new Vector3(pa[0], pa[1], za)];
-        // Counter-clockwise seen from +Z, so on the +Z side each quad faces into the tunnel; the −Z side mirrors it.
+        const xa = xc + pa[0], xb = xc + pb[0];
+        const quad = [new Vector3(xa, pa[1], side * a), new Vector3(xb, pb[1], side * a), new Vector3(xb, pb[1], zb), new Vector3(xa, pa[1], za)];
         b.polygon(side > 0 ? quad : quad.reverse());
       }
     }

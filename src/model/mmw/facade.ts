@@ -21,7 +21,6 @@ import {
   END_TIER,
   ENTABLATURE_TOP_Y,
   ENTABLATURE_Y,
-  GIANT_PILASTER_PROJECTION,
   GIANT_PILASTER_WIDTH,
   NICHE_CROWN_Y,
   NICHE_WIDTH,
@@ -31,9 +30,10 @@ import {
   PILASTER_WIDTH,
   WATER_TABLE_Y,
 } from './dims.js';
-import { archBay, archWindow, baseWindowUnit, crownKeystone, doorBay, endBay, linkDoor, nicheArchivolt, pier, WALL_FOOT_Y, windowArchivolt } from './facade-parts.js';
+import { archWindow, baseWindowUnit, crownKeystone, frontWall, linkDoor, nicheArchivolt, pavilionScroll, WALL_FOOT_Y, windowArchivolt } from './facade-parts.js';
 import { frontPath, linesPath, pilasterStations, placedBays, tierGroups } from './facade-layout.js';
 import type { Front, Run } from './facade-layout.js';
+import { giantPilaster } from './facade-pilaster.js';
 import { merged } from './merge.js';
 import { boxMatrix, onFacade, onLine, UNIT_BOX } from './shapes.js';
 import type { FacadeLine } from './shapes.js';
@@ -53,24 +53,15 @@ function addTrim(kit: Kit, line: FacadeLine, a0: number, a1: number, y0: number,
 }
 
 /**
- * The wall masses: one module per window bay, piers scaled to their width (with the run's corner extensions), all rising from the foot to their tier's wall top;
- * and the end pavilion's seam wall over the link's roof, a party wall's depth inside the pavilion, up to the parapet.
+ * Join the front's continuous runs at the corners set out in facade-layout.ts. The seam wall over the roof stays separate,
+ * since it overlaps the return behind the corner. Its box instances with the other party walls.
  */
 export function buildFrontWalls(kit: Kit, front: Front): void {
-  for (const placed of placedBays(front)) {
-    const { run: r, bay, start, centre } = placed;
-    if (bay.kind === 'pier') {
-      const first = start === 0;
-      const last = Math.abs(start + bay.width - r.line.length) < 1e-6;
-      const a0 = first ? -r.extendStart : start;
-      const a1 = last ? r.line.length + r.extendEnd : start + bay.width;
-      if (a1 - a0 < 1e-6) continue;
-      kit.add(pier(r.tier), palette.limestone, onFacade(r.line, (a0 + a1) / 2, WALL_FOOT_Y, 0, a1 - a0, 1, 1));
-      continue;
-    }
-    const geometry = bay.kind === 'arch' || bay.kind === 'giant' ? archBay(r.tier) : bay.kind === 'door' ? doorBay(r.tier) : endBay(bay.width, r.tier);
-    kit.add(geometry, palette.limestone, onFacade(r.line, centre, WALL_FOOT_Y));
-  }
+  const walls = front.runs.map((r) => {
+    const { geometry, centre } = frontWall(r);
+    return [geometry, onFacade(r.line, centre, WALL_FOOT_Y)] as const;
+  });
+  kit.add(merged('front-walls-' + front.name, walls), palette.limestone, new Matrix4());
   const { seam } = front;
   const [x0, z0] = onLine(seam.line, 0, -PARTY_WALL);
   const [x1, z1] = onLine(seam.line, seam.line.length, 0);
@@ -113,8 +104,7 @@ function pilasterOf(r: Run): { readonly width: number; readonly geometry: Buffer
   if (r.order === 'none') return null;
   if (r.order === 'giant') {
     const top = r.tier.architraveY ?? r.tier.corniceY;
-    const shaft = pilaster({ order: 'corinthian', width: GIANT_PILASTER_WIDTH, projection: GIANT_PILASTER_PROJECTION, height: top - WATER_TABLE_Y, fluted: true });
-    return { width: GIANT_PILASTER_WIDTH, geometry: merged(`front-pilaster-giant-${r.tier.name}`, [[shaft]]) };
+    return { width: GIANT_PILASTER_WIDTH, geometry: giantPilaster(top - WATER_TABLE_Y) };
   }
   const shaft = pilaster({ order: 'doric', width: PILASTER_WIDTH, projection: PILASTER_PROJECTION, height: ENTABLATURE_Y - WATER_TABLE_Y, fluted: false });
   const pierBox = boxMatrix(-PILASTER_WIDTH / 2, ENTABLATURE_TOP_Y - WATER_TABLE_Y, 0, PILASTER_WIDTH / 2, r.tier.corniceY - WATER_TABLE_Y, 0.12);
@@ -123,10 +113,16 @@ function pilasterOf(r: Run): { readonly width: number; readonly geometry: Buffer
 
 /** The orders: pilasters (with the Tuscan strips' attic piers), and each arch's archivolt and keystone (one geometry each). */
 export function buildFrontOrders(kit: Kit, front: Front): void {
+  // The large Corinthian orders remain instanced. The lighter archivolts and Tuscan strips make one trim per front.
+  const trim: [BufferGeometry, Matrix4][] = [];
   for (const r of front.runs) {
     const p = pilasterOf(r);
     if (p !== null) {
-      for (const at of pilasterStations(r, p.width / 2)) kit.add(p.geometry, palette.limestone, onFacade(r.line, at, WATER_TABLE_Y));
+      for (const at of pilasterStations(r, p.width / 2)) {
+        const m = onFacade(r.line, at, WATER_TABLE_Y);
+        if (r.order === 'giant') kit.add(p.geometry, palette.limestone, m);
+        else trim.push([p.geometry, m]);
+      }
     }
   }
   const key = crownKeystone();
@@ -135,9 +131,10 @@ export function buildFrontOrders(kit: Kit, front: Front): void {
   const nicheTrim = merged('front-niche-trim', [[nicheArchivolt()], [key, lift(NICHE_WIDTH / 2)]]);
   for (const { run: r, bay, centre } of placedBays(front)) {
     if (bay.kind === 'pier') continue;
-    if (bay.kind === 'end') kit.add(nicheTrim, palette.limestone, onFacade(r.line, centre, NICHE_CROWN_Y - NICHE_WIDTH / 2));
-    else kit.add(archTrim, palette.limestone, onFacade(r.line, centre, ARCH_CROWN_Y - ARCH_WIDTH / 2));
+    if (bay.kind === 'end') trim.push([nicheTrim, onFacade(r.line, centre, NICHE_CROWN_Y - NICHE_WIDTH / 2)]);
+    else trim.push([archTrim, onFacade(r.line, centre, ARCH_CROWN_Y - ARCH_WIDTH / 2)]);
   }
+  kit.add(merged('front-secondary-trim-' + front.name, trim), palette.limestone, new Matrix4());
 }
 
 /** The links' main entablature ([E43]): architrave 0.3, frieze 0.3 and a cornice of 0.55. */
@@ -176,10 +173,18 @@ export function buildFrontCornices(kit: Kit, front: Front): void {
   ]);
   kit.add(lines, palette.limestone, new Matrix4());
   groups.forEach(({ tier, lines: faces, crown }) => {
-    const modillion = crown.modillion;
-    if (modillion !== undefined) crown.modillions.forEach((m) => { kit.add(modillion, palette.limestone, m); });
-    const dentil = crown.dentil;
-    if (dentil !== undefined) crown.dentils.forEach((m) => { kit.add(dentil, palette.limestone, m); });
+    if (crown.modillion !== undefined) {
+      const scroll = pavilionScroll(tier);
+      for (const m of crown.modillions) kit.add(scroll, palette.limestone, m);
+    }
+    // Both sizes of dentils are rectangular. Scale one trim box at each of the original stations.
+    if (crown.dentil !== undefined) {
+      const bounds = crown.dentil.boundingBox;
+      if (bounds === null) throw new Error('Dentil without bounds');
+      const { min, max } = bounds;
+      const block = boxMatrix(min.x, min.y, min.z, max.x, max.y, max.z);
+      for (const m of crown.dentils) kit.add(TRIM_BOX, palette.limestone, m.clone().multiply(block));
+    }
     faces.forEach((line) => {
       const r = front.runs.find((x) => x.line === line);
       const a0 = -(r?.extendStart ?? 0);
