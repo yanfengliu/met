@@ -14,6 +14,8 @@ const FOLLOWS = 0.87;
 /** The light (./gaze.ts) that a settled eye draws as `KEY`: across the avenue, facing the sunlit front. */
 const REFERENCE = 0.68;
 const KEY = 0.58;
+/** This near its goal, in stops, the eye has arrived: a third of a per cent of the light, which nobody sees. */
+const THERE = 0.005;
 const MIN = -3;
 const MAX = 7;
 
@@ -52,9 +54,9 @@ export class Eye {
   /** The light in view it last looked at. */
   get light(): number { return this.seen; }
 
-  /** Whether it has come within a hundredth of a stop of its goal. */
+  /** Whether it has arrived. */
   get still(): boolean {
-    return this.held || this.at === null || Math.abs(this.goal - this.at) < 0.01;
+    return this.held || this.at === null || this.at === this.goal;
   }
 
   /** Looks at `light` and moves toward it for `seconds`; the first look, and a jump to a new place, settle at once. */
@@ -68,7 +70,9 @@ export class Eye {
     }
     const gap = this.at - this.goal;
     // A falling exposure is an eye meeting light.
-    this.at = this.goal + gap * Math.exp(-Math.max(0, seconds) / (gap > 0 ? TO_LIGHT : TO_DARK));
+    const left = gap * Math.exp(-Math.max(0, seconds) / (gap > 0 ? TO_LIGHT : TO_DARK));
+    // It ends at its goal and not merely near it, so that the same place looks the same however one came to it.
+    this.at = Math.abs(left) < THERE ? this.goal : this.goal + left;
   }
 
   reset(): void {

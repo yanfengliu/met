@@ -23,6 +23,18 @@ describe('the visitor\'s eye', () => {
     expect(goal - after(0.25, 1 / 60)).toBeGreaterThan(2);
     expect(goal - after(3, 1 / 60)).toBeLessThan(0.05);
   });
+  it('arrives: the same place looks the same from wherever one came', () => {
+    const from = (start: number): Eye => {
+      const eye = new Eye();
+      eye.look(start, 0);
+      for (let i = 0; i < 60 * 6; i += 1) eye.look(0.2, 1 / 60);
+      return eye;
+    };
+    for (const start of [STREET, HALL]) {
+      expect(from(start).stops).toBe(settled(0.2));
+      expect(from(start).still).toBe(true);
+    }
+  });
   it('meets light faster than it meets the dark', () => {
     const into = (from: number, to: number): number => {
       const eye = new Eye();

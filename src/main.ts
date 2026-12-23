@@ -449,6 +449,7 @@ async function boot(mount: MountViewer, upload: UploadTexture): Promise<void> {
       buildMs,
       get readyMs() { return readyMs; },
       get framesRendered() { return frames; },
+    get sky() { return snapshot({ whole: viewer.env.skyWhole() }); },
       get lastDrawn() { return snapshot({ frame: frames, camera: vec(drawnFrom), doors: drawnDoors }); },
     }),
     benchmark: (count: number) => viewer.benchmark(count),

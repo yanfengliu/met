@@ -91,6 +91,20 @@ export async function settle(page: Page): Promise<void> {
   await page.evaluate(() => new Promise<void>((resolve) => { requestAnimationFrame(() => { requestAnimationFrame(() => { resolve(); }); }); }));
 }
 
+/**
+ * Makes ready for comparing pictures: holds the museum's time (P), so that nothing in it moves by itself, and waits for what settles in the visitor's own time,
+ * the clouds' large picture (src/viewer/light/clouds.ts) and the eye (src/viewer/light/eye.ts), which takes some seconds from sun to shade.
+ */
+export async function still(page: Page): Promise<void> {
+  if (!(await facts(page)).time.held) await page.keyboard.press('KeyP');
+  await settle(page);
+  await page.waitForFunction(() => {
+    const met = window.__met;
+    return met !== undefined && met.time.held && met.sky.whole && met.eye.stops === met.eye.target;
+  }, undefined, { timeout: 12_000 * throttleRate() });
+  await settle(page);
+}
+
 /** Mean luminance (0-255) of each cell of a `cols` x `rows` grid over the canvas, top row first, read from the drawing buffer. */
 export async function lumaGrid(page: Page, cols = 16, rows = 9): Promise<number[]> {
   await settle(page);

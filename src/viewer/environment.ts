@@ -71,6 +71,8 @@ export interface Environment {
   readonly field: LightField;
   /** Paints more of the clouds, or all the rest of them; says whether the sky now looks different. */
   readonly paintClouds: (all: boolean) => boolean;
+  /** Whether the clouds are painted to the end; the sky shows a small picture of them until then. */
+  readonly skyWhole: () => boolean;
   readonly groundY: number;
   /**
    * What polished steel mirrors (./steel-environment.ts) and the room it takes its diffuse light from, given to its materials as the viewer attaches
@@ -147,5 +149,5 @@ export function createEnvironment(renderer: WebGLRenderer, scene: Scene, bounds:
     if (whole !== null) showClouds(sky, whole);
     return whole !== null;
   };
-  return { sky, clearSky, ground, sun, shadows, field, paintClouds, groundY, steel };
+  return { sky, clearSky, ground, sun, shadows, field, paintClouds, skyWhole: () => clouds?.done ?? true, groundY, steel };
 }

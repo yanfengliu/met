@@ -10,7 +10,7 @@ import { expect, test } from '@playwright/test';
 import { Box3, Vector3 } from 'three';
 
 import { DEFAULT_FOV, PRESETS, resolvePreset } from '../../src/viewer/presets.js';
-import { centreOf, changedCells, cornerCells, cornerReach, distance, facts, lumaGrid, open, openMenu, press, settle, settledCamera, watchErrors } from './helpers.js';
+import { centreOf, changedCells, cornerCells, cornerReach, distance, facts, lumaGrid, open, openMenu, press, settle, settledCamera, still, watchErrors } from './helpers.js';
 
 test.describe('the View menu', () => {
   let errors: { expectClean: () => void };
@@ -85,6 +85,7 @@ test.describe('the View menu', () => {
     await openMenu(page, 'view-menu');
     await press(page, 'preset-front');
     await page.keyboard.press('Escape');
+    await still(page);
     const uncut = await lumaGrid(page, 32, 18);
     await openMenu(page, 'view-menu');
     await press(page, 'cut-toggle');
@@ -117,6 +118,7 @@ test.describe('the View menu', () => {
     await expect(page.getByTestId('cut-toggle')).toHaveAttribute('aria-pressed', 'false');
     await expect(page.getByTestId('cut-value')).toHaveText('off');
     await page.keyboard.press('Escape');
+    await still(page);
     expect(changedCells(uncut, await lumaGrid(page, 32, 18)), 'with the cut off the canvas is as before').toEqual([]);
   });
 });

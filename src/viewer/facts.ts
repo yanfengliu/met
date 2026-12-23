@@ -81,6 +81,8 @@ export interface MetFacts {
   readonly steel: SteelFacts;
   /** The visitor's eye (src/viewer/light/eye.ts): its exposure in stops, the one it is settling to, and the light in view it read that from. */
   readonly eye: { readonly stops: number; readonly target: number; readonly light: number };
+  /** Whether the clouds are painted to the end (src/viewer/light/clouds.ts): a second or so after the first frame. */
+  readonly sky: { readonly whole: boolean };
   readonly perf: {
     /**
      * Milliseconds of the model's build: every step's `build` and its meshes (performance marks met:build-start, met:build-end).

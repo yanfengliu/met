@@ -4,6 +4,7 @@
  */
 import { expect, test } from '@playwright/test';
 
+import { POOL_START } from '../../src/model/roche-north/fountain-flow.js';
 import { changedCells, distance, facts, lumaGrid, open, openMenu, press, settle, watchErrors } from './helpers.js';
 
 test.use({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1 });
@@ -12,7 +13,7 @@ const beside = 'cam=65.729,5.036,-113.55,64.934,4.779,-114.10';
 
 test('P holds time, the full stop moves it by a step, R starts it again', async ({ page }) => {
   const errors = watchErrors(page);
-  const first = await open(page, beside);
+  await open(page, beside);
   const note = page.getByTestId('time-note');
   await page.waitForFunction(() => (window.__met?.time.step ?? 0) > 30 && window.__met?.detail.wanted === window.__met?.detail.drawn);
   await expect(note).toBeHidden();
@@ -46,7 +47,7 @@ test('P holds time, the full stop moves it by a step, R starts it again', async 
   await settle(page);
   const again = await facts(page);
   expect(again.time).toEqual({ step: 0, held: true });
-  expect(again.water?.time).toBeCloseTo(first.water?.time ?? 0, 2);
+  expect(again.water?.time).toBeCloseTo(POOL_START, 5);
 
   await page.keyboard.press('KeyP');
   await page.waitForFunction(() => (window.__met?.time.step ?? 0) > 10);
