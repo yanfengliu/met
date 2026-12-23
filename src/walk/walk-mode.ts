@@ -188,9 +188,10 @@ export class WalkMode {
 
   /**
    * Enters walk mode at the spawn `id` or the place given (a spawn of the query's own, src/walk/spawns.ts `placeOf`), or where the walker last stood, or at
-   * the default spawn; an unknown id warns and is treated as none.
+   * the default spawn; an unknown id warns and is treated as none. A page that opens in walk mode (`atLoad`) leaves the pointer free, whatever was
+   * clicked while it loaded.
    */
-  enter(id: string | Spawn | null = null): void {
+  enter(id: string | Spawn | null = null, atLoad = false): void {
     let spawn = id === null ? undefined : typeof id === 'string' ? spawnById(id) : id;
     if (typeof id === 'string' && spawn === undefined) {
       this.warn(`Walk spawn "${id}" names no spawn; use one of ${SPAWNS.map((s) => s.id).join(', ')}. The walk starts at ${this.placed ? 'the last place walked' : DEFAULT_SPAWN}.`);
@@ -204,7 +205,7 @@ export class WalkMode {
     this.seen = null;
     this.tell(null);
     this.host.rig.setWalking(true);
-    this.askLock();
+    if (!atLoad) this.askLock();
   }
 
   /** Builds and places at once, without waiting a frame for the status line (capture mode). */
@@ -436,7 +437,7 @@ export class WalkMode {
 
   /**
    * On entering: asks for pointer lock where the browser can give it now, in a user's gesture (the F key, a click of the Walk toggle or a spawn) that
-   * was not a finger's or a pen's tap. Without a gesture, as at load with `walk=1`, the browser would refuse, so the first click asks. While the page's
+   * was not a finger's or a pen's tap. Without a gesture the browser would refuse, so the first click asks, as it does after a load. While the page's
    * own release of the lock is on its way, it asks once that release is told (`relock`).
    */
   private askLock(): void {

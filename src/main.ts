@@ -242,12 +242,12 @@ async function boot({ mount, drawn }: Boot, helpers: Helpers): Promise<void> {
     if (next !== floors.id) chooseFloor(next);
   };
   /** Into walk mode (at `spawn`, a spawn's id or a place, or as walk-mode.ts decides): the floor view ends as with All, and the preset in view goes off, as for a move by the user. */
-  const enterWalk = (spawn: string | Spawn | null): void => {
+  const enterWalk = (spawn: string | Spawn | null, atLoad = false): void => {
     if (floors.show(null)) cutChanged();
     atFloor = false;
     view = null;
     atPreset = false;
-    walk.enter(spawn);
+    walk.enter(spawn, atLoad);
     needsRender = true;
   };
   const ui = createUi(
@@ -324,7 +324,7 @@ async function boot({ mount, drawn }: Boot, helpers: Helpers): Promise<void> {
     // A spawn's id, or a place of the query's own (src/walk/spawns.ts `startOf`).
     const start = startOf(query.spawn);
     if (start.warning !== null) warnings.push(start.warning);
-    enterWalk(query.spawn === null ? gallerySpawn(view) : start.spawn);
+    enterWalk(query.spawn === null ? gallerySpawn(view) : start.spawn, true);
     // Capture mode shows the walker's view from its first frame.
     if (query.shot) walk.prepareNow();
     if (query.shot) performance.mark('met:walk-placed');

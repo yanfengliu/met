@@ -5,7 +5,7 @@
  * drives one. Events go as the browser sends them: a press to the document's capture listeners and then the canvas, a move or a release bubbling to
  * the document, a key to the document; while the document holds a lock, every pointer at the lock's place, its travel in movementX and movementY, as
  * Chrome 156 reports a finger's moves under a locked mouse (a probe of CDP touch events, 2026-10-29).
- * - Entering in a user's gesture by a mouse or the keyboard asks for the lock once; without a gesture (as at load with `walk=1`), or after a finger's
+ * - Entering in a user's gesture by a mouse or the keyboard asks for the lock once; without a gesture, at load (`walk=1`), or after a finger's
  *   or a pen's press, it asks for none; a key after a finger's press asks (review 0, F1), but not a held key's repeat (review 1, F15).
  * - The locked mouse turns the view by its movement, `LOOK_PER_PIXEL` a pixel, right for right and up for up, with no button held; a finger still
  *   drags to look while the mouse is locked, by its movement, setting no capture, and its drag ends wherever it lifts (review 0, F0); a drag the lock
@@ -139,9 +139,12 @@ describe('pointer lock in walk mode', () => {
     walk.exit();
     activation.isActive = false;
     walk.enter('plaza');
-    expect(canvas.requests, 'entered with no gesture, as at load with walk=1').toBe(1);
+    expect(canvas.requests, 'entered with no gesture').toBe(1);
     walk.exit();
     activation.isActive = true;
+    walk.enter('plaza', true);
+    expect(canvas.requests, 'entered at load (walk=1), the page clicked while it loaded').toBe(1);
+    walk.exit();
     for (const kind of ['touch', 'pen']) {
       doc.dispatchEvent(pointer('pointerdown', { pointerType: kind }));
       walk.enter('plaza');
