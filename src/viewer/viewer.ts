@@ -8,7 +8,7 @@ import type { Box3, InstancedMesh, Material, Object3D, Ray } from 'three';
 
 import { configureStage, resizeViewport } from '../simu/render.js';
 import { Avenue } from './avenue.js';
-import { HallMirror } from './hall-mirror.js';
+import { FloorMirror } from './floor-mirror.js';
 import { PavingLight } from './paving-light.js';
 import { EngelhardWater } from './engelhard-water.js';
 import { CameraRig } from './camera-rig.js';
@@ -69,7 +69,7 @@ export interface Boot {
 export class Viewer {
   readonly water: EngelhardWater | null;
   private readonly paving: PavingLight | null;
-  private readonly hallFloor: HallMirror | null;
+  private readonly floors: FloorMirror | null;
   private readonly street: Avenue | null;
   readonly scene = new Scene();
   readonly rig: CameraRig;
@@ -138,7 +138,7 @@ export class Viewer {
     if (this.street) this.scene.add(this.street);
     this.contacts?.under(this.env.clearSky);
     this.paving = this.contacts && model.fountains ? new PavingLight(this.scene) : null;
-    this.hallFloor = this.contacts && model.fountains ? new HallMirror(this.scene, this.env.field.reader) : null;
+    this.floors = this.contacts && model.fountains ? new FloorMirror(this.scene, this.env.field.reader) : null;
     this.water = model.fountains ? new EngelhardWater(this.scene, this.contacts !== null) : null;
     this.attach(model.materials);
     this.capPass = new CapPass(model.capped, this.cut.capMaterial);
@@ -242,11 +242,11 @@ export class Viewer {
     if (!this.cut.enabled) this.env.shadows.follow(rig.camera.position);
     this.street?.update(rig.camera.position, this.cut.enabled);
     this.paving?.clear();
-    this.hallFloor?.clear();
+    this.floors?.clear();
     this.water?.reflect(renderer, rig.camera);
     if (!this.cut.enabled) {
       this.paving?.reflect(renderer, rig.camera);
-      this.hallFloor?.reflect(renderer, rig.camera);
+      this.floors?.reflect(renderer, rig.camera);
     }
     renderer.toneMappingExposure = this.eye.exposure;
     if (this.contacts) {
