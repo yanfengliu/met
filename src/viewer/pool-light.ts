@@ -18,7 +18,8 @@ const normal = new Plane();
 const direction = new Vector3();
 const clip = new Vector4(), corner = new Vector4();
 
-export function reflectedView(eye: PerspectiveCamera, mirror: PerspectiveCamera, height = level): boolean {
+/** `mirror` becomes `eye` as the level surface at `height` shows it; what stands less than `clear` over the surface is left out. */
+export function reflectedView(eye: PerspectiveCamera, mirror: PerspectiveCamera, height = level, clear = 0): boolean {
   if (eye.position.y <= height + 1e-5) return false;
   mirror.copy(eye, false);
   mirror.position.y = 2 * height - eye.position.y;
@@ -26,7 +27,7 @@ export function reflectedView(eye: PerspectiveCamera, mirror: PerspectiveCamera,
   eye.getWorldDirection(direction);
   mirror.lookAt(direction.reflect(up).add(mirror.position));
   mirror.updateMatrixWorld();
-  normal.set(up, -height).applyMatrix4(mirror.matrixWorldInverse);
+  normal.set(up, -height - clear).applyMatrix4(mirror.matrixWorldInverse);
   clip.set(normal.normal.x, normal.normal.y, normal.normal.z, normal.constant);
   corner.set(Math.sign(clip.x), Math.sign(clip.y), 1, 1).applyMatrix4(mirror.projectionMatrixInverse);
   // A tilted frustum may intersect the bronze but no water. In that
