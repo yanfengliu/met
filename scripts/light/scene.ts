@@ -13,6 +13,7 @@ import type { Lamp } from '../../src/model/lamps.js';
 import { reflectsOf } from '../../src/model/reflects.js';
 import { SUN_AZIMUTH_DEG, SUN_ELEVATION_DEG, sunDirection } from '../../src/viewer/sun.js';
 import { sunThrough } from '../../src/viewer/light/glazing.js';
+import { GLOW_MOST } from './tracer.js';
 import type { KIND, TriangleSet } from './tracer.js';
 import { treeOf } from './tree.js';
 
@@ -30,10 +31,13 @@ const PICTURE = 0.3;
 const byte = (v: number): number => Math.round(Math.sqrt(Math.min(1, Math.max(0, v))) * 255);
 const word = (kind: number, r: number, g: number, b: number): number => ((kind << 24) | (byte(r) << 16) | (byte(g) << 8) | byte(b)) >>> 0;
 
-/** The kind of `mesh`'s triangles and the colour they start from. */
+/** The kind of `mesh`'s triangles and the colour they start from; a laylight's is the glow its material is drawn with, the day behind it. */
 function surfaceOf(material: MeshStandardMaterial, kinds: Kinds): { kind: number; colour: [number, number, number] } {
   const { r, g, b } = material.color;
-  if (material.userData['diffuses'] === true) return { kind: kinds.diffuser, colour: [r, g, b] };
+  if (material.userData['diffuses'] === true) {
+    const share = material.emissiveIntensity / GLOW_MOST;
+    return { kind: kinds.diffuser, colour: [material.emissive.r * share, material.emissive.g * share, material.emissive.b * share] };
+  }
   if (material.transparent) {
     // Glazing passes one share of sun and sky alike, a little toward its own colour.
     const share = sunThrough(material);

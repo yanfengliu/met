@@ -8,7 +8,7 @@ import { Color, DoubleSide, MeshStandardMaterial } from 'three';
 import type { Material } from 'three';
 
 import { surfaced } from '../finishes.js';
-import { palette } from '../palette.js';
+import { laylight, palette } from '../palette.js';
 
 function standard(name: string, colour: string, roughness: number, metalness = 0): MeshStandardMaterial {
   return new MeshStandardMaterial({ name, color: new Color(colour), roughness, metalness });
@@ -61,6 +61,8 @@ export const core = Object.freeze({
   castIron: standard('core.castIron', '#34393b', 0.5, 0.7),
   /** Light aluminium of the gallery skylights and laylights (exterior.md [R2]: glass in aluminium frames; the 2018 orthophoto shows light frames). */
   aluminium: standard('core.aluminium', '#c3c7ca', 0.45, 0.6),
+  /** The European Paintings galleries' laylights, renewed with their skylights in 2023. */
+  laylight: laylight('core.laylight'),
   /**
    * The wood of the 1888 door's leaves (weston-facade.ts), which open: the palette's wood, casting a shadow, unlike the Fifth Avenue entrance's leaves
    * (docs/design/spec.md, Doors: The leaves' shadows), so a swing's frames redraw the shadows. At the porch's front the page's one sun
@@ -71,7 +73,7 @@ export const core = Object.freeze({
   westonDoorWood: named(palette.wood, 'core.westonDoorWood'),
 });
 
-/** Glass that must read from both sides (skylight and laylight panes face one way). */
+/** Glass that must read from both sides (the skylights' panes face one way). */
 export const glassBoth = (() => {
   const material = palette.glass.clone();
   material.name = 'core.glassBoth';

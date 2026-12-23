@@ -48,13 +48,11 @@ const PART = 900_000;
  * must show both through one doorway, so the field keeps that order and shortens the range: lamps, and daylight that has come through glass, count this
  * many times over. An artistic choice; the sun's own beam is not changed.
  */
-const LAMP_GAIN = Number(option('lamp-gain') ?? 9);
+const LAMP_GAIN = Number(option('lamp-gain') ?? 4.5);
 const GLASS_GAIN = Number(option('glass-gain') ?? 4.5);
-/** A gallery's lamps and laylights as an even glow of its ceiling: about 3,600 lux on the floor in these units, 400 in the room. */
+/** A gallery's lamps as an even glow of its ceiling: about 1,800 lux on the floor in these units, 400 in the room. */
 const GLOW = Number(option('glow') ?? 1);
-const CEILINGS = [0.118 * GLOW, 0.108 * GLOW, 0.094 * GLOW] as const;
-/** A laylight with the day behind it, in the same units; its material glows by as much (src/model/roche-south/materials.ts). */
-const DIFFUSER = [0.42, 0.44, 0.45] as const;
+const CEILINGS = [0.059 * GLOW, 0.054 * GLOW, 0.047 * GLOW] as const;
 
 /**
  * Finest first: the front as far as its cornices reach out, the Great Hall, the steps and the roof over them, the two gallery floors, then the whole building and
@@ -111,7 +109,7 @@ const doubt = new Float32Array(new SharedArrayBuffer(probes * 4));
 const workers = Array.from({ length: threads }, (_, worker) => new Worker(new URL('./worker.ts', import.meta.url), {
   workerData: {
     set: scene.set, toSun: scene.toSun, lamps: scene.lamps, rooms: scene.rooms, grids: GRIDS, open, rays, extra, seed, lampGain: LAMP_GAIN, glassGain: GLASS_GAIN,
-    ceilings: CEILINGS, diffuser: DIFFUSER, fit: option('fit') !== 'no', doubt, buffers, worker, workers: threads,
+    ceilings: CEILINGS, fit: option('fit') !== 'no', doubt, buffers, worker, workers: threads,
   } satisfies Job,
 }));
 

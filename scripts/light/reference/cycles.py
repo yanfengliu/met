@@ -58,10 +58,13 @@ def material(kind):
     paint = nodes.new("ShaderNodeAttribute")
     paint.attribute_name = "back"
     shader = nodes.new("ShaderNodeBsdfTransparent" if "glass" in kind.lower() else "ShaderNodeBsdfDiffuse")
-    links.new(paint.outputs["Color"], shader.inputs["Color"])
-    if kind == "diffuser":
+    if kind != "diffuser":
+        links.new(paint.outputs["Color"], shader.inputs["Color"])
+    else:
         glow, both = nodes.new("ShaderNodeEmission"), nodes.new("ShaderNodeAddShader")
-        glow.inputs["Color"].default_value = (*job["diffuser"], 1)
+        glow.inputs["Strength"].default_value = job["glowMost"]
+        links.new(paint.outputs["Color"], glow.inputs["Color"])
+        shader.inputs["Color"].default_value = (job["panel"], job["panel"], job["panel"], 1)
         links.new(shader.outputs[0], both.inputs[0])
         links.new(glow.outputs[0], both.inputs[1])
         shader = both

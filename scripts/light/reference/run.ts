@@ -23,7 +23,7 @@ const load = async <T>(path: string): Promise<T> => (await import(new URL(path, 
 const { ClearSky, GROUND_ALBEDO, SUN_LIGHT } = await load<typeof Daylight>('../../../src/viewer/light/daylight.ts');
 const { FieldReader } = await load<typeof FieldModule>('../../../src/viewer/light/field.ts');
 const { film } = await load<typeof FilmModule>('../../../src/viewer/light/film.ts');
-const { KIND, Tracer, channel } = await load<typeof TracerModule>('../tracer.ts');
+const { GLOW_MOST, KIND, PANEL, Tracer, channel } = await load<typeof TracerModule>('../tracer.ts');
 const { png } = await load<typeof PngModule>('./png.ts');
 
 type Triple = readonly [number, number, number];
@@ -152,7 +152,7 @@ if (!process.argv.includes('--keep') || views.some((v) => !existsSync(picture(v.
   writeFileSync(join(out, 'words.u32'), new Uint8Array(words.buffer.slice(0)));
   writeFileSync(join(out, 'twins.u8'), faces());
   writeFileSync(join(out, 'sky.f32'), new Uint8Array(dome.buffer));
-  writeFileSync(join(out, 'job.json'), JSON.stringify({ views, width: WIDTH, height: HEIGHT, sky: [w, h], sun: SUN_LIGHT, toSun: scene.toSun, samples: Number(option('samples') ?? 512), diffuser: [0.42, 0.44, 0.45], kinds: KIND }));
+  writeFileSync(join(out, 'job.json'), JSON.stringify({ views, width: WIDTH, height: HEIGHT, sky: [w, h], sun: SUN_LIGHT, toSun: scene.toSun, samples: Number(option('samples') ?? 512), glowMost: GLOW_MOST, panel: PANEL, kinds: KIND }));
   say(run(blender(), ['-b', '--factory-startup', '-P', join(import.meta.dirname, 'cycles.py'), '--', out], 'Blender').split('\n').filter((l) => l.startsWith('met:')).join('\n          '));
 }
 
@@ -177,7 +177,8 @@ function ours(o: Triple, d: Triple, into: Float32Array): 'sky' | 'surface' {
   const sun = cosine > 0 && tracer.clear(...p, ...scene.toSun, 600);
   for (let k = 0; k < 3; k += 1) {
     const beam = sun ? ((SUN_LIGHT[k] ?? 0) * cosine * (tracer.tint[k] ?? 0)) / Math.PI : 0;
-    into[k] = ((light[k] ?? 0) + beam) * channel(word, 16 - 8 * k) * (seen[k] ?? 0);
+    const own = channel(word, 16 - 8 * k);
+    into[k] = (word >>> 24 === KIND.diffuser ? own * GLOW_MOST + ((light[k] ?? 0) + beam) * PANEL : ((light[k] ?? 0) + beam) * own) * (seen[k] ?? 0);
   }
   return 'surface';
 }

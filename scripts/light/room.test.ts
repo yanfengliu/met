@@ -8,20 +8,23 @@ import { describe, expect, it } from 'vitest';
 import { FIELD_OPEN } from '../../src/viewer/light/field-shape.js';
 import { FieldReader, PROBE_FLOATS, probesOf } from '../../src/viewer/light/field.js';
 import type { Grid } from '../../src/viewer/light/field.js';
-import { KIND, channel } from './tracer.js';
+import { GLOW_MOST, KIND, PANEL, channel } from './tracer.js';
 import { treeOf } from './tree.js';
 import type { Job } from './worker.js';
 
 type Triple = readonly [number, number, number];
 interface Walls { readonly corners: number[]; readonly words: number[] }
 
-/** Paint that sends half its light back, and what is left of the half in the byte the bake keeps. */
+/** Paint that sends half its light back. */
 const HALF = Math.round(Math.sqrt(0.5) * 255);
 const PAINT = (HALF << 16) | (HALF << 8) | HALF;
-const REFLECTED = channel(PAINT, 0);
+
+/** A laylight's colour for a glow, as the bake keeps it. */
+const glowing = (glow: number): number => Math.round(Math.sqrt(glow / GLOW_MOST) * 255) * 0x010101;
+const glowOf = (glow: number): number => channel(glowing(glow), 0) * GLOW_MOST;
 
 /** The six faces of a box, facing into it or out of it. */
-function box(into: Walls, min: Triple, max: Triple, inward: boolean, kind: number): void {
+function box(into: Walls, min: Triple, max: Triple, inward: boolean, kind: number, colour = PAINT): void {
   for (let axis = 0; axis < 3; axis += 1) {
     for (const side of [0, 1]) {
       const [u, v] = [(axis + 1) % 3, (axis + 2) % 3];
@@ -35,19 +38,19 @@ function box(into: Walls, min: Triple, max: Triple, inward: boolean, kind: numbe
       const quad = [at(0, 0), at(1, 0), at(1, 1), at(0, 1)] as const;
       const [a, b, c, d] = (side === 1) === inward ? [quad[0], quad[3], quad[2], quad[1]] : quad;
       into.corners.push(...a, ...b, ...c, ...a, ...c, ...d);
-      into.words.push(((kind << 24) | PAINT) >>> 0, ((kind << 24) | PAINT) >>> 0);
+      into.words.push(((kind << 24) | colour) >>> 0, ((kind << 24) | colour) >>> 0);
     }
   }
 }
 
-/** Bakes the light of `walls` whose diffusers glow with `glow`, and reads it as the page does. */
-async function bake(walls: Walls, grid: Grid, glow: number, bounces: number): Promise<{ reader: FieldReader; probes: Float32Array }> {
+/** Bakes the light of `walls`, and reads it as the page does. */
+async function bake(walls: Walls, grid: Grid, bounces: number): Promise<{ reader: FieldReader; probes: Float32Array }> {
   const count = probesOf(grid);
   const shared = (length: number): Float32Array => new Float32Array(new SharedArrayBuffer(length * 4));
   const buffers = [shared(count * PROBE_FLOATS), shared(count * PROBE_FLOATS)] as const;
   const job: Job = {
     set: treeOf(Float32Array.from(walls.corners), Uint32Array.from(walls.words)), toSun: [0, 1, 0], lamps: [], rooms: { minX: 0, minZ: 0, width: 0, depth: 0, cell: 1, floors: [] },
-    grids: [grid], open: FIELD_OPEN, rays: 192, extra: 0, seed: 1, lampGain: 1, ceilings: [0, 0, 0], diffuser: [glow, glow, glow], fit: true, glassGain: 1,
+    grids: [grid], open: FIELD_OPEN, rays: 192, extra: 0, seed: 1, lampGain: 1, ceilings: [0, 0, 0], fit: true, glassGain: 1,
     doubt: shared(count), buffers, worker: 0, workers: 1,
   };
   const worker = new Worker(new URL('./worker.ts', import.meta.url), { workerData: job });
@@ -78,28 +81,31 @@ describe('the light bake in a room whose answer is known', () => {
   const probeOf = (x: number, y: number, z: number): number => (x + 2 + 12 * (y + 2 + 8 * (z + 2))) * PROBE_FLOATS;
 
   it('a closed room that glows evenly fills with glow / (1 - reflectance), the same everywhere and from every side; twice the glow is twice the light', async () => {
-    const walls: Walls = { corners: [], words: [] };
-    box(walls, [0, 0, 0], [8, 4, 6], true, KIND.diffuser);
-    const [one, two] = await Promise.all([bake(walls, grid, 1, 10), bake(walls, grid, 2, 10)]);
-    // Ten bounces leave a thousandth of the light on its way; the paint's byte and the stored bounce's bring up to two hundredths.
-    const settled = 1 / (1 - REFLECTED);
+    const room = (glow: number): Walls => {
+      const walls: Walls = { corners: [], words: [] };
+      box(walls, [0, 0, 0], [8, 4, 6], true, KIND.diffuser, glowing(glow));
+      return walls;
+    };
+    const [one, two] = await Promise.all([bake(room(1), grid, 11), bake(room(2), grid, 11)]);
+    // Eleven bounces leave a three-hundredth of the light on its way; the stored bounces' bytes bring up to two hundredths.
+    const settled = glowOf(1) / (1 - PANEL);
     for (let x = 0; x < 8; x += 1) for (let y = 0; y < 4; y += 1) for (let z = 0; z < 6; z += 1) {
       const i = probeOf(x, y, z);
       const mean = one.probes[i + 4] ?? 0;
       expect(Math.abs(mean / settled - 1), `${String(mean)} at probe ${String([x, y, z])}`).toBeLessThan(0.025);
       expect(Math.hypot(one.probes[i + 5] ?? 0, one.probes[i + 6] ?? 0, one.probes[i + 7] ?? 0)).toBeLessThan(0.02);
       // The day outside does not double: what is missing from twice the light is what comes in through the walls.
-      expect(Math.abs((two.probes[i + 4] ?? 0) / mean / 2 - 1)).toBeLessThan(0.005);
+      expect(Math.abs((two.probes[i + 4] ?? 0) / mean / (glowOf(2) / glowOf(1)) - 1)).toBeLessThan(0.005);
     }
     for (const n of [[0, 1, 0], [1, 0, 0], [0, 0, -1]] as const) expect(green(one.reader, [3.3, 1.7, 2.9], n) / settled).toBeCloseTo(1, 1);
   });
 
   it('a wall between a glowing room and a dark one keeps the light on its side, though a whole row of probes has its grid points in the wall', async () => {
     const walls: Walls = { corners: [], words: [] };
-    box(walls, [0, 0, 0], [3.3, 4, 6], true, KIND.diffuser);
+    box(walls, [0, 0, 0], [3.3, 4, 6], true, KIND.diffuser, glowing(1));
     box(walls, [3.7, 0, 0], [8, 4, 6], true, KIND.sheet);
     box(walls, [3.3, -0.1, -0.1], [3.7, 4.1, 6.1], false, KIND.solid);
-    const { reader, probes } = await bake(walls, grid, 1, 8);
+    const { reader, probes } = await bake(walls, grid, 8);
     const buried: number[] = [];
     for (let j = 0; j < 4; j += 1) for (let k = 0; k < 6; k += 1) {
       const at = probeOf(3, j, k);

@@ -5,9 +5,11 @@
 
 /**
  * What a triangle is, in the top byte of its word; the other three bytes are its colour, square-rooted: reflectance, or for glass what passes. A diffuser is a
- * laylight: it stops a ray, and glows. From `glass` on, a ray may pass.
+ * laylight: it stops a ray, sends back `PANEL` of the light on it, and glows, its colour being that glow in shares of `GLOW_MOST`. From `glass` on, a ray may pass.
  */
 export const KIND = { solid: 0, sheet: 1, diffuser: 2, glass: 3, leaf: 4, leafGlass: 5 } as const;
+export const GLOW_MOST = 8;
+export const PANEL = 0.6;
 const { glass: GLASS, leaf: LEAVES } = KIND;
 
 export interface TriangleSet {

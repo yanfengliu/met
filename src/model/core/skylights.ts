@@ -165,5 +165,5 @@ export function laylightGlass(kit: Kit, gallery: Gallery): void {
   if (o === null) return;
   const [x0, z0, x1, z1] = o;
   const centre = new Vector3((x0 + x1) / 2, GALLERY_CEILING_Y + BAR_DEPTH / 2, (z0 + z1) / 2);
-  kit.add(UNIT_PANE, glassBoth, paneMatrix(centre, new Vector3(x1 - x0, 0, 0), new Vector3(0, 0, -(z1 - z0))));
+  kit.add(UNIT_PANE, core.laylight, paneMatrix(centre, new Vector3(x1 - x0, 0, 0), new Vector3(0, 0, -(z1 - z0))));
 }

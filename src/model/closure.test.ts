@@ -100,7 +100,8 @@ const SHEETS: Readonly<Record<string, number>> = {
   'rockefeller-skylights/rocheSouthGlass': 14,
   'rockefeller-skylights/rocheSouthLaylight': 11,
   'sackler-roof/rn-clearGlass': 10,
-  'skylights-2023/core.glassBoth': 245,
+  'skylights-2023/core.glassBoth': 200,
+  'skylights-2023/core.laylight': 45,
   'wallace-glass/rocheSouthGlass': 10,
   // Laid on the ground: site/tiles.ts UNIT_TILE (paving, gutters, paint), site/paths.ts, and site/grid.ts's terrain and the building's pad.
   'plaza-paving/sitePlazaGranite': 2002,

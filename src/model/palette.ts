@@ -63,6 +63,16 @@ function glass(name: string, colour: string, opacity: number, roughness: number)
   return material;
 }
 
+/**
+ * A laylight: white glass with the day behind it, opaque to the eye and seen from both sides. It stops the sun's beam and spreads it: `glow` is how bright it
+ * then is, as it is drawn and as the traced light takes it from here (scripts/light/scene.ts). Left out, it is that of a gallery under louvred skylights.
+ */
+export function laylight(name: string, glow = 0.52): MeshStandardMaterial {
+  const material = new MeshStandardMaterial({ name, color: new Color('#ebece6'), roughness: 0.85, side: DoubleSide, emissive: new Color('#ebeef0'), emissiveIntensity: glow });
+  material.userData['diffuses'] = true;
+  return material;
+}
+
 const marbleFloor = new MeshPhysicalMaterial({
   name: 'marbleFloor',
   // interior.md, Great Hall: floor field, suggested base #d8ccb0.

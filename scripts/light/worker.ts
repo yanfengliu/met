@@ -17,7 +17,7 @@ import type { TriangleSet } from './tracer.js';
 import type { LightScene } from './scene.js';
 
 const load = async <T>(path: string): Promise<T> => (await import(new URL(path, import.meta.url).href)) as T;
-const { KIND, Tracer, channel } = await load<typeof TracerModule>('./tracer.ts');
+const { GLOW_MOST, KIND, PANEL, Tracer, channel } = await load<typeof TracerModule>('./tracer.ts');
 const { Random, evenly } = await load<typeof RandomModule>('./random.ts');
 const { LampLight } = await load<typeof LampsModule>('./lamp-light.ts');
 const { Views, fitBox } = await load<typeof SightModule>('./sight.ts');
@@ -39,8 +39,6 @@ export interface Job {
   readonly lampGain: number;
   /** Radiance of a gallery's ceiling, standing for its lamps and laylights, and of any other room's. */
   readonly ceilings: readonly [number, number, number];
-  /** Radiance of a laylight with the day behind it. */
-  readonly diffuser: readonly [number, number, number];
   /** Whether each probe's box of sight is fitted (./sight.ts); left out only to measure what that does. */
   readonly fit: boolean;
   /** What daylight gains on its way through glass; see ./bake.ts. */
@@ -193,7 +191,7 @@ function send(x: number, y: number, z: number, dx: number, dy: number, dz: numbe
   const px = x + dx * tracer.t + nx * 2e-3;
   const py = y + dy * tracer.t + ny * 2e-3;
   const pz = z + dz * tracer.t + nz * 2e-3;
-  for (let k = 0; k < 3; k += 1) back[k] = channel(word, 16 - 8 * k) * (t[k] ?? 0) * gain;
+  for (let k = 0; k < 3; k += 1) back[k] = (kind === KIND.diffuser ? PANEL : channel(word, 16 - 8 * k)) * (t[k] ?? 0) * gain;
   struck[0] = px;
   struck[1] = py;
   struck[2] = pz;
@@ -205,7 +203,7 @@ function send(x: number, y: number, z: number, dx: number, dy: number, dz: numbe
   lamps.on(px, py, pz, nx, ny, nz, random);
   const room = kind === KIND.diffuser || ny >= -0.6 ? 0 : roomAt(px, py, pz);
   for (let k = 0; k < 3; k += 1) {
-    const glow = kind === KIND.diffuser ? job.diffuser[k] ?? 0 : room === 0 ? 0 : (job.ceilings[k] ?? 0) * (room === 1 ? 1 : 0.6);
+    const glow = kind === KIND.diffuser ? channel(word, 16 - 8 * k) * GLOW_MOST : room === 0 ? 0 : (job.ceilings[k] ?? 0) * (room === 1 ? 1 : 0.6);
     own[k] = (lit[k] ?? 0) * (back[k] ?? 0) + glow * (t[k] ?? 0);
   }
   return 'surface';
