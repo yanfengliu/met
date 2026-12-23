@@ -3,10 +3,13 @@
  * Linear light throughout. See docs/research/gallery-153.md. */
 import { CanvasTexture, MeshStandardMaterial } from 'three';
 import { surfaced } from '../finishes.js';
+import { reflects } from '../reflects.js';
 import { LEVEL_1 } from './dims.js';
 import { CENTRE, HALFWIDTH, LIGHT_LENGTH, NORTH, PITCH, RADIUS, ROWS, SOUTH, SPRING, STOPS } from './jaharis-plan.js';
 
 type Kind = 'stone' | 'ionic' | 'vault';
+/** What each reflects on the average (../reflects.ts). */
+const MEAN = { stone: [.53, .47, .4], ionic: [.45, .39, .33], vault: [.56, .51, .43] } as const;
 const cache = new Map<Kind, MeshStandardMaterial>();
 
 /** An inscription cut into both friezes. Generate only a mask, leaving
@@ -59,18 +62,16 @@ const vault = /* glsl */ `
   float bead = 1. - smoothstep(.003 - AA, .016 + AA, abs(oct - .335));
   float reed = 1. - smoothstep(.003 - AA, .012 + AA, abs(oct - .305));
   float lightEdge = smoothstep(.09, .56, oct);
-  float falloff = (.87 + .23 * wash) * mix(.91, 1.17, 1. - smoothstep(1., 5.9, axisDistance));
-  float baseAO = 1. - .32 * smoothstep(5.4, 6.5, axisDistance);
+  float baseAO = 1. - .16 * smoothstep(5.4, 6.5, axisDistance);
   // Recessed octagons have a sloping reveal, a narrow raised bead and a
-  // second ring of dentils. The webs are lighter nearest the laylights.
+  // second ring of dentils.
   float ribs = clamp(.52 + .48 * cos(atan(cell.y, cell.x + .000001) * 48.), 0., 1.);
   float lining = (1. - .63 * recess * (.75 + .25 * lightEdge)) * (1. - .48 * groove + .42 * bead - .38 * reed * ribs);
   vec3 plasterTint = mix(vec3(.73,.66,.545), vec3(.653,.629,.561), wash);
   float halo = .15 * (1. - smoothstep(.02,.30,abs(opening)));
-  vec3 pigment = plasterTint * (.985 + cloud * .06 + fleck * .052) * falloff * baseAO *
+  vec3 pigment = plasterTint * (.985 + cloud * .06 + fleck * .052) * baseAO *
     (mix(lining, 1., halo) + halo - rail * .56);
-  float joinLight = 1. - .22 * (1. - smoothstep(.12, .86, nearEnd));
-  diffuseColor.rgb = pigment * joinLight * .69;
+  diffuseColor.rgb = pigment * (1. - .12 * (1. - smoothstep(.12, .86, nearEnd)));
   // Dark square sockets between the ribs, with the warm aperture set
   // behind a small metal lip. Their light continues onto the wall.
   vec2 socket = vec2(abs(fract(bay + .5) - .5), abs(axisDistance - 2.5));
@@ -105,17 +106,18 @@ const stone = /* glsl */ `
   float reach = 1. - smoothstep(0., .93, max(0., nearEnd));
   float under = smoothstep(6.1, 7.08, height);
   float plinth = 1. - smoothstep(.0, .31, height);
-  float shadow = (.71 + .17 * wash) * (1. - .38 * plinth) * (1. - .19 * under) * (1. - .15 * reach);
+  // The traced light shades the room. These are the corners finer than its probes stand.
+  float shadow = (1. - .17 * plinth) * (1. - .1 * under) * (1. - .08 * reach);
   float doorX = abs(mod(room.x + ${(SOUTH + 67.325 + 5.4).toFixed(4)},10.8) - 5.4);
   float trimmed = 1. - smoothstep(.915,1.218, doorX);
   float border = abs(max(doorX - 1.067, height - 3.958));
   float reveal = .21 * exp(-border * 10.5) + .13 * (1. - smoothstep(-.03,.01,inner));
   float soffit = .42 * step(abs(vBuildingPosition.x+67.325),1.3) * trimmed * (1. - smoothstep(0.,.36,abs(height - 4.33))) * (1. - smoothstep(0., .25, inner));
-  float angular = 1. - .55 * max(0., -vBuildingNormal.y);
+  float angular = 1. - .2 * max(0., -vBuildingNormal.y);
   float corner = smoothstep(.13,.53, inner);
   float halfRound = 1. - smoothstep(.0,.21,abs(length(vec2(room.z, max(0., height - 8.135))) - 3.678));
-  float drop = 1. - .28 * halfRound * step(8.135,height);
-  shadow *= mix(1. - reveal - soffit, .83 + .17 * corner, reach) * angular * drop;
+  float drop = 1. - .15 * halfRound * step(8.135,height);
+  shadow *= mix(1. - .6 * (reveal + soffit), .9 + .1 * corner, reach) * angular * drop;
   float chiselled = smoothstep(6.98,7.5,height) * (1. - smoothstep(7.7,8.09,height));
   float dentil = step(7.813, height) * step(height, 7.918) * step(.53,fract(plane.x / .113));
   vec3 ivory = mix(vec3(.556,.488,.415), vec3(.609,.548,.472), chiselled);
@@ -125,9 +127,7 @@ const stone = /* glsl */ `
     float cut = texture(jaharisLettering, title).a;
     dust *= 1. - .85 * cut;
   }
-  vec2 offset = vec2(abs(bay - 13.2) * .83, height - 2.05);
-  float accent = exp(-dot(offset,offset) * .83);
-  diffuseColor.rgb = dust * max(shadow, .17) * .82;
+  diffuseColor.rgb = dust * max(shadow, .17);
 `;
 
 const ionic = /* glsl */ `
@@ -135,17 +135,17 @@ const ionic = /* glsl */ `
   float ring = joint(vec2(.5,room.y / 1.045), vec2(1.,1.045), vec2(.001,fwidth(room.y)), .0028);
   float foot = smoothstep(.0,.395,room.y);
   float bell = smoothstep(6.15,7.08,room.y);
-  float returns = .89 - .32 * max(0.,-vBuildingNormal.y) - .17 * ring;
-  diffuseColor.rgb = salt * returns * (.61 + .30 * foot - .32 * bell);
+  float returns = 1. - .2 * max(0.,-vBuildingNormal.y) - .17 * ring;
+  diffuseColor.rgb = salt * returns * (.9 + .1 * foot - .12 * bell);
 `;
 
 let nameplate: CanvasTexture | undefined;
 export function galleryStone(kind: Kind): MeshStandardMaterial {
   const hit = cache.get(kind);
   if (hit) return hit;
-  const material = surfaced(new MeshStandardMaterial({
+  const material = reflects(surfaced(new MeshStandardMaterial({
     name: 'jaharis-' + kind, roughness: .81,
-  }), 'plaster');
+  }), 'plaster'), MEAN[kind]);
   const apply = material.onBeforeCompile.bind(material);
   material.customProgramCacheKey = () => 'met-jaharis';
   material.onBeforeCompile = (shader, renderer) => {

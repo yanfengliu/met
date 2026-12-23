@@ -14,6 +14,8 @@ export interface Grid {
   readonly origin: Triple;
   readonly spacing: Triple;
   readonly size: Triple;
+  /** How far under its lowest probes the grid still answers, in metres: down through the floor they stand over. */
+  readonly below: number;
 }
 
 /** Four 32-bit words a probe; see `encodeProbe`. */
@@ -26,6 +28,8 @@ export const REACH = 1.5;
 export const LIFT = 0.3;
 /** What a probe that does not see a point still counts for, over one that does: enough to answer where none sees it, too little to show through a wall. */
 export const UNSEEN = 0.004;
+/** At its foot a grid gives way to the next over this many metres, inside the floor. */
+export const FOOT = 0.3;
 
 export interface Field {
   /** Finest first. */
@@ -188,13 +192,15 @@ export class FieldReader {
     }
   }
 
-  /** 1 well inside a grid, falling to 0 over its last step. */
+  /** 1 well inside a grid, falling to 0 over its last step, and at the bottom over the last of what lies `below`. */
   private inside(g: Grid, x: number, y: number, z: number): number {
     const edge = (v: number, axis: 0 | 1 | 2): number => {
       const t = (v - g.origin[axis]) / g.spacing[axis];
       return Math.min(t, g.size[axis] - 1 - t);
     };
-    return Math.min(1, Math.max(0, Math.min(edge(x, 0), edge(y, 1), edge(z, 2))));
+    const up = g.size[1] - 1 - (y - g.origin[1]) / g.spacing[1];
+    const foot = (y - g.origin[1] + g.below) / FOOT;
+    return Math.min(1, Math.max(0, Math.min(edge(x, 0), up, foot, edge(z, 2))));
   }
 
   private gather(g: Grid, start: number, x: number, y: number, z: number, nx: number, ny: number, nz: number, share: number): void {

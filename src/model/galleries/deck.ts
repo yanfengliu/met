@@ -5,6 +5,7 @@ import type { BufferGeometry, Matrix4 } from 'three';
 
 import type { InstanceColour } from '../../build/types.js';
 import { grainTile } from '../finish-grain.js';
+import { reflects } from '../reflects.js';
 import { textureUniform } from '../texture-uniform.js';
 import { caseType, typeCase } from './case-labels.js';
 
@@ -60,7 +61,7 @@ const finish = /* glsl */ `
   }
 `;
 
-export const deck = new MeshStandardMaterial({ name: 'gallery-pedestal', color: 0xd3cfc6, roughness: .83 });
+export const deck = reflects(new MeshStandardMaterial({ name: 'gallery-pedestal', color: 0xd3cfc6, roughness: .83 }), [.58, .55, .5]);
 let paper: ReturnType<typeof typeCase> | undefined;
 const labels = () => paper ??= typeCase();
 const letters = textureUniform(deck, () => labels().letters);

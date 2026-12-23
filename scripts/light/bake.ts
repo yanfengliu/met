@@ -16,7 +16,7 @@ import { createServer } from 'vite';
 
 import type * as Daylight from '../../src/viewer/light/daylight.js';
 import type * as FieldModule from '../../src/viewer/light/field.js';
-import type { Grid } from '../../src/viewer/light/field.js';
+import type { Grid, Triple } from '../../src/viewer/light/field.js';
 import type * as PackModule from '../../src/viewer/light/pack.js';
 import type * as CheckModule from './check.js';
 import type * as SceneModule from './scene.js';
@@ -60,11 +60,11 @@ const DIFFUSER = [0.42, 0.44, 0.45] as const;
  * the plaza. The gallery floors' step is less than the narrowest room is wide, so that every room has probes of its own.
  */
 const GRIDS: readonly Grid[] = [
-  { origin: [-34.2, 3.45, -3.35], spacing: [0.6, 0.6, 0.5], size: [115, 42, 15] },
-  { origin: [-32, 4.45, -32.6], spacing: [0.8, 0.75, 0.8], size: [81, 25, 38] },
-  { origin: [-34.5, 0.4, -34.6], spacing: [1.5, 1.45, 1.5], size: [47, 23, 32] },
-  { origin: [-150, 4.9, -182], spacing: [2.2, 2.2, 2.2], size: [137, 6, 82] },
-  { origin: [-160, -3.6, -186], spacing: [4, 2.9, 4], size: [81, 13, 57] },
+  { origin: [-34.2, 3.45, -3.35], spacing: [0.6, 0.6, 0.5], size: [115, 42, 15], below: 0.2 },
+  { origin: [-32, 4.45, -32.6], spacing: [0.8, 0.75, 0.8], size: [81, 25, 38], below: 0.65 },
+  { origin: [-34.5, 0.4, -34.6], spacing: [1.5, 1.45, 1.5], size: [47, 23, 32], below: 0.75 },
+  { origin: [-150, 4.9, -182], spacing: [2.2, 2.2, 2.2], size: [137, 6, 82], below: 1.1 },
+  { origin: [-160, -3.6, -186], spacing: [4, 2.9, 4], size: [81, 13, 57], below: 0 },
 ];
 
 const started = performance.now();
@@ -128,8 +128,12 @@ const pass = (n: number): Promise<Record<string, number>[]> => ask({ pass: n });
 const result = buffers[bounces & 1] ?? buffers[0];
 let buried = 0;
 
+const NEAR_ONE: readonly Triple[] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+/** Two steps, so that a probe in a roof takes the light of the room under it and not of the sky over it. */
+const NEAR_TWO: readonly Triple[] = Array.from({ length: 125 }, (_, i): Triple => [(i % 5) - 2, (Math.floor(i / 5) % 5) - 2, Math.floor(i / 25) - 2]);
+
 /**
- * Probes inside solids take the light of the darkest lit one beside them, ring by ring, so that a point whose every probe is buried still reads something near. The
+ * Probes inside solids take the light of the darkest lit one within two steps, the rest ring by ring, so that a point whose every probe is buried still reads something near. The
  * darkest: in a wall between a bright court and a dim room a corner of the court that is a little dark passes for shade, a corner of the room that glows does not.
  */
 function fill(): void {
@@ -143,6 +147,7 @@ function fill(): void {
       if (known[i] === 0) buried += 1;
     }
     for (let ring = 0; ring < 6; ring += 1) {
+      const around = ring === 0 ? NEAR_TWO : NEAR_ONE;
       const found: (readonly [number, number])[] = [];
       for (let i = 0; i < known.length; i += 1) {
         if (known[i] !== 0) continue;
@@ -151,7 +156,7 @@ function fill(): void {
         const z = Math.floor(i / (nx * ny));
         let darkest = -1;
         let least = Infinity;
-        for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const) {
+        for (const [dx, dy, dz] of around) {
           const [a, b, c] = [x + dx, y + dy, z + dz];
           if (a < 0 || b < 0 || c < 0 || a >= nx || b >= ny || c >= nz) continue;
           const j = a + nx * (b + ny * c);

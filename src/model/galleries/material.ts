@@ -10,6 +10,7 @@ import { DataTexture, LinearFilter, MeshStandardMaterial, RGBAFormat, SRGBColorS
 
 import type { InstanceColour } from '../../build/types.js';
 import { exhibitLight } from '../collection/exhibit-light.js';
+import { reflects } from '../reflects.js';
 import { textureUniform } from '../texture-uniform.js';
 import { finishOf } from '../collection/material.js';
 import type { PlaceholderEntry } from '../collection/types.js';
@@ -43,6 +44,8 @@ finishMaterial.onBeforeCompile = (shader) => {
     .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + exhibitLight);
 };
 finishMaterial.customProgramCacheKey = () => 'met-gallery-finish-instance';
+const linear = (byte: number): number => (byte <= 10 ? byte / 3294.6 : ((byte / 255 + 0.055) / 1.055) ** 2.4);
+reflects(finishMaterial, ([r, g, b]) => [linear(Math.floor((r * 65536) / 256)), linear(Math.floor((g * 65536) / 256)), linear(Math.round(b * 256))]);
 
 const samples = new Map([...PAINTING_SAMPLES, ...WALL_SAMPLES].map((row) => [row[0], row]));
 export const ATLAS_SIDE = 64;
@@ -97,6 +100,7 @@ export function canvasMaterial(source: DataTexture | (() => DataTexture), name: 
   // Collision, placement and headless model tests need no atlas pixel buffer.
   const material = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.78, metalness: 0 });
   material.name = name;
+  reflects(material, [0.2, 0.17, 0.13]);
   const atlas = textureUniform(material, () => typeof source === 'function' ? source() : source);
   const studies = textureUniform(material, studyAtlas);
   material.onBeforeCompile = (shader) => {

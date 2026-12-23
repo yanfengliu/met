@@ -47,13 +47,22 @@ describe('the light on a surface', () => {
     expect(facing(1, 0, 1, 0, 0, -1, 0)).toBe(0);
   });
   it('is read between probes as they say', () => {
-    const grid: Grid = { origin: [0, 0, 0], spacing: [1, 1, 1], size: [4, 4, 4] };
+    const grid: Grid = { origin: [0, 0, 0], spacing: [1, 1, 1], size: [4, 4, 4], below: 0 };
     const out = new Float32Array(3);
     field(grid, (x) => [...even(1 + x), ...FAR]).irradiance(1.5, 1.5, 1.5, 0, 0, 1, out);
     expect(out[1]).toBeCloseTo(2.5, 1);
   });
+  it('comes from a grid\'s lowest probes down through the floor they stand over, and from open air under that', () => {
+    const grid: Grid = { origin: [0, 1, 0], spacing: [1, 1, 1], size: [4, 4, 4], below: 0.9 };
+    const room = field(grid, (_x, y) => [...even(5 + y), ...FAR]);
+    const out = new Float32Array(3);
+    room.irradiance(1.5, 0.45, 1.5, 0, 1, 0, out);
+    expect(out[1]).toBeCloseTo(5, 1);
+    room.irradiance(1.5, 0.05, 1.5, 0, 1, 0, out);
+    expect(out[1]).toBeLessThan(2);
+  });
   it('does not come through a wall: a probe that sees less far than the point does not answer for it', () => {
-    const grid: Grid = { origin: [0, 0, 0], spacing: [1, 1, 1], size: [4, 4, 4] };
+    const grid: Grid = { origin: [0, 0, 0], spacing: [1, 1, 1], size: [4, 4, 4], below: 0 };
     // A wall at x 1.4: the bright side's probes at 0 and 1 see 0.4 toward it, the dark side's at 2 and 3 see 0.6 back.
     const room = field(grid, (x) => (x < 1.4 ? [...even(10), 1.5, x === 1 ? 0.4 : 1.4, 1.5, 1.5, 1.5, 1.5] : [...even(0.1), x === 2 ? 0.6 : 1.5, 1.5, 1.5, 1.5, 1.5, 1.5]));
     const out = new Float32Array(3);

@@ -7,6 +7,7 @@ import { MeshStandardMaterial } from 'three';
 
 import type { InstanceColour } from '../../build/types.js';
 import { grainTile } from '../finish-grain.js';
+import { reflects } from '../reflects.js';
 import { textureUniform } from '../texture-uniform.js';
 import { frameRelief, MOULDINGS } from './frames-relief.js';
 import type { Moulding } from './frames-relief.js';
@@ -134,7 +135,7 @@ const light = /* glsl */ `
   RE_Direct(railLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
 `;
 
-export const gilt = new MeshStandardMaterial({ name: 'gallery-frame' });
+export const gilt = reflects(new MeshStandardMaterial({ name: 'gallery-frame' }), [.26, .18, .09]);
 const reliefTile = textureUniform(gilt, frameRelief);
 gilt.customProgramCacheKey = () => 'met-frame-relief';
 gilt.onBeforeCompile = (shader) => {

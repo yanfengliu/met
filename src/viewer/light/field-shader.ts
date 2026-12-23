@@ -8,7 +8,7 @@
  */
 import { ShaderChunk } from 'three';
 
-import { LIFT, REACH, UNSEEN, packed } from './field.js';
+import { FOOT, LIFT, REACH, UNSEEN, packed } from './field.js';
 import type { Grid } from './field.js';
 
 const vec = (v: readonly number[]): string => `vec3(${v.map((n) => n.toFixed(5)).join(', ')})`;
@@ -26,6 +26,7 @@ function reader(grids: readonly Grid[], open: readonly number[]): string {
   const vec3 FIELD_ORIGIN[${count}] = ${list('vec3', grids.map((g) => vec(g.origin)))};
   const vec3 FIELD_SPACING[${count}] = ${list('vec3', grids.map((g) => vec(g.spacing)))};
   const ivec3 FIELD_SIZE[${count}] = ${list('ivec3', grids.map((g) => ivec(g.size)))};
+  const float FIELD_BELOW[${count}] = ${list('float', grids.map((g) => g.below.toFixed(3)))};
   const ivec3 FIELD_AT[${count}] = ${list('ivec3', grids.map((_, i) => ivec(at[i] ?? [0, 0, 0])))};
   uniform highp usampler3D probesSH;
   // What the reflection map holds: its mean radiance, and the direction its light leans to; then how far rooms are opened up (./light-field.ts).
@@ -103,7 +104,7 @@ function reader(grids: readonly Grid[], open: readonly number[]): string {
     // The finest grid that holds the point answers, and shares its last step with the next.
     for (int i = 0; i < ${count}; i++) {
       vec3 q = (p - FIELD_ORIGIN[i]) / FIELD_SPACING[i];
-      vec3 edge = min(q, vec3(FIELD_SIZE[i]) - 1. - q);
+      vec3 edge = min(vec3(q.x, (p.y - FIELD_ORIGIN[i].y + FIELD_BELOW[i]) / ${FOOT.toFixed(2)}, q.z), vec3(FIELD_SIZE[i]) - 1. - q);
       float share = min(left, clamp(min(edge.x, min(edge.y, edge.z)), 0., 1.));
       if (share > .001) {
         fieldGather(i, q, n, share);

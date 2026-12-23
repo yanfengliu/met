@@ -48,9 +48,8 @@ const colour = /* glsl */ `
     float edge = .21 * lip - .735 * pore;
     vec3 stone = greek ? vec3(.369,.354,.342) : vec3(.52,.451,.343);
     stone *= vec3(1. + ash + edge) + (.077 * tint + .07 * cloud) * vec3(.84,.28,-.43);
-    float skylight = 1.;
+    // The traced light fills the room. What it is too coarse for is painted: the foot of each wall, jamb, pier and the pool's kerb, and under each work.
     float shade = shadow.r;
-    vec3 tintLight = vec3(1.);
     if (greek) {
       float offset = abs(floorUV.y);
       float ends = min(p.x - (${SOUTH.toFixed(3)}), ${NORTH.toFixed(3)} - p.x);
@@ -59,25 +58,17 @@ const colour = /* glsl */ `
       float pier = length(vec2(ends - .165, offset - 2.626));
       float jamb = length(vec2(ends, max(0., 3.71 - offset)));
       float contact = max(0., min(room, min(pier - .51, jamb)));
-      shade *= (1. - .43 * exp(-contact * 14.)) * (1. - .23 * exp(-contact * 1.81));
-      skylight = (.91 + .23 * exp(-.14 * offset * offset)) * (.67 + .33 * smoothstep(-.4,4.7,ends));
-      float sun = exp(-.27 * pow(abs(mod(p.x + 68.9 + 5.6, 11.2) - 5.6), 2.));
-      skylight *= 1. + .07 * sun;
-      tintLight = vec3(.996,1.006,1.055);
+      shade *= (1. - .3 * exp(-contact * 14.)) * (1. - .1 * exp(-contact * 1.81));
     } else {
       vec2 edgePool = abs(floorUV - vec2(${((minX + maxX) / 2).toFixed(4)}, ${((minZ + maxZ) / 2 - COURT_AXIS_Z).toFixed(4)}))
         - vec2(${((maxX - minX) / 2).toFixed(4)}, ${((maxZ - minZ) / 2).toFixed(4)});
       float pool = length(max(vec2(0.),edgePool));
       float wall = min(p.x - 59.17, 92.33 - p.x);
       float contact = max(0., min(pool, abs(wall)));
-      shade *= (1. - .38 * exp(-18. * contact)) * (1. - .195 * exp(-contact * 2.4));
-      float roof = .5 + .5 * cos(1.08143 * (p.x - 61.91));
-      skylight = (.85 + .13 * roof) * (.8 + .2 * smoothstep(0., 7., abs(wall)));
-      tintLight = mix(vec3(1.004,.968,.898), vec3(.923,.968,1.003), smoothstep(-6.,12.,-floorUV.y));
+      shade *= (1. - .28 * exp(-18. * contact)) * (1. - .09 * exp(-contact * 2.4));
     }
-    float cool = greek ? .82 : .94;
     vec3 spill = vec3(.34,.222,.105) * shadow.g;
-    diffuseColor.rgb = stone * shade * (skylight * tintLight * cool + spill);
+    diffuseColor.rgb = stone * shade * (greek ? vec3(.86,.87,.9) : vec3(.94,.93,.91)) * (1. + spill);
     roughnessFactor = clamp((greek ? .39 : .47) + .15 * tint + .08 * vein + .07 * pore + .06 * abs(h), .31, .63);
   }
 `;

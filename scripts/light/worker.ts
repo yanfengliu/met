@@ -163,8 +163,10 @@ function viewsFrom(x: number, y: number, z: number, grid: Grid): SightModule.Vie
   const lift = Math.min(sx, sy, sz) * LIFT;
   views.count = 0;
   const ask = (px: number, py: number, pz: number, weight: number): void => {
+    if (py < grid.origin[1] - grid.below) return;
     const [ax, ay, az] = [px - x, py - y, pz - z];
-    const [ox, oy, oz] = [ax / sx, ay / sy, az / sz];
+    // Under its lowest probes a grid answers as at them.
+    const [ox, oy, oz] = [ax / sx, (Math.max(py, grid.origin[1]) - y) / sy, az / sz];
     if (Math.max(Math.abs(ox), Math.abs(oy), Math.abs(oz)) >= 1) return;
     const d = Math.max(1e-6, Math.hypot(ax, ay, az));
     views.add(ox, oy, oz, tracer.clear(x, y, z, ax / d, ay / d, az / d, d), weight);

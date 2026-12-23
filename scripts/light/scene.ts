@@ -11,6 +11,7 @@ import { Timeline } from '../../src/build/timeline.js';
 import { FLOOR_MAPS } from '../../src/model/galleries/index.js';
 import { LAMPS } from '../../src/model/lamps.js';
 import type { Lamp } from '../../src/model/lamps.js';
+import { reflectsOf } from '../../src/model/reflects.js';
 import { SUN_AZIMUTH_DEG, SUN_ELEVATION_DEG, sunDirection } from '../../src/viewer/sun.js';
 import { sunThrough } from '../../src/viewer/light/glazing.js';
 import type { KIND, TriangleSet } from './tracer.js';
@@ -79,6 +80,7 @@ export function lightScene(kinds: Kinds, opening: ReadonlySet<string>): LightSce
     const { index } = geometry;
     const n = Math.floor(trianglesOf(mesh));
     const surface = surfaceOf(material, kinds);
+    const stated = reflectsOf(material);
     for (let i = 0; i < mesh.instanceMatrix.count; i += 1) {
       matrix.fromArray(mesh.instanceMatrix.array, i * 16);
       const e = matrix.elements;
@@ -87,10 +89,9 @@ export function lightScene(kinds: Kinds, opening: ReadonlySet<string>): LightSce
       const leaf = tag?.kind === 'door' && opening.has(tag.id);
       const kind = leaf ? (surface.kind === kinds.glass ? kinds.leafGlass : kinds.leaf) : surface.kind;
       const own = mesh.instanceColor?.array;
+      const tint: [number, number, number] = [own?.[3 * i] ?? 1, own?.[3 * i + 1] ?? 1, own?.[3 * i + 2] ?? 1];
       const [r, g, b] = surface.colour;
-      const cr = r * (own?.[3 * i] ?? 1);
-      const cg = g * (own?.[3 * i + 1] ?? 1);
-      const cb = b * (own?.[3 * i + 2] ?? 1);
+      const [cr, cg, cb] = typeof stated === 'function' ? stated(tint) : stated ?? [r * tint[0], g * tint[1], b * tint[2]];
       const even = word(kind, cr, cg, cb);
       for (let t = 0; t < n; t += 1) {
         let pr = 0;
@@ -112,7 +113,7 @@ export function lightScene(kinds: Kinds, opening: ReadonlySet<string>): LightSce
             pb += paint.getZ(v) / 3;
           }
         }
-        colours[at] = paint ? word(kind, cr * pr, cg * pg, cb * pb) : even;
+        colours[at] = paint && stated === null ? word(kind, cr * pr, cg * pg, cb * pb) : even;
         at += 1;
       }
     }

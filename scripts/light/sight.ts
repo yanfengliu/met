@@ -33,9 +33,13 @@ const HARM = 12;
 /** The distances a probe can say: 15 steps up to `reach`. The first is left to probes inside solids. */
 const LEVELS = 15;
 
-/** Fits `box` (along -x, +x, -y, +y, -z, +z, in grid steps) to `views`, side by side, starting from what it holds. */
+/**
+ * Fits `box` (along -x, +x, -y, +y, -z, +z, in grid steps) to `views`, side by side, starting from what it holds: how far the probe sees straight along each axis.
+ * Farther than that a side goes only for points the probe is known to see; up to there it stays open even where nothing asked.
+ */
 export function fitBox(views: Views, box: Float32Array, at: number, reach: number): void {
   const { offsets, seen, weights, count } = views;
+  const straight = Array.from({ length: 6 }, (_, side) => Math.ceil(((box[at + side] ?? 0) / reach) * LEVELS - 1e-3));
   const inside = (j: number, but: number): boolean => {
     for (let side = 0; side < 6; side += 1) {
       if (side === but) continue;
@@ -60,8 +64,7 @@ export function fitBox(views: Views, box: Float32Array, at: number, reach: numbe
       let sum = most;
       for (let level = 2; level <= LEVELS; level += 1) {
         sum += gains[level] ?? 0;
-        // Of two that do as well the wider, so that open space stays open.
-        if (sum >= most - 1e-9) {
+        if (sum > most + 1e-9 || (sum >= most - 1e-9 && level <= (straight[side] ?? 0))) {
           most = sum;
           best = level;
         }
