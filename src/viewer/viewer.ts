@@ -22,7 +22,7 @@ import { installFrame } from './light/frame-shader.js';
 import { installSunShadows } from './light/sun-shadows.js';
 import { RendererError, rendererFailureMessage } from './renderer-error.js';
 import { SectionCut } from './section-cut.js';
-import { withRoomPrograms } from './startup.js';
+import { withSkyPrograms } from './startup.js';
 import { mirrorSteel, steelFacts } from './steel-environment.js';
 import type { DetailBlend } from './detail-blend.js';
 import type { SteelFacts } from './steel-environment.js';
@@ -72,7 +72,7 @@ export class Viewer {
   private readonly lookedFrom = new Vector3(Infinity, 0, 0);
   private drawnStops = Infinity;
 
-  /** The renderer can submit the room's shader programs before the model is
+  /** The renderer can submit the sky's shader programs before the model is
    * ready. Attach its canvas and draw the environment once boot has the bounds. */
   static async start(boot: (mount: MountViewer, upload: UploadTexture) => Promise<void>): Promise<void> {
     const renderer = startRenderer();
@@ -83,7 +83,7 @@ export class Viewer {
         shadowType: PCFShadowMap, shadowAutoUpdate: false,
       });
       renderer.localClippingEnabled = true;
-      await withRoomPrograms(renderer, () => {
+      await withSkyPrograms(renderer, () => {
         return boot((container, model) => new Viewer(container, model, renderer), map => {
           renderer.initTexture(map);
           renderer.getContext().flush();

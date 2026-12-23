@@ -47,7 +47,7 @@ export const skyPlace = /* glsl */ `
 /** The sun's disc, a half degree wide, is some 45,000 times the zenith; this much of it is kept, enough to be white and to glint in water and glass. */
 const DISC = 60;
 
-export function skyDome(clear: Texture, clouds: Texture | null, toSun: Vector3, onGround: readonly number[]): Mesh {
+export function skyDome(clear: Texture | null, clouds: Texture | null, toSun: Vector3, onGround: readonly number[]): Mesh {
   const ground = new Vector3(...GROUND_ALBEDO.map((v, i) => (v * (onGround[i] ?? 0)) / Math.PI));
   const material = new ShaderMaterial({
     name: 'sky',

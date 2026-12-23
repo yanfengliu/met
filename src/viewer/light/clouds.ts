@@ -185,6 +185,17 @@ export class Clouds {
 
   get done(): boolean { return this.slice >= SLICES; }
 
+  /** Has the graphics card start linking the painter's program, the page's slowest, for the target bound now (../startup.ts). */
+  link(renderer: Pick<WebGLRenderer, 'compile'>): void {
+    renderer.compile(this.scene, this.camera);
+  }
+
+  dispose(): void {
+    this.material.dispose();
+    this.quick.dispose();
+    this.whole.dispose();
+  }
+
   /** The small picture, whole. */
   first(renderer: WebGLRenderer): Texture {
     this.paint(renderer, this.quick, 0, QUICK[0]);

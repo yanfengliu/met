@@ -4,7 +4,7 @@ import { ACESFilmicToneMapping, Mesh, WebGLRenderTarget } from 'three';
 import type { Color, Material, Object3D, WebGLRenderer } from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { withRoomPrograms } from './startup.js';
+import { withSkyPrograms } from './startup.js';
 
 function record(extension: string, fail = false) {
   const original = new WebGLRenderTarget(8, 8);
@@ -58,12 +58,12 @@ function record(extension: string, fail = false) {
   return { renderer, linked, released, events, checkState };
 }
 
-describe('preparing the room programs', () => {
+describe('preparing the sky programs', () => {
   it.each(['EXT_color_buffer_float', 'EXT_color_buffer_half_float'])('links for %s before building and releases after lighting', async extension => {
     const r = record(extension);
-    await withRoomPrograms(r.renderer, () => {
+    await withSkyPrograms(r.renderer, () => {
       r.checkState();
-      expect([...r.linked].map(m => m.name)).toEqual(expect.arrayContaining(['PMREM.Background', 'SphericalGaussianBlur', 'PMREMGGXConvolution']));
+      expect([...r.linked].map(m => m.name)).toEqual(expect.arrayContaining(['clouds', 'sky', 'PMREM.Background', 'SphericalGaussianBlur', 'PMREMGGXConvolution']));
       expect(r.released.size).toBe(0);
       r.events.push('build');
     });
@@ -71,9 +71,9 @@ describe('preparing the room programs', () => {
     expect(r.released).toEqual(r.linked);
   });
 
-  it('leaves unsupported devices on the original hemisphere-only path', async () => {
+  it('leaves devices without the render target to the build alone', async () => {
     const r = record('OES_texture_float_linear');
-    await withRoomPrograms(r.renderer, () => { r.events.push('build'); });
+    await withSkyPrograms(r.renderer, () => { r.events.push('build'); });
     r.checkState();
     expect(r.events).toEqual(['build']);
     expect(r.linked.size).toBe(0);
@@ -81,7 +81,7 @@ describe('preparing the room programs', () => {
 
   it.each([true, false])('cleans up when a shader or the model fails (shader failure %s)', async shader => {
     const r = record('EXT_color_buffer_float', shader);
-    await expect(withRoomPrograms(r.renderer, () => { throw new Error('Model failure'); }))
+    await expect(withSkyPrograms(r.renderer, () => { throw new Error('Model failure'); }))
       .rejects.toThrow(shader ? 'Shader failure' : 'Model failure');
     r.checkState();
     expect(r.events.at(-1)).toBe('dispose target');
