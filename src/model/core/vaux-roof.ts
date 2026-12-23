@@ -7,9 +7,10 @@ import { Vector3 } from 'three';
 
 import type { Kit } from '../../build/types.js';
 import { palette } from '../palette.js';
-import { A_HALF, HALL_NAVE_ROOF_EAVES_Y, PARTY_WALL, ROOF_Y, VAUX_HALL_EAST_Z, VAUX_HALL_WALL, VAUX_HALL_WEST_Z } from './constants.js';
-import { galleryWalls, laylightFrames, roofWithSkylights } from './galleries.js';
-import { INNER_EAST_Z, INNER_WEST_Z, INTERIOR, NAVE_OUTER_X, type Rect } from './layout.js';
+import { A_HALF, GALLERY_CEILING_Y, HALL_NAVE_ROOF_EAVES_Y, PARAPET_Y, PARTY_WALL, ROOF_Y, VAUX_HALL_EAST_Z, VAUX_HALL_WALL, VAUX_HALL_WEST_Z } from './constants.js';
+import { roofWithSkylights } from './galleries.js';
+import { INNER_EAST_Z, INNER_WEST_Z, INTERIOR, NAVE_OUTER_X, RAISED_600, galleriesIn, subtractRects, type Gallery, type Rect } from './layout.js';
+import { core } from './materials.js';
 import { barMatrix } from './skylights.js';
 import { UNIT_BOX, addBox } from './shapes.js';
 import { NAVE_RIDGE_Y } from './vaux-shell.js';
@@ -20,10 +21,24 @@ const HALL_EAST_FACE = VAUX_HALL_EAST_Z + VAUX_HALL_WALL;
 const OVERHANG = 0.35;
 const THICKNESS = 0.28;
 
-/** Second-floor gallery walls and laylight frames of block A. */
+/** The raised brick's thickness round gallery 600 over the roofs beside it, and on its south and north sides. */
+const RAISED_WALL = 0.2;
+const RAISED_SIDE = 0.5;
+function gallery600(): Gallery {
+  const found = galleriesIn('a').find((g) => g.number === 600);
+  if (found === undefined) throw new Error('Gallery 600 is not in block A.');
+  return found;
+}
+
+/** The brick walls that carry gallery 600's upper part over the roofs beside it: it is the tallest of the picture galleries (interior-images.md #42). */
 export function vauxGalleries(kit: Kit): void {
-  galleryWalls(kit, 'a');
-  laylightFrames(kit, 'a');
+  const [x0, z0, x1, z1] = RAISED_600;
+  const y0 = gallery600().ceilingY;
+  const t = RAISED_WALL;
+  addBox(kit, core.vauxBrick, x0, GALLERY_CEILING_Y, z0, x0 + RAISED_SIDE, y0, z1);
+  addBox(kit, core.vauxBrick, x1 - RAISED_SIDE, GALLERY_CEILING_Y, z0, x1, y0, z1);
+  addBox(kit, core.vauxBrick, x0 + RAISED_SIDE, GALLERY_CEILING_Y, z0, x1 - RAISED_SIDE, y0, z0 + t);
+  addBox(kit, core.vauxBrick, x0, PARAPET_Y, z1, x1, y0, z1 + 2 * t);
 }
 
 /** Block A's flat roofs and skylights (the nave and the end walls left open), then the nave roof: two lead slopes and a ridge roll. */
@@ -33,7 +48,11 @@ export function vauxRoof(kit: Kit): void {
     [AX0, HALL_WEST_FACE, AX1, VAUX_HALL_WEST_Z],
     [AX0, VAUX_HALL_EAST_Z, AX1, HALL_EAST_FACE],
   ];
-  roofWithSkylights(kit, 'a', open);
+  roofWithSkylights(kit, 'a', [...open, RAISED_600]);
+  const [rx0, rz0, rx1, rz1] = RAISED_600;
+  const raised: Rect = [rx0 - 0.1, rz0 - 0.1, rx1 + 0.1, rz1 + 2 * RAISED_WALL + 0.1];
+  const { opening, ceilingY, roofY } = gallery600();
+  for (const r of subtractRects(raised, [opening])) addBox(kit, palette.roofLead, r[0], ceilingY, r[1], r[2], roofY, r[3]);
   // Lead over the tops of the side walls, which the wings' roofs meet, and over the end walls beside the nave.
   for (const x of [-A_HALF, A_HALF - PARTY_WALL]) addBox(kit, palette.roofLead, x, ROOF_Y, INNER_WEST_Z, x + PARTY_WALL, ROOF_Y + 0.05, INNER_EAST_Z);
   for (const [z0, z1] of [

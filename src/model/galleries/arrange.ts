@@ -6,6 +6,7 @@
 import { Box3, Vector3 } from 'three';
 
 import { axisGap } from '../../simu/contact.js';
+import { PAINTING_ROOMS, floorOf } from '../core/gallery-plan.js';
 import { COURT_AXIS_Z } from '../roche-north/plan.js';
 import { clearAt } from '../collection/clearances.js';
 import type { PlaceholderEntry } from '../collection/types.js';
@@ -16,6 +17,7 @@ import { CENTRE, SARDIS } from './sardis-plan.js';
 import { bounds, contains, inside } from './site.js';
 import type { Gallery } from './index.js';
 import type { Room, Site } from './site.js';
+import { unshown } from './wall-work.js';
 
 interface Opening {
   readonly x: number;
@@ -130,16 +132,25 @@ function gap(a: Box3, b: Box3): number {
   return Math.hypot(axisGap(a.min.x, a.max.x, b.min.x, b.max.x), axisGap(a.min.z, a.max.z, b.min.z, b.max.z));
 }
 
+/** The passages beside galleries 600 and 619, which the map counts to those rooms: two metres wide and less, they hold no works. */
+const passagesOf = (number: string): Box3[] =>
+  PAINTING_ROOMS.filter((r) => String(r.number) === number && r.id !== number).map((r) => {
+    const [x0, z0, x1, z1] = floorOf(r);
+    return new Box3(new Vector3(x0, -Infinity, z0), new Vector3(x1, Infinity, z1));
+  });
+
 export interface Arranged {
   readonly placements: GalleryPlacement[];
   readonly left: number[];
 }
 
-export function arrange(site: Site, gallery: Gallery, entries: readonly PlaceholderEntry[]): Arranged {
+export function arrange(site: Site, gallery: Gallery, all: readonly PlaceholderEntry[]): Arranged {
+  const entries = all.filter((e) => !unshown(e));
   const room = site.room(gallery);
   const cells = site.cells(room);
   const y = cells[0]?.y;
-  if (y === undefined) return { placements: [], left: entries.map((e) => e.id) };
+  if (y === undefined) return { placements: [], left: all.map((e) => e.id) };
+  const passages = passagesOf(gallery.number);
   const doors = openings(gallery);
   const centre = bounds(gallery).getCenter(new Vector3());
   const runs = rails(room, y);
@@ -157,6 +168,7 @@ export function arrange(site: Site, gallery: Gallery, entries: readonly Placehol
     // Keep the full span of the three Linden Hall lights clear from the
     // arcade. A free floor cell can otherwise conceal the entire window.
     if (gallery.number === '701' && b.min.z < COURT_AXIS_Z + 3.72 && b.max.z > COURT_AXIS_Z - 3.72) return false;
+    if (passages.some((p) => p.intersectsBox(b))) return false;
     if (used.some((u) => gap(u.box, b) < (u.wall && wall ? 0.12 : 0.82))) return false;
     if (!contains(gallery, b) || !clear(b, y, doors, wall)) return false;
     const body = b.clone();
@@ -237,5 +249,5 @@ export function arrange(site: Site, gallery: Gallery, entries: readonly Placehol
     }
   }
   const done = new Set(placements.map((p) => p.id));
-  return { placements, left: entries.filter((e) => !done.has(e.id)).map((e) => e.id) };
+  return { placements, left: all.filter((e) => !done.has(e.id)).map((e) => e.id) };
 }

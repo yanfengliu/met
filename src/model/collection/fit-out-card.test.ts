@@ -11,8 +11,9 @@
  * - Whichever part was clicked, the card stays while the camera draws the other part alone. From the gate's side no cut makes that state: a cut
  *   draws what lies under it and the gate stands lower than the temple, so the gate is never cut away while the temple shows. The test takes the
  *   clicked part's meshes away as a layer would (by their `visible`), then the other part's, and puts both back.
- * - The class: of all the artworks in the sequence, the only one whose pieces sit in more than one step is the one ./fit-out.ts declares with two
- *   parts; the others' pieces sit in one step, most in several meshes of it. For every artwork the page's pieces are all the instances that carry
+ * - The class: of all the artworks in the sequence, only two have pieces in more than one step: the one ./fit-out.ts declares with two parts, and the
+ *   organ on the Arms and Armor Court's balcony, whose case the court draws round its gallery record's own block (src/model/mmw/armor-organ.ts); the
+ *   others' pieces sit in one step, most in several meshes of it. For every artwork the page's pieces are all the instances that carry
  *   its tag, in every step and mesh, and only those.
  * Each state that tells the rules apart is asserted under the rule the page had as well (the pieces of the clicked piece's own step alone, rebuilt
  * here), which loses the card there: the test shows on every run that these states still find the defect.
@@ -36,6 +37,7 @@ import { artworkPiecesIn } from '../../viewer/art-pieces.js';
 import { ModelPicker } from '../../viewer/pick.js';
 import type { PickHit } from '../../viewer/pick.js';
 import { GeometryBvhs } from '../../walk/bvh-cache.js';
+import { ORGAN } from '../galleries/display.js';
 import { GALLERY_OBJECTS } from '../galleries/objects.js';
 import { GALLERY_LEFT } from '../galleries/placements.js';
 import { ON_VIEW } from './on-view.js';
@@ -171,7 +173,7 @@ describe('a clicked artwork’s card against what the camera draws of it, in the
     }
   });
 
-  it('finds every piece of every artwork, and only the temple’s in more than one step', () => {
+  it('finds every piece of every artwork, and only the temple’s and the court’s organ’s in more than one step', () => {
     /** Each artwork's tagged instances as the timeline holds them: how many in each step, and the last of them to stand for a click. */
     const held = new Map<string, { readonly steps: Map<string, number>; last: ArtInstance }>();
     for (const step of timeline.steps) {
@@ -190,8 +192,10 @@ describe('a clicked artwork’s card against what the camera draws of it, in the
     expect(held.size, 'each catalogue entry and every placed gallery record has its own tag').toBe(expected.length);
     expect([...held.keys()].sort()).toEqual(expected.map((e) => String(e.id)).sort());
     const several = [...held].filter(([, of]) => of.steps.size > 1).map(([id, of]) => `${id}: ${[...of.steps.keys()].sort().join(', ')}`);
-    expect(several, 'the artworks built by more than one step are the fit-out pieces declared with more than one part').toEqual(FIT_OUT_PIECES.filter((piece) => piece.parts.length > 1).map((piece) => `${String(piece.id)}: ${piece.parts.map((part) => part.step).sort().join(', ')}`));
-    expect(several).toEqual([`${TEMPLE}: dendur-gate, dendur-temple`]);
+    const organ = `${String(ORGAN)}: armor-court-parade, galleries-objects-on-view`;
+    expect(several, 'the organ: its case is the court’s, its block its gallery record’s').toContain(organ);
+    expect(several.filter((s) => s !== organ), 'the other artworks built by more than one step are the fit-out pieces declared with more than one part').toEqual(FIT_OUT_PIECES.filter((piece) => piece.parts.length > 1).map((piece) => `${String(piece.id)}: ${piece.parts.map((part) => part.step).sort().join(', ')}`));
+    expect(several.sort()).toEqual([organ, `${TEMPLE}: dendur-gate, dendur-temple`].sort());
     // Whichever piece is met (here each artwork's last, so the temple's is in its second step), the pieces are all the tagged instances and no other.
     const piecesOf = artworkPiecesIn(timeline.steps);
     const problems: string[] = [];

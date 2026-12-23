@@ -20,6 +20,10 @@ import * as far from '../model/collection/sculpture/far.js';
 import { carvingDetail } from '../model/collection/sculpture/form.js';
 import { pavingShade } from '../model/collection/sculpture/paving-shade.js';
 import { standShadows } from '../model/collection/sculpture/stand.js';
+import { galleryCasters } from '../model/core/gallery-hang.js';
+import { shadeMaps } from '../model/core/gallery-shade-maps.js';
+import { SHADE } from '../model/core/gallery-shade.js';
+import { gild } from '../model/galleries/picture-window.js';
 import { drawAtlas } from '../model/galleries/samples-decode.js';
 import { paintings } from '../model/galleries/steps.js';
 import * as prepared from '../model/prepared.js';
@@ -45,10 +49,11 @@ describe('the first model', () => {
   it('is the plain build piece for piece, shades the same floors and has the same pictures, however the helpers fare', { timeout: 80_000 }, async () => {
     const plain = snapshot(new Timeline(SEQUENCE));
     const shades = FLOOR_ROOMS.map((room) => pavingShade(BOUNDS[room], installations(room)));
-    const pictures = new Map([['paintings', drawAtlas(paintings())], ['eleusis', eleusisTile()], ['mouldings', cutMouldings()],
+    const grids = paintings();
+    const pictures = new Map([['paintings', gild(drawAtlas(grids), grids.width, grids.shaped ?? [])], ['eleusis', eleusisTile()], ['mouldings', cutMouldings()], [SHADE, shadeMaps(galleryCasters())],
       ...dendurWork().map((work): [string, Uint8Array] => [work, doDendurWork(work)]),
       ...[...standShadows()].map(([name, footing]): [string, Uint8Array] => [name, shadowOf(footing)])]);
-    expect(pictures.size, 'the stands of twenty carvings but those on the walls').toBeGreaterThan(18);
+    expect(pictures.size, 'the stands of twenty carvings but those on the walls').toBeGreaterThan(19);
     const laid = vi.spyOn(paving, 'shadeFloor'), hung = vi.spyOn(prepared, 'prepare');
     let heard = 0;
     const hear = ({ pieces }: CollectedStep): void => { heard += pieces.length; };
@@ -77,8 +82,8 @@ describe('the first model', () => {
       expect(started.every((h) => h.ended), `${mode}: every helper is let go`).toBe(true);
       // What the helpers leave, the page does.
       const carvedHere = byPage.filter((ask) => ask === 'carve').length;
-      if (mode === 'absent' || mode === 'none') expect(carvedHere, mode).toBe(20);
-      if (mode === 'fails') expect(carvedHere, mode).toBeGreaterThan(20 - 2 * started.length - 1);
+      if (mode === 'absent' || mode === 'none') expect(carvedHere, mode).toBe(22);
+      if (mode === 'fails') expect(carvedHere, mode).toBeGreaterThan(22 - 2 * started.length - 1);
     }
   });
 });

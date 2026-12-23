@@ -1,16 +1,23 @@
 /**
- * Interiors and roofs shared by the three core blocks: the second-floor picture galleries on the floor map's grid (walls, laylight frames), the
- * wings' main-floor walls, the light wells, and the flat roofs with their skylight curbs and frames. The skylight glass is added in 2023
- * (europeanPaintingsGlazing2023Steps). Walls are unit boxes, so every wall of a step batches into one instanced mesh.
+ * Interiors and roofs shared by the three core blocks: the European Paintings galleries' rooms (gallery-plan.ts: walls, mouldings, floors), the wings'
+ * main-floor walls, the light wells, and the flat roofs with their skylight curbs and frames. The skylights' and laylights' glass is of 2023
+ * (europeanPaintingsGlazing2023Steps).
  */
 import type { Kit } from '../../build/types.js';
 import { palette } from '../palette.js';
-import { GALLERY_CEILING_Y, L1, L2, PARTITION, ROOF_Y, SLAB, VAUX_HALL_EAST_Z, VAUX_HALL_WALL, VAUX_HALL_WEST_Z } from './constants.js';
+import { GALLERY_CEILING_Y, L1, L2, PARTITION, ROOF_Y, SLAB } from './constants.js';
+import { galleryFittings } from './gallery-fittings.js';
+import { oakFloors, stoneFloors } from './gallery-floor.js';
+import { galleryCasters } from './gallery-hang.js';
+import { galleryLabels } from './gallery-labels.js';
+import { shadeOf } from './gallery-shade.js';
+import { galleryTrim } from './gallery-trim.js';
+import { galleryWallBoxes } from './gallery-walls.js';
 import { INTERIOR, LIGHT_WELLS, galleriesIn, intersect, subtractRects, type BlockId, type Rect } from './layout.js';
 import { core } from './materials.js';
-import { GALLERY_RUNS, MAIN_FLOOR_RUNS, type Run } from './plan-data.js';
-import { laylightFrame, laylightGlass, skylightFrames, skylightGlass } from './skylights.js';
+import { MAIN_FLOOR_RUNS, type Run } from './plan-data.js';
 import { addBox, runsBetween } from './shapes.js';
+import { laylightGlass, skylightFrames, skylightGlass } from './skylights.js';
 
 /** The parts of a run inside a block's interior and outside its light wells (with their walls), as plan rectangles `PARTITION` thick. */
 function runRects(run: Run, block: BlockId): Rect[] {
@@ -30,24 +37,18 @@ function runRects(run: Run, block: BlockId): Rect[] {
   return runsBetween(lo, hi, gaps, 0.6).map(([a, b]): Rect => (axis === 0 ? [a, inside[1], b, inside[3]] : [inside[0], a, inside[2], b]));
 }
 
-/** Runs that would double the hall's end walls in block A. */
-function nearHallEnds(r: Rect): boolean {
-  const z = (r[1] + r[3]) / 2;
-  const west = VAUX_HALL_WEST_Z - VAUX_HALL_WALL / 2;
-  const east = VAUX_HALL_EAST_Z + VAUX_HALL_WALL / 2;
-  return r[3] - r[1] < 1 && (Math.abs(z - west) < 0.9 || Math.abs(z - east) < 0.9);
-}
-
-/** Second-floor gallery walls of a block, from the floor to the laylight ceiling (plaster). */
-export function galleryWalls(kit: Kit, block: BlockId): void {
-  const tiepolo = galleriesIn(block).find((room) => room.number === 600);
-  for (const run of GALLERY_RUNS) {
-    for (const r of runRects(run, block)) {
-      if (block === 'a' && nearHallEnds(r)) continue;
-      // The axial partition and the shorter freestanding runs that frame it (interior-images.md #42).
-      const paint = tiepolo && intersect(r, tiepolo.rect) ? core.tiepoloBlue : palette.plaster;
-      addBox(kit, paint, r[0], L2, r[1], r[2], GALLERY_CEILING_Y, r[3]);
-    }
+/** Every room of the European Paintings galleries as a visitor sees it: its walls, its mouldings and ceiling, its floor, its benches and labels. */
+export function europeanPaintingsRooms(kit: Kit): void {
+  shadeOf(galleryCasters);
+  galleryWallBoxes(kit);
+  galleryTrim(kit);
+  galleryFittings(kit);
+  galleryLabels(kit);
+  for (const [floors, material] of [
+    [oakFloors(), core.galleryOak],
+    [stoneFloors(), core.tiepoloFloor],
+  ] as const) {
+    for (const { rect: [x0, z0, x1, z1], y0, y1 } of floors) addBox(kit, material, x0, y0, z0, x1, y1, z1);
   }
 }
 
@@ -59,11 +60,6 @@ export function mainFloorWalls(kit: Kit, block: BlockId): void {
   for (const run of MAIN_FLOOR_RUNS) {
     for (const r of runRects(run, block)) addBox(kit, palette.plaster, r[0], L1, r[1], r[2], L2 - SLAB, r[3]);
   }
-}
-
-/** Laylight frames of a block's galleries. */
-export function laylightFrames(kit: Kit, block: BlockId): void {
-  for (const g of galleriesIn(block)) laylightFrame(kit, g);
 }
 
 /** Brick walls round a block's light wells, from the main floor to just above the roof. */
@@ -85,11 +81,10 @@ export function slabRects(block: BlockId, holes: readonly Rect[] = []): Rect[] {
   return subtractRects(INTERIOR[block], [...wells, ...holes]);
 }
 
-/** The flat roof of a block between the skylight openings, the curbs and frames of its skylights; `holes` are kept open (block A's nave). */
+/** The flat roof of a block between the skylight openings, the curbs and frames of its skylights; `holes` are kept open (block A's nave and gallery 600). */
 export function roofWithSkylights(kit: Kit, block: BlockId, holes: readonly Rect[] = []): void {
   const galleries = galleriesIn(block);
-  const openings = galleries.flatMap((g) => (g.opening === null ? [] : [g.opening]));
-  for (const r of slabRects(block, [...openings, ...holes])) addBox(kit, palette.roofLead, r[0], GALLERY_CEILING_Y, r[1], r[2], ROOF_Y, r[3]);
+  for (const r of slabRects(block, [...galleries.map((g) => g.opening), ...holes])) addBox(kit, palette.roofLead, r[0], GALLERY_CEILING_Y, r[1], r[2], ROOF_Y, r[3]);
   for (const g of galleries) skylightFrames(kit, g);
 }
 

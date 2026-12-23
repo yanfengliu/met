@@ -26,6 +26,10 @@ export interface PolishedFloor {
   readonly tall: number;
   /** How high over it an eye still sees its polish well enough to count. */
   readonly height: number;
+  /** How far its own strips stand up, where it has fewer than most: what is lower is not mirrored, so a wall shows a gap that high at its foot. */
+  readonly clear?: number;
+  /** No window or door of its rooms shows the street or the park, so nothing that stands outdoors is drawn for it. */
+  readonly indoors?: true;
 }
 
 const shown = 3;
@@ -56,5 +60,22 @@ export const POLISHED: readonly PolishedFloor[] = [
     beyond: [],
     tall: 12,
     height: 11,
+  },
+  {
+    // Gallery 600, with the head of the stair before it and gallery 601 behind, whose light walls show in the floor through both doors (interior-images.md #42).
+    name: 'gallery-600',
+    level: 10.97,
+    x: [-8.55, 8.6],
+    z: [-74.85, -60.5],
+    shows: { x: [-13.6, 13.6], y: [10.67, 20], z: [-82.4, -60] },
+    beyond: [
+      { side: 'east', along: [-9, 9] },
+      { side: 'south', along: [-82.4, -60] },
+      { side: 'north', along: [-82.4, -60] },
+    ],
+    tall: 7,
+    height: 4,
+    clear: 0.0015,
+    indoors: true,
   },
 ];

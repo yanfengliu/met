@@ -5,12 +5,13 @@
  * its wall, clear of every other solid and 1 m clear of the walking routes, the Weston door's passage and the doors' swings.
  */
 import { MAIN_FLOOR_Y } from '../frame.js';
+import { cased, caseBase, onCherry } from '../mmw/armor-standing.js';
 import { LEVEL_1 } from '../mmw/dims.js';
 import { mmwMaterials } from '../mmw/materials.js';
 import { palette } from '../palette.js';
 import { ARMOR_COURT, ROMAN_COURT } from '../mmw/wings.js';
 import { COURT, COURT_AXIS_Z, DUCK_BASE, FROG_BASE, PLATFORM_Y, TERRACE_Y } from '../roche-north/plan.js';
-import { HALL_PIER_Z } from '../core/constants.js';
+import { MEDIEVAL_STATUES, pedestal } from '../core/medieval-statues.js';
 import { collectionStep } from './place.js';
 import type { CollectionStepDef, Placement } from './place.js';
 
@@ -76,19 +77,17 @@ export const greekCourtSpace: CollectionStepDef = {
 export const greekCourtCollectionStep = collectionStep(greekCourtSpace);
 
 // --- The Arms and Armor Court (gallery 371; mmw/armor-court.ts) --------------------------------------------------------------------------------
-// Standing armours on the strips between the parade's platform (Z −81.6..−77.2) and the glazed cases on the long walls, each opposite a case (X 61.0,
-// 70.4, 79.4) and clear of the doors (X 65.9, 74.9, 83.8), facing the parade; the cantle plate in a vitrine by the last case.
+// Four armours in cases all of glass beside the doors, as interior-images.md #P7, #104 and #105 show such cases (mmw/armor-standing.ts); the Italian armour
+// for field and tilt, which the kit builds in full, free on the paving past the stage; the cantle plate on a cherry pedestal by the west middle door.
 const [, ARMOR_Z0, , ARMOR_Z1] = ARMOR_COURT;
 const ARMOR_FLOOR = LEVEL_1 + 0.03;
-const SOUTH_STRIP = ARMOR_Z0 + 3.4;
-const NORTH_STRIP = ARMOR_Z1 - 3.4;
 const ARMOR: readonly Placement[] = [
-  { id: 24696, x: 62.4, z: SOUTH_STRIP, floor: ARMOR_FLOOR, facing: FACE.east },
-  { id: 35935, x: 70.4, z: SOUTH_STRIP, floor: ARMOR_FLOOR, facing: FACE.east },
-  { id: 22973, x: 79.4, z: SOUTH_STRIP, floor: ARMOR_FLOOR, facing: FACE.east },
-  { id: 851637, x: 70.4, z: NORTH_STRIP, floor: ARMOR_FLOOR, facing: FACE.west },
-  { id: 22907, x: 79.4, z: NORTH_STRIP, floor: ARMOR_FLOOR, facing: FACE.west },
-  { id: 22761, x: 88.4, z: SOUTH_STRIP, floor: ARMOR_FLOOR, facing: FACE.east },
+  { id: 24696, x: 64.45, z: ARMOR_Z0 + 2.1, floor: ARMOR_FLOOR, facing: FACE.east + 0.05, show: cased([1, 0.97, 0.92]) },
+  { id: 35935, x: 90.75, z: ARMOR_Z0 + 1.95, floor: ARMOR_FLOOR, facing: FACE.east - 0.4, show: cased([1, 1, 1]) },
+  { id: 22973, x: 79.4, z: ARMOR_Z0 + 3.4, floor: ARMOR_FLOOR, facing: FACE.east },
+  { id: 851637, x: 67.35, z: ARMOR_Z1 - 1.95, floor: ARMOR_FLOOR, facing: FACE.west + 0.5, show: cased([0.3, 0.2, 0.14]) },
+  { id: 22907, x: 67.42, z: ARMOR_Z0 + 2.25, floor: ARMOR_FLOOR, facing: FACE.east - 0.1, show: cased([0.62, 0.58, 0.54]) },
+  { id: 22761, x: 76.82, z: ARMOR_Z0 + 1.58, floor: ARMOR_FLOOR, facing: FACE.east, show: onCherry },
 ];
 
 export const armorSpace: CollectionStepDef = {
@@ -100,29 +99,22 @@ export const armorSpace: CollectionStepDef = {
   preset: 'int-arms-armor-court',
   space: 'arms-and-armor-court',
   placements: ARMOR,
+  plinth: caseBase,
 };
 export const armorCollectionStep = collectionStep(armorSpace);
 
 // --- The Medieval Sculpture Hall (gallery 305; core/constants.ts, core/medieval-hall.ts) --------------------------------------------------------
-// One Virgin and Child in each bay of both aisles, midway between the piers (HALL_PIER_Z), before the solid stretch of the aisle wall and 1.8 m off it,
-// facing the nave across the aisle.
-const BAYS: readonly number[] = HALL_PIER_Z.slice(0, -1).map((z, i) => (z + (HALL_PIER_Z[i + 1] ?? z)) / 2);
-const AISLE_X = 11.8;
-const MEDIEVAL_IDS = [467594, 463706, 463969, 464593, 466144, 466582, 467508, 467743, 467992, 467996, 468046, 474389] as const;
-const MEDIEVAL: readonly Placement[] = MEDIEVAL_IDS.map((id, k) => {
-  const north = k < 6;
-  return { id, x: north ? AISLE_X : -AISLE_X, z: BAYS[k % 6] ?? 0, floor: MAIN_FLOOR_Y, facing: north ? FACE.south : FACE.north };
-});
-
+// Claus de Werve's Virgin in the nave before the choir screen, the others by the piers; each in a form of its own (core/medieval-statues.ts).
 export const medievalSpace: CollectionStepDef = {
   id: 'collection-medieval-sculpture-hall',
   chapter: 'mckim-mead-white-1926',
   year: '1956',
-  title: 'Set twelve Virgins and Child in the aisles',
-  detail: 'Statues of the Virgin and Child in stone, wood and alabaster, French, German, Italian, Spanish and English, from about 1275 to 1525, one in each bay of the aisles.',
+  title: 'Set twelve Virgins and Child by the piers',
+  detail: 'Statues in stone, wood and alabaster from about 1275 to 1525: Claus de Werve’s seated Virgin in the nave before the choir screen, the others in the arches.',
   preset: 'int-medieval-hall-east',
   space: 'medieval-sculpture-hall',
-  placements: MEDIEVAL,
+  placements: MEDIEVAL_STATUES,
+  plinth: pedestal,
 };
 export const medievalCollectionStep = collectionStep(medievalSpace);
 

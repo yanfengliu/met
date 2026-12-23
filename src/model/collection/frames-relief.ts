@@ -62,7 +62,8 @@ const height: Record<Moulding, Cut> = {
   cove: (_, y) => hollow(y) + .015 * roll(y, .848, .02),
   // Ripple-cut pearwood like 461703, with a carved hollow and a band of leaves.
   ripple: (x, y) => {
-    const ripple = .009 * Math.cos(TAU * 18 * x);
+    // About 5 mm from ridge to ridge on a rail of 0.12 m.
+    const ripple = .0045 * Math.cos(TAU * 24 * x);
     return .049 * roll(y, .056, .043) + .043 * roll(y, .19, .074)
       - .069 * roll(y, .357, .103) + .014 * roll(y, .484, .018) + .057 * roll(y, .554, .053)
       - .023 * roll(y, .733, .114) + .031 * roll(y, .907, .051) + .013 * roll(y, .981, .012)

@@ -56,11 +56,13 @@ const CEILINGS = [0.059 * GLOW, 0.054 * GLOW, 0.047 * GLOW] as const;
 
 /**
  * Finest first: the front as far as its cornices reach out, the Great Hall, the Grand Staircase with the rooms beside and behind it, the entrance to the
- * Egyptian galleries, the rest of them, whose lamps are spots, in two boxes, the steps and the roof over them, the two gallery floors, then the whole
+ * Egyptian galleries, the rest of them, whose lamps are spots, in two boxes, the steps and the roof over them, the vaults of the Medieval Sculpture Hall and
+ * of the Arms and Armor Court, whose groins are narrower than the last grid's step, the two gallery floors, then the whole
  * building and the plaza. The gallery floors' step is less than the narrowest room is wide, so that every room has probes of its own. A room's own grid goes
  * a step past its walls and its vault, since a grid gives way to the next over its last step and the next ones reach into the rooms behind. No grid lays
  * a plane of probes on a large face, where they stand half in the stone and leave black marks: the front's pass 5 cm before the arches' recessed rings (Z −0.35),
- * the last one's 1 m before the front of Hunt's flanks (Z −2).
+ * the last one's 1 m before the front of Hunt's flanks (Z −2). The gallery floors' grid reaches a step over the picture galleries' coves (gallery 600's end at 18.9): over its
+ * last step it gives way to the coarse one, whose probes stand on the roofs and lit the coves' corners.
  */
 const GRIDS: readonly Grid[] = [
   { origin: [-34.2, 3.45, -3.3], spacing: [0.6, 0.6, 0.5], size: [115, 42, 15], below: 0.2 },
@@ -70,7 +72,9 @@ const GRIDS: readonly Grid[] = [
   { origin: [48.5, 4.7, -32.9], spacing: [1.5, 1.4, 1.5], size: [71, 7, 29], below: 0.9 },
   { origin: [102.5, 4.7, -52.9], spacing: [1.5, 1.4, 1.5], size: [10, 5, 13], below: 0.9 },
   { origin: [-34.5, 0.4, -34.6], spacing: [1.5, 1.45, 1.5], size: [47, 23, 32], below: 0.75 },
-  { origin: [-150, 4.9, -182], spacing: [2.2, 2.2, 2.2], size: [137, 6, 82], below: 1.1 },
+  { origin: [-6.6, 15.1, -116.6], spacing: [1.65, 1.55, 1.65], size: [9, 7, 21], below: 0.7 },
+  { origin: [58.4, 14.9, -85.4], spacing: [1.9, 1.6, 1.9], size: [18, 7, 7], below: 0.7 },
+  { origin: [-149.8, 4.9, -182], spacing: [2.2, 2.2, 2.2], size: [137, 8, 82], below: 1.1 },
   { origin: [-160, -3.6, -185], spacing: [4, 2.9, 4], size: [81, 13, 57], below: 0 },
 ];
 

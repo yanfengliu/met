@@ -1,6 +1,6 @@
 /**
  * The cut-throughs in the finished stone, after batching. Rays sample the head, jambs and sill of each opening
- * without the glazing, the faces behind the blind bays, the party-wall routes and the ten clerestory tunnels.
+ * without the glazing, the faces behind the blind bays, the party-wall routes and the Arms and Armor Court's ten clerestory windows, between their bars.
  * These distinguish a blocked opening or displaced reveal from a missing wall. They do not test the light or the glass.
  */
 import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3, type BufferGeometry } from 'three';
@@ -11,7 +11,9 @@ import type { StepDef } from '../../build/types.js';
 import { attributeProblems, invertedFraction, openAlong } from '../lib/check.js';
 import { palette } from '../palette.js';
 import { armorCourtVaultStep } from './armor-court.js';
-import { balconyBaluster, courtColumn } from './court-columns.js';
+import { AXIS_Z, BAYS, SILL, UPPER_HALF, WINDOW_HALF, WINDOW_SPRING } from './armor-dims.js';
+import { courtStone } from './armor-relief.js';
+import { courtColumn } from './court-columns.js';
 import {
   ARCH_CROWN_Y,
   ARCH_SILL_Y,
@@ -20,7 +22,6 @@ import {
   GIANT_PILASTER_PROJECTION,
   LEVEL_1,
   LEVEL_2_NORTH,
-  MORGAN_ROOF_Y,
   NICHE_CROWN_Y,
   NICHE_DEPTH,
   NORTH_END,
@@ -33,17 +34,15 @@ import {
 import { FRONTS, placedBays } from './facade-layout.js';
 import { crownKeystone, nicheArchivolt, windowArchivolt } from './facade-parts.js';
 import { giantPilaster } from './facade-pilaster.js';
-import { mmwMaterials } from './materials.js';
 import { ENGELHARD_PASSAGE, PETRIE_PASSAGE } from './party-walls.js';
 import { normalOf, onLine } from './shapes.js';
 import { northFrontSteps, southFrontSteps } from './steps-fronts.js';
-import { ARMOR_COURT } from './wings.js';
 
 const surface = new MeshBasicMaterial({ side: DoubleSide });
 
 function masonry(step: StepDef): Mesh[] {
   return collectStep(step).pieces.flatMap(({ material, geometry, matrix }) => {
-    if (material !== palette.limestone && material !== mmwMaterials.vaultCream) return [];
+    if (material !== palette.limestone && material !== courtStone) return [];
     const mesh = new Mesh(geometry, surface);
     mesh.matrixWorld.copy(matrix);
     return [mesh];
@@ -107,23 +106,20 @@ describe('stone openings', () => {
     }
   });
 
-  it('carries all ten lunettes through the barrel and the clerestory walls', () => {
+  it('carries all ten windows through the vault and the clerestory walls', () => {
     const stone = masonry(armorCourtVaultStep);
-    const [x0, z0, x1, z1] = ARMOR_COURT;
-    for (let i = 0; i < 5; i++) {
-      const cx = x0 + (i + 0.5) * (x1 - x0) / 5;
+    const crown = WINDOW_SPRING + WINDOW_HALF;
+    for (const cx of BAYS) {
       for (const side of [-1, 1]) {
-        const probe = (x: number, y: number): number => {
-          const p = new Vector3(cx + x, MORGAN_ROOF_Y + 1.65 + y, (z0 + z1) / 2);
-          return distance(stone, p, new Vector3(0, 0, side), (z1 - z0) / 2 + 1);
-        };
-        expect(probe(0, 0.16)).toBeLessThan(Infinity);
-        expect(probe(0, 0.24)).toBe(Infinity);
-        expect(probe(0, 3.36)).toBe(Infinity);
-        expect(probe(0, 3.44)).toBeLessThan(Infinity);
+        const probe = (x: number, y: number): number => distance(stone, new Vector3(cx + x, y, AXIS_Z), new Vector3(0, 0, side), UPPER_HALF + 1.5);
+        // The iron frame reaches 0.09 m up from the sill and 0.1 m in from the jambs and the arch.
+        expect(probe(0, SILL - 0.05)).toBeLessThan(Infinity);
+        expect(probe(0, SILL + 0.12)).toBe(Infinity);
+        expect(probe(0, crown - 0.13)).toBe(Infinity);
+        expect(probe(0, crown + 0.05)).toBeLessThan(Infinity);
         for (const dx of [-1, 1]) {
-          expect(probe(1.76 * dx, 1)).toBe(Infinity);
-          expect(probe(1.84 * dx, 1)).toBeLessThan(Infinity);
+          expect(probe((WINDOW_HALF - 0.13) * dx, SILL + 1)).toBe(Infinity);
+          expect(probe((WINDOW_HALF + 0.05) * dx, SILL + 1)).toBeLessThan(Infinity);
         }
       }
     }
@@ -161,7 +157,6 @@ describe('court and pavilion carving', () => {
     const parts: BufferGeometry[] = [
       giantPilaster(END_ARCHITRAVE_Y - WATER_TABLE_Y), windowArchivolt(), nicheArchivolt(), crownKeystone(),
       courtColumn('peristyle', 0.66, 5.6), courtColumn('armour', 0.7, 5.74), courtColumn('upper', 0.5, 4.4),
-      balconyBaluster(0.74, 0.196),
     ];
     for (const part of parts) {
       expect(attributeProblems(part)).toEqual([]);

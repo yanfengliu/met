@@ -2,6 +2,8 @@
  * The galleries' objects (docs/research/galleries.md, Objects), run by hand with Node's own TypeScript support, never in CI or the build:
  *   npm run met-galleries                         every gallery of the floor map but those the collection's spaces fit out (picks.ts)
  *   npm run met-galleries -- --only 304,521       only those galleries, writing nothing: a trial that prints what it would keep
+ *   npm run met-galleries -- --add 601,602        those galleries' objects in a shard of their own after the others, which stay as they are; none of the
+ *                                                 galleries may have objects yet
  * It reads The Met's Open Access CSV (fetched once into research/cache/openaccess/, ignored), ranks each gallery's objects (scripts/met-galleries-rules.ts),
  * and asks the Collection API for each candidate's record in turn, one request a second through the catalogue's cache (research/cache/met-api/), until
  * the gallery holds PER_GALLERY objects whose records place them in it and give them a size, or CANDIDATES have been asked. A public-domain record's
@@ -12,7 +14,7 @@
  */
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
@@ -87,16 +89,29 @@ async function candidatesFrom(file: string, galleries: ReadonlySet<string>): Pro
 }
 
 async function main(args: readonly string[]): Promise<number> {
-  const onlyAt = args.indexOf('--only');
-  const only = onlyAt >= 0 ? new Set((args[onlyAt + 1] ?? '').split(',').filter((s) => s !== '')) : null;
+  const named = (flag: string): ReadonlySet<string> | null => {
+    const at = args.indexOf(flag);
+    return at >= 0 ? new Set((args[at + 1] ?? '').split(',').filter((s) => s !== '')) : null;
+  };
+  const adding = named('--add');
+  const only = adding ?? named('--only');
   const maps = await Promise.all(['g', '1', '1m', '2'].map(async (f) => Object.values(await load<Record<string, FloorMap>>(`../src/model/galleries/floormap-${f}.ts`))[0] as FloorMap));
   const { SPACES } = await load<{ SPACES: readonly SpacePicks[] }>('../src/model/collection/picks.ts');
-  const fitted = new Set(SPACES.flatMap((s) => s.galleries));
+  const fitted = new Set(SPACES.flatMap((s) => s.galleries.filter((n) => s.shared?.includes(n) !== true)));
   // An object the catalogue already holds (a placeholder, or a fit-out piece such as the Laurelton Hall loggia, 133) is never placed again in a gallery.
   const catalogued = new Set(SPACES.flatMap((s) => [...s.picks, ...(s.fitOut ?? [])].map((p) => p.id)));
   const numbered = /^\d{3}[a-z]?$/i;
   const all = new Set(maps.flatMap((m) => m.rooms.filter((r) => r.type === 'gallery' && r.name !== null && numbered.test(r.name)).map((r) => r.name as string)));
   const galleries = new Set([...all].filter((n) => !fitted.has(n) && (only === null || only.has(n))));
+  const committed = readdirSync(OUT).filter((f) => /^objects-\d+\.ts$/.test(f));
+  if (adding !== null) {
+    const held = new Set<string>();
+    for (const f of committed) for (const list of Object.values(await load<Record<string, readonly PlaceholderEntry[]>>(`../src/model/galleries/${f}`))) for (const e of list) held.add(e.gallery);
+    const again = [...adding].filter((n) => held.has(n));
+    if (again.length > 0) throw new Error(`${again.join(', ')}: already among the committed objects; a full run renews them.`);
+    const unasked = [...adding].filter((n) => !galleries.has(n));
+    if (unasked.length > 0) throw new Error(`${unasked.join(', ')}: not a numbered gallery of the map, or one a hand-built space fits out alone.`);
+  }
   console.log(`Galleries: ${String(all.size)} on the map, ${String(fitted.size)} the collection's spaces fit out; asking for ${String(galleries.size)}.`);
 
   const csv = await csvFile();
@@ -109,7 +124,7 @@ async function main(args: readonly string[]): Promise<number> {
     store: io.diskStore(API_CACHE),
     gapMs: 1000,
     userAgent: USER_AGENT,
-    rerun: only === null ? 'npm run met-galleries' : `npm run met-galleries -- --only ${[...only].join(',')}`,
+    rerun: only === null ? 'npm run met-galleries' : `npm run met-galleries -- ${adding === null ? '--only' : '--add'} ${[...only].join(',')}`,
   });
   let browser: Browser | null = null;
   try {
@@ -176,14 +191,15 @@ async function main(args: readonly string[]): Promise<number> {
     console.log(`Network requests: ${String(fetcher.requests)}; cache hits: ${String(fetcher.hits)}.`);
     if (only !== null) {
       for (const e of entries) console.log(`  ${e.gallery} ${String(e.id)} ${e.kind}/${e.display} ${e.size.h.toFixed(2)}×${e.size.w.toFixed(2)}×${e.size.d.toFixed(2)} ${e.title.slice(0, 60)}`);
-      return 0;
+      if (adding === null || entries.length === 0) return 0;
     }
     const source = { csv: g.OPEN_ACCESS_CSV, csvFetched: csv.fetched, csvSha256: csv.sha256, api: rules.API_OBJECTS, generated: today, sampler: `${SAMPLER}; Chrome ${browser.version()}` };
     const shards = g.shardsOf(entries);
-    const staged = shards.map((s, k) => ({ file: join(OUT, `objects-${String(k)}.ts`), text: g.renderShard(k, s, source) }));
-    staged.push({ file: join(OUT, 'objects.ts'), text: g.renderIndex(shards.length, source) });
+    const first = adding === null ? 0 : committed.length;
+    const staged = shards.map((s, k) => ({ file: join(OUT, `objects-${String(first + k)}.ts`), text: g.renderShard(first + k, s, source) }));
+    staged.push({ file: join(OUT, 'objects.ts'), text: g.renderIndex(first + shards.length, source) });
     for (const s of staged) writeFileSync(`${s.file}.tmp`, s.text);
-    for (const old of readdirSync(OUT).filter((f) => /^objects-\d+\.ts$/.test(f) && !staged.some((s) => s.file.endsWith(`/${f}`)))) rmSync(join(OUT, old));
+    if (adding === null) for (const old of committed.filter((f) => !staged.some((s) => basename(s.file) === f))) rmSync(join(OUT, old));
     for (const s of staged) renameSync(`${s.file}.tmp`, s.file);
     console.log(`Wrote ${String(staged.length)} files into ${OUT}.`);
     return 0;

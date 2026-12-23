@@ -12,6 +12,7 @@ import { palette } from '../palette.js';
 import { openWall, type Hole } from './arches.js';
 import { A_HALF, B_SOUTH_X, C_NORTH_X, COPING_TOP_Y, CORNICE_Y, EAST_Z, FOOTING_Y, L1, L2, LG, OUTER_WALL, PARAPET_Y, SLAB, WESTON_BAY, WEST_WALL, WEST_Z } from './constants.js';
 import { slabRects } from './galleries.js';
+import { FLOOR_FINISH } from './gallery-floor.js';
 import { INNER_EAST_Z, INNER_WEST_Z, INTERIOR, type BlockId, type Rect } from './layout.js';
 import { core } from './materials.js';
 import { FACING, addBox, placed } from './shapes.js';
@@ -180,7 +181,8 @@ export function wingFloors(kit: Kit): void {
     // The main floor runs under the light wells too: they are open courts from it to the sky.
     addBox(kit, palette.stoneFloor, x0, L1 - SLAB, z0, x1, L1, z1);
     const holes = block === 'c' ? [C_STAIR] : [];
-    for (const r of slabRects(block, holes)) addBox(kit, palette.parquet, r[0], L2 - SLAB, r[1], r[2], L2, r[3]);
+    // The picture galleries' own boards lie on it (gallery-floor.ts).
+    for (const r of slabRects(block, holes)) addBox(kit, palette.plaster, r[0], L2 - SLAB, r[1], r[2], L2 - FLOOR_FINISH, r[3]);
   }
   const risers = 38;
   const flight = stairFlight({ width: C_STAIR[3] - C_STAIR[1] - 0.2, steps: risers, riser: (L2 - L1) / risers, tread: 0.245, cheeks: { width: 0.15, height: 0.95 } });

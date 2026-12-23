@@ -6,8 +6,8 @@
  * Pieces: every piece of every mesh the walk collides with (src/walk/collision.ts `collisionMeshes`, the doors' closed leaves among them) or the cut caps
  * (src/viewer/section-cut.ts `capsMesh`, as src/main.ts picks them), as its step's mesh draws it, and each door's leaves apart, as the door layer's
  * stand-ins draw them (src/model/lib/window.ts `doorLeavesOf`), but the sheets their builders declare (src/model/lib/sheet.ts), which SHEETS counts by
- * step and material so that a new one is seen (9,976 sheet pieces in 53 pairs: glass, paving, roads, paths, the terrain, the pad, the upright
- * surfaces and the armours' open plates); the walk reads no inside in a sheet, whatever its crossings (`LineCrossings.sheet`, from `build` and `buildPieces` alike), and the cut
+ * step and material so that a new one is seen (10,268 sheet pieces in 70 pairs: glass, paving, roads, paths, the terrain, the pad, the upright
+ * surfaces, the armours' open plates, and the Arms and Armor Court and the Medieval Sculpture Hall, drawn as skins seen from inside); the walk reads no inside in a sheet, whatever its crossings (`LineCrossings.sheet`, from `build` and `buildPieces` alike), and the cut
  * leaves it out. Pieces read alike form a shape: one geometry with one direction of world vertical in its frame. Counted at dc1a7dc: 870 shapes of
  * 16,766 pieces.
  * Five readings. The mesh's own, exact: along world vertical in each shape's frame (src/model/lib/check.ts `openAlong`); a shape every face of which
@@ -100,8 +100,8 @@ const SHEETS: Readonly<Record<string, number>> = {
   'rockefeller-skylights/rocheSouthGlass': 14,
   'rockefeller-skylights/rocheSouthLaylight': 11,
   'sackler-roof/rn-clearGlass': 10,
-  'skylights-2023/core.glassBoth': 200,
-  'skylights-2023/core.laylight': 45,
+  'skylights-2023/core.glassBoth': 206,
+  'skylights-2023/core.laylight': 49,
   'wallace-glass/rocheSouthGlass': 10,
   // Laid on the ground: site/tiles.ts UNIT_TILE (paving, gutters, paint), site/paths.ts, and site/grid.ts's terrain and the building's pad.
   'plaza-paving/sitePlazaGranite': 2002,
@@ -117,19 +117,14 @@ const SHEETS: Readonly<Record<string, number>> = {
   'site-terrain/siteBareGround': 1,
   'site-transverse-cuts/asphalt': 657,
   // Standing upright, every face vertical: lib/window.ts's window and door panes, the site's curbs, retaining walls and excavation faces (site/grid.ts),
-  // the Arms and Armor Court's banners and the Astor Court's moon gate surround.
+  // the Astor Court's moon gate surround.
   'american-1924-walls/glassDark': 2,
   'american-walls/glassDark': 1,
-  'armor-court-parade/mmwClothBlue': 5,
-  'armor-court-parade/mmwClothGold': 6,
-  'armor-court-parade/mmwClothRed': 5,
-  'armor-court-vault/glass': 10,
   'astor-court-floor-walls/mmwPavingGrey': 1,
   'engelhard-bank-facade/glassDark': 2,
   'hunt-windows/glassDark': 14,
   'hunt-windows/huntDoorLeafGlass': 3,
   'hunt-windows/huntLunetteGlass': 3,
-  'medieval-hall-clerestory-vault/glass': 12,
   'mmw-north-windows/glassDark': 50,
   'mmw-south-windows/glassDark': 48,
   'site-terrain/siteExcavation': 1,
@@ -137,10 +132,31 @@ const SHEETS: Readonly<Record<string, number>> = {
   'site-terrain/siteWallStone': 1,
   'vaux-openings/glassDark': 6,
   'wings-openings/glassDark': 89,
-  // Open plates: the far form of each armour the kit builds (collection/armour/far.ts), its back uncapped as a hollow armour's: the standing
-  // armour 22973 among the court's placeholders, the armour for man and horse 22874 in the parade (mmw/armor-court.ts).
-  'armor-court-parade/collection-armour': 2,
-  'collection-arms-and-armor-court/collection-armour': 1,
+  // Open plates: the far form of each armour the kit builds (collection/armour/far.ts), its back uncapped as a hollow armour's: the court's five
+  // standing armours and the two for man and horse in its parade (mmw/armor-court.ts), with its horses, cannon, chandeliers, cases' arms and organ.
+  'armor-court-parade/collection-armour': 6,
+  'collection-arms-and-armor-court/collection-armour': 5,
+  // The Arms and Armor Court's room, drawn as one skin seen from inside, no back to its walls, balconies, vault and roof, its cases, cloths and lamps.
+  'armor-court-arcades/mmwCourtStone': 1,
+  'armor-court-parade/mmwCourtStone': 1,
+  'armor-court-parade/mmwHeraldCloth': 1,
+  'armor-court-parade/mmwLampGlass': 1,
+  'armor-court-vault/limestone': 1,
+  'armor-court-vault/mmwCourtGlass': 10,
+  'armor-court-vault/mmwCourtStone': 11,
+  'armor-court-vault/roofLead': 1,
+  // The Medieval Sculpture Hall's likewise: piers, arches, vault and brick over it, the choir screen's ironwork and base, the statues, cloths and lamps.
+  'collection-medieval-sculpture-hall/core.hallStatue': 12,
+  'medieval-hall-arcades/core.hallStone': 12,
+  'medieval-hall-choir-screen/core.hallHangings': 1,
+  'medieval-hall-choir-screen/core.hallStone': 2,
+  'medieval-hall-choir-screen/core.screenMetal': 212,
+  'medieval-hall-choir-screen/mmwHeraldCloth': 1,
+  'medieval-hall-choir-screen/mmwLampGlass': 1,
+  'medieval-hall-clerestory-vault/core.hallGlass': 12,
+  'medieval-hall-clerestory-vault/core.hallStone': 14,
+  'medieval-hall-clerestory-vault/core.vauxBrick': 12,
+  'medieval-hall-piers/core.hallStone': 14,
 };
 
 /** Faces tried in each walked shape. */

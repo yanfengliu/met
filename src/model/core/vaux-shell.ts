@@ -29,12 +29,13 @@ import {
   VAUX_HALL_EAST_Z,
   VAUX_HALL_WALL,
   VAUX_HALL_WEST_Z,
-  VAUX_OCULUS,
+  VAUX_OCULUS_HOLE,
   VAUX_OCULUS_Y,
   VAUX_WEST_PAVILION_WALL_Z,
   WEST_WALL,
   WEST_Z,
 } from './constants.js';
+import { FLOOR_FINISH } from './gallery-floor.js';
 import { INNER_EAST_Z, INNER_WEST_Z, INTERIOR, NAVE_OUTER_X } from './layout.js';
 import { core } from './materials.js';
 import { barMatrix } from './skylights.js';
@@ -112,15 +113,17 @@ export function vauxIronFrame(kit: Kit): void {
   addBox(kit, floor, AX0, L1 - SLAB, VAUX_HALL_EAST_Z + VAUX_HALL_WALL, AX1, L1, INNER_EAST_Z);
   for (const x of [-HALL_PIER_X, HALL_PIER_X]) for (const z of HALL_PIER_Z) kit.add(column, iron, placed(x, L1, z, 0, [0.32, L2 - SLAB - L1, 0.32]));
   for (const x of [-3.0, 3.0]) kit.add(column, iron, placed(x, L1, -75.06, 0, [0.32, L2 - SLAB - L1, 0.32]));
-  // Second floor: the pavilions round the stair wells, and the aisle galleries beside the hall's nave.
-  const wood = palette.parquet;
-  const westEnd = VAUX_HALL_WEST_Z - VAUX_HALL_WALL;
-  addBox(kit, wood, AX0, L2 - SLAB, -130.0, AX1, L2, westEnd);
-  addBox(kit, wood, -9.2, L2 - SLAB, INNER_WEST_Z, 9.2, L2, -130.0);
-  addBox(kit, core.darkParquet, AX0, L2 - SLAB, VAUX_HALL_EAST_Z + VAUX_HALL_WALL, AX1, L2, INNER_EAST_Z);
-  // Over the hall's aisles the floor is plaster below and seen from the hall, so it is plaster.
-  addBox(kit, palette.plaster, AX0, L2 - SLAB, VAUX_HALL_WEST_Z, -NAVE_OUTER_X, L2, VAUX_HALL_EAST_Z);
-  addBox(kit, palette.plaster, NAVE_OUTER_X, L2 - SLAB, VAUX_HALL_WEST_Z, AX1, L2, VAUX_HALL_EAST_Z);
+  // Second floor: the pavilions round the stair wells, and the aisle galleries beside the hall's nave. Plaster: only its underside shows, over the main
+  // floor's rooms; the picture galleries' boards and stone lie on it (gallery-floor.ts). At the west wall it carries the passages past the stairs.
+  const slab = (x0: number, z0: number, x1: number, z1: number): void => {
+    addBox(kit, palette.plaster, x0, L2 - SLAB, z0, x1, L2 - FLOOR_FINISH, z1);
+  };
+  slab(AX0, -130.0, AX1, VAUX_HALL_WEST_Z - VAUX_HALL_WALL);
+  slab(-9.2, INNER_WEST_Z, 9.2, -130.0);
+  for (const s of [-1, 1]) slab(Math.min(s * 9.2, s * AX1), INNER_WEST_Z, Math.max(s * 9.2, s * AX1), -133.42);
+  slab(AX0, VAUX_HALL_EAST_Z + VAUX_HALL_WALL, AX1, INNER_EAST_Z);
+  slab(AX0, VAUX_HALL_WEST_Z, -NAVE_OUTER_X, VAUX_HALL_EAST_Z);
+  slab(NAVE_OUTER_X, VAUX_HALL_WEST_Z, AX1, VAUX_HALL_EAST_Z);
   ironStairs(kit);
 }
 
@@ -142,14 +145,14 @@ export function gablePrism(width: number, rise: number, thickness: number): Buff
 /** The hall's end doorways: round-headed, about 4.4 m wide (P8 shows a broad arched doorway under the balcony at the far end). */
 export const END_DOOR = { width: 4.4, height: 5.9 } as const;
 
-/** Holes of the hall's end walls, symmetric in x: the central round-arched doorway, aisle doors, second-floor doors and the balcony opening. */
+/**
+ * Holes of the hall's end walls, symmetric in x: the central round-arched doorway, second-floor doors and the recess behind the balcony, for the floor map has a closed wall between
+ * the hall and galleries 601 and 620. The map draws no door at an aisle's end, and #72 and #P8 show hangings there.
+ */
 export const END_WALL_HOLES: readonly Hole[] = [
   { head: 'round', y: L1 - WALL_BASE_Y, width: END_DOOR.width, height: END_DOOR.height },
-  ...[-10.5, 10.5].flatMap((x): Hole[] => [
-    { head: 'pointed', x, y: L1 - WALL_BASE_Y, width: 1.8, height: 3.8, rise: 1.4 },
-    { x, y: L2 - WALL_BASE_Y, width: 1.8, height: 3.1 },
-  ]),
-  { y: L2 - WALL_BASE_Y, width: 6.0, height: 3.0 },
+  ...[-10.5, 10.5].map((x): Hole => ({ x, y: L2 - WALL_BASE_Y, width: 1.8, height: 3.1 })),
+  { y: L2 - WALL_BASE_Y, width: 6.0, height: 3.0, depth: 0.3 },
 ];
 /** The nave's part of an end wall above the roofs, to the eaves, with its oculus. */
 export const NAVE_GABLE_WIDTH = 2 * NAVE_OUTER_X;
@@ -160,7 +163,7 @@ export const NAVE_RIDGE_Y = HALL_NAVE_ROOF_EAVES_Y + NAVE_OUTER_X * Math.tan((HA
 /** The hall's end walls (1880) with the nave gables above the roofs, the iron posts and roof trusses of the nave, and the pavilions' main-floor walls. */
 export function vauxHall(kit: Kit): void {
   const lower = openWall({ width: AX1 - AX0, height: ROOF_Y - WALL_BASE_Y, thickness: VAUX_HALL_WALL, holes: END_WALL_HOLES });
-  const upper = openWall({ width: NAVE_GABLE_WIDTH, height: HALL_NAVE_ROOF_EAVES_Y - ROOF_Y, thickness: VAUX_HALL_WALL, holes: [{ head: 'circle', y: VAUX_OCULUS_Y - VAUX_OCULUS / 2 - ROOF_Y, width: VAUX_OCULUS, height: VAUX_OCULUS }] });
+  const upper = openWall({ width: NAVE_GABLE_WIDTH, height: HALL_NAVE_ROOF_EAVES_Y - ROOF_Y, thickness: VAUX_HALL_WALL, holes: [{ head: 'circle', y: VAUX_OCULUS_Y - VAUX_OCULUS_HOLE / 2 - ROOF_Y, width: VAUX_OCULUS_HOLE, height: VAUX_OCULUS_HOLE }] });
   const gable = gablePrism(NAVE_GABLE_WIDTH, NAVE_RIDGE_Y - HALL_NAVE_ROOF_EAVES_Y, VAUX_HALL_WALL);
   for (const [z, facing] of [
     [VAUX_HALL_WEST_Z, FACING.east],

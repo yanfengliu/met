@@ -14,12 +14,17 @@ import { carving } from '../model/collection/sculpture/form.js';
 import { pavingShade } from '../model/collection/sculpture/paving-shade.js';
 import type { FloorRect, Installation } from '../model/collection/sculpture/paving-shade.js';
 import { setType } from '../model/galleries/case-type.js';
+import { gild } from '../model/galleries/picture-window.js';
 import { drawAtlas } from '../model/galleries/samples-decode.js';
 import type { Atlas } from '../model/galleries/samples-decode.js';
 import { doDendurWork } from '../model/roche-north/dendur-work.js';
 import type { DendurWork } from '../model/roche-north/dendur-work.js';
 import { glassPicture } from '../model/roche-north/loggia-glass.js';
 import type { Glass, Picture } from '../model/roche-north/loggia-glass.js';
+import { setCards } from '../model/core/gallery-cards.js';
+import type { CardText } from '../model/core/gallery-cards.js';
+import { shadeMaps } from '../model/core/gallery-shade-maps.js';
+import type { Casters } from '../model/core/gallery-shade-maps.js';
 import type { PackedField, UnpackedField } from './light/unpack.js';
 import { unpackField } from './light/unpack.js';
 
@@ -43,6 +48,10 @@ export interface Work {
   readonly atlas: { readonly of: Atlas; readonly answer: Uint8Array };
   /** The type of the vitrines' labels. */
   readonly type: { readonly of: readonly (readonly string[])[]; readonly answer: Uint8Array };
+  /** The type of the labels in the European Paintings galleries. */
+  readonly cards: { readonly of: readonly CardText[]; readonly answer: Uint8Array };
+  /** The shade on those galleries' walls and floors. */
+  readonly shade: { readonly of: Casters; readonly answer: Uint8Array };
   /** A relief that is the same in every museum: the picture frames' mouldings, or the great Eleusinian slab. */
   readonly relief: { readonly of: 'mouldings' | 'eleusis'; readonly answer: Uint8Array };
 }
@@ -58,8 +67,10 @@ const HELP: { readonly [K in Kind]: (of: Work[K]['of']) => Work[K]['answer'] | P
   field: unpackField,
   floor: ({ rect, works }) => pavingShade(rect, works),
   stand: shadowOf,
-  atlas: drawAtlas,
+  atlas: (atlas) => gild(drawAtlas(atlas), atlas.width, atlas.shaped ?? []),
   type: setType,
+  cards: setCards,
+  shade: shadeMaps,
   relief: (of) => (of === 'mouldings' ? cutMouldings() : eleusisTile()),
 };
 

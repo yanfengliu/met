@@ -30,7 +30,7 @@ With the work's indexes and citations, all 7 of the file's tests pass. Its detec
 
 **Lesson:** a rebuilt ornament's joints, each placed by hand from measured heights, can float apart with every gate green: before review, check that its pieces form one group standing on its support. The choir screen's side pediments of `a064995` touched nothing while `npm run verify` passed (work unit 4, review 4, F26).
 
-**Gate:** `src/model/core/choir-connected.test.ts`, "is one group of pieces, each within 1 mm of another, standing on the hall floor" (work unit 4's F-owner-5, review 6). The choir screen step's pieces as the kit gives them, joined wherever two lie within 1 mm by the exact distance between their world meshes (three-mesh-bvh `closestPointToGeometry`), must form one group whose lowest point stands at the hall floor's level.
+**Gate:** `src/model/core/choir-connected.test.ts`, "is one group of parts, each within 8 mm of another, standing on the hall floor" (work unit 4's F-owner-5, review 6). The choir screen's pieces, read by its artwork tag, are taken apart into the parts their merged meshes hold (triangles that share corners), and the parts, joined wherever two lie within 8 mm by the exact distance between their world meshes (three-mesh-bvh `closestPointToGeometry`), must form one group whose lowest point stands at the hall floor's level. Until 2026-12-23 it joined the kit's pieces, each then one part, at 1 mm; the rebuilt screen lays its flat ornament up to 7 mm before the face it sits on, so that the depth buffer keeps the two apart, and a gap under 8 mm passes.
 
 **Proved red (2026-10-28):** each mutation was made on the finished work and undone.
 
@@ -39,6 +39,8 @@ With the work's indexes and citations, all 7 of the file's tests pass. Its detec
 - On the work's own gate frame, the four jamb bars lifted 5 mm off their jambs and stopped 1 cm under their head pieces: red, 5 groups of 565, those four bars apart.
 
 With the work's screen the gate is green: one group of 565 pieces, its lowest point on the floor.
+
+**Proved red (2026-12-23):** the screen as rebuilt in merged meshes, before its joints were gone over: 45 groups of its 5,248 parts hung farther than 8 mm from their neighbours, the farthest 35 mm (the urn's foot, the finials' knobs, curls of the tracery, the shell's leaves, the gate head's curls). With those closed the gate is green: one group of 5,242 parts.
 
 **Evidence:** `git show db1e297:docs/learning/lessons-evidence.md` reads the lesson's evidence back, and `git show db1e297:docs/learning/lessons.md` its line.
 

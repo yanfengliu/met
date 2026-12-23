@@ -4,7 +4,7 @@
  * history.md's proposal in constructional order; the picture galleries and their skylights come last, as in the Vaux building.
  */
 import type { StepDef } from '../../build/types.js';
-import { galleryWalls, laylightFrames, lightWellWalls, mainFloorWalls, roofWithSkylights } from './galleries.js';
+import { lightWellWalls, mainFloorWalls, roofWithSkylights } from './galleries.js';
 import { westonEndTrim, westonEndWalls } from './weston-ends.js';
 import { westonOpenings, westonTrim, westonWalls } from './weston-facade.js';
 import { westonPorch } from './weston-porch.js';
@@ -95,14 +95,12 @@ export const westonTuckermanSteps: readonly StepDef[] = [
   {
     id: 'wings-galleries',
     chapter: CHAPTER,
-    title: 'Partition the rooms and picture galleries',
-    detail: 'Main-floor rooms and the skylit second-floor picture galleries on the floor map’s grid, with the light wells’ walls and laylight frames.',
+    title: 'Partition the main-floor rooms',
+    detail: 'The main floor’s walls on the floor map’s grid, and the brick walls of the two light wells up through the picture galleries’ floor.',
     build: (kit) => {
       for (const block of ['b', 'c'] as const) {
         mainFloorWalls(kit, block);
-        galleryWalls(kit, block);
         lightWellWalls(kit, block);
-        laylightFrames(kit, block);
       }
     },
   },

@@ -10,7 +10,8 @@
  *   (under the slop the click holds) before the second landed 40 px off, zooms by 40/39 when the first finger then moves 1 px closer, as the fingers
  *   now stand, not by 44/39 from where the first finger pressed (red at e06cc70).
  * The painting's pixel comes from the collection's placements and the published camera, checked apart from the page (./labels-helpers.ts).
- * Bound: 1280×720 (the layout at both sizes is ./labels.spec.ts's); the cut slider is dragged to its left end, as a person drags it; the pinch is read
+ * Bound: 1280×720 (the layout at both sizes is ./labels.spec.ts's); the cut slider is dragged to a height through the painting, whose foot hangs 1.4 m over
+ * the second floor and so over the cut's default height, and to its left end, as a person drags it; the pinch is read
  * from the camera-to-target distance, which a zoom out grows by about the distance times the factor less one (src/viewer/zoom.ts `dollyStep`) and the
  * pinch's turn and pan leave as it was.
  */
@@ -31,18 +32,20 @@ async function nudge(page: Page, x: number, y: number, px: number): Promise<void
   await settle(page);
 }
 
-/** Drags the cut slider's thumb from where it stands to the slider's left end, as a person does, with the view menu open. */
-async function dragCutToBottom(page: Page): Promise<void> {
+/** Drags the cut slider's thumb from where it stands to `height`, or for 0 past the slider's left end, as a person does, with the view menu open. */
+async function dragCut(page: Page, height: number): Promise<void> {
   const slider = page.getByTestId('cut-slider');
   await slider.scrollIntoViewIfNeeded();
   const box = await slider.boundingBox();
   if (box === null) throw new Error('The cut slider has no box.');
-  const fraction = Number(await slider.inputValue()) / Number(await slider.getAttribute('max'));
+  const max = Number(await slider.getAttribute('max'));
+  const thumb = (metres: number): number => box.x + 8 + (box.width - 16) * (metres / max);
   const y = box.y + box.height / 2;
-  const fromX = box.x + 8 + (box.width - 16) * fraction;
+  const fromX = thumb(Number(await slider.inputValue()));
+  const toX = height === 0 ? box.x - 20 : thumb(height);
   await page.mouse.move(fromX, y);
   await page.mouse.down();
-  for (let k = 1; k <= 8; k += 1) await page.mouse.move(fromX - (k * (fromX - box.x + 20)) / 8, y);
+  for (let k = 1; k <= 8; k += 1) await page.mouse.move(fromX + (k * (toX - fromX)) / 8, y);
   await page.mouse.up();
   await settle(page);
 }
@@ -85,19 +88,27 @@ test.describe('the orbit view’s card and the view’s controls', () => {
     await open(page, `view=${PRESET}`);
     const start = await settledCamera(page);
     const p = await triumphPixel(page, start);
-    const painting = triumph().box;
+    const { box: painting, middle } = triumph();
+    // The cut set by hand to a height through the painting's upper half, and off again.
+    await openMenu(page, 'view-menu');
+    await dragCut(page, (middle.y + painting.max.y) / 2);
+    await press(page, 'cut-toggle');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('view-menu')).toBeHidden();
+    await settle(page);
+    expect((await facts(page)).cut.enabled).toBe(false);
     await page.mouse.click(p.x, p.y);
     await settle(page);
     expect(await label(page)).toBe(String(TRIUMPH));
-    // The cut on at its default height, through the painting (on the second floor, 0.02 m to 5.61 m over it): the card stays.
+    // On again, through the painting: the card stays.
     await openMenu(page, 'view-menu');
     await press(page, 'cut-toggle');
     await settle(page);
     const through = (await facts(page)).cut;
-    expect(through.enabled && through.height > painting.min.y && through.height < painting.max.y, `the default cut at ${through.height.toFixed(1)} m passes through the painting (${painting.min.y.toFixed(2)}..${painting.max.y.toFixed(2)} m)`).toBe(true);
+    expect(through.enabled && through.height > painting.min.y && through.height < painting.max.y, `the cut at ${through.height.toFixed(1)} m passes through the painting (${painting.min.y.toFixed(2)}..${painting.max.y.toFixed(2)} m)`).toBe(true);
     expect(await label(page), 'a cut through the painting').toBe(String(TRIUMPH));
     // The slider dragged by hand to its bottom: the cut lies under the painting, which the camera no longer draws, and its card goes.
-    await dragCutToBottom(page);
+    await dragCut(page, 0);
     const under = (await facts(page)).cut;
     expect(under.enabled && under.height < painting.min.y, `the cut at ${under.height.toFixed(1)} m, under the painting`).toBe(true);
     expect(await label(page), 'a cut under the painting').toBeNull();

@@ -1,4 +1,6 @@
 /** The inverse of scripts/met-paintings-codec.ts. Each block is a four-colour sRGB palette and 16 two-bit indices. */
+import type { Shaped } from './picture-window.js';
+
 export const SAMPLE_SIDE = 128;
 
 /** Precompute the four 8-bit colours between every pair of channel
@@ -22,6 +24,8 @@ export interface Atlas {
   readonly width: number;
   readonly height: number;
   readonly works: readonly (readonly [packed: string, col: number, row: number])[];
+  /** The pictures among them that are no rectangles, whose corners are gilded once the samples are unpacked (./picture-window.ts `gild`). */
+  readonly shaped?: readonly Shaped[];
 }
 
 /** The atlas's texels, four sRGB bytes each. */

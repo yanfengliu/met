@@ -37,7 +37,8 @@ export const VAUX_HALL_EAST_Z = -83.32; // map gallery 305, east edge
 export const VAUX_HALL_WALL = 1.1; // the hall's end walls; the map leaves 1.15 m between 520 and 305
 export const VAUX_WEST_PAVILION_WALL_Z = -127.0; // map: the wall between galleries 521 and 520
 export const VAUX_OCULUS_Y = 20.3; // centre of the hall's round end windows, 16.2 m over its floor, measured on interior-images.md #P8 and #29: the east window 16.8 m up (16.0 to 17.5 over its inputs), the west 16.0 m (15.6 to 16.4), one height for the pair, their average weighted by the inverse squares of the ranges' halves, rounded (interior.md, Medieval Sculpture Hall, "End windows")
-export const VAUX_OCULUS = 2.25; // the windows' glazed opening across, to the iron frame's outer edge: 2.13 and 2.21 m east and 2.26 m west in the same photographs; each sits in a splayed plaster reveal about 3.4 m across at the wall's inner face, not built: it would sit inside the gable wall's brick (docs/work/16_hall-end-windows, F-owner-4)
+export const VAUX_OCULUS = 2.25; // the windows' glazed opening across, to the iron frame's outer edge: 2.13 and 2.21 m east and 2.26 m west in the same photographs; each sits in a splayed plaster reveal 3.4 m across at the wall's inner face (medieval-ends.ts)
+export const VAUX_OCULUS_HOLE = 3.52; // the opening in the brick that holds the splay
 // The 1880 arch, as the west front shows it from the Lehman court (exterior-images.md #60 read at native size, 2026-11-04; #61 for its orders;
 // exterior.md section 9): the same arch on the west front, the hall's bays of the side walls and the east front. #60's camera, solved from the landing's
 // row, a 1.70 m visitor on it and the map's 5.8 m bay at the springing's row (24.5 px/m there): about 630 px focal, 23.6 m out, pitched 36° up;
@@ -58,17 +59,12 @@ export const VAUX_BAND = 0.32; // E: the lesser granite bands (exterior.md [C7]:
 // --- Medieval Sculpture Hall (interior.md; map gallery 305 and its 14 columns; photo P8) -----------------------------------
 export const HALL_PIER_X = 7.02; // map: pier rows at X -7.01 and +7.03
 export const HALL_PIER_Z = [-117.42, -111.78, -106.13, -100.47, -94.82, -89.16, -83.53] as const; // map, canonical; the end ones are half-piers
-export const HALL_PIER = 1.3; // E: pier width (the map draws columns as uniform squares)
-export const HALL_ARCADE_SPRING = 3.6; // E: arcade springing above L1, so the pointed arcade clears the gallery floors over the aisles
-export const HALL_ARCADE_RISE = 2.4; // E: pointed arcade arches (P8 shows pointed aisle arches); apex 6.0 m above L1
 export const HALL_NAVE_WALL = 0.8; // E: the nave walls over the arcades
-export const HALL_VAULT_SPRING_Y = 18.4; // E: P8 puts the clerestory windows level with the screen's cresting (15.85 m above L1)
-export const HALL_CLERESTORY_SILL_Y = 18.9; // E: above the aisle galleries' roof (ROOF_Y) and skylights
 export const HALL_NAVE_ROOF_EAVES_Y = 25.0; // E: brown roof over the nave in orthophoto S5, raised above the gallery roofs
 export const HALL_NAVE_ROOF_PITCH_DEG = 18; // E
 export const SCREEN_WIDTH = 12.8; // interior.md: 1,585 × 1,280.2 cm (Met API object 201926)
 export const SCREEN_HEIGHT = 15.85; // interior.md
-export const SCREEN_Z = -99.4; // E: across the nave just east of the middle pier pair, whose faces are 12.74 m apart (the screen is 12.80 m wide); P8's perspective puts it about 12 m from the camera and 17 m from the end wall behind it, and the Met calls it centrally placed
+export const SCREEN_Z = -106.12; // M: across the nave between the third piers from the west: interior-images.md #72 and #P8: the first's solved camera puts it at Z -106.0 to -106.3, the second shows three and a half bays behind it
 
 // --- Wings B and C (history.md section 3; photos 1880_Met_Museum.jpg about 1900 and the Petrie Court 2012) -----------------
 export const WESTON_BAY = 5.6; // E: the north wing's bays (wings-walls.ts), after the Petrie Court photo

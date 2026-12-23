@@ -5,24 +5,27 @@
  * ground storey of light rusticated stone with small square-headed openings; the end blocks were bare brick with round-headed openings on three tiers
  * (exterior-images.md #49, the north side, read at native size; #65, the south side; exterior.md section 9). The north side's ground storey is hidden by
  * a mound in #49 and taken to match the south's. #49 shows the hall bays' windows wider than the west front's, between light stone piers, with light
- * piers rising between the heads; the model gives them the west front's arch in brick, as exterior.md section 9 records. Today's doors (the floor map's
- * openings in these walls) stay where they were.
+ * piers rising between the heads; the model gives them the west front's arch in brick, as exterior.md section 9 records. Today's doors stand on the floor
+ * map's openings in these walls: the main floor's in bays' middles, the second floor's where gallery-plan.ts has them.
  */
+import { Matrix4 } from 'three';
 import type { BufferGeometry } from 'three';
 
 import type { Kit } from '../../build/types.js';
+import { MeshBuilder } from '../lib/index.js';
 import { openWall, type Hole } from './arches.js';
-import { A_HALF, HALL_PIER_Z, L1, L2, LG, PARTITION, PARTY_WALL, ROOF_Y, VAUX_ARCH_SPAN, VAUX_INNER_ORDER } from './constants.js';
+import { A_HALF, HALL_PIER_Z, L1, L2, LG, PARTY_WALL, ROOF_Y, VAUX_ARCH_SPAN, VAUX_INNER_ORDER } from './constants.js';
+import { GALLERY_DOORS } from './gallery-plan.js';
 import { INNER_EAST_Z, INNER_WEST_Z } from './layout.js';
 import { core } from './materials.js';
-import { FACING, addBox, placed, runsBetween } from './shapes.js';
-import { CLEAR, COURSE, JOINT, LINTEL_Y, ORDER_PROUD, RUST_Y0, RUST_Y1, SILL_Y, SPRING_Y, archHoles, darkHead, lightHead, type Cut } from './vaux-arch.js';
+import { FACING, addBox, memo, placed, runsBetween } from './shapes.js';
+import { CLEAR, COURSE, JOINT, LINTEL_Y, ORDER_PROUD, RUST_Y0, RUST_Y1, SILL_Y, SPRING_Y, archHoles } from './vaux-arch.js';
 import { WALL_BASE_Y } from './vaux-front.js';
 
 /** Pier lines of the side walls: the hall's seven, extended three bays west and two east at the same spacing. */
 export const SIDE_BAY = (HALL_PIER_Z[6] - HALL_PIER_Z[0]) / 6;
 export const SIDE_LINES: readonly number[] = [-3, -2, -1].map((k) => HALL_PIER_Z[0] + k * SIDE_BAY).concat([...HALL_PIER_Z], [1, 2].map((k) => HALL_PIER_Z[6] + k * SIDE_BAY));
-/** Bays of the side walls with a main-floor door and a second-floor door (floor map, floor 1 and 2 openings in the X ±14.5 walls). */
+/** Bays of the side walls with a main-floor door (floor map, floor 1 openings in the X ±14.5 walls). */
 const DOOR_BAYS: Readonly<Record<Side, readonly number[]>> = { south: [2, 5, 6, 9], north: [4, 5, 6, 9] };
 /** The hall's six bays, between the end blocks. */
 const isHall = (i: number): boolean => i >= 3 && i <= 8;
@@ -33,9 +36,11 @@ const SIDES: readonly (readonly [Side, number, number, number])[] = [
   ['north', A_HALF, FACING.north, 1],
 ];
 
-/** A bay's second-floor door, beside its middle (as before); and as a cut through an arch head over the springing. */
-const SECOND_DOOR = { x: 1.6, width: 1.8, height: 3.2 } as const;
-const SECOND_CUT: Cut = [SECOND_DOOR.x - SECOND_DOOR.width / 2 - 0.03, L2 - SPRING_Y - 0.03, SECOND_DOOR.x + SECOND_DOOR.width / 2 + 0.03, L2 + SECOND_DOOR.height - SPRING_Y + 0.03];
+/** The second-floor doors through a side wall (gallery-plan.ts), as the brick is cut for their linings: from, to and head, world Z and metres over L2. */
+const secondDoors = (side: Side): { readonly z0: number; readonly z1: number; readonly height: number }[] =>
+  GALLERY_DOORS.filter((d) => d.axis === 1 && Math.abs(d.at) > PARTY_WALL_INNER && Math.abs(d.at) < A_HALF && d.at > 0 === (side === 'north')).map((d) => ({ z0: d.from - CUT, z1: d.to + CUT, height: d.head + CUT }));
+const PARTY_WALL_INNER = A_HALF - PARTY_WALL;
+const CUT = 0.03;
 /** Blind openings' depth: bricked up flush with the 1880 frames' back. */
 const BLIND = 0.2;
 /** The hall bays' small square-headed openings in the rusticated ground storey (#65): two courses tall, on the fifth and sixth. */
@@ -49,53 +54,84 @@ const TIERS = [
 ] as const;
 /** An end block's main-floor door, cut through its bare brick. */
 const END_DOOR_HEIGHT = 4.0;
-/**
- * Where the floor map's second-floor doors through the side walls, X ±14.79 from Z −68.85 to −66.78, begin: at the face of the map's partition on
- * −68.85 (0.4 m thick) that meets the wall there, so its end stands in no door (work unit 23, review 1). They run on to the east wall's inner face,
- * inside the core since its east face moved to the map's line (work unit 23, review 0), as high as the side walls' other second-floor doors.
- */
-const EAST_END_DOOR_Z = -68.85 + PARTITION / 2;
 
-/** The openings of one bay: a hall bay's arch, blind or a door, or an end bay's round-headed openings; and today's doors. */
-function sideBay(hall: boolean, door: boolean): BufferGeometry {
-  const base = WALL_BASE_Y;
-  const holes: Hole[] = [];
-  const second: Hole = { x: SECOND_DOOR.x, y: L2 - base, width: SECOND_DOOR.width, height: SECOND_DOOR.height };
-  if (hall) {
-    holes.push({ y: SMALL.sill - base, width: SMALL.width, height: SMALL.head - SMALL.sill, depth: BLIND });
-    // A door bay's arch head is left without its niche: the second-floor door was cut through it.
-    holes.push(...archHoles(0, base, { sill: door ? L1 : SILL_Y, through: door }, !door));
-    if (door) holes.push(second);
-  } else {
-    const [ground, main, upper] = TIERS;
-    for (const x of PAIR) holes.push({ head: 'round', x, y: ground.sill - base, width: 1.3, height: ground.height, depth: BLIND });
-    if (door) {
-      holes.push({ x: 0, y: L1 - base, width: CLEAR, height: END_DOOR_HEIGHT }, second);
-      // The upper tier's opening on the door's side gave way to it.
-      holes.push({ head: 'round', x: -PAIR[1], y: upper.sill - base, width: 1.3, height: upper.height, depth: BLIND });
-    } else {
-      for (const tier of [main, upper]) for (const x of PAIR) holes.push({ head: 'round', x, y: tier.sill - base, width: 1.3, height: tier.height, depth: BLIND });
-    }
+/** The stretches a side wall is built in, as the lines they run between: a bay each, but one for each pair of bays whose line a second-floor door crosses. */
+function stretches(side: Side): (readonly [from: number, to: number])[] {
+  const crossed = SIDE_LINES.map((z) => secondDoors(side).some((d) => d.z0 < z + 0.05 && d.z1 > z - 0.05));
+  const out: (readonly [number, number])[] = [];
+  let from = 0;
+  for (let k = 1; k < SIDE_LINES.length; k += 1) {
+    if (crossed[k] === true && k + 1 < SIDE_LINES.length) continue;
+    out.push([from, k]);
+    from = k;
   }
-  return openWall({ width: SIDE_BAY, height: ROOF_Y - WALL_BASE_Y, thickness: PARTY_WALL, holes, openEnds: true });
+  return out;
 }
 
-/** Side walls bay by bay, from the footings to the roof, with the plain stretches beyond the end bays. */
+/**
+ * A stretch of the wall from `z0` to `z1` over bays [from, to): each hall bay's arch, blind or a door, each end bay's round-headed openings, and today's
+ * doors on both floors. In the wall's frame x runs along +Z on the south side and along −Z on the north.
+ */
+function sideStretch(side: Side, [from, to]: readonly [number, number], z0: number, z1: number): BufferGeometry {
+  const base = WALL_BASE_Y;
+  const holes: Hole[] = [];
+  const sign = side === 'south' ? 1 : -1;
+  const local = (z: number): number => sign * (z - (z0 + z1) / 2);
+  const second = secondDoors(side)
+    .filter((d) => d.z0 > z0 && d.z1 < z1)
+    .map((d): Hole => ({ x: local((d.z0 + d.z1) / 2), y: L2 - base, width: d.z1 - d.z0, height: d.height }));
+  // A blind niche gives way to a second-floor door that meets it.
+  const clear = (x: number, width: number): boolean => second.every((d) => Math.abs((d.x ?? 0) - x) > (d.width + width) / 2 + 0.05);
+  for (let i = from; i < to; i += 1) {
+    const x = local(bayZ(i));
+    const door = DOOR_BAYS[side].includes(i);
+    if (isHall(i)) {
+      holes.push({ x, y: SMALL.sill - base, width: SMALL.width, height: SMALL.head - SMALL.sill, depth: BLIND });
+      holes.push(...archHoles(x, base, { sill: door ? L1 : SILL_Y, through: door }, clear(x, CLEAR)));
+      continue;
+    }
+    TIERS.forEach((tier, level) => {
+      if (level === 1 && door) return;
+      for (const off of PAIR) if (level < 2 || clear(x + off, 1.3)) holes.push({ head: 'round', x: x + off, y: tier.sill - base, width: 1.3, height: tier.height, depth: BLIND });
+    });
+    if (door) holes.push({ x, y: L1 - base, width: CLEAR, height: END_DOOR_HEIGHT });
+  }
+  return openWall({ width: z1 - z0, height: ROOF_Y - WALL_BASE_Y, thickness: PARTY_WALL, holes: [...holes, ...second], openEnds: true });
+}
+
+/** One side's wall from its west end to its corner door, in a piece: its stretches end to end, x along the wall from the first line, its outer face on z = 0. */
+function sideRun(side: Side): { readonly geometry: BufferGeometry; readonly z0: number } {
+  const first = SIDE_LINES[0] ?? 0;
+  // The west end's plain stretch belongs to the first bays' piece where a door crosses the line between them.
+  const z0 = secondDoors(side).some((d) => d.z0 < first && d.z1 > first) ? INNER_WEST_Z : first;
+  const sign = side === 'south' ? 1 : -1;
+  const geometry = memo(`vaux-side:${side}`, () => {
+    const b = new MeshBuilder();
+    for (const bays of stretches(side)) {
+      const from = bays[0] === 0 ? z0 : (SIDE_LINES[bays[0]] ?? 0);
+      const to = SIDE_LINES[bays[1]] ?? 0;
+      b.append(sideStretch(side, bays, from, to), new Matrix4().makeTranslation(sign * ((from + to) / 2 - z0), 0, 0));
+    }
+    return b.build();
+  });
+  return { geometry, z0 };
+}
+
+/** The side walls, from the footings to the roof, with the plain stretches beyond the end bays. */
 export function vauxSideWalls(kit: Kit): void {
   const height = ROOF_Y - WALL_BASE_Y;
+  const last = SIDE_LINES[SIDE_LINES.length - 1] ?? 0;
   for (const [side, x, facing] of SIDES) {
-    for (let i = 0; i + 1 < SIDE_LINES.length; i++) {
-      const z0 = SIDE_LINES[i] ?? 0;
-      const z1 = SIDE_LINES[i + 1] ?? 0;
-      kit.add(sideBay(isHall(i), DOOR_BAYS[side].includes(i)), core.vauxBrick, placed(x, WALL_BASE_Y, (z0 + z1) / 2, facing));
-    }
     const inner = side === 'south' ? x + PARTY_WALL : x - PARTY_WALL;
-    addBox(kit, core.vauxBrick, x, WALL_BASE_Y, INNER_WEST_Z, inner, WALL_BASE_Y + height, SIDE_LINES[0] ?? 0);
-    // Beyond the last bay to the east wall, the floor map's second-floor door into gallery 603 or 633 (EAST_END_DOOR_Z to the wall's inner face).
-    const last = SIDE_LINES[SIDE_LINES.length - 1] ?? 0;
-    addBox(kit, core.vauxBrick, x, WALL_BASE_Y, last, inner, WALL_BASE_Y + height, EAST_END_DOOR_Z);
-    addBox(kit, core.vauxBrick, x, WALL_BASE_Y, EAST_END_DOOR_Z, inner, L2, INNER_EAST_Z);
-    addBox(kit, core.vauxBrick, x, L2 + SECOND_DOOR.height, EAST_END_DOOR_Z, inner, WALL_BASE_Y + height, INNER_EAST_Z);
+    const { geometry, z0 } = sideRun(side);
+    kit.add(geometry, core.vauxBrick, placed(x, WALL_BASE_Y, z0, facing));
+    if (z0 > INNER_WEST_Z) addBox(kit, core.vauxBrick, x, WALL_BASE_Y, INNER_WEST_Z, inner, WALL_BASE_Y + height, z0);
+    // Beyond the last bay, the second-floor door in the corner of the east wall, into gallery 603 or 633: open to that wall's inner face.
+    const corner = secondDoors(side).find((d) => d.z0 > last);
+    if (corner === undefined) throw new Error(`The ${side} side wall has no door at its east end.`);
+    addBox(kit, core.vauxBrick, x, WALL_BASE_Y, last, inner, WALL_BASE_Y + height, corner.z0);
+    addBox(kit, core.vauxBrick, x, WALL_BASE_Y, corner.z0, inner, L2, INNER_EAST_Z);
+    addBox(kit, core.vauxBrick, x, L2 + corner.height, corner.z0, inner, WALL_BASE_Y + height, INNER_EAST_Z);
   }
 }
 
@@ -107,10 +143,11 @@ const HALL_BAYS = [3, 4, 5, 6, 7, 8] as const;
 
 /**
  * Granite trim of the side walls' hall bays (#49, #65): the rusticated ground storey round its small openings, the main floor's band, the windows'
- * aprons, the jambs' inner order and the impost band, and each head's voussoirs and inner order, with no hood; the end blocks stay bare brick.
+ * aprons, the jambs' inner order and the impost band; the end blocks stay bare brick. The heads over the band have no voussoirs: they stand above the
+ * second floor, where the picture galleries' walls cover them from every side.
  */
 export function vauxSideArcadeTrim(kit: Kit): void {
-  for (const [side, x, facing, out] of SIDES) {
+  for (const [side, x, , out] of SIDES) {
     const face = (z0: number, z1: number, y0: number, y1: number, back: number, proud: number): void => {
       addBox(kit, core.granite, x + out * back, y0, z0, x + out * (back + proud), y1, z1);
     };
@@ -136,13 +173,6 @@ export function vauxSideArcadeTrim(kit: Kit): void {
         const edge = z + s * (CLEAR / 2);
         face(Math.min(edge, edge + s * VAUX_INNER_ORDER), Math.max(edge, edge + s * VAUX_INNER_ORDER), door ? L1 : SILL_Y, LINTEL_Y, 0, ORDER_PROUD);
       }
-    }
-    // Each hall bay's head as two pieces placed at its bay; a door bay's head is cut by its second-floor door, which takes the stones it crosses.
-    for (const i of HALL_BAYS) {
-      const cut = doors.includes(i) ? SECOND_CUT : undefined;
-      const at = placed(x, SPRING_Y, bayZ(i), facing);
-      kit.add(lightHead('side', cut), core.granite, at);
-      kit.add(darkHead('side', cut), core.graniteDark, at);
     }
   }
 }

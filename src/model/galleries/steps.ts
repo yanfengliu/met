@@ -7,6 +7,7 @@ import { Color, Matrix4, MeshStandardMaterial } from 'three';
 import type { Material } from 'three';
 
 import type { Kit, StepDef } from '../../build/types.js';
+import { brushedCanvas, pictureMarks } from '../collection/brushwork.js';
 import { unitBox } from '../collection/kinds.js';
 import { giltMaterial, vitrineGlass } from '../collection/material.js';
 import { artworkTag } from '../collection/place.js';
@@ -25,6 +26,7 @@ import { displayOf, panelMatrix, piecesOf } from './display.js';
 import type { GalleryPlacement } from './display.js';
 import { atlasSlots, canvasMaterial, finishColour, finishMaterial, paintingAtlas, paintingGrids, slotColour } from './material.js';
 import { GALLERY_OBJECTS } from './objects.js';
+import { shapedIn } from './picture-window.js';
 import { GALLERY_PLACEMENTS } from './placements.js';
 import { SARDIS } from './sardis-plan.js';
 import { sardisStone } from './sardis-stone.js';
@@ -37,8 +39,8 @@ const ENTRIES = new Map(GALLERY_OBJECTS.map((e) => [e.id, e]));
 const SLOTS = atlasSlots(GALLERY_OBJECTS);
 let atlasCanvas: Material | null = null;
 /** Every hung work's colours and its slot, for the page's helpers to unpack. */
-export const paintings = (): Atlas => paintingGrids(GALLERY_OBJECTS, SLOTS);
-const canvas = (): Material => (atlasCanvas ??= canvasMaterial(() => paintingAtlas(paintings()), 'gallery-canvas'));
+export const paintings = (): Atlas => ({ ...paintingGrids(GALLERY_OBJECTS, SLOTS), shaped: shapedIn(SLOTS) });
+const canvas = (): Material => (atlasCanvas ??= brushedCanvas(canvasMaterial(() => paintingAtlas(paintings()), 'gallery-canvas')));
 
 const panels = new MeshStandardMaterial({ name: 'gallery-partition', color: new Color('#64757a'), roughness: 0.92 });
 
@@ -80,7 +82,7 @@ export function buildExhibit(kit: Kit, { at, entry }: Exhibit): void {
       else if (entry.id === RAEMKAI) kit.addTagged(geometry, canvas(), matrix, tag, RELIEFS);
       else if (entry.id === PERNEB) kit.addTagged(geometry, limestoneBlocks, matrix, tag);
       else if (rockOf(entry)) kit.addTagged(geometry, statuary, matrix, tag, rockOf(entry));
-      else if (slot !== undefined) kit.addTagged(geometry, canvas(), matrix, tag, slotColour(slot, entry));
+      else if (slot !== undefined) kit.addTagged(geometry, canvas(), matrix, tag, pictureMarks(slotColour(slot, entry), display.entry));
       else if (drawnOn(entry)) kit.addTagged(geometry, canvas(), matrix, tag, drawnOn(entry));
       else kit.addTagged(geometry, finishMaterial, matrix, tag, finishColour(entry.colour, entry.medium, display.entry.kind));
     } else if (role === 'plinth') {

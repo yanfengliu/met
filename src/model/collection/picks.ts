@@ -180,6 +180,7 @@ export const SPACES: readonly SpacePicks[] = [
     id: 'european-paintings-600',
     title: 'European Paintings, galleries 600 to 602',
     galleries: ['600', '601', '602'],
+    shared: ['601', '602'],
     // Tiepolo's three canvases from the Ca' Dolfin in gallery 600, Giotto's Adoration in 601, Filippo Lippi and Memling in 602.
     picks: [{ id: 437788 }, { id: 437794 }, { id: 437795 }, { id: 436504 }, { id: 436896 }, { id: 437056 }],
   },

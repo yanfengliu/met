@@ -11,7 +11,7 @@ import { plainAddress, surface } from './surface.js';
 
 const geometries = new Map<number, BufferGeometry>();
 
-export function carvingGeometry(entry: CatalogueEntry, prepared?: FormShape): BufferGeometry | undefined {
+export function carvingGeometry(entry: Pick<CatalogueEntry, 'id' | 'size'>, prepared?: FormShape): BufferGeometry | undefined {
   const found = geometries.get(entry.id);
   if (found) return found;
   const detail = carvingDetail(entry.id, entry.size);

@@ -1,8 +1,9 @@
 /**
  * Skylights and laylights of the second-floor picture galleries (interior.md, "Second-floor European Paintings galleries"; exterior.md [R2]).
- * Each gallery has a ridge skylight on a curb over an opening in its roof and a flat laylight under the opening at ceiling height. Frames are
- * unit boxes stretched along each bar and glass is a unit quad or triangle stretched over each pane, so every skylight of any size shares the
- * same few geometries: one instanced mesh per material per step. The frames are built with the roofs; the glass in 2023 (skylights-2023).
+ * Each gallery has a ridge skylight on a curb over an opening in its roof and a flat laylight under the opening at ceiling height. The skylights' frames
+ * are unit boxes stretched along each bar and glass is a unit quad or triangle stretched over each pane, so every skylight of any size shares the
+ * same few geometries: one instanced mesh per material per step. The frames are built with the roofs; the glass in 2023 (skylights-2023), with the
+ * laylights' own frames (gallery-trim.ts).
  */
 import { Matrix4, Vector3 } from 'three';
 import type { BufferGeometry } from 'three';
@@ -10,7 +11,8 @@ import type { BufferGeometry } from 'three';
 import type { Kit } from '../../build/types.js';
 import { MeshBuilder, sheet } from '../lib/index.js';
 import { palette } from '../palette.js';
-import { GALLERY_CEILING_Y, ROOF_Y, SKYLIGHT_CURB, SKYLIGHT_PITCH_DEG } from './constants.js';
+import { SKYLIGHT_CURB, SKYLIGHT_PITCH_DEG } from './constants.js';
+import { LAYLIGHT_LIFT } from './gallery-surfaces.js';
 import { ridgesOver, type Gallery, type Rect } from './layout.js';
 import { core, glassBoth } from './materials.js';
 import { UNIT_BOX, addBox } from './shapes.js';
@@ -18,11 +20,10 @@ import { UNIT_BOX, addBox } from './shapes.js';
 const BAR = 0.07;
 const BAR_DEPTH = 0.1;
 const RAFTER_SPACING = 1.6;
-const LAYLIGHT_SPACING = 1.25;
 const CURB_WALL = 0.18;
 
 /** A unit pane in the XZ plane (x and z ±0.5) facing +Y, a sheet (../lib/sheet.ts). */
-const UNIT_PANE: BufferGeometry = (() => {
+export const UNIT_PANE: BufferGeometry = (() => {
   const b = new MeshBuilder();
   b.polygon([new Vector3(-0.5, 0, 0.5), new Vector3(0.5, 0, 0.5), new Vector3(0.5, 0, -0.5), new Vector3(-0.5, 0, -0.5)]);
   return sheet(b.build());
@@ -46,7 +47,7 @@ export function barMatrix(a: Vector3, b: Vector3, width: number, depth: number, 
 }
 
 /** A matrix taking the unit pane's x to `u`, its z to `v` and its normal to u × v, centred on `centre` (always right-handed). */
-function paneMatrix(centre: Vector3, u: Vector3, v: Vector3): Matrix4 {
+export function paneMatrix(centre: Vector3, u: Vector3, v: Vector3): Matrix4 {
   const normal = new Vector3().crossVectors(v, u).normalize();
   // Columns: x → u, y → normal, z → v; det = u · (normal × v) > 0 when normal = v × u.
   return new Matrix4().makeBasis(u, normal, v).setPosition(centre);
@@ -57,14 +58,14 @@ interface Ridge {
   readonly alongX: boolean;
 }
 
-/** Eave, ridge and rafter points of one ridge skylight: `along` is the ridge direction, `across` points from the ridge to one eave. */
-function ridgeFrame(ridge: Ridge): { base: number; rise: number; ends: [Vector3, Vector3]; half: Vector3; up: Vector3 } {
+/** Eave, ridge and rafter points of one ridge skylight on a roof at `roofY`: `along` is the ridge direction, `across` points from the ridge to one eave. */
+function ridgeFrame(ridge: Ridge, roofY: number): { base: number; rise: number; ends: [Vector3, Vector3]; half: Vector3; up: Vector3 } {
   const [x0, z0, x1, z1] = ridge.rect;
   const cx = (x0 + x1) / 2;
   const cz = (z0 + z1) / 2;
   const halfSpan = ridge.alongX ? (z1 - z0) / 2 : (x1 - x0) / 2;
   const rise = halfSpan * Math.tan((SKYLIGHT_PITCH_DEG * Math.PI) / 180);
-  const base = ROOF_Y + SKYLIGHT_CURB;
+  const base = roofY + SKYLIGHT_CURB;
   const ends: [Vector3, Vector3] = ridge.alongX ? [new Vector3(x0, base, cz), new Vector3(x1, base, cz)] : [new Vector3(cx, base, z0), new Vector3(cx, base, z1)];
   const half = ridge.alongX ? new Vector3(0, 0, halfSpan) : new Vector3(halfSpan, 0, 0);
   return { base, rise, ends, half, up: new Vector3(0, rise, 0) };
@@ -73,18 +74,17 @@ function ridgeFrame(ridge: Ridge): { base: number; rise: number; ends: [Vector3,
 /** The curbs round a gallery's opening (roof material) and the bars of its ridge skylights (dark metal). */
 export function skylightFrames(kit: Kit, gallery: Gallery): void {
   const o = gallery.opening;
-  if (o === null) return;
   const [x0, z0, x1, z1] = o;
   const t = CURB_WALL;
-  const y0 = ROOF_Y;
-  const y1 = ROOF_Y + SKYLIGHT_CURB;
+  const y0 = gallery.roofY;
+  const y1 = gallery.roofY + SKYLIGHT_CURB;
   addBox(kit, palette.roofLead, x0 - t, y0, z0 - t, x1 + t, y1, z0);
   addBox(kit, palette.roofLead, x0 - t, y0, z1, x1 + t, y1, z1 + t);
   addBox(kit, palette.roofLead, x0 - t, y0, z0, x0, y1, z1);
   addBox(kit, palette.roofLead, x1, y0, z0, x1 + t, y1, z1);
   const metal = core.aluminium;
   for (const ridge of ridgesOver(o)) {
-    const { ends, half, up } = ridgeFrame(ridge);
+    const { ends, half, up } = ridgeFrame(ridge, gallery.roofY);
     const [a, b] = ends;
     const length = a.distanceTo(b);
     const dir = b.clone().sub(a).normalize();
@@ -106,10 +106,8 @@ export function skylightFrames(kit: Kit, gallery: Gallery): void {
 
 /** The glass of a gallery's ridge skylights: two slopes and two gable ends each. */
 export function skylightGlass(kit: Kit, gallery: Gallery): void {
-  const o = gallery.opening;
-  if (o === null) return;
-  for (const ridge of ridgesOver(o)) {
-    const { ends, half, up } = ridgeFrame(ridge);
+  for (const ridge of ridgesOver(gallery.opening)) {
+    const { ends, half, up } = ridgeFrame(ridge, gallery.roofY);
     const [a, b] = ends;
     const along = b.clone().sub(a);
     const mid = a.clone().add(b).multiplyScalar(0.5);
@@ -140,30 +138,9 @@ export function skylightGlass(kit: Kit, gallery: Gallery): void {
   }
 }
 
-/** The laylight frame: a flat grid of bars under the opening, at the ceiling. */
-export function laylightFrame(kit: Kit, gallery: Gallery): void {
-  const o = gallery.opening;
-  if (o === null) return;
-  const [x0, z0, x1, z1] = o;
-  const y = GALLERY_CEILING_Y;
-  const metal = core.aluminium;
-  const nx = Math.max(1, Math.round((x1 - x0) / LAYLIGHT_SPACING));
-  const nz = Math.max(1, Math.round((z1 - z0) / LAYLIGHT_SPACING));
-  for (let i = 0; i <= nx; i++) {
-    const x = x0 + ((x1 - x0) * i) / nx;
-    addBox(kit, metal, x - BAR / 2, y, z0, x + BAR / 2, y + BAR_DEPTH, z1);
-  }
-  for (let k = 0; k <= nz; k++) {
-    const z = z0 + ((z1 - z0) * k) / nz;
-    addBox(kit, metal, x0, y, z - BAR / 2, x1, y + BAR_DEPTH, z + BAR / 2);
-  }
-}
-
-/** The laylight's glass: one pane at the ceiling facing down into the gallery. */
+/** The laylight's glass: one pane on its frame (gallery-trim.ts), facing down into the gallery; its material draws the bars under it (gallery-surfaces.ts). */
 export function laylightGlass(kit: Kit, gallery: Gallery): void {
-  const o = gallery.opening;
-  if (o === null) return;
-  const [x0, z0, x1, z1] = o;
-  const centre = new Vector3((x0 + x1) / 2, GALLERY_CEILING_Y + BAR_DEPTH / 2, (z0 + z1) / 2);
+  const [x0, z0, x1, z1] = gallery.opening;
+  const centre = new Vector3((x0 + x1) / 2, gallery.ceilingY + LAYLIGHT_LIFT, (z0 + z1) / 2);
   kit.add(UNIT_PANE, core.laylight, paneMatrix(centre, new Vector3(x1 - x0, 0, 0), new Vector3(0, 0, -(z1 - z0))));
 }

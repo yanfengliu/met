@@ -7,7 +7,6 @@ import { expect, it } from 'vitest';
 
 import { noRenderer } from '../build/testing.js';
 
-import { core } from './core/materials.js';
 import { grainTile, makeGrain } from './finish-grain.js';
 import { mmwMaterials } from './mmw/materials.js';
 import { palette } from './palette.js';
@@ -49,8 +48,6 @@ it('selects finishes with one draw-wide uniform and shares the same metre scale 
   const { limestone, brick, plaster, granite, sandstone, marbleFloor, parquet, stoneFloor } = palette;
   const finishes = [limestone, brick, plaster, granite, sandstone, marbleFloor, parquet, stoneFloor, mmwMaterials.marbleGreen, palette.foliage];
   expect(new Set(finishes.map(kind)).size).toBe(finishes.length);
-  expect(kind(core.darkParquet)).toBe(kind(parquet));
-  expect(kind(core.tiepoloBlue)).toBe(kind(plaster));
   expect(kind(siteMaterials.foliage)).toBe(kind(palette.foliage));
   expect(kind(siteMaterials.granite)).toBe(kind(granite));
   expect(kind(siteMaterials.sidewalk)).toBe(kind(stoneFloor));

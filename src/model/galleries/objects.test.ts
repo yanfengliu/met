@@ -1,7 +1,7 @@
 /**
  * The galleries' objects as generated (src/model/galleries/objects*.ts by scripts/met-galleries.ts; docs/research/galleries.md, Objects). Bounds:
  * - Each object sits in a numbered gallery of the floor map, its record's `GalleryNumber`, and its space names that gallery (`gallery-<number>`).
- * - No gallery holds more than 15 (owner, 2026-12-09), none is a gallery the collection's hand-built spaces fit out, and no object is twice in the data
+ * - No gallery holds more than 15 (owner, 2026-12-09), none is a gallery the collection's hand-built spaces fit out alone, and no object is twice in the data
  *   or also among the catalogue's placeholders.
  * - Each has a size within the catalogue's bounds (0.005 to 25 m an axis), a kind and a display, and its provenance (an API URL, a fetch day).
  * - At least 4,000 objects in at least 300 galleries, the run of 2026-12-11 having written 4,626 in 357, so a run that lost most of them fails.
@@ -24,7 +24,7 @@ describe('the galleries’ objects', () => {
   });
 
   it('puts each object in a gallery of the map, its own space, at most 15 a gallery, none in a hand-built space’s gallery', () => {
-    const fitted = new Set(SPACES.flatMap((s) => s.galleries));
+    const fitted = new Set(SPACES.flatMap((s) => s.galleries.filter((n) => s.shared?.includes(n) !== true)));
     for (const e of GALLERY_OBJECTS) {
       expect(numbers.has(e.gallery), `${String(e.id)} gallery ${e.gallery}`).toBe(true);
       expect(e.space, String(e.id)).toBe(`gallery-${e.gallery}`);

@@ -1,11 +1,13 @@
 /**
  * The core area's later steps: the Medieval Sculpture Hall of 1936-39 inside the Vaux building, with the Valladolid choir screen installed in 1956
- * (chapter `mckim-mead-white-1926`; interior.md, "The Medieval Sculpture Hall"), and the European Paintings galleries' renewed skylights, glazed 2018-23
- * (chapter `koch-plaza-2014`; interior.md and exterior.md [R2]: 30,000 sq ft of laminated insulated glass by Beyer Blinder Belle).
+ * (chapter `mckim-mead-white-1926`; interior.md, "The Medieval Sculpture Hall"), and the European Paintings galleries as they
+ * reopened in 2023 under renewed skylights (chapter `koch-plaza-2014`; interior.md and exterior.md [R2]: 30,000 sq ft of laminated insulated glass by
+ * Beyer Blinder Belle).
  */
 import type { StepDef } from '../../build/types.js';
 import { choirScreen } from './choir-screen.js';
-import { skylightAndLaylightGlass } from './galleries.js';
+import { europeanPaintingsRooms, skylightAndLaylightGlass } from './galleries.js';
+import { hallFittings } from './medieval-fittings.js';
 import { hallArcades, hallClerestoryVault, hallFloor, hallPiers } from './medieval-hall.js';
 
 const HALL = 'mckim-mead-white-1926';
@@ -16,7 +18,7 @@ export const medievalHallSteps: readonly StepDef[] = [
     chapter: HALL,
     year: '1939',
     title: 'Lay the Medieval Sculpture Hall floor',
-    detail: "Otto R. Eggers's hall fills Vaux's central hall; first a floor of white marble and dark slate, laid from the centre.",
+    detail: "Otto R. Eggers's hall fills Vaux's central hall; first a floor of large flagstones, olive, grey and brown.",
     build: hallFloor,
   },
   {
@@ -24,7 +26,7 @@ export const medievalHallSteps: readonly StepDef[] = [
     chapter: HALL,
     year: '1939',
     title: 'Raise two rows of piers in six bays',
-    detail: 'Fourteen compound piers, the end ones against the end walls; the shafts toward the nave rise on to carry the vault.',
+    detail: 'Fourteen square piers of warm grey stone with a shaft in each corner, the end ones against the end walls.',
     build: hallPiers,
   },
   {
@@ -32,15 +34,15 @@ export const medievalHallSteps: readonly StepDef[] = [
     chapter: HALL,
     year: '1939',
     title: 'Turn the pointed arcades to the aisles',
-    detail: 'Pointed arches between the piers open the nave to its aisles, under the picture galleries of the second floor.',
+    detail: 'Moulded, slightly pointed arches between the piers open the nave to its aisles, under the picture galleries of the second floor.',
     build: hallArcades,
   },
   {
     id: 'medieval-hall-clerestory-vault',
     chapter: HALL,
     year: '1939',
-    title: 'Build the clerestory and the groin vault',
-    detail: 'Nave walls with round-headed clerestory windows, a white groin vault on transverse ribs, plaster end walls with balconies; the hall opens in January 1939.',
+    title: 'Build the clerestory and the vault',
+    detail: 'Tall round-headed windows under a white barrel vault that rests on corbels between them, and plaster end walls with their doorways and a balcony; the hall opens in January 1939.',
     build: hallClerestoryVault,
   },
   {
@@ -48,8 +50,11 @@ export const medievalHallSteps: readonly StepDef[] = [
     chapter: HALL,
     year: '1956',
     title: 'Install the Valladolid choir screen',
-    detail: 'The 1763 wrought-iron screen from Valladolid Cathedral, 15.85 m high and 12.80 m wide, gilded and painted, across the nave between its middle piers.',
-    build: choirScreen,
+    detail: 'The 1763 wrought-iron screen from Valladolid Cathedral, 15.85 m high and 12.80 m wide, gilded and painted, across the nave; tapestries, altarpieces and banners round it.',
+    build: (kit) => {
+      choirScreen(kit);
+      hallFittings(kit);
+    },
   },
 ];
 
@@ -58,9 +63,10 @@ export const europeanPaintingsGlazing2023Steps: readonly StepDef[] = [
     id: 'skylights-2023',
     chapter: 'koch-plaza-2014',
     year: '2023',
-    title: 'Glaze the European Paintings skylights',
-    detail: 'New laminated glass in every gallery skylight and laylight over the old core, about 30,000 sq ft, replaced from 2018 and finished in 2023.',
+    title: 'Reopen the European Paintings galleries',
+    detail: 'New skylights over every gallery, about 30,000 sq ft, replaced from 2018; the rooms reopen in November 2023 with coves, laylights, moved doorways and new wall colours.',
     build: (kit) => {
+      europeanPaintingsRooms(kit);
       for (const block of ['a', 'b', 'c'] as const) skylightAndLaylightGlass(kit, block);
     },
   },

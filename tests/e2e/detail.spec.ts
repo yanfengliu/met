@@ -2,8 +2,8 @@
  * The detail layer's objects in the browser (docs/design/spec.md, Page: Detail layer): the standing Italian armour for field and tilt, 22973, and
  * the armours for man and horse 22874 and 35739, the parade's front rank, in the Arms and Armor Court (src/model/collection/armour/far.ts), each
  * detailed form and mid form built in the page's worker and drawn with the patterned material.
- * - Walking up to the front rank with W held, from west of the court on its axis, 15.5 m from 35739 and 16.2 m from 22874, past their mid forms'
- *   reach of 12 m and within their lead: the first frame that draws each one's patterned form uploads its buffers in the middle of a walk (work unit
+ * - Walking up to the front rank with W held, from the court's south opening past the cannon, 14.7 m from 35739 and 16.5 m from 22874, past their mid
+ *   forms' reach of 12 m and within their lead of 16.8 m: the first frame that draws each one's patterned form uploads its buffers in the middle of a walk (work unit
  *   35, review 1's coverage gap), and so does the frame that swaps 35739's mid form for its detailed form within 3 m. The test holds that the page
  *   draws nothing at the walk's start, that each one's mid form is first drawn in the walk and 35739's detailed form later in it, that from its
  *   first frame each is drawn in one form or the other in every frame, so its cheap form never shows between, and that the page links no WebGL
@@ -17,18 +17,18 @@
  *   asserted, since the GPU driver's own cache of compiled shaders can outlive the browser and make a timing warmer than a visitor's first. It runs
  *   first in this file: the e2e workers share one browser, one test at a time in the file's order (playwright.config.ts), and a program linked
  *   once is cached in its GPU process.
- * - Then, each opened under `shot=1`, whose first ready frame shows every wanted form: walking 2 m before 22973, on the parade's platform
- *   (`walk=1&spawn=x,y,z,tx,ty,tz`), the layer draws 22973 in detail, its 55,358 triangles, and 22874 and 35739, 7.0 m and
- *   7.5 m off, in their mid forms, their 29,786 and 34,889, in three calls, none failed, and 22973's mid form, to step down to, is built ahead, kept
- *   or still building; walking 2.2 m from 22874 or 2.1 m from 35739, on the court's paving north or south of the platform, where its card's view
- *   stands (src/model/collection/fit-out-testing.ts), the layer draws it in detail, kept, and the other and 22973, 3.8 or 4.1 m and 11.8 or 10.7 m
- *   off, in their mid forms, in three calls, none failed: 163,937 triangles, and by 35739 193,195, the most of any place in the court
- *   (src/model/sight.test.ts `COURT_WORST`); and builds ahead its mid form and the other's detailed form, within its lead. Each card is the one
+ * - Then, each opened under `shot=1`, whose first ready frame shows every wanted form: walking 2 m before 22973, on the court's paving beside the stage
+ *   (`walk=1&spawn=x,y,z,tx,ty,tz`), the layer draws 22973 in detail, its 55,358 triangles, and 22874 and 35739, 4.7 m and
+ *   6.3 m off, in their mid forms, their 29,786 and 34,889, in three calls, none failed, and 22973's mid form, to step down to, and 22874's detailed
+ *   form, within its lead of 6 m, are built ahead, kept or still building; walking 2.2 m from 22874 or 2.1 m from 35739, on the court's paving either side of the stage, where its card's view
+ *   stands (src/model/collection/fit-out-testing.ts), the layer draws it in detail, kept, and the other and 22973, 3.1 or 4.2 m and 9.7 or 9.5 m
+ *   off, in their mid forms, in three calls, none failed: 163,937 triangles, and by 35739 193,195 (the most of any place in the court is
+ *   src/model/sight.test.ts `COURT_WORST`); and builds ahead its mid form and the other's detailed form, within its lead. Each card is the one
  *   shown, the far form answering the look target as the cheap form does, and the page logs no error, so the worker's module loaded and the
- *   patterned program compiled. Before 22973 the armours' polished steel, their far forms' material, the back rank's and the layer's patterned
- *   one, mirrors the court and is lit by the room (`window.__met.steel`, src/viewer/steel-environment.ts `steelFacts`).
- * - From the court's preset at the west end: the layer draws 35739 and 22874, 11.0 m and 11.7 m off, in their mid forms, and nothing of 22973,
- *   20.8 m off. 22874 stands 0.26 m within its mid form's reach of 12 m (2026-12-19), and the test reads each one's distance from the preset's
+ *   patterned program compiled. Before 22973 the armours' polished steel, their far forms' material and the layer's patterned one, mirrors the court
+ *   and is lit by the room, and so is the choir screen's metal (`window.__met.steel`, src/viewer/steel-environment.ts `steelFacts`).
+ * - From the court's preset, on the line of its photograph: the layer draws 35739 and 22874, 9.8 m and 11.8 m off, in their mid forms, and nothing of
+ *   22973, 18.0 m off. 22874 stands 0.16 m within its mid form's reach of 12 m (2026-12-23), and the test reads each one's distance from the preset's
  *   camera to its far form's box itself, so a move that leaves one at its far form fails with its distance.
  * - From an orbit camera straight before 22973's breastplate, its etched bands' ornament is drawn at 2 m on a canvas 720 pixels tall, where a pixel
  *   spans 0.09 of a band, and fades to its mean tone where a pixel spans its strokes (src/viewer/detail-pattern.ts `BAND_FADE`): at 2.9 m on a
@@ -49,7 +49,7 @@
  *   the eye would see on screen is a matter of the bytes, which roughly follow perception, so the faded readings keep the absolute SPECKLE: read
  *   relative, they counted the court's reflections in the darker steel, the frame's own share 0.129 and 0.072. Bound, accepted (review 7 of work
  *   unit 35, m3): the relative reading has no floor on the plate's own brightness. tests/e2e/court-tones.spec.ts holds the court's colours against
- *   their photographs, but it reads 35739's plates and the back rank, never 22973; 22973 draws the placed armours' shared steel role (its palette
+ *   their photographs, but it reads 35739's plates, and 22973's from above alone; 22973 draws the placed armours' shared steel role (its palette
  *   is empty), so a darkening of that role is caught through 35739, and a darkening of 22973 alone, by a palette or a light of its own, is not.
  * - Each registered carving and each placed armour has its forms built in Chrome from the records the model declares, on the page's thread and in
  *   the page's own module worker (src/viewer/detail-worker.ts, sent its jobs as the page's pool sends them), from the dev server's modules on a page
@@ -83,8 +83,8 @@ import type { Facts } from './helpers.js';
 const BEFORE = [79.4, 4.14, -80.4, 79.4, 5.1, -82.6] as const;
 /** Each armour for man and horse of the front rank by its card's view (src/model/collection/fit-out-testing.ts): what the layer draws from there. */
 const RIDER_VIEWS = [
-  { id: FIT_OUT.freybergArmour, off: '2.2 m', others: '35739, 3.8 m off', triangles: 110_106 + 34_889 + 18_942 },
-  { id: FIT_OUT.lochnerArmour, off: '2.1 m', others: '22874, 4.1 m off', triangles: 144_467 + 29_786 + 18_942 },
+  { id: FIT_OUT.freybergArmour, off: '2.2 m', others: '35739, 3.1 m off', triangles: 110_106 + 34_889 + 18_942 },
+  { id: FIT_OUT.lochnerArmour, off: '2.1 m', others: '22874, 4.2 m off', triangles: 144_467 + 29_786 + 18_942 },
 ] as const;
 /** The middle of 22973's breastplate, which an orbit camera straight before it looks at; that a click there shows 22973's card is asserted. */
 const BREAST = [79.4, 5.35, -82.6] as const;
@@ -188,8 +188,8 @@ async function reference(page: Page, query: string, width: number, height: numbe
   return { area, facts };
 }
 
-/** The feet west of the court's west opening, on its axis, 15.5 m from 35739, looking east along it to the parade (src/model/mmw/armor-court.ts). */
-const WEST_OF_COURT = [54, 4.12, -79.4, 70, 5.72, -79.4] as const;
+/** The feet in the court's south opening, 14.7 m from 35739, looking to the stage's near corner past the cannon's left side (src/model/mmw/armor-court.ts). */
+const SOUTH_OPENING = [56, 4.12, -79.5, 69.2, 5.72, -81.2] as const;
 
 /** A frame of the walk: its time, the triangles the layer draws after the page's own frame, which runs first in each frame (src/main.ts), the eye's x and the programs linked by then. */
 interface Frame {
@@ -245,7 +245,7 @@ test.describe('the detail layer, with the armours 22973, 22874 and 35739', () =>
         link.call(this, program);
       };
     });
-    const f = await open(page, `walk=1&spawn=${WEST_OF_COURT.join(',')}`);
+    const f = await open(page, `walk=1&spawn=${SOUTH_OPENING.join(',')}`);
     expect([f.walk.mode, f.walk.onGround, f.detail.wanted, f.detail.drawn]).toEqual(['walk', true, 0, 0]);
     // Both mid forms, built ahead, here, and a frame drawn since, in which the layer had its programs linked.
     await page.waitForFunction(() => (window.__met?.detail.kept ?? 0) >= 2);
@@ -306,13 +306,13 @@ test.describe('the detail layer, with the armours 22973, 22874 and 35739', () =>
     expect(f.warnings).toEqual([]);
     expect([f.walk.mode, f.walk.onGround]).toEqual(['walk', true]);
     expect({ ...f.detail, building: 0, kept: 0, bytes: 0 }).toEqual({ objects: 3 + Object.keys(CARVING_DIGESTS).length, wanted: 3, drawn: 3, mid: 2, triangles: 55_358 + 29_786 + 34_889, calls: 3, building: 0, kept: 0, failed: 0, bytes: 0 });
-    // The three forms drawn kept, and 22973's mid form, built ahead, kept or building.
-    expect([f.detail.kept >= 3, f.detail.kept + f.detail.building]).toEqual([true, 4]);
+    // The three forms drawn kept, and 22973's mid form and 22874's detailed form, built ahead, kept or building.
+    expect([f.detail.kept >= 3, f.detail.kept + f.detail.building]).toEqual([true, 5]);
     expect(f.detail.bytes).toBeGreaterThan(0);
     expect(f.label?.id).toBe('22973');
-    // The armours' polished steel, their far forms' material, the court's back rank's (src/model/mmw/materials.ts) and the layer's that draws their
+    // The armours' polished steel, their far forms' material, the choir screen's (src/model/core/choir-metal.ts) and the layer's that draws their
     // forms, mirroring the court and lit by the room.
-    expect(f.steel).toEqual({ reflections: true, materials: ['collection-armour', 'mmwSteel', 'detail-form-patterned'], court: 3, room: 3 });
+    expect(f.steel).toEqual({ reflections: true, materials: ['collection-armour', 'core.screenMetal', 'detail-form-patterned'], court: 3, room: 3 });
     errors.expectClean();
   });
 
@@ -338,7 +338,7 @@ test.describe('the detail layer, with the armours 22973, 22874 and 35739', () =>
     const f = await open(page, 'shot=1&view=int-arms-armor-court');
     expect(f.view).toBe('int-arms-armor-court');
     // Each one's far form's box as the model places it (src/model/mmw/armor-court.ts `addKitRider`), and its distance from the camera, the near
-    // set's eye: 22874's 11.74 m, 0.26 m within the reach (2026-12-19).
+    // set's eye: 22874's 11.84 m, 0.16 m within the reach (2026-12-23).
     const eye = new Vector3(...f.camera.position);
     for (const rider of [FREYBERG, LOCHNER]) {
       const distance = riderDistance(rider, eye);

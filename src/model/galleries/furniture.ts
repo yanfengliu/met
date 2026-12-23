@@ -134,7 +134,7 @@ function form(entry: PlaceholderEntry): Form | undefined {
   if (name === 'bench') return 'bench';
   if (/^(?:[a-z -]+ )?table$/.test(name) && name !== 'altar table') return /\b(?:round|circular|tilt-top)\b/i.test(entry.title) ? 'roundTable' : 'table';
   if (/^(?:f?commode(?: à vantaux)?|(?:high )?chest of drawers)$/.test(name)) return 'drawers';
-  if (/^(?:(?:\w+ )?cabinet(?: on stand)?|(?:desk and |secretary )?bookcase|armoire|wardrobe|cupboard|sideboard|(?:drop-front )?secretary(?: abattant| on stand)?)$/.test(name)) return 'cabinet';
+  if (/^(?:(?:\w+ )?cabinet(?: on stand)?|(?:desk and |secretary )?bookcase|armoire|wardrobe|cupboard|cassone|sideboard|(?:drop-front )?secretary(?: abattant| on stand)?)$/.test(name)) return 'cabinet';
   return undefined;
 }
 

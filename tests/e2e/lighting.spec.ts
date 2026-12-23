@@ -91,7 +91,7 @@ test('tree crowns retain leaf detail in more than one direction on sloping faces
   errors.expectClean();
 });
 
-test('Gallery 600 shows picture detail, the deep blue partition and parquet at walking scale', async ({ page }) => {
+test('Gallery 600 shows picture detail, its deep blue wall and the parquet of 601 through the door', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page, 'view=int-european-paintings-600&shot=1&noui=1');
   const values = await page.evaluate(() => {
@@ -116,7 +116,8 @@ test('Gallery 600 shows picture detail, the deep blue partition and parquet at w
       }
       return { blue: blue / (w * h), detail: detail / (w * h) };
     };
-    return { wall: sample(545, 380, 20, 150), canvas: sample(585, 380, 140, 140), floor: sample(360, 740, 810, 120) };
+    // The south wall over the Battle of Vercellae, that canvas, and 601's floor past the nearer door.
+    return { wall: sample(640, 262, 100, 60), canvas: sample(640, 380, 110, 100), floor: sample(1420, 700, 150, 60) };
   });
   expect(values.wall.blue).toBeGreaterThan(20);
   expect(values.canvas.detail).toBeGreaterThan(5);

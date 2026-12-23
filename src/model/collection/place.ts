@@ -16,11 +16,12 @@ import { dendurForm } from '../roche-north/dendur-sphinx.js';
 import { dendurDress } from '../roche-north/dendur-sphinx-stone.js';
 import { armourDetail, armourFarGeometry, armourFarMaterial, armourProxyMatrix, armourProxyMaterial, isKitArmour } from './armour/far.js';
 import { ON_VIEW } from './on-view.js';
-import { railColour } from './frames.js';
+import { railColour, shapedColour } from './frames.js';
 import { block, bust, canvas, dish, figureGroup, jar, recumbentFigure, slab, standingFigure, unitBox } from './kinds.js';
 import { artMaterial, finishOf, giltMaterial, plinthMaterial, vitrineGlass } from './material.js';
 import type { ArtSurface } from './material.js';
 import { bellRatio, philaeCapital } from './philae.js';
+import { shapedCanvas, shapedFrame } from './shaped-canvas.js';
 import { courtFigure } from './sculptures.js';
 import { carvingGeometry, sculptureMaterial } from './sculpture/far.js';
 import { carvingDetail, SCULPTURE } from './sculpture/form.js';
@@ -47,6 +48,8 @@ export interface Placement {
   readonly ceiling?: number;
   /** Standing artworks: the plinth's height, where the space sets it (a fountain figure on its block in a pool). */
   readonly plinth?: number;
+  /** The artwork's pieces, where its room shows it in a way of its own; its body first. */
+  readonly show?: (entry: PlaceholderEntry, at: Placement) => ArtPiece[];
 }
 
 /** One piece of an artwork: its geometry, its role (which material it takes) and its final world matrix; an armour the kit builds, its detailed form. */
@@ -82,7 +85,7 @@ export function formOf(entry: PlaceholderEntry): BufferGeometry {
     case 'slab':
       return slab();
     case 'frame':
-      return canvas();
+      return shapedCanvas(entry.id) ?? canvas();
     case 'plinth':
       return philaeCapital(entry.id) ?? block();
   }
@@ -110,8 +113,22 @@ export function frameBorder(entry: PlaceholderEntry): number {
   return Math.min(0.16, Math.max(0.05, 0.04 + 0.05 * Math.min(entry.size.w, entry.size.h)));
 }
 
+/** How a hung work sits on its wall: its lower edge's level in the world, and its frame's width, or as much of it as the ceiling leaves. */
+export function hangOf(entry: PlaceholderEntry, at: Placement): { readonly bottom: number; readonly border: number } {
+  const { h } = installedSize(entry.id, entry.size);
+  let border = entry.kind === 'frame' ? frameBorder(entry) : 0;
+  let centre = at.centre ?? Math.max(1.6, 0.5 + h / 2 + border);
+  if (at.ceiling !== undefined) {
+    const room = at.ceiling - at.floor;
+    border = Math.max(0, Math.min(border, (room - h) / 2 - 0.005));
+    centre = Math.min(centre, room - h / 2 - border - 0.005);
+  }
+  return { bottom: at.floor + centre - h / 2, border };
+}
+
 /** Every piece of one artwork at its placement; the first is the object itself, whose translation the material keys its colour on. */
 export function artworkPieces(entry: PlaceholderEntry, at: Placement, form = formOf(entry)): ArtPiece[] {
+  if (at.show !== undefined) return at.show(entry, at);
   const pieces = displayPieces(entry, at, form);
   const detail = carvingDetail(entry.id, entry.size);
   if (detail) {
@@ -141,18 +158,15 @@ function displayPieces(entry: PlaceholderEntry, at: Placement, form: BufferGeome
   if (entry.display === 'wall') {
     const normal = new Vector3(Math.sin(at.facing), 0, Math.cos(at.facing));
     const side = new Vector3(Math.cos(at.facing), 0, -Math.sin(at.facing));
-    let border = entry.kind === 'frame' ? frameBorder(entry) : 0;
-    let centre = at.centre ?? Math.max(1.6, 0.5 + h / 2 + border);
-    if (at.ceiling !== undefined) {
-      const room = at.ceiling - at.floor;
-      border = Math.max(0, Math.min(border, (room - h) / 2 - 0.005));
-      centre = Math.min(centre, room - h / 2 - border - 0.005);
-    }
-    const bottom = at.floor + centre - h / 2;
+    const { bottom, border } = hangOf(entry, at);
     const out = (distance: number): Vector3 => new Vector3(at.x, 0, at.z).addScaledVector(normal, WALL_GAP + distance);
     const surface = out(d / 2);
     const pieces: ArtPiece[] = [{ geometry: form, role: 'object', matrix: placed(surface.x, bottom, surface.z, at.facing, w, h, d) }];
-    if (border > 0) {
+    const shaped = shapedFrame(entry.id);
+    if (shaped !== undefined) {
+      const c = out(shaped.size[2] / 2);
+      pieces.push({ geometry: shaped.geometry, role: 'gilt', matrix: placed(c.x, bottom - shaped.under, c.z, at.facing, ...shaped.size), colour: shapedColour(entry) });
+    } else if (border > 0) {
       const depth = d + FRAME_PROUD;
       const c = out(depth / 2);
       const bar = (rail: 'top' | 'bottom' | 'left' | 'right', along: number, y: number, bw: number, bh: number): ArtPiece => {
@@ -221,6 +235,8 @@ export interface CollectionStepDef {
   readonly placements: readonly Placement[];
   /** The plinths' material where the space's photographs show it (default: plinthMaterial, a pale painted stone). */
   readonly plinth?: Material;
+  /** What makes the objects' shared material, where it is not material.ts `artMaterial` (brushwork.ts `brushedArt`). */
+  readonly paint?: typeof artMaterial;
 }
 
 /** Every artwork of a step as pieces, with the surfaces its shared material draws (the same order). */
@@ -248,7 +264,7 @@ export function collectionStep(def: CollectionStepDef): StepDef {
     detail: def.detail,
     build(kit: Kit) {
       const { pieces, surfaces } = stepArtworks(def);
-      const art = artMaterial(`collection-${def.space}`, surfaces);
+      const art = (def.paint ?? artMaterial)(`collection-${def.space}`, surfaces);
       const material: Record<ArtPiece['role'], Material> = { object: art, plinth: def.plinth ?? plinthMaterial, glass: vitrineGlass, gilt: giltMaterial, armour: armourFarMaterial, proxy: armourProxyMaterial };
       def.placements.forEach(({ id }, order) => {
         // One artwork, The Met's object `id`: all its pieces together, each tagged with its object ID. Artwork tags never split a mesh

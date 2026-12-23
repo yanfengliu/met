@@ -1,6 +1,6 @@
 /**
  * The page's finished model, its longest carvings and drawings made by helpers while the page collects everything else (docs/design/spec.md, First load).
- * The distant forms of the twenty carved works and the three kit armours take about 1,250 of the 2,000 ms that the steps take to collect, and each is a pure
+ * The distant forms of the twenty-two carved works and the three kit armours take about 1,250 of the 2,000 ms that the steps take to collect, and each is a pure
  * function of its record (./help.ts), so a helper's bytes are the page's own.
  * - The page collects each step that needs none of them at once, works through what no helper has begun, then batches every step in the sequence's order: the
  *   timeline is the one `new Timeline(steps)` builds, piece for piece (./first-model.test.ts).
@@ -17,6 +17,11 @@ import { shadeFloor } from '../model/collection/paving.js';
 import { carvingGeometry } from '../model/collection/sculpture/far.js';
 import { carvingDetail } from '../model/collection/sculpture/form.js';
 import { standShadows } from '../model/collection/sculpture/stand.js';
+import { GALLERY_BUSTS } from '../model/core/gallery-busts.js';
+import { galleryCasters } from '../model/core/gallery-hang.js';
+import { cardTexts } from '../model/core/gallery-labels.js';
+import { SHADE } from '../model/core/gallery-shade.js';
+import { CARDS } from '../model/core/gallery-type.js';
 import { LABELS, labelText } from '../model/galleries/case-labels.js';
 import { PAINTINGS } from '../model/galleries/material.js';
 import { paintings } from '../model/galleries/steps.js';
@@ -30,7 +35,7 @@ import type { Helpers } from './helpers.js';
 /** Milliseconds the page builds before it hears what its helpers say, so that none waits long for its next piece of work. */
 const HEARS = 12;
 
-const HELPED = new Set(['engelhard-sculpture', 'armor-court-parade', 'engelhard-loggia', 'dendur-platform', 'dendur-gate', 'dendur-temple']);
+const HELPED = new Set(['skylights-2023', 'engelhard-sculpture', 'armor-court-parade', 'engelhard-loggia', 'dendur-platform', 'dendur-gate', 'dendur-temple']);
 /** Whether a step holds what helpers make: a carved work, as the hand-picked collection's steps and the American Wing court do, the parade's armours, the loggia's glass, or the Temple of Dendur's stones. */
 export const needsHelp = (step: StepDef): boolean => step.id.startsWith('collection-') || HELPED.has(step.id);
 
@@ -44,7 +49,7 @@ export const askForDendur = (helpers: Helpers): Promise<unknown> =>
 
 /** Asks the helpers for every carved work and armour, the longest first by the triangles their detailed forms declare. */
 export function askForCarvings(helpers: Helpers): Promise<unknown> {
-  const works = ON_VIEW.flatMap((entry) => {
+  const works = [...ON_VIEW, ...GALLERY_BUSTS].flatMap((entry) => {
     const detail = carvingDetail(entry.id, entry.size);
     return detail === undefined ? [] : [{ weight: detail.triangles, ask: () => helpers.ask('carve', detail.record).then((form) => carvingGeometry(entry, form)) }];
   });
@@ -59,7 +64,11 @@ export function askForCarvings(helpers: Helpers): Promise<unknown> {
 /** Asks the helpers for the pictures that the first frame's materials hold, the longest first. Whatever they have not drawn by then is drawn as it is needed. */
 export function askForPictures(helpers: Helpers): void {
   void helpers.ask('atlas', paintings()).then((texels) => { prepare(PAINTINGS, texels); });
-  if (typeof OffscreenCanvas !== 'undefined') void helpers.ask('type', labelText()).then((texels) => { prepare(LABELS, texels); });
+  if (typeof OffscreenCanvas !== 'undefined') {
+    void helpers.ask('type', labelText()).then((texels) => { prepare(LABELS, texels); });
+    void helpers.ask('cards', cardTexts()).then((texels) => { prepare(CARDS, texels); });
+  }
+  void helpers.ask('shade', galleryCasters()).then((texels) => { prepare(SHADE, texels); });
   for (const relief of ['eleusis', 'mouldings'] as const) void helpers.ask('relief', relief).then((texels) => { prepare(relief, texels); });
   for (const [name, footing] of standShadows()) void helpers.ask('stand', footing).then((texels) => { prepare(name, texels); });
 }

@@ -13,6 +13,7 @@ import type { BufferGeometry } from 'three';
 
 import { lathe, MeshBuilder } from '../lib/index.js';
 import type { V2 } from '../lib/index.js';
+import { portraitBust } from './portrait.js';
 
 const lazy = <T>(make: () => T): (() => T) => {
   let value: T | undefined;
@@ -163,25 +164,8 @@ export const recumbentFigure = lazy(() => {
   return b.build();
 });
 
-/** A bust on a short socle: chest and shoulders, neck and head. */
-export const bust = lazy(() =>
-  turned([
-    [0, 0],
-    [0.28, 0],
-    [0.28, 0.06],
-    [0.2, 0.08],
-    [0.44, 0.14],
-    [0.5, 0.3],
-    [0.42, 0.42],
-    [0.14, 0.5],
-    [0.14, 0.58],
-    [0.22, 0.63],
-    [0.25, 0.76],
-    [0.22, 0.9],
-    [0.12, 0.98],
-    [0, 1],
-  ]),
-);
+/** A bust on a short socle: head, neck and draped chest (portrait.ts). */
+export const bust = lazy(portraitBust);
 
 /** A jar or vase: foot, swelling body, shoulder, neck and lip. */
 export const jar = lazy(() =>

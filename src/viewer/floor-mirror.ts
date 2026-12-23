@@ -112,7 +112,7 @@ export class FloorMirror {
     elements[0] /= WIDER;
     elements[5] /= WIDER;
     wide.projectionMatrixInverse.copy(wide.projectionMatrix).invert();
-    if (!reflectedView(wide, this.camera, level, CLEAR)) return;
+    if (!reflectedView(wide, this.camera, level, floor.clear ?? CLEAR)) return;
     const { scene } = this;
     const { target, lobe } = this.made ??= { target: this.picture(), lobe: new StoneLobe(WIDTH, HEIGHT) };
     const before = renderer.getRenderTarget();
@@ -140,7 +140,7 @@ export class FloorMirror {
     const found = this.rooms.get(floor);
     if (found) return found;
     const { x, y, z } = floor.shows;
-    const shown = { surface: surfaceOf(floor), list: new CourtReflection(this.scene, new Box3(new Vector3(x[0], y[0], z[0]), new Vector3(x[1], y[1], z[1]))), screens: screensOf(floor, this.light) };
+    const shown = { surface: surfaceOf(floor), list: new CourtReflection(this.scene, new Box3(new Vector3(x[0], y[0], z[0]), new Vector3(x[1], y[1], z[1])), floor.indoors !== true), screens: screensOf(floor, this.light) };
     this.rooms.set(floor, shown);
     return shown;
   }

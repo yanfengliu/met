@@ -59,8 +59,8 @@ const SIGHT_MATERIALS: number = 0;
 /**
  * R6 ends near Diana. Visits 153 and 700 face the Amazon and Ruth. The other results include sculpture through the walls of 155, 157 and 701, and armour seen through floors or walls. The
  * near set does not read these barriers. It selects the standing armour 22973 in its mid form from the eyes of galleries 374 and 375, 8.6 m and 5.7 m from it through the
- * court's south wall, and from gallery 374's the armour for man and horse 35739 too, 11.6 m off; the armours for man and horse 22874 and 35739 in
- * their mid forms from gallery 378's, 7.6 m and 9.5 m from them through the north wall, and from gallery 681's upstairs, 9.6 m and 11.3 m from them
+ * court's south wall, and the armours for man and horse 35739 from gallery 374's, 11.4 m off, and 22874 from gallery 375's, 11.7 m off; the two in
+ * their mid forms from gallery 378's, 9.3 m and 8.4 m from them through the north wall, and from gallery 681's upstairs, 11.1 m and 10.3 m from them
  * through the floor. No spawn, route end or gallery visit stands within 3 m of a detailed armour.
  */
 const DETAIL_PLACES: readonly string[] = [
@@ -69,7 +69,7 @@ const DETAIL_PLACES: readonly string[] = [
   'gallery 155: 253373 near, 226000 triangles in 1 call',
   'gallery 157: 248899 near, 106000 triangles in 1 call',
   'gallery 374: 22973 mid, 35739 mid, 53831 triangles in 2 calls',
-  'gallery 375: 22973 mid, 18942 triangles in 1 call',
+  'gallery 375: 22973 mid, 22874 mid, 48728 triangles in 2 calls',
   'gallery 378: 22874 mid, 35739 mid, 64675 triangles in 2 calls',
   'gallery 681: 22874 mid, 35739 mid, 64675 triangles in 2 calls',
   'gallery 700: 11952 near, 187000 triangles in 1 call',
@@ -78,10 +78,10 @@ const DETAIL_PLACES: readonly string[] = [
 /**
  * The Arms and Armor Court's worst place for the detail layer (see the header): between the front rank's horses both 22874 and 35739 are within
  * 3 m, and their detailed forms together, 254,573 triangles, are over the budget, so the first in rank takes its detailed form and the other its
- * mid form; the most is 35739's detailed form, the largest, with the mid forms of 22874 and of 22973, which no place within 3 m of either armour
- * for man and horse is within 3 m of.
+ * mid form; the most is by the south wall between 22973 and the parade, within 3 m of 22973 and of 22874: the detailed forms of both, with the mid
+ * form of 35739.
  */
-const COURT_WORST = '35739 near, 22874 mid, 22973 mid, 193195 triangles in 3 calls';
+const COURT_WORST = '22973 near, 22874 near, 35739 mid, 200353 triangles in 3 calls';
 /** The court's grid: its spacing in metres, and the eye's two heights, 1.6 m over the paving and over the parade's platform (./mmw/armor-court.ts). */
 const COURT_STEP = 0.25;
 const COURT_EYES = [LEVEL_1 + 0.03 + BODY.eye, FREYBERG.y + BODY.eye];
@@ -122,7 +122,7 @@ const visitPlaces: Place[] = visits.map(v => {
 const places: readonly Place[] = [...spawnPlaces, ...routePlaces, ...visitPlaces];
 let read: readonly (Place & { readonly cost: DrawnCost })[] | undefined;
 const nearObjects: readonly NearObject[] = timeline.details.map(nearObjectOf);
-const names = timeline.details.map((o) => o.tag?.id ?? `object ${String(o.index)}`);
+const names = timeline.details.map((o) => o.tag?.id ?? `form ${JSON.stringify(o.detail.record['id'])}`);
 /** A near set's objects and forms, triangles and calls, in words. */
 const told = (set: NearSet): string => {
   const plural = (n: number, word: string): string => `${String(n)} ${word}${n === 1 ? '' : 's'}`;

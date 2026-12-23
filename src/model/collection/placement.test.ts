@@ -28,7 +28,7 @@
  * plan shapes on their floor, compared with artworks within 1 m of that floor.
  */
 import { Box3, Layers, Matrix4, Ray, Vector3 } from 'three';
-import type { BufferGeometry, InstancedMesh, Material } from 'three';
+import type { BufferAttribute, BufferGeometry, InstancedMesh, Material } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { sourceOf } from '../../build/detail.js';
@@ -36,12 +36,14 @@ import { collectStep } from '../../build/kit.js';
 import { SEQUENCE } from '../../build/sequence.js';
 import { Timeline } from '../../build/timeline.js';
 import type { BuiltStep } from '../../build/timeline.js';
+import type { InstanceColour } from '../../build/types.js';
 import { ModelPicker } from '../../viewer/pick.js';
 import { dendurDress } from '../roche-north/dendur-sphinx-stone.js';
 import { GeometryBvhs } from '../../walk/bvh-cache.js';
 import { CollisionWorld, collisionMeshes } from '../../walk/collision.js';
 import type { GroundHit, LineCrossings } from '../../walk/collision.js';
 import { BODY } from '../../walk/walker.js';
+import { hallStatue } from '../mmw/armor-relief.js';
 import { armourFarMaterial, armourProxyMaterial } from './armour/far.js';
 import { artTableOf, giltMaterial, plinthMaterial, vitrineGlass } from './material.js';
 import { LOANS } from './on-view.js';
@@ -64,6 +66,8 @@ interface DrawnPiece {
   readonly role: ArtPiece['role'];
   readonly matrix: Matrix4;
   readonly mesh: InstancedMesh;
+  /** The colour its instance multiplies its geometry's by, or none. */
+  readonly tint: InstanceColour | null;
 }
 
 interface Artwork {
@@ -83,7 +87,7 @@ function roleOf(material: Material | Material[], def: CollectionStepDef): ArtPie
   if (m === giltMaterial) return 'gilt';
   if (m === armourFarMaterial) return 'armour';
   if (m === armourProxyMaterial) return 'proxy';
-  if (m === sculptureMaterial) return 'object';
+  if (m === sculptureMaterial || m === hallStatue) return 'object';
   const dress = dendurDress(544442);
   if (dress && m === dress.object) return 'object';
   if (dress && m === dress.plinth) return 'plinth';
@@ -112,7 +116,7 @@ function drawnArtworks(step: BuiltStep, def: CollectionStepDef): { readonly artw
       return;
     }
     match.taken = true;
-    byOrder.set(order, [...(byOrder.get(order) ?? []), { geometry: piece.geometry, role, matrix: new Matrix4().fromArray(match.mesh.instanceMatrix.array, match.slot * 16), mesh: match.mesh }]);
+    byOrder.set(order, [...(byOrder.get(order) ?? []), { geometry: piece.geometry, role, matrix: new Matrix4().fromArray(match.mesh.instanceMatrix.array, match.slot * 16), mesh: match.mesh, tint: piece.colour ?? null }]);
   });
   for (const d of drawn) if (!d.taken) problems.push(`${def.id}: instance ${String(d.slot)} of mesh ${d.mesh.name} is none of the pieces the kit was given`);
   for (const order of byOrder.keys()) if (def.placements[order] === undefined) problems.push(`${def.id}: pieces of artwork ${String(order)}, which is no placement's`);
@@ -363,8 +367,9 @@ describe('the collection in the finished model', () => {
     expect(triangles).toBeLessThanOrEqual(MAX_TRIANGLES);
   });
 
-  it('gives each work its own vertex colours or its own table entry at least 5 cm from every other', () => {
+  it('gives each work its own vertex colours, its own tint of a painted form or its own table entry at least 5 cm from every other', () => {
     const problems: string[] = [];
+    const tinted = new Map<string, string>();
     for (const art of ARTWORKS) {
       for (const piece of art.pieces.filter((p) => p.role === 'object')) {
         const material = Array.isArray(piece.mesh.material) ? piece.mesh.material[0] : piece.mesh.material;
@@ -374,6 +379,16 @@ describe('the collection in the finished model', () => {
           if (geometry !== piece.geometry || geometry.getAttribute('color').count !== count || geometry.getAttribute('detailFinish').count !== count) {
             problems.push(`${name(art)}: the carving has lost its own surface`);
           }
+          continue;
+        }
+        // The Medieval Sculpture Hall's Virgins (src/model/core/medieval-statues.ts): a few forms painted on their vertices, each statue its own tint of one.
+        if (material === hallStatue) {
+          const painted = piece.geometry.getAttribute('color') as BufferAttribute | undefined;
+          if (painted?.count !== piece.geometry.getAttribute('position').count) problems.push(`${name(art)}: its form is not painted`);
+          const own = `${piece.geometry.uuid} ${String(piece.tint)}`;
+          const twin = tinted.get(own);
+          if (twin !== undefined) problems.push(`${name(art)}: drawn in the form and the tint of ${twin}`);
+          tinted.set(own, name(art));
           continue;
         }
         // The sphinx of Hatshepsut wears a material of its own, whose shader paints its granite (roche-north/dendur-sphinx-stone.ts); on any other work it fails here.

@@ -33,6 +33,7 @@ import { SEQUENCE } from '../../build/sequence.js';
 import { firstDifference, snapshot } from '../../build/testing.js';
 import { Timeline } from '../../build/timeline.js';
 import type { Kit, PieceTag, StepDef } from '../../build/types.js';
+import { ORGAN } from '../galleries/display.js';
 import { GALLERY_OBJECTS } from '../galleries/objects.js';
 import { galleryObjectSteps } from '../galleries/steps.js';
 import { NORTHROP } from '../roche-north/plan.js';
@@ -49,10 +50,11 @@ const PARTS: Readonly<Record<string, { readonly tagged: readonly string[]; reado
   '547802 dendur-temple': { tagged: ['sandstone'], plain: ['rn-dendurGranite', 'rn-dendurSteel'] },
   '11998 engelhard-sculpture': { tagged: ['rn-gilt', 'rn-whiteMarble'], plain: ['rn-clearGlass', 'rn-hunt-bronze', 'rn-hunt-filament'] },
   '133 engelhard-loggia': { tagged: ['rn-loggia-bronze', 'rn-loggia-favrile', 'rn-loggia-lantern', 'rn-loggia-stone'], plain: ['rn-loggia-ashlar', 'rn-loggia-frame'] },
-  '201926 medieval-hall-choir-screen': { tagged: ['core.gilt', 'core.screenIron', 'limestone'], plain: [] },
-  // Each armour for man and horse of the front rank is its walk proxy and its far form; the rest is the back rank's riders, banners, chandeliers and organ.
-  '22874 armor-court-parade': { tagged: ['collection-armour', 'collection-armour-proxy'], plain: ['bronze', 'glass', 'metalDark', 'mmwClothBlue', 'mmwClothGold', 'mmwClothRed', 'mmwGilt', 'mmwSteel', 'wood'] },
-  '35739 armor-court-parade': { tagged: ['collection-armour', 'collection-armour-proxy'], plain: ['bronze', 'glass', 'metalDark', 'mmwClothBlue', 'mmwClothGold', 'mmwClothRed', 'mmwGilt', 'mmwSteel', 'wood'] },
+  // The rest of the hall's fit-out: its banners, hangings, altarpieces and lamps.
+  '201926 medieval-hall-choir-screen': { tagged: ['core.hallStone', 'core.screenMetal'], plain: ['core.hallHangings', 'core.screenMetal', 'mmwHeraldCloth', 'mmwLampGlass'] },
+  // Each armour for man and horse of the front rank is its walk proxy and its far form; the rest is the back rank, the stage, the cases, the ironwork and the banners.
+  '22874 armor-court-parade': { tagged: ['collection-armour', 'collection-armour-proxy'], plain: ['collection-armour', 'collection-armour-proxy', 'collectionVitrineGlass', 'mmwCourtStone', 'mmwHeraldCloth', 'mmwLampGlass'] },
+  '35739 armor-court-parade': { tagged: ['collection-armour', 'collection-armour-proxy'], plain: ['collection-armour', 'collection-armour-proxy', 'collectionVitrineGlass', 'mmwCourtStone', 'mmwHeraldCloth', 'mmwLampGlass'] },
 };
 
 const PART_STEPS = FIT_OUT_PIECES.flatMap((piece) => piece.parts.map((part) => ({ id: String(piece.id), ...part })));
@@ -119,6 +121,8 @@ describe('the fit-out pieces’ tags', () => {
         expect(window.map(p => p.material.name)).toEqual(['rn-loggia-window']);
         siblings.add(String(NORTHROP));
       }
+      // The organ on the balcony, a gallery's object that the court draws.
+      if (part.step === 'armor-court-parade') siblings.add(String(ORGAN));
       const own = pieces.filter((p) => artworkOf(p.tag) === part.id);
       const other = pieces.filter((p) => artworkOf(p.tag) !== part.id && !siblings.has(artworkOf(p.tag) ?? ''));
       if (other.some((p) => p.tag !== null)) problems.push(`${part.step}: a piece tagged ${JSON.stringify(other.find((p) => p.tag !== null)?.tag)}`);
@@ -126,12 +130,13 @@ describe('the fit-out pieces’ tags', () => {
       if (names(other.map((p) => p.material)).join(' ') !== want.plain.join(' ')) problems.push(`${part.step}: its untagged pieces are of ${names(other.map((p) => p.material)).join(', ') || 'nothing'}; the rest of the step is of ${want.plain.join(', ') || 'nothing'}`);
     }
     expect(problems).toEqual([]);
-    // Diana is four pieces, the figure and her pedestal's three blocks; the ironwork is many, and the stones of the temple and of its gate are merged, a piece each.
+    // Diana is four pieces, the figure and her pedestal's three blocks; the choir screen's balusters are many, though its ornament is a few merged
+    // meshes, and the stones of the temple and of its gate are merged, a piece each.
     const count = (step: string, id: number): number => collectStep(stepOf(step)).pieces.filter((p) => artworkOf(p.tag) === String(id)).length;
     expect(count('engelhard-sculpture', FIT_OUT.diana)).toBe(4);
     expect(count('dendur-gate', FIT_OUT.templeOfDendur)).toBe(1);
     expect(count('dendur-temple', FIT_OUT.templeOfDendur)).toBe(1);
-    expect(count('medieval-hall-choir-screen', FIT_OUT.choirScreen)).toBeGreaterThan(300);
+    expect(count('medieval-hall-choir-screen', FIT_OUT.choirScreen)).toBeGreaterThan(200);
     expect(count('armor-court-parade', FIT_OUT.freybergArmour)).toBe(2);
     expect(count('armor-court-parade', FIT_OUT.lochnerArmour)).toBe(2);
   });
@@ -143,7 +148,7 @@ describe('the fit-out pieces’ tags', () => {
     for (const step of tagged.steps) {
       const ids = new Set(step.tags.flatMap((list) => (list ?? []).flatMap((tag) => artworkOf(tag) ?? [])));
       for (const id of ids) {
-        if (galleryObjectSteps.includes(step.def) || (step.def.id === 'engelhard-loggia' && id === String(NORTHROP))) {
+        if (galleryObjectSteps.includes(step.def) || (step.def.id === 'engelhard-loggia' && id === String(NORTHROP)) || (step.def.id === 'armor-court-parade' && id === String(ORGAN))) {
           if (!galleryIds.has(id)) problems.push(`${step.def.id}: artwork ${id} has no gallery record`);
           continue;
         }

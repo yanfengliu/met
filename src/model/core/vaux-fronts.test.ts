@@ -124,8 +124,8 @@ describe('the 1880 heads in the finished model', () => {
       pairs += here.length;
     });
     expect(problems).toEqual([]);
-    // Five on the west front, twelve on the side walls and four on the east front.
-    expect(pairs).toBe(21);
+    // Five on the west front and four on the east front; the side walls' stood behind today's picture galleries' walls (vaux-sides.ts).
+    expect(pairs).toBe(9);
   });
 });
 

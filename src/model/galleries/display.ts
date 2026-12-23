@@ -7,6 +7,7 @@ import { artworkPieces } from '../collection/place.js';
 import type { ArtPiece, Placement } from '../collection/place.js';
 import type { PlaceholderEntry } from '../collection/types.js';
 import { egyptianWork } from '../egypt/works.js';
+import { MeshBuilder } from '../lib/builder.js';
 import { facade, PERNEB, TOMB } from './perneb.js';
 import { CHAPEL, RAEMKAI } from './raemkai.js';
 import { wallWork } from './wall-work.js';
@@ -16,12 +17,24 @@ import { LION_CUB, lionCub } from './lion-cub.js';
 import { sardis } from './sardis.js';
 import { FOOT, PLATFORM, SARDIS } from './sardis-plan.js';
 
+/** Appleton's organ on the Arms and Armor Court's balcony, which mmw/armor-organ.ts draws round this step's block of its body. */
+export const ORGAN = 503670;
+let organForm: BufferGeometry | undefined;
+const organBody = (): BufferGeometry => {
+  const b = new MeshBuilder();
+  b.box([-0.5, 0, -0.5], [0.5, 0.74, 0.5]);
+  return b.build();
+};
+
 export interface Display {
   readonly entry: PlaceholderEntry;
   readonly form?: BufferGeometry;
   /** Where the form's pieces stand in its unit box, when it does not fill that box itself. */
   readonly parts?: readonly Matrix4[];
 }
+
+/** The deepest a painting hangs off its wall, metres: some records give the depth of a case, or a third number that is none (437010: 0.69 m). */
+const PICTURE_DEPTH = 0.08;
 
 /** The fallback for an unfamiliar object name in the generated data is a block. Show furniture on its feet
  * and works on paper in frames. An estimated block depth is replaced by the depth of a mounting board. */
@@ -30,6 +43,7 @@ export function displayOf(entry: PlaceholderEntry): Display {
     const size = { h: entry.size.h + FOOT, w: PLATFORM, d: PLATFORM };
     return { entry: { ...entry, size, display: 'floor' }, form: sardis() };
   }
+  if (entry.id === ORGAN) return { entry: { ...entry, display: 'floor' }, form: (organForm ??= organBody()) };
   if (entry.id === LION_CUB) return { entry, form: lionCub() };
   if (entry.id === RAEMKAI) return { entry, form: canvas(), parts: CHAPEL };
   if (entry.id === PERNEB) return { entry: { ...entry, display: 'floor', size: TOMB }, form: facade() };
@@ -43,6 +57,9 @@ export function displayOf(entry: PlaceholderEntry): Display {
     const size = entry.sizeFrom.d === 'estimate' ? { ...entry.size, d: 0.025 } : entry.size;
     return { entry: { ...entry, kind: 'frame', display: 'wall', size } };
   }
+  // A plaquette is a small relief, cast thin.
+  if (/^plaquette$/i.test(entry.objectName)) return { entry: { ...entry, kind: 'slab', size: { ...entry.size, d: 0.02 } } };
+  if (entry.kind === 'frame' && entry.display === 'wall' && entry.size.d > PICTURE_DEPTH) return { entry: { ...entry, size: { ...entry.size, d: PICTURE_DEPTH } } };
   return { entry };
 }
 

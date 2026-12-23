@@ -1,5 +1,7 @@
+import { MEDIEVAL_HALL_LAMPS } from './core/medieval-lamps.js';
 import { EGYPT_LAMPS } from './egypt/lamps.js';
 import { ROOM_LAMPS } from './egypt/tracks.js';
+import { ARMOR_COURT_LAMPS } from './mmw/armor-lamps.js';
 
 /**
  * The museum's electric light, for the traced light field (scripts/light.ts): the page draws no lamp's light live. Lamps stand at world places in metres; a lamp
@@ -26,7 +28,7 @@ export const LAMPS: readonly Lamp[] = [
   ...HALL_LAMPS,
   ...STAIR_LAMPS,
   ...DENDUR_LAMPS,
-  // The Medieval Hall's.
-  { x: 0, y: 15.5, z: -100.475, colour: '#ffe6c4', lumens: 5300, radius: 0.3 },
+  ...ARMOR_COURT_LAMPS,
+  ...MEDIEVAL_HALL_LAMPS,
   ...EGYPT_LAMPS, ...ROOM_LAMPS,
 ];

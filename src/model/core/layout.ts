@@ -1,10 +1,25 @@
 /**
- * Plan layout of the core blocks: their interiors inside the outer walls, the second-floor galleries clipped to them, each gallery's skylight
- * opening, the light wells and the nave of the Medieval Sculpture Hall, and a decomposition of a rectangle minus holes into rectangles
- * (for floor and roof slabs). Plan rectangles are [x0, z0, x1, z1] in world metres with x0 < x1 and z0 < z1.
+ * Plan layout of the core blocks: their interiors inside the outer walls, the skylight openings of the second-floor galleries (gallery-plan.ts), the light
+ * wells, and a decomposition of a rectangle minus holes into rectangles (for floor and roof slabs). Plan rectangles are [x0, z0, x1, z1] in world metres
+ * with x0 < x1 and z0 < z1.
  */
-import { A_HALF, B_SOUTH_X, C_NORTH_X, EAST_Z, HALL_NAVE_WALL, HALL_PIER_X, LIGHT_WELL_B, LIGHT_WELL_C, OUTER_WALL, PARTY_WALL, SKYLIGHT_INSET, VAUX_HALL_EAST_Z, VAUX_HALL_WEST_Z, WEST_WALL, WEST_Z } from './constants.js';
-import { GALLERY_ROOMS } from './plan-data.js';
+import {
+  A_HALF,
+  B_SOUTH_X,
+  C_NORTH_X,
+  EAST_Z,
+  GALLERY_CEILING_Y,
+  HALL_NAVE_WALL,
+  HALL_PIER_X,
+  LIGHT_WELL_B,
+  LIGHT_WELL_C,
+  OUTER_WALL,
+  PARTY_WALL,
+  ROOF_Y,
+  WEST_WALL,
+  WEST_Z,
+} from './constants.js';
+import { PAINTING_ROOMS, laylightOf } from './gallery-plan.js';
 
 export type Rect = readonly [x0: number, z0: number, x1: number, z1: number];
 export type BlockId = 'a' | 'b' | 'c';
@@ -24,9 +39,8 @@ export const LIGHT_WELLS: Readonly<Record<BlockId, readonly Rect[]>> = {
   c: [[LIGHT_WELL_C[0], LIGHT_WELL_C[2], LIGHT_WELL_C[1], LIGHT_WELL_C[3]]],
 };
 
-/** The hall's nave between the outer faces of its nave walls, end wall to end wall: open from the main floor to the vault. */
+/** The outer faces of the hall's nave walls: between them, end wall to end wall, the hall is open from the main floor to the vault. */
 export const NAVE_OUTER_X = HALL_PIER_X + HALL_NAVE_WALL / 2;
-export const NAVE: Rect = [-NAVE_OUTER_X, VAUX_HALL_WEST_Z, NAVE_OUTER_X, VAUX_HALL_EAST_Z];
 
 export function blockOf(x: number): BlockId {
   return x < -A_HALF ? 'b' : x > A_HALF ? 'c' : 'a';
@@ -37,36 +51,30 @@ export function intersect(a: Rect, b: Rect): Rect | null {
   return r[2] - r[0] > 1e-6 && r[3] - r[1] > 1e-6 ? r : null;
 }
 
+/** A gallery under a laylight and a skylight of its own. */
 export interface Gallery {
   readonly number: number;
   readonly block: BlockId;
-  /** The room clipped to its block's interior (and, in block A, to the aisles beside the nave). */
-  readonly rect: Rect;
-  /** The skylight opening in the roof and the laylight under it, or null for a room too small for one. */
-  readonly opening: Rect | null;
+  /** The skylight's opening in the roof and the laylight under it. */
+  readonly opening: Rect;
+  /** The levels of its laylight and of the roof round its skylight. */
+  readonly ceilingY: number;
+  readonly roofY: number;
 }
 
-function galleryOf(number: number, raw: Rect): Gallery | null {
-  const cx = (raw[0] + raw[2]) / 2;
-  const block = blockOf(cx);
-  let rect = intersect(raw, INTERIOR[block]);
-  if (rect === null) return null;
-  if (block === 'a' && rect[1] < NAVE[3] && rect[3] > NAVE[1]) {
-    // The aisle galleries stop at the nave walls.
-    rect = cx < 0 ? intersect(rect, [-100, -200, -NAVE_OUTER_X, 0]) : intersect(rect, [NAVE_OUTER_X, -200, 100, 0]);
-    if (rect === null) return null;
-  }
-  const inset = SKYLIGHT_INSET;
-  const opening: Rect = [rect[0] + inset, rect[1] + inset, rect[2] - inset, rect[3] - inset];
-  const ok = opening[2] - opening[0] >= 2.4 && opening[3] - opening[1] >= 2.4;
-  return { number, block, rect, opening: ok ? opening : null };
-}
-
-/** Galleries 600-644 in the core blocks. */
-export const GALLERIES: readonly Gallery[] = GALLERY_ROOMS.flatMap(([n, x0, z0, x1, z1]) => {
-  const g = galleryOf(n, [x0, z0, x1, z1]);
-  return g === null ? [] : [g];
+/** Galleries 600 to 644: every one has its laylight. */
+export const GALLERIES: readonly Gallery[] = PAINTING_ROOMS.flatMap((room) => {
+  const lit = laylightOf(room);
+  if (lit === null) return [];
+  const { opening, y } = lit;
+  return [{ number: room.number, block: blockOf((opening[0] + opening[2]) / 2), opening, ceilingY: y, roofY: y + ROOF_Y - GALLERY_CEILING_Y }];
 });
+
+/**
+ * The outline of the brick round gallery 600's raised upper part (vaux-roof.ts); the other rooms' roof stops at it. Its sides stand 0.7 m out from the room's
+ * faces, for the reason gallery-walls.ts `BACKING` gives.
+ */
+export const RAISED_600: Rect = [-9.25, -75.25, 9.3, INNER_EAST_Z];
 
 export function galleriesIn(block: BlockId): Gallery[] {
   return GALLERIES.filter((g) => g.block === block);

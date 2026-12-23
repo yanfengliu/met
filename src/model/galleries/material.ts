@@ -15,6 +15,7 @@ import { textureUniform } from '../texture-uniform.js';
 import { finishOf } from '../collection/material.js';
 import type { PlaceholderEntry } from '../collection/types.js';
 import { tombPainting } from '../egypt/tomb-painting.js';
+import { gild } from './picture-window.js';
 import { drawAtlas, SAMPLE_SIDE } from './samples-decode.js';
 import type { Atlas } from './samples-decode.js';
 import { WALL_SAMPLES } from './samples-wall.js';
@@ -94,7 +95,7 @@ export function paintingGrids(entries: readonly PlaceholderEntry[], slots: Reado
 export const PAINTINGS = 'paintings';
 
 export function paintingAtlas(atlas: Atlas): DataTexture {
-  const texture = new DataTexture(texelsOf(PAINTINGS, () => drawAtlas(atlas)), atlas.width, atlas.height, RGBAFormat, UnsignedByteType);
+  const texture = new DataTexture(texelsOf(PAINTINGS, () => gild(drawAtlas(atlas), atlas.width, atlas.shaped ?? [])), atlas.width, atlas.height, RGBAFormat, UnsignedByteType);
   texture.colorSpace = SRGBColorSpace;
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearFilter;

@@ -3,45 +3,35 @@
  * Colours are the suggested bases of docs/research/interior.md (Arms and Armor Court, Leon Levy and Shelby White Court) or, for the Astor Court, by eye from the
  * Met's published views of a Ming scholar's garden (white walls, grey tiles, dark timber, grey paving); confidence low-medium as each entry says.
  */
-import { Color, DoubleSide, MeshStandardMaterial } from 'three';
+import { Color, MeshStandardMaterial } from 'three';
+import type { MeshPhysicalMaterial } from 'three';
 
-import { polishedSteel, roomIrradiance } from '../../build/steel.js';
-import { finishingLight, SURROUNDINGS, surroundingsLight } from '../collection/armour/metal-light.js';
-import { exhibitLight } from '../collection/exhibit-light.js';
 import { surfaced } from '../finishes.js';
+import { palette } from '../palette.js';
 
 function standard(name: string, colour: string, roughness: number, metalness = 0): MeshStandardMaterial {
   return new MeshStandardMaterial({ name, color: new Color(colour), roughness, metalness });
 }
 
-/**
- * The court's back rank of placeholder armours in polished steel (src/build/steel.ts): the page has it mirror the court the placed armours mirror
- * (src/viewer/steel-environment.ts), through the same gain, exhibit light and shoulder as their far forms (../collection/armour/far.ts), its diffuse
- * light the room's (`roomIrradiance`), so that it reads as their steel does beside them. Their own steel, #c4c7c9 at roughness 0.22 and metalness
- * 1 (armour/roles.ts): the court-colour pass had given the rank a lighter colour than their darker steel, #a09b99 at 0.86 metal, its round torso
- * turning half of itself to a court that then mirrored its floor near black; with the court mirrored as the page draws it (work unit 35, the steel
- * room pass) that colour read 0.411 and 0.392 of the wall's light from the court's south end, under the placed armours' plates' 0.548 to 1.195 in
- * the same frame, where their own steel read 0.647 and 0.650. tests/e2e/court-tones.spec.ts holds boxes on its two torsos within those on the
- * placed armours' plates. Refuses, naming it, a standard shader without the line it adds the look after.
- */
-function backRankSteel(): MeshStandardMaterial {
-  const material = polishedSteel(standard('mmwSteel', '#c4c7c9', 0.22, 1));
-  const anchor = '#include <lights_fragment_end>';
+/** Frosted glass lit from within: the mesh's colour is no paint but the share of the lamp's glow a point gives. */
+function lampGlass(): MeshStandardMaterial {
+  const material = new MeshStandardMaterial({ name: 'mmwLampGlass', color: new Color('#d9cdb8'), roughness: 0.35, emissive: new Color('#ffd9a3'), emissiveIntensity: 0.85, vertexColors: true });
   material.onBeforeCompile = (shader) => {
-    if (shader.fragmentShader.split(anchor).length !== 2) throw new Error(`backRankSteel: three.js's standard shader has no "${anchor}" once to add the steel's look after.`);
-    shader.fragmentShader = shader.fragmentShader.replace(anchor, () => `${anchor}\n${surroundingsLight(SURROUNDINGS.toFixed(1))}\n${exhibitLight}\n${finishingLight('1.')}`);
-    roomIrradiance(shader, material);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', '')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance *= vColor.rgb;');
   };
-  material.customProgramCacheKey = () => 'met-mmw-steel';
+  material.customProgramCacheKey = () => 'met-lamp-glass';
   return material;
 }
 
 /**
- * Drawn from both sides: the parts library's coffered barrel vault winds some coffer sides away from the room (reported in the handoff), which showed the roof
- * through the coffers. Remove once the library's winding is fixed.
+ * The clear glass of the Arms and Armor Court's windows. #P7 and #77 show the sun's patches on its walls far brighter than the walls about them, and the lamplit rooms
+ * behind its columns a fifth as bright: museum glass that lets less of the day in than the palette's does.
  */
-function twoSided(material: MeshStandardMaterial): MeshStandardMaterial {
-  material.side = DoubleSide;
+function courtGlass(): MeshPhysicalMaterial {
+  const material = palette.glass.clone();
+  material.name = 'mmwCourtGlass';
+  material.userData['sunThrough'] = 0.3;
   return material;
 }
 
@@ -54,26 +44,15 @@ export const mmwMaterials = Object.freeze({
   marbleWhite: surfaced(standard('mmwMarbleWhite', '#dcd8cf', 0.3), 'marble'),
   /** Dark grey pedestals (interior.md, P6: #5b5f63). */
   pedestalGrey: standard('mmwPedestalGrey', '#5b5f63', 0.5),
-  /** Arms and Armor Court floor, warm brown (interior.md, P7: #a88a6a). */
-  armorFloor: surfaced(standard('mmwArmorFloor', '#a88a6a', 0.7), 'paving'),
   /** Flat plaster ceilings of the courts' porticoes. */
   ceilingPlaster: surfaced(standard('mmwCeilingPlaster', '#e4dccd', 0.9), 'plaster'),
-  /** Arms and Armor Court vault, cream-white (interior.md, P7: vault #ece6da; Robinson 1910). */
-  vaultCream: twoSided(standard('mmwVaultCream', '#ece6da', 0.9)),
   /** The parade's stage: its deck and the strip inside its band, dark boarded wood (interior-images.md #104 and #105: sRGB 74, 59, 51 and 48, 31, 24). */
   armorPlatform: surfaced(standard('mmwArmorPlatform', '#6e5240', 0.9), 'boards'),
   /** The stage's sloped band, a lighter boarded wood (interior-images.md #104 and #105: sRGB 127, 86, 65 and 64, 40, 30). */
-  armorBand: surfaced(standard('mmwArmorBand', '#9a6945', 0.5), 'boards'),
-  /** Polished plate armour, steel: the court's back rank of placeholder figures, mirroring the placed armours' court and as light in it. */
-  steel: backRankSteel(),
-  /** Horses' caparisons and the banners' red. */
-  clothRed: standard('mmwClothRed', '#7d2622', 0.85),
-  /** Banners' and caparisons' second colour. */
-  clothBlue: standard('mmwClothBlue', '#2b3d66', 0.85),
-  /** Banners' gold. */
-  clothGold: standard('mmwClothGold', '#b8922c', 0.85),
-  /** Gilt of the chandeliers and the organ case's pipes. */
-  gilt: standard('mmwGilt', '#b08a3e', 0.35, 0.9),
+  armorBand: surfaced(standard('mmwArmorBand', '#96653a', 0.5), 'boards'),
+  courtGlass: courtGlass(),
+  /** The court's lamps: frosted bells lit from within (interior-images.md #77). */
+  lampGlass: lampGlass(),
   /** Astor Court: grey roof tiles of the half-pavilion, the walk and the Ming Room. */
   tileGrey: standard('mmwTileGrey', '#45494b', 0.75),
   /** Astor Court: dark lacquered nanmu timber of columns, beams and lattices. */

@@ -1,7 +1,7 @@
 /**
  * Headless checks of the core area's steps (src/model/core/): ids, titles and chapters, every piece inside the core blocks, the area budget
- * (350,000 triangles counting instances, 131 instanced meshes, 1 step light; coordinator's assignment, 2026-10-11, and one mesh more since 2026-12-23 for the
- * laylights' own glass) and finite matrices.
+ * (350,000 triangles counting instances, 139 instanced meshes, 1 step light; coordinator's assignment, 2026-10-11, and nine meshes more since 2026-12-23 for
+ * what the European Paintings galleries hold: mouldings, laylights, oak, a round casing, two busts and the labels) and finite matrices.
  * `openWall` with each kind of hole and `holeLining` are closed, and the faces they stand on look down (`levelFaces`; red with `openWall`'s bottom
  * wound up). `openWall` refuses doors less than 1 mm apart, touching or overlapping, on every call before its cache, and leaves each opening clear in
  * its front and back faces, by their areas, by every triangle clipped against each opening it leaves (no area more than 0.01 mm inside it), and by
@@ -66,7 +66,7 @@ const stretches = (from: number): readonly (readonly [number, number])[] => [
 ];
 /** Trim's stretches start at the arched bays' outer edges, where the blocks' mitred cornices start; brick's at the blocks' own inner ends. */
 const END_STRETCHES = { trim: stretches(WESTON_PAVILION_HALF + WESTON_ARCH_BAY - 0.01), brick: stretches(WESTON_END_FROM - 0.01) } as const;
-const BUDGET = { triangles: 350_000, meshes: 131, lights: 1 } as const;
+const BUDGET = { triangles: 350_000, meshes: 139, lights: 1 } as const;
 
 describe('core steps', () => {
   it('have unique kebab-case ids, short titles and details, and name the chapter they are composed into', () => {

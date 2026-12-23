@@ -133,7 +133,13 @@ export function lightScene(kinds: Kinds, opening: ReadonlySet<string>): LightSce
 
 const OTHER_ROOMS = new Set(['corridor', 'exhibition', 'shop', 'cafe', 'restaurant', 'auditorium', 'library', 'classroom', 'cloakroom', 'tickets', 'toilet', 'back_of_house', 'lift', 'bar', 'vacant']);
 /** The Great Hall and the Grand Staircase: lit by their domes, skylight and listed lamps, not by a glow of their ceilings. */
-const DAYLIT = [{ minX: -32, maxX: 32, minZ: -33, maxZ: 0 }, { minX: -9.8, maxX: 9.8, minZ: -60, maxZ: -33 }];
+const DAYLIT = [
+  { minX: -32, maxX: 32, minZ: -33, maxZ: 0, gallery: false },
+  { minX: -9.8, maxX: 9.8, minZ: -60, maxZ: -33, gallery: false },
+  // Galleries of the main floor under vaults of their own height, their lamps listed: the Arms and Armor Court, the Medieval Sculpture Hall.
+  { minX: 57.15, maxX: 92.6, minZ: -86.2, maxZ: -72.6, gallery: true },
+  { minX: -14.2, maxX: 14.2, minZ: -117.6, maxZ: -83.3, gallery: true },
+];
 /** The staircase's own well, part of which the map gives the galleries beside it: no soffit in it glows. */
 const WELL = { minX: -4.4, maxX: 4.4, minZ: -59.7, maxZ: -33.2 };
 const within = (r: typeof WELL, x: number, z: number): boolean => x > r.minX && x < r.maxX && z > r.minZ && z < r.maxZ;
@@ -172,7 +178,7 @@ function roomCells(): LightScene['rooms'] {
             const to = Math.min(width - 1, Math.floor(((cuts[c + 1] ?? 0) - minX) / cell - 0.5));
             for (let i = from; i <= to; i += 1) {
               const x = minX + (i + 0.5) * cell;
-              if (within(WELL, x, z) || (value === 2 && DAYLIT.some((d) => within(d, x, z)))) continue;
+              if (within(WELL, x, z) || DAYLIT.some((d) => (d.gallery ? id === '1' : value === 2) && within(d, x, z))) continue;
               if (cells[i + width * j] !== 1) cells[i + width * j] = value;
             }
           }

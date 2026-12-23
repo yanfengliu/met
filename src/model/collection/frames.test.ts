@@ -1,4 +1,5 @@
-/** Verify the four rails as drawn, including works on paper promoted from block records.
+/** Verify the four rails as drawn, including works on paper promoted from block records, and the frames in one piece that follow a shaped canvas
+ * (./shaped-canvas.ts): one a work, of its own outline, with the code after the four sides'.
  * The material can still look wrong with correct instance bytes. Inspect close and oblique views too.
  */
 import { Matrix4, Vector3 } from 'three';
@@ -10,8 +11,10 @@ import { GALLERY_OBJECTS } from '../galleries/objects.js';
 import { GALLERY_PLACEMENTS } from '../galleries/placements.js';
 import { galleryObjectSteps } from '../galleries/steps.js';
 import { MOULDINGS } from './frames-relief.js';
-import { frameRelief, gilt, mouldingOf, railColour } from './frames.js';
+import { frameRelief, gilt, mouldingOf, railColour, shapedColour } from './frames.js';
+import { unitBox } from './kinds.js';
 import { collectionStep, entryOf } from './place.js';
+import { shapedFrame } from './shaped-canvas.js';
 import { SPACES_A } from './spaces-a.js';
 import { SPACES_B } from './spaces-b.js';
 import type { PlaceholderEntry } from './types.js';
@@ -24,11 +27,12 @@ function record(id: number): PlaceholderEntry {
 
 describe('the mounts of the works on the walls', () => {
   it('distinguishes supports in the catalogue, including a work in the hand-picked collection', () => {
-    const examples = [436535, 437998, 437788, 437881, 306173, 49132, 445297, 490586];
-    expect(examples.map((id) => mouldingOf(record(id)))).toEqual(['palmette', 'bead', 'cove', 'ripple', 'paper', 'scroll', 'cloth', 'plain']);
+    // The Aristotle (437394) hangs among ebony frames in a gilt one (interior-images.md #143).
+    const examples = [436535, 437998, 437788, 437881, 437394, 306173, 49132, 445297, 490586];
+    expect(examples.map((id) => mouldingOf(record(id)))).toEqual(['palmette', 'bead', 'cove', 'ripple', 'palmette', 'paper', 'scroll', 'cloth', 'plain']);
   });
 
-  it('binds one correctly oriented set of four mouldings to each actual framed work', () => {
+  it('binds one correctly oriented set of four mouldings, or one shaped frame, to each actual framed work', () => {
     const expected = new Map<number, PlaceholderEntry>();
     for (const at of [...GALLERY_PLACEMENTS, ...spaces.flatMap((d) => d.placements)]) {
       const entry = objects.has(at.id) ? displayOf(record(at.id)).entry : record(at.id);
@@ -37,10 +41,12 @@ describe('the mounts of the works on the walls', () => {
     expect(expected.size).toBeGreaterThan(1200);
     const model = new Timeline([...spaces.map(collectionStep), ...galleryObjectSteps]);
     const rails = new Map<number, Matrix4[]>();
+    const shaped = new Set<number>();
     const sides = ['top', 'bottom', 'left', 'right'] as const;
     for (const step of model.steps) {
       const meshes = step.meshes.filter((m) => m.material === gilt);
-      expect(meshes.length).toBeLessThanOrEqual(1);
+      expect(meshes.filter((m) => m.geometry === unitBox()).length).toBeLessThanOrEqual(1);
+      expect(new Set(meshes.map((m) => m.geometry)).size).toBe(meshes.length);
       for (const mesh of meshes) {
         if (!mesh.instanceColor) throw new Error('The frame material needs its instance colours.');
         for (let i = 0; i < mesh.count; ++i) {
@@ -49,6 +55,13 @@ describe('the mounts of the works on the walls', () => {
           if (!entry) throw new Error(`Unexpected frame ${String(id)}`);
           const colour = new Vector3().fromBufferAttribute(mesh.instanceColor, i).toArray();
           const slot = Math.round(colour[1] * 4);
+          if (slot === sides.length) {
+            expect(colour).toEqual(shapedColour(entry).map(Math.fround));
+            expect(mesh.geometry, String(id)).toBe(shapedFrame(id)?.geometry);
+            if (shaped.has(id)) throw new Error(`Object ${String(id)} has two shaped frames.`);
+            shaped.add(id);
+            continue;
+          }
           const side = sides[slot];
           if (side === undefined) throw new Error('Invalid frame side.');
           expect(colour).toEqual(railColour(entry, side).map(Math.fround));
@@ -60,7 +73,8 @@ describe('the mounts of the works on the walls', () => {
         }
       }
     }
-    expect([...rails.keys()].sort()).toEqual([...expected.keys()].sort());
+    expect([...shaped].sort()).toEqual([437788, 437794, 437795]);
+    expect([...rails.keys(), ...shaped].sort()).toEqual([...expected.keys()].sort());
     for (const [top, bottom, left, right] of rails.values()) {
       if (!top || !bottom || !left || !right) throw new Error('Rail missing.');
       expect(top.elements[13]).toBeGreaterThan(bottom.elements[13]);

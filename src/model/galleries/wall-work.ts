@@ -17,6 +17,17 @@ export function sampledPanel(entry: PlaceholderEntry): boolean {
     && Math.min(entry.image.width, entry.image.height) >= 128; // Each cell needs at least one source pixel.
 }
 
+/** Works of the European Paintings galleries, 600 to 644, whose records would show something else than what hangs there. */
+const MISLEADING: ReadonlySet<number> = new Set([
+  239226, 239227, 239228, // the gilt leather of 637: their images show the room it was once fitted in
+  834145, // an empty picture frame, which would stand as a block
+  888078, // a painting inlaid with mother-of-pearl, not sampled yet, which would stand as a block
+]);
+/** Whether the model leaves a work of those galleries out: one of these, or a painting without an image free to sample, which would hang as a blank board. */
+export function unshown({ id, gallery, kind, image }: PlaceholderEntry): boolean {
+  return MISLEADING.has(id) || (/^6[0-4]\d$/.test(gallery) && kind === 'frame' && image === undefined);
+}
+
 /** Require the same public-domain source as a painting. */
 export function sampledWallWork(entry: PlaceholderEntry): boolean {
   return sampledPanel(entry) || (wallWork(entry) && entry.publicDomain && entry.image !== undefined);

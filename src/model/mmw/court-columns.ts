@@ -108,24 +108,3 @@ export function courtColumn(order: Order, diameter: number, height: number): Buf
     return b.build();
   });
 }
-
-/** The organ loft and its opposite balcony (P7). The urn stands on a narrow foot with a beaded collar under its bowl.
- * Keep the square blocks, the waist and the return into the head of the baluster distinct at walking height.
- */
-export function balconyBaluster(height: number, width: number): BufferGeometry {
-  return cached('mmw-balcony-baluster', { height, width }, () => {
-    const b = new MeshBuilder();
-    const r = width / 2;
-    b.box([-r, 0, -r], [r, height * 0.11, r]);
-    b.box([-r, height * 0.9, -r], [r, height, r]);
-    const profile: readonly V2[] = [
-      [0, 0.11], [0.94, 0.11], [0.78, 0.172], [0.47, 0.244],
-      [0.51, 0.282], [0.74, 0.31], [0.71, 0.35], [0.60, 0.365],
-      [0.9, 0.406], [1, 0.475], [0.82, 0.616], [0.49, 0.755],
-      [0.49, 0.826], [0.81, 0.9], [0, 0.9],
-    ];
-    const points = profile.map(([x, y]) => [x * r, y * height] as const);
-    latheInto(b, { points, closed: false }, { segments: 6, profileCreaseDeg: 65 });
-    return b.build();
-  });
-}

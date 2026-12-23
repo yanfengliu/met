@@ -3,6 +3,7 @@
  * marks change. Both have exactly the installed extents, with the origin under the work. */
 import type { FormBuilder, FormShape } from '../../../build/forms.js';
 import type { DetailForm, FormRecord } from '../../../build/types.js';
+import { GALLERY_BUSTS } from '../../core/gallery-busts.js';
 import type { Size } from '../types.js';
 import { bacchante } from './bacchante.js';
 import { amazon } from './amazon.js';
@@ -64,9 +65,13 @@ export const CARVINGS: Readonly<Record<number, Carving>> = Object.freeze({
   248899: { build: eleusis, triangles: 106_000, reach: 3.25 },
 });
 
+/** Carvings that stand for no catalogued object: the two busts before Tiepolo's Triumph. */
+const UNLISTED: Readonly<Record<number, Carving>> = Object.fromEntries(GALLERY_BUSTS.map(({ id, triangles, reach, build }) => [id, { build, triangles, reach }]));
+const carvingOf = (id: number): Carving | undefined => CARVINGS[id] ?? UNLISTED[id];
+
 /** The worker drops the placement scale and works directly in metres. */
 export function carvingDetail(id: number, { w, h, d }: Size): DetailForm | undefined {
-  const entry = CARVINGS[id];
+  const entry = carvingOf(id);
   return entry && { record: { kind: SCULPTURE, id, w, h, d }, triangles: entry.triangles, reach: entry.reach };
 }
 
@@ -103,7 +108,7 @@ function fit(built: Sculpture, dimensions: readonly number[]): void {
 
 export function carving(record: FormRecord, near: boolean): FormShape {
   const id = numberOf(record, 'id');
-  const entry = CARVINGS[id];
+  const entry = carvingOf(id);
   if (!entry || record.kind !== SCULPTURE) throw new Error(`Unknown sculpture ${String(id)}`);
   const size = { w: numberOf(record, 'w'), h: numberOf(record, 'h'), d: numberOf(record, 'd') };
   const dimensions = installedSize(id, size);

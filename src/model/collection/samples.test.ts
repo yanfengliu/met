@@ -11,19 +11,27 @@ import { CATALOGUE } from './catalogue.js';
 import { artMaterial, artTable, artTableOf } from './material.js';
 import { stepArtworks } from './place.js';
 import { COLLECTION_SAMPLES } from './samples.js';
+import { shapedCanvas } from './shaped-canvas.js';
 import { SPACES_A } from './spaces-a.js';
 import { europeanPaintingsSpace, SPACES_B } from './spaces-b.js';
 import type { PlaceholderEntry } from './types.js';
 
 const works = CATALOGUE.filter((e): e is PlaceholderEntry => e.display === 'wall' && e.publicDomain && e.image !== undefined && e.id !== 248899);
 
-/** The shader's +Z face, excluding a relief's recessed border and both forms' sides. */
-function faceOf(form: BufferGeometry): Vector3 {
+/** The shader's +Z face, excluding a relief's recessed border and both forms' sides. For a canvas of its own outline (./shaped-canvas.ts), cut out of the unit
+ * square its picture is laid over, that square. */
+function faceOf(form: BufferGeometry, shaped = false): Vector3 {
   const position = form.getAttribute('position');
   const normal = form.getAttribute('normal');
   const bounds = new Box3();
   for (let i = 0; i < position.count; i++) {
     if (position.getZ(i) > 0.499 && normal.getZ(i) > 0.5) bounds.expandByPoint(new Vector3().fromBufferAttribute(position, i));
+  }
+  if (shaped) {
+    const square = new Box3(new Vector3(-0.5, 0, 0.5), new Vector3(0.5, 1, 0.5));
+    expect(square.containsBox(bounds)).toBe(true);
+    expect(bounds.getSize(new Vector3()).distanceTo(new Vector3(1, 1, 0))).toBeLessThan(0.03);
+    return new Vector3(1, 1, 0);
   }
   expect(bounds.getCenter(new Vector3()).distanceTo(new Vector3(0, 0.5, 0.5))).toBeLessThan(1e-7);
   return bounds.getSize(new Vector3());
@@ -109,7 +117,7 @@ describe('the hand-picked collection’s sampled works', () => {
         checkColours(work, data, width, slot);
         const form = pieces[i]?.find((piece) => piece.role === 'object');
         if (!form) throw new Error('Missing sampled object.');
-        const face = faceOf(form.geometry);
+        const face = faceOf(form.geometry, shapedCanvas(work.id) !== undefined);
         const sx = (values[4 * i + 2] ?? NaN) * face.x;
         const sy = (values[4 * i + 3] ?? NaN) * face.y;
         const scale = new Vector3().setFromMatrixScale(form.matrix);

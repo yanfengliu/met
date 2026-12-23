@@ -2,6 +2,7 @@
  * Frames and mounts (docs/research/frames.md). The outside edges and the canvas stay where
  * the catalogue placed them. All rails use one material. Their instance colour names the profile,
  * the rail's position in the frame and a small variation of finish shared by all four pieces.
+ * A frame that follows a shaped canvas (./shaped-canvas.ts) is one piece with its mouldings modelled, and takes the leaf alone.
  */
 import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping } from 'three';
 
@@ -12,6 +13,7 @@ import { texelsOf } from '../prepared.js';
 import { textureUniform } from '../texture-uniform.js';
 import { ACROSS, ALONG, cutMouldings, MOULDINGS } from './frames-relief.js';
 import type { Moulding } from './frames-relief.js';
+import { CREST_ACROSS, HOLLOW_ACROSS, INNER_ACROSS } from './shaped-canvas.js';
 import type { PlaceholderEntry } from './types.js';
 
 const sides = ['top', 'bottom', 'left', 'right'] as const;
@@ -27,6 +29,8 @@ export function mouldingOf(entry: PlaceholderEntry): Moulding {
   if (/^(drawing|photograph|print|woodblock print|etching|engraving|lithograph|watercolor|pastel|poster|illustrated single work|folio|carte-de-visite|album)\b/i.test(name)
     || /^(photographs|drawings|prints|codices)$/i.test(classification) || (/paper/i.test(medium) && !/oil/i.test(medium))) return 'paper';
   if (/fresco/i.test(medium) || /wall painting|ceiling painting|^mural/i.test(name) || department === 'Modern and Contemporary Art') return 'plain';
+  // The Aristotle's frame is carved and gilt (interior-images.md #143).
+  if (entry.id === 437394) return 'palmette';
   if (/^61[4-7]$/.test(gallery) && /\b16\d\d/.test(date)) return 'ripple';
   if (gallery === '600' || /tempera|gold ground/i.test(medium)) return 'cove';
   if (entry.id === 436535 || department === 'Robert Lehman Collection') return 'palmette';
@@ -40,7 +44,14 @@ export function railColour(entry: PlaceholderEntry, side: Side): InstanceColour 
   return [MOULDINGS.indexOf(kind) / MOULDINGS.length, sides.indexOf(side) / sides.length, variation];
 }
 
+/** The colour of a frame in one piece round a shaped canvas: its place in the frame is the code after the four sides'. */
+export function shapedColour(entry: PlaceholderEntry): InstanceColour {
+  const [kind, , variation] = railColour(entry, 'top');
+  return [kind, 1, variation];
+}
+
 const varying = /* glsl */ `
+  varying vec2 vShapedRail;
   varying vec3 vRail;
   flat varying vec3 vFrameRight;
   flat varying vec3 vFrameUp;
@@ -55,6 +66,7 @@ const vertex = /* glsl */ `
   vRailSize = vec2(length(axes[0]), length(axes[1]));
   vRail = position + vec3(.5, 0., .5);
   vRailFace = normal;
+  vShapedRail = uv;
 `;
 
 /** From the outer corner inward, the top and bottom pieces run the full length. In each corner
@@ -62,8 +74,11 @@ const vertex = /* glsl */ `
  * pattern leaves the corner. Complete a whole number of motifs in the span between the corner
  * squares so that a bead or cartouche always ends cleanly at the line of reflection. */
 const surface = /* glsl */ `
+  float railFill = 1.;
+  float frameOpen = 1.;
   int kind = int(round(vColor.r * ${MOULDINGS.length.toFixed(1)}));
   int side = int(round(vColor.g * ${sides.length.toFixed(1)}));
+  bool shaped = side > 3;
   bool horizontal = side < 2;
   float width = horizontal ? vRailSize.y : vRailSize.x;
   vec2 p = (vRail.xy - .5) * vRailSize / width;
@@ -85,10 +100,12 @@ const surface = /* glsl */ `
   float closeUp = 1. - smoothstep(.05, .39, pitch);
   float mitre = horizontal ? 1. - smoothstep(.0, .009 + .65 * pitch, abs(across - end)) : 0.;
   vec4 relief = texture(frameRelief, vec3(uv, float(kind)));
-  vec4 grain = texture(railGrain, vec2(2., 1.) * uv * width * 3.6 + vColor.b);
+  vec4 grain = texture(railGrain, (shaped ? vShapedRail.yx : vec2(2., 1.) * uv * width) * 3.6 + vColor.b);
   float wear = grain.r - .5 + .48 * (grain.b - .5);
-  vec3 leaf = mix(vec3(.59, .285, .078), vec3(.91, .588, .218), vColor.b);
-  leaf *= 1. + .41 * wear + .14 * (grain.a - .5);
+  // Old leaf, from brown gold to yellow: interior-images.md #142 and #143 show gilt frames at 0.4 to 0.7 of a pale wall and at twice a deep blue one.
+  vec3 leaf = mix(vec3(.36, .165, .046), vec3(.6, .335, .108), vColor.b);
+  leaf *= 1. + .5 * wear + .2 * (grain.a - .5);
+  bool gilded = kind == GILDED_0 || kind == GILDED_1 || kind == GILDED_2;
   vec3 wood = vec3(.037, .023, .016) * (.6 + .84 * grain.a);
   vec3 lining = (photo ? vec3(.92, .915, .89) : vec3(.85, .792, .686)) * (1. + .06 * wear);
   vec3 frameColour = leaf;
@@ -96,9 +113,18 @@ const surface = /* glsl */ `
   float frameRough = .36 + .095 * wear + .11 * (1. - closeUp);
   float trim = relief.a;
   float seam = mitre * closeUp;
+  // The hollows of the mouldings keep their dirt and show the red ground; the ridges are rubbed bright.
+  if (gilded && !shaped) {
+    float hollow = 1. - smoothstep(.6, .9, relief.b);
+    frameColour = mix(leaf * (1. + .5 * smoothstep(.9, .99, relief.b)), vec3(.05, .021, .009), .82 * hollow);
+    railFill = .5;
+  }
   if (kind == ${layer('ripple')}) {
+    // Waxed black wood under a wide light: each ripple a soft sheen, not a glint.
     frameColour = mix(wood * .59, leaf, trim);
     frameMetal = .63 * trim;
+    frameRough = mix(.52, frameRough, trim);
+    railFill = mix(.3, .5, trim);
   } else if (kind == ${layer('paper')} || kind == ${layer('plain')}) {
     frameColour = mix(wood, kind == ${layer('paper')} ? lining : lining * .32, trim);
     frameMetal = .04;
@@ -111,10 +137,30 @@ const surface = /* glsl */ `
     seam = 0.;
   }
   vec2 tilt = vec2(0.);
-  if (vRailFace.z > .5) {
+  if (shaped) {
+    // Old leaf (interior-images.md #42): the outer band orange over its red ground and rubbed to it here and there, the inner one yellower and palest beside the
+    // canvas, dirt in the hollow and on the inmost edge. The leaf is as the photograph shows it through the page's film, which pales what is bright.
+    float rub = smoothstep(.12, .42, grain.b - .5 + .4 * grain.r - .2);
+    float across = vShapedRail.y;
+    float soft = max(.004, .7 * fwidth(across));
+    float hollow = smoothstep(HOLLOW_0 - soft, HOLLOW_0 + soft, across) * (1. - smoothstep(HOLLOW_1 - soft, HOLLOW_1 + soft, across));
+    hollow = max(hollow, .8 * smoothstep(INNER_END - .006 - soft, INNER_END - .006 + soft, across));
+    leaf = mix(vec3(.56, .165, .005), mix(vec3(.7, .26, .01), vec3(.76, .38, .035), smoothstep(HOLLOW_1, INNER_END, across)), smoothstep(HOLLOW_0, HOLLOW_1, across));
+    leaf = mix(leaf, vec3(.26, .06, .012), .4 * rub) * (1. + .25 * wear);
+    // What faces up keeps its dust and has lost its shine: in #42 the foot rail is no more than half again as bright as the uprights.
+    float above = dot(normalize(vNormal), vFrameUp);
+    float dust = smoothstep(.1, .5, above);
+    // Along the foot the inner band keeps the light off the hollow under it and off the outer band down to its crest.
+    float under = smoothstep(CREST - soft, CREST + .012, across) * (1. - smoothstep(HOLLOW_1 - soft, HOLLOW_1 + soft, across)) * smoothstep(.05, .4, above);
+    diffuseColor.rgb *= mix(leaf, vec3(.06, .018, .004), .9 * hollow) * (1. - .5 * dust) * (1. - .85 * under);
+    frameOpen = (1. - .7 * hollow) * (1. - .85 * under);
+    frameMetal = (.8 - .5 * hollow) * (1. - .8 * dust);
+    frameRough = .5 + .12 * wear + .1 * rub + .25 * hollow + .2 * dust;
+    railFill = .66;
+  } else if (vRailFace.z > .5) {
     vec2 slopes = relief.rg * 2. - 1.;
     if (corner) slopes = slopes.yx;
-    tilt = (slopes.x * alongAxis + slopes.y * acrossAxis) * closeUp;
+    tilt = (slopes.x * alongAxis + slopes.y * acrossAxis) * closeUp * (kind == RIPPLE ? .6 : 1.);
     diffuseColor.rgb *= frameColour * (1.08 * relief.b) * (1. - .66 * seam);
     frameRough = mix(.59, frameRough, relief.b);
   } else if (kind == ${layer('paper')} && inward * (horizontal ? vRailFace.y : vRailFace.x) > .5) {
@@ -122,9 +168,11 @@ const surface = /* glsl */ `
     diffuseColor.rgb *= lining * .87;
     frameRough = .87;
   } else {
-    diffuseColor.rgb *= mix(wood, leaf * .72, frameMetal * smoothstep(.45, .82, vRail.z));
+    // The sides: gilt frames' are painted ochre, darker toward the wall.
+    vec3 edge = gilded ? vec3(.135, .072, .03) * (.55 + .6 * vRail.z) * (1. + .5 * wear) : wood;
+    diffuseColor.rgb *= mix(edge, leaf * .72, frameMetal * smoothstep(.45, .82, vRail.z));
   }
-`;
+`.replace(/HOLLOW_(\d)/g, (_, k: string) => (HOLLOW_ACROSS[Number(k)] ?? 0).toFixed(4)).replace(/CREST/g, CREST_ACROSS.toFixed(4)).replace(/INNER_END/g, INNER_ACROSS.toFixed(4)).replace('RIPPLE', layer('ripple')).replace(/GILDED_(\d)/g, (_, k: string) => layer((['palmette', 'bead', 'cove'] as const)[Number(k)] ?? 'cove'));
 
 /** A picture light above and in front of the frame. Like the other exhibit fill this uses the
  * standard BRDF, and the source stays fixed in the room as the viewer walks past. */
@@ -132,7 +180,7 @@ const light = /* glsl */ `
   IncidentLight railLight;
   railLight.visible = true;
   railLight.direction = normalize(.78 * vFrameUp + .6 * cross(vFrameRight, vFrameUp) - .18 * vFrameRight);
-  railLight.color = vec3(1.42, 1.32, 1.17);
+  railLight.color = railFill * vec3(1.42, 1.32, 1.17);
   RE_Direct(railLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
 `;
 
@@ -161,6 +209,14 @@ gilt.onBeforeCompile = (shader) => {
     .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = frameMetal;')
     .replace('#include <normal_fragment_maps>', `
       normal = normalize(normal * sqrt(max(.12, 1. - dot(tilt, tilt))) + vFrameRight * tilt.x + vFrameUp * tilt.y);
+    `)
+    // Rubbed leaf on a hand-cut moulding is too rough to turn white at a slant, as polished metal does.
+    .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+      if (shaped) {
+        material.specularColor *= frameOpen;
+        material.specularColorBlended = mix(material.specularColor, diffuseColor.rgb, metalnessFactor);
+        material.specularF90 = .15 * frameOpen;
+      }
     `)
     .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + light);
 };

@@ -64,8 +64,8 @@ export const vauxSteps: readonly StepDef[] = [
   {
     id: 'vaux-galleries',
     chapter: CHAPTER,
-    title: 'Partition the skylit upper galleries',
-    detail: 'Picture galleries on the second floor, today European Paintings, each under a laylight frame.',
+    title: 'Raise the great picture gallery on the stair',
+    detail: 'The tall gallery at the head of the grand staircase, today gallery 600, rises through the roof under its own skylight.',
     build: vauxGalleries,
   },
   {

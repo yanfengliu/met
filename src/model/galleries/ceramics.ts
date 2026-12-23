@@ -77,9 +77,11 @@ type Shape = keyof typeof shapes;
 const shared = new Map<Shape, BufferGeometry>();
 
 function shapeOf({ id, kind, objectName, size }: PlaceholderEntry): Shape | undefined {
+  const name = objectName.trim().toLowerCase();
+  // Table ware the records' names leave among the blocks: a tall cup on its foot (188923), a baluster with a domed top (198319).
+  if (kind === 'plinth') return name === 'goblet' ? 'bowl' : name === 'sugar caster' ? 'bottle' : undefined;
   if (kind !== 'vessel') return undefined;
   if (id === MUSICIAN) return 'berlin';
-  const name = objectName.trim().toLowerCase();
   if (/\b(?:fragment|lid|cover|knob|bail|handle of|in the form of)\b/.test(name)) return undefined;
   if (/\b(?:dish|plate|bowl|basin)\b/.test(name) && size.d < size.w * 0.2 && Math.abs(size.h - size.w) < size.w * 0.1) return 'plate';
   if (/\bamphora\b/.test(name) || name === 'jar, two-handled') return 'amphora';

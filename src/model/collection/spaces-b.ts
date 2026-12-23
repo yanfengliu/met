@@ -3,13 +3,15 @@
  * European Paintings 600 to 602 and the Greek gallery 153. Positions are world metres from the model's own sources, as in spaces-a.ts, and
  * src/model/collection/placement.test.ts checks every one of them the same way.
  */
-import { B_SOUTH_X, GALLERY_CEILING_Y, PARTITION } from '../core/constants.js';
+import { B_SOUTH_X, PARTITION } from '../core/constants.js';
+import { GALLERY_600_SIDE_Z, floorOf, roomNumbered } from '../core/gallery-plan.js';
 import { MAIN_FLOOR_Y, SECOND_FLOOR_Y } from '../frame.js';
 import { HALL_WEST_Z, WALL_BACK_Z } from '../hunt/dims.js';
 import { MAP_WALLS } from '../mmw/plan-data.js';
 import { PARTITION as MMW_PARTITION } from '../mmw/dims.js';
 import { COURT_DOORS, COURT_X0 } from '../roche-south/kravis.js';
 import { ROOM_WALL, ROOM_WALLS } from '../roche-south/lehman.js';
+import { brushedArt } from './brushwork.js';
 import { collectionStep } from './place.js';
 import type { CollectionStepDef, Placement } from './place.js';
 
@@ -139,18 +141,19 @@ export const balconySpace: CollectionStepDef = {
 };
 export const balconyCollectionStep = collectionStep(balconySpace);
 
-// --- European Paintings, galleries 600 to 602 (core/plan-data.ts GALLERY_RUNS, core/constants.ts) --------------------------------------------------
-// Tiepolo's Triumph of Marius, 5.59 m tall in a room 5.63 m high, floor to ceiling on the wall gallery 600 shares with 601 between its two doors
-// (X −3.1..3.1); his Battle of Vercellae and Capture of Carthage on the partitions at X −8.75 and 8.8 that close 600's middle, facing in, centred
-// on them: the map runs them from 601's wall to Z −68.85, short of the core's east wall (core/plan-data.ts, work unit 23);
-// Giotto on 601's side of the same wall, Filippo Lippi and Memling on 602's west wall (Z −83.35).
+// --- European Paintings, galleries 600 to 602 (core/gallery-plan.ts, core/constants.ts) ---------------------------------------------------------------
+// Tiepolo's Triumph of Marius on the wall gallery 600 shares with 601, between its two doors (interior-images.md #42: its foot 1.40 m over the floor); his
+// Battle of Vercellae and Capture of Carthage on the side walls, facing each other between the corners and the doors to the passages, their feet at the
+// Triumph's level (a choice: no photograph seen shows them), nearer the corners by a label's width. Giotto on 601's west wall, where he shows from the stair
+// through 600's south door, as a gold-ground panel does in #42; Filippo Lippi and Memling on 602's west wall (Z −83.35).
 const HALF = PARTITION / 2;
-const ROOM_600_Z = (-75.05 + HALF + -68.85) / 2;
+const ROOM_600 = floorOf(roomNumbered(600));
+const TRIUMPH_FOOT = 1.4;
 const PAINTINGS: readonly Placement[] = [
-  { id: 437788, x: 0, z: -75.05 + HALF, floor: SECOND_FLOOR_Y, facing: FACE.east, ceiling: GALLERY_CEILING_Y },
-  { id: 437794, x: -8.75 + HALF, z: ROOM_600_Z, floor: SECOND_FLOOR_Y, facing: FACE.north, ceiling: GALLERY_CEILING_Y },
-  { id: 437795, x: 8.8 - HALF, z: ROOM_600_Z, floor: SECOND_FLOOR_Y, facing: FACE.south, ceiling: GALLERY_CEILING_Y },
-  { id: 436504, x: -9.5, z: -75.05 - HALF, floor: SECOND_FLOOR_Y, facing: FACE.west },
+  { id: 437788, x: 0, z: ROOM_600[1], floor: SECOND_FLOOR_Y, facing: FACE.east, centre: TRIUMPH_FOOT + 5.588 / 2 },
+  { id: 437794, x: ROOM_600[0], z: GALLERY_600_SIDE_Z, floor: SECOND_FLOOR_Y, facing: FACE.north, centre: TRIUMPH_FOOT + 4.115 / 2 },
+  { id: 437795, x: ROOM_600[2], z: GALLERY_600_SIDE_Z, floor: SECOND_FLOOR_Y, facing: FACE.south, centre: TRIUMPH_FOOT + 4.115 / 2 },
+  { id: 436504, x: -6.8, z: floorOf(roomNumbered(601))[1], floor: SECOND_FLOOR_Y, facing: FACE.east },
   { id: 436896, x: -21.2, z: -83.35 + HALF, floor: SECOND_FLOOR_Y, facing: FACE.east },
   { id: 437056, x: -17.4, z: -83.35 + HALF, floor: SECOND_FLOOR_Y, facing: FACE.east },
 ];
@@ -164,6 +167,7 @@ export const europeanPaintingsSpace: CollectionStepDef = {
   preset: 'int-european-paintings-600',
   space: 'european-paintings-600',
   placements: PAINTINGS,
+  paint: brushedArt,
 };
 export const europeanPaintingsCollectionStep = collectionStep(europeanPaintingsSpace);
 

@@ -54,6 +54,8 @@ export interface SpacePicks {
   readonly id: string;
   readonly title: string;
   readonly galleries: readonly string[];
+  /** Those of `galleries` that hold more than the picks: the numbered galleries' objects (scripts/met-galleries.ts) hang there too. */
+  readonly shared?: readonly string[];
   /** The objects the space's collection step builds placeholders of: five to twelve. */
   readonly picks: readonly Pick[];
   /**
