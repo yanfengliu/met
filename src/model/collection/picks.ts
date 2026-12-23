@@ -189,6 +189,7 @@ export const SPACES: readonly SpacePicks[] = [
     galleries: ['153'],
     picks: [
       // These records measure height alone. See docs/research/court-sculpture.md for the projections.
+      { id: 247004, size: { w: .761, d: .59, reason: 'Carved slab to projecting wrist in DP107614, reverse and side views in Richter, plate XCVI. Excludes the light and dark support blocks.' } },
       { id: 250556, size: { w: .477, d: .279, reason: 'Across the surviving shoulders and the broken hip in DP-14287-141, DP107602 and DP107603. Excludes the two pins.' } },
       { id: 247173, size: { w: .738, d: .536, reason: 'Width of the broken mantle in DT11659, depth inferred from the oval foot.' } },
       { id: 251929, size: { w: 1.063, d: .694, reason: 'Raised elbow to the far corner of the platform, depth from the advancing foot and the support in DP-39853-001.' } },

@@ -175,6 +175,7 @@ const GALLERY_153 = MAP_WALLS['south-j']['1'] ?? [];
 const WEST = Math.min(...GALLERY_153.map((s) => s[1]));
 const EAST = Math.max(...GALLERY_153.map((s) => s[1]));
 const GREEK: readonly Placement[] = [
+  { id: 247004, x: -81.7, z: -16.1, floor: MAIN_FLOOR_Y, facing: FACE.west },
   { id: 856959, x: -79.54, z: -17.55, floor: MAIN_FLOOR_Y, facing: FACE.north },
   { id: 247173, x: -71.38, z: -15.6, floor: MAIN_FLOOR_Y, facing: FACE.north },
   { id: 251929, x: -66.32, z: -17.55, floor: MAIN_FLOOR_Y, facing: FACE.north },

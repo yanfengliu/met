@@ -9,7 +9,8 @@ import type { PlaceholderEntry } from '../types.js';
 function typeset(entry: PlaceholderEntry): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
-  canvas.height = 418;
+  const folds = entry.id === 247004;
+  canvas.height = folds ? 906 : 418;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas unavailable for sculpture label');
   ctx.fillStyle = '#eee6d3';
@@ -32,7 +33,26 @@ function typeset(entry: PlaceholderEntry): HTMLCanvasElement {
   ctx.fillText(entry.date, 48, y + 2, 928);
   ctx.fillText(entry.medium, 48, y + 48, 928);
   ctx.font = '34px Arial, sans-serif';
-  ctx.fillText(entry.accession, 48, 385, 928);
+  if (folds) {
+    // The card against the shallow upper stone is nearly square.
+    // The observation is adapted from The Met's catalogue, 03.12.17.
+    ctx.fillText(entry.creditLine, 48, 346, 928);
+    ctx.font = '42px Arial, sans-serif';
+    const lines = [
+      'Look at the fine folds of linen across the',
+      'chest and compare them with the weight',
+      'of the wool mantle over the arm.',
+      'The small holes along the sleeves once',
+      'held metal buttons.',
+    ];
+    lines.forEach((line, i) => { ctx.fillText(line, 48, 467 + i * 54, 928); });
+    ctx.fillStyle = '#2c2924';
+    ctx.fillRect(332, 839, 360, 67);
+    ctx.fillStyle = '#f7f2e7';
+    ctx.font = 'bold 46px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(entry.accession, 512, 889, 344);
+  } else ctx.fillText(entry.accession, 48, 385, 928);
   return canvas;
 }
 

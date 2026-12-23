@@ -13,6 +13,7 @@ import { diana } from './diana.js';
 import { diskos } from './diskos.js';
 import { duck } from './duck.js';
 import { duckMount } from './duck-mount.js';
+import { drapedWoman } from './draped-woman.js';
 import { eirene } from './eirene.js';
 import { eleusis } from './eleusis.js';
 import { eleusisTile } from './eleusis-texture.js';
@@ -52,6 +53,7 @@ export const CARVINGS: Readonly<Record<number, Carving>> = Object.freeze({
   11998: { build: diana, triangles: 171_000, reach: 5.15 },
   11951: { build: nydia, triangles: 202_000, reach: 3.85 },
   856959: { build: aphrodite, triangles: 211_000, reach: 5.25 },
+  247004: { build: drapedWoman, triangles: 224_000, reach: 3.95 },
   250556: { build: torso, triangles: 120_000, reach: 2.7 },
   247173: { build: eirene, triangles: 198_000, reach: 4 },
   251838: { build: diadoumenos, triangles: 195_000, reach: 3.8 },

@@ -29,6 +29,7 @@ export function courtPedestal(id: number): Size | undefined {
     case 12004: return { h: .5842 + .14605, w: .694, d: 1.006 };
     case 11476: return { h: .610, w: .838, d: .838 };
     case 11952: return { h: .765, w: .787, d: .787 };
+    case 247004: return { h: .667, w: .75, d: .735 };
     case 250556: return { h: .95, w: .51, d: .50 };
     case 247173: return { h: .66, w: .765, d: .68 };
     case 251838: return { h: .72, w: 1, d: .66 };
@@ -70,12 +71,18 @@ function body(out: Out, entry: PlaceholderEntry, base: Size): void {
   const memorial = [[0, .004], [.005, 0], [.106, 0], [.11, .006], [.11, .032], [.113, .034],
     [h - .005, .034], [h, .038]] as const;
   const block = [[0, .019], [.015, .019], [.022, .002], [.025, 0], [h - .003, 0], [h, .003]] as const;
+  // The dark post supports a narrower, warm stone block at 03.12.17.
+  // Its projecting front ledge carries the card.
+  const twoStones = [[0, .012], [.012, .012], [.016, 0], [.482, 0], [.485, .003],
+    [.485, .053], [.489, .05], [h - .002, .05], [h, .052]] as const;
   const outline: readonly (readonly [number, number, number?])[] = entry.id === 12004 ? saintGaudens
     : beside(entry.id) !== undefined ? memorial
+    : entry.id === 247004 ? twoStones
     : entry.id === 856959 ? hamiltonBlock
     : entry.id === 11951 ? nydiaBase : entry.id === 10105 ? barnard : entry.space === 'greek-galleries' && entry.display === 'plinth' ? block : profile;
   const rings = outline.map(([level, inset, arris]) => {
-    const x = w / 2 - inset, z = d / 2 - inset, c = arris ?? Math.min(x, z) * 2 * cut;
+    const x = w / 2 - inset, z = d / 2 - inset - (entry.id === 247004 && inset >= .05 ? .0425 : 0);
+    const c = arris ?? Math.min(x, z) * 2 * cut;
     const front = z - cardDepth(entry);
     return [[x - c, front], [x, front - c], [x, -z + c], [x - c, -z],
       [-x + c, -z], [-x, -z + c], [-x, front - c], [-x + c, front]].map(([a = 0, b = 0]): V3 => [a / w, level / h, b / d]);
@@ -94,6 +101,7 @@ function body(out: Out, entry: PlaceholderEntry, base: Size): void {
 
 /** The forward projection of the angled labels in the Greek gallery, within the walk box. */
 function cardDepth(entry: PlaceholderEntry): number {
+  if (entry.id === 247004) return 0;
   if (entry.id === 253373 || entry.id === 247173) return .056;
   if (entry.id === 251929) return .061;
   if (entry.id === 251838) return .016;
@@ -107,12 +115,13 @@ function cardDepth(entry: PlaceholderEntry): number {
 function plaque(out: Out, { w, h, d }: Size, entry: PlaceholderEntry): void {
   const tablet = entry.id === 12004, glass = entry.display === 'vitrine';
   const edge = cardDepth(entry), label = entry.id === 856959;
+  const ledge = entry.id === 247004;
   const narrow = edge > 0 && w < .60;
-  const hw = (narrow ? .139 : label ? .111 : entry.id === 251838 ? .163 : edge ? .242 : .103) / w;
-  const height = narrow ? .106 : label ? .058 : entry.id === 251838 ? .131 : edge ? .169 : .084;
+  const hw = (ledge ? .105 : narrow ? .139 : label ? .111 : entry.id === 251838 ? .163 : edge ? .242 : .103) / w;
+  const height = ledge ? .168 : narrow ? .106 : label ? .058 : entry.id === 251838 ? .131 : edge ? .169 : .084;
   const dx = label ? .329 / w : 0;
-  const y = label ? .818 / h : (h - (narrow ? .046 : edge ? .023 : tablet ? .269 : glass ? .069 : .088)) / h;
-  const top = label ? .330 / d : .5 - (edge ? edge - .002 : tablet ? .064 : entry.id === 10105 ? .006 : entry.id === 11951 ? .044 : glass ? .021 : .033) / d;
+  const y = ledge ? .652 / h : label ? .818 / h : (h - (narrow ? .046 : edge ? .023 : tablet ? .269 : glass ? .069 : .088)) / h;
+  const top = ledge ? .278 / d : label ? .330 / d : .5 - (edge ? edge - .002 : tablet ? .064 : entry.id === 10105 ? .006 : entry.id === 11951 ? .044 : glass ? .021 : .033) / d;
   const lip = label ? .441 / d : .5 - (tablet ? .043 : .002) / d, low = y - height / h;
   const back = top - .005 / d;
   const a: V3 = [dx - hw, low, lip], b: V3 = [dx + hw, low, lip], c: V3 = [dx + hw, y, top], f: V3 = [dx - hw, y, top];
@@ -161,6 +170,7 @@ function surface(entry: PlaceholderEntry, base: Size, form: BufferGeometry, card
   material.onBeforeCompile = (shader, renderer) => {
     finish(shader, renderer);
     sculptureShadow(shader);
+    shader.uniforms['ledgeY'] = { value: entry.id === 247004 ? .485 / base.h : -1 };
     shader.uniforms['castShadowTile'] = { value: texture };
     shader.uniforms['readingLabel'] = label;
     if (tablet) shader.uniforms['verse'] = tablet;
@@ -170,9 +180,14 @@ function surface(entry: PlaceholderEntry, base: Size, form: BufferGeometry, card
       standPoint = position;
       cardAddress = uv;`);
     shader.fragmentShader = vary + (poem ? 'uniform sampler2D verse;\n' : '') +
-      'uniform sampler2D castShadowTile; uniform sampler2D readingLabel;\n' + shader.fragmentShader
+      'uniform float ledgeY; uniform sampler2D castShadowTile; uniform sampler2D readingLabel;\n' + shader.fragmentShader
       .replace('#include <roughnessmap_fragment>', `
         ${pool ? poolStone : poem ? plinthStone : nydia ? nydiaStone : loan ? hamiltonStone : ''}
+        if (ledgeY > 0.) {
+          float lower = 1. - smoothstep(ledgeY, ledgeY + .004, standPoint.y);
+          diffuseColor.rgb *= mix(vec3(1., .93, .86), vec3(.075, .077, .087), lower);
+          diffuseColor.rgb *= .6 + .4 * smoothstep(.0, .04, abs(standPoint.y - ledgeY));
+        }
         if (standPoint.y > .99999 && vBuildingNormal.y > .99) {
           diffuseColor.rgb *= texture(castShadowTile, standPoint.xz + .5).r;
         } else if (cardAddress.x >= .9999) {

@@ -6,6 +6,7 @@ import type { Size } from '../types.js';
 import type { Built } from './out.js';
 
 // The stated height of 06.311 excludes its low, oval marble bed.
+// The catalogue gives the height of 03.12.17 both ways.
 export const EIRENE_SLAB = .05;
 export const DRUM_HEIGHT = .41275;
 const BEHIND = .055;
@@ -16,6 +17,7 @@ export function installedSize(id: number, size: Size): Size {
   if (id === 11998) return { h: size.h, w: 1.5678, d: .4639 };
   // H. 838 mm of stone above two pins with approximately 68 mm of clear air.
   if (id === 250556) return { ...size, h: size.h + .068 };
+  if (id === 247004) return { ...size, h: size.h + .05 };
   if (id === 247173) return { ...size, h: size.h + EIRENE_SLAB };
   // L.2023.5 includes its 11 cm dark base, made with the stand below.
   if (id === 856959) return { h: 1.87, w: .68, d: .53 };
@@ -30,6 +32,7 @@ export const standAngle = (id: number): number => id === 10105 ? Math.PI / 36 : 
 export function offsetOf(id: number): readonly [number, number] {
   switch (id) {
     case 11951: return [-.002, .112];
+    case 247004: return [.0185, .0655];
     case 250556: return [.0125, -.0167];
     case 247173: return [-.029, 0];
     case 856959: return [.014, 0];

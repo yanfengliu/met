@@ -104,7 +104,7 @@ it('leaves the entire printed face of each small label exposed', () => {
     }
     count++;
   }
-  expect(count).toBeGreaterThanOrEqual(13);
+  expect(count).toBeGreaterThanOrEqual(14);
 });
 
 function installation(id: number) {
@@ -142,7 +142,7 @@ for (const [id, h, diameter] of [[11476, .610, .838], [11952, .765, .787], [1195
 }
 
 for (const [id, w, h, d, card] of [
-  [250556, .51, .95, .50, .028], [10912, 1.58, .608, .847, 0],
+  [247004, .75, .667, .735, .0925], [250556, .51, .95, .50, .028], [10912, 1.58, .608, .847, 0],
   [10909, 2.673, .618, .941, 0], [10105, 2.8, .276, 1.6, 0], [12004, .694, .73025, 1.006, 0],
   [247173, .765, .66, .68, .056], [251838, 1, .72, .66, .016], [251929, .91, .82, 1, .061], [253373, .78, .88, .694, .056],
 ] as const) {
@@ -160,6 +160,10 @@ for (const [id, w, h, d, card] of [
       p.fromBufferAttribute(pos, i).applyMatrix4(transform);
       expect(p.y).toBeCloseTo(1, 5);
       const rim = id === 12004 ? .039 : .003;
+      if (id === 247004) {
+        expect(Math.abs(p.x) * w).toBeLessThan(.325 - rim);
+        expect(Math.abs(p.z) * d).toBeLessThan(.275 - rim);
+      }
       expect(Math.abs(p.x) * w).toBeLessThan(w / 2 - rim);
       expect(Math.abs(p.z) * d).toBeLessThan(d / 2 - rim);
       expect(p.z * d).toBeLessThan(d / 2 - rim - card);
