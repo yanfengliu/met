@@ -5,12 +5,14 @@
 
 /**
  * What a triangle is, in the top byte of its word; the other three bytes are its colour, square-rooted: reflectance, or for glass what passes. A diffuser is a
- * laylight: it stops a ray, sends back `PANEL` of the light on it, and glows, its colour being that glow in shares of `GLOW_MOST`. From `glass` on, a ray may pass.
+ * laylight: it stops a ray, sends back `PANEL` of the light on it, and glows, its colour being that glow in shares of `GLOW_MOST`. From `glass` on, a ray may pass:
+ * glazing with the day behind it, the leaves of doors, their glass, and `clear`, the glass of cases and rails, which has the same room on both its sides. `far` is a
+ * house across the avenue: it hides the sky behind it, but `clear` looks past it, since the page draws no shadow of those houses.
  */
-export const KIND = { solid: 0, sheet: 1, diffuser: 2, glass: 3, leaf: 4, leafGlass: 5 } as const;
+export const KIND = { solid: 0, sheet: 1, diffuser: 2, glass: 3, leaf: 4, leafGlass: 5, clear: 6, far: 7 } as const;
 export const GLOW_MOST = 8;
 export const PANEL = 0.6;
-const { glass: GLASS, leaf: LEAVES } = KIND;
+const { glass: GLASS, leaf: LEAVES, leafGlass: LEAF_GLASS, clear: CLEAR, far: HOUSE } = KIND;
 
 export interface TriangleSet {
   /** Nine numbers a triangle: a corner, then the two edges from it. In the tree's leaf order. */
@@ -35,8 +37,9 @@ export class Tracer {
   /** After `first`: the distance, and which side was struck (1 the front, -1 the back). */
   t = 0;
   side = 0;
-  /** After `first` or `clear`: what the glass on the way lets through. */
+  /** After `first` or `clear`: what the glass on the way lets through, and through how many panes of glazing it went. */
   readonly tint = new Float32Array(3);
+  glazed = 0;
   rays = 0;
   /** Whether door leaves stop light. */
   leaves = true;
@@ -45,6 +48,7 @@ export class Tracer {
   private readonly near = new Float32Array(128);
   private readonly paneAt = new Float32Array(MAX_PANES);
   private readonly paneWord = new Uint32Array(MAX_PANES);
+  private readonly paneHit = new Int32Array(MAX_PANES);
   private panes = 0;
 
   constructor(set: TriangleSet) {
@@ -112,12 +116,15 @@ export class Tracer {
             if (t <= 1e-4 || t >= best) continue;
             const word = words[i] ?? 0;
             const kind = word >>> 24;
-            if (kind >= GLASS) {
-              if (kind !== GLASS && !this.leaves) continue;
+            if (kind === HOUSE) {
+              if (any) continue;
+            } else if (kind >= GLASS) {
+              if (!this.leaves && (kind === LEAVES || kind === LEAF_GLASS)) continue;
               if (kind !== LEAVES) {
                 if (this.panes < MAX_PANES) {
                   this.paneAt[this.panes] = t;
                   this.paneWord[this.panes] = word;
+                  this.paneHit[this.panes] = i;
                   this.panes += 1;
                 }
                 continue;
@@ -218,11 +225,17 @@ export class Tracer {
     return hi * 1.0000004 >= lo && lo < best ? lo : Infinity;
   }
 
+  /** After `first` or `clear`: hands over every triangle of glass passed on the way, in no order, with its distance. */
+  passed(each: (triangle: number, t: number) => void): void {
+    for (let i = 0; i < this.panes; i += 1) if ((this.paneAt[i] ?? 0) < this.t) each(this.paneHit[i] ?? 0, this.paneAt[i] ?? 0);
+  }
+
   private passGlass(before: number): void {
     const { tint, paneAt, paneWord } = this;
     tint[0] = 1;
     tint[1] = 1;
     tint[2] = 1;
+    this.glazed = 0;
     for (let i = 0; i < this.panes; i += 1) {
       const t = paneAt[i] ?? 0;
       if (t >= before) continue;
@@ -230,6 +243,7 @@ export class Tracer {
       let twin = false;
       for (let j = 0; j < i; j += 1) if (paneWord[j] === word && Math.abs((paneAt[j] ?? 0) - t) < PANE && (paneAt[j] ?? 0) < before) twin = true;
       if (twin) continue;
+      if (word >>> 24 !== CLEAR) this.glazed += 1;
       tint[0] = tint[0] * channel(word, 16);
       tint[1] = tint[1] * channel(word, 8);
       tint[2] = tint[2] * channel(word, 0);

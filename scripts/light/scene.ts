@@ -13,14 +13,17 @@ import type { Lamp } from '../../src/model/lamps.js';
 import { reflectsOf } from '../../src/model/reflects.js';
 import { SUN_AZIMUTH_DEG, SUN_ELEVATION_DEG, sunDirection } from '../../src/viewer/sun.js';
 import { sunThrough } from '../../src/viewer/light/glazing.js';
+import { cityPlan } from '../../src/planting/city-plan.js';
 import { GLOW_MOST } from './tracer.js';
 import type { KIND, TriangleSet } from './tracer.js';
 import { treeOf } from './tree.js';
 
 type Kinds = Readonly<Record<keyof typeof KIND, number>>;
 
-/** Glass the shader draws in a way its opacity does not say (src/model/collection/vitrine.ts): what it lets through. */
-const CLEAR = new Map([['collectionVitrineGlass', 0.92]]);
+/** The glass of cases, which the shader draws in a way its opacity does not say (src/model/collection/vitrine.ts), and of rails indoors: what it lets through. */
+const CLEAR = new Map([['collectionVitrineGlass', 0.92], ['rn-clearGlass', 0.9]]);
+/** Works drawn as glass for the sake of a few vessels among them (src/model/medieval/stuff.ts): the rest is stone and metal. */
+const OPAQUE = new Set(['medieval.works']);
 /** Water sprays, and stand-ins nobody sees. */
 const SKIPPED = new Set(['siteJet', 'collection-armour-proxy', 'huntFlowers']);
 /** A metal has no matt colour; this share of its reflectance is spread as if it did, for the light it passes on. */
@@ -38,18 +41,45 @@ function surfaceOf(material: MeshStandardMaterial, kinds: Kinds): { kind: number
     const share = material.emissiveIntensity / GLOW_MOST;
     return { kind: kinds.diffuser, colour: [material.emissive.r * share, material.emissive.g * share, material.emissive.b * share] };
   }
-  if (material.transparent) {
+  if (material.transparent && !OPAQUE.has(material.name)) {
+    const clear = CLEAR.get(material.name);
+    if (clear !== undefined) return { kind: kinds.clear, colour: [clear, clear, clear] };
     // Glazing passes one share of sun and sky alike, a little toward its own colour.
     const share = sunThrough(material);
     const brightest = Math.max(r, g, b, 1e-3);
     if (share !== null) return { kind: kinds.glass, colour: [r, g, b].map((v) => share * (0.8 + (0.2 * v) / brightest)) as [number, number, number] };
-    const clear = CLEAR.get(material.name);
-    if (clear !== undefined) return { kind: kinds.glass, colour: [clear, clear, clear] };
     const o = material.opacity;
     return { kind: kinds.glass, colour: [1 - o + o * r * 0.5, 1 - o + o * g * 0.5, 1 - o + o * b * 0.5] };
   }
   const spread = material.map !== null ? PICTURE : material.metalness > 0.5 ? METAL_SPREAD : 1;
   return { kind: material.side === 2 ? kinds.sheet : kinds.solid, colour: [r * spread, g * spread, b * spread] };
+}
+
+/**
+ * The houses across Fifth Avenue, up to the next avenue, as plain boxes: from the hall one looks up through its windows at them and not at the sky, and they keep a third
+ * of the sky from the front. Windows and joints take this much of what a wall reflects.
+ */
+const HOUSES = { minX: -480, maxX: 480, maxZ: 170, least: 10, wall: 0.7 } as const;
+
+/** Nine numbers a triangle, its corners in turn, and a word each: the houses' walls and roofs. */
+function houses(kinds: Kinds): { corners: number[]; words: number[] } {
+  const corners: number[] = [];
+  const words: number[] = [];
+  for (const { x0, x1, z0, z1, y, h, tint } of cityPlan().houses) {
+    if (z0 < 0 || z0 > HOUSES.maxZ || x1 < HOUSES.minX || x0 > HOUSES.maxX || h < HOUSES.least) continue;
+    const own = word(kinds.far, tint[0] * HOUSES.wall, tint[1] * HOUSES.wall, tint[2] * HOUSES.wall);
+    const [low, top] = [y - 2, y + h];
+    const quads = [
+      [[x1, low, z0], [x0, low, z0], [x0, top, z0], [x1, top, z0]], [[x0, low, z1], [x1, low, z1], [x1, top, z1], [x0, top, z1]],
+      [[x0, low, z0], [x0, low, z1], [x0, top, z1], [x0, top, z0]], [[x1, low, z1], [x1, low, z0], [x1, top, z0], [x1, top, z1]],
+      [[x0, top, z1], [x1, top, z1], [x1, top, z0], [x0, top, z0]],
+    ] as const;
+    for (const [a, b, c, d] of quads) {
+      corners.push(...a, ...b, ...c, ...a, ...c, ...d);
+      words.push(own, own);
+    }
+  }
+  return { corners, words };
 }
 
 export interface LightScene {
@@ -62,15 +92,18 @@ export interface LightScene {
   readonly count: number;
 }
 
-/** Every triangle of the finished museum in one tree. `door`: the kinds the entrance doors' leaves take, so a bake can open them. */
-export function lightScene(kinds: Kinds, opening: ReadonlySet<string>): LightScene {
+/** Every triangle of the finished museum in one tree, and the houses across the avenue unless `alone`. `opening`: the doors whose leaves a bake can open. */
+export function lightScene(kinds: Kinds, opening: ReadonlySet<string>, alone = false): LightScene {
   const timeline = new Timeline(SEQUENCE);
   const meshes = timeline.steps.flatMap((step) => step.meshes.map((mesh, m) => ({ mesh, tags: step.tags[m] ?? null })))
     .filter(({ mesh }) => (mesh.material as Material).visible && !SKIPPED.has((mesh.material as Material).name));
   const trianglesOf = (mesh: InstancedMesh): number => (mesh.geometry.index?.count ?? mesh.geometry.getAttribute('position').count) / 3;
   const count = meshes.reduce((n, { mesh }) => n + Math.floor(trianglesOf(mesh)) * mesh.instanceMatrix.count, 0);
-  const corners = new Float32Array(count * 9);
-  const colours = new Uint32Array(count);
+  const city = alone ? { corners: [], words: [] } : houses(kinds);
+  const corners = new Float32Array(count * 9 + city.corners.length);
+  const colours = new Uint32Array(count + city.words.length);
+  corners.set(city.corners, count * 9);
+  colours.set(city.words, count);
   const matrix = new Matrix4();
   let at = 0;
   for (const { mesh, tags } of meshes) {

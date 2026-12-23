@@ -38,7 +38,7 @@ mesh.loops.add(count * 3)
 mesh.loops.foreach_set("vertex_index", np.arange(count * 3, dtype=np.int32))
 mesh.polygons.add(count)
 mesh.polygons.foreach_set("loop_start", np.arange(0, count * 3, 3, dtype=np.int32))
-mesh.polygons.foreach_set("material_index", np.minimum(kinds, 5))
+mesh.polygons.foreach_set("material_index", np.minimum(kinds, 6))
 # Colours are kept as the square of a byte; a pane's two faces share what the pane passes.
 rgb = np.stack([(words >> 16) & 255, (words >> 8) & 255, words & 255], axis=1).astype(np.float32) / 255.0
 rgb = rgb * rgb
@@ -57,7 +57,7 @@ def material(kind):
     out = nodes.new("ShaderNodeOutputMaterial")
     paint = nodes.new("ShaderNodeAttribute")
     paint.attribute_name = "back"
-    shader = nodes.new("ShaderNodeBsdfTransparent" if "glass" in kind.lower() else "ShaderNodeBsdfDiffuse")
+    shader = nodes.new("ShaderNodeBsdfTransparent" if "glass" in kind.lower() or kind == "clear" else "ShaderNodeBsdfDiffuse")
     if kind != "diffuser":
         links.new(paint.outputs["Color"], shader.inputs["Color"])
     else:

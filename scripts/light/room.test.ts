@@ -5,10 +5,11 @@ import { Worker } from 'node:worker_threads';
 
 import { describe, expect, it } from 'vitest';
 
+import { ClearSky } from '../../src/viewer/light/daylight.js';
 import { FIELD_OPEN } from '../../src/viewer/light/field-shape.js';
 import { FieldReader, PROBE_FLOATS, probesOf } from '../../src/viewer/light/field.js';
 import type { Grid } from '../../src/viewer/light/field.js';
-import { GLOW_MOST, KIND, PANEL, channel } from './tracer.js';
+import { GLOW_MOST, KIND, PANEL, Tracer, channel } from './tracer.js';
 import { treeOf } from './tree.js';
 import type { Job } from './worker.js';
 
@@ -43,19 +44,41 @@ function box(into: Walls, min: Triple, max: Triple, inward: boolean, kind: numbe
   }
 }
 
+/** A dark room with a window of glass in the wall where x is greatest: the opening's reach in y and in z. */
+function windowed(max: Triple, low: readonly [number, number], high: readonly [number, number], kind: number): Walls {
+  const walls: Walls = { corners: [], words: [] };
+  const [x, y, z] = max;
+  const quad = (a: Triple, b: Triple, c: Triple, d: Triple, word: number): void => {
+    walls.corners.push(...a, ...b, ...c, ...a, ...c, ...d);
+    walls.words.push(word >>> 0, word >>> 0);
+  };
+  const black = KIND.sheet << 24;
+  const upright = (y0: number, y1: number, z0: number, z1: number, word: number): void => { quad([x, y0, z0], [x, y1, z0], [x, y1, z1], [x, y0, z1], word); };
+  box(walls, [0, 0, 0], max, true, KIND.sheet, 0);
+  // The box's own face there makes way for four round the opening.
+  walls.corners.splice(18, 18);
+  walls.words.splice(2, 2);
+  upright(0, y, 0, low[1], black);
+  upright(0, y, high[1], z, black);
+  upright(0, low[0], low[1], high[1], black);
+  upright(high[0], y, low[1], high[1], black);
+  upright(low[0], high[0], low[1], high[1], (kind << 24) | PAINT);
+  return walls;
+}
+
 /** Bakes the light of `walls`, and reads it as the page does. */
-async function bake(walls: Walls, grid: Grid, bounces: number): Promise<{ reader: FieldReader; probes: Float32Array }> {
+async function bake(walls: Walls, grid: Grid, bounces: number, glassGain = 1): Promise<{ reader: FieldReader; probes: Float32Array }> {
   const count = probesOf(grid);
   const shared = (length: number): Float32Array => new Float32Array(new SharedArrayBuffer(length * 4));
   const buffers = [shared(count * PROBE_FLOATS), shared(count * PROBE_FLOATS)] as const;
   const job: Job = {
     set: treeOf(Float32Array.from(walls.corners), Uint32Array.from(walls.words)), toSun: [0, 1, 0], lamps: [], rooms: { minX: 0, minZ: 0, width: 0, depth: 0, cell: 1, floors: [] },
-    grids: [grid], open: FIELD_OPEN, rays: 192, extra: 0, seed: 1, lampGain: 1, ceilings: [0, 0, 0], fit: true, glassGain: 1,
-    doubt: shared(count), buffers, worker: 0, workers: 1,
+    grids: [grid], open: FIELD_OPEN, rays: 192, extra: 0, seed: 1, lampGain: 1, ceilings: [0, 0, 0], fit: true, only: null, glassGain,
+    doubt: shared(count), struck: new Uint8Array(new SharedArrayBuffer(count)), buffers, worker: 0, workers: 1,
   };
   const worker = new Worker(new URL('./worker.ts', import.meta.url), { workerData: job });
   try {
-    for (let pass = -1; pass < bounces; pass += 1) {
+    for (let pass = -2; pass < bounces; pass += 1) {
       await new Promise((done, fail) => {
         worker.once('message', (value) => { worker.off('error', fail); done(value); });
         worker.once('error', fail);
@@ -136,5 +159,55 @@ describe('the light bake in a room whose answer is known', () => {
       const mean = probes[(i + 2 + 12 * (j + 2 + 22 * (k + 2))) * PROBE_FLOATS + 4] ?? 0;
       expect(Math.abs(mean / due - 1), `${String(mean)} for ${String(due)} at probe ${String([i, j, k])}`).toBeLessThan(0.02);
     }
+  });
+
+  it('a small window at the end of a long dark room gives every probe the sky\'s light by its measure, though a probe\'s even rays meet it once or not at all', async () => {
+    const [low, high] = [[1.6, 2.6], [2.4, 3.4]] as const;
+    const long: Grid = { origin: [-1.5, -1.5, -1.5], spacing: [1, 1, 1], size: [22, 8, 10], below: 0 };
+    const { probes } = await bake(windowed([18, 4, 6], low, high, KIND.glass), long, 0);
+    const sky = new ClearSky([0, 1, 0]);
+    let [all, count] = [0, 0];
+    for (let i = 0; i < 15; i += 1) for (let j = 0; j < 4; j += 1) for (let k = 0; k < 6; k += 1) {
+      let due = 0;
+      for (let a = 0; a < 12; a += 1) for (let b = 0; b < 12; b += 1) {
+        const to = [17.5 - i, low[0] + (0.8 * (a + 0.5)) / 12 - j - 0.5, low[1] + (0.8 * (b + 0.5)) / 12 - k - 0.5] as const;
+        const far = Math.hypot(...to);
+        const light = to[1] >= 0 ? sky.mean(to[0] / far, to[1] / far, to[2] / far)[1] : 0;
+        due += (light * channel(PAINT, 0) * (0.64 / 144) * (to[0] / far)) / (far * far) / (4 * Math.PI);
+      }
+      // Below the horizon the window shows the ground, which is not reckoned here.
+      if (j > 1) continue;
+      const mean = probes[(i + 2 + 22 * (j + 2 + 8 * (k + 2))) * PROBE_FLOATS + 4] ?? 0;
+      expect(Math.abs(mean / due - 1), `${String(mean)} for ${String(due)} at probe ${String([i, j, k])}`).toBeLessThan(0.3);
+      all += mean / due;
+      count += 1;
+    }
+    expect(all / count).toBeCloseTo(1, 1);
+  });
+
+  it('counts daylight several times over on its way in through a window, once through a show case\'s glass, and as much less on its way out', async () => {
+    const [low, high] = [[0.5, 1], [3.5, 5]] as const;
+    const at = (made: { probes: Float32Array }, x: number): number => made.probes[probeOf(x, 1, 2) + 4] ?? 0;
+    const glass = windowed([8, 4, 6], low, high, KIND.glass);
+    const clear = windowed([8, 4, 6], low, high, KIND.clear);
+    const lit = windowed([8, 4, 6], low, high, KIND.glass);
+    // A glowing panel on the far wall, which a probe before the house sees through the window.
+    lit.corners.push(0.1, 0.5, 1, 0.1, 3.5, 1, 0.1, 3.5, 5, 0.1, 0.5, 1, 0.1, 3.5, 5, 0.1, 0.5, 5);
+    lit.words.push(((KIND.diffuser << 24) | glowing(6)) >>> 0, ((KIND.diffuser << 24) | glowing(6)) >>> 0);
+    const [plain, more, once, same, out, less] = await Promise.all([bake(glass, grid, 0), bake(glass, grid, 0, 4), bake(clear, grid, 0), bake(clear, grid, 0, 4), bake(lit, grid, 0), bake(lit, grid, 0, 4)]);
+    expect(at(more, 5) / at(plain, 5)).toBeCloseTo(4, 1);
+    expect(at(same, 5) / at(once, 5)).toBeCloseTo(1, 3);
+    const seen = at(out, 9) - at(plain, 9);
+    expect(seen).toBeGreaterThan(0.02);
+    expect(seen / (at(less, 9) - at(more, 9))).toBeCloseTo(4, 1);
+  });
+
+  it('a house across the avenue hides the sky behind it and throws no shadow, as on the page', () => {
+    const walls: Walls = { corners: [], words: [] };
+    box(walls, [10, 0, -5], [14, 30, 5], false, KIND.far);
+    const tracer = new Tracer(treeOf(Float32Array.from(walls.corners), Uint32Array.from(walls.words)));
+    expect(tracer.first(0, 2, 0, 1, 0, 0, 100)).toBeGreaterThanOrEqual(0);
+    expect(tracer.t).toBeCloseTo(10, 4);
+    expect(tracer.clear(0, 2, 0, 1, 0, 0, 100)).toBe(true);
   });
 });

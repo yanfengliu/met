@@ -3,7 +3,9 @@
  * It builds the model the page builds, sends rays from every probe of its grids, follows the light through its bounces until they stop changing the
  * result, and packs the probes. No browser, no graphics card, no network; the same model and seed give the same bytes.
  * Options: --rays=256 --extra=1024 --seed=1 --threads=16 --out=<folder> --draft (a coarser field for a quick look), --check (afterwards, holds the field
- * against rays at places on the surfaces; ./check.ts) and --check=only (nothing written). For ./reference/run.ts: --lamp-gain, --glass-gain and --glow (of ceilings), --dump.
+ * against rays at places on the surfaces; ./check.ts) and --check=only (nothing written), --grid=1,2 (traces only these of GRIDS, counted from 0, and keeps
+ * the light the field already has for the others: to try one room's lamps in a minute or two; end with a whole one). For ./reference/run.ts: --lamp-gain, --glass-gain and --glow (of ceilings),
+ * --alone (without the houses across the avenue), --dump.
  */
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
@@ -18,6 +20,7 @@ import type * as GainModule from '../../src/model/lamp-gain.js';
 import type * as Daylight from '../../src/viewer/light/daylight.js';
 import type * as FieldModule from '../../src/viewer/light/field.js';
 import type { Grid, Triple } from '../../src/viewer/light/field.js';
+import type * as LoadModule from '../../src/viewer/light/light-field.js';
 import type * as PackModule from '../../src/viewer/light/pack.js';
 import type * as CheckModule from './check.js';
 import type * as SceneModule from './scene.js';
@@ -27,7 +30,7 @@ import type { Job } from './worker.js';
 
 const load = async <T>(path: string): Promise<T> => (await import(new URL(path, import.meta.url).href)) as T;
 const { ClearSky, GROUND_ALBEDO } = await load<typeof Daylight>('../../src/viewer/light/daylight.ts');
-const { PROBE_FLOATS, WORDS, encodeProbe, probesOf } = await load<typeof FieldModule>('../../src/viewer/light/field.ts');
+const { PROBE_FLOATS, WORDS, decodeProbe, encodeProbe, probesOf } = await load<typeof FieldModule>('../../src/viewer/light/field.ts');
 const { packWords } = await load<typeof PackModule>('../../src/viewer/light/pack.ts');
 const { KIND } = await load<typeof TracerModule>('./tracer.ts');
 const { smooth } = await load<typeof SmoothModule>('./smooth.ts');
@@ -42,6 +45,7 @@ const extra = Number(option('extra') ?? (draft ? 0 : 4 * rays));
 const seed = Number(option('seed') ?? 1);
 const threads = Number(option('threads') ?? Math.max(2, Math.min(16, Math.floor(cpus().length / 2))));
 const bounces = Number(option('bounces') ?? 8);
+const only = option('grid')?.split(',').map(Number) ?? null;
 /** Past this many characters a data file is split: the repository holds no file over a mebibyte. */
 const PART = 900_000;
 
@@ -82,9 +86,11 @@ const say = (text: string): void => { console.log(`${((performance.now() - start
 
 const server = await createServer({ configFile: false, root, appType: 'custom', logLevel: 'error', server: { middlewareMode: true, ws: false, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true } });
 let scene: SceneModule.LightScene;
+let old: Awaited<ReturnType<typeof LoadModule.loadField>> | null = null;
 try {
   const { lightScene } = await server.ssrLoadModule('/scripts/light/scene.ts') as typeof SceneModule;
-  scene = lightScene(KIND, new Set(['hunt-entrance-south', 'hunt-entrance-middle', 'hunt-entrance-north']));
+  scene = lightScene(KIND, new Set(['hunt-entrance-south', 'hunt-entrance-middle', 'hunt-entrance-north']), process.argv.includes('--alone'));
+  if (only !== null) old = await (await server.ssrLoadModule('/src/viewer/light/light-field.ts') as typeof LoadModule).loadField();
 } finally {
   await server.close();
 }
@@ -116,11 +122,16 @@ const open = openAir();
 const probes = GRIDS.reduce((n, g) => n + probesOf(g), 0);
 const buffer = (): Float32Array => new Float32Array(new SharedArrayBuffer(probes * PROBE_FLOATS * 4));
 const buffers = [buffer(), buffer()] as const;
+if (old !== null) {
+  if (JSON.stringify(old.grids) !== JSON.stringify(GRIDS)) throw new Error('light: the grids have changed since the last field, so --grid cannot keep any of it.');
+  for (let i = 0; i < probes; i += 1) for (const b of buffers) decodeProbe(old.texels, i * WORDS, b, i * PROBE_FLOATS);
+}
 const doubt = new Float32Array(new SharedArrayBuffer(probes * 4));
+const struck = new Uint8Array(new SharedArrayBuffer(probes));
 const workers = Array.from({ length: threads }, (_, worker) => new Worker(new URL('./worker.ts', import.meta.url), {
   workerData: {
     set: scene.set, toSun: scene.toSun, lamps: scene.lamps, rooms: scene.rooms, grids: GRIDS, open, rays, extra, seed, lampGain: LAMP_GAIN, glassGain: GLASS_GAIN,
-    ceilings: CEILINGS, fit: option('fit') !== 'no', doubt, buffers, worker, workers: threads,
+    ceilings: CEILINGS, fit: option('fit') !== 'no', only, doubt, struck, buffers, worker, workers: threads,
   } satisfies Job,
 }));
 
@@ -150,44 +161,51 @@ const NEAR_TWO: readonly Triple[] = Array.from({ length: 125 }, (_, i): Triple =
  */
 function fill(): void {
   let base = 0;
-  for (const grid of GRIDS) {
-    const [nx, ny, nz] = grid.size;
-    const known = new Uint8Array(probesOf(grid));
-    for (let i = 0; i < known.length; i += 1) {
-      const at = (base + i) * PROBE_FLOATS;
-      known[i] = [12, 13, 14, 15, 16, 17].some((k) => (result[at + k] ?? 0) > 0) && (result[at + 4] ?? 0) > UNLIT * (open[4] ?? 0) ? 1 : 0;
-      if (known[i] === 0) buried += 1;
-    }
-    for (let ring = 0; ring < 6; ring += 1) {
-      const around = ring === 0 ? NEAR_TWO : NEAR_ONE;
-      const found: (readonly [number, number])[] = [];
-      for (let i = 0; i < known.length; i += 1) {
-        if (known[i] !== 0) continue;
-        const x = i % nx;
-        const y = Math.floor(i / nx) % ny;
-        const z = Math.floor(i / (nx * ny));
-        let darkest = -1;
-        let least = Infinity;
-        for (const [dx, dy, dz] of around) {
-          const [a, b, c] = [x + dx, y + dy, z + dz];
-          if (a < 0 || b < 0 || c < 0 || a >= nx || b >= ny || c >= nz) continue;
-          const j = a + nx * (b + ny * c);
-          const light = result[(base + j) * PROBE_FLOATS + 4] ?? 0;
-          if (known[j] === 0 || light >= least) continue;
-          least = light;
-          darkest = j;
-        }
-        if (darkest !== -1) found.push([i, darkest]);
-      }
-      for (const [i, from] of found) {
-        known[i] = 1;
-        for (let k = 0; k < 12; k += 1) result[(base + i) * PROBE_FLOATS + k] = result[(base + from) * PROBE_FLOATS + k] ?? 0;
-      }
-    }
+  GRIDS.forEach((grid, g) => {
+    const start = base;
     base += probesOf(grid);
+    if (only === null || only.includes(g)) fillGrid(grid, start);
+  });
+}
+
+function fillGrid(grid: Grid, base: number): void {
+  const [nx, ny, nz] = grid.size;
+  const known = new Uint8Array(probesOf(grid));
+  for (let i = 0; i < known.length; i += 1) {
+    const at = (base + i) * PROBE_FLOATS;
+    known[i] = [12, 13, 14, 15, 16, 17].some((k) => (result[at + k] ?? 0) > 0) && (result[at + 4] ?? 0) > UNLIT * (open[4] ?? 0) ? 1 : 0;
+    if (known[i] === 0) buried += 1;
+  }
+  for (let ring = 0; ring < 6; ring += 1) {
+    const around = ring === 0 ? NEAR_TWO : NEAR_ONE;
+    const found: (readonly [number, number])[] = [];
+    for (let i = 0; i < known.length; i += 1) {
+      if (known[i] !== 0) continue;
+      const x = i % nx;
+      const y = Math.floor(i / nx) % ny;
+      const z = Math.floor(i / (nx * ny));
+      let darkest = -1;
+      let least = Infinity;
+      for (const [dx, dy, dz] of around) {
+        const [a, b, c] = [x + dx, y + dy, z + dz];
+        if (a < 0 || b < 0 || c < 0 || a >= nx || b >= ny || c >= nz) continue;
+        const j = a + nx * (b + ny * c);
+        const light = result[(base + j) * PROBE_FLOATS + 4] ?? 0;
+        if (known[j] === 0 || light >= least) continue;
+        least = light;
+        darkest = j;
+      }
+      if (darkest !== -1) found.push([i, darkest]);
+    }
+    for (const [i, from] of found) {
+      known[i] = 1;
+      for (let k = 0; k < 12; k += 1) result[(base + i) * PROBE_FLOATS + k] = result[(base + from) * PROBE_FLOATS + k] ?? 0;
+    }
   }
 }
+
 try {
+  await pass(-2);
   const first = await pass(-1);
   const total = (key: string, from: Record<string, number>[]): number => from.reduce((n, r) => n + (r[key] ?? 0), 0);
   say(`${String(probes)} probes, ${(total('rays', first) / 1e6).toFixed(1)} million rays`);

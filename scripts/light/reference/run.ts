@@ -65,7 +65,7 @@ const server = await createServer({ configFile: false, root, appType: 'custom', 
 let scene: SceneModule.LightScene;
 try {
   const { lightScene } = await server.ssrLoadModule('/scripts/light/scene.ts') as typeof SceneModule;
-  scene = lightScene(KIND, new Set(['hunt-entrance-south', 'hunt-entrance-middle', 'hunt-entrance-north']));
+  scene = lightScene(KIND, new Set(['hunt-entrance-south', 'hunt-entrance-middle', 'hunt-entrance-north']), true);
 } finally {
   await server.close();
 }
@@ -77,7 +77,7 @@ say(`${String(scene.count)} triangles`);
 
 const folder = option('field') ?? join(out, 'field');
 if (!existsSync(join(folder, 'field.f32'))) {
-  run(process.execPath, ['scripts/light/bake.ts', '--lamp-gain=0', '--glass-gain=1', '--glow=0', '--rays=224', '--bounces=6', '--threads=20', '--dump', `--out=${folder}`], 'the bake');
+  run(process.execPath, ['scripts/light/bake.ts', '--alone', '--lamp-gain=0', '--glass-gain=1', '--glow=0', '--rays=224', '--bounces=6', '--threads=20', '--dump', `--out=${folder}`], 'the bake');
   say(`field without gains baked to ${folder}`);
 }
 const shape = readFileSync(join(folder, 'field-shape.ts'), 'utf8');
@@ -89,7 +89,8 @@ const reader = new FieldReader(constant('FIELD_GRIDS') as FieldModule.Grid[], ne
 function faces(): Uint8Array {
   const twin = new Uint8Array(words.length);
   const glass: number[] = [];
-  for (let i = 0; i < words.length; i += 1) if (((words[i] ?? 0) >>> 24) === KIND.glass || ((words[i] ?? 0) >>> 24) === KIND.leafGlass) glass.push(i);
+  const seeThrough: ReadonlySet<number> = new Set([KIND.glass, KIND.leafGlass, KIND.clear]);
+  for (let i = 0; i < words.length; i += 1) if (seeThrough.has((words[i] ?? 0) >>> 24)) glass.push(i);
   const alone = { corners: new Float32Array(glass.length * 9) };
   glass.forEach((i, n) => { for (let k = 0; k < 9; k += 1) alone.corners[9 * n + k] = triangles[9 * i + k] ?? 0; });
   // Glass is few enough to look through directly: the other face of a pane lies within a hand's breadth along the normal, over the same middle.
