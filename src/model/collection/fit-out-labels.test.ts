@@ -16,9 +16,8 @@
  * Every piece has a view of each of its parts, and each view names the part's step, so a part without a view fails here. Each view is a place to
  * stand by the walker's own rule, not by one of this test's (review 0, F7; review 1, F10): walk mode's walker, set down at the view's feet as the
  * page's `spawn=x,y,z,tx,ty,tz` sets it down and checked as walk mode checks it, stays there at rest, its feet at the view's own height and at the
- * level ./fit-out.ts names for the part, to a millimetre, or under it by no more than the view says its floor is sunk (the forecourt's flagstones,
- * up to 2 cm). On 2026-11-11 the walker rests at the height written for five of the six views, under Diana's two on the rims of a joint of the
- * paving that the line through the feet falls into, 5 cm down, and 1.7 cm under it on the forecourt's flagstone. A view moved 0.10 m past the
+ * level ./fit-out.ts names for the part, to a millimetre, or under it by no more than the view says its floor is sunk.
+ * Under Diana's two views it rests on the rims of a joint of the paving that the line through the feet falls into, 5 cm down. A view moved 0.10 m past the
  * dais's edge, and one raised half a metre with its part's level, are each shown to be refused, the walker resting elsewhere.
  * Red (2026-11-11, each mutation made and undone): Diana's figure added untagged, as it was (the look up at her finds nothing, and the click on her
  * from the court's preset meets an untagged piece at 13.61 m); the court's lamps tagged as Diana, and the gate's rail and the forecourt's flagstones
@@ -51,7 +50,7 @@ import { MOTION, NO_INPUT, Walker } from '../../walk/walker.js';
 import type { Settled } from '../../walk/walker.js';
 import { MAIN_FLOOR_Y } from '../frame.js';
 import { dianaGeometry } from '../roche-north/figures.js';
-import { DAIS, DAIS_Y, GATE_RAIL, PLATFORM_Y, TEMPLE_AXIS_X, TEMPLE_BASE } from '../roche-north/plan.js';
+import { DAIS, DAIS_TOP_Y, GATE_RAIL, PLATFORM_Y, TEMPLE_AXIS_X, TEMPLE_BASE } from '../roche-north/plan.js';
 import { FIT_OUT, FIT_OUT_PIECES, fitOutEntryOf } from './fit-out.js';
 import { EYE, FIT_OUT_VIEWS, orbitPosition, spawnText } from './fit-out-testing.js';
 import type { FitOutView } from './fit-out-testing.js';
@@ -131,15 +130,15 @@ describe('labelling every fit-out piece in the finished model', () => {
     const level = levelOf(temple);
     expect(unsupported(temple, level), 'the forecourt view as it is').toBeNull();
     const resting = setDown(temple).walker.feet.y;
-    // 0.10 m past the dais's north edge, at the forecourt's own height, with the terrace 0.79 m lower beyond it: lines 0.15 m back still meet the
-    // forecourt, which the highest of nine such lines took for the floor under the feet (review 1, F10). The walker falls to the terrace.
+    // 0.10 m past the dais's north edge, at the forecourt's own height, with the platform 0.58 m lower beyond it: lines 0.15 m back still meet the
+    // forecourt, which the highest of nine such lines took for the floor under the feet (review 1, F10). The walker falls to the platform.
     const past: FitOutView = { ...temple, name: 'the forecourt view moved past the dais’s edge', feet: [DAIS.maxX + 0.1, y, z] };
-    expect(setDown(past).walker.feet.y, 'the walker set down 0.10 m past the edge rests on the terrace').toBeCloseTo(PLATFORM_Y, 6);
+    expect(setDown(past).walker.feet.y, 'the walker set down 0.10 m past the edge rests on the platform').toBeCloseTo(PLATFORM_Y, 6);
     expect(unsupported(past, level)).toContain(`${(y - PLATFORM_Y).toFixed(3)} m under the view’s feet at ${y.toFixed(3)} m, ${(level - PLATFORM_Y).toFixed(3)} m under the level its part names at ${level.toFixed(3)} m`);
-    // Its feet and its part's level both half a metre over the forecourt, which agree with each other: the walker drops onto the flagstones it rests
+    // Its feet and its part's level both half a metre over the forecourt, which agree with each other: the walker drops onto the paving it rests
     // on from the view as it is.
     const raised: FitOutView = { ...temple, name: 'the forecourt view raised half a metre', feet: [x, y + 0.5, z] };
-    expect(setDown(raised).walker.feet.y, 'the walker set down half a metre up rests on the flagstones').toBeCloseTo(resting, 6);
+    expect(setDown(raised).walker.feet.y, 'the walker set down half a metre up rests on the paving').toBeCloseTo(resting, 6);
     expect(unsupported(raised, level + 0.5)).toContain(`${(y + 0.5 - resting).toFixed(3)} m under the view’s feet at ${(y + 0.5).toFixed(3)} m, ${(level + 0.5 - resting).toFixed(3)} m under the level its part names at ${(level + 0.5).toFixed(3)} m`);
   });
 
@@ -181,14 +180,14 @@ describe('labelling every fit-out piece in the finished model', () => {
     expect(problems).toEqual([]);
   });
 
-  it('labels nothing that is not the object: the forecourt’s flagstones, the base course under the temple, the rail before the gate, a lamp of the court', () => {
+  it('labels nothing that is not the object: the forecourt’s paving, the granite sill between the temple’s antae, the rail before the gate, a lamp of the court', () => {
     const F = MAIN_FLOOR_Y;
     /** Standing in the forecourt 3 m before the temple's front, where the temple's view stands. */
-    const forecourt: Vec3 = [TEMPLE_AXIS_X + 2.75, DAIS_Y + 0.04 + EYE, TEMPLE_BASE.maxZ + 1.955];
+    const forecourt: Vec3 = [TEMPLE_AXIS_X + 2.75, DAIS_TOP_Y + EYE, TEMPLE_BASE.maxZ + 1.955];
     const looks: readonly (readonly [string, Vec3, Vec3])[] = [
-      // Down at the flagstones 1.2 m before the feet, and at the east face of the base course the temple stands on, 0.1 m over the dais.
-      ['the forecourt’s flagstones', forecourt, [forecourt[0], DAIS_Y + 0.02, forecourt[2] - 1.2]],
-      ['the base course under the temple', forecourt, [forecourt[0], DAIS_Y + 0.1, TEMPLE_BASE.maxZ]],
+      // Down at the paving 1.2 m before the feet, and at the front of the modern sill between the columns' feet, 0.1 m over the dais.
+      ['the forecourt’s paving', forecourt, [forecourt[0], DAIS_TOP_Y - 0.02, forecourt[2] - 1.2]],
+      ['the granite sill between the antae', forecourt, [TEMPLE_AXIS_X, DAIS_TOP_Y + 0.1, TEMPLE_BASE.maxZ]],
       // Down at the top rail before the gate's front, from the terrace on the axis.
       ['the rail before the gate', [TEMPLE_AXIS_X, PLATFORM_Y + EYE, GATE_RAIL.z + 2], [TEMPLE_AXIS_X, PLATFORM_Y + GATE_RAIL.height - 0.02, GATE_RAIL.z]],
       // At the shaft of the western entrance standard, from 2 m west of it.

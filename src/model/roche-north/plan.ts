@@ -37,8 +37,8 @@ export const SACKLER_WEST_Z = -103.0;
 export const DENDUR_FLOOR_Y = MAIN_FLOOR_Y;
 /** E ±0.2: the granite platform stands about 1 m above the walkways (P4, against visitors and the 2 m speaker stands). */
 export const PLATFORM_Y = DENDUR_FLOOR_Y + 1.0;
-/** E: the coping round the terrace is a bench-high kerb (Verbruggen 2015, interior-images.md #12: visitors sitting on it). */
-export const COPING_HEIGHT = 0.45;
+/** D: the coping round the terrace is a low bench, its top 0.54 m under the temple's wall base (P4 and interior-images.md #13 and #39, solved together: dendur.md, The measured ruin). */
+export const COPING_HEIGHT = 0.32;
 /** E: the pool's water lies just below the walkway floor (DP244278, interior-images.md #16, the east end; 0.15 to 0.25 m of dry stone over it in Marfaing 2017, interior-images.md #37). */
 export const POOL_WATER_Y = DENDUR_FLOOR_Y - 0.15;
 /**
@@ -46,7 +46,7 @@ export const POOL_WATER_Y = DENDUR_FLOOR_Y - 0.15;
  * who stepped in climbs out over anywhere on the walkway sides, under the walker's 0.35 m step (work unit 2, M1; it was 0.6 m, a trap).
  */
 export const POOL_FLOOR_Y = DENDUR_FLOOR_Y - 0.3;
-/** E ±0.6: the hung glass ceiling, about 16 m over the walkways (interior-images.md #16 and #13: DP244278 against the 8.08 m gate, Haklai 2012 against the 6.40 m temple), just under the roof deck. */
+/** D ±0.3: the hung glass ceiling, 15.8 m over the walkways: its bars, 1.93 m apart, seen by the solved cameras of P4 and interior-images.md #13, #16 and #39 (dendur.md, The room), just under the roof deck. */
 export const DENDUR_CEILING_Y = 19.9;
 /** The roof deck at the head of the sloped glass wall (frame.ts SACKLER_GLASS_TOP_Y). */
 export const SACKLER_ROOF_Y = SACKLER_GLASS_TOP_Y;
@@ -69,6 +69,8 @@ export const SACKLER_GLASS_WEST_Z = -95.7;
 export const SACKLER_TOWER = { minX: 145.2, maxX: SACKLER_NORTH_FACE_X, minZ: SACKLER_WEST_Z, maxZ: -97.7 } as const;
 /** D: the stone back wall's face at the walkway (map: the hall's west edge Z −92.09 → −95.19). */
 export const BACK_WALL_Z = -95.2;
+/** The north-west end of McKim's wall on the hall's south side (../mmw/party-walls.ts, SACKLER_X118). */
+export const PARTY_END_Z = -96.0;
 /** E: the back wall leans back like the cliffs it suggests (Aramco World 1980, "a sloping wall"); photographs show only a slight lean. Degrees from vertical. */
 export const BACK_WALL_LEAN_DEG = 4;
 /** D: the platform between its side steps (map structure X 119.74..146.89), from the back wall to the terrace's east coping (Z −50.49). */
@@ -79,46 +81,63 @@ export const SIDE_STEPS = { south: [118.06, 119.74], north: [146.89, 148.6], min
 export const TERRACE = { minZ: -68.57, maxZ: -50.49, coping: 0.9, returnSouthX: 122.66, returnNorthX: 144.3, returnZ: -64.85 } as const;
 /** D: the reflecting pool: the main basin X 118.07..148.83, Z −50.50..−41.20, and arms 1.7 to 1.9 m wide back along the terrace to Z −64.86 (map water feature). */
 export const POOL = { minX: 118.07, maxX: 148.83, basinMinZ: -50.5, armMinZ: -64.86, armSouthMaxX: 119.75, armNorthMinX: 146.9 } as const;
-/** D: the temple and gate share one east-west axis (map: temple X 129.83..137.11, gate X 126.12..140.81). */
+/** D: the temple's own axis (map: temple X 129.83..137.11). The gate's lies 0.43 m north of it (GATE_X). */
 export const TEMPLE_AXIS_X = 133.47;
-/** D: the temple's base (map structure X 129.83..137.11, Z −92.33..−77.74), larger than the temple by a plinth margin. */
-export const TEMPLE_BASE = { minX: 129.83, maxX: 137.11, minZ: -92.33, maxZ: -77.74 } as const;
-/** M: the temple proper, 6.40 m high and wide and 12.50 m long (Met API object 547802). */
-export const TEMPLE_WIDTH = 6.4;
+/**
+ * D: the temple's levels and lines, solved from P4, interior-images.md #13, #16 and #39 and DT563 together (dendur.md, The measured ruin; ±3 cm at the front,
+ * ±10 cm at the rear). The origin of every number there is the foot of the wall's south-east arris: world X TEMPLE_CORNER.x, Z TEMPLE_CORNER.z, Y TEMPLE_Y.
+ */
+export const TEMPLE_CORNER = { x: 130.27, z: -77.12 } as const;
+/** M: the temple is 6.40 m wide and 12.50 m long (Met API object 547802); D: 6.407 m between its wall bases (the solve's unit is fixed by the 6.40). */
+export const TEMPLE_WIDTH = 6.407;
 export const TEMPLE_LENGTH = 12.5;
-export const TEMPLE_HEIGHT = 6.4;
-/** D: midline of the mapped base. E: the two porch columns in P4, spaced 1.9 m on centre. */
-export const TEMPLE_Z = (TEMPLE_BASE.minZ + TEMPLE_BASE.maxZ) / 2;
-export const COLUMN_X = .95;
-export const COLUMN_Z = TEMPLE_LENGTH / 2 - .5;
-/** M: the gate is 8.08 m high (Met API object 547802); E: 4.6 m wide over its corner rolls and 3.35 m deep (DP244278: base width 0.57 of its height). */
-export const GATE_HEIGHT = 8.08;
-export const GATE_WIDTH = 4.6;
-export const GATE_DEPTH = 3.35;
-/** D: the gate's centre (map structure Z −68.57..−64.84) and the old paving slabs flanking it (X 126.12..140.81). */
-export const GATE_Z = -66.7;
+/** D: the top of the torus over the architrave, which most of the walls still reach. The broken cornice stands up to 0.54 m more; the 6.40 m of the record counts what is lost. */
+export const TEMPLE_HEIGHT = 4.36;
+export const TEMPLE_Z = TEMPLE_CORNER.z - TEMPLE_LENGTH / 2;
+/** D: the worn sandstone plinth the walls stand on, 0.16 m out from them. The rear third stands on split granite instead (CLIFF). */
+export const TEMPLE_PLINTH = { out: 0.16, height: 0.27 } as const;
+export const TEMPLE_BASE = {
+  minX: TEMPLE_CORNER.x - TEMPLE_PLINTH.out,
+  maxX: TEMPLE_CORNER.x + TEMPLE_WIDTH + TEMPLE_PLINTH.out,
+  minZ: 2 * TEMPLE_Z - TEMPLE_CORNER.z - TEMPLE_PLINTH.out,
+  maxZ: TEMPLE_CORNER.z + TEMPLE_PLINTH.out,
+} as const;
+/** D: the split granite that stands for the cliff behind the temple (the map's structure X 129.83..137.11, Z −92.33 on; its south face lies at X 129.78 in P4). */
+export const CLIFF = { minX: 129.83, maxX: 137.11, minZ: -92.33 } as const;
+/** M: the record's 8.08 m for the gate counts the cornice as it was; D: 6.40 m stand (interior-images.md #13 and #16 solved together), 3.61 m wide, 3.51 m deep. */
+export const GATE_HEIGHT = 6.4;
+export const GATE_WIDTH = 3.61;
+export const GATE_DEPTH = 3.51;
+/** D: the gate's centre (map structure Z −68.57..−64.84; X from the same solve) and the low plinths flanking it (map X 126.12..140.81). */
+export const GATE_X = 133.9;
+export const GATE_Z = -66.705;
 export const GATE_SLABS = { minX: 126.12, maxX: 140.81, minZ: -68.57, maxZ: -64.84 } as const;
-/** D: the forecourt of old flagstones between gate and temple (map X 127.64..139.31, Z −82.04..−68.54). */
-export const FORECOURT = { minX: 127.64, maxX: 139.31, minZ: -82.04, maxZ: -68.54 } as const;
+/** E: the flanking plinths stand 0.36 m over the terrace, old rough stones inside a granite border (interior-images.md #13). */
+export const GATE_PLINTH_HEIGHT = 0.36;
 /**
- * E: the temple stands on a dais of its own, raised again above the platform (P4: a granite face about 0.75 m high some 2.6 m from the temple's south wall;
- * Haklai 2012, interior-images.md #13: steps down from it toward the gate). Its sides follow the forecourt lines (map partitions X 127.64 and 139.31); it runs back to the rough blocks.
+ * D: the dais under the temple's front half and the court before it (map partitions X 127.64 and 139.31, Z −82.04..−68.54; P4 puts its west end 4.83 m behind the
+ * temple's front). Grey granite slabs on a red-brown granite face; west of it the temple stands on the platform itself.
  */
-export const DAIS = { minX: FORECOURT.minX, maxX: FORECOURT.maxX, minZ: -93.4, maxZ: FORECOURT.maxZ } as const;
-export const DAIS_Y = PLATFORM_Y + 0.75;
-/** E: the gate and temple sit on courses rising 15 cm over their respective terraces. */
-export const TEMPLE_Y = DAIS_Y + .15;
-export const GATE_Y = PLATFORM_Y + .15;
-/** D: the short flights from the terrace up to the dais at the gate's two ends (map steps Z −70.58..−68.54, 1.5 m wide). */
-export const DAIS_STEPS = { width: 1.52, minZ: -70.58 } as const;
+export const DAIS = { minX: 127.64, maxX: 139.31, minZ: -82.04, maxZ: -68.54 } as const;
+/** D: the dais's body; its paving lies 0.04 m over this, 0.58 m over the platform. */
+export const DAIS_Y = PLATFORM_Y + 0.54;
+export const DAIS_TOP_Y = DAIS_Y + 0.04;
+/** D: the foot of the temple's walls, on its plinth. */
+export const TEMPLE_Y = DAIS_TOP_Y + TEMPLE_PLINTH.height;
+/** D: the foot of the gate, 0.49 m under the temple's, on a granite riser out of the terrace. */
+export const GATE_Y = TEMPLE_Y - 0.486;
 /**
- * D: granite filling the gate's passage, between its piers (1.0 m each side of the axis, 1 cm clear of them), from its back line to its front face, up to
- * the forecourt's flagstones: the gate is walked into from the forecourt and not crossed from the terrace, its front a riser to the terrace
- * (interior.md, The gate's front and the forecourt; interior-images.md #39 and #40; work unit 2, M1).
+ * D: the two short flights beside the dais's east end (map steps Z −70.58..−68.54, 1.52 m wide). They run south and north off its long sides, three risers each between
+ * sloped granite cheeks (interior-images.md #13).
  */
-export const GATE_THRESHOLD = { minX: TEMPLE_AXIS_X - 0.99, maxX: TEMPLE_AXIS_X + 0.99, minZ: GATE_SLABS.minZ, maxZ: GATE_Z + GATE_DEPTH / 2, topY: DAIS_Y + 0.04 } as const;
-/** E: the low steel rail on the terrace before the gate's front (interior-images.md #39): 0.45 m high, 0.43 m out from the front, a little wider than the passage. */
-export const GATE_RAIL = { minX: TEMPLE_AXIS_X - 1.3, maxX: TEMPLE_AXIS_X + 1.3, z: GATE_Z + GATE_DEPTH / 2 + 0.43, height: 0.45 } as const;
+export const DAIS_STEPS = { run: 1.52, minZ: -70.58, maxZ: -68.54, cheek: 0.3, risers: 3 } as const;
+/**
+ * D: the granite floor of the gate's passage, between its piers, at the dais's level: the gate is walked into from the court and not crossed from the terrace,
+ * its front a riser to the terrace (interior.md, The gate's front and the forecourt; interior-images.md #39 and #40; work unit 2, M1).
+ */
+export const GATE_THRESHOLD = { minX: GATE_X - 0.77, maxX: GATE_X + 0.77, minZ: GATE_SLABS.minZ, maxZ: GATE_Z + GATE_DEPTH / 2 - 0.03, topY: DAIS_TOP_Y } as const;
+/** D: the low steel rail on the terrace before the gate's front (interior-images.md #16 and #39): 0.45 m high, 0.5 m out, 5.2 m long, with short returns. */
+export const GATE_RAIL = { minX: GATE_X - 2.6, maxX: GATE_X + 2.6, z: GATE_Z + GATE_DEPTH / 2 + 0.5, height: 0.45, back: 0.42 } as const;
 
 // --- American Wing plan (map floor 1, shifted) ----------------------------------------------------
 /** M: the 1924 core's third floor, the one floor only it has (map floor 3: X 94.31..118.46, Z −129.13..−100.66). */

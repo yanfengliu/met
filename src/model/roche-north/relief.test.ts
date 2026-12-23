@@ -1,22 +1,46 @@
-/** A mirrored cut reverses the horizontal slope, leaving its vertical bevel alone.
- * Check the injected material program, without needing the browser's drawing canvas. */
+/**
+ * The relief of the Temple of Dendur: its sheets share one drawing without lying over each other, the scenes that repeat stay on their sheets, and the shader turns
+ * the normal along the ways of the world, so that a scene drawn once and laid mirrored on the opposite wall is still cut in and not raised.
+ * Checked on the injected program, without the browser's drawing canvas.
+ */
 import { ShaderLib } from 'three';
 import type { WebGLProgramParametersWithUniforms } from 'three';
 import { expect, it, vi } from 'vitest';
 
 import { noRenderer } from '../../build/testing.js';
+import { REPEATS, SHEETS, SIDE } from './dendur-atlas.js';
 import { templeStone } from './relief.js';
 
-vi.mock('./relief-drawing.js', () => ({ reliefDrawing: () => null }));
+vi.mock('./dendur-laid.js', async (original) => ({ ...await original<object>(), reliefDrawing: () => null }));
 
-it('keeps the relief normal aligned with U on opposite walls and mirrored jambs', () => {
+it('keeps every sheet inside the drawing and off the others, a pixel or more between two', () => {
+  const sheets = Object.entries(SHEETS);
+  for (const [name, s] of sheets) {
+    expect(s.x >= 0 && s.y >= 0 && s.x + s.w <= SIDE && s.y + s.h <= SIDE, name).toBe(true);
+    // Some 310 pixels to the metre up and across, or more on the small ones; the unrolled column's width is an angle.
+    expect(s.h / s.tall, name).toBeGreaterThan(250);
+    if (name !== 'column') expect((s.w / s.width) / (s.h / s.tall), name).toBeGreaterThan(0.9);
+    for (const [other, t] of sheets) if (other !== name) expect(s.x + s.w < t.x || t.x + t.w < s.x || s.y + s.h < t.y || t.y + t.h < s.y, `${name} and ${other}`).toBe(true);
+  }
+  for (const [name, { from, to }] of Object.entries(REPEATS)) {
+    const sheet = SHEETS[name as keyof typeof REPEATS];
+    expect(from >= sheet.from && to <= sheet.from + sheet.width && to > from, name).toBe(true);
+  }
+});
+
+it('takes the slope along the wall in the world’s metres, whichever way round its sheet is laid', () => {
   const shader = { ...ShaderLib.standard, uniforms: {} } as WebGLProgramParametersWithUniforms;
   templeStone.onBeforeCompile(shader, noRenderer);
   const source = shader.fragmentShader;
-  // Up cross the north face (+X) points toward -Z. The frieze runs toward +Z.
-  expect(source).toContain('uSign = south ? 1. : -1.');
-  for (const axis of ['x', 'q.x', 'z - .95']) {
-    expect(source).toContain('uSign = sign(' + axis + ');');
+  // The step along the wall goes through the sheet's own scale, whose sign is turned over on a mirrored one.
+  expect(source).toContain('vec2 per = lay.xy / ');
+  expect(source).toContain('at + vec2(reach * turn * per.x, 0.)');
+  expect(source).toContain('stoneNormal - cut.x * way - cut.y * vec3(0., 1., 0.)');
+  // Both antae and both jambs lie the two ways, as do the gate's two piers.
+  for (const name of ['anta', 'jamb', 'pier'] as const) {
+    const scale = (SHEETS[name].w / SHEETS[name].width).toFixed(5);
+    expect(source, name).toContain(`lay = vec4(${scale}, `);
+    expect(source, name).toContain(`lay = vec4(-${scale}, `);
   }
-  expect(source).toContain('dy * up - dx * uSign * tangent');
+  expect(Object.keys(shader.uniforms).sort()).toEqual(['finishGrain', 'stoneGrain', 'templeRelief']);
 });

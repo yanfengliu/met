@@ -44,8 +44,9 @@ import { SPACES_B } from './spaces-b.js';
 
 /** Each part, by its object and its step: the materials of the pieces that are the object's, and of the step's pieces no fit-out piece's, by name. */
 const PARTS: Readonly<Record<string, { readonly tagged: readonly string[]; readonly plain: readonly string[] }>> = {
-  '547802 dendur-gate': { tagged: ['sandstone'], plain: ['metalDark', 'rn-oldPaving'] },
-  '547802 dendur-temple': { tagged: ['sandstone'], plain: ['rn-oldPaving'] },
+  // The gate's step lays the old stones of the plinths beside it too, which are no part of the record.
+  '547802 dendur-gate': { tagged: ['sandstone'], plain: ['rn-dendurGranite', 'rn-dendurRail', 'sandstone'] },
+  '547802 dendur-temple': { tagged: ['sandstone'], plain: ['rn-dendurGranite', 'rn-dendurSteel'] },
   '11998 engelhard-sculpture': { tagged: ['rn-gilt', 'rn-whiteMarble'], plain: ['rn-clearGlass', 'rn-hunt-bronze', 'rn-hunt-filament'] },
   '133 engelhard-loggia': { tagged: ['rn-loggia-bronze', 'rn-loggia-favrile', 'rn-loggia-lantern', 'rn-loggia-stone'], plain: ['rn-loggia-ashlar', 'rn-loggia-frame'] },
   '201926 medieval-hall-choir-screen': { tagged: ['core.gilt', 'core.screenIron', 'limestone'], plain: [] },
@@ -125,11 +126,11 @@ describe('the fit-out pieces’ tags', () => {
       if (names(other.map((p) => p.material)).join(' ') !== want.plain.join(' ')) problems.push(`${part.step}: its untagged pieces are of ${names(other.map((p) => p.material)).join(', ') || 'nothing'}; the rest of the step is of ${want.plain.join(', ') || 'nothing'}`);
     }
     expect(problems).toEqual([]);
-    // Diana is four pieces, the figure and her pedestal's three blocks; the masonry and the ironwork are many.
+    // Diana is four pieces, the figure and her pedestal's three blocks; the ironwork is many, and the stones of the temple and of its gate are merged, a piece each.
     const count = (step: string, id: number): number => collectStep(stepOf(step)).pieces.filter((p) => artworkOf(p.tag) === String(id)).length;
     expect(count('engelhard-sculpture', FIT_OUT.diana)).toBe(4);
-    expect(count('dendur-gate', FIT_OUT.templeOfDendur)).toBeGreaterThan(100);
-    expect(count('dendur-temple', FIT_OUT.templeOfDendur)).toBeGreaterThan(300);
+    expect(count('dendur-gate', FIT_OUT.templeOfDendur)).toBe(1);
+    expect(count('dendur-temple', FIT_OUT.templeOfDendur)).toBe(1);
     expect(count('medieval-hall-choir-screen', FIT_OUT.choirScreen)).toBeGreaterThan(300);
     expect(count('armor-court-parade', FIT_OUT.freybergArmour)).toBe(2);
     expect(count('armor-court-parade', FIT_OUT.lochnerArmour)).toBe(2);

@@ -11,7 +11,6 @@ import { core } from './core/materials.js';
 import { grainTile, makeGrain } from './finish-grain.js';
 import { mmwMaterials } from './mmw/materials.js';
 import { palette } from './palette.js';
-import { areaMaterials } from './roche-north/materials.js';
 import { siteMaterials } from './site/materials.js';
 
 it('generates repeatable, nonuniform cloud, vein, fleck and fibre channels, filtered at distance', () => {
@@ -52,9 +51,6 @@ it('selects finishes with one draw-wide uniform and shares the same metre scale 
   expect(new Set(finishes.map(kind)).size).toBe(finishes.length);
   expect(kind(core.darkParquet)).toBe(kind(parquet));
   expect(kind(core.tiepoloBlue)).toBe(kind(plaster));
-  expect(kind(areaMaterials.ashlar)).toBe(kind(sandstone));
-  expect(kind(areaMaterials.oldPaving)).toBe(kind(sandstone));
-  expect(kind(areaMaterials.galleryFloor)).toBe(kind(sandstone));
   expect(kind(siteMaterials.foliage)).toBe(kind(palette.foliage));
   expect(kind(siteMaterials.granite)).toBe(kind(granite));
   expect(kind(siteMaterials.sidewalk)).toBe(kind(stoneFloor));

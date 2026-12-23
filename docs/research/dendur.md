@@ -1,14 +1,99 @@
-# Carved sandstone in gallery 131
+# The Temple of Dendur's gallery (131)
+
+The temple, its gate, the room they stand in and what stands round them. The wing's history and plan are in [interior.md](interior.md), The Temple of Dendur, Sackler Wing. Photographs are named by their numbers in [interior images](interior-images.md). What is dated 2026-12-23 was read by the worker who rebuilt the room; it is measured in the photograph named unless it says derived, estimate or choice.
 
 ## The Temple of Dendur
 
-The Met's [object record 547802](https://www.metmuseum.org/art/collection/search/547802) gives the dimensions. [Cult and decoration](https://www.metmuseum.org/essays/temple-of-dendur-cult-and-decoration) describes the exterior scenes of Augustus before the gods, the plants at the foot and the winged sun. The relief studies in `roche-north/relief-drawing.ts` use these public domain photographs from the record, viewed separately from the model.
+The Met's [object record 547802](https://www.metmuseum.org/art/collection/search/547802) gives the dimensions. [Cult and decoration](https://www.metmuseum.org/essays/temple-of-dendur-cult-and-decoration) describes the exterior scenes of Augustus before the gods, the plants at the foot and the winged sun. The relief in `roche-north/dendur-figures.ts` and `dendur-scenes.ts` is drawn after these public domain photographs from the record, after #106 and after P4, viewed separately from the model.
 
 - [DP240337](https://images.metmuseum.org/CRDImages/eg/web-large/DP240337.jpg) shows how the gate and temple cornices flare, the returns and apparent depth of the joints.
 - [EGDP016821](https://images.metmuseum.org/CRDImages/eg/web-large/68.154_EGDP016821.jpg) shows the upper row, the fields of text and the cartouches. [EGDP020163](https://images.metmuseum.org/CRDImages/eg/web-large/68.154_EGDP020163.jpg) shows the side doorway with two winged disks and the snakes on the jambs.
 - [EGDP020164](https://images.metmuseum.org/CRDImages/eg/web-large/68.154_EGDP020164.jpg) shows the vessels, the figures in profile and incised outlines around the column. [DP258099](https://images.metmuseum.org/CRDImages/eg/web-large/DP258099.jpg), [DP258100](https://images.metmuseum.org/CRDImages/eg/web-large/DP258100.jpg) and [EGDP025609](https://images.metmuseum.org/CRDImages/eg/web-large/LC-68_154_EGDP025609.jpg) show the seated figures, thrones and feather patterns.
 
-The drawings repeat two arrangements of figures. Their gestures, signs and wear are approximations. They cannot be read as a transcription. The model represents the sandstone as exhibited today. The arrangement of the broken blocks by the gate is estimated from the south view in [interior images, 13](interior-images.md).
+The model represents the temple and the gate as exhibited today: a ruin put back together, with modern stone where old stone is lost.
+
+## The measured ruin
+
+Five photographs were solved together (2026-12-23): P4, #13, #16, #39 and #106. Each has a camera of its own, and points of the temple, the gate, the platform and the back wall that show in two or more of them tie the cameras to one space. The record's width of 6.40 m sets the scale. The points agree to about 3 cm at the temple's front and 10 cm at its rear. The cameras are under each photograph's number. #106 was then solved once more by itself, with the courses of the porch's inner walls: their joints run to one point, which is the eye, 1.66 m over the walls' foot and lower than the front alone had told. The front's own points move by a centimetre or two for it and the cornice by three.
+
+Every length below is in metres from the foot of the wall's south-east arris: `u` north, `y` up, `v` east, so the front lies near v = 0 and the rear at v = −12.5. That point is world (130.27, 5.96, −77.12) (`roche-north/plan.ts` `TEMPLE_CORNER`, `TEMPLE_Y`).
+
+- The walls stand 6.407 apart at their feet. The long sides lean in by 0.0577 for each metre of height (3.3°), the front by 0.0507 (2.9°).
+- The beds of the courses lie at 0, 0.472, 0.948, 1.385, 1.838, 2.312, 2.785 and 3.268, the underside of the architrave at 3.86, its top at 4.272 and the top of the torus at 4.36. So eight courses stand under the architrave, 0.44 to 0.59 high, and the porch's inner walls run on the same beds (#106).
+- Nothing that stands is 6.40 m high. The highest stump of the cornice reaches about 4.9, 5.2 m over the dais; the record's height counts what is lost.
+- The front (#106): antae 1.185 (south) and 1.197 (north) wide at the foot; the columns' axes at u 2.256 and 4.15, half a metre behind the front, 0.61 thick at the foot and 0.59 under the capital; the shafts reach 2.96, the capitals 3.6, the blocks over them 3.86. The upper umbels of a capital stand 0.594 out from the axis, the ring under them 0.45. The south bay is open. The north bay holds a modern screen round one old fragment, with a cavetto and torus along its head.
+- Smooth plain fill makes up the shafts' inner sides, from which the door's jambs broke away (#106): up to 3.07, from about 26° off the front above 2.6, 40° from 2.0, 29° from 1.5 and 15 to 20° lower down, round to at least 95°. On the north shaft it goes on under the capital to 3.78 as a patch in front.
+- The architrave's middle stone has lost its lower edge. A plain fill toned to the stone makes it up under a ragged line, 3 to 8 cm high and 16 cm at its north end, and a crack runs through the stone from the torus down past the disk (#106).
+- The antae's inner sides are plain. Their rear edges are broken away, so each course reaches its own depth, 0.55 to 0.85 behind the front, and the walls behind them stand 0.2 farther out (#106).
+- The porch (#106): 3.85 deep (3.7 to 4.0 with the focal length, which the ceiling's bars set), between walls 0.95 to 1.0 thick. Across its back lie four courses on the outer beds, a fifth to 2.435, a lintel to 2.87, a torus to 2.975, a cavetto of two stones with a winged disk to 3.555, a row of small stones to 3.795, one of them dark red, and large ones to the ceiling at 4.335. The lintel's lost middle is a plain fill that rises to a point at u 3.13, y 2.765. The doorway is 1.0 wide (u 2.70 to 3.71) and 2.435 high. The ceiling is slabs 0.745 wide laid front to back, with a joint at u 3.16. The floor is sawn granite between margins of old stones, a hand or two wide.
+- The rooms behind (#106): the wall between them at v about −7.45, its doorway 0.93 wide and 2.31 high, and the end wall at about −10, old stones in rows of 0.47 over a plain foot 1.1 high. These depths rest on one assumption, that the floors are level with the porch's. No photograph here shows the rooms' own side walls, so those are plain estimates.
+- The side door in the south wall: outside from v −3.73 to −3.25, its head at 1.86 (P4). Inside it is wider, from −2.95 back to the porch's back wall, which runs on as its side (#106). The chase cut up the north wall (#39): v −1.18 to −0.85, up to 1.6.
+- What is left of the cornice was placed from #106 together with P4 and #39; most pairs of sight lines pass within 1 to 6 cm of each other. It was a cavetto that began 0.19 over the torus and went out 0.17 to a fillet 0.115 high. On the front only the ribbed block at the south corner stands in the wall's plane. The stumps with broken tops and the three plain fills beside them stand about a third of a metre behind it and end 4.76 to 4.85 high. On the north side (#39) the fillet is whole from v −0.5 to −2.46, with a joint at −1.96, and the rest is broken down in steps to nothing at −3.48. On the south side (P4) one course dressed back lies from v −3.68 to −1.77, 0.24 to 0.28 high, then a ribbed length 0.38 high to −1.31 and the corner block, 0.45 to 0.54 high, its ribs 4.4 cm apart and its top raw.
+- The torus on the front is bound with a cut ribbon: three rings every 21.6 cm and two slanting lines between, which lean toward the middle from both sides (#106). On the south side it is smooth, and broken twice (P4).
+- The stones of the last three metres were never dressed: their faces are flat bosses 6 to 8 cm proud with a sloped shoulder along the head and a broken foot, bitten away 20 to 40 cm at a time (P4). They end where the temple ran into its cliff.
+- The sandstone plinth under the front and the walls' front parts stands 0.16 out and 0.27 high, its front pocked and its top flat. It ends at v −4.7 on the south side and −2.45 on the north, where smooth grey granite goes on.
+- The bank of split granite behind stands for the cliff. Its south face lies at world X 129.78, half a metre before the wall, and its back at Z −92.33 (the map). Its tops are the beds of the old stones beside them: 2.05, 1.385, 0.948, 0.472 and level with the wall's foot. The steps end at v −12.66, −11.24, −9.2, −7.98 and −4.86 on the south side (P4), and at −12.66, −10.65, −8.67, −6.98 and −4.86 on the north (#39; the last two estimates). Its slabs are 0.6 to 1.1 wide, two to a step, each split in one face from floor to top and sawn smooth at its end.
+
+## The ruin
+
+How the stones are worn, read at close quarters from P4, #39, #41 and #106 (2026-12-23), and how `roche-north/dendur-stones.ts` and `dendur-surface.ts` make it:
+
+- Joints are closed. In #39 each is 1 to 1.5 cm of soft shade between corners rounded 3 to 6 cm. In P4, where lamps rake the south wall, a pale thread runs along the upper arris of each course and a thin dark line under the stone above it; upright joints are thin dark lines with chips.
+- Faces are pitted. Pits are 5 to 25 mm across, thick on the plinth and the old paving, thin on the carved walls. Where the skin has flaked off, a paler and yellower stone shows.
+- The backs of the cornice's stones are holed by the pick: upright slots 1 to 2.4 cm wide and 2 to 5 high, about one to every 4.5 cm. The plinth's front is holed closer, slots of about 1.3 by 2.3 cm every 3 cm, but for a band 4 cm high along its head that is rubbed smooth (#106).
+- The rolls that ran up the corners are left in short puffy lengths, in the stone's own colour.
+- Which corner is chipped, where the grain falls and what a hidden joint does are choices.
+
+## The stone's colour
+
+The colours are linear reflectance, estimated from ratios: the back wall is taken as (0.36, 0.31, 0.262), a grey-tan limestone, and a stone in the same light as that wall is its ratio to it times that. The front is read from #14 and #106 and the north side from #39, in daylight or lamplight that falls on wall and stone alike.
+
+- P4's south wall is no colour reference. The spotlights light it: the same stone stands 1.5 times redder against green there, and 1.8 times yellower against blue, than on the front beside it.
+- A stone's red over its green and green over its blue, reckoned against the back wall's: the south anta runs from 1.19 and 1.03 in its first course to 1.48 and 1.26 in its eighth, the architrave is at 1.39 and 1.20, the plinth 1.20 and 1.04, the north shaft with its fill 1.35 and 1.34 (#107). In #14 the same courses go from 1.22 and 1.14 to 1.88 and 1.43.
+- So the lower courses are rubbed pale, tan and grey-tan: about (0.36, 0.27, 0.23) and (0.39, 0.30, 0.26). They differ little: in #39 the stones of the north side's lower five courses keep within 0.02 of each other in red over green and in green over blue. That side is pale as far back as it goes, its undressed stones too; only its two courses under the architrave are red, all of them to 3 m behind the front, some to 9 m. The upper ones are red-brown and purple-brown, from (0.33, 0.21, 0.16) to (0.26, 0.16, 0.13), the architrave with them. Fresh breaks are ochre. The modern fills are a light tan-grey.
+- The stumps of the cornice are half as bright as the architrave by day (#14) and as bright under the lamps of #106. The model takes 0.8, which is a choice between the two.
+- The table of tints is `roche-north/dendur-tints.ts`; a stone's own shade within its letter is a choice.
+
+## The gate
+
+- It stands 6.40 m high, 3.61 wide and 3.51 deep (#13 and #16 solved together). The record's 8.08 m counts the cornice as it was.
+- Nine courses, their beds at 0, 0.481, 0.972, 1.453, 1.934, 2.411, 2.888, 3.374, 3.841 and 4.327 over its foot, then a course of lintels up to 5.068, the torus at 5.27 and the cavetto from 5.36 to its fillet's top at 6.40. The doorway is 1.56 wide and 4.33 high. Its foot lies 0.49 under the temple's, on a block of granite 3.7 m wide.
+- Its front and back lean in by 0.053 and are carved. Its two sides are plumb and dressed with a pick. What earlier notes called a mass of broken blocks against its south side is that side itself.
+- Of its cornice only the front and the rear leaf stand, with sky between them. The front lintel's middle is made up with a plain fill whose upper edge is a curve (#39).
+- Its stone is paler and more even than the temple's: its front is 1.4 times as bright as the antae beside it in #13 and in #39. Its red over green goes from 1.21 in the first course to 1.37 in the eighth (#107), so the model runs from (0.43, 0.36, 0.33) at the foot to (0.48, 0.35, 0.28) under the lintel and (0.46, 0.32, 0.25) in the cornice.
+- The low plinths beside it stand 0.36 m over the terrace. Old paving lies in them in bands that run east and west, its slabs broken and worn hollow, inside borders of pale honed granite (#12, #13). The paving is hardly redder than that granite: its red over green and its green over blue are each 1.05 times the border's in #13, and in #39 both are the same grey.
+
+## The room
+
+- Levels over the walkways (4.11): the terrace and the platform 1.00, the dais 1.58, the bench of a coping round the terrace 1.32, the foot of the temple's walls 1.85. The dais is thus 0.58 over the platform; the 0.75 m read from P4 before was too much.
+- Floors: honed grey granite on the dais and on the terrace east of Z ≈ −68.6, in bands 0.97 m deep cut into slabs of half a metre to a metre (#39, flattened by its camera); red-brown granite west of that and on the walkways (P4, #13, #37). The dais's long sides are panels of red-brown granite under a grey coping (P4). The floors are honed and mirror the hall: over the brightness of the back wall's top, P4 has 0.17 on the platform before the dais and 0.31 on the dais beside the temple, where they mirror the temple's dark side, and 0.72 on the dais where it mirrors the glass wall. The model gives them the temple, the dais and the gate's piers to mirror, as plain blocks (`roche-north/dendur-gloss.ts`).
+- The terrace falls to the water in three courses: the coping in blocks 1.75 m long, a second course with joints 0.69 m apart, and a dark base set back under both, its joints 2.45 m apart (#16, #38).
+- The back wall: courses 0.87 m high of blocks one to two metres long, each 6 to 8 % lighter or darker than the next, with fine closed joints (P4 and #13, flattened by their cameras). It leans back about 4° (estimate).
+- The ceiling: one level of satin glass, grey-green, about 15.8 m over the walkways, in strong bars that run east and west 1.93 m apart and finer ones across them 0.85 m apart; its north edge lies at X 145.5, short of the leaning glass, and a dark perforated grille runs along its south edge (P4, #13, #16, #39).
+- The spotlights: white track heads in pairs under the strong bars and along the north edge. 26 stand in the model, where P4, #13, #16 and #38 show one or where a bright patch on the stone tells of one. Their light output, their beam and their colour are estimates.
+- The temple's rooms have a light of their own: their walls show through the door warm and a seventh to a third as bright as the columns before it (#14, #39, #41), lit from the upper left (#106). The model gives each room one lamp, whose place and strength are estimates. The light field's probes stand 2.2 m apart here and cannot hold it, so the stones' shader reckons it.
+- The glass wall: leaning bays between white fins, each six panes across, the panes twice as tall as wide (#12). Trees stand close outside it in P4, #12, #13 and #16. The model has none there: they are the site's to plant.
+- The pool: a black mirror with slow ripples. On the walkway sides a speckled lip about a tenth of a metre thick stands over a dark face set back under it (#37). One clump of papyrus stands in it, 1.6 m over the water and two metres across; its stems lean straight out of a tight foot, most end in an upright brush of fine rays, a few old ones hang open, and the water shows the whole clump dark (#37).
+- Before the temple steel posts 0.95 m high carry a thin cable along the south side and the front, each post where P4 shows it, with a gap before the porch where people walk in (#13, #39). The posts and the rope along the walkway's edge (#16, #38) are not modelled.
+- Not modelled, as they were there for an event or a display: the black bars of lights, the stands and the twisted rope in P4, the dark display box beside the plinth in #39, the palms in #106. Nor are the clear panes without frames, about a metre high, that stand along the gate's jambs (#13, #40).
+- The model's walls that differ from the photographs and are not this room's: the wall in #37 with the low opening is the hall's south wall, open below onto the walkway. The model's party wall there is solid.
+
+## The scenes
+
+`roche-north/dendur-scenes.ts` draws the relief as one picture of heights, 2048 texels square and some 310 to the metre: the south wall's two registers with the side door, an anta, a pier of the gate, a column unrolled, the friezes, the winged disks. The walls carry it in their own metres, so a scene runs on over courses and joints. Both antae show one drawing, one of them mirrored; so do the gate's two piers and its front and back. The long walls repeat their two groups of figures toward the rear.
+
+- Order of an anta (#106), from the foot: a register of upright reeds, a band of flowers, the king before a god in four scenes one over another, each under its short columns of signs.
+- The frieze over the porch (#106): signs of life alternating with pillars, and a winged disk in the middle. The disk is 0.108 in radius across and 0.095 up, 0.247 over the architrave's foot. A wing is 0.99 long and 0.27 high: a bar along its head, five rows of scales out to 0.45, then two tiers of feathers, pointed where they fan out and round along the foot, two to three centimetres wide. A serpent rises on each side of the disk. The gate's cornice carries the same wings about 1.7 long (#16).
+- The cuts are 1 to 2 cm wide and about a centimetre and a half deep, their edges worn (#39, #41). Figures round up toward their middle, which lies near the wall's face.
+- The figures' gestures, their order and the signs are approximations. They cannot be read as a transcription, and no inscription is copied.
+
+## What stands round it
+
+The records list five objects of the collection for gallery 131 in this model (`src/model/collection/picks.ts`): the sphinx, two capitals and two bronze crabs (checked 2026-12-23).
+
+- The sphinx of Hatshepsut, [31.3.166](https://www.metmuseum.org/art/collection/search/544442) (public domain; its four record photographs viewed 2026-12-23: front, three-quarter, right front, right side). It stands south of the temple before the back wall, on a black block about 0.7 m high (#13). Read from those photographs, over the foot of its base: 3.43 m long, 1.03 wide and 1.64 high; the base 0.325 high; the headcloth's upper corners 0.49 apart at 1.59 and its wings 0.92 apart at 1.17; the chin at 1.20; the back at 0.98; the paws 0.57 high. The granite is rose and buff with black flecks, on the whole about (0.34, 0.21, 0.12), an estimate from its ratio to the block and the grey ground.
+- The bronze crabs of Cleopatra's Needle, 81.2.1 and 81.2.2, stand on two pale blocks (#16). What that photograph does not show of them is an estimate.
+- Not placed: the two seated colossi of Amenhotep III at the east walkway (#16, #37) and the seated Sekhmets near them (#37). They are no picks of the collection, so the model has none.
 
 ## The capitals from Philae
 

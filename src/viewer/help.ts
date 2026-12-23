@@ -16,6 +16,8 @@ import type { FloorRect, Installation } from '../model/collection/sculpture/pavi
 import { setType } from '../model/galleries/case-type.js';
 import { drawAtlas } from '../model/galleries/samples-decode.js';
 import type { Atlas } from '../model/galleries/samples-decode.js';
+import { doDendurWork } from '../model/roche-north/dendur-work.js';
+import type { DendurWork } from '../model/roche-north/dendur-work.js';
 import { glassPicture } from '../model/roche-north/loggia-glass.js';
 import type { Glass, Picture } from '../model/roche-north/loggia-glass.js';
 import type { PackedField, UnpackedField } from './light/unpack.js';
@@ -29,6 +31,8 @@ export interface Work {
   readonly armour: { readonly of: { readonly id: number; readonly kind: 'standing' | 'mounted' }; readonly answer: FormShape };
   /** A drawing of the loggia's glass. */
   readonly glass: { readonly of: Glass; readonly answer: Picture };
+  /** The stones of the Temple of Dendur's gallery, and the pictures they are dressed with. */
+  readonly dendur: { readonly of: DendurWork; readonly answer: Uint8Array };
   /** The traced light (./light/light-field.ts). */
   readonly field: { readonly of: PackedField; readonly answer: UnpackedField };
   /** The shade under a room's works. */
@@ -50,6 +54,7 @@ const HELP: { readonly [K in Kind]: (of: Work[K]['of']) => Work[K]['answer'] | P
   carve: (record) => carving(record, false),
   armour: ({ id, kind }) => (kind === 'standing' ? standingArmourFar(id) : mountedArmourFar(id)),
   glass: glassPicture,
+  dendur: doDendurWork,
   field: unpackField,
   floor: ({ rect, works }) => pavingShade(rect, works),
   stand: shadowOf,

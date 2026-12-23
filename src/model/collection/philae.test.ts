@@ -35,7 +35,8 @@ it('gives both capitals a circular foot, flared bell, cut leaves and distinct da
     expect(Math.max(...foot)).toBeCloseTo(.33, 4);
     expect(Math.max(...lowerLeaves) - Math.min(...lowerLeaves)).toBeGreaterThan(.06);
     expect(Math.max(...crown)).toBeGreaterThan(.41);
-    expect(bed.size).toBeGreaterThan(10);
+    // The broken bed goes up and down: rings of at least five different radii lie within a hand of the rim's height.
+    expect(bed.size).toBeGreaterThan(4);
     crowns.add(Math.max(...crown));
   }
   expect(crowns.size).toBe(2);

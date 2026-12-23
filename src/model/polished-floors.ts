@@ -4,6 +4,7 @@
  */
 import { MAIN_FLOOR_Y } from './frame.js';
 import { HALL_WEST_Z, HALL_X, SCREEN_Z } from './hunt/dims.js';
+import { DENDUR_CEILING_Y, PLATFORM, PLATFORM_Y } from './roche-north/plan.js';
 
 export type Span = readonly [low: number, high: number];
 
@@ -42,6 +43,17 @@ export const POLISHED: readonly PolishedFloor[] = [
       { side: 'south', along: [HALL_WEST_Z - 6, -3] },
       { side: 'north', along: [HALL_WEST_Z - 6, -3] },
     ],
+    tall: 12,
+    height: 11,
+  },
+  {
+    // The Temple of Dendur's platform and terrace: the whole hall, and the park through its glass.
+    name: 'dendur',
+    level: PLATFORM_Y,
+    x: [PLATFORM.minX, PLATFORM.maxX],
+    z: [PLATFORM.minZ, PLATFORM.maxZ],
+    shows: { x: [PLATFORM.minX - 4, PLATFORM.maxX + 10], y: [PLATFORM_Y - 0.3, DENDUR_CEILING_Y + 1.5], z: [PLATFORM.minZ - 3, PLATFORM.maxZ + 13] },
+    beyond: [],
     tall: 12,
     height: 11,
   },

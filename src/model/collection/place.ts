@@ -12,6 +12,8 @@ import type { BufferGeometry, Material } from 'three';
 
 import type { DetailForm, InstanceColour, Kit, PieceTag, StepDef } from '../../build/types.js';
 import type { ChapterId } from '../../build/chapters.js';
+import { dendurForm } from '../roche-north/dendur-sphinx.js';
+import { dendurDress } from '../roche-north/dendur-sphinx-stone.js';
 import { armourDetail, armourFarGeometry, armourFarMaterial, armourProxyMatrix, armourProxyMaterial, isKitArmour } from './armour/far.js';
 import { ON_VIEW } from './on-view.js';
 import { railColour } from './frames.js';
@@ -72,7 +74,7 @@ export function formOf(entry: PlaceholderEntry): BufferGeometry {
   const { h, w, d } = installedSize(entry.id, entry.size);
   switch (entry.kind) {
     case 'figure':
-      return courtFigure(entry) ?? (Math.max(w, d) > 1.15 * h ? recumbentFigure() : w > 0.7 * h ? figureGroup() : standingFigure());
+      return courtFigure(entry) ?? dendurForm(entry.id) ?? (Math.max(w, d) > 1.15 * h ? recumbentFigure() : w > 0.7 * h ? figureGroup() : standingFigure());
     case 'bust':
       return bust();
     case 'vessel':
@@ -182,9 +184,10 @@ function displayPieces(entry: PlaceholderEntry, at: Placement, form: BufferGeome
   const [dx, dz] = offsetOf(entry.id);
   const x = at.x + dx * Math.cos(at.facing) + dz * Math.sin(at.facing);
   const z = at.z - dx * Math.sin(at.facing) + dz * Math.cos(at.facing);
+  const dress = dendurDress(entry.id);
   return [
-    { geometry: form, role: 'object', matrix: placed(x, at.floor + ph, z, at.facing, w * flare, h, d * flare) },
-    { geometry: box, role: 'plinth', matrix: placed(at.x, at.floor, at.z, at.facing + standAngle(entry.id), pw, ph, pd) },
+    { geometry: form, role: 'object', matrix: placed(x, at.floor + ph, z, at.facing, w * flare, h, d * flare), ...(dress && { material: dress.object }) },
+    { geometry: box, role: 'plinth', matrix: placed(at.x, at.floor, at.z, at.facing + standAngle(entry.id), pw, ph, pd), ...(dress && { material: dress.plinth }) },
   ];
 }
 

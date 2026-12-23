@@ -10,7 +10,7 @@ import { PRESETS } from '../../viewer/presets.js';
 import { SCREEN_Z } from '../core/constants.js';
 import { MAIN_FLOOR_Y } from '../frame.js';
 import { FREYBERG, LOCHNER } from '../mmw/armor-court.js';
-import { BANK_DOOR_Z, COURT, DAIS_Y, GATE_DEPTH, GATE_Z, PLATFORM_Y, TEMPLE_AXIS_X, TEMPLE_BASE, TEMPLE_LENGTH, TEMPLE_WIDTH } from '../roche-north/plan.js';
+import { BANK_DOOR_Z, COURT, DAIS_TOP_Y, GATE_DEPTH, GATE_Y, GATE_Z, PLATFORM_Y, TEMPLE_AXIS_X, TEMPLE_BASE, TEMPLE_LENGTH, TEMPLE_WIDTH, TEMPLE_Y } from '../roche-north/plan.js';
 import { FIT_OUT } from './fit-out.js';
 
 /** The eye's height over the feet (src/walk/walker.ts `BODY.eye`), restated so this file imports no walk code. */
@@ -26,8 +26,8 @@ export interface FitOutView {
   /** Where the visitor's feet stand, on the floor before the part, within an artwork's 6 m reach of `aim`. */
   readonly feet: Vec3;
   /**
-   * How far under the feet's level the floor there may lie, metres, where the floor is not level: each of the forecourt's worn flagstones is sunk by
-   * up to 2 cm (roche-north/temple.ts `flagstones`). Left out for a level floor, on which the walker rests at the feet's own height.
+   * How far under the feet's level the floor there may lie, metres, where the floor is not level. Left out for a level floor, on which the walker rests at the
+   * feet's own height.
    */
   readonly sunk?: number;
   /** The point of the part the eye looks at, from `EYE` over the feet. */
@@ -42,17 +42,14 @@ const F = MAIN_FLOOR_Y;
 /** The temple's front (east) face: its base's middle along the axis plus half its length (roche-north/sackler.ts `temple`). */
 const TEMPLE_Z = (TEMPLE_BASE.minZ + TEMPLE_BASE.maxZ) / 2;
 const TEMPLE_FRONT_Z = TEMPLE_Z + TEMPLE_LENGTH / 2;
-/** The temple stands on its base course, 0.15 m over the dais (roche-north/sackler.ts `temple`). */
-const TEMPLE_FOOT_Y = DAIS_Y + 0.15;
 /** The gate's front (east) face, toward the terrace. */
 const GATE_FRONT_Z = GATE_Z + GATE_DEPTH / 2;
 /**
- * The foot of the lowest stone of each part of the Temple of Dendur that carries its tag, world metres: the gate stands on the terrace's flagstones,
- * 0.15 m over the platform (roche-north/sackler.ts `gate`), the temple on its base course on the dais, 0.75 m higher. A section cut between the two
- * draws the foot of the gate and nothing of the temple, though they are one artwork (./fit-out-card.test.ts holds both numbers against the
- * finished model's pieces).
+ * The foot of the lowest stone of each part of the Temple of Dendur that carries its tag, world metres: the gate stands on a granite riser out of the terrace,
+ * the temple's sandstone plinth on the dais, 0.22 m higher (roche-north/plan.ts). A section cut between the two draws the foot of the gate and nothing of the
+ * temple, though they are one artwork (./fit-out-card.test.ts holds both numbers against the finished model's pieces).
  */
-export const DENDUR_FEET = { gate: PLATFORM_Y + 0.15, temple: TEMPLE_FOOT_Y } as const;
+export const DENDUR_FEET = { gate: GATE_Y, temple: DAIS_TOP_Y } as const;
 /** Diana's pedestal (roche-north/engelhard.ts `sculpture`): its axis, the half-width of its shaft and the height of its top, where the figure stands. */
 const DIANA = { x: 73.8, z: BANK_DOOR_Z, half: .1905, top: F + 2.57221, scale: 2.584 } as const;
 /** The loggia's front, the plane of its columns' faces toward the court (roche-north/loggia.ts), and its lintel's foot. */
@@ -67,7 +64,7 @@ const ARMOR_PAVING = F + 0.03;
 
 export const FIT_OUT_VIEWS: readonly FitOutView[] = [
   {
-    // From the terrace, 3 m before the gate's north pier (1.0 to 2.3 m off the axis), at the eye's height on its front face; clicked on that pier,
+    // From the terrace, 3 m before the gate's north pier (1.2 to 2.2 m off the temple's axis), at the eye's height on its front face; clicked on that pier,
     // 4 m up, from a camera over the terrace: no preset's view holds the gate.
     id: FIT_OUT.templeOfDendur,
     step: 'dendur-gate',
@@ -78,16 +75,15 @@ export const FIT_OUT_VIEWS: readonly FitOutView[] = [
     click: [TEMPLE_AXIS_X + 1.65, PLATFORM_Y + 4, GATE_FRONT_Z],
   },
   {
-    // From the forecourt on the dais, 3 m before the end of the temple's north side wall (2.3 to 3.2 m off the axis) on its front; clicked on the
+    // From the forecourt on the dais, 3 m before the temple's north anta (2.0 to 3.2 m off the axis) on its front; clicked on the
     // south wall's outer face, 2 m up and 2 m west of its middle, clear of the side door, from the Dendur preset.
     id: FIT_OUT.templeOfDendur,
     step: 'dendur-temple',
     name: 'the Temple of Dendur, from its forecourt',
-    feet: [TEMPLE_AXIS_X + 2.75, DAIS_Y + 0.04, TEMPLE_FRONT_Z + 3],
-    sunk: 0.02,
-    aim: [TEMPLE_AXIS_X + 2.75, DAIS_Y + 0.04 + EYE, TEMPLE_FRONT_Z],
+    feet: [TEMPLE_AXIS_X + 2.75, DAIS_TOP_Y, TEMPLE_FRONT_Z + 3],
+    aim: [TEMPLE_AXIS_X + 2.75, DAIS_TOP_Y + EYE, TEMPLE_FRONT_Z],
     orbit: { preset: 'int-dendur-se' },
-    click: [TEMPLE_AXIS_X - TEMPLE_WIDTH / 2, TEMPLE_FOOT_Y + 2, TEMPLE_Z - 2],
+    click: [TEMPLE_AXIS_X - TEMPLE_WIDTH / 2, TEMPLE_Y + 2, TEMPLE_Z - 2],
   },
   {
     // From the floor 3 m north of the tall square shaft. Pick the hip in the

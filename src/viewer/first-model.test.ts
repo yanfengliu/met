@@ -23,6 +23,7 @@ import { standShadows } from '../model/collection/sculpture/stand.js';
 import { drawAtlas } from '../model/galleries/samples-decode.js';
 import { paintings } from '../model/galleries/steps.js';
 import * as prepared from '../model/prepared.js';
+import { dendurWork, doDendurWork } from '../model/roche-north/dendur-work.js';
 import { firstModel, needsHelp } from './first-model.js';
 import { help } from './help.js';
 import type { Question } from './help.js';
@@ -45,6 +46,7 @@ describe('the first model', () => {
     const plain = snapshot(new Timeline(SEQUENCE));
     const shades = FLOOR_ROOMS.map((room) => pavingShade(BOUNDS[room], installations(room)));
     const pictures = new Map([['paintings', drawAtlas(paintings())], ['eleusis', eleusisTile()], ['mouldings', cutMouldings()],
+      ...dendurWork().map((work): [string, Uint8Array] => [work, doDendurWork(work)]),
       ...[...standShadows()].map(([name, footing]): [string, Uint8Array] => [name, shadowOf(footing)])]);
     expect(pictures.size, 'the stands of twenty carvings but those on the walls').toBeGreaterThan(18);
     const laid = vi.spyOn(paving, 'shadeFloor'), hung = vi.spyOn(prepared, 'prepare');

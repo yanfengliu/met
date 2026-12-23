@@ -49,7 +49,7 @@ import { MAIN_FLOOR_Y, SECOND_FLOOR_Y } from '../../src/model/frame.js';
 import { CROSS_HALL_BACK_Z, SCREEN_Z, STAIR_MID_BACK_Z, STAIR_MID_FRONT_Z, STAIR_TOP_Z, WALL_BACK_Z } from '../../src/model/hunt/dims.js';
 import { ROUTE_R3, ROUTE_R4, ROUTE_R6, WESTON_APPROACH } from '../../src/model/hunt/routes.js';
 import { STAIR_LANDING_Y } from '../../src/model/hunt/stair.js';
-import { DAIS, DAIS_STEPS, DENDUR_FLOOR_Y, GATE_RAIL, GATE_SLABS, GATE_THRESHOLD, PLATFORM_Y, POOL, POOL_FLOOR_Y, TEMPLE_AXIS_X, TERRACE } from '../../src/model/roche-north/plan.js';
+import { DAIS, DAIS_STEPS, DENDUR_FLOOR_Y, GATE_RAIL, GATE_SLABS, GATE_THRESHOLD, PLATFORM_Y, POOL, POOL_FLOOR_Y, TEMPLE_AXIS_X } from '../../src/model/roche-north/plan.js';
 import { BODY, MOTION } from '../../src/walk/walker.js';
 import { expectWalkingBudget, noPointerLock, open, openMenu, press, throttle, throttleRate, walkingBudget, watchErrors } from './helpers.js';
 import { artworkBounds, TRIUMPH } from './labels-helpers.js';
@@ -72,16 +72,14 @@ const WALK_COAST = MOTION.walk * MOTION.groundTau;
 const COAST_MARGIN = 0.01;
 /** The share of an open leaf's width, out from its hinge, the eye looks at to shut it: near its free edge, nearest a walker who walked through. */
 const OPEN_SHARE = 0.9;
-/** The Dendur hall's places: the dais's south flight's line; the middle of the gate's passage; the terrace's line 2.84 m off the gate slabs. */
-const SOUTH_FLIGHT_X = DAIS.minX + DAIS_STEPS.width / 2;
+/** The Dendur hall's places: the line of the dais's south flight, which runs south off its long side; the middle of the gate's passage; the terrace's line 2.84 m off the gate slabs. */
+const SOUTH_FLIGHT_Z = (DAIS_STEPS.minZ + DAIS_STEPS.maxZ) / 2;
 const PASSAGE_Z = (GATE_THRESHOLD.minZ + GATE_THRESHOLD.maxZ) / 2;
 const TERRACE_Z = GATE_SLABS.maxZ + 2.84;
 /** R3's north walkway by the glass (its last leg's line), and the middle of the pool's north arm across it, between the terrace's coping and the walkway. */
 const WALKWAY_X = ROUTE_R3.points.at(-1)?.[0] ?? 150.3;
 const POOL_Z = (POOL.armMinZ + POOL.basinMinZ) / 2;
-/** On the platform between the gate slabs' north end and the terrace's north return, the way onto the terrace toward the Sphinx. */
-const STRIP_X = (GATE_SLABS.maxX + TERRACE.returnNorthX) / 2;
-/** The artworks approached: the Sphinx of Hatshepsut on the Dendur terrace, and Saint-Gaudens's Ruth Gleaning in the Engelhard Court (src/model/collection/spaces-a.ts). */
+/** The artworks approached: the Sphinx of Hatshepsut before the Dendur hall's back wall, and Saint-Gaudens's Ruth Gleaning in the Engelhard Court (src/model/collection/spaces-a.ts). */
 const SPHINX = 544442;
 const RUTH = 11952;
 /** The yaw that faces the level direction `d` (src/walk/walker.ts: yaw 0 faces −Z). */
@@ -377,13 +375,13 @@ test.describe('the walk through real input', () => {
     await expectClean(page, 'the forecourt and the gate’s passage', samples);
   });
 
-  test('the Temple of Dendur dais’s south flight, walked down from the forecourt onto the terrace', async ({ page }) => {
+  test('the Temple of Dendur dais’s south flight, walked down from the forecourt onto the platform', async ({ page }) => {
     test.setTimeout(45_000 * throttleRate());
-    await openAt(page, 'dendur-south-flight', [SOUTH_FLIGHT_X, GATE_THRESHOLD.topY, DAIS_STEPS.minZ - 0.5], [SOUTH_FLIGHT_X, PLATFORM_Y + EYE, TERRACE_Z]);
+    await openAt(page, 'dendur-south-flight', [DAIS.minX + 0.6, GATE_THRESHOLD.topY, SOUTH_FLIGHT_Z], [DAIS.minX - 5, PLATFORM_Y + EYE, SOUTH_FLIGHT_Z]);
     const samples: Sample[] = [];
-    // Down onto the gate's flagstones, 0.15 m over the terrace, and on off them onto it.
-    const terrace = await holdPast(page, 'down the dais’s south flight', ['KeyW'], PLUS_Z, GATE_SLABS.maxZ + 0.8, samples);
-    expect(Math.abs(terrace.eye[1] - (PLATFORM_Y + EYE)), `on the terrace at ${fmt(terrace.eye)}`).toBeLessThan(0.02);
+    // Down its three risers, 1.52 m of them, and on over the platform.
+    const platform = await holdPast(page, 'down the dais’s south flight', ['KeyW'], MINUS_X, -(DAIS.minX - DAIS_STEPS.run - 0.8), samples);
+    expect(Math.abs(platform.eye[1] - (PLATFORM_Y + EYE)), `on the platform at ${fmt(platform.eye)}`).toBeLessThan(0.02);
     await expectClean(page, 'the dais’s south flight', samples);
   });
 
@@ -415,12 +413,12 @@ test.describe('the walk through real input', () => {
     await expectClean(page, 'the pool', samples);
   });
 
-  test('the Sphinx of Hatshepsut on the Dendur terrace: approached at a walk until its card shows within 6 m, and turned away', async ({ page }) => {
+  test('the Sphinx of Hatshepsut in the Dendur hall: approached at a walk until its card shows within 6 m, and turned away', async ({ page }) => {
     test.setTimeout(45_000 * throttleRate());
     const samples: Sample[] = [];
-    // On the strip 7.7 m before its box, which an approach needs farther off than the card's 6 m reach.
+    // On the platform 7.7 m before its box, which an approach needs farther off than the card's 6 m reach: it lies before the back wall and faces east (interior-images.md #13).
     const box = artworkBounds().get(SPHINX);
-    await openAt(page, 'dendur-sphinx', [STRIP_X, PLATFORM_Y, (box?.min.z ?? Number.NaN) - 7.7], artMiddle(SPHINX));
+    await openAt(page, 'dendur-sphinx', [artMiddle(SPHINX)[0], PLATFORM_Y, (box?.max.z ?? Number.NaN) + 7.7], artMiddle(SPHINX));
     await approach(page, SPHINX, Math.PI / 2, 'the Temple of Dendur hall', samples);
     await expectClean(page, 'the Sphinx', samples);
   });

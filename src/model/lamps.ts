@@ -7,6 +7,7 @@ import { ROOM_LAMPS } from './egypt/tracks.js';
  */
 import { HALL_LAMPS } from './hunt/lamps.js';
 import { STAIR_LAMPS } from './hunt/stair-lamps.js';
+import { DENDUR_LAMPS } from './roche-north/dendur-lamps.js';
 
 export interface Lamp {
   readonly x: number;
@@ -24,6 +25,7 @@ export interface Lamp {
 export const LAMPS: readonly Lamp[] = [
   ...HALL_LAMPS,
   ...STAIR_LAMPS,
+  ...DENDUR_LAMPS,
   // The Medieval Hall's.
   { x: 0, y: 15.5, z: -100.475, colour: '#ffe6c4', lumens: 5300, radius: 0.3 },
   ...EGYPT_LAMPS, ...ROOM_LAMPS,

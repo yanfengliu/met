@@ -20,9 +20,7 @@ function sheet(name: string, colour: string, opacity: number, roughness: number)
 }
 
 export const areaMaterials = Object.freeze({
-  /** The Sackler's stippled north glass: clear enough to see the park through from inside (P4), a blue-grey mirror of the sky from the park (Jfcapdet 2013). */
-  stippledGlass: sheet('rn-stippledGlass', '#9fb4c3', 0.5, 0.06),
-  /** The hung stippled glass ceiling, a diffuser with the day above it (palette.ts, laylight): interior.md suggests #c9ccc4. */
+  /** Stippled glass laid under a skylight, a diffuser with the day above it (palette.ts, laylight): the west court's. */
   ceilingGlass: (() => {
     const material = sheet('rn-ceilingGlass', '#d4d8d0', 0.9, 0.55);
     material.userData = { diffuses: true };
@@ -40,16 +38,6 @@ export const areaMaterials = Object.freeze({
     material.userData['castShadow'] = false;
     return material;
   })(),
-  /** The Dendur back wall's light ashlar (interior.md: #b2aca2). */
-  ashlar: surfaced(stone('rn-ashlar', '#b9b1a3', 0.9), 'sandstone'),
-  /** The grey granite facing of the Dendur platform and pool walls (interior.md: #5a524c, lifted toward the lit photographs). */
-  platformGranite: surfaced(stone('rn-platformGranite', '#7a716a', 0.55), 'granite'),
-  /** The Dendur gallery floor (interior.md: #8e7d70; P4 reads lighter in daylight). */
-  galleryFloor: surfaced(stone('rn-galleryFloor', '#958372', 0.45), 'sandstone'),
-  /** Worn sandstone flagstones of the gate and forecourt, lighter than the temple's walls (Haklai 2012). */
-  oldPaving: surfaced(stone('rn-oldPaving', '#b9a68a', 0.9), 'sandstone'),
-  /** Rough-hewn pale blocks at the platform's west end, suggesting the cliff (P4). */
-  roughStone: surfaced(stone('rn-roughStone', '#c9c1b2', 0.95), 'sandstone'),
   /** Grey-white marble of the Branch Bank facade (interior.md: #c8c8c4). */
   bankMarble: surfaced(stone('rn-bankMarble', '#c7c4bc', 0.62), 'bank'),
   /** White marble sculpture and pedestals in the court (P5). */

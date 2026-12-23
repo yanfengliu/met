@@ -44,7 +44,8 @@
  * off), with the window panes of src/model/lib/window.ts no sheet (19 upright shapes, 10 SHEETS counts off), with `upright`'s rule of review 3 (its
  * own check: a point read as not upright), with `extrudeOutline` taking the armour court gables' clockwise outline as given
  * (src/model/mmw/facade-parts.ts: 2 parts facing in, 48 lines through pockets), with the Dendur rolls' ends reversed
- * (src/model/roche-north/temple.ts: 2 pieces mirrored, facing in), with the Hunt arches' and Great Hall arches' soffits back on their 0.06 and 0.08 m
+ * (src/model/roche-north/temple.ts: 2 pieces mirrored, facing in; no longer reproducible since the temple's stones are one body in its own frame),
+ * with the Hunt arches' and Great Hall arches' soffits back on their 0.06 and 0.08 m
  * shells and `barrelVault`'s refusal off (58 lines), with the acanthus leaves' quads split along one diagonal (src/model/lib/acanthus.ts: 2 lines,
  * and 3 shapes on the grid), with Diana's bow left open (src/model/roche-north/figures.ts: 9 lines, 0.74 m long) and with `prism`'s side walls wound
  * in (src/model/roche-south/shapes.ts `sideQuads`: upright faces in 22 shapes).
@@ -82,7 +83,6 @@ const SHEETS: Readonly<Record<string, number>> = {
   // Glass: lib/glazing.ts's panes, roche-south/shapes.ts UNIT_TRIANGLE, core/skylights.ts, the McKim, Mead & White roofs' ridges, the plaza poles' lenses.
   'american-roofs/rn-clearGlass': 10,
   'astor-court-skylight/glass': 1,
-  'dendur-ceiling/rn-ceilingGlass': 10,
   'dendur-glass-wall/rn-stippledGlass': 10,
   'engelhard-curtain-wall/glassDark': 2,
   'engelhard-curtain-wall/rn-clearGlass': 1,

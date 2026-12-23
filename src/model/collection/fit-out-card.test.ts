@@ -128,9 +128,10 @@ function setVisible(part: string, visible: boolean): void {
 
 describe('a clicked artwork’s card against what the camera draws of it, in the finished model', () => {
   it('keeps the Temple of Dendur’s card, the temple clicked, under a cut at 5.5 m that leaves its gate’s foot alone drawn, and loses it under the gate', () => {
-    // The two parts stand where ./fit-out-testing.ts says, the gate 0.75 m lower, and 5.5 m lies between their feet.
-    expect([footOf('dendur-gate'), footOf('dendur-temple')].map((y) => y.toFixed(3))).toEqual([DENDUR_FEET.gate, DENDUR_FEET.temple].map((y) => y.toFixed(3)));
-    expect([DENDUR_FEET.gate.toFixed(2), DENDUR_FEET.temple.toFixed(2)]).toEqual(['5.26', '6.01']);
+    // The two parts stand where ./fit-out-testing.ts says, but that their stones reach a hair into what bears them (roche-north/dendur-stones.ts `GAP`); the gate
+    // stands 0.22 m lower, and 5.5 m lies between their feet.
+    for (const [part, foot] of [['dendur-gate', DENDUR_FEET.gate], ['dendur-temple', DENDUR_FEET.temple]] as const) expect(Math.abs(footOf(part) - foot), part).toBeLessThan(0.001);
+    expect([DENDUR_FEET.gate.toFixed(2), DENDUR_FEET.temple.toFixed(2)]).toEqual(['5.47', '5.69']);
     expect([drawn('dendur-temple', BETWEEN), drawn('dendur-gate', BETWEEN)], 'at 5.5 m: no stone of the temple drawn, the gate’s foot drawn').toEqual([false, true]);
     const { label, old } = clicked('dendur-temple');
     expect([shown(label, null), shown(old, null)]).toEqual([TEMPLE, TEMPLE]);

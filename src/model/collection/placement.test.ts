@@ -37,6 +37,7 @@ import { SEQUENCE } from '../../build/sequence.js';
 import { Timeline } from '../../build/timeline.js';
 import type { BuiltStep } from '../../build/timeline.js';
 import { ModelPicker } from '../../viewer/pick.js';
+import { dendurDress } from '../roche-north/dendur-sphinx-stone.js';
 import { GeometryBvhs } from '../../walk/bvh-cache.js';
 import { CollisionWorld, collisionMeshes } from '../../walk/collision.js';
 import type { GroundHit, LineCrossings } from '../../walk/collision.js';
@@ -74,7 +75,7 @@ interface Artwork {
 
 /**
  * A collection piece's role by its material: the vitrine glass, the gilt, the step's plinths', an armour's far form or its walk proxy
- * (./armour/far.ts), or an artwork material's (one with a table).
+ * (./armour/far.ts), the granite sphinx's own stone and block (../roche-north/dendur-sphinx-stone.ts), or an artwork material's (one with a table).
  */
 function roleOf(material: Material | Material[], def: CollectionStepDef): ArtPiece['role'] | 'unknown' {
   const m = Array.isArray(material) ? material[0] : material;
@@ -83,6 +84,9 @@ function roleOf(material: Material | Material[], def: CollectionStepDef): ArtPie
   if (m === armourFarMaterial) return 'armour';
   if (m === armourProxyMaterial) return 'proxy';
   if (m === sculptureMaterial) return 'object';
+  const dress = dendurDress(544442);
+  if (dress && m === dress.object) return 'object';
+  if (dress && m === dress.plinth) return 'plinth';
   if (m === (def.plinth ?? plinthMaterial) || (m !== undefined && isStand(m))) return 'plinth';
   return m !== undefined && artTableOf(m) !== undefined ? 'object' : 'unknown';
 }
@@ -372,6 +376,8 @@ describe('the collection in the finished model', () => {
           }
           continue;
         }
+        // The sphinx of Hatshepsut wears a material of its own, whose shader paints its granite (roche-north/dendur-sphinx-stone.ts); on any other work it fails here.
+        if (material !== undefined && material === dendurDress(art.id)?.object) continue;
         const table = material === undefined ? undefined : artTableOf(material);
         const data = table?.image.data;
         if (table === undefined || data === null || data === undefined) {

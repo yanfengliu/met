@@ -17,14 +17,15 @@ import type { CollectionStepDef, Placement } from './place.js';
 const FACE = { north: Math.PI / 2, south: -Math.PI / 2, east: 0, west: Math.PI } as const;
 
 // --- The Temple of Dendur (gallery 131; roche-north/plan.ts) ----------------------------------------------------------------------------------
-// The sphinx on the terrace before the gate, 3.8 m from the pool's north arm and 9 m off the gate's axis; the capitals on the platform's south side and
-// the crabs on its north side, each more than 3 m from the dais and the side flights. All face east, the way visitors come in (route R3).
+// The sphinx before the back wall, south of the temple, its place and its black block's height met with the floor by the solved camera of interior-images.md #13; the crabs on the platform's south
+// edge behind the terrace's plinth, as #16 shows them. No photograph in the records shows where the two capitals stand: they flank the sphinx here (a choice), in the
+// hall's first view and out of the picture P4, which shows the platform before the temple bare.
 const DENDUR: readonly Placement[] = [
-  { id: 544442, x: 142.5, z: -58.0, floor: PLATFORM_Y, facing: FACE.east },
-  { id: 551889, x: 123.4, z: -84.0, floor: PLATFORM_Y, facing: FACE.east },
-  { id: 551890, x: 123.4, z: -76.0, floor: PLATFORM_Y, facing: FACE.east },
-  { id: 551893, x: 143.2, z: -82.5, floor: PLATFORM_Y, facing: FACE.east },
-  { id: 551894, x: 143.2, z: -78.0, floor: PLATFORM_Y, facing: FACE.east },
+  { id: 544442, x: 126.3, z: -91.2, floor: PLATFORM_Y, facing: FACE.east, plinth: 0.7 },
+  { id: 551889, x: 124.0, z: -91.9, floor: PLATFORM_Y, facing: FACE.east },
+  { id: 551890, x: 128.5, z: -91.9, floor: PLATFORM_Y, facing: FACE.east },
+  { id: 551893, x: 121.2, z: -69.4, floor: PLATFORM_Y, facing: FACE.east },
+  { id: 551894, x: 121.3, z: -70.5, floor: PLATFORM_Y, facing: FACE.east },
 ];
 
 export const dendurSpace: CollectionStepDef = {
@@ -32,7 +33,7 @@ export const dendurSpace: CollectionStepDef = {
   chapter: 'roche-north-1980',
   year: '1978',
   title: 'Objects on view by the Temple of Dendur',
-  detail: 'The Sphinx of Hatshepsut on the terrace, two column capitals and the bronze crabs from the base of Cleopatra’s Needle on the platform, at their real size.',
+  detail: 'The Sphinx of Hatshepsut before the back wall between two column capitals, and the bronze crabs from the base of Cleopatra’s Needle, at their real size.',
   preset: 'int-dendur-se',
   space: 'temple-of-dendur',
   placements: DENDUR,

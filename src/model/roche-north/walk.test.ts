@@ -17,7 +17,7 @@ import { CollisionWorld, collisionMeshes } from '../../walk/collision.js';
 import { BODY, NO_INPUT, Walker } from '../../walk/walker.js';
 import type { WalkInput } from '../../walk/walker.js';
 import { MAIN_FLOOR_Y, SACKLER_MAX_Z } from '../frame.js';
-import { COURT_AXIS_Z, DAIS, DAIS_STEPS, DAIS_Y, DENDUR_FLOOR_Y, GATE_RAIL, GATE_THRESHOLD, PLATFORM_Y, POOL, POOL_FLOOR_Y, TEMPLE_AXIS_X, TERRACE_Y } from './plan.js';
+import { COURT_AXIS_Z, DAIS, DAIS_STEPS, DAIS_TOP_Y, DENDUR_FLOOR_Y, GATE_RAIL, GATE_THRESHOLD, GATE_X, PLATFORM_Y, POOL, POOL_FLOOR_Y, TERRACE_Y } from './plan.js';
 
 const FPS = 60;
 const WALK: WalkInput = { forward: 1, right: 0, run: false };
@@ -143,7 +143,7 @@ describe('the Temple of Dendur hall, walked', () => {
   });
 
   it('stops a walker on the gate’s axis from the terrace at the rail before its riser, never on it', () => {
-    const walker = standAt(TEMPLE_AXIS_X, PLATFORM_Y + 0.5, -57, 0, -1);
+    const walker = standAt(GATE_X, PLATFORM_Y + 0.5, -57, 0, -1);
     expect(walker.feet.y).toBeCloseTo(PLATFORM_Y, 2);
     let highest = walker.feet.y;
     hold(walker, 6, WALK, () => {
@@ -156,7 +156,7 @@ describe('the Temple of Dendur hall, walked', () => {
   });
 
   it('walks a walker from the forecourt into the gate’s passage on the forecourt’s level, and back', () => {
-    const walker = standAt(TEMPLE_AXIS_X, DAIS_Y + 0.5, DAIS_STEPS.minZ - 1, 0, 1);
+    const walker = standAt(GATE_X, DAIS_TOP_Y + 0.5, DAIS_STEPS.minZ - 1, 0, 1);
     const level = GATE_THRESHOLD.topY;
     expect(Math.abs(walker.feet.y - level), `on the forecourt at ${where(walker)}`).toBeLessThan(0.025);
     const off: string[] = [];
@@ -173,13 +173,16 @@ describe('the Temple of Dendur hall, walked', () => {
     expect(Math.abs(walker.feet.y - level)).toBeLessThan(0.025);
   });
 
-  it('climbs from the terrace onto the forecourt by the short flight at the gate’s north end', () => {
-    const x = DAIS.maxX - DAIS_STEPS.width / 2;
-    const walker = standAt(x, PLATFORM_Y + 0.5, -62, 0, -1);
-    expect(walker.feet.y).toBeCloseTo(PLATFORM_Y, 2);
-    hold(walker, 6, WALK);
-    expect(walker.feet.z, `past the flight at ${where(walker)}`).toBeLessThan(DAIS_STEPS.minZ - 1);
-    expect(Math.abs(walker.feet.y - (DAIS_Y + 0.04)), `on the forecourt at ${where(walker)}`).toBeLessThan(0.025);
-    expect(walker.onGround).toBe(true);
+  it('climbs from the platform onto the forecourt by the short flights off the dais’s two long sides', () => {
+    // The flights run south and north (interior-images.md #13), beside the gate's plinths.
+    const z = (DAIS_STEPS.minZ + DAIS_STEPS.maxZ) / 2;
+    for (const [side, edge] of [[1, DAIS.maxX], [-1, DAIS.minX]] as const) {
+      const walker = standAt(edge + side * (DAIS_STEPS.run + 1.2), PLATFORM_Y + 0.5, z, -side, 0);
+      expect(walker.feet.y).toBeCloseTo(PLATFORM_Y, 2);
+      hold(walker, 3.5, WALK);
+      expect(side * (edge - walker.feet.x), `past the flight at ${where(walker)}`).toBeGreaterThan(0.5);
+      expect(Math.abs(walker.feet.y - DAIS_TOP_Y), `on the forecourt at ${where(walker)}`).toBeLessThan(0.025);
+      expect(walker.onGround).toBe(true);
+    }
   });
 });
