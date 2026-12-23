@@ -22,7 +22,7 @@ function fitting(body: MeshBuilder, path: readonly V2[], radius: number, paired 
 
 /** Each turned profile runs from the base centre over the rim and down into the mouth before closing on the axis. */
 function vessel(profile: readonly V2[], fittings?: (body: MeshBuilder) => void): BufferGeometry {
-  const body = lathe({ closed: false, points: profile }, { segments: fittings === undefined ? 16 : 12 });
+  const body = lathe({ closed: false, points: profile }, { segments: fittings === undefined ? 16 : 12, profileCreaseDeg: 52 });
   if (fittings === undefined) return body;
   const builder = new MeshBuilder();
   builder.append(body);

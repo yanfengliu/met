@@ -21,13 +21,14 @@ import {
   PARTITION_T,
   SECOND,
   SLAB,
-  STAIR_HALF,
+  STAIR_OUTER_X,
   WING_DOORS_NORTH,
   WING_DOORS_SOUTH,
 } from './dims.js';
 import { EAST_FRONT_SECOND_DOOR_WIDTH, EAST_FRONT_SECOND_DOOR_X } from '../frame.js';
 import { box } from './shapes.js';
 import { GALLERY_ROOF_Y, WING_ROOF_Y } from './roof.js';
+import { DOOR_HEAD, SIDE_DOORS } from './stair-galleries.js';
 
 const WALL = PARTITION_T;
 const DOOR = 2.0;
@@ -51,6 +52,10 @@ function partition(kit: Kit, a: readonly [number, number], b: readonly [number, 
   for (const [g0 = 0, g1 = 0] of gaps) {
     piece(start, g0);
     start = g1;
+    // The wall over the door.
+    if (y1 - y0 < DOOR_HEAD + 0.2) continue;
+    if (alongX) box(kit, palette.plaster, [g0, y0 + DOOR_HEAD, a[1] - WALL / 2], [g1, y1, a[1] + WALL / 2]);
+    else box(kit, palette.plaster, [a[0] - WALL / 2, y0 + DOOR_HEAD, g0], [a[0] + WALL / 2, y1, g1]);
   }
   piece(start, hi);
 }
@@ -71,9 +76,9 @@ export const gallerySteps: readonly StepDef[] = [
       box(kit, palette.limestoneDark, [EXT_SOUTH_X + SIDE, y0, BACK_Z], [-23.63, SECOND, HALL_WEST_WALL_Z]);
       box(kit, palette.limestoneDark, [-23.63, y0, BACK_Z], [-GALLERY_OUTER_X, SECOND, -56.89]);
       box(kit, palette.limestoneDark, [-23.63, y0, -41.16], [-GALLERY_OUTER_X, SECOND, HALL_WEST_WALL_Z]);
-      box(kit, palette.limestoneDark, [-GALLERY_OUTER_X, y0, BACK_Z], [-STAIR_HALF - 0.8, SECOND, HALL_WEST_WALL_Z]);
-      box(kit, palette.limestoneDark, [STAIR_HALF + 0.8, y0, BACK_Z], [EXT_NORTH_X - SIDE, SECOND, HALL_WEST_WALL_Z]);
-      box(kit, palette.limestoneDark, [-STAIR_HALF - 0.8, y0, BACK_Z], [STAIR_HALF + 0.8, SECOND, CROSS_HALL_FRONT_Z - 0.8]);
+      box(kit, palette.limestoneDark, [-GALLERY_OUTER_X, y0, BACK_Z], [-STAIR_OUTER_X, SECOND, HALL_WEST_WALL_Z]);
+      box(kit, palette.limestoneDark, [STAIR_OUTER_X, y0, BACK_Z], [EXT_NORTH_X - SIDE, SECOND, HALL_WEST_WALL_Z]);
+      box(kit, palette.limestoneDark, [-STAIR_OUTER_X, y0, BACK_Z], [STAIR_OUTER_X, SECOND, CROSS_HALL_FRONT_Z]);
       // Main floor and second floor partitions on the map's room lines.
       const floors: readonly (readonly [number, number])[] = [
         [MAIN, y0],
@@ -88,7 +93,7 @@ export const gallerySteps: readonly StepDef[] = [
         partition(kit, [-45.6, -13.65], [-HALL_END_WALL_X, -13.65], lo, wingTop, [0.5]);
         partition(kit, [-45.6, -21.6], [-HALL_END_WALL_X, -21.6], lo, wingTop, [0.5]);
         partition(kit, [-45.6, front], [-45.6, HALL_WEST_WALL_Z], lo, wingTop, f === 0 ? WING_DOORS_SOUTH : [0.2, 0.62]);
-        for (const x of [-GALLERY_OUTER_X, GALLERY_OUTER_X]) partition(kit, [x, HALL_WEST_WALL_Z], [x, BACK_Z], lo, hi, [0.2, 0.55, 0.85]);
+        for (const x of [-GALLERY_OUTER_X, GALLERY_OUTER_X]) partition(kit, [x, HALL_WEST_WALL_Z], [x, BACK_Z], lo, hi, f === 0 ? SIDE_DOORS.main : SIDE_DOORS.second);
         partition(kit, [-28.67, -37.72], [-28.67, -57.53], lo, hi, [0.5]);
         partition(kit, [-28.67, -37.72], [-GALLERY_OUTER_X, -37.72], lo, hi, [0.5]);
         partition(kit, [-28.67, -57.53], [-GALLERY_OUTER_X, -57.53], lo, hi, [0.5]);

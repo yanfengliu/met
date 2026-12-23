@@ -53,10 +53,10 @@ const RUSTICATION = { course: 0.6, joint: 0.09, depth: 0.08 } as const;
  * north-east and S7 from the avenue show only sky beside and above the pavilion), so the roof rises from here toward its skylight.
  */
 export const HALL_EAVES_Y = 22.8;
-/** The Grand Staircase's barrel vault (X ±3.69) springs here and the hall's west wall opens to its crown. */
-export const STAIR_VAULT_SPRING_Y = 22.4;
+/** The Grand Staircase's barrel vault springs here, 3.9 m to its crown (./stair-dims.ts), and the hall's west wall opens to it. */
+export const STAIR_VAULT_SPRING_Y = 18.47;
 /** Top of the stair hall's walls, where its pitched roof sits. */
-export const STAIR_GABLE_TOP_Y = STAIR_VAULT_SPRING_Y + 3.69 + 0.3;
+export const STAIR_GABLE_TOP_Y = STAIR_VAULT_SPRING_Y + 3.9 + 0.83;
 
 const SKIN_HALF = WALL_END_X - WALL_END_W;
 const WALL_H = CORNICE_TOP_Y - LANDING;

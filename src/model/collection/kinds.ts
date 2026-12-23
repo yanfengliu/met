@@ -21,8 +21,11 @@ const lazy = <T>(make: () => T): (() => T) => {
 
 const SEGMENTS = 16;
 
-/** A body of revolution from an open profile (radius, height) that starts and ends on the axis; its widest radius is 0.5. */
-const turned = (points: readonly V2[]): BufferGeometry => lathe({ closed: false, points }, { segments: SEGMENTS });
+/**
+ * A body of revolution from an open profile (radius, height) that starts and ends on the axis; its widest radius is 0.5. A thrown pot has no edge round its
+ * belly, so only the sharp turns at foot and lip stay sharp.
+ */
+const turned = (points: readonly V2[]): BufferGeometry => lathe({ closed: false, points }, { segments: SEGMENTS, profileCreaseDeg: 52 });
 
 /** Height, centre in plan, half width and half depth. The smaller
  * gallery silhouettes have a weight-bearing and a free side. A strip
@@ -186,11 +189,11 @@ export const jar = lazy(() =>
     [0, 0],
     [0.3, 0],
     [0.3, 0.04],
-    [0.26, 0.07],
-    [0.45, 0.25],
-    [0.5, 0.4],
-    [0.45, 0.6],
-    [0.3, 0.78],
+    [0.27, 0.08],
+    [0.43, 0.23],
+    [0.5, 0.42],
+    [0.46, 0.61],
+    [0.32, 0.77],
     [0.17, 0.86],
     [0.19, 0.96],
     [0.24, 1],

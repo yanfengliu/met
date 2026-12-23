@@ -4,10 +4,9 @@
  * Plan: the floor map in the canonical frame (docs/research/interior.md, The Great Hall). Sizes and forms: ./hall-dims.ts, read from P1 and P2.
  */
 import type { Kit, StepDef } from '../../build/types.js';
-import { balustrade, MeshBuilder } from '../lib/index.js';
 import { ionicColumn } from '../lib/ionic-column.js';
 import { HALL_COLUMNS, IONIC_D } from './colonnade.js';
-import { ARCH_INNER_SPAN, BALCONY_RAIL_H, BAY_X, HALL_WEST_Z, HALL_X, MAIN, NAVE_MID_Z, SCREEN_Z, SECOND, STAIR_HALF, WALL_BACK_Z } from './dims.js';
+import { ARCH_INNER_SPAN, BAY_X, HALL_WEST_Z, HALL_X, MAIN, NAVE_MID_Z, SCREEN_Z, WALL_BACK_Z } from './dims.js';
 import { balconyEdge } from './hall-balustrade.js';
 import { lazy } from './hall-build.js';
 import { ARCH_R, BAYS, BAY_HALF, COLUMN_TOP, DIE, EDGE_SET, END_EDGE_X, RUN_HALF, SIDES } from './hall-dims.js';
@@ -31,15 +30,6 @@ function floor(kit: Kit): void {
 const sideEdge = lazy(() => balconyEdge({ half: RUN_HALF, ...DIE.side }));
 const endEdge = lazy(() => balconyEdge({ half: ARCH_R, ...DIE.end }));
 
-/** A balustrade of turned balusters across the Grand Staircase's opening, at the west balcony's edge (P3 shows it in the foreground). */
-const stairRail = lazy(() => {
-  const rail = balustrade({ length: 2 * STAIR_HALF, height: BALCONY_RAIL_H, balusterSpacing: 0.32, postEvery: 2.6, detail: 'low' });
-  const b = new MeshBuilder();
-  for (const part of [rail.rail, rail.plinth, rail.posts]) b.append(part);
-  for (const m of rail.balusters) b.append(rail.baluster, m);
-  return b.build();
-});
-
 function balcony(kit: Kit): void {
   balconyFloor(kit);
   const column = ionicColumn({ diameter: IONIC_D, height: COLUMN_TOP - MAIN });
@@ -51,7 +41,6 @@ function balcony(kit: Kit): void {
     }
   }
   for (const s of [-1, 1]) kit.add(endEdge(), hall.carved, at(s * END_EDGE_X, 0, NAVE_MID_Z, s > 0 ? -Math.PI / 2 : Math.PI / 2));
-  kit.add(stairRail(), hall.trim, at(0, SECOND, HALL_WEST_Z + 0.25));
 }
 
 export const hallSteps: readonly StepDef[] = [

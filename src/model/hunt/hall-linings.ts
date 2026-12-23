@@ -15,7 +15,6 @@ import { arc, plate, rectPlan, risen } from './hall-build.js';
 import { ARCH_R, COLUMN_TOP, SECOND_ARCH, SPRING, WALL_ARCH_HALF } from './hall-dims.js';
 import { BASE_PROFILE } from './hall-piers.js';
 import { at } from './shapes.js';
-import { STAIR_VAULT_SPRING_Y } from './walls.js';
 
 /** A door through the shell, standing on the storey's floor, in the wall's own x. */
 interface Door {
@@ -182,8 +181,6 @@ export function stoneInto(b: MeshBuilder): void {
     const [x0, x1] = [s * STAIR_HALF, s * (STAIR_HALF - 0.02)].sort((p, q) => p - q);
     b.box([x0 ?? 0, 0, -1.12], [x1 ?? 0, foot + c * Math.sin(t) + 0.03, 0.02]);
   }
-  const [r, vault] = [STAIR_HALF - 0.02, STAIR_VAULT_SPRING_Y - MAIN];
-  plate(b, [...arc(0, vault, r, r, 0, Math.PI, 14), [-STAIR_HALF, vault], ...arc(0, foot, a, c, Math.PI - t, t, 20), [STAIR_HALF, vault]], [], -1.12, 0.02);
   b.transform(mark, west.frame);
   const door = b.vertexCount;
   for (const [x0, x1] of both([[ARCH_INNER_SPAN / 2 + WINDOW_FRAME - 0.05, STONE_TO]])) skin(b, [x0, x1], 0, CEILING + 0.01, []);

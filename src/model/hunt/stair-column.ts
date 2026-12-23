@@ -1,140 +1,244 @@
 /**
- * The Corinthian column of the Grand Staircase's arcades (P3, 颐园居 2024), twenty-four times over: a base and a fluted shaft turned in one surface
- * (../lib/turned-column.ts), which visitors pass on the second floor, under a capital that nobody sees from nearer than the column's own height. The capital
- * keeps the size and the parts of ../lib/capital-corinthian.ts, two rows of eight leaves, eight stalks, corner volutes, helices, a flower on each side and a
- * hollowed abacus, with a third of its triangles: leaves are folded once along their middle, and the scrolls and flowers have fewer steps.
- * Units metres; the plinth's foot is on y = 0, its sides face ±X and ±Z.
+ * The Grand Staircase's order (P3, 颐园居 2024, at native size): sixteen columns, each a base and a fluted shaft turned in one surface (../lib/turned-column.ts)
+ * under a capital of the architects' own design, and four fluted square piers in the room's corners under the same capital on a square bell. From its foot the
+ * capital has two rings, a row of small hooded tongues, eight upright acanthus leaves, a scroll under each corner on a curled leaf, two small scrolls on each
+ * side below a palmette that covers the middle of a thick, hollowed abacus.
+ * Sizes in ./stair-dims.ts, for a shaft 0.6 m across. Units metres; the plinth stands on y = 0, its sides facing ±X and ±Z.
  */
 import * as THREE from 'three';
 
 import { discInto, scrollInto, spiral } from '../lib/acanthus.js';
-import { MeshBuilder, ProfilePen, type V2 } from '../lib/index.js';
-import { CORINTHIAN_HEIGHT } from '../lib/capital-corinthian.js';
-import { BASE_HEIGHT } from '../lib/column.js';
+import { MeshBuilder, type V2 } from '../lib/index.js';
+import { BASE_HEIGHT, PLINTH_WIDTH } from '../lib/column.js';
 import { shaftRadius, type ShaftSpec } from '../lib/shaft.js';
-import { latheInto } from '../lib/sweep.js';
-import { disc, FLUTES, turnedColumnInto, type Cut } from '../lib/turned-column.js';
+import { disc, FLUTES, turn, turnedColumnInto, type Cut, type Turn } from '../lib/turned-column.js';
+import { rectPlan, risen } from './hall-build.js';
+import { tube } from './hall-carving.js';
+import { COLUMN } from './stair-dims.js';
 
-/** The shaft's upper diameter as a share of the lower. */
+/** The capital's height, and where it stands on the column. */
+const CAPITAL = 0.86;
+const FOOT = COLUMN.height - CAPITAL;
 const TAPER = 5 / 6;
-/** Half as fine round the base as the Great Hall's columns, which stand in the visitors' way. */
-const CUT: Cut = { round: 24, torus: 4, scotia: 3, sweep: 2, astragal: 2, across: 2, ends: [2, 1] };
-const dir = (a: number): THREE.Vector3 => new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
+/** Half as fine round the base as the Great Hall's columns: these stand beyond a balustrade or over the steps. */
+const CUT: Cut = { round: 24, torus: 3, scotia: 2, sweep: 2, astragal: 2, across: 2, ends: [2, 1] };
+/** Half the plinth's side: smaller than the library's, and the base draws in with it. */
+const PLINTH = 0.42;
 
-/** The bell's radius at height y, D = 1. */
-const bell = (y: number): number => TAPER / 2 + (0.5 - TAPER / 2) * Math.min(1, y) ** 1.6;
+const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
+const UP = V(0, 1, 0);
+const dir = (a: number): THREE.Vector3 => V(Math.sin(a), 0, Math.cos(a));
 
-/** A leaf's middle line as (height over its foot, distance off the bell, half width), D = 1: it hugs the bell, leans out and turns over at the tip. */
-const leafLine = (rise: number, curl: number): readonly (readonly [number, number, number])[] => [
-  [0, 0.012, 0.125], [0.6 * rise, 0.06, 0.155], [rise + 0.75 * curl, 0.075 + 0.35 * curl, 0.14], [rise + 0.5 * curl, 0.075 + 1.75 * curl, 0.03],
-];
+/** The bell's radius over the capital's foot: a neck that opens into a lip under the abacus. */
+const BELL_TOP = 0.735;
+const bell = (y: number): number => 0.25 + 0.11 * Math.min(1, Math.max(0, y) / BELL_TOP) ** 2.2;
 
-/**
- * A leaf at azimuth `a`, its foot at height `foot`: a ridge down its middle, its edges lying back toward the bell, its back flat between them. Its thickness
- * is square to its middle line, so where it turns over at the tip its outer face is the lower one.
- */
-function leaf(b: MeshBuilder, a: number, foot: number, rise: number, curl: number): void {
+/** A leaf's middle line: height over the capital's foot, distance off the bell, half width. */
+type LeafLine = readonly (readonly [height: number, off: number, half: number])[];
+const TALL: LeafLine = [[0.1, 0.02, 0.1], [0.3, 0.05, 0.115], [0.42, 0.08, 0.085], [0.46, 0.12, 0.038], [0.43, 0.15, 0.01]];
+const UNDER_SCROLL: LeafLine = [[0.36, 0.03, 0.07], [0.49, 0.085, 0.085], [0.542, 0.15, 0.045], [0.52, 0.205, 0.012]];
+
+/** A leaf at azimuth `a`: a rib down its middle, its edges lying back toward the bell, its tip turned over. */
+function leaf(b: MeshBuilder, a: number, line: LeafLine): void {
   const out = dir(a);
-  const across = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a));
-  const front: THREE.Vector3[][] = [];
-  const line = leafLine(rise, curl);
-  line.forEach(([h, off, half], i) => {
-    const [h0, o0] = line[i - 1] ?? [h, off];
-    const [h1, o1] = line[i + 1] ?? [h, off];
-    const length = i === 0 ? 1 : Math.hypot(h1 - h0, o1 - o0);
-    const [no, ny] = i === 0 ? [1, 0] : [(h1 - h0) / length, (o0 - o1) / length];
-    const at = (s: number, by: number): THREE.Vector3 => {
-      const y = foot + h + by * ny;
-      const turn = s / bell(y);
-      return out.clone().multiplyScalar(Math.cos(turn)).addScaledVector(across, Math.sin(turn)).multiplyScalar(bell(y) + off + by * no).setY(y);
+  const across = V(Math.cos(a), 0, -Math.sin(a));
+  const rows = line.map(([h, off, half], i) => {
+    const [h0, o0] = line[i - 1] ?? [h - 0.1, off];
+    const [h1, o1] = line[i + 1] ?? [2 * h - h0, 2 * off - o0];
+    const length = Math.hypot(h1 - h0, o1 - o0) || 1;
+    // The leaf's thickness is square to its middle line, so where it turns over its outer face is the lower one.
+    const [no, ny] = [(h1 - h0) / length, (o0 - o1) / length];
+    // Every second row is drawn in a little, which reads as the leaf's lobes.
+    const lobe = i % 2 === 0 ? 1 : 0.9;
+    return (s: number, by: number): THREE.Vector3 => {
+      const y = h + by * ny;
+      const t = (s * half * lobe) / bell(y);
+      return out.clone().multiplyScalar(Math.cos(t)).addScaledVector(across, Math.sin(t)).multiplyScalar(bell(y) + off + by * no).setY(y);
     };
-    front.push([at(-half, -0.028), at(0, 0.018), at(half, -0.028)]);
   });
-  b.grid(front, { flattest: true });
-  b.grid(front.map(([l, , r]) => [r ?? new THREE.Vector3(), l ?? new THREE.Vector3()]), { flattest: true });
-  const end = (row: readonly THREE.Vector3[] | undefined, up: boolean): void => {
-    if (row !== undefined) b.polygon(up ? row : [...row].reverse());
-  };
-  end(front[0], false);
-  end(front.at(-1), true);
+  b.grid(rows.map((p) => [p(-1, -0.022), p(0, 0.02), p(1, -0.022)]), { flattest: true });
+  b.grid(rows.map((p) => [p(1, -0.022), p(-1, -0.022)]), { flattest: true });
+  const [foot, tip] = [rows[0], rows.at(-1)];
+  if (foot !== undefined) b.polygon([foot(1, -0.022), foot(0, 0.02), foot(-1, -0.022)]);
+  if (tip !== undefined) b.polygon([tip(-1, -0.022), tip(0, 0.02), tip(1, -0.022)]);
 }
 
-/** Scroll in the upright plane through `centre` along `along`, facing `normal`, as (along, height) points. */
-function scroll(b: MeshBuilder, path: readonly V2[], centre: THREE.Vector3, along: THREE.Vector3, normal: THREE.Vector3, width: number, thick: number): void {
-  scrollInto(b, path, (s, y) => centre.clone().addScaledVector(along, s).setY(y), normal, width, thick);
+/** One of the small tongues round the capital's foot, its hood leaning out over it; its edges lie in the bell. */
+function tongue(b: MeshBuilder, a: number): void {
+  const out = dir(a);
+  const across = V(Math.cos(a), 0, -Math.sin(a));
+  const p = (s: number, y: number, o: number): THREE.Vector3 => out.clone().multiplyScalar(o).addScaledVector(across, s).setY(y);
+  const row = (half: number, y: number, o: number): THREE.Vector3[] => [p(-half, y, 0.248), p(0, y + 0.004, o), p(half, y, 0.248)];
+  const rows = [row(0.054, 0.05, 0.281), row(0.054, 0.15, 0.292), row(0.04, 0.188, 0.32), row(0, 0.212, 0.262)];
+  b.grid(rows);
+  // Its back, in the bell, and its foot.
+  b.grid(rows.map(([l, , r]) => [r ?? out, l ?? out]));
+  const [l, c, r] = rows[0] ?? [];
+  if (l !== undefined && c !== undefined && r !== undefined) b.polygon([c, l, r]);
 }
 
-/** The capital for D = 1, its foot on y = 0. */
-function capitalInto(b: MeshBuilder): void {
-  const high = CORINTHIAN_HEIGHT;
-  const under = high - high / 7;
-  const pen = new ProfilePen(0, 0).to(bell(0), 0).to(bell(0.5 * under), 0.5 * under).to(bell(0.95 * under), 0.95 * under).to(0.52, under - 0.02).to(0.49, under + 0.004).to(0, under + 0.004);
-  latheInto(b, pen.open(), { segments: 8 });
-  for (let k = 0; k < 8; k++) {
-    const a = (k * Math.PI) / 4;
-    leaf(b, a, 0.03, 0.44, 0.09);
-    leaf(b, a + Math.PI / 8, 0, 0.22, 0.085);
-    // The stalk between two upper leaves, a flared cup on a stem.
-    const mark = b.vertexCount;
-    latheInto(b, new ProfilePen(0, 0.4).to(0.042, 0.42).to(0.075, 0.645).to(0, 0.62).open(), { segments: 3 });
-    const at = dir(a + Math.PI / 8).multiplyScalar(bell(0.5) + 0.02);
-    b.transform(mark, new THREE.Matrix4().makeTranslation(at.x, 0, at.z));
+/** A five-petalled palmette in front of the abacus on the side at azimuth `a`. */
+function palmette(b: MeshBuilder, a: number): void {
+  const mark = b.vertexCount;
+  const [x0, y0, z0] = [0, 0.655, 0.335];
+  for (const [t, long] of [[-1.05, 0.105], [-0.52, 0.15], [0, 0.185], [0.52, 0.15], [1.05, 0.105]] as const) {
+    const along = V(Math.sin(t), Math.cos(t), 0);
+    const side = V(Math.cos(t), -Math.sin(t), 0);
+    const q = (l: number, s: number, z: number): THREE.Vector3 => V(x0, y0, z0 + z).addScaledVector(along, l * long).addScaledVector(side, s);
+    b.grid([[q(0, -0.012, -0.05), q(0, 0, 0.03), q(0, 0.012, -0.05)], [q(0.62, -0.036, 0), q(0.62, 0, 0.075), q(0.62, 0.036, 0)], [q(1, 0, 0.055), q(1, 0, 0.055), q(1, 0, 0.055)]]);
+    b.grid([[q(0, 0.012, -0.05), q(0, -0.012, -0.05)], [q(0.62, 0.036, 0), q(0.62, -0.036, 0)], [q(1, 0, 0.055), q(1, 0, 0.055)]]);
+    b.polygon([q(0, 0.012, -0.05), q(0, 0, 0.03), q(0, -0.012, -0.05)]);
   }
-  const Y = new THREE.Vector3(0, 1, 0);
-  for (let k = 0; k < 4; k++) {
-    // A volute under each corner of the abacus.
-    const out = dir(Math.PI / 4 + (k * Math.PI) / 2);
-    const side = Y.clone().cross(out);
-    const eye = under - 0.13;
-    scroll(b, [[0.44, 0.6], [0.56, 0.93 * eye], ...spiral(0.75, eye, 0.12, 0.034, Math.PI / 2, 1.25, 7, true)], new THREE.Vector3(), out, side, 0.1, 0.042);
-    discInto(b, out.clone().multiplyScalar(0.75).setY(eye), side, 0.046, 0.13, 5);
-    // Two helices meet under the flower on each side.
-    const front = dir((k * Math.PI) / 2);
-    const right = Y.clone().cross(front);
-    for (const s of [1, -1]) {
-      const coil = spiral(0.09 * s, under - 0.14, 0.06, 0.022, s > 0 ? 0 : Math.PI, 0.95, 3, s < 0);
-      scroll(b, [[0.19 * s, 0.62], ...coil], front.clone().multiplyScalar(0.49), right, front, 0.07, 0.03);
-    }
-    const mark = b.vertexCount;
-    latheInto(b, new ProfilePen(0, -0.03).to(0.085, -0.01).to(0.05, 0.035).to(0, 0.055).open(), { segments: 5 });
-    b.transform(mark, new THREE.Matrix4().makeRotationY((k * Math.PI) / 2).multiply(new THREE.Matrix4().makeTranslation(0, under + 0.075, 0.6)).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2)));
-  }
-  abacus(b, under, high);
+  b.transform(mark, new THREE.Matrix4().makeRotationY(a));
 }
 
-/** The abacus: four sides hollowed toward the bell between corners cut square to the diagonal, a fillet under a rounded edge. */
-function abacus(b: MeshBuilder, foot: number, top: number): void {
+/** The abacus's plan: four sides hollowed toward the bell between corners cut square to the diagonal, counter-clockwise from above as (x, z). */
+function abacusPlan(half: number): V2[] {
   const steps = 3;
-  const plan = (half: number): V2[] => {
-    const side = Array.from({ length: steps + 1 }, (_, k): V2 => {
-      const t = (2 * k) / steps - 1;
-      return [(half - 0.035) * t, half - 0.1 * (1 - t * t)];
-    });
-    return [[1, 0], [0, -1], [-1, 0], [0, 1]].flatMap(([c = 1, s = 0]) => side.map(([x, z]): V2 => [x * c - z * s, x * s + z * c]));
-  };
-  const h = top - foot;
-  const levels = [[0.67, 0], [0.64, 0.5], [0.67, 0.84], [0.67, 1]].map(([half = 0, t = 0]) => plan(half).map(([x, z]) => new THREE.Vector3(x, foot + t * h, z)));
-  for (let j = 0; j + 1 < levels.length; j++) {
-    const [lower, upper] = [levels[j] ?? [], levels[j + 1] ?? []];
+  const side = Array.from({ length: steps + 1 }, (_, k): V2 => {
+    const t = (2 * k) / steps - 1;
+    return [(half - 0.03) * t, half - 0.062 * (1 - t * t)];
+  });
+  return [[1, 0], [0, -1], [-1, 0], [0, 1]].flatMap(([c = 1, s = 0]) => side.map(([x, z]): V2 => [x * c - z * s, x * s + z * c]));
+}
+
+/** The capital, its foot on y = 0, with the ornament that stands at the azimuths `shown` accepts. */
+function capitalInto(b: MeshBuilder, shown: (azimuth: number) => boolean = () => true): void {
+  const ring = (y0: number, y1: number, r: number, bulge: number): Turn[] => [[r, y0, 0.5, -1], [r + bulge, (y0 + y1) / 2, 1, 0], [r, y1, 0.3, 1]];
+  turn(b, [ring(0, 0.052, 0.25, 0.03)], 16);
+  disc(b, 0.25, 0, 16, false);
+  disc(b, 0.25, 0.052, 16, true);
+  disc(b, 0.25, 0.05, 12, false);
+  turn(b, [[[0.25, 0.05, 1, 0], [bell(0.45), 0.45, 1, -0.2], [bell(0.62), 0.62, 1, -0.6], [bell(BELL_TOP), BELL_TOP, 1, -0.8]], [[bell(BELL_TOP), BELL_TOP, 0, 1], [0, BELL_TOP, 0, 1]]], 12);
+  const round = (n: number, draw: (azimuth: number) => void, from = 0): void => { for (let k = 0; k < n; k++) if (shown(from + (k * 2 * Math.PI) / n)) draw(from + (k * 2 * Math.PI) / n); };
+  round(15, (a) => { tongue(b, a); });
+  round(8, (a) => { leaf(b, a, TALL); });
+  round(4, (corner) => {
+    leaf(b, corner, UNDER_SCROLL);
+    // A scroll rises out of the leaves and turns down under the abacus's corner, a button at its eye on either cheek.
+    const out = dir(corner);
+    const side = UP.clone().cross(out);
+    const [cx, cy] = [0.45, 0.648];
+    scrollInto(b, [[0.285, 0.4], [0.335, 0.6], ...spiral(cx, cy, 0.085, 0.026, Math.PI * 0.62, 1.05, 5, true)], (s, y) => out.clone().multiplyScalar(s).setY(y), side, 0.088, 0.027);
+    discInto(b, out.clone().multiplyScalar(cx).setY(cy), side, 0.032, 0.12, 5);
+  }, Math.PI / 4);
+  round(4, (azimuth) => {
+    // The small scrolls on each side, turning in under the palmette.
+    const front = dir(azimuth);
+    const right = UP.clone().cross(front);
+    for (const s of [1, -1]) {
+      const coil = spiral(0.066, 0.66, 0.047, 0.016, Math.PI * 0.12, 0.85, 4, false);
+      tube(b, [[0.155, 0.44], [0.135, 0.56], ...coil].map(([x = 0, y = 0], i) => front.clone().multiplyScalar(0.345 + Math.min(0.03, i * 0.012)).addScaledVector(right, s * x).setY(y)), (t) => 0.0165 * (1 - 0.35 * t), 3);
+    }
+    palmette(b, azimuth);
+  });
+  // The abacus: a hollow under a fillet and a flat face.
+  const levels = ([[0.372, BELL_TOP - 0.004], [0.354, 0.764], [0.366, 0.79], [0.392, 0.801], [0.392, CAPITAL]] as const).map(([half, y]) => abacusPlan(half).map(([x, z]) => V(x, y, z)));
+  levels.slice(1).forEach((upper, j) => {
+    const lower = levels[j] ?? [];
     lower.forEach((p, k) => {
       const n = (k + 1) % lower.length;
       b.polygon([p, lower[n] ?? p, upper[n] ?? p, upper[k] ?? p]);
     });
-  }
-  const [X, Z] = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 1)];
-  b.planar(plan(0.67), [], new THREE.Vector3(0, foot, 0), X, Z);
-  b.planar(plan(0.67).map(([x, z]) => [z, x] as const), [], new THREE.Vector3(0, top, 0), Z, X);
+  });
+  const [X, Z] = [V(1, 0, 0), V(0, 0, 1)];
+  b.planar(abacusPlan(0.372), [], V(0, BELL_TOP - 0.004, 0), X, Z);
+  b.planar(abacusPlan(0.392).map(([x, z]) => [z, x] as const), [], V(0, CAPITAL, 0), Z, X);
 }
 
-/** The whole column in one piece. */
-export function stairColumn(diameter: number, height: number): THREE.BufferGeometry {
+/** Moves every vertex by `to`, and its normal by what that does to the surface there. */
+function warp(g: THREE.BufferGeometry, to: (p: THREE.Vector3) => THREE.Vector3): THREE.BufferGeometry {
+  const [position, normal] = [g.getAttribute('position'), g.getAttribute('normal')];
+  const [p, n, e] = [new THREE.Vector3(), new THREE.Vector3(), 1e-4];
+  const m = new THREE.Matrix3();
+  for (let i = 0; i < position.count; i++) {
+    p.fromBufferAttribute(position, i);
+    n.fromBufferAttribute(normal, i);
+    const q = to(p.clone());
+    const [dx, dy, dz] = [V(e, 0, 0), V(0, e, 0), V(0, 0, e)].map((d) => to(p.clone().add(d)).sub(q).divideScalar(e)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3];
+    m.set(dx.x, dy.x, dz.x, dx.y, dy.y, dz.y, dx.z, dy.z, dz.z).invert().transpose();
+    n.applyMatrix3(m).normalize();
+    position.setXYZ(i, q.x, q.y, q.z);
+    normal.setXYZ(i, n.x, n.y, n.z);
+  }
+  return g;
+}
+
+/** The whole column in one piece (`stair.column`), its front toward +Z; what its capital would show the pier close behind it is left out. */
+export function stairColumn(): THREE.BufferGeometry {
   const b = new MeshBuilder();
-  const foot = height - CORINTHIAN_HEIGHT * diameter;
-  const spec: ShaftSpec = { diameter, height: foot - BASE_HEIGHT * diameter, taper: TAPER, fluted: true, flutes: FLUTES, detail: 'low' };
+  const D = COLUMN.d;
+  const base = BASE_HEIGHT * D;
+  const spec: ShaftSpec = { diameter: D, height: FOOT - base, taper: TAPER, fluted: true, flutes: FLUTES, detail: 'low' };
   turnedColumnInto(b, spec, CUT);
-  disc(b, shaftRadius(spec, spec.height), foot, FLUTES, true);
+  disc(b, shaftRadius(spec, spec.height), FOOT, FLUTES, true);
   const mark = b.vertexCount;
-  capitalInto(b);
-  b.transform(mark, new THREE.Matrix4().makeScale(diameter, diameter, diameter).setPosition(0, foot, 0));
+  capitalInto(b, (a) => Math.cos(a) > -0.9);
+  b.transform(mark, new THREE.Matrix4().makeTranslation(0, FOOT, 0));
+  const slim = PLINTH / ((PLINTH_WIDTH / 2) * D);
+  return warp(b.build(), (p) => {
+    const k = slim + (1 - slim) * Math.min(1, Math.max(0, (p.y - D / 6) / (base - D / 6)));
+    return p.set(p.x * k, p.y, p.z * k);
+  });
+}
+
+/** Half the corner piers' width, and the flutes on each of their two free faces. */
+const PIER = { half: 0.3, flutes: 5 } as const;
+
+/** A flat fluted face on z = `PIER.half` between two heights, five channels with round ends. */
+function flutedFace(b: MeshBuilder, y0: number, y1: number): void {
+  const w = PIER.half;
+  const pitch = (2 * w - 0.05) / PIER.flutes;
+  const half = pitch * 0.38;
+  const rows = [[y0, 0], [y0 + half * 0.3, 0.72], [y0 + half, 1], [y1 - half, 1], [y1 - half * 0.3, 0.72], [y1, 0]] as const;
+  const centre = (i: number): number => (i - (PIER.flutes - 1) / 2) * pitch;
+  for (let i = 0; i < PIER.flutes; i++) {
+    b.grid(rows.map(([y, e]) => [0, 1, 2, 3].map((k) => V(centre(i) - half * e * Math.cos((k * Math.PI) / 3), y, w - half * 0.9 * e * Math.sin((k * Math.PI) / 3)))));
+  }
+  rows.slice(1).forEach(([y, e], j) => {
+    const [u, f] = rows[j] ?? [y, e];
+    for (let i = 0; i <= PIER.flutes; i++) {
+      const left = (s: number): number => (i === 0 ? -w : centre(i - 1) + half * s);
+      const right = (s: number): number => (i === PIER.flutes ? w : centre(i) - half * s);
+      b.polygon([V(left(f), u, w), V(right(f), u, w), V(right(e), y, w), V(left(e), y, w)]);
+    }
+  });
+}
+
+/** A corner pier (`stair.column`): its free faces look toward +Z and +X, and the walls hide the other two. */
+export function stairPier(): THREE.BufferGeometry {
+  const b = new MeshBuilder();
+  const w = PIER.half;
+  const plan = rectPlan(-w - 0.02, -w - 0.13, w, w);
+  risen(b, plan, [[PLINTH - w, 0], [PLINTH - w, 0.1], [0.095, 0.1], [0.12, 0.122], [0.12, 0.155], [0.095, 0.175], [0.075, 0.175], [0.075, 0.188], [0.05, 0.215], [0.07, 0.243], [0.07, 0.25], [0.085, 0.262], [0.085, 0.288], [0.07, 0.3], [0.03, 0.3], [0.03, 0.312], [0.008, 0.34], [0, 0.36]]);
+  const [y0, y1] = [0.36, FOOT - 0.1];
+  for (const turnBy of [0, Math.PI / 2]) {
+    const mark = b.vertexCount;
+    flutedFace(b, y0, y1);
+    b.transform(mark, new THREE.Matrix4().makeRotationY(turnBy));
+  }
+  const [l, k] = [-w - 0.02, -w - 0.13];
+  b.polygon([V(l, y0, k), V(l, y0, w), V(l, y1, w), V(l, y1, k)]);
+  b.polygon([V(w, y0, k), V(l, y0, k), V(l, y1, k), V(w, y1, k)]);
+  b.polygon([V(w, y0, -w), V(w, y0, k), V(w, y1, k), V(w, y1, -w)]);
+  b.polygon([V(l, y0, w), V(-w, y0, w), V(-w, y1, w), V(l, y1, w)]);
+  b.polygon([V(l, y0, w), V(l, y0, k), V(w, y0, k), V(w, y0, w)]);
+  b.polygon([V(l, y1, k), V(l, y1, w), V(w, y1, w), V(w, y1, k)]);
+  risen(b, plan, [[0, y1], [0.022, y1 + 0.02], [0.022, FOOT - 0.01], [0, FOOT]]);
+
+  // The round capital on a square bell: squared at its foot, and as it is by the scrolls.
+  const crown = new MeshBuilder();
+  // The walls hide two of its sides and the corner between them.
+  capitalInto(crown, (a) => Math.sin(a) > -0.75 && Math.cos(a) > -0.75);
+  const square = warp(crown.build(), (p) => {
+    const r = Math.hypot(p.x, p.z);
+    if (r < 1e-9) return p;
+    const side = (0.98 * w) / 0.25 / (Math.max(Math.abs(p.x), Math.abs(p.z)) / r);
+    // Rounded a little, as the corner leaves are, and fading out as the bell reaches the scrolls.
+    const share = 1 - THREE.MathUtils.smoothstep(p.y, 0.12, 0.6);
+    const k = 1 + (Math.min(side, 1.52) - 1) * share;
+    return p.set(p.x * k, p.y, p.z * k);
+  });
+  b.append(square, new THREE.Matrix4().makeTranslation(0, FOOT, 0));
   return b.build();
 }

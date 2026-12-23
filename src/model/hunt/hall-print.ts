@@ -11,6 +11,7 @@ import { MeshBuilder } from '../lib/index.js';
 import { seededRandom } from '../lib/organic.js';
 import { textureUniform } from '../texture-uniform.js';
 import { pictures, type Cell } from './hall-pictures.js';
+import { dishes } from './stair-dishes.js';
 
 const SHEET = { width: 2048, height: 2048 } as const;
 const cell = (x: number, y: number, w: number, h: number): Cell => ({ x, y, w, h });
@@ -312,6 +313,7 @@ function draw(texture: Texture): Texture {
     ctx.fillRect(0, 0, w, h);
   });
   pictures(ctx, on);
+  dishes(ctx, on);
   hangingSigns(ctx);
   plan(ctx);
   tablet(ctx);

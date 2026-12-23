@@ -193,12 +193,26 @@ export const CENTRE_COLUMN_X = [-3.79, -1.26, 1.28, 3.82] as const;
 export const HALL_ARCH_SPRING_Y = 14.0;
 export const BALCONY_RAIL_H = 1.05;
 
-// --- Grand Staircase (interior.md, The Grand Staircase; map Z − 3.1) --------------------------------
-export const STAIR_HALF = 3.69;
-export const STAIR_FOOT_Z = -36.57;
+// --- Grand Staircase (interior.md, The Grand Staircase; ./stair-dims.ts has the rest of its sizes) ---
+/** Half the clear width between the side walls. */
+export const STAIR_HALF = 3.1;
+/** The back of the side walls and of the arcades over them: where the galleries beside the stair begin. */
+export const STAIR_OUTER_X = 4.32;
+/** Risers of the two flights: the photographer of interior-images.md #8 stands on the landing 22 risers under the second floor. */
+export const STAIR_RISERS = { lower: 24, upper: 22 } as const;
+/**
+ * The landing's two edges and the edge of the topmost step, as the floor map draws them; the treads between are alike. P3's steps, and the post on which its
+ * handrail ends, fit these lines within 0.1 m on the building's own storey, which is 0.43 m lower than the model's.
+ */
 export const STAIR_MID_FRONT_Z = -46.87;
 export const STAIR_MID_BACK_Z = -49.88;
 export const STAIR_TOP_Z = -56.89;
+/** One tread's depth, in both flights. */
+export const STAIR_GOING = (STAIR_MID_BACK_Z - STAIR_TOP_Z) / (STAIR_RISERS.upper - 1);
+export const STAIR_FOOT_Z = STAIR_MID_FRONT_Z + (STAIR_RISERS.lower - 1) * STAIR_GOING;
+/** The end walls' faces toward the stair: the east one over the way in from the hall, and the west one before the cross hall. */
+export const STAIR_EAST_Z = -33.7;
+export const STAIR_WEST_Z = -59.2;
 export const CROSS_HALL_FRONT_Z = -59.74;
 /**
  * The cross hall's back face: its stone back wall, 0.8 m thick with the round-arched doorway into gallery 600 (./stair.ts), stands on the core's east face,
