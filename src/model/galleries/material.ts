@@ -143,10 +143,10 @@ export function canvasMaterial(source: DataTexture | (() => DataTexture), name: 
       diffuseColor.rgb *= 1.65 * texture(artAtlas, (slot * side + cell) / vec2(textureSize(artAtlas, 0))).rgb;
     }
     if (vColor.b == 0. || vColor.b > .99999) {
-      // The 30 mm raised lip blocks more of the picture light along the top.
-      vec2 gap = (.5 - abs(pos)) * vWorkSize;
+      // The 30 mm raised lip blocks more of the picture light along the top. A canvas seen edge-on is sampled past its rim, where these would run below nought.
+      vec2 gap = max(vec2(0.), .5 - abs(pos)) * vWorkSize;
       float edge = min(gap.x, gap.y);
-      float upper = (.5 + pos.y) * vWorkSize.y;
+      float upper = max(0., .5 + pos.y) * vWorkSize.y;
       diffuseColor.rgb *= (1. - .28 * exp(-edge * 205.)) * (1. - .41 * exp(-upper * 86.));
     }
   } else if (vColor.b > 0. && vColor.b < .985) {

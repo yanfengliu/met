@@ -10,7 +10,7 @@ import type { BufferGeometry } from 'three';
 import type { Kit } from '../../build/types.js';
 import { drawn, drawnSolid, tone } from '../mmw/armor-mesh.js';
 import { hallFlags, hallStone } from '../mmw/armor-relief.js';
-import { HALL_NAVE_ROOF_EAVES_Y, HALL_NAVE_WALL, L1, L2, ROOF_Y, VAUX_HALL_EAST_Z, VAUX_HALL_WEST_Z } from './constants.js';
+import { HALL_NAVE_ROOF_EAVES_Y, HALL_NAVE_ROOF_PITCH_DEG, HALL_NAVE_WALL, L1, L2, ROOF_Y, VAUX_HALL_EAST_Z, VAUX_HALL_WEST_Z } from './constants.js';
 import { INTERIOR } from './layout.js';
 import { core } from './materials.js';
 import { FACE, HALF, LINES, MIDDLES, STRETCH, WINDOW } from './medieval-dims.js';
@@ -18,6 +18,7 @@ import { hallLining } from './medieval-ends.js';
 import { hallGlass, windowGlass } from './medieval-glass.js';
 import { arcadeBay, clerestoryBay, patch, pier, PLASTER, wallOver } from './medieval-shell.js';
 import { FACING, placed } from './shapes.js';
+import { NAVE_RIDGE_Y } from './vaux-shell.js';
 
 const [AX0, , AX1] = INTERIOR.a;
 
@@ -56,14 +57,17 @@ const outside = (): BufferGeometry => drawn('hall-outside', (pen) => {
   }
   patch(pen, arc, 1, (i, j) => { const [x, y] = head[i] ?? [0, 0]; return [x, y, j === 0 ? z : -WINDOW.deep]; }, (i) => [-(head[i]?.[0] ?? 0), WINDOW.y - (head[i]?.[1] ?? 0), 0]);
 });
-/** Under those roofs they are the second-floor galleries' inner walls, in one length a side; and a board over the vault, under the roof, which keeps the dark of the attic out of the hall's traced light. */
+/** Under those roofs they are the second-floor galleries' inner walls, in one length a side; and boards over the vault, under the roof, which keep the dark of the attic out of the hall's traced light. */
 const inside = (): BufferGeometry => drawn('hall-inside', (pen) => {
   pen.use(PLASTER);
   for (const s of [-1, 1]) {
     const x = s * (FACE + HALL_NAVE_WALL);
     patch(pen, 1, 1, (i, j) => [x, j === 0 ? L2 : ROOF_Y, i === 0 ? VAUX_HALL_WEST_Z : VAUX_HALL_EAST_Z], () => [s, 0, 0]);
   }
-  patch(pen, 1, 1, (i, j) => [i === 0 ? -FACE : FACE, L1 + 20.6, j === 0 ? VAUX_HALL_WEST_Z : VAUX_HALL_EAST_Z], () => [0, 1, 0]);
+  const fall = Math.tan((HALL_NAVE_ROOF_PITCH_DEG * Math.PI) / 180);
+  for (const s of [-1, 1]) {
+    patch(pen, 1, 1, (i, j) => { const x = (s < 0 ? i - 1 : i) * FACE; return [x, NAVE_RIDGE_Y - 0.29 - Math.abs(x) * fall, j === 0 ? VAUX_HALL_WEST_Z : VAUX_HALL_EAST_Z]; }, () => [s * fall, 1, 0]);
+  }
 });
 
 /** The clerestory with its windows, the vault, the end walls and the aisles' linings. */

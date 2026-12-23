@@ -12,6 +12,7 @@ import type { BufferGeometry } from 'three';
 import type { Kit, StepDef } from '../../build/types.js';
 import { hippedSkylight, MeshBuilder, sheet } from '../lib/index.js';
 import { palette } from '../palette.js';
+import { skyGlass } from '../roofscape/sky-glass.js';
 import { END_ROOF_Y, LEVEL_2_NORTH, SLAB } from './dims.js';
 import { mmwMaterials } from './materials.js';
 import { merged } from './merge.js';
@@ -270,8 +271,8 @@ function buildGarden(kit: Kit): void {
 function buildSkylight(kit: Kit): void {
   const glass = hippedSkylight({ width: Z1 - Z0, length: X1 - X0, pitch: 30, curbHeight: 0.35, bays: 8 });
   const m = placed((X0 + X1) / 2, END_ROOF_Y + 0.5, (Z0 + Z1) / 2, Math.PI / 2);
-  kit.add(glass.frame, palette.metalDark, m);
-  kit.add(glass.glass, palette.glass, m);
+  kit.add(glass.frame, palette.plaster, m);
+  kit.add(glass.glass, skyGlass, m);
 }
 
 

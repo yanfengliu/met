@@ -180,8 +180,15 @@ export const FROG_BASE = { ...poolBase, id: 12547, facing: Math.PI * 78 / 180, z
 export const POOL_CAP_LIP = .014;
 export const FROG_CENTRE = [.0034, .0354] as const;
 
-/** M: 70 ft (21.3 m) from the court floor to the skylight, as built in 1980 (Christian Science Monitor, 19 June 1980). */
-export const COURT_EAVE_Y = MAIN_FLOOR_Y + 21.3;
+/**
+ * The foot of the court's glass ridges, 24.05, M ±0.7 m: the architects' aerial photograph, its camera solved (exterior.md section 7). The ridges rise to 25.7;
+ * 70 ft (21.3 m) from the court floor to the skylight, as built in 1980 (Christian Science Monitor, 19 June 1980), lies between the two over the lower pavement.
+ */
+export const COURT_EAVE_Y = MAIN_FLOOR_Y + 19.94;
+/** The foot of its short glass slope to the east, on the block line Z −96 (the same photograph). */
+export const COURT_EAST_FOOT_Y = COURT_EAVE_Y - 4.0;
+/** The head of the court's west glass wall, 19.11: there the long slope of glass begins (the same photograph). */
+export const CURTAIN_TOP = MAIN_FLOOR_Y + 15.0;
 /**
  * E: the balcony level round the court, west over the cafe and east over the walk (P5: both balconies' slab edges about 5.9 m over the court floor, measured against
  * the bank facade's width), and the galleries' second floor above (map floors 1M and 2).

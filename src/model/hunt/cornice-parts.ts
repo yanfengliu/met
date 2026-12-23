@@ -229,38 +229,43 @@ export function bracketPlaces(origin: V3, t: V3, centres: readonly number[], cof
 export function atticCrown(path: readonly V3[]): THREE.BufferGeometry {
   return cached('hunt-attic-crown', { path }, () => {
     const b = new CarvedBuilder();
-    const H = ATTIC_CORNICE_TOP_Y - ATTIC_CORNICE_BOTTOM_Y;
-    const foot = path[0]?.[1] ?? 0;
-    b.joints = 'upright';
-    const cornice = new ProfilePen(0, 0)
-      .to(0.03, 0).to(0.03, 0.05).quarter(0.05, 0.09, true, 2).to(0.08, 0.16).to(0.1, 0.17).to(0.1, 0.21).quarter(0.14, 0.27, true, 3).to(0.24, 0.49).to(0.4, 0.5).to(0.4, 0.66)
-      .to(0.42, 0.67).to(0.42, 0.7).to(0.435, 0.705).cyma(0.08, 0.135, 'recta', 2).to(0.53, 0.85).to(0.53, H - 0.02).to(0.5, H).to(0, H)
-      .close();
-    b.soot = (_x, y) => {
-      const h = y - foot;
-      // The ovolo is dark between its pale eggs.
-      return h > 0.845 ? 0.9 : h > 0.695 ? 0.45 : h > 0.495 ? 0.22 : h > 0.2 ? 0.7 : 0.25;
-    };
-    sweepInto(b, cornice, path);
-    // The course slopes to shed water onto the cornice; the parapet's top overhangs a little.
-    const [low, course, top] = [H - 0.01, CREST_FOOT_Y - ATTIC_CORNICE_BOTTOM_Y, CREST_PARAPET_Y - ATTIC_CORNICE_BOTTOM_Y];
-    const crest = new ProfilePen(-0.3, low).to(0.47, low).to(CREST_D, low + 0.07).to(CREST_D, course - 0.03).to(CREST_D - 0.03, course).to(0.3, course).to(0.3, top - 0.06).to(0.33, top - 0.05).to(0.33, top).to(-0.1, top).to(-0.1, course).to(-0.3, course).close();
-    b.soot = (_x, y) => {
-      const h = y - foot;
-      return h > top - 0.055 ? 0.95 : h > course + 0.01 ? 0.4 : h > course - 0.05 ? 0.6 : 0.26;
-    };
-    sweepInto(b, crest, path);
-    b.joints = 'none';
-    b.soot = 0.02;
-    for (const m of runOf(path, 0.184, 0.2, 0.13)) {
-      const o = new THREE.Vector3().setFromMatrixPosition(m);
-      const [t, z] = [new THREE.Vector3().setFromMatrixColumn(m, 0), new THREE.Vector3().setFromMatrixColumn(m, 2)];
-      // The eggs hang on the ovolo, so they lean out and down.
-      const v = Y.clone().multiplyScalar(0.88).addScaledVector(z, 0.47);
-      studInto(b, o.addScaledVector(z, 0.18).addScaledVector(Y, 0.345), t, v, 0.066, 0.125, 0.06, 6, { sink: 0.04 });
-    }
+    atticCrownInto(b, path);
     return b.build();
   });
+}
+
+/** The same into a builder of its own; `eggs` off along the flanks, too far from any eye to show them. */
+export function atticCrownInto(b: CarvedBuilder, path: readonly V3[], eggs = true): void {
+  const H = ATTIC_CORNICE_TOP_Y - ATTIC_CORNICE_BOTTOM_Y;
+  const foot = path[0]?.[1] ?? 0;
+  b.joints = 'upright';
+  const cornice = new ProfilePen(0, 0)
+    .to(0.03, 0).to(0.03, 0.05).quarter(0.05, 0.09, true, 2).to(0.08, 0.16).to(0.1, 0.17).to(0.1, 0.21).quarter(0.14, 0.27, true, 3).to(0.24, 0.49).to(0.4, 0.5).to(0.4, 0.66)
+    .to(0.42, 0.67).to(0.42, 0.7).to(0.435, 0.705).cyma(0.08, 0.135, 'recta', 2).to(0.53, 0.85).to(0.53, H - 0.02).to(0.5, H).to(0, H)
+    .close();
+  b.soot = (_x, y) => {
+    const h = y - foot;
+    // The ovolo is dark between its pale eggs.
+    return h > 0.845 ? 0.9 : h > 0.695 ? 0.45 : h > 0.495 ? 0.22 : h > 0.2 ? 0.7 : 0.25;
+  };
+  sweepInto(b, cornice, path);
+  // The course slopes to shed water onto the cornice; the parapet's top overhangs a little.
+  const [low, course, top] = [H - 0.01, CREST_FOOT_Y - ATTIC_CORNICE_BOTTOM_Y, CREST_PARAPET_Y - ATTIC_CORNICE_BOTTOM_Y];
+  const crest = new ProfilePen(-0.3, low).to(0.47, low).to(CREST_D, low + 0.07).to(CREST_D, course - 0.03).to(CREST_D - 0.03, course).to(0.3, course).to(0.3, top - 0.06).to(0.33, top - 0.05).to(0.33, top).to(-0.1, top).to(-0.1, course).to(-0.3, course).close();
+  b.soot = (_x, y) => {
+    const h = y - foot;
+    return h > top - 0.055 ? 0.95 : h > course + 0.01 ? 0.4 : h > course - 0.05 ? 0.6 : 0.26;
+  };
+  sweepInto(b, crest, path);
+  b.joints = 'none';
+  b.soot = 0.02;
+  if (eggs) for (const m of runOf(path, 0.184, 0.2, 0.13)) {
+    const o = new THREE.Vector3().setFromMatrixPosition(m);
+    const [t, z] = [new THREE.Vector3().setFromMatrixColumn(m, 0), new THREE.Vector3().setFromMatrixColumn(m, 2)];
+    // The eggs hang on the ovolo, so they lean out and down.
+    const v = Y.clone().multiplyScalar(0.88).addScaledVector(z, 0.47);
+    studInto(b, o.addScaledVector(z, 0.18).addScaledVector(Y, 0.345), t, v, 0.066, 0.125, 0.06, 6, { sink: 0.04 });
+  }
 }
 
 /**

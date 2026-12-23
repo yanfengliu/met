@@ -8,6 +8,7 @@ import { Color, DoubleSide, MeshPhysicalMaterial, MeshStandardMaterial } from 't
 
 import { carvingMaterial } from '../collection/sculpture/far.js';
 import { surfaced } from '../finishes.js';
+import { reflecting } from '../roofscape/sky-glass.js';
 
 function stone(name: string, colour: string, roughness: number): MeshStandardMaterial {
   return new MeshStandardMaterial({ name, color: new Color(colour), roughness, metalness: 0 });
@@ -28,8 +29,10 @@ export const areaMaterials = Object.freeze({
     material.emissiveIntensity = 0.52;
     return material;
   })(),
-  /** Clear glazing seen from inside and out: roofs, the west curtain wall, balcony fronts. */
+  /** Clear glazing seen from both sides: balcony fronts, the stair's cheeks, the lamps' shades. */
   clearGlass: sheet('rn-clearGlass', '#b4c6d2', 0.24, 0.05),
+  /** The roofs' and the west wall's: as clear from inside, a mirror from outside (../roofscape/sky-glass.ts). */
+  mirrorGlass: reflecting(sheet('rn-mirrorGlass', '#b4c6d2', 0.24, 0.05)),
   /** White-painted steel: the Sackler mullions and fins, the Engelhard Court's tubular roof frame (interior.md: #d8dcdc and #f0efec). */
   whiteSteel: new MeshStandardMaterial({ name: 'rn-whiteSteel', color: new Color('#eeede9'), roughness: 0.45, metalness: 0.1 }),
   /** The same white steel above the Sackler's stippled ceiling, which diffuses the sun, so its bars and girders cast no stripes on the gallery. */

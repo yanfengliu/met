@@ -119,8 +119,9 @@ export const BLOCK = {
     { half: 0.65, front: 2.04, y0: 3.98, y1: 4.86, stones: 1, rough: 0 },
   ],
 } as const;
-/** The attic wall's back face (the hall's roof meets it). */
+/** The attic wall's back face (the hall's roof meets it), and how far back it runs along the hall's flanks: the orthophoto shows its crest on both, and the architects' aerial photograph its coping within 3 px (exterior.md section 7). */
 export const ATTIC_BACK_Z = -1.2;
+export const FLANK_BACK_Z = -33.4;
 
 // --- Arches (S7 at 1:1, depth-corrected) --------------------------------------------------------
 export const ARCH_SPRING_Y = HUNT_ARCH_SPRING_Y;

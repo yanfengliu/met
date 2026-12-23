@@ -1,7 +1,7 @@
 /**
  * Hunt wing, the limestone walls (1898–1900): the pavilion's front wall in two layers (a smooth skin with the arches' outer order and the niches,
  * and the thick body behind it with the inner order), its banded ends (./pier-parts.ts), the flanking extensions' fronts, the side walls on the
- * McKim, Mead & White seams, and the Great Hall's end and west walls that rise above the extensions' roofs.
+ * McKim, Mead & White seams, and the Great Hall's end and west walls up to the extensions' roofs.
  * Evidence: S7 (Schneider 2019) at 1:1 for the arches, piers and extensions; S7 and Hałun 2023 (fountain) for the banded ends; floor map for the hall walls.
  */
 import type { Kit, StepDef } from '../../build/types.js';
@@ -48,11 +48,8 @@ import { at, box } from './shapes.js';
 /** Banded rustication on the flanks' base: courses of 0.6 m with 9 cm channels 8 cm deep (S7, S9). */
 const RUSTICATION = { course: 0.6, joint: 0.09, depth: 0.08 } as const;
 
-/**
- * Eaves of the Great Hall's roof on its end and west walls and behind the attic: just under the sight lines over the wings' parapets (S9 from the
- * north-east and S7 from the avenue show only sky beside and above the pavilion), so the roof rises from here toward its skylight.
- */
-export const HALL_EAVES_Y = 22.8;
+/** Top of the Great Hall's end and west walls: the wings' roofs lie over it, and from there the attic runs up along the hall's flanks (./entablature.ts) and across its back (./roof.ts). */
+export const HALL_WALL_TOP_Y = CORNICE_TOP_Y + 0.1;
 /** The Grand Staircase's barrel vault springs here, 3.9 m to its crown (./stair-dims.ts), and the hall's west wall opens to it. */
 export const STAIR_VAULT_SPRING_Y = 18.47;
 /** Top of the stair hall's walls, where its pitched roof sits. */
@@ -107,9 +104,9 @@ function extensionFront(kit: Kit, x0: number, x1: number): void {
   kit.add(front, palette.limestone, at(cx, FOUNDATION_TOP, EXT_FACE_Z));
 }
 
-/** The Great Hall's end walls (doors at both floors) and west wall (the stair's arched opening, doors), up to the eaves above the wings' roofs. */
-function hallWalls(kit: Kit, floor: number, wingTop: number): void {
-  const height = HALL_EAVES_Y - floor;
+/** The Great Hall's end walls (doors at both floors) and west wall (the stair's arched opening, doors), up to the wings' roofs. */
+function hallWalls(kit: Kit, floor: number): void {
+  const height = HALL_WALL_TOP_Y - floor;
   const lift = MAIN - floor;
   const span = HALL_WEST_WALL_Z - WALL_BACK_Z;
   const mid = (HALL_WEST_WALL_Z + WALL_BACK_Z) / 2;
@@ -132,11 +129,8 @@ function hallWalls(kit: Kit, floor: number, wingTop: number): void {
   });
   kit.add(end, palette.limestone, at(-HALL_X, floor, mid, Math.PI / 2));
   kit.add(end, palette.limestone, at(HALL_X, floor, mid, -Math.PI / 2));
-  // Over the wings' parapets the pavilion's sides close back from the front wall to the hall's end walls.
-  box(kit, palette.limestone, [-HALL_END_WALL_X, wingTop, WALL_BACK_Z], [-PAVILION_HALF, HALL_EAVES_Y, EXT_FACE_Z - 0.02]);
-  box(kit, palette.limestone, [PAVILION_HALF, wingTop, WALL_BACK_Z], [HALL_END_WALL_X, HALL_EAVES_Y, EXT_FACE_Z - 0.02]);
-  // West wall: the Grand Staircase's opening to the eaves and doors to the galleries behind on both floors; over the opening the stair hall's
-  // end wall rises above the eaves with the arch of its barrel vault.
+  // West wall: the Grand Staircase's opening to its top and doors to the galleries behind on both floors; over the opening the stair hall's
+  // end wall rises above it with the arch of its barrel vault.
   const west = wall({
     width: 2 * HALL_END_WALL_X,
     height,
@@ -157,8 +151,8 @@ function hallWalls(kit: Kit, floor: number, wingTop: number): void {
     openings: [{ shape: 'arch', x: 0, y: 0, width: 2 * STAIR_HALF, height: STAIR_HALF + 0.02 }],
   });
   kit.add(gable, palette.limestone, at(0, STAIR_VAULT_SPRING_Y, HALL_WEST_Z));
-  // The front wall's body rises behind the attic to the eaves, where the hall's roof sits.
-  box(kit, palette.limestone, [-PAVILION_HALF + 0.02, CORNICE_TOP_Y, WALL_BACK_Z], [PAVILION_HALF - 0.02, HALL_EAVES_Y, ATTIC_BACK_Z]);
+  // The front wall's body rises behind the attic.
+  box(kit, palette.limestone, [-PAVILION_HALF + 0.02, CORNICE_TOP_Y, WALL_BACK_Z], [PAVILION_HALF - 0.02, HALL_WALL_TOP_Y, ATTIC_BACK_Z]);
 }
 
 const SEAM_WALL_T = 1.2;
@@ -198,7 +192,7 @@ export const wallSteps: readonly StepDef[] = [
       // Side walls on the McKim, Mead & White seams, each with the main floor's passage into the wing beyond, and the extensions' inner walls against the hall.
       seamWall(kit, EXT_SOUTH_X + SEAM_WALL_T, -1, SEAM_PASSAGE_SOUTH, floor, top);
       seamWall(kit, EXT_NORTH_X - SEAM_WALL_T, 1, SEAM_PASSAGE_NORTH, floor, top);
-      hallWalls(kit, floor, top);
+      hallWalls(kit, floor);
     },
   },
 ];

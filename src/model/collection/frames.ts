@@ -168,9 +168,10 @@ const surface = /* glsl */ `
     diffuseColor.rgb *= lining * .87;
     frameRough = .87;
   } else {
-    // The sides: gilt frames' are painted ochre, darker toward the wall.
-    vec3 edge = gilded ? vec3(.135, .072, .03) * (.55 + .6 * vRail.z) * (1. + .5 * wear) : wood;
-    diffuseColor.rgb *= mix(edge, leaf * .72, frameMetal * smoothstep(.45, .82, vRail.z));
+    // The sides: gilt frames' are painted ochre, darker toward the wall. A side seen edge-on is sampled past its ends, where the depth would run far below nought.
+    float forward = clamp(vRail.z, 0., 1.);
+    vec3 edge = gilded ? vec3(.135, .072, .03) * (.55 + .6 * forward) * (1. + .5 * wear) : wood;
+    diffuseColor.rgb *= mix(edge, leaf * .72, frameMetal * smoothstep(.45, .82, forward));
   }
 `.replace(/HOLLOW_(\d)/g, (_, k: string) => (HOLLOW_ACROSS[Number(k)] ?? 0).toFixed(4)).replace(/CREST/g, CREST_ACROSS.toFixed(4)).replace(/INNER_END/g, INNER_ACROSS.toFixed(4)).replace('RIPPLE', layer('ripple')).replace(/GILDED_(\d)/g, (_, k: string) => layer((['palmette', 'bead', 'cove'] as const)[Number(k)] ?? 'cove'));
 

@@ -11,7 +11,7 @@ export const roofSteps: readonly StepDef[] = [
     chapter: 'mckim-mead-white-1926',
     year: '1906–1913',
     title: 'Roof the north wings and glaze their skylights',
-    detail: 'Flat decks with glazed ridges over the top-lit galleries, light wells left open, and the opening the Astor Court\'s skylight fills in 1981.',
+    detail: 'Flat decks with glazed ranges, a gabled house and the air plant on them, light wells left open, and the opening the Astor Court\'s skylight fills in 1981.',
     build: buildNorthRoofs,
   },
   {

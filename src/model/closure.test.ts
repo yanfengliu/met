@@ -81,26 +81,23 @@ import { doorLeavesOf } from './lib/window.js';
 /** Declared sheets in the finished model by step and material (`step/material`); see the header. */
 const SHEETS: Readonly<Record<string, number>> = {
   // Glass: lib/glazing.ts's panes, roche-south/shapes.ts UNIT_TRIANGLE, core/skylights.ts, the McKim, Mead & White roofs' ridges, the plaza poles' lenses.
-  'american-roofs/rn-clearGlass': 10,
-  'astor-court-skylight/glass': 1,
+  'american-roofs/rn-mirrorGlass': 1,
+  'astor-court-skylight/sky-glass': 1,
   'dendur-glass-wall/rn-stippledGlass': 10,
   'engelhard-curtain-wall/glassDark': 2,
-  'engelhard-curtain-wall/rn-clearGlass': 1,
-  'engelhard-glass-roof/rn-clearGlass': 7,
+  'engelhard-curtain-wall/rn-mirrorGlass': 2,
+  'engelhard-glass-roof/rn-mirrorGlass': 8,
   'great-hall-domes/huntOculusGlass': 3,
   'greek-court-skylight/glass': 1,
-  'hunt-roof/glass': 3,
   'lehman-gallery-glass/rocheSouthGlass': 24,
   'lehman-pyramid/rocheSouthGlass': 8,
-  'mmw-north-roofs/glass': 1,
   'mmw-south-roofs/glass': 1,
   'petrie-glass/rocheSouthGlass': 9,
   'plaza-furniture/siteGlass': 8,
   'rockefeller-glass-wall/rocheSouthGlassFritted': 742,
   'rockefeller-skylights/rocheSouthGlass': 14,
   'rockefeller-skylights/rocheSouthLaylight': 11,
-  'sackler-roof/rn-clearGlass': 10,
-  'skylights-2023/core.glassBoth': 206,
+  'skylights-2023/core.glassBoth': 6,
   'skylights-2023/core.laylight': 49,
   'wallace-glass/rocheSouthGlass': 10,
   // Laid on the ground: site/tiles.ts UNIT_TILE (paving, gutters, paint), site/paths.ts, and site/grid.ts's terrain and the building's pad.
@@ -131,7 +128,7 @@ const SHEETS: Readonly<Record<string, number>> = {
   'site-terrain/siteGranite': 1,
   'site-terrain/siteWallStone': 1,
   'vaux-openings/glassDark': 6,
-  'wings-openings/glassDark': 89,
+  'wings-openings/glassDark': 53,
   // Open plates: the far form of each armour the kit builds (collection/armour/far.ts), its back uncapped as a hollow armour's: the court's five
   // standing armours and the two for man and horse in its parade (mmw/armor-court.ts), with its horses, cannon, chandeliers, cases' arms and organ.
   'armor-court-parade/collection-armour': 6,
@@ -144,7 +141,7 @@ const SHEETS: Readonly<Record<string, number>> = {
   'armor-court-vault/limestone': 1,
   'armor-court-vault/mmwCourtGlass': 10,
   'armor-court-vault/mmwCourtStone': 11,
-  'armor-court-vault/roofLead': 1,
+  'armor-court-vault/roof-fabric': 1,
   // The Medieval Sculpture Hall's likewise: piers, arches, vault and brick over it, the choir screen's ironwork and base, the statues, cloths and lamps.
   'collection-medieval-sculpture-hall/core.hallStatue': 12,
   'medieval-hall-arcades/core.hallStone': 12,

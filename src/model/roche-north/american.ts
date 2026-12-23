@@ -1,20 +1,24 @@
 /**
  * The new American Wing (Kevin Roche John Dinkeloo and Associates, opened 11 June 1980), chapter `roche-north-1980`: the shell round the 1924 core.
  * Limestone walls on the park faces (Z −161.0, the step at X 87.6 and the north face X 140.5; exterior.md [K1]), a clerestory band high on the north face,
- * a glazed slot against the Sackler tower (King of Hearts 2013), gallery floors at the mezzanine and second floor, flat roofs, and the ribbed glass roof over
- * the north-west galleries with a glazed lean-to down to the west wall (NYC orthophoto 2018: east-west ridges about 5 m apart). The court is engelhard.ts.
+ * a glazed slot against the Sackler tower (King of Hearts 2013), gallery floors at the mezzanine and second floor, the galleries' ceilings and laylights, and
+ * the glass slope down to the west wall. What lies over the ceilings is ../roofscape/american-roofs.ts. The court is engelhard.ts.
  * Walls on the lines shared with the McKim, Mead & White and core blocks (Z −96.0, X 49.4) belong to those older blocks; floors and roofs run up to them.
  */
-import { Matrix4 } from 'three';
+import { Matrix4, Vector3 } from 'three';
+import type { BufferGeometry } from 'three';
 
-import { ridgeSkylight, wall, windowUnit } from '../lib/index.js';
+import { MeshBuilder, wall, windowUnit } from '../lib/index.js';
 import type { Kit } from '../../build/types.js';
 import { GROUND_FLOOR_Y, MAIN_FLOOR_Y } from '../frame.js';
 import { palette } from '../palette.js';
+import { WEST_SLOPE, americanWing } from '../roofscape/american-roofs.js';
+import { roofed } from '../roofscape/sheets.js';
+import { panes } from '../roofscape/sky-glass.js';
 import { AW1924_PARAPET_Y } from './american-1924.js';
 import { areaMaterials } from './materials.js';
-import { AW1924, AW_EAST_Z, AW_MEZZANINE_Y, AW_NORTH_X, AW_SECOND_FLOOR_Y, AW_STEP_X, AW_WEST_Z_NORTH, AW_WEST_Z_SOUTH, BANK_FRONT_X, BED_STEPS, COURT, COURT_EAVE_Y, SACKLER_TOWER, TERRACE_Y } from './plan.js';
-import { UNIT_BOX, boxAt, facingMatrix, merge } from './shapes.js';
+import { AW1924, AW_EAST_Z, AW_MEZZANINE_Y, AW_NORTH_X, AW_SECOND_FLOOR_Y, AW_STEP_X, AW_WEST_Z_NORTH, AW_WEST_Z_SOUTH, BANK_FRONT_X, BED_STEPS, COURT, COURT_EAVE_Y, CURTAIN_TOP, SACKLER_TOWER, TERRACE_Y } from './plan.js';
+import { UNIT_BOX, boxAt, facingMatrix, memo, merge } from './shapes.js';
 
 const T = 1.2;
 /** The footing's underside, just into the site's pad at GROUND_FLOOR_Y − 0.1 (the coordinator's terrain note, 2026-10-11). */
@@ -23,12 +27,12 @@ const SLAB = 0.35;
 /** D: the parapet of the north wall, under its coping (camera solve of King of Hearts 2013: coping top 21.8, 1.2 m below the Sackler tower's), and the roofs inside it. */
 export const AW_PARAPET_Y = 21.5;
 export const AW_ROOF_Y = 20.2;
-/** E: the west wall stops below the glazed lean-to that climbs to the ribbed roof (orthophoto: a sloped glazed strip about 8.5 m deep). */
-const WEST_WALL_TOP = 12.9;
-const LEAN_TO_Z = AW_WEST_Z_NORTH + 8.5;
-/** The ribbed roof (orthophoto): ten ridges across X; over the 1924 core they stop at its west wall, north of it they run on to Z −120. */
-const RIBBED = { minX: AW_STEP_X + T, maxX: AW_NORTH_X - T, minZ: LEAN_TO_Z, northMaxZ: -120.0 } as const;
-const RIDGES = 10;
+/** The west wall stops below the glass slope that climbs to the ridged roof (the architects' aerial photograph, its camera solved: exterior.md section 7). */
+const WEST_WALL_TOP = 14.1;
+/** The wall of the step at X 87.6, under the slope's edge strip. */
+const STEP_WALL_TOP = 19.35;
+/** The galleries under the ridged roof: over the 1924 core they stop at its west wall, north of it they run on to Z −120. */
+const RIBBED = { minX: AW_STEP_X + T, maxX: AW_NORTH_X - T, minZ: WEST_SLOPE.top.z, northMaxZ: -120.0 } as const;
 /** The glazed slot between the American Wing and the Sackler tower (orthophoto: X 140.4..145.7 under glass). */
 export const AW_SLOT = { minX: AW_NORTH_X, maxX: SACKLER_TOWER.minX, minZ: -103.0, maxZ: SACKLER_TOWER.maxZ } as const;
 /** Behind the Dendur back wall the strip's floors stop at its back face; at roof height the wall has leaned back further. */
@@ -82,7 +86,9 @@ function walls(kit: Kit): void {
   const y0 = MAIN_FLOOR_Y - SLAB;
   // North wall on X 140.5: limestone to the parapet, a band of clerestory windows high on its eastern part (King of Hearts 2013, camera solve: Z −105..−118,
   // Y 17.6..18.5). Its local x runs along world −Z from the wall's centre at Z −132.
-  const centre = (AW_WEST_Z_NORTH - 103.0) / 2;
+  // Its park end is cut to the west slope, whose glass turns the corner over it.
+  const parkEnd = WEST_SLOPE.top.z;
+  const centre = (parkEnd - 103.0) / 2;
   const band = { x: centre + 111.5, y: 17.6 - y0, width: 13.0, height: 0.9 };
   // A tall slot window, a small window and a low window below them (the same camera solve: Z −115.0, −109.2 and −115.6).
   const lights = [
@@ -90,9 +96,10 @@ function walls(kit: Kit): void {
     { x: centre + 109.23, y: 11.2 - y0, width: 0.55, height: 2.45 },
     { x: centre + 115.6, y: 4.5 - y0, width: 2.9, height: 1.65 },
   ];
-  const northWall = wall({ width: -103.0 - AW_WEST_Z_NORTH, height: AW_PARAPET_Y - y0, thickness: T, openings: [band, ...lights] });
+  const northWall = wall({ width: -103.0 - parkEnd, height: AW_PARAPET_Y - y0, thickness: T, openings: [band, ...lights] });
   const northAt = facingMatrix('+x', [AW_NORTH_X, y0, centre]);
   kit.add(northWall, palette.limestone, northAt);
+  kit.add(slopedEnd(y0), palette.limestone, new Matrix4().makeTranslation(AW_NORTH_X, 0, 0));
   // Its windows, frames and glass each merged into one geometry in the wall's frame.
   const units = [{ ...band, cols: 9, rows: 1, depth: -0.25 }, ...lights.map((l) => ({ ...l, cols: l.width > 1 ? 3 : 1, rows: l.height > 2 ? 3 : 1, depth: -0.3 }))].map((o) => ({
     unit: windowUnit({ width: o.width, height: o.height, cols: o.cols, rows: o.rows, frame: 0.08 }),
@@ -100,15 +107,34 @@ function walls(kit: Kit): void {
   }));
   kit.add(merge('rn-aw-north-metal', () => units.flatMap(({ unit, at }) => [[unit.frame, at] as const, [unit.bars, at] as const])), palette.metalDark, northAt.clone());
   kit.add(merge('rn-aw-north-glass', () => units.map(({ unit, at }) => [unit.glass, at] as const)), palette.glassDark, northAt.clone());
-  boxAt(kit, palette.limestoneDark, [AW_NORTH_X - T - 0.05, AW_PARAPET_Y, AW_WEST_Z_NORTH - 0.05], [AW_NORTH_X + 0.12, AW_PARAPET_Y + 0.3, -103.0]);
-  // West wall on Z −161 up to the foot of the glazed lean-to, with its coping; the wall of the step at X 87.6.
+  boxAt(kit, palette.limestoneDark, [AW_NORTH_X - T - 0.05, AW_PARAPET_Y, parkEnd], [AW_NORTH_X + 0.12, AW_PARAPET_Y + 0.3, -103.0]);
+  // West wall on Z −161 up to the gutter at the glass slope's foot; the wall of the step at X 87.6, its park end cut to the slope as well.
   boxAt(kit, palette.limestone, [AW_STEP_X, y0, AW_WEST_Z_NORTH], [AW_NORTH_X - T, WEST_WALL_TOP, AW_WEST_Z_NORTH + T]);
-  boxAt(kit, palette.limestoneDark, [AW_STEP_X - 0.12, WEST_WALL_TOP, AW_WEST_Z_NORTH - 0.12], [AW_NORTH_X - T, WEST_WALL_TOP + 0.3, AW_WEST_Z_NORTH + T]);
-  boxAt(kit, palette.limestone, [AW_STEP_X, y0, AW_WEST_Z_NORTH + T], [AW_STEP_X + T, AW_ROOF_Y, AW_WEST_Z_SOUTH]);
-  boxAt(kit, palette.limestoneDark, [AW_STEP_X - 0.12, AW_ROOF_Y, AW_WEST_Z_NORTH + T], [AW_STEP_X + T, AW_ROOF_Y + 0.3, AW_WEST_Z_SOUTH]);
+  boxAt(kit, palette.limestone, [AW_STEP_X, y0, parkEnd], [AW_STEP_X + T, STEP_WALL_TOP, AW_WEST_Z_SOUTH]);
+  kit.add(slopedEnd(y0), palette.limestone, new Matrix4().makeTranslation(AW_STEP_X + T, 0, 0));
   // The court's tall north wall, built up from the 1924 parapet to the new roof, and its south end wall behind the loggia.
-  boxAt(kit, areaMaterials.buffWall, [BANK_FRONT_X + 1.38, AW1924_PARAPET_Y, COURT.minZ - 0.3], [BANK_FRONT_X + 2.0, COURT_EAVE_Y + 0.4, COURT.maxZ + 0.3]);
-  boxAt(kit, areaMaterials.buffWall, [COURT.southX - 0.6, y0, AW_WEST_Z_SOUTH + 0.3], [COURT.southX, COURT_EAVE_Y + 0.4, AW_EAST_Z]);
+  boxAt(kit, areaMaterials.buffWall, [BANK_FRONT_X + 1.38, AW1924_PARAPET_Y, COURT.minZ - 0.3], [BANK_FRONT_X + 2.0, COURT_EAVE_Y, COURT.maxZ + 0.3]);
+  boxAt(kit, areaMaterials.buffWall, [COURT.southX - 0.6, y0, COURT.minZ], [COURT.southX, COURT_EAVE_Y, AW_EAST_Z]);
+  boxAt(kit, areaMaterials.buffWall, [COURT.southX - 0.6, y0, AW_WEST_Z_SOUTH + 0.3], [COURT.southX, CURTAIN_TOP, COURT.minZ]);
+}
+
+/** The park end of the walls the west slope runs out over: T thick to the south of X 0, from the block line back to the slope's top edge, its head cut to the slope. */
+function slopedEnd(y0: number): BufferGeometry {
+  return memo(`rn-aw-sloped-end-${String(y0)}`, () => {
+    const { foot, top } = WEST_SLOPE;
+    const b = new MeshBuilder();
+    const [z0, z1, low, high] = [AW_WEST_Z_NORTH, top.z, foot.y - 0.3, top.y - 0.3];
+    const at = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
+    for (const [x, s] of [[0, 1], [-T, -1]] as const) {
+      const side = [at(x, y0, z1), at(x, y0, z0), at(x, low, z0), at(x, high, z1)];
+      b.polygon(s > 0 ? side : side.reverse());
+    }
+    b.polygon([at(-T, low, z0), at(-T, high, z1), at(0, high, z1), at(0, low, z0)]);
+    b.polygon([at(0, y0, z0), at(-T, y0, z0), at(-T, low, z0), at(0, low, z0)]);
+    b.polygon([at(-T, y0, z1), at(0, y0, z1), at(0, high, z1), at(-T, high, z1)]);
+    b.polygon([at(-T, y0, z0), at(0, y0, z0), at(0, y0, z1), at(-T, y0, z1)]);
+    return b.build();
+  });
 }
 
 function floors(kit: Kit): void {
@@ -128,37 +154,31 @@ function floors(kit: Kit): void {
 }
 
 function roofs(kit: Kit): void {
-  // Flat roofs: north of the 1924 core, the galleries by the court's north-west corner, the strip east of the core and the strip by the Sackler.
+  // Ceilings under the roofs: north of the 1924 core, the galleries by the court's north-west corner, the strip east of the core and the strip by the Sackler.
   const flat: readonly Rect[] = [
     [AW1924.maxX, AW_NORTH_X - T, RIBBED.northMaxZ, -103.0],
     [AW_STEP_X + T, AW1924.minX, AW_WEST_Z_SOUTH + 2.2, AW1924.minZ],
     [AW1924.minX, AW1924.maxX, AW1924.maxZ, AW_EAST_Z],
     [AW1924.maxX, AW_SLOT.minX, -103.0, STRIP_ROOF_MAX_Z],
-    [49.4, COURT.southX - 0.6, AW_WEST_Z_SOUTH, AW_EAST_Z],
+    [49.4, COURT.southX - 0.6, AW_WEST_Z_SOUTH + 3.9, AW_EAST_Z],
   ];
   for (const rect of flat) cells(rect, 10, (x0, x1, z0, z1) => { boxAt(kit, palette.roofLead, [x0, AW_ROOF_Y - 0.45, z0], [x1, AW_ROOF_Y, z1]); });
-  // The ribbed glass roof: ridges running east-west, stopping at the 1924 core's west wall where they cross it.
-  const width = (RIBBED.maxX - RIBBED.minX) / RIDGES;
-  for (let k = 0; k < RIDGES; k++) {
-    const x = RIBBED.minX + width * (k + 0.5);
-    const maxZ = x > AW1924.maxX || x < AW1924.minX ? RIBBED.northMaxZ : AW1924.minZ - 0.6;
-    const ridge = ridgeSkylight({ width, length: maxZ - RIBBED.minZ, pitch: 28, curbHeight: 0.4, bays: 16 });
-    const at = new Matrix4().makeTranslation(x, AW_ROOF_Y - 0.4, (RIBBED.minZ + maxZ) / 2);
-    kit.add(ridge.frame, areaMaterials.whiteSteel, at);
-    kit.add(ridge.glass, areaMaterials.clearGlass, at);
-  }
   // Under the ridges, the galleries' laylight ceilings.
-  boxAt(kit, areaMaterials.ceilingGlass, [RIBBED.minX, AW_ROOF_Y - 0.75, RIBBED.minZ], [RIBBED.maxX, AW_ROOF_Y - 0.7, AW1924.minZ - 0.6]);
+  // Beside the court it ends short of the court's own slope, through whose glass its edge would show.
+  boxAt(kit, areaMaterials.ceilingGlass, [RIBBED.minX, AW_ROOF_Y - 0.75, RIBBED.minZ], [RIBBED.maxX, AW_ROOF_Y - 0.7, -140.5]);
+  boxAt(kit, areaMaterials.ceilingGlass, [94.6, AW_ROOF_Y - 0.75, -140.5], [RIBBED.maxX, AW_ROOF_Y - 0.7, AW1924.minZ - 0.6]);
   boxAt(kit, areaMaterials.ceilingGlass, [AW1924.maxX, AW_ROOF_Y - 0.75, AW1924.minZ - 0.6], [RIBBED.maxX, AW_ROOF_Y - 0.7, RIBBED.northMaxZ]);
-  // The glazed lean-to from the west wall up to the ribbed roof: one sloping sheet of glass on white rafters.
-  const foot = WEST_WALL_TOP + 0.3;
-  const rise = AW_ROOF_Y - 0.4 - foot;
-  const run = LEAN_TO_Z - (AW_WEST_Z_NORTH + T);
+  // The glass slope from the west wall up to the ridged roof, on white rafters; it turns its corners over the walls' cut ends.
+  const { x: [outer, west, north, end], foot, top } = WEST_SLOPE;
+  kit.add(memo('rn-aw-west-slope', () => panes(([[outer, west, 'rungs'], [west, north, 'west'], [north, end, 'rungs']] as const).map(([a, b, bay]) => (
+    { bay, corners: [[b, foot.y, foot.z], [a, foot.y, foot.z], [a, top.y, top.z], [b, top.y, top.z]] })))), areaMaterials.mirrorGlass, new Matrix4());
+  const [rise, run] = [top.y - foot.y, top.z - foot.z];
   const slope = new Matrix4().makeRotationX(-Math.atan2(rise, run));
-  const length = Math.hypot(rise, run);
-  const mid = (x: number): Matrix4 => new Matrix4().makeTranslation(x, foot + rise / 2, AW_WEST_Z_NORTH + T + run / 2).multiply(slope);
-  kit.add(UNIT_BOX, areaMaterials.clearGlass, mid((RIBBED.minX + RIBBED.maxX) / 2).multiply(new Matrix4().makeScale(RIBBED.maxX - RIBBED.minX, 0.03, length)));
-  for (let k = 0; k <= 20; k++) kit.add(UNIT_BOX, areaMaterials.whiteSteel, mid(RIBBED.minX + ((RIBBED.maxX - RIBBED.minX) * k) / 20).multiply(new Matrix4().makeScale(0.1, 0.16, length)));
+  for (let k = 0; k <= 20; k++) {
+    const at = new Matrix4().makeTranslation(west + ((north - west) * k) / 20, foot.y + rise / 2 - 0.22, foot.z + run / 2).multiply(slope);
+    kit.add(UNIT_BOX, areaMaterials.whiteSteel, at.multiply(new Matrix4().makeScale(0.1, 0.16, Math.hypot(rise, run) - 0.4)));
+  }
+  roofed(kit, 'american', americanWing);
 }
 
 export { floors as americanFloors, foundations as americanFoundations, roofs as americanRoofs, walls as americanWalls };

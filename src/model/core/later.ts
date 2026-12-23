@@ -5,8 +5,10 @@
  * Beyer Blinder Belle).
  */
 import type { StepDef } from '../../build/types.js';
+import { coreRoofs } from '../roofscape/core-roofs.js';
+import { roofed } from '../roofscape/sheets.js';
 import { choirScreen } from './choir-screen.js';
-import { europeanPaintingsRooms, skylightAndLaylightGlass } from './galleries.js';
+import { europeanPaintingsRooms, laylightsGlass } from './galleries.js';
 import { hallFittings } from './medieval-fittings.js';
 import { hallArcades, hallClerestoryVault, hallFloor, hallPiers } from './medieval-hall.js';
 
@@ -67,7 +69,8 @@ export const europeanPaintingsGlazing2023Steps: readonly StepDef[] = [
     detail: 'New skylights over every gallery, about 30,000 sq ft, replaced from 2018; the rooms reopen in November 2023 with coves, laylights, moved doorways and new wall colours.',
     build: (kit) => {
       europeanPaintingsRooms(kit);
-      for (const block of ['a', 'b', 'c'] as const) skylightAndLaylightGlass(kit, block);
+      for (const block of ['a', 'b', 'c'] as const) laylightsGlass(kit, block);
+      roofed(kit, 'core', coreRoofs);
     },
   },
 ];

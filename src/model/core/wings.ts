@@ -4,7 +4,8 @@
  * history.md's proposal in constructional order; the picture galleries and their skylights come last, as in the Vaux building.
  */
 import type { StepDef } from '../../build/types.js';
-import { lightWellWalls, mainFloorWalls, roofWithSkylights } from './galleries.js';
+import { galleryRoof, lightWellWalls, mainFloorWalls } from './galleries.js';
+import { parkFront } from './park-front.js';
 import { westonEndTrim, westonEndWalls } from './weston-ends.js';
 import { westonOpenings, westonTrim, westonWalls } from './weston-facade.js';
 import { westonPorch } from './weston-porch.js';
@@ -30,12 +31,13 @@ export const westonTuckermanSteps: readonly StepDef[] = [
     chapter: CHAPTER,
     year: '1884–1888',
     title: 'Raise the south wing walls',
-    detail: 'Brick walls on a stone base, bay by bay along the park front and the east side, with stone pilasters, a string course and a cornice.',
+    detail: 'Brick walls on a stone base, bay by bay along the east side, with stone pilasters, a string course and a cornice; plain stone toward the park, as it stands today.',
     build: (kit) => {
       for (const e of B) {
         elevationWalls(kit, e);
         elevationTrim(kit, e);
       }
+      parkFront(kit, 'b');
     },
   },
   {
@@ -67,12 +69,13 @@ export const westonTuckermanSteps: readonly StepDef[] = [
     chapter: CHAPTER,
     year: '1889–1894',
     title: 'Raise the north wing walls',
-    detail: 'The north wing repeats the south wing: brick bays on a stone base, pilasters, string course and cornice on its west, north and east sides.',
+    detail: 'The north wing repeats the south wing: brick bays on a stone base, pilasters, string course and cornice on its north and east sides, plain stone toward the park.',
     build: (kit) => {
       for (const e of C) {
         elevationWalls(kit, e);
         elevationTrim(kit, e);
       }
+      parkFront(kit, 'c');
     },
   },
   {
@@ -98,20 +101,18 @@ export const westonTuckermanSteps: readonly StepDef[] = [
     title: 'Partition the main-floor rooms',
     detail: 'The main floor’s walls on the floor map’s grid, and the brick walls of the two light wells up through the picture galleries’ floor.',
     build: (kit) => {
-      for (const block of ['b', 'c'] as const) {
-        mainFloorWalls(kit, block);
-        lightWellWalls(kit, block);
-      }
+      for (const block of ['b', 'c'] as const) mainFloorWalls(kit, block);
+      lightWellWalls(kit);
     },
   },
   {
     id: 'wings-roofs',
     chapter: CHAPTER,
-    title: 'Roof the wings round their gallery skylights',
-    detail: 'Flat roofs with a ridge skylight over each picture gallery, open over the two light wells.',
+    title: 'Roof the wings’ picture galleries',
+    detail: 'Flat roofs open over the laylight of each picture gallery and over the two light wells.',
     build: (kit) => {
-      roofWithSkylights(kit, 'b');
-      roofWithSkylights(kit, 'c');
+      galleryRoof(kit, 'b');
+      galleryRoof(kit, 'c');
     },
   },
 ];

@@ -1,6 +1,6 @@
 /**
- * The clerestory of the Arms and Armor Court seen from the roofs, its ten great windows, and the low gabled metal roof over the vault (NYC orthophoto 2018:
- * X 52.2..99.5; interior-images.md #P7 and #77 for the windows). The pitch is an estimate: the lowest whose underside clears the vault.
+ * The clerestory of the Arms and Armor Court seen from the roofs, its ten great windows, and the gabled metal roof over the vault: eaves, ridge and ends as
+ * the architects' aerial photograph gives them (exterior.md section 7; interior-images.md #P7 and #77 for the windows).
  */
 import { Matrix4 } from 'three';
 import type { BufferGeometry } from 'three';
@@ -8,6 +8,8 @@ import type { BufferGeometry } from 'three';
 import type { Kit } from '../../build/types.js';
 import { sheet, wall } from '../lib/index.js';
 import { palette } from '../palette.js';
+import { COVER } from '../roofscape/fabric.js';
+import { roofed } from '../roofscape/sheets.js';
 import { BAYS, SILL, UPPER_HALF, WINDOW_HALF, WINDOW_SPRING, AXIS_Z } from './armor-dims.js';
 import { Pen, tone } from './armor-mesh.js';
 import type { P3 } from './armor-mesh.js';
@@ -20,9 +22,9 @@ import { ARMOR_ROOF } from './roofs.js';
 import { placed } from './shapes.js';
 
 const FOOT = MORGAN_ROOF_Y - SLAB;
-const EAVES = 23.35;
+const EAVES = 23.7;
 const THICK = 0.8;
-const PITCH = Math.tan((20 * Math.PI) / 180);
+const PITCH = Math.tan((21.5 * Math.PI) / 180);
 /** The walls stand 2 cm behind the court's plaster. */
 const HALF = UPPER_HALF + 0.02;
 const [X0, , X1] = ARMOR_ROOF;
@@ -97,5 +99,6 @@ export function clerestory(kit: Kit): void {
       kit.add(parts.pane, mmwMaterials.courtGlass, placed(x, SILL, z, turn));
     }
   }
-  kit.add(parts.roof, palette.roofLead, new Matrix4());
+  const { roof: over } = parts;
+  roofed(kit, 'armour', (r) => { r.add(COVER.fawn, over); }, true);
 }

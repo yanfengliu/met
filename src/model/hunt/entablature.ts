@@ -11,8 +11,9 @@ import * as THREE from 'three';
 import type { Kit, StepDef } from '../../build/types.js';
 import { palette } from '../palette.js';
 import { corniceRun, MeshBuilder, moulding, type V3 } from '../lib/index.js';
-import { atticCrown, bracketPlaces, COFFER_D, cofferRosette, corniceLamp, mainCornice, MODILLION, modillionLeaf, soffitLamp, uncarvedBlocks } from './cornice-parts.js';
-import { antefix, blockCrown, crescent, lionHead } from './cresting.js';
+import { atticCrown, atticCrownInto, bracketPlaces, COFFER_D, cofferRosette, corniceLamp, mainCornice, MODILLION, modillionLeaf, soffitLamp, uncarvedBlocks } from './cornice-parts.js';
+import { CarvedBuilder } from './carve.js';
+import { antefix, blockCrown, crescent, flankCrestingInto, lionHead } from './cresting.js';
 import {
   ATTIC_BACK_Z,
   ATTIC_BREAK_HALF,
@@ -36,6 +37,7 @@ import {
   EXT_ORDER_BOTTOM_Y,
   EXT_ORDER_CORNICE_H,
   EXT_SOUTH_X,
+  FLANK_BACK_Z,
   FRIEZE_TOP_Y,
   PAIR_X,
   PAVILION_HALF,
@@ -148,7 +150,7 @@ function wings(kit: Kit): void {
   }
 }
 
-/** The line of the attic's wall face seen from above, south to north, at height `y`: back along each side and forward over each pair. */
+/** The line of the attic's wall face seen from above, south to north, at height `y`: a little way back along each side and forward over each pair. */
 function atticLine(y: number): V3[] {
   return [
     [-ATTIC_END_X, y, ATTIC_BACK_Z],
@@ -186,6 +188,25 @@ function cresting(kit: Kit): void {
   }
 }
 
+/**
+ * The attic along one flank of the hall, from the front's own to the hall's back: the plain wall over the wing's roof, the crown and the cresting. Its
+ * face is on z = 0 looking along +Z, its middle on x = 0, heights the world's; the two flanks are one shape turned about.
+ */
+function flankAttic(): THREE.BufferGeometry {
+  if (flank !== undefined) return flank;
+  const b = new CarvedBuilder();
+  const half = (ATTIC_BACK_Z - FLANK_BACK_Z) / 2;
+  b.soot = (_x, y) => (y > ATTIC_CORNICE_BOTTOM_Y ? 0.3 : 0.05);
+  b.box([-half, CORNICE_TOP_Y + 0.12, ATTIC_BACK_Z], [half, ATTIC_CORNICE_TOP_Y, 0]);
+  atticCrownInto(b, [[-half, ATTIC_CORNICE_BOTTOM_Y, 0], [half, ATTIC_CORNICE_BOTTOM_Y, 0]], false);
+  const mark = b.vertexCount;
+  flankCrestingInto(b, 13, 2.52, HEAD_D - PARAPET_D);
+  b.transform(mark, new THREE.Matrix4().makeTranslation(0, CREST_FOOT_Y, HEAD_D));
+  flank = b.build();
+  return flank;
+}
+let flank: THREE.BufferGeometry | undefined;
+
 export const entablatureSteps: readonly StepDef[] = [
   {
     id: 'hunt-entablature',
@@ -203,12 +224,13 @@ export const entablatureSteps: readonly StepDef[] = [
     chapter: 'hunt-1902',
     year: '1901',
     title: 'Build the attic and its cresting',
-    detail: 'A plain attic storey rises to a cornice of eggs and dentils, crowned by women’s heads under scallop shells with crescents between them.',
+    detail: 'A plain attic storey rises to a cornice of eggs and dentils, crowned by women’s heads under scallop shells with crescents between them, and runs back along both flanks of the Great Hall.',
     build(kit) {
       box(kit, palette.limestone, [-ATTIC_END_X, CORNICE_TOP_Y, ATTIC_BACK_Z], [ATTIC_END_X, ATTIC_CORNICE_TOP_Y, WALL_Z]);
       for (const x of PAIR_X) box(kit, palette.limestone, [x - ATTIC_BREAK_HALF, CORNICE_TOP_Y, WALL_Z], [x + ATTIC_BREAK_HALF, ATTIC_CORNICE_TOP_Y, ATTIC_BREAK_Z]);
       kit.add(atticCrown(atticLine(ATTIC_CORNICE_BOTTOM_Y)), palette.limestone, new THREE.Matrix4());
       cresting(kit);
+      for (const s of [-1, 1]) kit.add(flankAttic(), palette.limestone, at(s * ATTIC_END_X, 0, (ATTIC_BACK_Z + FLANK_BACK_Z) / 2, (s * Math.PI) / 2));
     },
   },
   {

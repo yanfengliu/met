@@ -1,14 +1,16 @@
 /**
  * The Sackler Wing's glass: the sloped stippled north wall and the ribbed glass roof (Aldred p. 78; Aramco World 1980); the hung ceiling between them is ./dendur-ceiling.ts.
  * Both share one bay grid along Z, from the back wall to the block line: ten bays, each a wall bay between two white structural fins
- * (six panes across, eleven up, the panes about twice as tall as wide; Verbruggen 2015 and DP244278, interior-images.md #12 and #16) and a glazed ridge (NYC orthophoto 2018: ridges about 5.4 m apart running north-south).
+ * (six panes across, eleven up, the panes about twice as tall as wide; Verbruggen 2015 and DP244278, interior-images.md #12 and #16) and a glazed ridge over it (NYC orthophoto 2018: ridges about 5.4 m apart running north-south).
  * The wall stands with its foot on the block line X = SACKLER_NORTH_FACE_X and leans inward to SACKLER_GLASS_TOP_X at the roof (the coordinator's rule for sloped glass).
  */
 import { Color, CustomBlending, DoubleSide, Matrix4, MeshPhysicalMaterial, MeshStandardMaterial, OneFactor, Quaternion, SrcAlphaFactor, Vector3, ZeroFactor } from 'three';
 
-import { curtainWall, ridgeSkylight } from '../lib/index.js';
+import { curtainWall } from '../lib/index.js';
 import type { Kit } from '../../build/types.js';
 import { SACKLER_GLASS_TOP_Y, SACKLER_MAX_Z, SACKLER_NORTH_FACE_X } from '../frame.js';
+import { sackler } from '../roofscape/american-roofs.js';
+import { roofed } from '../roofscape/sheets.js';
 import { laid } from './dendur-laid.js';
 import { sill } from './dendur-platform.js';
 import { graniteStone } from './dendur-surface.js';
@@ -95,16 +97,8 @@ export function addGlassWall(kit: Kit): void {
   boxAt(kit, steelwork, [SACKLER_GLASS_TOP_X - 0.9, SACKLER_GLASS_TOP_Y - 0.25, west], [SACKLER_GLASS_TOP_X + 0.15, SACKLER_GLASS_TOP_Y + 0.75, east]);
 }
 
-/** The roof: girders on the bay lines over the ceiling, a glazed ridge on every bay running north-south from the block line to the head of the glass. */
+/** The roof: girders on the bay lines over the hung ceiling, under the ridges of ../roofscape/american-roofs.ts. */
 export function addRoof(kit: Kit): void {
-  const x0 = SACKLER_BLOCK.minX;
-  const x1 = SACKLER_GLASS_TOP_X;
-  BAY_LINES.forEach((z) => { boxAt(kit, areaMaterials.whiteSteelDiffused, [x0, DENDUR_CEILING_Y + 0.35, z - 0.18], [x1, SACKLER_ROOF_Y, z + 0.18]); });
-  const ridge = ridgeSkylight({ width: BAY, length: x1 - x0, pitch: 15, curbHeight: 0.3, bays: 16, bar: 0.07, barDepth: 0.1 });
-  const along = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2);
-  BAY_LINES.slice(0, -1).forEach((z0) => {
-    const m = new Matrix4().compose(new Vector3((x0 + x1) / 2, SACKLER_ROOF_Y, z0 + BAY / 2), along, new Vector3(1, 1, 1));
-    kit.add(ridge.frame, areaMaterials.whiteSteelDiffused, m);
-    kit.add(ridge.glass, areaMaterials.clearGlass, m);
-  });
+  BAY_LINES.forEach((z) => { boxAt(kit, areaMaterials.whiteSteelDiffused, [SACKLER_BLOCK.minX, DENDUR_CEILING_Y + 0.35, z - 0.18], [SACKLER_GLASS_TOP_X, SACKLER_ROOF_Y, z + 0.18]); });
+  roofed(kit, 'sackler', sackler);
 }

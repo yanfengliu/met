@@ -10,7 +10,7 @@ import type { Kit } from '../../build/types.js';
 import { moulding, stairFlight, windowUnit } from '../lib/index.js';
 import { palette } from '../palette.js';
 import { openWall, type Hole } from './arches.js';
-import { A_HALF, B_SOUTH_X, C_NORTH_X, COPING_TOP_Y, CORNICE_Y, EAST_Z, FOOTING_Y, L1, L2, LG, OUTER_WALL, PARAPET_Y, SLAB, WESTON_BAY, WEST_WALL, WEST_Z } from './constants.js';
+import { A_HALF, B_SOUTH_X, C_NORTH_X, COPING_TOP_Y, CORNICE_Y, EAST_Z, FOOTING_Y, L1, L2, LG, OUTER_WALL, PARAPET_Y, SLAB, WESTON_BAY, WEST_Z } from './constants.js';
 import { slabRects } from './galleries.js';
 import { FLOOR_FINISH } from './gallery-floor.js';
 import { INNER_EAST_Z, INNER_WEST_Z, INTERIOR, type BlockId, type Rect } from './layout.js';
@@ -56,10 +56,9 @@ const NORTH = (() => {
   return { bays: Array.from({ length: count }, (_, k) => WEST_Z + margin + WESTON_BAY * (k + 0.5)), fills: [[WEST_Z, WEST_Z + margin], [EAST_Z - margin, EAST_Z]] as [number, number][] };
 })();
 
+/** The brick elevations that still stand; toward the park plain stone replaced them (park-front.ts). */
 export const ELEVATIONS: readonly Elevation[] = [
-  { block: 'b', axis: 'x', face: WEST_Z, facing: FACING.west, inward: 1, thickness: WEST_WALL, ...B_WEST, glazed: true, shared: false },
   { block: 'b', axis: 'x', face: EAST_Z, facing: FACING.east, inward: -1, thickness: OUTER_WALL, ...B_WEST, glazed: false, shared: true },
-  { block: 'c', axis: 'x', face: WEST_Z, facing: FACING.west, inward: 1, thickness: WEST_WALL, ...C_WEST, glazed: true, shared: false },
   { block: 'c', axis: 'x', face: EAST_Z, facing: FACING.east, inward: -1, thickness: OUTER_WALL, ...C_WEST, glazed: false, shared: true },
   { block: 'c', axis: 'z', face: C_NORTH_X, facing: FACING.north, inward: -1, thickness: OUTER_WALL, ...NORTH, glazed: true, shared: true },
 ];

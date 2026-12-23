@@ -36,6 +36,7 @@ import type { StepDef } from '../../build/types.js';
 import { MeshBuilder } from '../lib/builder.js';
 import { levelFaces, openAlong } from '../lib/check.js';
 import { palette } from '../palette.js';
+import { roofFabric } from '../roofscape/fabric.js';
 import { holeLining, holeOutline, openWall } from './arches.js';
 import { core } from './materials.js';
 import type { Hole } from './arches.js';
@@ -55,6 +56,8 @@ const ARRAYS: readonly (readonly [string, readonly StepDef[]])[] = [
 const ALL: readonly StepDef[] = ARRAYS.flatMap(([, steps]) => steps);
 const BLOCKS = { x0: -49.7, x1: 49.4, z0: -138.3, z1: EAST_Z } as const;
 const SLACK = 0.3;
+/** The roofs' white flashing runs over the seam, under the Engelhard Court's glass slope (../roofscape/core-roofs.ts). */
+const ROOF_REACH = 3.2;
 const TRIM = 1.5;
 /** The stretch of Weston's south face where its porch stands, and how far trim there may reach into the Petrie Court (see the header). */
 const PORCH = { z0: WESTON_PAVILION_Z - 3.5, z1: WESTON_PAVILION_Z + 3.5, y1: 13.2, reach: 2.9 } as const;
@@ -95,7 +98,7 @@ describe('core steps', () => {
         // East of the blocks' east line, only the east block, in front of the front's face (see the header).
         const pastEast = end && box.max.x <= BLOCKS.x0 + 1e-6;
         const bad =
-          box.max.x > BLOCKS.x1 + SLACK ||
+          box.max.x > BLOCKS.x1 + (piece.material === roofFabric && box.min.y > 14 ? ROOF_REACH : SLACK) ||
           (box.max.z > BLOCKS.z1 + SLACK && !pastEast) ||
           west > (trim ? TRIM : SLACK) + 1e-6 ||
           south > (porch ? PORCH.reach : end ? (trim ? END_REACH.trim : END_REACH.brick) : trim ? TRIM : SLACK) + 1e-6 ||

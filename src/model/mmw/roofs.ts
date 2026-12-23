@@ -1,10 +1,9 @@
 /**
- * Roofs of the McKim, Mead & White blocks as they stand today, read from the NYC orthophoto 2018 (ref-plan-ortho, docs/research/exterior-images.md #9),
- * viewed rotated into the grid frame with this area's blocks overlaid (2026-10-11):
- * - north link: flat deck, a brown roof strip over the front galleries, a gridded skylight over gallery 208 (X 62.5..75.8, Z −23.8..−10.0) and light well (3);
- * - north end pavilion: flat deck round the Astor Court (whose 1981 skylight fills its opening), glazed hipped ranges along Fifth Avenue (Z −2.7..+8.4), along
- *   84th Street (X 141..152) and along the Sackler line, a hipped tile roof over the south range (X 89.6..101.6) and a white raised roof east of the court;
- * - Morgan wing: a lower deck round the Arms and Armor Court's gabled clerestory roof, a field of glazed ridges over X 100..117 and light well (5), rooftop plant;
+ * Roofs of the McKim, Mead & White blocks as they stand today: the decks that are the upper galleries' ceilings, their laylights and light wells, read from the
+ * NYC orthophoto 2018 (ref-plan-ortho, docs/research/exterior-images.md #9), viewed rotated into the grid frame with this area's blocks overlaid (2026-10-11).
+ * What stands on the north decks is ../roofscape/north-roofs.ts, read from the air (exterior.md section 7).
+ * - north link: flat deck, a laylight over gallery 208 (X 62.5..75.8, Z −23.8..−10.0) under a gabled house, and light well (3);
+ * - Morgan wing: a lower deck round the Arms and Armor Court's gabled roof, and light well (5), which today's white roof covers;
  * - south link: flat deck, glazed ridges over the front range and gallery 153 (X −83.0..−56.6, Z −18.6..−13.7), light well (1) and the mechanical penthouse (exterior.md R6);
  * - south end pavilion: a hipped metal roof from the parapet up to the curb of the Roman court's skylight, whose glass is the 2007 step's.
  * Light wells: exterior.md section 2, open from the floor below to the sky, lined with walls.
@@ -14,8 +13,10 @@ import type { BufferGeometry, Material } from 'three';
 
 import type { Kit } from '../../build/types.js';
 import { MeshBuilder, ridgeSkylight } from '../lib/index.js';
-import { palette } from '../palette.js';
-import { END_PARAPET_Y, END_ROOF_Y, LEVEL_2_FRONT, LEVEL_2_NORTH, LINK_ROOF_Y, LINK_TIER, MORGAN_ROOF_Y, PARTY_WALL, SLAB, SOUTH_HIP_RISE, SOUTH_LINK } from './dims.js';
+import { laylight as laylightGlass, palette } from '../palette.js';
+import { northRoofs } from '../roofscape/north-roofs.js';
+import { roofed } from '../roofscape/sheets.js';
+import { END_ROOF_Y, LEVEL_2_FRONT, LEVEL_2_NORTH, LINK_ROOF_Y, LINK_TIER, MORGAN_ROOF_Y, PARTY_WALL, SLAB, SOUTH_HIP_RISE, SOUTH_LINK } from './dims.js';
 import { DIFFUSER } from './jaharis-plan.js';
 import { mmwMaterials } from './materials.js';
 import { merged } from './merge.js';
@@ -23,20 +24,11 @@ import { addBox, placed } from './shapes.js';
 import { ARMOR_COURT, ASTOR_COURT, ROMAN_WELL, subtract, WINGS } from './wings.js';
 import type { Rect } from './wings.js';
 
-/** The Arms and Armor Court's clerestory and gabled roof: wider than the court along X, over its end galleries (orthophoto X 52.2..99.5, Z −87..−72). */
-export const ARMOR_ROOF: Rect = [52.2, ARMOR_COURT[1], 99.5, ARMOR_COURT[3]];
+/** The Arms and Armor Court's clerestory and gabled roof: wider than the court along X, over its end galleries (X 52.2..101.6 from the air; orthophoto Z −87..−72). */
+export const ARMOR_ROOF: Rect = [52.2, ARMOR_COURT[1], 101.4, ARMOR_COURT[3]];
 
 const NORTH_SKYLIGHT_208: Rect = [62.5, -23.8, 75.8, -10.0];
 const NORTH_FRONT_RANGE: Rect = [49.4, -10.95, 88.6, -3.2];
-const NORTH_PAVILION_RIDGE: Rect = [90.5, -2.7, 151.4, 8.4];
-const NORTH_PAVILION_BACK: Rect = [100.0, -40.5, 151.9, -33.5];
-const NORTH_PAVILION_84TH: Rect = [141.0, -33.5, 151.9, -2.7];
-const NORTH_PAVILION_TILE: Rect = [89.6, -33.4, 101.6, -2.8];
-/** The tile roof's ridge: the hips run in half its width from each end. */
-const NORTH_TILE_RIDGE: Rect = [95.55, -27.4, 95.65, -8.8];
-const NORTH_TILE_RISE = 3.0;
-const NORTH_PAVILION_WHITE: Rect = [133.6, -24.2, 141.0, -2.8];
-const MORGAN_RIDGES: Rect = [100.0, -95.2, 117.2, -41.3];
 const SOUTH_SKYLIGHT_153: Rect = [-83.0, -18.6, -56.6, -13.7];
 const SOUTH_FRONT_RANGE: Rect = [-87.5, -10.0, -50.0, -3.4];
 /** The mechanical penthouse behind the south link (exterior.md [R6]: X −89..−51, Z −65..−35), from the party walls' inner faces on X −88.1 and on the link's park end. */
@@ -90,7 +82,7 @@ const wing = (block: string): (typeof WINGS)[number] => {
 };
 const interior = (block: string): readonly Rect[] => wing(block).storeys.find((s) => s.level === '1')?.slab ?? [];
 
-let northTile: ReturnType<MeshBuilder['build']> | null = null;
+const glow = laylightGlass('mmw-laylight');
 
 /** The north campaign's roofs (the Arms and Armor Court's clerestory roof is its own step). */
 export function buildNorthRoofs(kit: Kit): void {
@@ -101,42 +93,22 @@ export function buildNorthRoofs(kit: Kit): void {
   deck(kit, palette.roofLead, [NORTH_FRONT_RANGE], [], LINK_ROOF_Y + 0.25);
   if (well3 !== undefined) lining(kit, well3, LEVEL_2_FRONT, LINK_ROOF_Y + 0.6);
 
-  const h = interior('north-h');
-  deck(kit, mmwMaterials.roofDeck, h, [ASTOR_COURT, NORTH_PAVILION_RIDGE, NORTH_PAVILION_BACK, NORTH_PAVILION_84TH], END_ROOF_Y);
-  deck(kit, mmwMaterials.roofDeck, [NORTH_PAVILION_RIDGE, NORTH_PAVILION_BACK, NORTH_PAVILION_84TH], [], END_ROOF_Y - 0.6);
+  // The laylight in gallery 208's ceiling, in five bays of dark bars.
+  const [lx0, lz0, lx1, lz1] = NORTH_SKYLIGHT_208;
+  addBox(kit, glow, lx0, LINK_ROOF_Y - 0.3, lz0, lx1, LINK_ROOF_Y - 0.26, lz1);
+  for (let k = 0; k <= 5; k += 1) addBox(kit, palette.metalDark, lx0 + ((lx1 - lx0 - 0.08) * k) / 5, LINK_ROOF_Y - 0.36, lz0, lx0 + ((lx1 - lx0 - 0.08) * k) / 5 + 0.08, LINK_ROOF_Y - 0.3, lz1);
+
+  deck(kit, mmwMaterials.roofDeck, interior('north-h'), [ASTOR_COURT], END_ROOF_Y);
   lining(kit, ASTOR_COURT, END_ROOF_Y - SLAB, END_ROOF_Y + 0.5);
-  northTile ??= hipRing(NORTH_PAVILION_TILE, NORTH_TILE_RIDGE, END_ROOF_Y, NORTH_TILE_RISE).build();
-  kit.add(northTile, mmwMaterials.roofTile, new Matrix4());
-  const [rx0r, rz0r, rx1r, rz1r] = NORTH_TILE_RIDGE;
-  addBox(kit, mmwMaterials.roofTile, rx0r - 0.15, END_ROOF_Y + NORTH_TILE_RISE - 0.1, rz0r - 0.1, rx1r + 0.15, END_ROOF_Y + NORTH_TILE_RISE + 0.12, rz1r + 0.1);
-  const [wx0, wz0, wx1, wz1] = NORTH_PAVILION_WHITE;
-  addBox(kit, palette.plaster, wx0, END_ROOF_Y, wz0, wx1, END_ROOF_Y + 1.2, wz1);
 
   const f = interior('north-f');
   const well5 = wing('north-f').lightWells[0]?.rect;
-  deck(kit, mmwMaterials.roofDeck, f, [ARMOR_ROOF, MORGAN_RIDGES, ...(well5 === undefined ? [] : [well5])], MORGAN_ROOF_Y);
-  deck(kit, mmwMaterials.roofDeck, [MORGAN_RIDGES], [], MORGAN_ROOF_Y - 0.4);
-  const count = 13;
-  const [rx0, rz0, rx1, rz1] = MORGAN_RIDGES;
-  const pitchWidth = (rz1 - rz0) / count;
-  ridges(
-    kit,
-    'north-ridges',
-    [
-      { rect: NORTH_SKYLIGHT_208, y: LINK_ROOF_Y, alongX: false, pitch: 16 },
-      { rect: NORTH_PAVILION_RIDGE, y: END_ROOF_Y - 0.6, alongX: true, pitch: 24 },
-      { rect: NORTH_PAVILION_BACK, y: END_ROOF_Y - 0.6, alongX: true, pitch: 26 },
-      { rect: NORTH_PAVILION_84TH, y: END_ROOF_Y - 0.6, alongX: false, pitch: 26 },
-      ...Array.from({ length: count }, (_, k): Ridge => ({ rect: [rx0, rz0 + k * pitchWidth, rx1, rz0 + (k + 1) * pitchWidth], y: MORGAN_ROOF_Y - 0.4, alongX: true, pitch: 32 })),
-    ],
-  );
-  if (well5 !== undefined) lining(kit, well5, LEVEL_2_NORTH, MORGAN_ROOF_Y + 0.6);
-  // Steps up from the Morgan wing's lower deck to the link's coping and the pavilion's parapet.
+  deck(kit, mmwMaterials.roofDeck, f, [ARMOR_ROOF, ...(well5 === undefined ? [] : [well5])], MORGAN_ROOF_Y);
+  if (well5 !== undefined) lining(kit, well5, LEVEL_2_NORTH, MORGAN_ROOF_Y);
+  // Steps up from the Morgan wing's lower deck to the link's coping and the pavilion's deck.
   addBox(kit, palette.limestone, 49.4, MORGAN_ROOF_Y - SLAB, -38.5, 88.6, LINK_TIER.top + 0.35, -37.9);
-  addBox(kit, palette.limestone, 88.6, MORGAN_ROOF_Y - SLAB, -41.3, 118.0, END_PARAPET_Y, -40.7);
-  // Rooftop plant over the auditorium and the court's north end (orthophoto).
-  for (let k = 0; k < 6; k += 1) addBox(kit, mmwMaterials.plant, 55.5 + k * 4.0, MORGAN_ROOF_Y, -49.0, 58.3 + k * 4.0, MORGAN_ROOF_Y + 2.2, -43.5);
-  for (const [x, z] of [[88.5, -62.5], [93.5, -62.5], [88.5, -55.5], [93.5, -55.5]] as const) addBox(kit, mmwMaterials.plant, x - 2.2, MORGAN_ROOF_Y, z - 2.2, x + 2.2, MORGAN_ROOF_Y + 1.6, z + 2.2);
+  addBox(kit, palette.limestone, 88.6, MORGAN_ROOF_Y - SLAB, -41.3, 118.0, END_ROOF_Y - 0.02, -40.7);
+  roofed(kit, 'mmw-north', northRoofs);
 }
 
 /** The south end pavilion's hipped roof: four slopes from the eave rectangle at `y0` up to the opening's rectangle at `y0 + rise`, with undersides and edges. */

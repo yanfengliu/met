@@ -28,6 +28,16 @@ const BLOCKS: readonly Rect[] = [
   [49.4, 118.0, -138.3, -96.0],
   [87.6, 140.55, -161.0, -103.0],
 ];
+/**
+ * What the wings' roofs cover beyond their blocks, seen from the air (exterior.md section 7): the court's long glass slope and its flashing run on over the old
+ * wing's corner; the temple's ridges run on to the south over the storerooms behind McKim, Mead & White's Morgan wing, and to the east over the pavilion's corner.
+ */
+const OVERHEAD: readonly Rect[] = [
+  [44.2, 49.4, -138.45, -96.0],
+  [99.1, 118.0, -96.0, -41.3],
+  [99.1, 146.1, -41.3, -35.4],
+];
+const ROOFS_FROM_Y = 14.9;
 const AREA: readonly Rect[] = BLOCKS.map(([x0, x1, z0, z1]) => [x0 - TOLERANCE, x1 + TOLERANCE, z0 - TOLERANCE, z1 + TOLERANCE] as const);
 
 /** What is left of `r` outside `cut`, as up to four rectangles. */
@@ -47,7 +57,7 @@ function subtract(r: Rect, cut: Rect): Rect[] {
 
 function outsideArea(box: Box3): number {
   let rest: Rect[] = [[box.min.x, box.max.x, box.min.z, box.max.z]];
-  for (const cut of AREA) rest = rest.flatMap((r) => subtract(r, cut));
+  for (const cut of box.min.y >= ROOFS_FROM_Y ? [...AREA, ...OVERHEAD] : AREA) rest = rest.flatMap((r) => subtract(r, cut));
   return rest.reduce((sum, [x0, x1, z0, z1]) => sum + Math.max(0, x1 - x0) * Math.max(0, z1 - z0), 0);
 }
 

@@ -118,17 +118,3 @@ export function subtractRects(outer: Rect, holes: readonly Rect[]): Rect[] {
   }
   return out;
 }
-
-/** The ridge skylights over an opening: one ridge along its longer side, or several side by side when it is wider than `maxSpan`. */
-export function ridgesOver(opening: Rect, maxSpan = 7): { rect: Rect; alongX: boolean }[] {
-  const dx = opening[2] - opening[0];
-  const dz = opening[3] - opening[1];
-  const alongX = dx >= dz;
-  const across = alongX ? dz : dx;
-  const count = Math.max(1, Math.ceil(across / maxSpan));
-  const step = across / count;
-  return Array.from({ length: count }, (_, k) => {
-    const rect: Rect = alongX ? [opening[0], opening[1] + k * step, opening[2], opening[1] + (k + 1) * step] : [opening[0] + k * step, opening[1], opening[0] + (k + 1) * step, opening[3]];
-    return { rect, alongX };
-  });
-}

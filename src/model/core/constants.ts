@@ -60,8 +60,8 @@ export const VAUX_BAND = 0.32; // E: the lesser granite bands (exterior.md [C7]:
 export const HALL_PIER_X = 7.02; // map: pier rows at X -7.01 and +7.03
 export const HALL_PIER_Z = [-117.42, -111.78, -106.13, -100.47, -94.82, -89.16, -83.53] as const; // map, canonical; the end ones are half-piers
 export const HALL_NAVE_WALL = 0.8; // E: the nave walls over the arcades
-export const HALL_NAVE_ROOF_EAVES_Y = 25.0; // E: brown roof over the nave in orthophoto S5, raised above the gallery roofs
-export const HALL_NAVE_ROOF_PITCH_DEG = 18; // E
+export const HALL_NAVE_ROOF_EAVES_Y = 23.1; // M: exterior.md section 7, the architects' aerial photograph: the brown roof over the nave, its edges at X -7 and 7 and y 23.3 to 23.8; the walls stop under it
+export const HALL_NAVE_ROOF_PITCH_DEG = 13.6; // M: the same photograph puts its ridge at 25.1 to 25.6; the gables' own slope stays under the roof's, which is steeper at its edges
 export const SCREEN_WIDTH = 12.8; // interior.md: 1,585 × 1,280.2 cm (Met API object 201926)
 export const SCREEN_HEIGHT = 15.85; // interior.md
 export const SCREEN_Z = -106.12; // M: across the nave between the third piers from the west: interior-images.md #72 and #P8: the first's solved camera puts it at Z -106.0 to -106.3, the second shows three and a half bays behind it
@@ -87,5 +87,3 @@ export const LIGHT_WELL_C = [24.2, 36.7, -95.5, -84.4] as const; // exterior.md 
 
 // --- Skylights (interior.md, European Paintings; exterior.md [R2]) ----------------------------------------------------------
 export const SKYLIGHT_INSET = 1.2; // E: roof margin round each gallery's skylight (orthophoto S5)
-export const SKYLIGHT_PITCH_DEG = 30; // exterior.md [R6]: ridge skylights about 30-35°
-export const SKYLIGHT_CURB = 0.35; // E

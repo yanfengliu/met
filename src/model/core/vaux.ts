@@ -58,7 +58,7 @@ export const vauxSteps: readonly StepDef[] = [
     id: 'vaux-hall',
     chapter: CHAPTER,
     title: 'Frame the central hall',
-    detail: 'The hall between the two pavilions gets its end walls with arches and round windows, and an iron frame of posts and trusses for its raised roof.',
+    detail: 'The hall between the two pavilions gets its end walls with arches and round windows, and an iron frame of posts, girders and rafters for its raised roof.',
     build: vauxHall,
   },
   {
@@ -72,7 +72,7 @@ export const vauxSteps: readonly StepDef[] = [
     id: 'vaux-roof',
     chapter: CHAPTER,
     title: 'Close the roofs round the gallery skylights',
-    detail: 'Flat roofs with a ridge skylight over each gallery, and the raised lead roof over the central hall. The building opens on 30 March 1880.',
+    detail: 'Flat roofs round the openings over the galleries, and lead on the walls beside the central hall; today’s roofs cover them. The building opens on 30 March 1880.',
     build: vauxRoof,
   },
 ];

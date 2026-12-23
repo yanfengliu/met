@@ -77,19 +77,22 @@ const KRAVIS_LINE: Party = { x0: -88.1, z0: SOUTH_LINK.z0, x1: -49.7, z1: SOUTH_
  */
 const DENDUR_EAST_WALK: Passage = { a: 118.07, b: 151.95, y0: LEVEL_1, y1: LEVEL_2_NORTH - SLAB };
 
+/** Under the gutters of the Sackler Wing's glass ridges, and at the foot of the Engelhard Court's short glass slope (../roofscape/american-roofs.ts). */
+const SACKLER_GUTTER_Y = 21.25;
+const COURT_SLOPE_FOOT_Y = 20.3;
+
 /** North campaign: against the Sackler Wing (Z −41.3 and X 118.0) and the American Wing (Z −96.0). */
-export const NORTH_PARTY: readonly Party[] = [{ x0: 118.0, z0: -41.3, x1: 153.13, z1: -41.3, out: '-z', top: END_PARAPET_Y, passage: DENDUR_EAST_WALK }, SACKLER_X118, AMERICAN_Z96];
+export const NORTH_PARTY: readonly Party[] = [{ x0: 118.0, z0: -41.3, x1: 153.13, z1: -41.3, out: '-z', top: SACKLER_GUTTER_Y, passage: DENDUR_EAST_WALK }, SACKLER_X118, AMERICAN_Z96];
 
 /** South campaign: against the Kravis Wing (Z −64.94, SOUTH_LINK.z0) and the Rockefeller Wing (X −88.1 and Z −38.5). */
 export const SOUTH_PARTY: readonly Party[] = [KRAVIS_LINE, ROCKEFELLER_X88, { x0: -151.61, z0: -38.5, x1: -88.1, z1: -38.5, out: '-z', top: END_PARAPET_Y }];
 
 /**
- * 1978–1980: the Dendur hall's glass roof (frame.ts SACKLER_GLASS_TOP_Y 20.6) and the American Wing's parapet and Engelhard Court lean-to (21.4..21.5 at
- * Z −96, roche-north) stand over the Morgan wing's parapet; its walls rise to the north end pavilion's parapet, which the Sackler line already reaches.
+ * 1978–1980: the Dendur hall's glass roof and the Engelhard Court's slope (20.05 at Z −96) stand over the Morgan wing's parapet; its walls rise to them.
  */
 export const NORTH_RAISES: readonly Raise[] = [
-  { wall: SACKLER_X118, top: END_PARAPET_Y },
-  { wall: AMERICAN_Z96, top: END_PARAPET_Y },
+  { wall: SACKLER_X118, top: SACKLER_GUTTER_Y },
+  { wall: AMERICAN_Z96, top: COURT_SLOPE_FOOT_Y },
 ];
 
 /**

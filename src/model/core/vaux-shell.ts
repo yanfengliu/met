@@ -160,7 +160,7 @@ export const NAVE_GABLE_WIDTH = 2 * NAVE_OUTER_X;
 /** Ridge height of the nave roof's underside on the hall's axis. */
 export const NAVE_RIDGE_Y = HALL_NAVE_ROOF_EAVES_Y + NAVE_OUTER_X * Math.tan((HALL_NAVE_ROOF_PITCH_DEG * Math.PI) / 180);
 
-/** The hall's end walls (1880) with the nave gables above the roofs, the iron posts and roof trusses of the nave, and the pavilions' main-floor walls. */
+/** The hall's end walls (1880) with the nave gables above the roofs, the iron posts and rafters of the nave, and the pavilions' main-floor walls. */
 export function vauxHall(kit: Kit): void {
   const lower = openWall({ width: AX1 - AX0, height: ROOF_Y - WALL_BASE_Y, thickness: VAUX_HALL_WALL, holes: END_WALL_HOLES });
   const upper = openWall({ width: NAVE_GABLE_WIDTH, height: HALL_NAVE_ROOF_EAVES_Y - ROOF_Y, thickness: VAUX_HALL_WALL, holes: [{ head: 'circle', y: VAUX_OCULUS_Y - VAUX_OCULUS_HOLE / 2 - ROOF_Y, width: VAUX_OCULUS_HOLE, height: VAUX_OCULUS_HOLE }] });
@@ -180,7 +180,7 @@ export function vauxHall(kit: Kit): void {
   addBox(kit, core.vauxBrick, AX0, L1, z - 0.2, -1.15, top, z + 0.2);
   addBox(kit, core.vauxBrick, 1.15, L1, z - 0.2, AX1, top, z + 0.2);
   addBox(kit, core.vauxBrick, -1.15, L1 + 3.2, z - 0.2, 1.15, top, z + 0.2);
-  // Iron posts on the pier lines up to the eaves, eaves girders, and a truss on every interior pier line.
+  // Iron posts on the pier lines up to the eaves, eaves girders, and rafters on every interior pier line.
   const iron = core.castIron;
   const post = cylinder(10);
   const eaves = HALL_NAVE_ROOF_EAVES_Y;
@@ -188,20 +188,11 @@ export function vauxHall(kit: Kit): void {
     for (const zz of HALL_PIER_Z) kit.add(post, iron, placed(x, L2, zz, 0, [0.3, eaves - L2 - 0.4, 0.3]));
     addBox(kit, iron, x - 0.15, eaves - 0.4, VAUX_HALL_WEST_Z, x + 0.15, eaves, VAUX_HALL_EAST_Z);
   }
-  const apex = NAVE_RIDGE_Y - 0.3;
+  // The vault of 1939 comes up to 24.4, so no tie can cross under the roof: a pair of rafters on each line, over the vault's crown.
+  const n = new Vector3(0, 0, 1);
+  const under = (x: number, z: number): Vector3 => new Vector3(x, NAVE_RIDGE_Y - 0.15 - Math.abs(x) * Math.tan((HALL_NAVE_ROOF_PITCH_DEG * Math.PI) / 180), z);
   for (const zz of HALL_PIER_Z.slice(1, -1)) {
-    const left = new Vector3(-HALL_PIER_X, eaves - 0.2, zz);
-    const right = new Vector3(HALL_PIER_X, eaves - 0.2, zz);
-    const top = new Vector3(0, apex, zz);
-    const n = new Vector3(0, 0, 1);
-    for (const [a, b] of [
-      [left, right],
-      [left, top],
-      [right, top],
-      [new Vector3(0, eaves - 0.2, zz), top],
-    ] as const) {
-      kit.add(UNIT_BOX, iron, barMatrix(a, b, 0.18, 0.18, n));
-    }
+    for (const x of [-HALL_PIER_X, HALL_PIER_X]) kit.add(UNIT_BOX, iron, barMatrix(under(x, zz), under(0, zz), 0.18, 0.18, n));
   }
 }
 

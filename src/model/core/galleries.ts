@@ -1,10 +1,12 @@
 /**
  * Interiors and roofs shared by the three core blocks: the European Paintings galleries' rooms (gallery-plan.ts: walls, mouldings, floors), the wings'
- * main-floor walls, the light wells, and the flat roofs with their skylight curbs and frames. The skylights' and laylights' glass is of 2023
- * (europeanPaintingsGlazing2023Steps).
+ * main-floor walls, the light wells, and the flat roofs over the rooms. The laylights' glass is of 2023 (europeanPaintingsGlazing2023Steps), and so are the
+ * glass slopes and decks one sees from outside, a shell over these roofs (../roofscape/core-roofs.ts).
  */
 import type { Kit } from '../../build/types.js';
 import { palette } from '../palette.js';
+import { COVER } from '../roofscape/fabric.js';
+import { roofed } from '../roofscape/sheets.js';
 import { GALLERY_CEILING_Y, L1, L2, PARTITION, ROOF_Y, SLAB } from './constants.js';
 import { galleryFittings } from './gallery-fittings.js';
 import { oakFloors, stoneFloors } from './gallery-floor.js';
@@ -17,7 +19,7 @@ import { INTERIOR, LIGHT_WELLS, galleriesIn, intersect, subtractRects, type Bloc
 import { core } from './materials.js';
 import { MAIN_FLOOR_RUNS, type Run } from './plan-data.js';
 import { addBox, runsBetween } from './shapes.js';
-import { laylightGlass, skylightFrames, skylightGlass } from './skylights.js';
+import { laylightGlass } from './skylights.js';
 
 /** The parts of a run inside a block's interior and outside its light wells (with their walls), as plan rectangles `PARTITION` thick. */
 function runRects(run: Run, block: BlockId): Rect[] {
@@ -62,17 +64,27 @@ export function mainFloorWalls(kit: Kit, block: BlockId): void {
   }
 }
 
-/** Brick walls round a block's light wells, from the main floor to just above the roof. */
-export function lightWellWalls(kit: Kit, block: BlockId): void {
-  const t = 0.45;
-  for (const [x0, z0, x1, z1] of LIGHT_WELLS[block]) {
-    const y0 = L1;
-    const y1 = ROOF_Y + 0.5;
-    addBox(kit, palette.brick, x0 - t, y0, z0 - t, x1 + t, y1, z0);
-    addBox(kit, palette.brick, x0 - t, y0, z1, x1 + t, y1, z1 + t);
-    addBox(kit, palette.brick, x0 - t, y0, z0, x0, y1, z1);
-    addBox(kit, palette.brick, x1, y0, z0, x1 + t, y1, z1);
-  }
+/**
+ * The walls of both wings' light wells: plaster toward the rooms and buff brick in the shaft, from the main floor to a parapet over the roofs, as the architects'
+ * aerial photograph shows it (docs/research/exterior.md section 7).
+ */
+export function lightWellWalls(kit: Kit): void {
+  const [t, skin] = [0.45, 0.06];
+  /** The four walls round a well, between `near` and `far` metres from its shaft. */
+  const round = ([x0, z0, x1, z1]: Rect, near: number, far: number): readonly Rect[] => [
+    [x0 - far, z0 - far, x1 + far, z0 - near],
+    [x0 - far, z1 + near, x1 + far, z1 + far],
+    [x0 - far, z0 - near, x0 - near, z1 + near],
+    [x1 + near, z0 - near, x1 + far, z1 + near],
+  ];
+  const wells = [...LIGHT_WELLS.b, ...LIGHT_WELLS.c];
+  for (const well of wells) for (const [x0, z0, x1, z1] of round(well, skin, t)) addBox(kit, palette.plaster, x0, L1, z0, x1, ROOF_Y, z1);
+  roofed(kit, 'light-wells', (roof) => {
+    for (const well of wells) {
+      for (const [x0, z0, x1, z1] of round(well, 0, skin)) roof.box(COVER.brick, x0, L1, z0, x1, ROOF_Y, z1);
+      for (const [x0, z0, x1, z1] of round(well, 0, t)) roof.box(COVER.brick, x0, ROOF_Y, z0, x1, ROOF_Y + 0.5, z1);
+    }
+  });
 }
 
 /** Plan rectangles of a slab over a block, minus the light wells (with their walls) and any other holes. */
@@ -81,17 +93,12 @@ export function slabRects(block: BlockId, holes: readonly Rect[] = []): Rect[] {
   return subtractRects(INTERIOR[block], [...wells, ...holes]);
 }
 
-/** The flat roof of a block between the skylight openings, the curbs and frames of its skylights; `holes` are kept open (block A's nave and gallery 600). */
-export function roofWithSkylights(kit: Kit, block: BlockId, holes: readonly Rect[] = []): void {
-  const galleries = galleriesIn(block);
-  for (const r of slabRects(block, [...galleries.map((g) => g.opening), ...holes])) addBox(kit, palette.roofLead, r[0], GALLERY_CEILING_Y, r[1], r[2], ROOF_Y, r[3]);
-  for (const g of galleries) skylightFrames(kit, g);
+/** The flat roof of a block over its galleries, open over each laylight; `holes` are kept open too (block A's nave and gallery 600). */
+export function galleryRoof(kit: Kit, block: BlockId, holes: readonly Rect[] = []): void {
+  for (const r of slabRects(block, [...galleriesIn(block).map((g) => g.opening), ...holes])) addBox(kit, palette.roofLead, r[0], GALLERY_CEILING_Y, r[1], r[2], ROOF_Y, r[3]);
 }
 
-/** The renewed glass of a block's skylights and laylights (2023). */
-export function skylightAndLaylightGlass(kit: Kit, block: BlockId): void {
-  for (const g of galleriesIn(block)) {
-    skylightGlass(kit, g);
-    laylightGlass(kit, g);
-  }
+/** The laylights of a block's galleries (2023). */
+export function laylightsGlass(kit: Kit, block: BlockId): void {
+  for (const g of galleriesIn(block)) laylightGlass(kit, g);
 }

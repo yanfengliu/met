@@ -2,16 +2,22 @@
  * The Charles Engelhard Court of the American Wing (1980; reworked 2009), chapter `roche-north-1980`: its floor, terraces, planting beds and pool,
  * the colonnades and glass-fronted balconies, Tiffany's Laurelton Hall loggia, the sculpture and fountains, the ribbed glass roof and the west curtain wall.
  * Plan from the Met map (shifted; plan.ts). Roof: seven east-west glazed ridges, their valleys on the six column lines 5.81 m apart, spanning X 53.4..94.0 as
- * the orthophoto shows (ridged roof X 53.2..93.9), with glazed lean-tos down to the west curtain wall and the east walk (P5: the pitched glass on white tubular steel).
+ * the orthophoto shows (ridged roof X 53.2..93.9), a long slope of glass down to the west curtain wall and a short one over the east walk (P5: the pitched
+ * glass on white tubular steel). Its heights and bars are the architects' aerial photograph's (exterior.md section 7), its glass ../roofscape/sky-glass.ts.
  */
 import { CylinderGeometry, Matrix4, Quaternion, Vector3 } from 'three';
+import type { BufferGeometry } from 'three';
 
-import { curtainWall, hedge, hippedSkylight, stairFlight } from '../lib/index.js';
+import { curtainWall, hedge, stairFlight, type V3 } from '../lib/index.js';
 import type { Kit } from '../../build/types.js';
 import { paving } from '../collection/paving.js';
 import { loggia } from './loggia.js';
 import { MAIN_FLOOR_Y } from '../frame.js';
 import { palette } from '../palette.js';
+import { courtEdges, slopeAt } from '../roofscape/american-roofs.js';
+import { COVER } from '../roofscape/fabric.js';
+import { Roof, roofed } from '../roofscape/sheets.js';
+import { panes } from '../roofscape/sky-glass.js';
 import { AW_SLOT } from './american.js';
 import { installDiana } from './figures.js';
 import { courtStandards } from './standards.js';
@@ -30,8 +36,10 @@ import {
   COLUMN_XS,
   COURT,
   COURT_AXIS_Z,
+  COURT_EAST_FOOT_Y,
   COURT_EAVE_Y,
   COURT_POOL,
+  CURTAIN_TOP,
   EAST_WALK_ROW_Z,
   TERRACE_Y,
 } from './plan.js';
@@ -40,8 +48,6 @@ import { UNIT_BOX, boxAt, facingMatrix, memo } from './shapes.js';
 const F = MAIN_FLOOR_Y;
 
 const TERRACE_X = BED_STEPS.minX;
-/** The curtain wall's head: the west lean-to climbs from it to the court's eave (E: a roof about 30° as in the orthophoto's 8 m glazed strip). */
-const CURTAIN_TOP = F + 15.0;
 const RIDGE_WIDTH = 5.81;
 const RIDGE_X0 = (COLUMN_XS[0] ?? 59.18) - RIDGE_WIDTH;
 const WEST_EDGE = COURT.minZ;
@@ -144,6 +150,9 @@ function sculpture(kit: Kit): void {
   courtStandards(kit);
 }
 
+/** Half the width of the dark gutter between two of the court's ridges. */
+const GUTTER = 0.14;
+
 function glassRoof(kit: Kit): void {
   // Box trusses on the column lines span the court; seven hipped ridges between them; lean-tos fall west to the curtain wall and east over the walk.
   const span = EAST_EDGE - WEST_EDGE;
@@ -153,42 +162,85 @@ function glassRoof(kit: Kit): void {
   }
   boxAt(kit, areaMaterials.whiteSteel, [COURT.southX, COURT_EAVE_Y - 0.6, WEST_EDGE - 0.25], [BANK_FRONT_X + 1.4, COURT_EAVE_Y, WEST_EDGE + 0.25]);
   boxAt(kit, areaMaterials.whiteSteel, [COURT.southX, COURT_EAVE_Y - 0.6, EAST_EDGE - 0.25], [BANK_FRONT_X + 1.4, COURT_EAVE_Y, EAST_EDGE + 0.25]);
-  const ridge = hippedSkylight({ width: RIDGE_WIDTH, length: span, pitch: 30, curbHeight: 0.25, bays: 12 });
+  const { frame, glass } = ridge(span);
   for (let k = 0; k < COLUMN_XS.length + 1; k++) {
     const at = new Matrix4().makeTranslation(RIDGE_X0 + RIDGE_WIDTH * (k + 0.5), COURT_EAVE_Y, (WEST_EDGE + EAST_EDGE) / 2);
-    kit.add(ridge.frame, areaMaterials.whiteSteel, at);
-    kit.add(ridge.glass, areaMaterials.clearGlass, at);
+    kit.add(frame, areaMaterials.whiteSteel, at);
+    kit.add(glass, areaMaterials.mirrorGlass, at);
   }
-  leanTo(kit, AW_WEST_Z_SOUTH + 0.2, CURTAIN_TOP, WEST_EDGE - 0.25, COURT_EAVE_Y);
-  leanTo(kit, AW_EAST_Z, COURT_EAVE_Y - 4.0, EAST_EDGE + 0.25, COURT_EAVE_Y);
+  // The slopes: the long one runs on to the south behind the old wing's roof, its corner cut along the seam between the two.
+  const [x0, x1, seam] = [COURT.southX, BANK_FRONT_X + 1.4, 45.2];
+  const [low, high] = [slopeAt(CURTAIN_TOP + 0.14), slopeAt(COURT_EAVE_Y)];
+  const east: readonly [number, number] = [COURT_EAST_FOOT_Y, AW_EAST_Z];
+  kit.add(memo('rn-court-slopes', () => panes([
+    { bay: 'slope', corners: [[x1, CURTAIN_TOP + 0.14, low], [x0, CURTAIN_TOP + 0.14, low], [x0, COURT_EAVE_Y, high], [x1, COURT_EAVE_Y, high]] },
+    { bay: 'slope', corners: [[x0, CURTAIN_TOP + 0.14, low], [seam, COURT_EAVE_Y, high], [x0, COURT_EAVE_Y, high]] },
+    { bay: 'slope', corners: [[x0, ...east], [x1, ...east], [x1, COURT_EAVE_Y, EAST_EDGE + 0.25], [x0, COURT_EAVE_Y, EAST_EDGE + 0.25]] },
+  ])), areaMaterials.mirrorGlass, new Matrix4());
+  rafters(kit, low, CURTAIN_TOP + 0.14, high, COURT_EAVE_Y);
+  rafters(kit, east[1], east[0], EAST_EDGE + 0.25, COURT_EAVE_Y);
+  roofed(kit, 'engelhard', (roof) => {
+    courtEdges(roof);
+    // The dark gutters between the ridges.
+    for (let k = 0; k <= COLUMN_XS.length + 1; k += 1) {
+      const x = RIDGE_X0 + RIDGE_WIDTH * k;
+      roof.box(COVER.gutter, x - GUTTER, COURT_EAVE_Y + 0.01, WEST_EDGE + 0.3, x + GUTTER, COURT_EAVE_Y + 0.23, EAST_EDGE - 0.3);
+    }
+  });
 }
 
-/** A sloping glazed roof across the court's length, from (zLow, yLow) up to (zHigh, yHigh): one glass sheet on white rafters. */
-function leanTo(kit: Kit, zLow: number, yLow: number, zHigh: number, yHigh: number): void {
-  const run = zHigh - zLow;
-  const rise = yHigh - yLow;
-  const length = Math.hypot(run, rise);
+/**
+ * One of the court's ridges, its foot's middle at the origin, along Z: low panes between dark gutters, a metre high, their hips 2.3 m long under pale bars, as the
+ * architects' photograph from the air gives them (docs/research/exterior.md section 7).
+ */
+function ridge(span: number): { readonly frame: BufferGeometry; readonly glass: BufferGeometry } {
+  const [half, end, hip, foot, top] = [RIDGE_WIDTH / 2 - GUTTER, span / 2, 2.3, 0.25, 1.25];
+  const corners: readonly V3[] = [[-half, foot, end], [half, foot, end], [half, foot, -end], [-half, foot, -end]];
+  const [a, b, c, d] = corners as [V3, V3, V3, V3];
+  const [near, far]: [V3, V3] = [[0, top, end - hip], [0, top, hip - end]];
+  return {
+    frame: memo('rn-court-ridge-frame', () => {
+      const roof = new Roof();
+      for (const s of [-1, 1]) {
+        roof.box(COVER.white, -half, 0, s * end - 0.06, half, foot, s * end + 0.06);
+      }
+      for (const [p, q] of [[a, near], [b, near], [c, far], [d, far]] as const) roof.rail(COVER.white, p, [q[0], q[1] + 0.03, q[2]], 0.1, 0.12);
+      return roof.rail(COVER.steel, [0, top + 0.04, end - hip], [0, top + 0.04, hip - end], 0.06, 0.1).build();
+    }),
+    glass: memo('rn-court-ridge-glass', () => panes([
+      { bay: 'ridge', corners: [b, c, far, near] },
+      { bay: 'ridge', corners: [d, a, near, far] },
+      { bay: 'hip', corners: [a, b, near] },
+      { bay: 'hip', corners: [c, d, far] },
+    ])),
+  };
+}
+
+/** White rafters under a slope across the court's length, from (zLow, yLow) up to (zHigh, yHigh). */
+function rafters(kit: Kit, zLow: number, yLow: number, zHigh: number, yHigh: number): void {
+  const [run, rise] = [zHigh - zLow, yHigh - yLow];
   const tilt = new Matrix4().makeRotationX(-Math.atan2(rise, run));
-  const x0 = COURT.southX;
-  const x1 = BANK_FRONT_X + 1.4;
-  const mid = (x: number): Matrix4 => new Matrix4().makeTranslation(x, (yLow + yHigh) / 2, (zLow + zHigh) / 2).multiply(tilt);
-  kit.add(UNIT_BOX, areaMaterials.clearGlass, mid((x0 + x1) / 2).multiply(new Matrix4().makeScale(x1 - x0, 0.03, length)));
-  for (let k = 0; k <= 26; k++) kit.add(UNIT_BOX, areaMaterials.whiteSteel, mid(x0 + ((x1 - x0) * k) / 26).multiply(new Matrix4().makeScale(0.12, 0.2, length)));
+  const [x0, x1] = [COURT.southX + 0.08, BANK_FRONT_X + 1.32];
+  for (let k = 0; k <= 26; k++) {
+    const at = new Matrix4().makeTranslation(x0 + ((x1 - x0) * k) / 26, (yLow + yHigh) / 2 - 0.2, (zLow + zHigh) / 2).multiply(tilt);
+    kit.add(UNIT_BOX, areaMaterials.whiteSteel, at.multiply(new Matrix4().makeScale(0.12, 0.2, Math.hypot(run, rise) - 0.3)));
+  }
 }
 
 function curtain(kit: Kit): void {
   // The park-side curtain wall of reflecting glass (Heckscher p. 73) on the block line, and the glazed slot beside the Sackler tower.
   const width = AW_STEP_X - COURT.southX;
-  const wallGlass = curtainWall({ width, height: CURTAIN_TOP - (F - 0.3), cols: 24, rows: 8, mullionWidth: 0.08, mullionDepth: 0.25 });
+  const height = CURTAIN_TOP - (F - 0.3);
+  const { frame } = curtainWall({ width, height, cols: 48, rows: 10, mullionWidth: 0.055, mullionDepth: 0.2 });
   const at = facingMatrix('-z', [(COURT.southX + AW_STEP_X) / 2, F - 0.3, AW_WEST_Z_SOUTH + 0.03]);
-  kit.add(wallGlass.frame, areaMaterials.whiteSteel, at);
-  kit.add(wallGlass.glass, areaMaterials.clearGlass, at);
+  kit.add(frame, areaMaterials.whiteSteel, at);
+  kit.add(memo('rn-court-wall-glass', () => panes([{ bay: 'curtain', corners: [[-width / 2, 0, -0.05], [width / 2, 0, -0.05], [width / 2, height, -0.05], [-width / 2, height, -0.05]] }])), areaMaterials.mirrorGlass, at);
   // The stone pier at the court's south end, from the 1894 wing's corner to the curtain wall. Its park face stands 2 cm behind the block line, so the old wing's
   // trim, which returns along their shared line to the corner, ends just proud of it instead of in its plane; it stops at the court's south wall, and a strip
   // in front of that wall's end closes the corner (integration, 2026-10-13: the trim's ends and the pier's face z-fought, and a 4 cm slot opened at the corner).
   const pierFace = AW_WEST_Z_SOUTH + 0.02;
-  boxAt(kit, palette.limestoneDark, [AW_SOUTH_X, F - 0.4, pierFace], [COURT.southX - 0.6, CURTAIN_TOP + 0.3, AW_WEST_Z_SOUTH + 1.2]);
-  boxAt(kit, palette.limestoneDark, [COURT.southX - 0.6, F - 0.4, pierFace], [COURT.southX, CURTAIN_TOP + 0.3, AW_WEST_Z_SOUTH + 0.3]);
+  boxAt(kit, palette.limestone, [AW_SOUTH_X, F - 0.4, pierFace], [COURT.southX - 0.6, CURTAIN_TOP + 0.3, AW_WEST_Z_SOUTH + 1.2]);
+  boxAt(kit, palette.limestone, [COURT.southX - 0.6, F - 0.4, pierFace], [COURT.southX, CURTAIN_TOP + 0.3, AW_WEST_Z_SOUTH + 0.3]);
   // The slot (King of Hearts 2013): a grid of square panes from the lawn up to a sloped glass step, then a set-back upper wall of glass under a glass roof.
   const slotWidth = AW_SLOT.maxX - AW_SLOT.minX;
   const lowTop = 16.4;
@@ -203,7 +255,8 @@ function curtain(kit: Kit): void {
   kit.add(high.glass, palette.glassDark, highAt);
   const tilt = new Matrix4().makeTranslation((AW_SLOT.minX + AW_SLOT.maxX) / 2, lowTop + 0.8, AW_SLOT.minZ + step / 2).multiply(new Matrix4().makeRotationX(-Math.atan2(1.6, step)));
   kit.add(UNIT_BOX, palette.glassDark, tilt.clone().multiply(new Matrix4().makeScale(slotWidth, 0.04, Math.hypot(1.6, step))));
-  boxAt(kit, palette.glassDark, [AW_SLOT.minX, 21.4, AW_SLOT.minZ + step], [AW_SLOT.maxX, 21.45, AW_SLOT.maxZ]);
+  const { minX, maxX, minZ, maxZ } = AW_SLOT;
+  kit.add(memo('rn-slot-lid', () => panes([{ bay: 'square', corners: [[minX, 21.45, maxZ], [maxX, 21.45, maxZ], [maxX, 21.4, minZ + step], [minX, 21.4, minZ + step]] }])), areaMaterials.mirrorGlass, new Matrix4());
 }
 
 export { colonnades as engelhardColonnades, curtain as engelhardCurtain, floor as engelhardFloor, glassRoof as engelhardGlassRoof, loggia as engelhardLoggia, sculpture as engelhardSculpture };

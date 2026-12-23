@@ -116,34 +116,81 @@ export function antefix(): THREE.BufferGeometry {
   });
 }
 
+/** The same head for a skyline nobody sees from nearer than the wings' roofs: a hood of eight broad flutes, the face and the breast, at `x` along the cresting. */
+function farHeadInto(b: CarvedBuilder, x: number): void {
+  const [flutes, foot] = [8, [[-0.46, 0.2], [0, 0.13], [0.46, 0.2]] as readonly Vec2[]];
+  const mark = b.vertexCount;
+  lensInto(b, flutes + 1 + foot.length, [0.55, 1], (k, t) => {
+    if (t === 0) return v3(0, HEAD.y, 0.1);
+    const low = foot[k - flutes - 1];
+    if (low !== undefined) return v3(low[0] * t, HEAD.y + (low[1] - HEAD.y) * t, t < 1 ? 0.14 : 0.05);
+    const a = ((-SHELL.below + ((180 + 2 * SHELL.below) * k) / flutes) * Math.PI) / 180;
+    const reach = (t < 1 ? 0.6 : 1) * (k % 2 === 1 && t === 1 ? 0.95 : 1);
+    const hood = 0.1 + 0.32 * Math.max(0, Math.sin(a));
+    return v3(SHELL.rx * reach * Math.cos(a), SHELL.y + SHELL.ry * reach * Math.sin(a), 0.18 + hood * (t < 1 ? 0.42 : 1) + (k % 2 === 1 ? -0.04 : 0.02));
+  }, -0.1, { soot: 0.2, gain: 1.3 });
+  const round = (cx: number, cy: number, rx: number, ry: number, z0: number, h: number, spokes: number): void => {
+    lensInto(b, spokes, [0.7, 1], (k, t) => {
+      const a = (2 * Math.PI * (k + 0.5)) / spokes;
+      return v3(cx + rx * t * Math.cos(a), cy + ry * t * Math.sin(a), z0 + h * (t === 0 ? 1 : t < 1 ? 0.75 : 0));
+    }, z0 - 0.02);
+  };
+  round(0, HEAD.y, 0.2, 0.29, 0.2, 0.26, 7);
+  round(0, 0.3, 0.33, 0.2, 0.1, 0.13, 6);
+  b.transform(mark, new THREE.Matrix4().makeTranslation(x, 0, 0));
+}
+
 /** Half the width of a crescent, and its height. */
 const CRESCENT = { half: 0.58, h: 0.74 } as const;
 
-/** One crescent between two heads: a half moon with its horns up round a sunk dish, a wound knob inside each horn, and a small festoon between them. */
+/** The half moon itself, its horns up round a sunk dish: `section` from its middle out, [radius, how far it stands], over `columns` faces from horn to horn. */
+function moonInto(b: CarvedBuilder, section: readonly Vec2[], columns: number): void {
+  // From the left horn round under to the right.
+  const rows = section.map(([r, z]) => Array.from({ length: columns + 1 }, (_, i) => {
+    const a = Math.PI + (Math.PI * i) / columns;
+    return v3(r * Math.cos(a), CRESCENT.h + r * Math.sin(a) * 1.2, z);
+  }));
+  carvedGridInto(b, rows, { flip: true });
+  const edge = [...(rows.at(-1) ?? []), ...rows.slice(0, -1).map((row) => row.at(-1) ?? v3(0, 0, 0)).reverse(), ...rows.slice(1, -1).map((row) => row[0] ?? v3(0, 0, 0))];
+  const floor = edge.map((p) => p.clone().setZ(-0.02));
+  carvedGridInto(b, [edge, floor], { wrapU: true, flip: true, gain: 0 });
+  const held = b.soot;
+  b.soot = 0.1;
+  b.planar(rows.at(-1)?.map((p) => [-p.x, p.y] as const).reverse() ?? [], [], v3(0, 0, -0.02), v3(-1, 0, 0), Y);
+  b.soot = held;
+}
+
+/** One crescent between two heads: the half moon and a wound knob inside each horn. */
 export function crescent(): THREE.BufferGeometry {
   return cached('hunt-crescent', {}, () => {
     const b = new CarvedBuilder();
     b.joints = 'none';
     [b.grime, b.under] = [WEATHERED, 0.3];
     const { half, h } = CRESCENT;
-    const section: readonly Vec2[] = [[0, 0.02], [0.17, 0.02], [0.2, 0.09], [0.27, 0.1], [0.3, 0.03], [0.39, 0.03], [0.42, 0.12], [0.5, 0.15], [half, 0.08]];
-    const columns = 10;
-    // From the left horn round under to the right.
-    const rows = section.map(([r, z]) => Array.from({ length: columns + 1 }, (_, i) => {
-      const a = Math.PI + (Math.PI * i) / columns;
-      return v3(r * Math.cos(a), h + r * Math.sin(a) * 1.2, z);
-    }));
-    carvedGridInto(b, rows, { flip: true });
-    const edge = [...(rows.at(-1) ?? []), ...rows.slice(0, -1).map((row) => row.at(-1) ?? v3(0, 0, 0)).reverse(), ...rows.slice(1, -1).map((row) => row[0] ?? v3(0, 0, 0))];
-    const floor = edge.map((p) => p.clone().setZ(-0.02));
-    carvedGridInto(b, [edge, floor], { wrapU: true, flip: true, gain: 0 });
+    moonInto(b, [[0, 0.02], [0.17, 0.02], [0.2, 0.09], [0.27, 0.1], [0.3, 0.03], [0.39, 0.03], [0.42, 0.12], [0.5, 0.15], [half, 0.08]], 10);
     b.soot = 0.1;
-    b.planar(rows.at(-1)?.map((p) => [-p.x, p.y] as const).reverse() ?? [], [], v3(0, 0, -0.02), v3(-1, 0, 0), Y);
     for (const s of [-1, 1] as const) {
       voluteInto(b, s * 0.37, h - 0.19, 0.08, 0.11, 0.1, s, { start: Math.PI / 2 });
     }
     return b.build();
   });
+}
+
+/**
+ * The cresting along the pavilion's flanks: `heads` heads `pitch` apart about the origin on the course's face, and a crescent between each two, `behind` them on the
+ * parapet's. Nobody comes nearer to it than the wings' roofs, so each is a few dozen faces.
+ */
+export function flankCrestingInto(b: CarvedBuilder, heads: number, pitch: number, behind: number): void {
+  const held = { joints: b.joints, grime: b.grime, under: b.under };
+  b.joints = 'none';
+  [b.grime, b.under] = [WEATHERED, 0.3];
+  for (let k = 0; k < heads; k += 1) farHeadInto(b, (k - (heads - 1) / 2) * pitch);
+  for (let k = 0; k + 1 < heads; k += 1) {
+    const mark = b.vertexCount;
+    moonInto(b, [[0, 0.02], [0.24, 0.08], [0.38, 0.03], [CRESCENT.half, 0.14]], 6);
+    b.transform(mark, new THREE.Matrix4().makeTranslation((k - heads / 2 + 1) * pitch, 0, -behind));
+  }
+  Object.assign(b, held);
 }
 
 /** An elongated leaf from `a` to `c` in the plane of constant z, `w` in half-width, standing `h` out. */
