@@ -382,7 +382,7 @@ async function boot(mount: MountViewer, upload: UploadTexture): Promise<void> {
     if (viewer.water?.frame(rig.camera, viewer.cut.enabled, waterStep)) needsRender = true;
     if (viewer.env.paintClouds(query.shot)) needsRender = true;
     // The visitor's eye settles to the light it meets; a still picture shows it settled.
-    if (viewer.look(query.shot ? 0 : seconds, query.shot || frames < READY_FRAMES)) needsRender = true;
+    if (viewer.look(query.shot ? 0 : seconds, query.shot || frames < READY_FRAMES || query.eye === 'settled', doorChange !== 'none' || swung !== 'none')) needsRender = true;
     artLabel.frame(walk.active, drawnView);
     shownArt = artLabel.id === null ? null : cardFor(artLabel.id);
     ui.sync(state());
@@ -397,6 +397,7 @@ async function boot(mount: MountViewer, upload: UploadTexture): Promise<void> {
     if (readyMs === null && frames >= READY_FRAMES && detail.settled) {
       performance.mark('met:ready');
       readyMs = performance.now();
+      viewer.eye.held = query.eye === 'held';
       window.__shotReady = true;
     }
     requestAnimationFrame(frame);

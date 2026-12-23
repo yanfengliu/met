@@ -31,7 +31,7 @@ describe('the visitor\'s eye', () => {
       eye.look(to, 0.3);
       return Math.abs(settled(to) - eye.stops) / whole;
     };
-    expect(into(HALL, STREET)).toBeLessThan(0.6 * into(STREET, HALL));
+    expect(into(HALL, STREET)).toBeLessThan(0.7 * into(STREET, HALL));
   });
   it('settles at once on the first look, after a jump and after a reset', () => {
     const eye = new Eye();

@@ -8,9 +8,9 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium, type Page } from '@playwright/test';
 import { createServer, preview } from 'vite';
-import type * as Film from './entrance-film.js';
+import type * as Film from './film.js';
 
-const { player, webm, videoFrame } = await import(new URL('./entrance-film.ts', import.meta.url).href) as typeof Film;
+const { player, webm, videoFrame } = await import(new URL('./film.ts', import.meta.url).href) as typeof Film;
 const option = (name: string, fallback: string): string =>
   process.argv.find(v => v.startsWith(name + '='))?.slice(name.length + 1) ?? fallback;
 const quick = process.argv.includes('--quick');

@@ -4,7 +4,7 @@
  * the sun's shadows in three maps, the still ones drawn again only when the model or the cut changed (./light/sun-shadows.ts), and local clipping for the section cut.
  */
 import { CustomToneMapping, Mesh, PCFShadowMap, SRGBColorSpace, Scene, Vector3, WebGLRenderer } from 'three';
-import type { Box3, InstancedMesh, Material, Object3D, Texture } from 'three';
+import type { Box3, InstancedMesh, Material, Object3D, Ray, Texture } from 'three';
 
 import { configureStage, resizeViewport } from '../simu/render.js';
 import { Avenue } from './avenue.js';
@@ -16,7 +16,8 @@ import { CapPass } from './cap-pass.js';
 import { ContactShading, MAX_PIXELS, supportsContactShading } from './contact-shading.js';
 import { createEnvironment } from './environment.js';
 import type { Environment } from './environment.js';
-import { Eye, lightInView } from './light/eye.js';
+import { Eye } from './light/eye.js';
+import { Gaze } from './light/gaze.js';
 import type { Field } from './light/field.js';
 import { installField } from './light/field-shader.js';
 import { installFrame } from './light/frame-shader.js';
@@ -70,8 +71,10 @@ export class Viewer {
   private readonly contacts: ContactShading | null;
   /** How bright the page draws the world (./light/eye.ts). */
   readonly eye = new Eye();
-  private readonly ahead = new Vector3();
+  private readonly gaze: Gaze;
+  private readonly meets = (ray: Ray): number | null => this.rig.pick?.(ray) ?? null;
   private readonly lookedFrom = new Vector3(Infinity, 0, 0);
+  private lookedInCut = false;
   private drawnStops = Infinity;
 
   /** The renderer can submit the sky's shader programs before the model is
@@ -113,6 +116,7 @@ export class Viewer {
     installSunShadows();
     installField(model.light.grids, model.light.open);
     this.env = createEnvironment(r, this.scene, model.bounds, model.casterBounds, model.light);
+    this.gaze = new Gaze(this.env.field.reader);
     this.street = model.showAvenue ? new Avenue() : null;
     if (this.street) this.scene.add(this.street);
     this.contacts = supportsContactShading(r) ? new ContactShading(this.env.clearSky) : null;
@@ -192,19 +196,18 @@ export class Viewer {
 
   /**
    * The eye looks from where the camera stands for `seconds` of the page's time, and settles at once when `jump` says so or the camera was put somewhere else
-   * rather than carried there. Returns whether its exposure changed enough to draw again.
+   * rather than carried there. `stirred` says a door it may look through moved. Returns whether its exposure changed enough to draw again.
    */
-  look(seconds: number, jump = false): boolean {
+  look(seconds: number, jump = false, stirred = false): boolean {
     const { camera } = this.rig;
-    const { x, y, z } = camera.position;
-    camera.getWorldDirection(this.ahead);
-    const put = camera.position.distanceTo(this.lookedFrom) > CARRIED;
-    this.lookedFrom.copy(camera.position);
+    const put = jump || camera.position.distanceTo(this.lookedFrom) > CARRIED;
     const { field } = this.env;
     field.openedUp(this.cut.enabled);
     // A building cut open is looked at from outside it, in daylight.
-    const light = this.cut.enabled ? field.outside : lightInView(field.reader, x, y, z, this.ahead.x, this.ahead.y, this.ahead.z);
-    this.eye.look(light, seconds, jump || put);
+    const light = this.cut.enabled ? field.outside : this.gaze.light(camera.position, camera.quaternion, this.meets, seconds, put || this.lookedInCut, stirred);
+    this.lookedFrom.copy(camera.position);
+    this.lookedInCut = this.cut.enabled;
+    this.eye.look(light, seconds, put);
     const changed = Math.abs(this.eye.stops - this.drawnStops) > 0.004;
     if (changed) this.drawnStops = this.eye.stops;
     return changed;

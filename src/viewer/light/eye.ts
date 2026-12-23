@@ -8,12 +8,12 @@ import type { FieldReader } from './field.js';
 
 /** Time for about two thirds of a change, in seconds: into light, and into the dark. Real eyes and cameras take longer in the dark; this is what a visitor waits for. */
 export const TO_LIGHT = 0.28;
-export const TO_DARK = 0.62;
+export const TO_DARK = 0.5;
 /** How much of a change of light the eye makes up for: all of it would hide that the hall is dimmer than the street. */
-const FOLLOWS = 0.9;
-/** The mean light in view that a settled eye draws as `KEY`: across the avenue, facing the sunlit front. */
-const REFERENCE = 0.61;
-const KEY = 0.52;
+const FOLLOWS = 0.87;
+/** The light (./gaze.ts) that a settled eye draws as `KEY`: across the avenue, facing the sunlit front. */
+const REFERENCE = 0.68;
+const KEY = 0.58;
 const MIN = -3;
 const MAX = 7;
 

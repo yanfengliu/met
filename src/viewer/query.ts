@@ -20,16 +20,19 @@ export interface Query {
   readonly floor: string | null;
   /** `doors=open` or `doors=closed`: the state every unlocked door takes at load (src/viewer/doors.ts); null when absent or malformed. */
   readonly doors: 'open' | 'closed' | null;
+  /** `eye=held` keeps the exposure the page opened with, `eye=settled` takes each place's at once: the two controls of the walk's replay (scripts/visit). Null: it adapts. */
+  readonly eye: 'held' | 'settled' | null;
   readonly warnings: readonly string[];
 }
 
-/** `doors=`: open or closed, else a warning naming the value and what is accepted. */
-function doorState(params: URLSearchParams, warnings: string[]): 'open' | 'closed' | null {
-  const value = params.get('doors');
+/** One of the two values `name=` may take, else null with a warning naming the value and what is accepted. */
+function either<A extends string, B extends string>(params: URLSearchParams, name: string, what: string, a: A, b: B, warnings: string[]): A | B | null {
+  const value = params.get(name);
   if (value === null) return null;
   const state = value.trim().toLowerCase();
-  if (state === 'open' || state === 'closed') return state;
-  warnings.push(`Query parameter doors="${value}" is not a door state; use doors=open or doors=closed. It is ignored.`);
+  if (state === a) return a;
+  if (state === b) return b;
+  warnings.push(`Query parameter ${name}="${value}" is not ${what}; use ${name}=${a} or ${name}=${b}. It is ignored.`);
   return null;
 }
 
@@ -80,7 +83,8 @@ export function parseQuery(search: string): Query {
     walk: flag(params, 'walk', warnings) === true,
     spawn: text('spawn'),
     floor: text('floor'),
-    doors: doorState(params, warnings),
+    doors: either(params, 'doors', 'a door state', 'open', 'closed', warnings),
+    eye: either(params, 'eye', 'a way of seeing', 'held', 'settled', warnings),
     warnings,
   };
 }

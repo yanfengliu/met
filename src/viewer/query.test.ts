@@ -12,7 +12,7 @@ describe('parseQuery', () => {
   });
 
   it('defaults to nothing set', () => {
-    expect(parseQuery('')).toEqual({ shot: false, view: null, cam: null, cut: null, solo: null, noui: false, walk: false, spawn: null, floor: null, doors: null, warnings: [] });
+    expect(parseQuery('')).toEqual({ shot: false, view: null, cam: null, cut: null, solo: null, noui: false, walk: false, spawn: null, floor: null, doors: null, eye: null, warnings: [] });
   });
 
   it('ignores malformed values with a warning that names the parameter, the value and what is accepted', () => {
@@ -27,6 +27,15 @@ describe('parseQuery', () => {
 
   it('reads nothing of the build replay’s old parameters, which an old link may still carry', () => {
     expect(parseQuery('?t=3.5&step=steps-flight&autoplay=1&replay=1')).toEqual(parseQuery(''));
+  });
+});
+
+describe('eye=', () => {
+  it('holds the exposure or settles it at once, and adapts when absent', () => {
+    expect(parseQuery('?walk=1').eye).toBeNull();
+    expect(parseQuery('?eye=held')).toMatchObject({ eye: 'held', warnings: [] });
+    expect(parseQuery('?eye=settled')).toMatchObject({ eye: 'settled', warnings: [] });
+    expect(parseQuery('?eye=shut')).toMatchObject({ eye: null, warnings: ['Query parameter eye="shut" is not a way of seeing; use eye=held or eye=settled. It is ignored.'] });
   });
 });
 

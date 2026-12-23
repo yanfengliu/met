@@ -35,7 +35,7 @@ The dev server listens on `http://127.0.0.1:5310/`. Set `MET_PORT` to a whole nu
 
 To start at the landing, visit [the entrance in walk mode](http://127.0.0.1:5310/?walk=1&spawn=0,3.63,6.45,0,5.54,-1.65). Walk forward with **W**, look at the middle doors, press **E** and continue to the flower urn. Turn around to see Fifth Avenue.
 
-With Chrome installed, `npm run entrance` builds the production site, records the 12-second walk and checks it at 30 and 60 Hz and with the doors left shut. Open `output/entrance/index.html` for the film. The same directory holds full-size stills, camera poses, timed input, trajectories and frame timings. Use `npm run entrance -- --seed=9509 --out=output/another-visit` for another inspection angle without replacing the first film.
+With Chrome installed, `npm run visit` builds the production site, walks up the last of the front steps, opens the doors and walks in under the central dome: 14 seconds with fixed keys and drags. It films the walk, replays it at half the frame rate, with the doors left shut, with the eye's exposure held, and with another crowd, times it, and prints a pass or fail for each thing it must show. Open `output/visit/index.html` for the film. The same folder holds full-size stills, and every input, camera, exposure, door angle and frame time. `npm run visit -- --seed=9509 --out=output/another-visit` walks through another crowd without replacing the first film.
 
 The page opens on the finished building's Fifth Avenue front, under a short title block that says what the page is and goes at your first move. Press F, or the Walk button, to walk.
 
