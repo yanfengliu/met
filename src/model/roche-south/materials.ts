@@ -28,7 +28,7 @@ const glassClear = new MeshPhysicalMaterial({
   specularIntensity: 1,
   side: DoubleSide,
 });
-glassClear.userData['castShadow'] = false;
+glassClear.userData['sunThrough'] = 0.5;
 
 /**
  * The Rockefeller Wing's rebuilt wall (2025): triple glazing with a bird-safe frit, which in photo ref-park-south reads as pale blue and hides most of
@@ -46,11 +46,11 @@ const glassFritted = new MeshPhysicalMaterial({
   specularIntensity: 1,
   side: DoubleSide,
 });
-glassFritted.userData['castShadow'] = false;
+glassFritted.userData['sunThrough'] = 0.5;
 
-/** Diffusing laylight panels under the gallery skylights: opaque to the eye, seen from both sides, but letting the sun through (no shadow). */
-const laylight = new MeshStandardMaterial({ name: 'rocheSouthLaylight', color: new Color('#ebece6'), roughness: 0.85, side: DoubleSide });
-laylight.userData['castShadow'] = false;
+/** Diffusing laylight panels under the gallery skylights: opaque to the eye, seen from both sides. They stop the sun's beam and glow with it (scripts/light/scene.ts). */
+const laylight = new MeshStandardMaterial({ name: 'rocheSouthLaylight', color: new Color('#ebece6'), roughness: 0.85, side: DoubleSide, emissive: new Color('#ebeef0'), emissiveIntensity: 0.52 });
+laylight.userData['diffuses'] = true;
 
 export const mat = Object.freeze({
   glass: glassClear,

@@ -6,7 +6,7 @@
  */
 import { ShaderChunk } from 'three';
 
-import { LIFT, REACH, packed } from './field.js';
+import { LIFT, REACH, UNSEEN, packed } from './field.js';
 import type { Grid } from './field.js';
 
 const vec = (v: readonly number[]): string => `vec3(${v.map((n) => n.toFixed(5)).join(', ')})`;
@@ -63,7 +63,7 @@ function reader(grids: readonly Grid[], open: readonly number[]): string {
       vec3 near = 1. - abs(d);
       vec3 to = -d * spacing;
       float wrap = .5 + .5 * dot(to, n) / max(length(to), 1e-4);
-      float weight = near.x * near.y * near.z * seen.x * seen.y * seen.z * (wrap * wrap + .15) + 1e-6;
+      float weight = near.x * near.y * near.z * (seen.x * seen.y * seen.z * (wrap * wrap + .15) + ${UNSEEN.toFixed(4)}) + 1e-7;
       vec3 light = vec3(uvec3(w.r, w.r >> 9, w.r >> 18) & 511u) * exp2(float(w.r >> 27) - 24.) * weight;
       vec4 a = fieldSigned(w.g);
       vec4 b = fieldSigned(w.b);

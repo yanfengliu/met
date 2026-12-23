@@ -2,7 +2,8 @@
  * npm run light: traces the museum's light and writes the field the page reads (src/viewer/light/field-data-*.ts). About a minute on 16 threads.
  * It builds the model the page builds, sends rays from every probe of its grids, follows the light through its bounces until they stop changing the
  * result, and packs the probes. No browser, no graphics card, no network; the same model and seed give the same bytes.
- * Options: --rays=256 --extra=1024 --seed=1 --threads=16 --out=<folder> --draft (a coarser field for a quick look).
+ * Options: --rays=256 --extra=1024 --seed=1 --threads=16 --out=<folder> --draft (a coarser field for a quick look), --check (afterwards, holds the field
+ * against rays at places on the surfaces; ./check.ts) and --check=only (nothing written).
  */
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
@@ -17,6 +18,7 @@ import type * as Daylight from '../../src/viewer/light/daylight.js';
 import type * as FieldModule from '../../src/viewer/light/field.js';
 import type { Grid } from '../../src/viewer/light/field.js';
 import type * as PackModule from '../../src/viewer/light/pack.js';
+import type * as CheckModule from './check.js';
 import type * as SceneModule from './scene.js';
 import type * as SmoothModule from './smooth.js';
 import type * as TracerModule from './tracer.js';
@@ -47,15 +49,21 @@ const PART = 900_000;
  * many times over. An artistic choice; the sun's own beam is not changed.
  */
 const LAMP_GAIN = Number(option('lamp-gain') ?? 9);
-const GLASS_GAIN = Number(option('glass-gain') ?? 3);
+const GLASS_GAIN = Number(option('glass-gain') ?? 4.5);
 /** A gallery's lamps and laylights as an even glow of its ceiling: about 3,600 lux on the floor in these units, 400 in the room. */
 const CEILINGS = [0.118, 0.108, 0.094] as const;
+/** A laylight with the day behind it, in the same units; its material glows by as much (src/model/roche-south/materials.ts). */
+const DIFFUSER = [0.42, 0.44, 0.45] as const;
 
-/** Finest first: the front as far as its cornices reach out, the Great Hall, the steps and the roof over them, then the whole building and the plaza. */
+/**
+ * Finest first: the front as far as its cornices reach out, the Great Hall, the steps and the roof over them, the two gallery floors, then the whole building and
+ * the plaza. The gallery floors' step is less than the narrowest room is wide, so that every room has probes of its own.
+ */
 const GRIDS: readonly Grid[] = [
   { origin: [-34.2, 3.45, -3.35], spacing: [0.6, 0.6, 0.5], size: [115, 42, 15] },
   { origin: [-32, 4.45, -32.6], spacing: [0.8, 0.75, 0.8], size: [81, 25, 38] },
   { origin: [-34.5, 0.4, -34.6], spacing: [1.5, 1.45, 1.5], size: [47, 23, 32] },
+  { origin: [-150, 4.9, -182], spacing: [2.2, 2.2, 2.2], size: [137, 6, 82] },
   { origin: [-160, -3.6, -186], spacing: [4, 2.9, 4], size: [81, 13, 57] },
 ];
 
@@ -102,38 +110,29 @@ const doubt = new Float32Array(new SharedArrayBuffer(probes * 4));
 const workers = Array.from({ length: threads }, (_, worker) => new Worker(new URL('./worker.ts', import.meta.url), {
   workerData: {
     set: scene.set, toSun: scene.toSun, lamps: scene.lamps, rooms: scene.rooms, grids: GRIDS, open, rays, extra, seed, lampGain: LAMP_GAIN, glassGain: GLASS_GAIN,
-    ceilings: CEILINGS, groundY: -0.5, doubt, buffers, worker, workers: threads,
+    ceilings: CEILINGS, diffuser: DIFFUSER, fit: option('fit') !== 'no', doubt, buffers, worker, workers: threads,
   } satisfies Job,
 }));
 
-/** Sends one pass to every thread and waits for them all. */
-function pass(n: number): Promise<Record<string, number>[]> {
-  return Promise.all(workers.map((w) => new Promise<Record<string, number>>((done, fail) => {
-    const answered = (value: Record<string, number>): void => { w.off('error', fail); done(value); };
+/** Sends one message to every thread and waits for all their answers. */
+function ask<T>(message: object): Promise<T[]> {
+  return Promise.all(workers.map((w) => new Promise<T>((done, fail) => {
+    const answered = (value: T): void => { w.off('error', fail); done(value); };
     w.once('message', answered);
     w.once('error', fail);
-    w.postMessage({ pass: n });
+    w.postMessage(message);
   })));
 }
+const pass = (n: number): Promise<Record<string, number>[]> => ask({ pass: n });
 
-try {
-  const first = await pass(-1);
-  const total = (key: string, from: Record<string, number>[]): number => from.reduce((n, r) => n + (r[key] ?? 0), 0);
-  say(`${String(probes)} probes, ${(total('rays', first) / 1e6).toFixed(1)} million rays`);
-  smooth(GRIDS, buffers[0], doubt, PROBE_FLOATS, 2);
-  for (let i = 0; i < bounces; i += 1) {
-    const change = total('change', await pass(i)) / probes / 3;
-    smooth(GRIDS, buffers[(i + 1) & 1] ?? buffers[0], doubt, PROBE_FLOATS, i === bounces - 1 ? 4 : 2);
-    say(`bounce ${String(i + 1)}: mean change ${change.toExponential(2)}`);
-  }
-} finally {
-  await Promise.all(workers.map((w) => w.terminate()));
-}
 const result = buffers[bounces & 1] ?? buffers[0];
+let buried = 0;
 
-/** Probes inside solids take the mean of the lit ones round them, ring by ring, so that a point whose every probe is buried still reads something near. */
-function fill(): number {
-  let buried = 0;
+/**
+ * Probes inside solids take the light of the darkest lit one beside them, ring by ring, so that a point whose every probe is buried still reads something near. The
+ * darkest: in a wall between a bright court and a dim room a corner of the court that is a little dark passes for shade, a corner of the room that glows does not.
+ */
+function fill(): void {
   let base = 0;
   for (const grid of GRIDS) {
     const [nx, ny, nz] = grid.size;
@@ -144,34 +143,64 @@ function fill(): number {
       if (known[i] === 0) buried += 1;
     }
     for (let ring = 0; ring < 6; ring += 1) {
-      const found: { readonly at: number; readonly values: Float64Array }[] = [];
+      const found: (readonly [number, number])[] = [];
       for (let i = 0; i < known.length; i += 1) {
         if (known[i] !== 0) continue;
         const x = i % nx;
         const y = Math.floor(i / nx) % ny;
         const z = Math.floor(i / (nx * ny));
-        const sum = new Float64Array(12);
-        let n = 0;
+        let darkest = -1;
+        let least = Infinity;
         for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const) {
           const [a, b, c] = [x + dx, y + dy, z + dz];
           if (a < 0 || b < 0 || c < 0 || a >= nx || b >= ny || c >= nz) continue;
           const j = a + nx * (b + ny * c);
-          if (known[j] === 0) continue;
-          n += 1;
-          for (let k = 0; k < 12; k += 1) sum[k] = (sum[k] ?? 0) + (result[(base + j) * PROBE_FLOATS + k] ?? 0);
+          const light = result[(base + j) * PROBE_FLOATS + 4] ?? 0;
+          if (known[j] === 0 || light >= least) continue;
+          least = light;
+          darkest = j;
         }
-        if (n > 0) found.push({ at: i, values: sum.map((v) => v / n) });
+        if (darkest !== -1) found.push([i, darkest]);
       }
-      for (const { at, values } of found) {
-        known[at] = 1;
-        values.forEach((v, k) => { result[(base + at) * PROBE_FLOATS + k] = v; });
+      for (const [i, from] of found) {
+        known[i] = 1;
+        for (let k = 0; k < 12; k += 1) result[(base + i) * PROBE_FLOATS + k] = result[(base + from) * PROBE_FLOATS + k] ?? 0;
       }
     }
     base += probesOf(grid);
   }
-  return buried;
 }
-const buried = fill();
+try {
+  const first = await pass(-1);
+  const total = (key: string, from: Record<string, number>[]): number => from.reduce((n, r) => n + (r[key] ?? 0), 0);
+  say(`${String(probes)} probes, ${(total('rays', first) / 1e6).toFixed(1)} million rays`);
+  smooth(GRIDS, buffers[0], doubt, PROBE_FLOATS, 2);
+  for (let i = 0; i < bounces; i += 1) {
+    await pass(i);
+    const now = buffers[(i + 1) & 1] ?? buffers[0];
+    const before = buffers[i & 1] ?? buffers[1];
+    smooth(GRIDS, now, doubt, PROBE_FLOATS, i === bounces - 1 ? 4 : 2);
+    let moved = 0;
+    let light = 0;
+    for (let at = 4; at < now.length; at += PROBE_FLOATS) {
+      moved += Math.abs((now[at] ?? 0) - (before[at] ?? 0));
+      light += now[at] ?? 0;
+    }
+    say(`bounce ${String(i + 1)}: ${((100 * moved) / light).toFixed(2)} % of the light changed`);
+  }
+  fill();
+  if (process.argv.some((a) => a.startsWith('--check'))) {
+    const { surfacePoints, report } = await load<typeof CheckModule>('./check.ts');
+    const { points, regions } = surfacePoints(scene.set, scene.rooms, seed, 2400);
+    const pairs = await ask<{ readonly pairs: Float32Array }>({ pass: bounces, points, rays: 384 });
+    const whole = new Float32Array(points.length / 3);
+    pairs.forEach((p) => { p.pairs.forEach((v, i) => { if (v !== 0) whole[i] = v; }); });
+    report(points, whole, regions).forEach(say);
+  }
+} finally {
+  await Promise.all(workers.map((w) => w.terminate()));
+}
+if (option('check') === 'only') process.exit(0);
 
 const texels = new Uint32Array(probes * WORDS);
 for (let i = 0; i < probes; i += 1) encodeProbe(result.subarray(i * PROBE_FLOATS, (i + 1) * PROBE_FLOATS), texels, i * WORDS);

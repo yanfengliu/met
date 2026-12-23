@@ -3,8 +3,12 @@
  * it tints it. No imports at run time, so a worker loads it as it is.
  */
 
-/** What a triangle is, in the top byte of its word; the other three bytes are its colour, square-rooted: reflectance, or for glass what passes. */
-export const KIND = { solid: 0, sheet: 1, glass: 2, leaf: 3, leafGlass: 4, lamp: 5 } as const;
+/**
+ * What a triangle is, in the top byte of its word; the other three bytes are its colour, square-rooted: reflectance, or for glass what passes. A diffuser is a
+ * laylight: it stops a ray, and glows. From `glass` on, a ray may pass.
+ */
+export const KIND = { solid: 0, sheet: 1, diffuser: 2, glass: 3, leaf: 4, leafGlass: 5 } as const;
+const { glass: GLASS, leaf: LEAVES } = KIND;
 
 export interface TriangleSet {
   /** Nine numbers a triangle: a corner, then the two edges from it. In the tree's leaf order. */
@@ -106,10 +110,9 @@ export class Tracer {
             if (t <= 1e-4 || t >= best) continue;
             const word = words[i] ?? 0;
             const kind = word >>> 24;
-            if (kind >= 2) {
-              if (kind === 5) continue;
-              if (kind !== 2 && !this.leaves) continue;
-              if (kind !== 3) {
+            if (kind >= GLASS) {
+              if (kind !== GLASS && !this.leaves) continue;
+              if (kind !== LEAVES) {
                 if (this.panes < MAX_PANES) {
                   this.paneAt[this.panes] = t;
                   this.paneWord[this.panes] = word;

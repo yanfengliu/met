@@ -2,7 +2,7 @@
 import { DataTexture, LinearMipmapLinearFilter, MeshStandardMaterial, RedFormat, RepeatWrapping } from 'three';
 import type { CanvasTexture } from 'three';
 
-import { exhibitLight } from '../collection/exhibit-light.js';
+import { ROOM_LIGHT, exhibitLight } from '../collection/exhibit-light.js';
 import { grainTile } from '../finish-grain.js';
 import { seededRandom } from '../lib/organic.js';
 import { figureMasks } from './berlin-figures.js';
@@ -100,6 +100,7 @@ amphora.onBeforeCompile = (shader) => {
       ${exhibitLight}
       // Soft fill from the open gallery on the opposite side to the overhead lamp.
       vec3 gallery = mat3(viewMatrix) * vec3(-1.0, 0.0, 0.0);
-      reflectedLight.indirectDiffuse += 0.21 * max(0.0, dot(geometryNormal, gallery)) * diffuseColor.rgb;
+      ${ROOM_LIGHT}
+      reflectedLight.indirectDiffuse += 0.21 * roomLight * max(0.0, dot(geometryNormal, gallery)) * diffuseColor.rgb;
     `);
 };

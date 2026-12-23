@@ -8,14 +8,20 @@ import type * as Daylight from '../../src/viewer/light/daylight.js';
 import type * as FieldModule from '../../src/viewer/light/field.js';
 import type { Grid } from '../../src/viewer/light/field.js';
 import type { Lamp } from '../../src/model/lamps.js';
+import type * as LampsModule from './lamp-light.js';
+import type * as RandomModule from './random.js';
+import type * as SightModule from './sight.js';
 import type * as TracerModule from './tracer.js';
 import type { TriangleSet } from './tracer.js';
 import type { LightScene } from './scene.js';
 
 const load = async <T>(path: string): Promise<T> => (await import(new URL(path, import.meta.url).href)) as T;
-const { Tracer, channel } = await load<typeof TracerModule>('./tracer.ts');
+const { KIND, Tracer, channel } = await load<typeof TracerModule>('./tracer.ts');
+const { Random, evenly } = await load<typeof RandomModule>('./random.ts');
+const { LampLight } = await load<typeof LampsModule>('./lamp-light.ts');
+const { Views, fitBox } = await load<typeof SightModule>('./sight.ts');
 const { ClearSky, GROUND_ALBEDO, SUN_LIGHT } = await load<typeof Daylight>('../../src/viewer/light/daylight.ts');
-const { FieldReader, PROBE_FLOATS, REACH } = await load<typeof FieldModule>('../../src/viewer/light/field.ts');
+const { FieldReader, LIFT, PROBE_FLOATS, REACH } = await load<typeof FieldModule>('../../src/viewer/light/field.ts');
 
 export interface Job {
   readonly set: TriangleSet;
@@ -31,9 +37,12 @@ export interface Job {
   readonly lampGain: number;
   /** Radiance of a gallery's ceiling, standing for its lamps and laylights, and of any other room's. */
   readonly ceilings: readonly [number, number, number];
+  /** Radiance of a laylight with the day behind it. */
+  readonly diffuser: readonly [number, number, number];
+  /** Whether each probe's box of sight is fitted (./sight.ts); left out only to measure what that does. */
+  readonly fit: boolean;
   /** What daylight gains on its way through glass; see ./bake.ts. */
   readonly glassGain: number;
-  readonly groundY: number;
   /** How far each probe's rays disagree: the standard error of its light, squared (./smooth.ts). */
   readonly doubt: Float32Array;
   /** Two copies of every probe's PROBE_FLOATS numbers, read and written in turn. */
@@ -45,133 +54,18 @@ export interface Job {
 const job = workerData as Job;
 const tracer = new Tracer(job.set);
 const sky = new ClearSky(job.toSun);
-const groundLight = sky.onGround();
+const groundGlow = sky.onGround().map((v, k) => (v * (GROUND_ALBEDO[k] ?? 0)) / Math.PI);
 const FAR = 600;
 
-/** A small, fast generator (splitmix32), seeded per probe. */
-class Random {
-  private state: number;
-
-  constructor(seed: number) {
-    this.state = seed >>> 0;
-  }
-
-  next(): number {
-    this.state = (this.state + 0x9e3779b9) >>> 0;
-    let z = this.state;
-    z = Math.imul(z ^ (z >>> 16), 0x21f0aaad);
-    z = Math.imul(z ^ (z >>> 15), 0x735a2d97);
-    return ((z ^ (z >>> 15)) >>> 0) / 2 ** 32;
-  }
-}
-
-/**
- * `rays` even directions over the sphere (Fibonacci), the same for every probe: what error they leave then changes slowly from probe to probe, and does not show as grain.
- */
-function evenly(rays: number, seed: number): Float32Array {
-  const out = new Float32Array(rays * 3);
-  const m = turn(new Random(seed));
-  for (let i = 0; i < rays; i += 1) {
-    const y = 1 - (2 * i + 1) / rays;
-    const side = Math.sqrt(1 - y * y);
-    const a = i * Math.PI * (3 - Math.sqrt(5));
-    const d = [side * Math.cos(a), y, side * Math.sin(a)];
-    for (let k = 0; k < 3; k += 1) out[3 * i + k] = (m[3 * k] ?? 0) * (d[0] ?? 0) + (m[3 * k + 1] ?? 0) * (d[1] ?? 0) + (m[3 * k + 2] ?? 0) * (d[2] ?? 0);
-  }
-  return out;
-}
+/** The same directions for every probe: what error they leave then changes slowly from probe to probe, and does not show as grain. */
 const spread = evenly(job.rays, job.seed);
 /** A sun patch on a floor is a small, bright thing in a dim room: a probe that sees one looks again with these, for sun and sky alone. */
 const again = evenly(job.extra, job.seed + 1);
 /** One ray that brings more than this part of a probe's light says that the rays are too few. */
 const STRONG = 0.015;
 
-function turn(random: Random): number[] {
-  // A uniform random rotation (Shoemake).
-  const u = random.next();
-  const a = 2 * Math.PI * random.next();
-  const b = 2 * Math.PI * random.next();
-  const x = Math.sqrt(1 - u) * Math.sin(a);
-  const y = Math.sqrt(1 - u) * Math.cos(a);
-  const z = Math.sqrt(u) * Math.sin(b);
-  const w = Math.sqrt(u) * Math.cos(b);
-  return [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w), 2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w), 2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)];
-}
-
-interface Source { readonly x: number; readonly y: number; readonly z: number; readonly power: readonly [number, number, number]; readonly ax: number; readonly ay: number; readonly az: number; readonly cone: number; readonly near: number }
-
-const sources: readonly Source[] = job.lamps.map((lamp) => {
-  const n = parseInt(lamp.colour.slice(1), 16);
-  const linear = [n >> 16, (n >> 8) & 255, n & 255].map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)) as [number, number, number];
-  const bright = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
-  const cone = lamp.aim === undefined ? -1 : Math.cos(lamp.angle ?? 0.6);
-  // Candelas from lumens over the solid angle lit; one unit is 10,000 lux.
-  const candela = lamp.lumens / (2 * Math.PI * (1 - cone)) / 10_000 * job.lampGain;
-  const to = lamp.aim ?? [lamp.x, lamp.y - 1, lamp.z];
-  const d = Math.hypot(to[0] - lamp.x, to[1] - lamp.y, to[2] - lamp.z) || 1;
-  return {
-    x: lamp.x, y: lamp.y, z: lamp.z, power: [candela * linear[0] / bright, candela * linear[1] / bright, candela * linear[2] / bright],
-    ax: (to[0] - lamp.x) / d, ay: (to[1] - lamp.y) / d, az: (to[2] - lamp.z) / d, cone, near: Math.max(0.3, lamp.radius * 2),
-  };
-});
-
-const lampWeights = new Float32Array(sources.length);
-const lit = new Float32Array(3);
-
-/** How much of a source reaches (x, y, z), before walls: its share square to the beam. */
-function reach(s: Source, x: number, y: number, z: number): { d: number; dx: number; dy: number; dz: number; at: number } {
-  const dx = s.x - x;
-  const dy = s.y - y;
-  const dz = s.z - z;
-  const d = Math.max(1e-3, Math.hypot(dx, dy, dz));
-  const u = 1 / d;
-  let at = 1 / Math.max(d * d, s.near * s.near);
-  if (s.cone > -1) {
-    const c = -(dx * s.ax + dy * s.ay + dz * s.az) * u;
-    const t = Math.min(1, Math.max(0, (c - s.cone) / Math.max(0.02, (1 - s.cone) * 0.35)));
-    at *= t * t * (3 - 2 * t);
-  }
-  return { d, dx: dx * u, dy: dy * u, dz: dz * u, at };
-}
-
-/** Lamp light on a surface, over pi, into `lit`; with many lamps in reach, three drawn by how much each could give. */
-function lampLight(x: number, y: number, z: number, nx: number, ny: number, nz: number, random: Random): void {
-  lit.fill(0);
-  let total = 0;
-  let count = 0;
-  sources.forEach((s, i) => {
-    const r = reach(s, x, y, z);
-    const cosine = r.dx * nx + r.dy * ny + r.dz * nz;
-    const w = cosine > 0 && r.d < 60 ? r.at * cosine * s.power[1] : 0;
-    lampWeights[i] = w;
-    if (w > 0) count += 1;
-    total += w;
-  });
-  if (total <= 0) return;
-  const one = (i: number, scale: number): void => {
-    const s = sources[i];
-    if (s === undefined) return;
-    const r = reach(s, x, y, z);
-    if (!tracer.clear(x, y, z, r.dx, r.dy, r.dz, r.d - s.near * 0.75)) return;
-    const e = (r.at * Math.max(0, r.dx * nx + r.dy * ny + r.dz * nz) * scale) / Math.PI;
-    for (let c = 0; c < 3; c += 1) lit[c] = (lit[c] ?? 0) + e * (s.power[c] ?? 0) * (tracer.tint[c] ?? 0);
-  };
-  if (count <= 3) {
-    sources.forEach((_, i) => { if ((lampWeights[i] ?? 0) > 0) one(i, 1); });
-    return;
-  }
-  for (let k = 0; k < 3; k += 1) {
-    let pick = random.next() * total;
-    for (let i = 0; i < sources.length; i += 1) {
-      const w = lampWeights[i] ?? 0;
-      pick -= w;
-      if (w > 0 && pick <= 0) {
-        one(i, total / w / 3);
-        break;
-      }
-    }
-  }
-}
+const lamps = new LampLight(tracer, job.lamps, job.lampGain);
+const { lit } = lamps;
 
 /** The room over whose floor (x, z) lies and whose ceiling y could be: 1 a gallery, 2 another room, 0 none. */
 function roomAt(x: number, y: number, z: number): number {
@@ -256,6 +150,111 @@ function look(slot: number, x: number, y: number, z: number, grid: Grid): void {
     found.sort((p, q) => p - q);
     reaches[slot * 6 + i] = found[2] ?? 0;
   });
+  if (job.fit) fitBox(viewsFrom(x, y, z, grid), reaches, slot * 6, REACH);
+}
+
+/** Where a surface may stand that asks this probe: along these directions, through what is in the way. */
+const about = evenly(56, job.seed + 2);
+const views = new Views(4 * 56 + 27);
+
+/** The points the page may ask a probe about, as src/viewer/light/field.ts places them: off every surface within a step of it, seen or not; and, for what moves about, a few in the open. */
+function viewsFrom(x: number, y: number, z: number, grid: Grid): SightModule.Views {
+  const [sx, sy, sz] = grid.spacing;
+  const lift = Math.min(sx, sy, sz) * LIFT;
+  views.count = 0;
+  const ask = (px: number, py: number, pz: number, weight: number): void => {
+    const [ax, ay, az] = [px - x, py - y, pz - z];
+    const [ox, oy, oz] = [ax / sx, ay / sy, az / sz];
+    if (Math.max(Math.abs(ox), Math.abs(oy), Math.abs(oz)) >= 1) return;
+    const d = Math.max(1e-6, Math.hypot(ax, ay, az));
+    views.add(ox, oy, oz, tracer.clear(x, y, z, ax / d, ay / d, az / d, d), weight);
+  };
+  for (let i = 0; i < about.length; i += 3) {
+    const [dx, dy, dz] = [about[i] ?? 0, about[i + 1] ?? 0, about[i + 2] ?? 0];
+    const far = 1.25 / Math.max(Math.abs(dx) / sx, Math.abs(dy) / sy, Math.abs(dz) / sz);
+    let from = 0;
+    for (let k = 0; k < 4 && from < far; k += 1) {
+      const hit = tracer.first(x + dx * from, y + dy * from, z + dz * from, dx, dy, dz, far - from);
+      if (hit === -1) break;
+      const t = from + tracer.t;
+      normalOf(hit, face);
+      const cosine = face[0] * dx + face[1] * dy + face[2] * dz;
+      // Even over the surfaces, not over the sphere: a far or slanting one is met by fewer rays.
+      const weight = Math.min(6, (t / Math.min(sx, sy, sz)) ** 2 / Math.max(0.12, Math.abs(cosine)));
+      ask(x + dx * t + face[0] * lift, y + dy * t + face[1] * lift, z + dz * t + face[2] * lift, weight);
+      if ((job.set.words[hit] ?? 0) >>> 24 === KIND.sheet) ask(x + dx * t - face[0] * lift, y + dy * t - face[1] * lift, z + dz * t - face[2] * lift, weight);
+      from = t + 2e-3;
+    }
+  }
+  for (let i = 0; i < 27; i += 1) if (i !== 13) ask(x + ((i % 3) - 1) * 0.6 * sx, y + ((Math.floor(i / 3) % 3) - 1) * 0.6 * sy, z + (Math.floor(i / 9) - 1) * 0.6 * sz, 0.15);
+  return views;
+}
+
+const face: [number, number, number] = [0, 0, 0];
+/** The unit normal of a triangle's front into `out`. */
+function normalOf(hit: number, out: [number, number, number]): void {
+  const { triangles } = job.set;
+  const e = hit * 9;
+  const ax = triangles[e + 3] ?? 0;
+  const ay = triangles[e + 4] ?? 0;
+  const az = triangles[e + 5] ?? 0;
+  const bx = triangles[e + 6] ?? 0;
+  const by = triangles[e + 7] ?? 0;
+  const bz = triangles[e + 8] ?? 0;
+  const nx = ay * bz - az * by;
+  const ny = az * bx - ax * bz;
+  const nz = ax * by - ay * bx;
+  const n = 1 / Math.max(1e-20, Math.hypot(nx, ny, nz));
+  out[0] = nx * n;
+  out[1] = ny * n;
+  out[2] = nz * n;
+}
+
+/** What one ray brings: the light of sun and sky, that of lamps and glowing ceilings, and, off a surface, where it struck and how much that sends back this way. */
+const day = new Float32Array(3);
+const own = new Float32Array(3);
+const back = new Float32Array(3);
+const struck = new Float32Array(3);
+const facing: [number, number, number] = [0, 0, 0];
+
+/** Sends a ray and says what it met; `whole` leaves out the lamps and glows. */
+function send(x: number, y: number, z: number, dx: number, dy: number, dz: number, whole: boolean, random: RandomModule.Random): 'open' | 'inside' | 'surface' {
+  day.fill(0);
+  own.fill(0);
+  const hit = tracer.first(x, y, z, dx, dy, dz, FAR);
+  const t = [tracer.tint[0] ?? 0, tracer.tint[1] ?? 0, tracer.tint[2] ?? 0] as const;
+  const gain = t[0] < 1 || t[1] < 1 ? job.glassGain : 1;
+  if (hit === -1) {
+    const c = dy >= 0 ? sky.mean(dx, dy, dz) : groundGlow;
+    for (let k = 0; k < 3; k += 1) day[k] = (c[k] ?? 0) * (t[k] ?? 0) * gain;
+    return 'open';
+  }
+  const word = job.set.words[hit] ?? 0;
+  const kind = word >>> 24;
+  const front = tracer.side >= 0;
+  if (!front && kind === KIND.solid) return 'inside';
+  normalOf(hit, facing);
+  if (!front) for (let k = 0; k < 3; k += 1) facing[k] = -(facing[k] ?? 0);
+  const [nx, ny, nz] = facing;
+  const px = x + dx * tracer.t + nx * 2e-3;
+  const py = y + dy * tracer.t + ny * 2e-3;
+  const pz = z + dz * tracer.t + nz * 2e-3;
+  for (let k = 0; k < 3; k += 1) back[k] = channel(word, 16 - 8 * k) * (t[k] ?? 0) * gain;
+  struck[0] = px;
+  struck[1] = py;
+  struck[2] = pz;
+  const cosine = nx * job.toSun[0] + ny * job.toSun[1] + nz * job.toSun[2];
+  if (cosine > 0 && tracer.clear(px, py, pz, job.toSun[0], job.toSun[1], job.toSun[2], FAR)) {
+    for (let k = 0; k < 3; k += 1) day[k] = ((SUN_LIGHT[k] ?? 0) * cosine * (tracer.tint[k] ?? 0) * (back[k] ?? 0)) / Math.PI;
+  }
+  if (!whole) return 'surface';
+  lamps.on(px, py, pz, nx, ny, nz, random);
+  const room = kind === KIND.diffuser || ny >= -0.6 ? 0 : roomAt(px, py, pz);
+  for (let k = 0; k < 3; k += 1) {
+    const glow = kind === KIND.diffuser ? job.diffuser[k] ?? 0 : room === 0 ? 0 : (job.ceilings[k] ?? 0) * (room === 1 ? 1 : 0.6);
+    own[k] = (lit[k] ?? 0) * (back[k] ?? 0) + glow * (t[k] ?? 0);
+  }
+  return 'surface';
 }
 
 function gather(slot: number, index: number): void {
@@ -263,29 +262,20 @@ function gather(slot: number, index: number): void {
   const random = new Random(Math.imul(index + 1, 0x9e3779b1) ^ job.seed);
   firsts[slot] = kept;
   const at = slot * 12;
-  const put = (r: number, g: number, b: number, dx: number, dy: number, dz: number, share: number): void => {
-    [r, g, b].forEach((v, c) => {
-      const e = v * share;
-      fixed[at + 4 * c] = (fixed[at + 4 * c] ?? 0) + e;
-      fixed[at + 4 * c + 1] = (fixed[at + 4 * c + 1] ?? 0) + e * dx;
-      fixed[at + 4 * c + 2] = (fixed[at + 4 * c + 2] ?? 0) + e * dy;
-      fixed[at + 4 * c + 3] = (fixed[at + 4 * c + 3] ?? 0) + e * dz;
-    });
+  const put = (v: ArrayLike<number>, dx: number, dy: number, dz: number, into: Float32Array | Float64Array, base: number, share: number): void => {
+    for (let c = 0; c < 3; c += 1) {
+      const e = (v[c] ?? 0) * share;
+      const to = base + 4 * c;
+      into[to] = (into[to] ?? 0) + e;
+      into[to + 1] = (into[to + 1] ?? 0) + e * dx;
+      into[to + 2] = (into[to + 2] ?? 0) + e * dy;
+      into[to + 3] = (into[to + 3] ?? 0) + e * dz;
+    }
   };
   // Sun and sky, summed over every ray sent; the rest over the first ones.
   const bright = new Float64Array(12);
   let squares = 0;
   let peak = 0;
-  const shine = (r: number, g: number, b: number, dx: number, dy: number, dz: number): void => {
-    [r, g, b].forEach((v, c) => {
-      bright[4 * c] = (bright[4 * c] ?? 0) + v;
-      bright[4 * c + 1] = (bright[4 * c + 1] ?? 0) + v * dx;
-      bright[4 * c + 2] = (bright[4 * c + 2] ?? 0) + v * dy;
-      bright[4 * c + 3] = (bright[4 * c + 3] ?? 0) + v * dz;
-    });
-    peak = Math.max(peak, g);
-    squares += g * g;
-  };
   const share = 1 / job.rays;
   let sent = job.rays;
   let inside = 0;
@@ -298,87 +288,32 @@ function gather(slot: number, index: number): void {
     const dx = from[at3] ?? 0;
     const dy = from[at3 + 1] ?? 0;
     const dz = from[at3 + 2] ?? 0;
-    const hit = tracer.first(x, y, z, dx, dy, dz, FAR);
-    const t0 = tracer.tint[0] ?? 0;
-    const t1 = tracer.tint[1] ?? 0;
-    const t2 = tracer.tint[2] ?? 0;
-    const gain = t0 < 1 || t1 < 1 ? job.glassGain : 1;
-    if (hit === -1) {
-      if (dy >= 0) {
-        const c = sky.mean(dx, dy, dz);
-        shine(c[0] * t0 * gain, c[1] * t1 * gain, c[2] * t2 * gain, dx, dy, dz);
-      } else {
-        const k = gain / Math.PI;
-        shine(groundLight[0] * GROUND_ALBEDO[0] * k * t0, groundLight[1] * GROUND_ALBEDO[1] * k * t1, groundLight[2] * GROUND_ALBEDO[2] * k * t2, dx, dy, dz);
-      }
+    const met = send(x, y, z, dx, dy, dz, more < 0, random);
+    const green = day[1] ?? 0;
+    if (green > 0) {
+      put(day, dx, dy, dz, bright, 0, 1);
+      peak = Math.max(peak, green);
+      squares += green * green;
+    }
+    if (more >= 0 || met === 'open') continue;
+    solid += 1;
+    if (met === 'inside') {
+      inside += 1;
       continue;
     }
-    const w = job.set.words[hit] ?? 0;
-    const sheet = w >>> 24 === 1;
-    if (more < 0) solid += 1;
-    if (tracer.side < 0 && !sheet) {
-      if (more < 0) inside += 1;
-      continue;
-    }
-    const { triangles } = job.set;
-    const e = hit * 9;
-    const ax = triangles[e + 3] ?? 0;
-    const ay = triangles[e + 4] ?? 0;
-    const az = triangles[e + 5] ?? 0;
-    const bx = triangles[e + 6] ?? 0;
-    const by = triangles[e + 7] ?? 0;
-    const bz = triangles[e + 8] ?? 0;
-    let nx = ay * bz - az * by;
-    let ny = az * bx - ax * bz;
-    let nz = ax * by - ay * bx;
-    const n = (tracer.side < 0 ? -1 : 1) / Math.max(1e-20, Math.hypot(nx, ny, nz));
-    nx *= n;
-    ny *= n;
-    nz *= n;
-    const px = x + dx * tracer.t + nx * 2e-3;
-    const py = y + dy * tracer.t + ny * 2e-3;
-    const pz = z + dz * tracer.t + nz * 2e-3;
-    const r = channel(w, 16) * t0 * gain;
-    const g = channel(w, 8) * t1 * gain;
-    const b = channel(w, 0) * t2 * gain;
-    const cosine = nx * job.toSun[0] + ny * job.toSun[1] + nz * job.toSun[2];
-    if (cosine > 0 && tracer.clear(px, py, pz, job.toSun[0], job.toSun[1], job.toSun[2], FAR)) {
-      const e = cosine / Math.PI;
-      shine(SUN_LIGHT[0] * e * (tracer.tint[0] ?? 0) * r, SUN_LIGHT[1] * e * (tracer.tint[1] ?? 0) * g, SUN_LIGHT[2] * e * (tracer.tint[2] ?? 0) * b, dx, dy, dz);
-    }
-    if (more >= 0) continue;
-    lampLight(px, py, pz, nx, ny, nz, random);
-    put((lit[0] ?? 0) * r, (lit[1] ?? 0) * g, (lit[2] ?? 0) * b, dx, dy, dz, share);
-    if (ny < -0.6) {
-      const room = roomAt(px, py, pz);
-      if (room !== 0) {
-        const glow = room === 1 ? 1 : 0.6;
-        put(job.ceilings[0] * glow * t0, job.ceilings[1] * glow * t1, job.ceilings[2] * glow * t2, dx, dy, dz, share);
-      }
-    }
+    put(own, dx, dy, dz, fixed, at, share);
     const k = kept * 3;
-    places[k] = px;
-    places[k + 1] = py;
-    places[k + 2] = pz;
-    facings[k] = Math.round(nx * 127);
-    facings[k + 1] = Math.round(ny * 127);
-    facings[k + 2] = Math.round(nz * 127);
-    backs[k] = Math.min(255, Math.round(Math.sqrt(r / 8) * 255));
-    backs[k + 1] = Math.min(255, Math.round(Math.sqrt(g / 8) * 255));
-    backs[k + 2] = Math.min(255, Math.round(Math.sqrt(b / 8) * 255));
+    for (let c = 0; c < 3; c += 1) {
+      places[k + c] = struck[c] ?? 0;
+      facings[k + c] = Math.round((facing[c] ?? 0) * 127);
+      backs[k + c] = Math.min(255, Math.round(Math.sqrt((back[c] ?? 0) / 8) * 255));
+    }
     which[kept] = i;
     kept += 1;
   }
   for (let c = 0; c < 12; c += 1) fixed[at + c] = (fixed[at + c] ?? 0) + (bright[c] ?? 0) / sent;
   firstDoubt[slot] = Math.max(0, squares / sent - ((bright[4] ?? 0) / sent) ** 2) / sent;
-  // The lamps themselves, seen from the probe.
-  for (const s of sources) {
-    const r = reach(s, x, y, z);
-    if (r.d > 60 || r.at <= 0) continue;
-    if (!tracer.clear(x, y, z, r.dx, r.dy, r.dz, r.d - s.near * 0.75)) continue;
-    const e = r.at / (4 * Math.PI);
-    put(s.power[0] * e * (tracer.tint[0] ?? 0), s.power[1] * e * (tracer.tint[1] ?? 0), s.power[2] * e * (tracer.tint[2] ?? 0), r.dx, r.dy, r.dz, 1);
-  }
+  lamps.seenFrom(x, y, z, (r, g, b, dx, dy, dz) => { put([r, g, b], dx, dy, dz, fixed, at, 1); });
   if (inside > 0.25 * job.rays && inside > 0.35 * solid) reaches.fill(0, slot * 6, slot * 6 + 6);
   else look(slot, x, y, z, grid);
 }
@@ -425,10 +360,52 @@ function bounce(from: Float32Array, to: Float32Array, first: boolean): number {
   return change;
 }
 
+/** The field against rays: at places on surfaces, drawn evenly by area among this thread's share, the light the field gives and the light `rays` rays find. */
+function check(from: Float32Array, points: Float32Array, rays: number): Float32Array {
+  const reader = new FieldReader(job.grids, from, job.open);
+  const out = new Float32Array((points.length / 6) * 2);
+  const e = new Float32Array(3);
+  const random = new Random(job.seed + 77 + job.worker);
+  for (let i = job.worker * 6; i < points.length; i += job.workers * 6) {
+    const [x, y, z] = [points[i] ?? 0, points[i + 1] ?? 0, points[i + 2] ?? 0];
+    const n = [points[i + 3] ?? 0, points[i + 4] ?? 0, points[i + 5] ?? 0] as const;
+    lamps.on(x, y, z, n[0], n[1], n[2], random);
+    let sum = (lit[1] ?? 0) * rays;
+    let inside = 0;
+    let near = 0;
+    for (let r = 0; r < rays; r += 1) {
+      // A point on the unit sphere added to the normal spreads by the cosine.
+      const up = 1 - (2 * r + 1) / rays;
+      const side = Math.sqrt(1 - up * up);
+      const a = r * Math.PI * (3 - Math.sqrt(5)) + i;
+      const d = [n[0] + side * Math.cos(a), n[1] + up, n[2] + side * Math.sin(a)] as const;
+      const l = Math.hypot(...d);
+      if (l < 1e-4) continue;
+      const met = send(x, y, z, d[0] / l, d[1] / l, d[2] / l, true, random);
+      if (met === 'inside') inside += 1;
+      if (met !== 'open' && Math.hypot((struck[0] ?? 0) - x, (struck[1] ?? 0) - y, (struck[2] ?? 0) - z) < 0.5) near += 1;
+      if (met === 'surface') {
+        reader.irradiance(struck[0] ?? 0, struck[1] ?? 0, struck[2] ?? 0, facing[0], facing[1], facing[2], e);
+        sum += (e[1] ?? 0) * (back[1] ?? 0);
+      }
+      sum += (day[1] ?? 0) + (own[1] ?? 0);
+    }
+    reader.irradiance(x, y, z, n[0], n[1], n[2], e);
+    out[i / 3] = e[1] ?? 0;
+    // Inside a solid, or in a gap between two walls, nobody sees it.
+    out[i / 3 + 1] = inside > 0.1 * rays || near > 0.7 * rays ? -1 : sum / rays;
+  }
+  return out;
+}
+
 const port = parentPort;
 if (port === null) throw new Error('light worker: started without a parent.');
-port.on('message', (message: { readonly pass: number }) => {
+port.on('message', (message: { readonly pass: number; readonly points?: Float32Array; readonly rays?: number }) => {
   const { pass } = message;
+  if (message.points !== undefined) {
+    port.postMessage({ pairs: check(job.buffers[pass & 1] ?? job.buffers[0], message.points, message.rays ?? 256) });
+    return;
+  }
   if (pass === -1) {
     mine.forEach((index, slot) => { gather(slot, index); });
     firsts[mine.length] = kept;

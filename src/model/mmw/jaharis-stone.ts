@@ -40,7 +40,7 @@ const common = /* glsl */ `
   skyRange = min(skyRange, min(abs(bay - ${(STOPS[1] + LIGHT_LENGTH / 2).toFixed(1)}),
     abs(bay - ${(STOPS[2] + LIGHT_LENGTH / 2).toFixed(1)})));
   float wash = 1. - smoothstep(3., 8., skyRange);
-  vec3 bounced = vec3(0.);
+  vec3 glow = vec3(0.);
 `;
 
 const vault = /* glsl */ `
@@ -71,7 +71,6 @@ const vault = /* glsl */ `
     (mix(lining, 1., halo) + halo - rail * .56);
   float joinLight = 1. - .22 * (1. - smoothstep(.12, .86, nearEnd));
   diffuseColor.rgb = pigment * joinLight * .69;
-  bounced = pigment * (.218 + .113 * wash) * joinLight;
   // Dark square sockets between the ribs, with the warm aperture set
   // behind a small metal lip. Their light continues onto the wall.
   vec2 socket = vec2(abs(fract(bay + .5) - .5), abs(axisDistance - 2.5));
@@ -79,11 +78,11 @@ const vault = /* glsl */ `
   float fitting = 1. - smoothstep(.045 - AA, .061 + AA, edge);
   float bulb = 1. - smoothstep(.012 - AA, .031 + AA, length(socket));
   diffuseColor.rgb *= 1. - .95 * fitting;
-  bounced = bounced * (1. - fitting) + bulb * vec3(2.74,1.94,1.06);
+  glow = bulb * vec3(.82, .58, .32);
   if (opening > 0. && arch > .5 && vBuildingNormal.y < -.5) {
     float pane = mix(.82, 1., smoothstep(.01, .43, opening));
     diffuseColor.rgb = vec3(.024);
-    bounced = vec3(1.54, 1.76, 1.95) * (pane - .65 * rail) * (.994 + .034 * cloud);
+    glow = vec3(.4, .44, .47) * (pane - .65 * rail) * (.994 + .034 * cloud);
   }
 `;
 
@@ -129,7 +128,6 @@ const stone = /* glsl */ `
   vec2 offset = vec2(abs(bay - 13.2) * .83, height - 2.05);
   float accent = exp(-dot(offset,offset) * .83);
   diffuseColor.rgb = dust * max(shadow, .17) * .82;
-  bounced = dust * (vec3(.145,.158,.176) * wash * shadow + .126 * vec3(1.8,1.32,.82) * accent);
 `;
 
 const ionic = /* glsl */ `
@@ -139,7 +137,6 @@ const ionic = /* glsl */ `
   float bell = smoothstep(6.15,7.08,room.y);
   float returns = .89 - .32 * max(0.,-vBuildingNormal.y) - .17 * ring;
   diffuseColor.rgb = salt * returns * (.61 + .30 * foot - .32 * bell);
-  bounced = salt * (.039 + .098 * max(0.,vBuildingNormal.z * -sign(room.z)));
 `;
 
 let nameplate: CanvasTexture | undefined;
@@ -163,7 +160,7 @@ export function galleryStone(kind: Kind): MeshStandardMaterial {
           if (jaharisPart == 0) { ${stone} }
           else if (jaharisPart == 1) { ${ionic} }
           else { ${vault} }
-          totalEmissiveRadiance += bounced;
+          totalEmissiveRadiance += glow;
         }`);
   };
   cache.set(kind, material);

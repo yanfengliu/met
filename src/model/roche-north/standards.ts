@@ -20,7 +20,7 @@ export const CENTRES = [
 
 const bronze = carvingMaterial('rn-hunt-bronze');
 const incandescent = new MeshStandardMaterial({
-  name: 'rn-hunt-filament', color: 0x5a1e08, emissive: 0xff5c17, emissiveIntensity: 4.2,
+  name: 'rn-hunt-filament', color: 0x5a1e08, emissive: 0xff5c17, emissiveIntensity: 1.4,
 });
 incandescent.userData['castShadow'] = false;
 

@@ -58,7 +58,8 @@ function glass(name: string, colour: string, opacity: number, roughness: number)
     envMapIntensity: 1.4,
     specularIntensity: 1,
   });
-  material.userData['castShadow'] = false;
+  // Laminated, coated against ultraviolet and often fritted: half of the sun's beam passes (src/viewer/light/glazing.ts).
+  material.userData['sunThrough'] = 0.5;
   return material;
 }
 

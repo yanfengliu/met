@@ -204,7 +204,7 @@ function plaster(rear: boolean): MeshStandardMaterial {
     for (const x of [200, 400, 600]) scene.column(x);
   }
   const map = scene.finish();
-  return new MeshStandardMaterial({ name: rear ? 'cubiculum-garden' : 'cubiculum-porticoes', map, roughness: 0.95, emissiveMap: map, emissive: 0x787169 });
+  return new MeshStandardMaterial({ name: rear ? 'cubiculum-garden' : 'cubiculum-porticoes', map, roughness: 0.95 });
 }
 
 /** Only the face looking into the room carries pigment. Mirror the composition across the room by UVs, keeping the solids outward-facing. */
@@ -228,7 +228,7 @@ let side: MeshStandardMaterial | undefined;
 const stone = new MeshStandardMaterial({ name: 'cubiculum-stone', color: 0xc3ac8b, roughness: 0.95 });
 const trim = new MeshStandardMaterial({ name: 'cubiculum-moulding', color: 0xffe7bd, roughness: 0.88 });
 const dark = new MeshStandardMaterial({ name: 'cubiculum-dark', color: 0x453735, roughness: 0.92 });
-const light = new MeshStandardMaterial({ name: 'cubiculum-light', color: 0xf4f4e6, emissive: 0xe9f2e6 });
+const light = new MeshStandardMaterial({ name: 'cubiculum-light', color: 0xf4f4e6, emissive: 0xe9f2e6, emissiveIntensity: 0.35 });
 
 export function cubiculum(kit: Kit): void {
   const tag = artworkTag(CUBICULUM_VIEW.id);

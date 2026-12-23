@@ -5,7 +5,7 @@ import { grainTile } from '../../finish-grain.js';
 import { textureUniform } from '../../texture-uniform.js';
 import { eleusisRelief } from './eleusis-texture.js';
 import { reliefTile } from './slab-light.js';
-import { exhibitLamp, exhibitLight } from '../exhibit-light.js';
+import { ROOM_LIGHT, exhibitLamp, exhibitLight } from '../exhibit-light.js';
 import { CRYSTAL_FREQUENCY, facets } from './facets.js';
 import { KEY } from './occlusion.js';
 import { sculptureShadow } from './shadow-filter.js';
@@ -128,6 +128,7 @@ const NORMAL = /* glsl */ `
  * The room and direct sources still supply the small highlights. */
 const COURT = /* glsl */ `
   if (bronze > 0.) {
+    ${ROOM_LIGHT}
     vec3 ray = inverseTransformDirection(reflect(-geometryViewDir, geometryNormal), viewMatrix);
     float blur = .085 + .85 * material.roughness * material.roughness;
     float sky = smoothstep(.54 - blur, .54 + blur, ray.y - .22 * abs(ray.z));
@@ -143,7 +144,7 @@ const COURT = /* glsl */ `
       float reveals = 1. - smoothstep(.036, .072 + blur, abs(abs(ray.x) - .72));
       court = mix(vec3(.48, .455, .421), vec3(1.24, 1.14, 1.05), floorLight)
               + vec3(.93, .95, .98) * sky + vec3(.52, .52, .5) * reveals;
-      reflectedLight.indirectDiffuse += .43 * diffuseColor.rgb;
+      reflectedLight.indirectDiffuse += .43 * roomLight * diffuseColor.rgb;
     }
     if (goldLeaf) {
       // Broken bands of sky between the ribs read across the curved
@@ -154,7 +155,7 @@ const COURT = /* glsl */ `
     vec3 response = EnvironmentBRDF(geometryNormal, geometryViewDir, material.specularColor,
                                      material.specularF90, material.roughness);
     float cavity = smoothstep(.005, .082, max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b));
-    reflectedLight.indirectSpecular += bronze * mix(.31, .94, cavity) * response * court;
+    reflectedLight.indirectSpecular += bronze * mix(.31, .94, cavity) * roomLight * response * court;
   }
 `;
 
@@ -175,7 +176,7 @@ export function surface(shader: Shader, material: MeshStandardMaterial, scale: '
   shader.uniforms['eleusisTile'] = scale === 'far' ? textureUniform(material, () => reliefTile().value) : reliefTile(material);
   shader.vertexShader = HEAD + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERTEX);
   shader.fragmentShader = HEAD + GRAIN + eleusisRelief + shader.fragmentShader
-    .replace(exhibitLight, `reflectedLight.indirectDiffuse *= .69;\n${lamp}\n${COURT}`)
+    .replace(exhibitLight, `${lamp}\n${COURT}`)
     .replace('#include <color_fragment>', '#include <color_fragment>\n' + COLOUR)
     .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + NORMAL)
     .replace('roughnessFactor = vDetailFinish.x;', 'roughnessFactor = vDetailFinish.x;\nroughnessFactor = clamp(roughnessFactor + weather * (.14 * grit.r - .06 * grit.b + .11 * pitting + 1.8 * weather * variance), .15, 1.);');

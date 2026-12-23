@@ -3,6 +3,8 @@
  * Its front faces give one transparent layer with a view-dependent reflection. */
 import { MeshStandardMaterial } from 'three';
 
+import { ROOM_LIGHT } from './exhibit-light.js';
+
 const varying = /* glsl */ `
   varying vec3 vPane;
   flat varying vec3 vPaneHalf;
@@ -35,7 +37,8 @@ const glass = /* glsl */ `
   vec3 pane = .34 * totalDiffuse + totalSpecular / max(.04, fresnel);
   vec3 rim = vec3(.024, .113, .099) + .83 * bevel * vec3(.57, .86, .79);
   vec3 channel = vec3(.06, .053, .043) + lip * vec3(.47, .415, .32);
-  outgoingLight = mix(mix(pane, rim, seam), channel, track);
+  ${ROOM_LIGHT}
+  outgoingLight = mix(mix(pane, rim * roomLight, seam), channel * roomLight, track);
   // A camera inspecting the object can cross a corner of the hood. Fade the few
   // centimetres just in front of the near plane before a cut edge fills the lens.
   diffuseColor.a = mix(mix(fresnel, .76, seam), .99, track) * smoothstep(.045, .10, vViewPosition.z);

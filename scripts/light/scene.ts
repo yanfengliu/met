@@ -12,7 +12,10 @@ import { FLOOR_MAPS } from '../../src/model/galleries/index.js';
 import { LAMPS } from '../../src/model/lamps.js';
 import type { Lamp } from '../../src/model/lamps.js';
 import { SUN_AZIMUTH_DEG, SUN_ELEVATION_DEG, sunDirection } from '../../src/viewer/sun.js';
-import type { TriangleSet } from './tracer.js';
+import { sunThrough } from '../../src/viewer/light/glazing.js';
+import type { KIND, TriangleSet } from './tracer.js';
+
+type Kinds = Readonly<Record<keyof typeof KIND, number>>;
 
 /** Glass the shader draws in a way its opacity does not say (src/model/collection/vitrine.ts): what it lets through. */
 const CLEAR = new Map([['collectionVitrineGlass', 0.92]]);
@@ -30,9 +33,14 @@ const sharedFloats = (length: number): Float32Array => new Float32Array(new Shar
 const sharedWords = (length: number): Uint32Array => new Uint32Array(new SharedArrayBuffer(length * 4));
 
 /** The kind of `mesh`'s triangles and the colour they start from. */
-function surfaceOf(material: MeshStandardMaterial, kinds: { solid: number; sheet: number; glass: number }): { kind: number; colour: [number, number, number] } {
+function surfaceOf(material: MeshStandardMaterial, kinds: Kinds): { kind: number; colour: [number, number, number] } {
   const { r, g, b } = material.color;
+  if (material.userData['diffuses'] === true) return { kind: kinds.diffuser, colour: [r, g, b] };
   if (material.transparent) {
+    // Glazing passes one share of sun and sky alike, a little toward its own colour.
+    const share = sunThrough(material);
+    const brightest = Math.max(r, g, b, 1e-3);
+    if (share !== null) return { kind: kinds.glass, colour: [r, g, b].map((v) => share * (0.8 + (0.2 * v) / brightest)) as [number, number, number] };
     const clear = CLEAR.get(material.name);
     if (clear !== undefined) return { kind: kinds.glass, colour: [clear, clear, clear] };
     const o = material.opacity;
@@ -53,7 +61,7 @@ export interface LightScene {
 }
 
 /** Every triangle of the finished museum in one tree. `door`: the kinds the entrance doors' leaves take, so a bake can open them. */
-export function lightScene(kinds: { solid: number; sheet: number; glass: number; leaf: number; leafGlass: number; lamp: number }, opening: ReadonlySet<string>): LightScene {
+export function lightScene(kinds: Kinds, opening: ReadonlySet<string>): LightScene {
   const timeline = new Timeline(SEQUENCE);
   const meshes = timeline.steps.flatMap((step) => step.meshes.map((mesh, m) => ({ mesh, tags: step.tags[m] ?? null })))
     .filter(({ mesh }) => (mesh.material as Material).visible && !SKIPPED.has((mesh.material as Material).name));

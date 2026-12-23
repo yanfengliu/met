@@ -15,15 +15,21 @@ function stone(name: string, colour: string, roughness: number): MeshStandardMat
 
 function sheet(name: string, colour: string, opacity: number, roughness: number): MeshPhysicalMaterial {
   const material = new MeshPhysicalMaterial({ name, color: new Color(colour), roughness, metalness: 0, transparent: true, opacity, depthWrite: false, side: DoubleSide, envMapIntensity: 1.2 });
-  material.userData['castShadow'] = false;
+  material.userData['sunThrough'] = 0.5;
   return material;
 }
 
 export const areaMaterials = Object.freeze({
   /** The Sackler's stippled north glass: clear enough to see the park through from inside (P4), a blue-grey mirror of the sky from the park (Jfcapdet 2013). */
   stippledGlass: sheet('rn-stippledGlass', '#9fb4c3', 0.5, 0.06),
-  /** The hung stippled glass ceiling, a diffuser: interior.md suggests #c9ccc4. */
-  ceilingGlass: sheet('rn-ceilingGlass', '#d4d8d0', 0.9, 0.55),
+  /** The hung stippled glass ceiling, a diffuser with the day above it (scripts/light/bake.ts DIFFUSER): interior.md suggests #c9ccc4. */
+  ceilingGlass: (() => {
+    const material = sheet('rn-ceilingGlass', '#d4d8d0', 0.9, 0.55);
+    material.userData = { diffuses: true };
+    material.emissive = new Color('#ebeef0');
+    material.emissiveIntensity = 0.52;
+    return material;
+  })(),
   /** Clear glazing seen from inside and out: roofs, the west curtain wall, balcony fronts. */
   clearGlass: sheet('rn-clearGlass', '#b4c6d2', 0.24, 0.05),
   /** White-painted steel: the Sackler mullions and fins, the Engelhard Court's tubular roof frame (interior.md: #d8dcdc and #f0efec). */
