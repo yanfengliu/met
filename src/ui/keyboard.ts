@@ -7,6 +7,8 @@
  *   pointer locked the browser takes Esc to free it, and walk mode, told the lock went, leaves (src/walk/walk-mode.ts); with the pointer free an open
  *   menu takes Esc first (src/ui/menus.ts), so the next one leaves, and a menu open when the pointer locks closes (src/ui/ui.ts), though one the keyboard
  *   opens while it is locked stays.
+ * - Either: P holds the museum's own time or lets it go on, the full stop moves it by one step (again and again while pressed), R starts it again
+ *   (src/viewer/museum-clock.ts).
  * Held keys are physical keys (`event.code`), so W A S D sit in the same place on any layout; `bindKeys` returns the set of those held, which the
  * frame loop reads, and empties it when the page loses focus. A focused button keeps Space and Enter for itself, a focused slider keeps the keys it
  * moves by (arrows, Home, End, Page Up and Page Down), and a text field keeps every key.
@@ -19,6 +21,10 @@ export interface KeyActions {
   act(): void;
   floorUp(): void;
   floorDown(): void;
+  /** The museum's own time: holds it or lets it go on, moves it by one step, starts it again. */
+  holdTime(): void;
+  stepTime(): void;
+  restartTime(): void;
 }
 
 /** Keys whose holding the frame loop reads, by `event.code`. */
@@ -65,6 +71,12 @@ export function bindKeys(actions: KeyActions, walking: () => boolean): ReadonlyS
     let handled = true;
     if (event.code === 'KeyF') {
       if (!event.repeat) actions.toggleWalk();
+    } else if (event.code === 'KeyP') {
+      if (!event.repeat) actions.holdTime();
+    } else if (event.code === 'Period') {
+      actions.stepTime();
+    } else if (event.code === 'KeyR') {
+      if (!event.repeat) actions.restartTime();
     } else if (walk) {
       if (event.key === ' ') {
         if (!event.repeat) actions.jump();

@@ -72,6 +72,8 @@ export interface MetFacts {
   readonly detail: DetailFacts;
   /** The sculpture pool, null before its first appearance. */
   readonly water: WaterFacts | null;
+  /** The museum's own time (src/viewer/museum-clock.ts): whole steps of 1/60 s since the start, and whether it is held. */
+  readonly time: { readonly step: number; readonly held: boolean };
   /**
    * What the page's polished steel, the armours' materials, mirrors and is lit by (src/viewer/steel-environment.ts, `SteelFacts`): whether the page
    * mirrors its room at all, the polished-steel materials it draws by name, and how many of them mirror the court and take the room's light.

@@ -35,6 +35,7 @@ import type { DoorDrawn } from './viewer/doors.js';
 import { publishFacts, snapshot } from './viewer/facts.js';
 import { FloorMode } from './viewer/floor-mode.js';
 import { FloorView } from './viewer/floor-view.js';
+import { Living, courtWater } from './viewer/living.js';
 import { ALL_FLOORS, FLOORS, floorById, floorPose, floorStep, startFloor } from './viewer/floors.js';
 import { galleryById, galleryOptions, gallerySpawn } from './viewer/gallery-views.js';
 import { orbitKeyMove, orbitKeys } from './viewer/orbit-keys.js';
@@ -180,6 +181,12 @@ async function boot(mount: MountViewer, upload: UploadTexture): Promise<void> {
   // with walk=1 (docs/design/spec.md, First load: Title block).
   const greet = namedView === null && query.cam === null && floorAtLoad.floor === null && !query.walk;
 
+  // What moves by itself follows the museum's own clock, which a system set to less motion holds until the user lets it go (docs/design/spec.md, Life).
+  const living = new Living([courtWater(viewer.water)]);
+  const lessMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  living.clock.held = lessMotion.matches;
+  lessMotion.addEventListener('change', () => { living.clock.held = lessMotion.matches; });
+
   let needsRender = true;
   const ranges = chapterRanges(steps);
   const walkStatus = (): WalkStatus => (!walk.active ? 'off' : walk.preparing ? 'preparing' : walk.pointerLocked ? 'locked' : 'free');
@@ -194,6 +201,8 @@ async function boot(mount: MountViewer, upload: UploadTexture): Promise<void> {
     walkPrompt: doorInView === null ? null : doors.prompt(doorInView),
     floor: floors.id,
     artCard: shownArt,
+    timeHeld: living.clock.held,
+    timeNote: living.clock.held && !lessMotion.matches,
   });
   /** E, or a click while the pointer is locked: opens or closes the door the walking eye looks at now, away from the walker (Doors). */
   const useDoor = (): void => {
@@ -287,6 +296,9 @@ async function boot(mount: MountViewer, upload: UploadTexture): Promise<void> {
       walkFrom: (spawn: string) => { enterWalk(spawn); },
       jump: () => { walk.jump(); },
       act: () => { useDoor(); },
+      holdTime: () => { living.clock.toggle(); },
+      stepTime: () => { living.clock.single(); },
+      restartTime: () => { living.clock.restart(); },
     },
     state(),
     // The keys route by the mode now, not the mode the last frame drew: F and then Space in one frame jump rather than leave Space to the page.
@@ -339,7 +351,6 @@ async function boot(mount: MountViewer, upload: UploadTexture): Promise<void> {
   resized.observe(viewport);
 
   viewer.prepareCanvas();
-  const stillWater = window.matchMedia('(prefers-reduced-motion: reduce)');
   let frames = 0;
   /** The camera position the last drawn frame was rendered from, and its doors as the meshes drew them (`perf.lastDrawn`). */
   const drawnFrom = new Vector3();
@@ -378,8 +389,9 @@ async function boot(mount: MountViewer, upload: UploadTexture): Promise<void> {
     // The detail layer for the same camera and cut: forms enter and leave before the frame is drawn, all at once when still (Detail layer).
     forward.set(0, 0, -1).applyQuaternion(rig.camera.quaternion);
     if (detail.frame(rig.camera.position, viewer.cut.enabled ? viewer.cut.height : null, query.shot, forward)) needsRender = true;
-    const waterStep = query.shot || stillWater.matches || document.hidden || readyMs === null ? 0 : seconds;
-    if (viewer.water?.frame(rig.camera, viewer.cut.enabled, waterStep)) needsRender = true;
+    const lived = living.frame(query.shot || readyMs === null ? 0 : seconds, rig.camera, viewer.cut.enabled ? viewer.cut.height : null);
+    if (lived === 'shadows') viewer.markMoved();
+    if (lived !== 'none') needsRender = true;
     if (viewer.env.paintClouds(query.shot)) needsRender = true;
     // The visitor's eye settles to the light it meets; a still picture shows it settled.
     if (viewer.look(query.shot ? 0 : seconds, query.shot || frames < READY_FRAMES || query.eye === 'settled', doorChange !== 'none' || swung !== 'none')) needsRender = true;
@@ -430,6 +442,7 @@ async function boot(mount: MountViewer, upload: UploadTexture): Promise<void> {
     get doors() { return snapshot(doors.facts()); },
     get detail() { return snapshot(detail.facts); },
     get water() { return snapshot(viewer.water?.facts ?? null); },
+    get time() { return snapshot(living.facts); },
     get steel() { return snapshot(viewer.steelFacts([...timeline.materials, ...detail.materials])); },
     get eye() { return snapshot({ stops: viewer.eye.stops, target: viewer.eye.target, light: viewer.eye.light }); },
     perf: Object.freeze({

@@ -59,6 +59,8 @@ export type UiState = ViewState & {
   readonly floor: string;
   /** The artwork's card to show (src/ui/art-card.ts), or null. */
   readonly artCard: ArtCardContent | null;
+  /** Whether to say that the museum's time is held, and how to let it go on. */
+  readonly timeNote: boolean;
 };
 
 export interface Ui {
@@ -75,6 +77,8 @@ const WALK_STATUS: Readonly<Record<WalkStatus, string>> = {
   free: 'Walk mode. Click the view to look with the mouse, or drag. W A S D or the arrows walk, Shift runs, Space jumps, Esc or F leaves.',
   locked: 'Walk mode. Move the mouse to look. W A S D or the arrows walk, Shift runs, Space jumps, Esc or F leaves.',
 };
+
+const TIME_NOTE = 'Time is held. P lets it go on, the full stop moves it one step, R starts it again.';
 
 /**
  * Builds the chrome into `root`. `walking()` says whether walk mode is on now; the keys read it at each press, so a key right after one that
@@ -94,6 +98,9 @@ export function createUi(root: HTMLElement, info: UiInfo, given: UiActions, init
     chooseFloor: (id) => { intro.leave(); given.chooseFloor(id); },
     floorUp: () => { intro.leave(); given.floorUp(); },
     floorDown: () => { intro.leave(); given.floorDown(); },
+    holdTime: () => { given.holdTime(); },
+    stepTime: () => { given.stepTime(); },
+    restartTime: () => { given.restartTime(); },
   };
   const strip = new WalkStrip(() => { actions.toggleWalk(); });
   const touch = navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches
@@ -112,8 +119,10 @@ export function createUi(root: HTMLElement, info: UiInfo, given: UiActions, init
   // The crosshair marks the eye's ray: the canvas's centre, where walk mode's projection is centred.
   const crosshair = el('div', { className: 'met-crosshair', testid: 'crosshair', attrs: { 'aria-hidden': 'true' } });
   crosshair.hidden = true;
+  const timeNote = el('div', { className: 'met-time-note', testid: 'time-note', attrs: { role: 'status', 'aria-live': 'polite' } });
+  timeNote.hidden = true;
   if (touch !== null) ui.append(touch.element);
-  ui.append(crosshair, menus, status, floors.element, strip.element);
+  ui.append(crosshair, menus, status, timeNote, floors.element, strip.element);
   // The artwork's card comes after the floor picker and the strip, whose places its own follows (src/ui/styles.ts).
   const card = new ArtCard();
   ui.append(card.element);
@@ -125,7 +134,7 @@ export function createUi(root: HTMLElement, info: UiInfo, given: UiActions, init
   crosshair.after(prompt);
   root.appendChild(ui);
   closeOnOutside([view.disclosure]);
-  const held = bindKeys(actions, walking);
+  const keys = bindKeys(actions, walking);
   // Esc dismisses the title block whatever else takes it: a menu that closes, the artwork's card, walk mode.
   window.addEventListener('keydown', (event) => { if (event.key === 'Escape') intro.leave(); });
 
@@ -159,6 +168,8 @@ export function createUi(root: HTMLElement, info: UiInfo, given: UiActions, init
     const hint = byTouch ? 'Hold an arrow to move. Drag to look. Tap Walk to exit.' : WALK_STATUS[state.walkStatus];
     setText(status, shown ? hint : '');
     if (status.hidden !== !shown) status.hidden = !shown;
+    setText(timeNote, state.timeNote ? (touch === null ? TIME_NOTE : 'Time is held. View lets it go on.') : '');
+    if (timeNote.hidden !== !state.timeNote) timeNote.hidden = !state.timeNote;
     const aiming = state.walkStatus === 'free' || state.walkStatus === 'locked';
     if (crosshair.hidden !== !aiming) crosshair.hidden = !aiming;
     if (state.walkTarget === null) crosshair.removeAttribute('data-target');
@@ -169,5 +180,5 @@ export function createUi(root: HTMLElement, info: UiInfo, given: UiActions, init
     if (prompt.hidden !== (words === '')) prompt.hidden = words === '';
   };
   sync(initial);
-  return { sync, get held() { return touch !== null && walking() ? touch.withKeys(held) : held; }, leaveIntro: () => { intro.leave(); } };
+  return { sync, get held() { return touch !== null && walking() ? touch.withKeys(keys) : keys; }, leaveIntro: () => { intro.leave(); } };
 }

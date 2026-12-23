@@ -76,6 +76,12 @@ export class EngelhardWater {
     return changed;
   }
 
+  /** The jets and rings as they were at the start. */
+  restart(): void {
+    this.water?.waves.reset();
+    this.water?.draw();
+  }
+
   reflect(renderer: WebGLRenderer, eye: PerspectiveCamera): void {
     if (this.visible) this.water?.light.reflect(renderer, this.scene, eye);
   }

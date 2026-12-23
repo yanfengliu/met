@@ -68,7 +68,13 @@ const CSS = /* css */ `
   padding: 8px 12px; border-radius: 8px; background: var(--met-panel); backdrop-filter: blur(8px); border: 1px solid var(--met-line);
   font-size: 13px; line-height: 1.35; color: var(--met-text); pointer-events: none;
 }
-.met-walk-status[hidden] { display: none; }
+.met-walk-status[hidden], .met-time-note[hidden] { display: none; }
+/* Says that the museum's time is held, over the strip's line at the bottom. */
+.met-time-note {
+  position: absolute; left: 50%; bottom: calc(var(--met-strip-h) + 24px); transform: translateX(-50%); z-index: 1; box-sizing: border-box;
+  width: max-content; max-width: calc(100vw - 24px); padding: 7px 12px; border-radius: 8px; background: var(--met-panel); backdrop-filter: blur(8px);
+  border: 1px solid var(--met-line); font-size: 13px; line-height: 1.35; color: var(--met-text); pointer-events: none; text-wrap: balance;
+}
 /* The crosshair marks the eye's ray at the centre of the walking view; gold while a door or an artwork is within reach of it. */
 .met-crosshair { position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; z-index: 1; pointer-events: none; }
 .met-crosshair[hidden] { display: none; }

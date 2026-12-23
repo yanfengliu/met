@@ -1,6 +1,6 @@
 /**
  * The View menu (docs/design/spec.md, Page: View menu), a disclosure button with a panel; Escape or a click outside closes it: exterior and interior
- * presets, the walk spawns (each enters walk mode there) and the section cut (a toggle and a height slider).
+ * presets, the walk spawns (each enters walk mode there), the section cut (a toggle and a height slider) and the museum's own time (hold, step, again).
  */
 import { button, el, setAttr, setText } from './dom.js';
 
@@ -44,6 +44,9 @@ export interface ViewActions {
   applyPreset(id: string): void;
   setCut(enabled: boolean, height: number): void;
   walkFrom(spawn: string): void;
+  holdTime(): void;
+  stepTime(): void;
+  restartTime(): void;
 }
 
 export interface SpawnEntry {
@@ -55,6 +58,8 @@ export interface ViewState {
   readonly preset: string | null;
   readonly cutEnabled: boolean;
   readonly cutHeight: number;
+  /** Whether the museum's own time is held. */
+  readonly timeHeld: boolean;
 }
 
 export class ViewMenu {
@@ -64,6 +69,7 @@ export class ViewMenu {
   private readonly cutToggle: HTMLButtonElement;
   private readonly cutSlider: HTMLInputElement;
   private readonly cutValue: HTMLOutputElement;
+  private readonly hold: HTMLButtonElement;
   private state: ViewState;
 
   constructor(presets: readonly PresetEntry[], galleries: readonly SpawnEntry[], spawns: readonly SpawnEntry[], cutMax: number, initial: ViewState, actions: ViewActions) {
@@ -112,6 +118,13 @@ export class ViewMenu {
     });
     this.cutValue = el('output', { testid: 'cut-value', attrs: { 'aria-label': 'Section cut height' } });
     panel.appendChild(el('div', { className: 'met-row' }, [this.cutToggle, this.cutSlider, this.cutValue]));
+    panel.appendChild(el('h2', { text: 'Time' }));
+    this.hold = button('Hold everything still (P)', 'time-hold', () => { actions.holdTime(); }, { text: 'Hold', className: 'met-button' });
+    panel.appendChild(el('div', { className: 'met-row' }, [
+      this.hold,
+      button('Move by a sixtieth of a second (.)', 'time-step', () => { actions.stepTime(); }, { text: 'Step', className: 'met-button' }),
+      button('Start again (R)', 'time-restart', () => { actions.restartTime(); }, { text: 'Again', className: 'met-button' }),
+    ]));
     this.sync(initial);
   }
 
@@ -122,6 +135,7 @@ export class ViewMenu {
     this.state = state;
     for (const [id, item] of this.presets) setAttr(item, 'aria-pressed', String(id === state.preset));
     setAttr(this.cutToggle, 'aria-pressed', String(state.cutEnabled));
+    setAttr(this.hold, 'aria-pressed', String(state.timeHeld));
     if (document.activeElement !== this.cutSlider && Math.abs(Number(this.cutSlider.value) - state.cutHeight) > 1e-9) this.cutSlider.value = state.cutHeight.toFixed(1);
     setText(this.cutValue, state.cutEnabled ? `${state.cutHeight.toFixed(1)} m` : 'off');
   }
