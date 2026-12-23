@@ -15,6 +15,8 @@ const THROUGH = 8;
 const ASIDE = [0.24, 0.45] as const;
 /** What a place that another probe sees already counts for, over one that none does. */
 const SERVED = 0.08;
+/** Lines straight up this far beside a place, in metres, to count the solids that hold it: apart, so that a seam under one of them does not decide. */
+const BESIDE: readonly (readonly [number, number])[] = [[0.0013, 0.0017], [-0.0021, 0.0011], [0.0007, -0.0019]];
 /** Of the places round a grid point in a solid, the ones that matter most are enough to choose by. */
 const ENOUGH = 48;
 
@@ -40,7 +42,10 @@ export class Stands {
     this.places = new Float32Array(4 * (2 * THROUGH * (about.length / 3) + 27));
   }
 
-  /** Whether (x, y, z) lies in a solid: too many ways out of it lead through the back of one. */
+  /**
+   * Whether (x, y, z) lies in a solid: too many ways out of it lead through the back of one, or the faces over it say so. The first alone misses a place just
+   * under a surface that another piece stands on, or among pieces let into one another, since most ways out meet the other piece's front.
+   */
   solid(x: number, y: number, z: number): boolean {
     const { tracer, few } = this;
     let met = 0;
@@ -51,7 +56,7 @@ export class Stands {
       met += 1;
       if (tracer.side < 0 && (this.set.words[hit] ?? 0) >>> 24 === 0) back += 1;
     }
-    return back > 0.25 * (few.length / 3) && back > 0.35 * met;
+    return (back > 0.25 * (few.length / 3) && back > 0.35 * met) || BESIDE.filter(([dx, dz]) => tracer.round(x + dx, y, z + dz) > 0).length > 1;
   }
 
   /** The place the probe of the grid point (i, j, k) stands on. */

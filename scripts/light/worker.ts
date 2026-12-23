@@ -268,7 +268,7 @@ function gather(slot: number, index: number): void {
   for (let c = 0; c < 12; c += 1) fixed[at + c] = (fixed[at + c] ?? 0) + (bright[c] ?? 0) / sent;
   firstDoubt[slot] = Math.max(0, squares / sent - ((bright[4] ?? 0) / sent) ** 2) / sent;
   lamps.seenFrom(x, y, z, (r, g, b, dx, dy, dz) => { put([r, g, b], dx, dy, dz, fixed, at, 1); });
-  if (inside > 0.25 * job.rays && inside > 0.35 * solid) reaches.fill(0, slot * 6, slot * 6 + 6);
+  if ((inside > 0.25 * job.rays && inside > 0.35 * solid) || stands.solid(x, y, z)) reaches.fill(0, slot * 6, slot * 6 + 6);
   else look(slot, stand, [gx, gy, gz], grid);
 }
 

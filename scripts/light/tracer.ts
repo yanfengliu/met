@@ -158,6 +158,45 @@ export class Tracer {
     return hit;
   }
 
+  /**
+   * How many solids hold (x, y, z): the faces of solids over it that a line straight up leaves by, less those it enters by. Every piece of the model is closed
+   * along vertical lines (src/model/closure.test.ts), so the count is right wherever pieces are let into one another or rest on each other.
+   */
+  round(x: number, y: number, z: number): number {
+    const { triangles, words, nodes, links } = this.set;
+    const { stack } = this;
+    let sum = 0;
+    let top = 1;
+    stack[0] = 0;
+    while (top > 0) {
+      top -= 1;
+      const node = stack[top] ?? 0;
+      if (x < (nodes[node] ?? 0) || x > (nodes[node + 3] ?? 0) || z < (nodes[node + 2] ?? 0) || z > (nodes[node + 5] ?? 0) || y > (nodes[node + 4] ?? 0)) continue;
+      const info = links[node + 7] ?? 0;
+      const first = links[node + 6] ?? 0;
+      if (info >>> 16 !== LEAF) {
+        stack[top] = node + 8;
+        stack[top + 1] = node + first * 8;
+        top += 2;
+        continue;
+      }
+      for (let i = first; i < first + (info & 0xffff); i += 1) {
+        if ((words[i] ?? 0) >>> 24 !== KIND.solid) continue;
+        const at = i * 9;
+        const [ax, ay, az] = [triangles[at + 3] ?? 0, triangles[at + 4] ?? 0, triangles[at + 5] ?? 0];
+        const [bx, by, bz] = [triangles[at + 6] ?? 0, triangles[at + 7] ?? 0, triangles[at + 8] ?? 0];
+        const det = az * bx - ax * bz;
+        if (det < 1e-12 && det > -1e-12) continue;
+        const [px, pz] = [x - (triangles[at] ?? 0), z - (triangles[at + 2] ?? 0)];
+        const u = (pz * bx - px * bz) / det;
+        const v = (px * az - pz * ax) / det;
+        // The triangle's height over the point; `det` is its normal's upward part.
+        if (u >= 0 && v >= 0 && u + v <= 1 && (triangles[at + 1] ?? 0) + u * ay + v * by > y) sum += det > 0 ? 1 : -1;
+      }
+    }
+    return sum;
+  }
+
   private enter(nodes: Float32Array, n: number, ox: number, oy: number, oz: number, ix: number, iy: number, iz: number, best: number): number {
     const x0 = ((nodes[n] ?? 0) - ox) * ix;
     const x1 = ((nodes[n + 3] ?? 0) - ox) * ix;
