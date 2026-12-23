@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 import { noRenderer } from '../../build/testing.js';
 
-import { ATLAS_SIDE, atlasSlots, canvasMaterial, paintingAtlas, slotColour } from './material.js';
+import { ATLAS_SIDE, atlasSlots, canvasMaterial, paintingAtlas, paintingGrids, slotColour } from './material.js';
 import { GALLERY_OBJECTS } from './objects.js';
 import { SAMPLE_SIDE } from './samples-decode.js';
 import { WALL_SAMPLES } from './samples-wall.js';
@@ -19,7 +19,7 @@ import { sampledPanel, sampledWallWork, wallWork } from './wall-work.js';
 const frames = GALLERY_OBJECTS.filter((entry) => entry.grid !== undefined);
 const mounted = GALLERY_OBJECTS.filter(sampledWallWork);
 const slots = atlasSlots(GALLERY_OBJECTS);
-const atlas = paintingAtlas(GALLERY_OBJECTS, slots);
+const atlas = paintingAtlas(paintingGrids(GALLERY_OBJECTS, slots));
 
 describe('the numbered galleries’ painting atlas', () => {
   it('carries one high-resolution grid per sampled public-domain work and no other image data', () => {

@@ -8,7 +8,7 @@ import { FORMS } from '../../../build/form-kinds.js';
 import { buildForm, digest } from '../../../build/forms.js';
 import { inwardAlong, partVolumes } from '../../lib/facing.js';
 import { ON_VIEW } from '../on-view.js';
-import { shadowOf, SHADOW_SIDE } from './contact.js';
+import { footing, shadowOf, SHADOW_SIDE } from './contact.js';
 import { CARVING_DIGESTS, sculptureRecord } from './digests-testing.js';
 import { carvingGeometry } from './far.js';
 import { CARVINGS, carving } from './form.js';
@@ -87,7 +87,7 @@ describe('the sculptures in Engelhard Court and Gallery 153', () => {
     const entry = ON_VIEW.find(w => w.id === 248268);
     const geometry = entry && carvingGeometry(entry);
     if (!entry || !geometry) throw new Error('Missing goddess');
-    const shadow = shadowOf(geometry, entry.size, { w: .567, d: .618, h: .9 });
+    const shadow = shadowOf(footing(geometry, entry.size, { w: .567, d: .618, h: .9 }));
     const at = (x: number, z: number): number => shadow[z * SHADOW_SIDE + x] ?? -1;
     expect(at(64, 64)).toBeLessThan(40);
     expect(at(2, 125)).toBe(255);

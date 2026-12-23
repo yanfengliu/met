@@ -6,6 +6,7 @@ import type { BufferGeometry, MeshStandardMaterial } from 'three';
 
 import type { ReliefField } from '../../../build/forms.js';
 import type { FormRecord } from '../../../build/types.js';
+import { texelsOf } from '../../prepared.js';
 import { ELEUSIS_HEIGHT, ELEUSIS_WIDTH, eleusisTile } from './eleusis-texture.js';
 
 export function reliefAddress(g: BufferGeometry, record: FormRecord, unit = false): number {
@@ -42,7 +43,7 @@ function makeTile(rgba: Uint8Array, width: number, height: number): DataTexture 
 }
 
 let coarse: DataTexture | undefined;
-const initial = (): DataTexture => coarse ??= makeTile(eleusisTile(), ELEUSIS_WIDTH, ELEUSIS_HEIGHT);
+const initial = (): DataTexture => coarse ??= makeTile(texelsOf('eleusis', eleusisTile), ELEUSIS_WIDTH, ELEUSIS_HEIGHT);
 const slots = new WeakMap<MeshStandardMaterial, { value: DataTexture }>();
 
 /** The two programs of one material, with and without contact shading, see the

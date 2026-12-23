@@ -11,10 +11,12 @@ import { DataTexture, LinearFilter, MeshStandardMaterial, RGBAFormat, SRGBColorS
 import type { InstanceColour } from '../../build/types.js';
 import { exhibitLight } from '../collection/exhibit-light.js';
 import { reflects } from '../reflects.js';
+import { texelsOf } from '../prepared.js';
 import { textureUniform } from '../texture-uniform.js';
 import { finishOf } from '../collection/material.js';
 import type { PlaceholderEntry } from '../collection/types.js';
-import { SAMPLE_SIDE, writeSamples } from './samples-decode.js';
+import { drawAtlas, SAMPLE_SIDE } from './samples-decode.js';
+import type { Atlas } from './samples-decode.js';
 import { WALL_SAMPLES } from './samples-wall.js';
 import { PAINTING_SAMPLES } from './samples.js';
 import { studyAtlas, studyColour, studySlot } from './study-atlas.js';
@@ -72,12 +74,9 @@ export function slotColour([col, row]: readonly [number, number], entry?: Placeh
 }
 
 /** Each grid holds 128 × 128 sRGB cell means, packed offline by scripts/met-paintings.ts. The GPU decodes sRGB before filtering. */
-export function paintingAtlas(entries: readonly PlaceholderEntry[], slots: ReadonlyMap<number, readonly [number, number]>): DataTexture {
+export function paintingGrids(entries: readonly PlaceholderEntry[], slots: ReadonlyMap<number, readonly [number, number]>): Atlas {
   const rows = Math.max(1, Math.ceil(slots.size / ATLAS_SIDE));
-  const width = ATLAS_SIDE * SAMPLE_SIDE;
-  const height = rows * SAMPLE_SIDE;
-  const data = new Uint8Array(width * height * 4);
-  const view = new DataView(data.buffer);
+  const works: [string, number, number][] = [];
   for (const entry of entries) {
     const slot = slots.get(entry.id);
     if (!slot) continue;
@@ -85,9 +84,16 @@ export function paintingAtlas(entries: readonly PlaceholderEntry[], slots: Reado
     if (!entry.publicDomain || row === undefined || row[1] !== entry.image?.sha256) {
       throw new Error(`No matching colour samples for painting ${String(entry.id)}. Run npm run met-paintings.`);
     }
-    writeSamples(row[2], view, width, slot[0], slot[1]);
+    works.push([row[2], slot[0], slot[1]]);
   }
-  const texture = new DataTexture(data, width, height, RGBAFormat, UnsignedByteType);
+  return { width: ATLAS_SIDE * SAMPLE_SIDE, height: rows * SAMPLE_SIDE, works };
+}
+
+/** The atlas's name for the page's helpers (../prepared.ts). */
+export const PAINTINGS = 'paintings';
+
+export function paintingAtlas(atlas: Atlas): DataTexture {
+  const texture = new DataTexture(texelsOf(PAINTINGS, () => drawAtlas(atlas)), atlas.width, atlas.height, RGBAFormat, UnsignedByteType);
   texture.colorSpace = SRGBColorSpace;
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearFilter;

@@ -2,15 +2,14 @@
  * A repeat of each moulding, drawn in rail widths (x 0..2 along the rail, y 0..1 from the outside
  * towards the picture). The Met photographs in docs/research/frames.md guide the profiles and ornament.
  * RG stores the tangent normal, B the light left in the recesses and A the coverage of the inlay
- * or secondary material, e.g. the paper in a mount. Each layer has its own mip chain.
+ * or secondary material, e.g. the paper in a mount. A worker cuts them while the page starts
+ * (src/viewer/help.ts). No three.js here.
  */
-import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from 'three';
-
 export const MOULDINGS = ['palmette', 'bead', 'cove', 'ripple', 'paper', 'scroll', 'cloth', 'plain'] as const;
 export type Moulding = (typeof MOULDINGS)[number];
 
-const ACROSS = 128;
-const ALONG = 2 * ACROSS;
+export const ACROSS = 128;
+export const ALONG = 2 * ACROSS;
 const TAU = 2 * Math.PI;
 const clamp = (t: number): number => Math.min(1, Math.max(0, t));
 const squared = (x: number): number => x * x;
@@ -125,18 +124,10 @@ function cutLayer(kind: Moulding, out: Uint8Array, start: number): void {
   }
 }
 
-/** Called only for the material's first compile. Placement and collision never need the texels. */
-export function frameRelief(): DataArrayTexture {
-  const count = MOULDINGS.length;
+/** The layers of every moulding, in the order of MOULDINGS, four bytes a texel. */
+export function cutMouldings(): Uint8Array {
   const stride = 4 * ALONG * ACROSS;
-  const data = new Uint8Array(count * stride);
+  const data = new Uint8Array(MOULDINGS.length * stride);
   MOULDINGS.forEach((kind, i) => { cutLayer(kind, data, i * stride); });
-  const tile = new DataArrayTexture(data, ALONG, ACROSS, count);
-  tile.wrapS = RepeatWrapping;
-  tile.magFilter = LinearFilter;
-  tile.minFilter = LinearMipmapLinearFilter;
-  tile.generateMipmaps = true;
-  tile.anisotropy = 4;
-  tile.needsUpdate = true;
-  return tile;
+  return data;
 }

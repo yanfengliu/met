@@ -16,6 +16,11 @@ import { ON_VIEW } from '../model/collection/on-view.js';
 import { shadeFloor } from '../model/collection/paving.js';
 import { carvingGeometry } from '../model/collection/sculpture/far.js';
 import { carvingDetail } from '../model/collection/sculpture/form.js';
+import { standShadows } from '../model/collection/sculpture/stand.js';
+import { LABELS, labelText } from '../model/galleries/case-labels.js';
+import { PAINTINGS } from '../model/galleries/material.js';
+import { paintings } from '../model/galleries/steps.js';
+import { prepare } from '../model/prepared.js';
 import { GLASSES } from '../model/roche-north/loggia-glass.js';
 import { glaze } from '../model/roche-north/loggia-parts.js';
 import { turn } from './helpers.js';
@@ -46,6 +51,14 @@ export function askForCarvings(helpers: Helpers): Promise<unknown> {
   return Promise.all([...works, ...armours].sort((a, b) => b.weight - a.weight).map(({ ask }) => ask()));
 }
 
+/** Asks the helpers for the pictures that the first frame's materials hold, the longest first. Whatever they have not drawn by then is drawn as it is needed. */
+export function askForPictures(helpers: Helpers): void {
+  void helpers.ask('atlas', paintings()).then((texels) => { prepare(PAINTINGS, texels); });
+  if (typeof OffscreenCanvas !== 'undefined') void helpers.ask('type', labelText()).then((texels) => { prepare(LABELS, texels); });
+  for (const relief of ['eleusis', 'mouldings'] as const) void helpers.ask('relief', relief).then((texels) => { prepare(relief, texels); });
+  for (const [name, footing] of standShadows()) void helpers.ask('stand', footing).then((texels) => { prepare(name, texels); });
+}
+
 /** Builds `steps`. `collected` hears of each step's pieces as soon as they are there, those with a helper's work last (./early-links.ts). */
 export async function firstModel(steps: readonly StepDef[], helpers: Helpers, collected: (step: CollectedStep) => void): Promise<Timeline> {
   const made = [askForGlass(helpers), askForCarvings(helpers)];
@@ -64,5 +77,6 @@ export async function firstModel(steps: readonly StepDef[], helpers: Helpers, co
   await Promise.all(made);
   for (const step of steps) if (needsHelp(step)) await collect(step);
   for (const room of FLOOR_ROOMS) void helpers.ask('floor', { rect: BOUNDS[room], works: installations(room) }).then((shade) => { shadeFloor(room, shade); });
+  askForPictures(helpers);
   return new Timeline(steps, prepared);
 }

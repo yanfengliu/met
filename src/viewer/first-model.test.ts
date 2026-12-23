@@ -12,10 +12,17 @@ import { firstDifference, snapshot } from '../build/testing.js';
 import { Timeline } from '../build/timeline.js';
 import * as armoury from '../model/collection/armour/far.js';
 import { BOUNDS, FLOOR_ROOMS, installations } from '../model/collection/floor-casters.js';
+import { cutMouldings } from '../model/collection/frames-relief.js';
 import * as paving from '../model/collection/paving.js';
+import { shadowOf } from '../model/collection/sculpture/contact.js';
+import { eleusisTile } from '../model/collection/sculpture/eleusis-texture.js';
 import * as far from '../model/collection/sculpture/far.js';
 import { carvingDetail } from '../model/collection/sculpture/form.js';
 import { pavingShade } from '../model/collection/sculpture/paving-shade.js';
+import { standShadows } from '../model/collection/sculpture/stand.js';
+import { drawAtlas } from '../model/galleries/samples-decode.js';
+import { paintings } from '../model/galleries/steps.js';
+import * as prepared from '../model/prepared.js';
 import { firstModel, needsHelp } from './first-model.js';
 import { help } from './help.js';
 import type { Question } from './help.js';
@@ -34,10 +41,13 @@ describe('the first model', () => {
     expect(armours).not.toHaveBeenCalled();
   });
 
-  it('is the plain build piece for piece, and shades the same floors, however the helpers fare', { timeout: 60_000 }, async () => {
+  it('is the plain build piece for piece, shades the same floors and has the same pictures, however the helpers fare', { timeout: 80_000 }, async () => {
     const plain = snapshot(new Timeline(SEQUENCE));
     const shades = FLOOR_ROOMS.map((room) => pavingShade(BOUNDS[room], installations(room)));
-    const laid = vi.spyOn(paving, 'shadeFloor');
+    const pictures = new Map([['paintings', drawAtlas(paintings())], ['eleusis', eleusisTile()], ['mouldings', cutMouldings()],
+      ...[...standShadows()].map(([name, footing]): [string, Uint8Array] => [name, shadowOf(footing)])]);
+    expect(pictures.size, 'the stands of twenty carvings but those on the walls').toBeGreaterThan(18);
+    const laid = vi.spyOn(paving, 'shadeFloor'), hung = vi.spyOn(prepared, 'prepare');
     let heard = 0;
     const hear = ({ pieces }: CollectedStep): void => { heard += pieces.length; };
     for (const mode of ['works', 'absent', 'fails', 'none'] as const) {
@@ -57,7 +67,10 @@ describe('the first model', () => {
       await helpers.finish();
       expect(laid.mock.calls.length, `${mode}: each floor's shade is there`).toBe(FLOOR_ROOMS.length);
       for (const [room, shade] of laid.mock.calls) expect(Buffer.compare(shade, shades[FLOOR_ROOMS.indexOf(room)] ?? new Uint8Array()), `${mode} ${room}`).toBe(0);
+      expect(hung.mock.calls.map(([name]) => name).sort(), `${mode}: each picture is there`).toEqual([...pictures.keys()].sort());
+      for (const [name, texels] of hung.mock.calls) expect(Buffer.compare(texels, pictures.get(name) ?? new Uint8Array()), `${mode} ${name}`).toBe(0);
       laid.mockClear();
+      hung.mockClear();
       helpers.dismiss();
       expect(started.every((h) => h.ended), `${mode}: every helper is let go`).toBe(true);
       // What the helpers leave, the page does.

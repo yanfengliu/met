@@ -17,6 +17,21 @@ function channel(bits: 5 | 6): Uint8Array {
 
 const redBlue = channel(5), green = channel(6);
 
+/** An atlas of works, `width` by `height` texels: each one's packed samples, and the column and row of its slot. */
+export interface Atlas {
+  readonly width: number;
+  readonly height: number;
+  readonly works: readonly (readonly [packed: string, col: number, row: number])[];
+}
+
+/** The atlas's texels, four sRGB bytes each. */
+export function drawAtlas({ width, height, works }: Atlas): Uint8Array {
+  const data = new Uint8Array(width * height * 4);
+  const view = new DataView(data.buffer);
+  for (const [packed, col, row] of works) writeSamples(packed, view, width, col, row);
+  return data;
+}
+
 /** Write each grid straight into its slot. DataView's big-endian writes keep the RGBA byte order on every platform. */
 export function writeSamples(packed: string, target: DataView, width: number, col: number, row: number): void {
   const bytes = atob(packed);

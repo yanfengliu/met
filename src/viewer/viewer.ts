@@ -96,6 +96,8 @@ export class Viewer {
         shadowType: PCFShadowMap, shadowAutoUpdate: false,
       });
       renderer.localClippingEnabled = true;
+      // Reading each program's log makes the page wait for its link. A build that visitors get has been checked in development.
+      renderer.debug.checkShaderErrors = import.meta.env.DEV;
       installFrame();
       installSunShadows();
       installField(FIELD_GRIDS, FIELD_OPEN);

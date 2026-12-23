@@ -6,9 +6,16 @@ import type { FormShape } from '../build/forms.js';
 import type { FormRecord } from '../build/types.js';
 import { standingArmourFar } from '../model/collection/armour/form.js';
 import { mountedArmourFar } from '../model/collection/armour/mounted-form.js';
+import { cutMouldings } from '../model/collection/frames-relief.js';
+import { shadowOf } from '../model/collection/sculpture/contact.js';
+import type { Footing } from '../model/collection/sculpture/contact.js';
+import { eleusisTile } from '../model/collection/sculpture/eleusis-texture.js';
 import { carving } from '../model/collection/sculpture/form.js';
 import { pavingShade } from '../model/collection/sculpture/paving-shade.js';
 import type { FloorRect, Installation } from '../model/collection/sculpture/paving-shade.js';
+import { setType } from '../model/galleries/case-type.js';
+import { drawAtlas } from '../model/galleries/samples-decode.js';
+import type { Atlas } from '../model/galleries/samples-decode.js';
 import { glassPicture } from '../model/roche-north/loggia-glass.js';
 import type { Glass, Picture } from '../model/roche-north/loggia-glass.js';
 import type { PackedField, UnpackedField } from './light/unpack.js';
@@ -26,6 +33,14 @@ export interface Work {
   readonly field: { readonly of: PackedField; readonly answer: UnpackedField };
   /** The shade under a room's works. */
   readonly floor: { readonly of: { readonly rect: FloorRect; readonly works: readonly Installation[] }; readonly answer: Uint8Array };
+  /** The shadow of a carving on its stand. */
+  readonly stand: { readonly of: Footing; readonly answer: Uint8Array };
+  /** The colours of works on the walls, unpacked into one picture. */
+  readonly atlas: { readonly of: Atlas; readonly answer: Uint8Array };
+  /** The type of the vitrines' labels. */
+  readonly type: { readonly of: readonly (readonly string[])[]; readonly answer: Uint8Array };
+  /** A relief that is the same in every museum: the picture frames' mouldings, or the great Eleusinian slab. */
+  readonly relief: { readonly of: 'mouldings' | 'eleusis'; readonly answer: Uint8Array };
 }
 export type Kind = keyof Work;
 export type Question = { readonly [K in Kind]: { readonly ask: K; readonly of: Work[K]['of'] } }[Kind];
@@ -37,6 +52,10 @@ const HELP: { readonly [K in Kind]: (of: Work[K]['of']) => Work[K]['answer'] | P
   glass: glassPicture,
   field: unpackField,
   floor: ({ rect, works }) => pavingShade(rect, works),
+  stand: shadowOf,
+  atlas: drawAtlas,
+  type: setType,
+  relief: (of) => (of === 'mouldings' ? cutMouldings() : eleusisTile()),
 };
 
 export async function help(question: Question): Promise<Answer> {

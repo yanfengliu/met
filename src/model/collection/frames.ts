@@ -3,13 +3,14 @@
  * the catalogue placed them. All rails use one material. Their instance colour names the profile,
  * the rail's position in the frame and a small variation of finish shared by all four pieces.
  */
-import { MeshStandardMaterial } from 'three';
+import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping } from 'three';
 
 import type { InstanceColour } from '../../build/types.js';
 import { grainTile } from '../finish-grain.js';
 import { reflects } from '../reflects.js';
+import { texelsOf } from '../prepared.js';
 import { textureUniform } from '../texture-uniform.js';
-import { frameRelief, MOULDINGS } from './frames-relief.js';
+import { ACROSS, ALONG, cutMouldings, MOULDINGS } from './frames-relief.js';
 import type { Moulding } from './frames-relief.js';
 import type { PlaceholderEntry } from './types.js';
 
@@ -134,6 +135,18 @@ const light = /* glsl */ `
   railLight.color = vec3(1.42, 1.32, 1.17);
   RE_Direct(railLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
 `;
+
+/** Made for the material's first compile only. Placement and collision never need the texels. Each layer has its own mip chain. */
+export function frameRelief(): DataArrayTexture {
+  const tile = new DataArrayTexture(texelsOf('mouldings', cutMouldings), ALONG, ACROSS, MOULDINGS.length);
+  tile.wrapS = RepeatWrapping;
+  tile.magFilter = LinearFilter;
+  tile.minFilter = LinearMipmapLinearFilter;
+  tile.generateMipmaps = true;
+  tile.anisotropy = 4;
+  tile.needsUpdate = true;
+  return tile;
+}
 
 export const gilt = reflects(new MeshStandardMaterial({ name: 'gallery-frame' }), [.26, .18, .09]);
 const reliefTile = textureUniform(gilt, frameRelief);

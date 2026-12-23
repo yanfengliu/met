@@ -10,7 +10,7 @@ import { nearObject, nearSet, NEAR } from '../../../viewer/detail-near.js';
 import { artworkPieces, entryOf, VITRINE } from '../place.js';
 import { engelhardSpace } from '../spaces-a.js';
 import { greekGalleriesSpace } from '../spaces-b.js';
-import { SHADOW_SIDE, shadowOf } from './contact.js';
+import { footing, SHADOW_SIDE, shadowOf } from './contact.js';
 import { offsetOf, standAngle } from './installation.js';
 import { sculptureShadow } from './shadow-filter.js';
 
@@ -151,7 +151,7 @@ for (const [id, w, h, d, card] of [
     if (!at) throw new Error('No such installation');
     const entry = entryOf(id), [work, stand] = artworkPieces(entry, at);
     if (!work || !stand) throw new Error('Missing work');
-    const tile = shadowOf(work.geometry, entry.size, { w, h, d }, offsetOf(id), standAngle(id));
+    const tile = shadowOf(footing(work.geometry, entry.size, { w, h, d }, offsetOf(id), standAngle(id)));
     const transform = stand.matrix.clone().invert().multiply(work.matrix);
     const pos = work.geometry.getAttribute('position'), p = new Vector3();
     let faces = 0, dark = 0;

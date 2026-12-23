@@ -20,18 +20,21 @@ import { LION_CUB } from './lion-cub.js';
 import { quartzite } from './quartzite.js';
 import { displayOf, panelMatrix, piecesOf } from './display.js';
 import type { GalleryPlacement } from './display.js';
-import { atlasSlots, canvasMaterial, finishColour, finishMaterial, paintingAtlas, slotColour } from './material.js';
+import { atlasSlots, canvasMaterial, finishColour, finishMaterial, paintingAtlas, paintingGrids, slotColour } from './material.js';
 import { GALLERY_OBJECTS } from './objects.js';
 import { GALLERY_PLACEMENTS } from './placements.js';
 import { SARDIS } from './sardis-plan.js';
 import { sardisStone } from './sardis-stone.js';
 import { limestone, RAEMKAI } from './raemkai.js';
+import type { Atlas } from './samples-decode.js';
 
 export const GALLERY_STEP_PREFIX = 'galleries-objects-';
 const ENTRIES = new Map(GALLERY_OBJECTS.map((e) => [e.id, e]));
 const SLOTS = atlasSlots(GALLERY_OBJECTS);
 let atlasCanvas: Material | null = null;
-const canvas = (): Material => (atlasCanvas ??= canvasMaterial(() => paintingAtlas(GALLERY_OBJECTS, SLOTS), 'gallery-canvas'));
+/** Every hung work's colours and its slot, for the page's helpers to unpack. */
+export const paintings = (): Atlas => paintingGrids(GALLERY_OBJECTS, SLOTS);
+const canvas = (): Material => (atlasCanvas ??= canvasMaterial(() => paintingAtlas(paintings()), 'gallery-canvas'));
 
 const panels = new MeshStandardMaterial({ name: 'gallery-partition', color: new Color('#64757a'), roughness: 0.92 });
 

@@ -1,6 +1,7 @@
 /** Contact and cast shadow on a museum pedestal, in its plan coordinates. Compute a
  * blurred footprint from the actual carving twice, underneath and along the aimed light.
- * Work on the retained coarse mesh so the shadow cannot jump as a visitor approaches. */
+ * Work on the retained coarse mesh so the shadow cannot jump as a visitor approaches.
+ * A worker draws it while the page starts (src/viewer/help.ts). No three.js here. */
 import type { BufferGeometry } from 'three';
 import { KEY, raster } from './occlusion.js';
 import { clamp } from './vec.js';
@@ -26,16 +27,31 @@ function spread(field: Float32Array, r: number): Float32Array {
   return pass(pass(field));
 }
 
-export function shadowOf(g: BufferGeometry, size: Size, base: Size, [ox, oz]: readonly [number, number] = [0, 0], turn = 0): Uint8Array {
-  const c = Math.cos(turn), s = Math.sin(turn);
-  const p = g.getAttribute('position');
+/** A carving on its stand: its unit mesh, its size and the stand's in metres, its offset from the stand's middle and the turn between them. */
+export interface Footing {
+  readonly position: Float32Array;
+  readonly index: Uint16Array | Uint32Array;
+  readonly size: Size;
+  readonly base: Size;
+  readonly offset: readonly [number, number];
+  readonly turn: number;
+}
+
+export function footing(g: BufferGeometry, size: Size, base: Size, offset: readonly [number, number] = [0, 0], turn = 0): Footing {
+  const position = g.getAttribute('position').array;
   const index = g.getIndex()?.array;
-  if (!(index instanceof Uint32Array || index instanceof Uint16Array)) throw new Error('Expected indexed sculpture');
-  const x = new Float32Array(p.count), z = new Float32Array(p.count), depth = new Float32Array(p.count);
+  if (!(position instanceof Float32Array) || !(index instanceof Uint32Array || index instanceof Uint16Array)) throw new Error('Expected indexed sculpture');
+  return { position, index, size, base, offset, turn };
+}
+
+export function shadowOf({ position, index, size, base, offset: [ox, oz], turn }: Footing): Uint8Array {
+  const c = Math.cos(turn), s = Math.sin(turn);
+  const count = position.length / 3;
+  const x = new Float32Array(count), z = new Float32Array(count), depth = new Float32Array(count);
   const project = (dx: number, dz: number): Float32Array => {
-    for (let i = 0; i < p.count; i++) {
-      const h = size.h * p.getY(i);
-      const a = ox + size.w * p.getX(i) - dx * h, b = oz + size.d * p.getZ(i) - dz * h;
+    for (let i = 0; i < count; i++) {
+      const h = size.h * (position[3 * i + 1] ?? 0);
+      const a = ox + size.w * (position[3 * i] ?? 0) - dx * h, b = oz + size.d * (position[3 * i + 2] ?? 0) - dz * h;
       x[i] = N * (.5 + (c * a - s * b) / base.w) - .5;
       z[i] = N * (.5 + (s * a + c * b) / base.d) - .5;
       depth[i] = -h;

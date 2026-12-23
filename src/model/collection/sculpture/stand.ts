@@ -5,10 +5,12 @@ import { BufferAttribute, BufferGeometry, DataTexture, LinearFilter, LinearMipma
 import type { Material, Matrix4 } from 'three';
 import { surfaced } from '../../finishes.js';
 import { COURT_WATER, DUCK_BASE, FROG_BASE, POOL_CAP_LIP } from '../../roche-north/plan.js';
+import { texelsOf } from '../../prepared.js';
 import { textureUniform } from '../../texture-uniform.js';
 import type { PlaceholderEntry, Size } from '../types.js';
 import { centre, loft, turn } from './carve.js';
-import { SHADOW_SIDE, shadowOf } from './contact.js';
+import { footing, SHADOW_SIDE, shadowOf } from './contact.js';
+import type { Footing } from './contact.js';
 import { drums, hamiltonBlock, hamiltonStone } from './hamilton-stand.js';
 import { beside, inscription, isWallCard } from './inscription.js';
 import { installedSize, offsetOf, standAngle } from './installation.js';
@@ -44,6 +46,20 @@ export function courtPedestal(id: number): Size | undefined {
 interface Stand { geometry: BufferGeometry; material: MeshStandardMaterial }
 const stands = new Map<number, Stand>();
 const materials = new WeakSet<Material>();
+const footings = new Map<string, Footing>();
+/** What each stand's shadow is drawn from, by the name it is asked for (../../prepared.ts). */
+export const standShadows = (): ReadonlyMap<string, Footing> => footings;
+
+function shadowTile(name: string, on: Footing): DataTexture {
+  const texture = new DataTexture(texelsOf(name, () => shadowOf(on)), SHADOW_SIDE, SHADOW_SIDE, RedFormat);
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 export const isStand = (m: Material): boolean => materials.has(m) || isWallCard(m);
 
 /** A closed profile of planar mitred faces. Cutting the corners even on a rectangular
@@ -155,15 +171,11 @@ function surface(entry: PlaceholderEntry, base: Size, form: BufferGeometry, card
     name: 'sculpture-stand',
   }), pool ? 'plaster' : court ? 'granite' : 'plaster');
   if (pool) material.color.set(0xb9b6a4);
-  const footprint = shadowOf(form, installedSize(entry.id, entry.size), base, offsetOf(entry.id), standAngle(entry.id));
-  const texture = new DataTexture(footprint, SHADOW_SIDE, SHADOW_SIDE, RedFormat);
-  texture.magFilter = LinearFilter;
-  texture.minFilter = LinearMipmapLinearFilter;
-  texture.generateMipmaps = true;
-  texture.anisotropy = 4;
-  texture.needsUpdate = true;
+  const name = 'stand-' + String(entry.id), on = footing(form, installedSize(entry.id, entry.size), base, offsetOf(entry.id), standAngle(entry.id));
+  footings.set(name, on);
+  const shadow = textureUniform(material, () => shadowTile(name, on));
   const finish = material.onBeforeCompile.bind(material);
-  const label = textureUniform(material, () => card ? inscription(entry) : texture);
+  const label = textureUniform(material, () => card ? inscription(entry) : shadow.value);
   const poem = entry.id === 12004, nydia = entry.id === 11951, loan = entry.id === 856959;
   const tablet = poem ? textureUniform(material, plinthScript) : null;
   material.customProgramCacheKey = () => pool ? 'met-sculpture-pool' : poem ? 'met-sculpture-tablet' : nydia ? 'met-sculpture-nydia' : loan ? 'met-sculpture-hamilton' : 'met-sculpture-stand';
@@ -171,7 +183,7 @@ function surface(entry: PlaceholderEntry, base: Size, form: BufferGeometry, card
     finish(shader, renderer);
     sculptureShadow(shader);
     shader.uniforms['ledgeY'] = { value: entry.id === 247004 ? .485 / base.h : -1 };
-    shader.uniforms['castShadowTile'] = { value: texture };
+    shader.uniforms['castShadowTile'] = shadow;
     shader.uniforms['readingLabel'] = label;
     if (tablet) shader.uniforms['verse'] = tablet;
     const vary = 'varying vec3 standPoint; varying vec2 cardAddress;\n';
