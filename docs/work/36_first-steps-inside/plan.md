@@ -1,0 +1,79 @@
+# First steps inside: light, people and the matched front
+
+Status: active
+Owner: Claude on main
+Created: 2026-12-22
+Updated: 2026-12-22
+
+## Problem and outcome
+
+The owner, 2026-12-22: "Finish the museum. Visual direction: Realistic, upbeat, vibrant." The brief asks for one short sequence that persuades a knowledgeable observer, built at final quality first, tested apart from its rendering, then corrected in rounds against photographs.
+
+What main shows at `d29eee4` (31 views, `tmp/finish/before/`): the forms are measured and mostly right, but the light is a sun, a flat fill and a studio reflection, so shade is nearly as bright as sun, the hall is one cream tone, and stepping inside changes nothing. Nobody is there. The front has no banners, its lunettes show the lit hall through them, its cresting is a row of discs, and its trees are faceted lumps.
+
+Outcome: walking in from Fifth Avenue feels like it. The rest of the museum keeps every feature it has and takes the same light.
+
+## The moment
+
+- Start: the landing at the head of the front steps in late-morning sun, the middle doors shut ahead, banners in the arches, visitors on the steps.
+- Action: walk up, press E, walk in.
+- Immediate response: the bronze leaves swing, the sky and plaza slide across their glass, and daylight widens over the vestibule floor with the opening.
+- Delayed consequence: the eye is still set for the sun, so the hall is dim at first. Over about two seconds the domes, the flowers and the crowd come up, and the doorway behind stays blown out.
+- Final state: under the central dome, the hall evenly readable in warm stone and cool daylight, people moving through it, the avenue bright in the doors.
+
+The eye goes first to the red centre banner over the doors, then to the doors, then up to the domes. What makes the place distinctive is the change of scale and light between the steps and the hall.
+
+## Success signs
+
+Each names its view, what must happen and how it is checked.
+
+1. The eye adapts. `npm run visit`, frames 0.25 s after the eye crosses the door plane and at the end: the hall wall's display luminance starts at 55% or less of its settled value and reaches 90% between 0.8 and 3 s after crossing. A control run with the exposure held must fail this.
+2. Shade is shade. `ref-front-axis` against Schneider 2019, patches relative to the sunlit attic wall in linear light: under-cornice frieze at most 0.30 (photo 0.16, before 0.70), lunette grille at most 0.25 (0.16, before 0.77), closed door glass at most 0.30 (0.09, before 0.98), niche wall 0.40 to 0.70 (0.53, before 0.86).
+3. The hall has a gradient. `int-great-hall-floor-north` against the October 2025 photograph, relative to the upper long wall: daylit arch at least 1.4 (photo 2.2), end lunette 0.25 to 0.60 (0.44), wall behind the end screen at most 0.45 (0.09), before 1.0, 0.24 and about 0.8.
+
+## Likely giveaways
+
+1. People like mannequins: a planted foot slides more than 15 mm, two neighbours share body, clothes and pose, or a figure stands on nothing. Checked in the crowd's tests and in close stills.
+2. Light without a source: a wall brighter than anything that lights it, a glow through a closed wall, or a doorway that lights the floor before it opens. Checked by the light field's leak test and by door-shut and door-open captures of the same view.
+3. Clean, repeated surfaces: faceted crowns, identical blocks, stone with no weather under a ledge. Checked in full-size crops of `ref-front-axis` and `door-landing`.
+
+## Performance target
+
+1600 × 900 at device pixel ratio 1 on the RTX 4090 this runs on: median at most 16.7 ms and 95th percentile at most 20 ms over at least 150 moving frames after warm-up, no generated frames. First usable frame within 4 s of a cold start. Before: 8.3 and 8.4 ms (at the display's 120 Hz), GPU-synced 4.6 ms, ready in 3.34 s.
+
+## References
+
+Inspected at full size on 2026-12-22. The pages, licences and older notes are in `docs/research/exterior-images.md` and `docs/research/interior-images.md`; local copies stay in ignored folders.
+
+- Front: Schneider 2019, frontal, verticals corrected (matches `ref-front-axis`); PerpetualTraveler 2022, the entrance from the steps (`ref-entrance-up`); Hałun 2023, the fountains and the street.
+- Hall: a view north from the floor, October 2025 (`int-great-hall-floor-north`); Daderot 2020, from the balcony (`int-great-hall-balcony-south`).
+
+Measured in the photographs: the patch ratios above; bays of 17.6 m at 18.07 pixels a metre in Schneider 2019, which puts that camera about 47 m from the wall if its lens saw 74 degrees; side banners about 7.7 m wide and 7.0 m high from the lunette sill to just above the railing; the centre banner about 7.8 × 2.1 m; the frieze and soffits, the attic's stepped blocks and the cresting far darker than the ashlar; pierced balustrade panels in groups between plain dies; plain barrel vaults, not coffered, painted tan and terracotta.
+
+Estimates: the exposure the photographers chose; the eye's adaptation time, taken as a visual range and not a physiological one; the electric light in the hall.
+
+Artistic choices: a clear late morning with a few cumulus clouds, foliage in full leaf, a crowd in more colour than the 2025 photograph's winter coats, and banners that show the museum's own public-domain paintings from the repository's colour studies.
+
+## Assumptions
+
+- This continues the existing project, so its measured building, controls and rules stand. No imported mesh, scan or photo texture; no request at run time.
+- The visitors use the motion clips of the sibling 3d-maker project, as the owner decided on 2026-12-09, and bodies built here. Its people are imported low-poly models, which the repository's rules and this brief both exclude; its 85 motions are CC0 data by Quaternius.
+- Triangle and mesh limits may rise as the work needs (owner, 2026-12-09). Frame time is the hard limit.
+
+## Approach
+
+1. Light (main): a light field traced by a script through the real model, with sky, sun, lamps and bounces, stored as data and sampled by every material; the door's own daylight held apart and scaled by the leaves' angle; an exposure that follows the field at the eye; finer sun shadows near the visitor; a sky with clouds.
+2. Front (worker): banners, lunettes, cresting, weathering.
+3. Hall (worker): balustrades, frieze, vaults, lamps, terracotta, floor, desk and fittings.
+4. Visitors (worker): a seeded crowd on a fixed step, apart from its drawing.
+5. Planting and street (worker): crowns, magnolias, umbrellas, traffic, no void round the site.
+
+Views: `ref-front-axis` (wide) and `door-landing` (close, `cam=2.2,5.6,8,0,6.2,-1.2`) are the two fixed views, with `int-great-hall-floor-north` for the hall. Kept out of tuning until the end: `int-great-hall-balcony-south`, the walk back out from the hall to the steps, and a new crowd seed.
+
+## Rounds
+
+To be filled as they run.
+
+## Resuming
+
+To be filled before handing over.
