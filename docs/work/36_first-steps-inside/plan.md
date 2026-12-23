@@ -68,7 +68,7 @@ Artistic choices: a clear late morning with a few cumulus clouds, foliage in ful
 4. Visitors (worker): a seeded crowd on a fixed step, apart from its drawing.
 5. Planting and street (worker): crowns, magnolias, umbrellas, traffic, no void round the site.
 
-Views: `ref-front-axis` (wide) and `door-landing` (close, `cam=2.2,5.6,8,0,6.2,-1.2`) are the two fixed views, with `int-great-hall-floor-north` for the hall. Kept out of tuning until the end: `int-great-hall-balcony-south`, the walk back out from the hall to the steps, and a new crowd seed.
+Views: `ref-front-axis` (wide) and `door-landing` (close, `cam=2.2,5.6,8,0,6.2,-1.2`) are the two fixed views, with `int-great-hall-floor-north` for the hall. Kept out of tuning until the end: the hall from the west balcony's south bay toward the doors (`cam=-17.3,12.57,-27.2,4,7,-2`), the walk back out from the hall to the steps, and a new crowd seed. (`int-great-hall-balcony-south` was on this list until 2026-12-23, when the hall was modelled against its photograph.)
 
 ## Rounds
 
