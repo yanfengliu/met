@@ -3,7 +3,7 @@
  * Renderer: WebGL2, MSAA, `preserveDrawingBuffer: true` (headless capture reads a blank canvas without it), the page's own film curve (./light/film.ts), sRGB output,
  * the sun's shadows in three maps, the still ones drawn again only when the model or the cut changed (./light/sun-shadows.ts), and local clipping for the section cut.
  */
-import { CustomToneMapping, Mesh, PCFShadowMap, SRGBColorSpace, Scene, Vector3, WebGLRenderer } from 'three';
+import { CustomToneMapping, Mesh, PCFShadowMap, PlaneGeometry, SRGBColorSpace, Scene, Vector3, WebGLRenderer } from 'three';
 import type { Box3, InstancedMesh, Material, Object3D, Ray, Texture } from 'three';
 
 import { configureStage, resizeViewport } from '../simu/render.js';
@@ -14,13 +14,17 @@ import { EngelhardWater } from './engelhard-water.js';
 import { CameraRig } from './camera-rig.js';
 import { CapPass } from './cap-pass.js';
 import { ContactShading, MAX_PIXELS, supportsContactShading } from './contact-shading.js';
-import { createEnvironment } from './environment.js';
+import { EarlyLinks } from './early-links.js';
+import type { Drawn } from './early-links.js';
+import { createEnvironment, groundMaterial } from './environment.js';
 import type { Environment } from './environment.js';
 import { Eye } from './light/eye.js';
 import { Gaze } from './light/gaze.js';
-import type { Field } from './light/field.js';
 import { installField } from './light/field-shader.js';
+import { FIELD_GRIDS, FIELD_OPEN } from './light/field-shape.js';
 import { installFrame } from './light/frame-shader.js';
+import { FieldUniforms, LightField } from './light/light-field.js';
+import type { LoadedField } from './light/light-field.js';
 import { installSunShadows } from './light/sun-shadows.js';
 import { RendererError, rendererFailureMessage } from './renderer-error.js';
 import { SectionCut } from './section-cut.js';
@@ -33,7 +37,7 @@ export interface ViewerModel {
   readonly fountains?: boolean;
   readonly showAvenue?: boolean;
   /** The traced light (./light/light-field.ts). */
-  readonly light: Field;
+  readonly light: LoadedField;
   readonly root: Object3D;
   readonly bounds: Box3;
   readonly casterBounds: Box3;
@@ -55,8 +59,14 @@ function startRenderer(): WebGLRenderer {
   }
 }
 
-export type MountViewer = (container: HTMLElement, model: ViewerModel) => Viewer;
-export type UploadTexture = (map: Texture) => void;
+/** What the page has of the renderer while it builds the model. */
+export interface Boot {
+  readonly mount: (container: HTMLElement, model: ViewerModel) => Viewer;
+  /** Sends a picture to the graphics card ahead of its first use. */
+  readonly upload: (map: Texture) => void;
+  /** Asks for the shader programs of one step's pieces, as soon as the step is collected (./early-links.ts). */
+  readonly drawn: (pieces: Iterable<Drawn>) => void;
+}
 
 export class Viewer {
   readonly water: EngelhardWater | null;
@@ -65,10 +75,8 @@ export class Viewer {
   private readonly street: Avenue | null;
   readonly scene = new Scene();
   readonly rig: CameraRig;
-  readonly cut = new SectionCut();
   readonly env: Environment;
   private readonly capPass: CapPass;
-  private readonly contacts: ContactShading | null;
   /** How bright the page draws the world (./light/eye.ts). */
   readonly eye = new Eye();
   private readonly gaze: Gaze;
@@ -79,7 +87,7 @@ export class Viewer {
 
   /** The renderer can submit the sky's shader programs before the model is
    * ready. Attach its canvas and draw the environment once boot has the bounds. */
-  static async start(boot: (mount: MountViewer, upload: UploadTexture) => Promise<void>): Promise<void> {
+  static async start(boot: (stage: Boot) => Promise<void>): Promise<void> {
     const renderer = startRenderer();
     try {
       configureStage(renderer, {
@@ -90,12 +98,23 @@ export class Viewer {
       });
       renderer.localClippingEnabled = true;
       installFrame();
-      await withSkyPrograms(renderer, () => {
-        return boot((container, model) => new Viewer(container, model, renderer), map => {
+      installSunShadows();
+      installField(FIELD_GRIDS, FIELD_OPEN);
+      const uniforms = new FieldUniforms();
+      const cut = new SectionCut();
+      const contacts = supportsContactShading(renderer) ? new ContactShading() : null;
+      contacts?.link(renderer);
+      const early = contacts === null ? null : new EarlyLinks(renderer, cut);
+      early?.link(new Mesh(new PlaneGeometry(), groundMaterial()));
+      await withSkyPrograms(renderer, () => boot({
+        mount: (container, model) => new Viewer(container, model, renderer, cut, contacts, uniforms),
+        upload: (map) => {
           renderer.initTexture(map);
           renderer.getContext().flush();
-        });
-      });
+        },
+        drawn: (pieces) => { early?.take(pieces); },
+      }));
+      early?.close();
     } catch (error) {
       renderer.dispose();
       throw error;
@@ -106,6 +125,9 @@ export class Viewer {
     private readonly container: HTMLElement,
     private readonly model: ViewerModel,
     readonly renderer: WebGLRenderer,
+    readonly cut: SectionCut,
+    private readonly contacts: ContactShading | null,
+    uniforms: FieldUniforms,
   ) {
     const r = this.renderer;
     r.domElement.setAttribute('aria-label', 'The model of the building; drag to orbit, wheel or pinch to zoom, right-drag to pan');
@@ -113,13 +135,11 @@ export class Viewer {
     r.domElement.dataset['testid'] = 'canvas';
     container.appendChild(r.domElement);
 
-    installSunShadows();
-    installField(model.light.grids, model.light.open);
-    this.env = createEnvironment(r, this.scene, model.bounds, model.casterBounds, model.light);
+    this.env = createEnvironment(r, this.scene, model.bounds, model.casterBounds, new LightField(uniforms, model.light));
     this.gaze = new Gaze(this.env.field.reader);
     this.street = model.showAvenue ? new Avenue() : null;
     if (this.street) this.scene.add(this.street);
-    this.contacts = supportsContactShading(r) ? new ContactShading(this.env.clearSky) : null;
+    this.contacts?.under(this.env.clearSky);
     this.paving = this.contacts && model.fountains ? new PavingLight(this.scene) : null;
     this.hallFloor = this.contacts && model.fountains ? new HallMirror(this.scene, this.env.field.reader) : null;
     this.water = model.fountains ? new EngelhardWater(this.scene, this.contacts !== null) : null;

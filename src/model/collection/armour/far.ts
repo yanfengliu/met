@@ -18,6 +18,7 @@
  */
 import { BufferAttribute, BufferGeometry, DoubleSide, Float32BufferAttribute, Matrix4, MeshBasicMaterial, MeshStandardMaterial, Vector3 } from 'three';
 
+import type { FormShape } from '../../../build/forms.js';
 import { polishedSteel, roomIrradiance } from '../../../build/steel.js';
 import type { DetailForm } from '../../../build/types.js';
 import { exhibitLight } from '../../../model/collection/exhibit-light.js';
@@ -67,12 +68,12 @@ const geometries = new Map<number, BufferGeometry>();
 
 /**
  * Armour `id`'s far form as a geometry, in its own frame (a standing armour's: the middle of its stand's foot at the origin, facing +Z; a mounted
- * one's: hooves on y = 0, the horse's middle over the origin, facing +X); one for the page, however placed.
+ * one's: hooves on y = 0, the horse's middle over the origin, facing +X); one for the page, however placed, of `prepared` when it is built already.
  */
-export function armourFarGeometry(id: number): BufferGeometry {
+export function armourFarGeometry(id: number, prepared?: FormShape): BufferGeometry {
   const known = geometries.get(id);
   if (known !== undefined) return known;
-  const shape = placedArmour(id).kind === 'standing' ? standingArmourFar(id) : mountedArmourFar(id);
+  const shape = prepared ?? (placedArmour(id).kind === 'standing' ? standingArmourFar(id) : mountedArmourFar(id));
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(shape.position, 3));
   geometry.setAttribute('normal', new Float32BufferAttribute(shape.normal, 3));

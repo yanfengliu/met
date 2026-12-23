@@ -9,8 +9,8 @@ import type { Box3, DataTexture, Scene, WebGLRenderer } from 'three';
 
 import { Clouds } from './light/clouds.js';
 import { ClearSky, SUN_LIGHT } from './light/daylight.js';
-import type { Field } from './light/field.js';
-import { LightField, OPEN_LIGHT } from './light/light-field.js';
+import { OPEN_LIGHT } from './light/light-field.js';
+import type { LightField } from './light/light-field.js';
 import { clearSkyTable, showClouds, skyDome, withReflectedGround } from './light/sky-dome.js';
 import { SunShadows } from './light/sun-shadows.js';
 import { MIRRORED, STEEL_ENVIRONMENT, steelEnvironment } from './steel-environment.js';
@@ -36,7 +36,7 @@ export function workspaceGroundY(bounds: Box3): number {
  * The workspace ground material: a neutral matte colour with a 10 m grid drawn in the shader from world position, anti-aliased with screen-space
  * derivatives and faded out where cells shrink below a few pixels, so it never shimmers or forms moire at a distance (a repeated texture did).
  */
-function groundMaterial(): MeshStandardMaterial {
+export function groundMaterial(): MeshStandardMaterial {
   const material = new MeshStandardMaterial({ name: 'workspace', color: new Color('#a19e95'), roughness: 1, metalness: 0 });
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
@@ -87,7 +87,7 @@ export function supportsRoomReflections(extensions: Pick<WebGLRenderer['extensio
 }
 
 /** Adds sky, haze, sun, traced light, reflections and the workspace ground to `scene`, with the sun's shadow camera fitted to `casters`. */
-export function createEnvironment(renderer: WebGLRenderer, scene: Scene, bounds: Box3, casters: Box3, traced: Field): Environment {
+export function createEnvironment(renderer: WebGLRenderer, scene: Scene, bounds: Box3, casters: Box3, field: LightField): Environment {
   const toSun = sunDirection(SUN_AZIMUTH_DEG, SUN_ELEVATION_DEG);
   const groundY = workspaceGroundY(bounds);
   const day = new ClearSky([toSun.x, toSun.y, toSun.z]);
@@ -101,8 +101,6 @@ export function createEnvironment(renderer: WebGLRenderer, scene: Scene, bounds:
   const clouds = supportsRoomReflections(renderer.extensions) ? new Clouds(toSun) : null;
   const sky = skyDome(clearSky, clouds?.first(renderer) ?? null, toSun, day.onGround());
   scene.add(sky);
-
-  const field = new LightField(traced);
 
   // PMREM itself renders to RGBA16F. WebGL 2 alone only guarantees sampling it. Without that target nothing mirrors; the field still lights every surface.
   let steel: SteelLight | null = null;

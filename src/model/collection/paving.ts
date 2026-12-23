@@ -13,9 +13,15 @@ import { floorReflection, gloss } from './paving-gloss.js';
 import type { FloorRoom } from './floor-casters.js';
 import { pavingShade, SCALE } from './sculpture/paving-shade.js';
 
+const shades = new Map<FloorRoom, Uint8Array>();
+/** Takes the shade on `room`'s floor from whoever has worked it out (src/viewer/first-model.ts). */
+export function shadeFloor(room: FloorRoom, shade: Uint8Array): void {
+  shades.set(room, shade);
+}
+
 function illumination(room: FloorRoom): DataTexture {
   const r = BOUNDS[room];
-  const map = new DataTexture(pavingShade(r, installations(room)), r.width, r.height, RGFormat);
+  const map = new DataTexture(shades.get(room) ?? pavingShade(r, installations(room)), r.width, r.height, RGFormat);
   map.name = room + '-exhibit-light';
   map.magFilter = LinearFilter;
   map.minFilter = LinearMipmapLinearFilter;

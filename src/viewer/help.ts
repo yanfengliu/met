@@ -1,0 +1,47 @@
+/**
+ * What the page asks of its helpers as it starts (./helpers.ts): long work that needs nothing but numbers and gives nothing but numbers. Each answer depends on its
+ * question alone, so a worker's bytes are the page's own. The worker (./detail-worker.ts) loads this module too, so nothing here imports three.js.
+ */
+import type { FormShape } from '../build/forms.js';
+import type { FormRecord } from '../build/types.js';
+import { standingArmourFar } from '../model/collection/armour/form.js';
+import { mountedArmourFar } from '../model/collection/armour/mounted-form.js';
+import { carving } from '../model/collection/sculpture/form.js';
+import { pavingShade } from '../model/collection/sculpture/paving-shade.js';
+import type { FloorRect, Installation } from '../model/collection/sculpture/paving-shade.js';
+import type { PackedField, UnpackedField } from './light/unpack.js';
+import { unpackField } from './light/unpack.js';
+
+/** The kinds of work: what each is given, and what it gives. */
+export interface Work {
+  /** A sculpture as it is seen from afar. */
+  readonly carve: { readonly of: FormRecord; readonly answer: FormShape };
+  /** An armour as it is seen from afar. */
+  readonly armour: { readonly of: { readonly id: number; readonly kind: 'standing' | 'mounted' }; readonly answer: FormShape };
+  /** The traced light (./light/light-field.ts). */
+  readonly field: { readonly of: PackedField; readonly answer: UnpackedField };
+  /** The shade under a room's works. */
+  readonly floor: { readonly of: { readonly rect: FloorRect; readonly works: readonly Installation[] }; readonly answer: Uint8Array };
+}
+export type Kind = keyof Work;
+export type Question = { readonly [K in Kind]: { readonly ask: K; readonly of: Work[K]['of'] } }[Kind];
+export type Answer = Work[Kind]['answer'];
+
+const HELP: { readonly [K in Kind]: (of: Work[K]['of']) => Work[K]['answer'] | Promise<Work[K]['answer']> } = {
+  carve: (record) => carving(record, false),
+  armour: ({ id, kind }) => (kind === 'standing' ? standingArmourFar(id) : mountedArmourFar(id)),
+  field: unpackField,
+  floor: ({ rect, works }) => pavingShade(rect, works),
+};
+
+export async function help(question: Question): Promise<Answer> {
+  return await (HELP[question.ask] as (of: unknown) => Answer | Promise<Answer>)(question.of);
+}
+
+/** The buffers of an answer that can be handed over without a copy. A relief's tile stays with whoever drew it. */
+export function handedOver(answer: Answer): ArrayBuffer[] {
+  const arrays = answer instanceof Uint8Array ? [answer]
+    : 'texels' in answer ? [answer.texels, answer.laid]
+      : [answer.position, answer.normal, answer.index, answer.colour, answer.finish];
+  return [...new Set(arrays.map((a) => a.buffer as ArrayBuffer))];
+}

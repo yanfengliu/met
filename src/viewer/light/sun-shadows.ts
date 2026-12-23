@@ -28,7 +28,8 @@ const REGIONS: readonly Region[] = [
   { name: 'sun-moving', box: box(-62, -1, -5, 62, 8, 50), texels: 2048, moves: true },
   { name: 'sun-moving-entrance', box: box(-9.5, 3.5, -8, 9.5, 8, 10), texels: 2048, moves: true },
 ];
-const MAPS = REGIONS.length + 1;
+/** How many maps the sun has. To three.js each belongs to a light of its own. */
+export const SUN_MAPS = REGIONS.length + 1;
 /** How far the visitor may stray from the middle of their map, in metres as the sun sees them, before it is drawn round them again. */
 const STRAY = 5;
 /**
@@ -42,7 +43,7 @@ const THREE_LOOP = /#if \( NUM_DIR_LIGHTS > 0 \) && defined\( RE_Direct \)[\s\S]
 const sun = /* glsl */ `
 #if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )
   getDirectionalLightInfo( directionalLights[ 0 ], directLight );
-  #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == ${String(MAPS)}
+  #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == ${String(SUN_MAPS)}
     if ( receiveShadow && dot( directLight.direction, geometryNormal ) > 0.0 ) directLight.color *= sunShare();
   #elif defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
     if ( receiveShadow ) directLight.color *= getShadow( directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, 1.0, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, vDirectionalShadowCoord[ 0 ] );
@@ -51,7 +52,7 @@ const sun = /* glsl */ `
 #endif
 `;
 
-const WITH_MAPS = `defined( USE_SHADOWMAP ) && defined( SHADOWMAP_TYPE_PCF ) && NUM_DIR_LIGHT_SHADOWS == ${String(MAPS)}`;
+const WITH_MAPS = `defined( USE_SHADOWMAP ) && defined( SHADOWMAP_TYPE_PCF ) && NUM_DIR_LIGHT_SHADOWS == ${String(SUN_MAPS)}`;
 
 const share = /* glsl */ `
 #if ${WITH_MAPS}

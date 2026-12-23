@@ -3,6 +3,8 @@
  * Frames render on demand: when the camera, the cut, the doors, the sight filter's masks, the detail layer's forms or the size changed, and for the
  * first 5 frames, after which `window.__shotReady` is set once every detailed form the eye wants is drawn.
  */
+import { helper, helpersHere } from './viewer/head-start.js';
+
 import { Ray, Vector3 } from 'three';
 
 import { chapterRanges, selectSteps } from './build/select.js';
@@ -14,6 +16,8 @@ import { GALLERY_OBJECTS } from './model/galleries/objects.js';
 import { DOORS } from './model/doors.js';
 import { doorLeavesOf } from './model/lib/window.js';
 import { firstModel } from './viewer/first-model.js';
+import { help } from './viewer/help.js';
+import { Helpers } from './viewer/helpers.js';
 import { loggia, northropTexture } from './model/roche-north/loggia.js';
 import { cardContent } from './ui/art-card.js';
 import type { ArtCardContent } from './ui/art-card.js';
@@ -47,7 +51,7 @@ import { castShadows } from './viewer/light/glazing.js';
 import { loadField, openAir } from './viewer/light/light-field.js';
 import { capsMesh } from './viewer/section-cut.js';
 import { SightView } from './viewer/sight-view.js';
-import { Viewer, type MountViewer, type UploadTexture } from './viewer/viewer.js';
+import { Viewer, type Boot } from './viewer/viewer.js';
 import { pointerRay } from './viewer/zoom.js';
 
 const READY_FRAMES = 5;
@@ -56,7 +60,7 @@ const MAX_FRAME_SECONDS = 0.1;
 
 const vec = (v: Vector3): [number, number, number] => [v.x, v.y, v.z];
 
-async function boot(mount: MountViewer, upload: UploadTexture): Promise<void> {
+async function boot({ mount, upload, drawn }: Boot, helpers: Helpers): Promise<void> {
   const query = readQuery();
   const warnings = [...query.warnings];
   let steps = selectSteps(SEQUENCE, query.solo);
@@ -66,7 +70,7 @@ async function boot(mount: MountViewer, upload: UploadTexture): Promise<void> {
   }
 
   // The traced light comes beside the model. It was traced for the whole museum, so chapters on their own stand in open air instead.
-  const light = steps === SEQUENCE ? loadField() : Promise.resolve(openAir());
+  const light = steps === SEQUENCE ? loadField((field) => helpers.ask('field', field)) : Promise.resolve(openAir());
 
   // The 2D canvas can defer drawing the thousands of glass pieces until
   // WebGL reads the pixels. Let it rasterise while the CPU builds the museum.
@@ -75,7 +79,7 @@ async function boot(mount: MountViewer, upload: UploadTexture): Promise<void> {
   // The model's build alone: modules have already loaded, with whatever geometry they build on import. The 4 s budget gate times readyMs,
   // which runs from navigation start and so includes that (tests/e2e/layout.spec.ts).
   performance.mark('met:build-start');
-  const timeline = steps === SEQUENCE ? await firstModel(steps) : new Timeline(steps);
+  const timeline = steps === SEQUENCE ? await firstModel(steps, helpers, (step) => { drawn(step.pieces); }) : new Timeline(steps);
   performance.mark('met:build-end');
   const buildMs = performance.measure('met:build', 'met:build-start', 'met:build-end').duration;
 
@@ -445,16 +449,21 @@ async function boot(mount: MountViewer, upload: UploadTexture): Promise<void> {
     get time() { return snapshot(living.facts); },
     get steel() { return snapshot(viewer.steelFacts([...timeline.materials, ...detail.materials])); },
     get eye() { return snapshot({ stops: viewer.eye.stops, target: viewer.eye.target, light: viewer.eye.light }); },
+    get sky() { return snapshot({ whole: viewer.env.skyWhole() }); },
     perf: Object.freeze({
       buildMs,
       get readyMs() { return readyMs; },
       get framesRendered() { return frames; },
-    get sky() { return snapshot({ whole: viewer.env.skyWhole() }); },
       get lastDrawn() { return snapshot({ frame: frames, camera: vec(drawnFrom), doors: drawnDoors }); },
     }),
     benchmark: (count: number) => viewer.benchmark(count),
   });
+  // Everything is asked for by now, and the pictures the first frame needs are among it.
+  await helpers.finish();
+  helpers.dismiss();
   requestAnimationFrame(frame);
 }
 
-Viewer.start(boot).catch(showError);
+// The workers are loading already, and take their first questions while WebGL starts.
+const helpers = new Helpers(helpersHere, helper, help);
+Viewer.start((stage) => boot(stage, helpers)).catch(showError);

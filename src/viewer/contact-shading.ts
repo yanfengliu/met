@@ -203,8 +203,9 @@ export class ContactShading {
   private readonly patch = new WebGLRenderTarget(1, 1, { ...filtered, depthBuffer: false });
   private primed = false;
   private linked = false;
+  private readonly clearSky: { value: Texture | null } = { value: null };
 
-  constructor(clearSky: Texture) {
+  constructor() {
     // The composite curves the light itself.
     const props = { vertexShader, depthTest: false, depthWrite: false, toneMapped: false };
     const uniforms = { roomDepth: { value: this.room.depthTexture }, lens: { value: this.lens } };
@@ -219,10 +220,24 @@ export class ContactShading {
     this.display = new FullScreenQuad(new ShaderMaterial({
       ...props, fragmentShader: composite,
       uniforms: {
-        ...light, clearSky: { value: clearSky }, toWorld: { value: this.toWorld }, haze: this.haze,
+        ...light, clearSky: this.clearSky, toWorld: { value: this.toWorld }, haze: this.haze,
         distantLight: { value: this.patch.texture }, patchWeights: { value: this.mix.weights }, limits: { value: this.mix.boxes },
       },
     }));
+  }
+
+  /** Asks for the programs of the passes over the drawn room. They read no scene, so this can come long before there is one (./viewer.ts). */
+  link(renderer: WebGLRenderer): void {
+    const target = renderer.getRenderTarget();
+    renderer.setRenderTarget(this.contact);
+    linkContactPasses(renderer, this.estimate, this.save, this.display);
+    renderer.setRenderTarget(target);
+    renderer.getContext().flush();
+  }
+
+  /** The clear sky's radiance by direction (./light/sky-dome.ts), which the haze takes its colour from. */
+  under(clearSky: Texture): void {
+    this.clearSky.value = clearSky;
   }
 
   /** Keep one allocation even as the projected rectangle changes size. */
@@ -272,7 +287,6 @@ export class ContactShading {
       // lights, fog state and linear target, including a first cropped view.
       if (!this.linked) {
         const materials = renderer.compile(scene, camera);
-        linkContactPasses(renderer, this.estimate, this.save, this.display);
         renderer.getContext().flush();
         prepareTextures(materials);
         this.linked = true;

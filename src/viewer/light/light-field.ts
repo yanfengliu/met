@@ -1,6 +1,7 @@
 /**
  * The page's light field: the traced probes (./field-shape.ts and its data) as the texture every lit material reads (./field-shader.ts), and the same probes on the
- * CPU for the visitor's eye (./eye.ts). It stands in the uniforms three.js starts every lit material from, so it must be made before the first of them compiles.
+ * CPU for the visitor's eye (./eye.ts). The texture and the numbers beside it stand in the uniforms three.js starts every lit material from, so `FieldUniforms` is
+ * made before the first of them compiles, which is before the probes have arrived (../early-links.ts).
  */
 import { Data3DTexture, NearestFilter, RGBAIntegerFormat, ShaderLib, UnsignedIntType } from 'three';
 
@@ -8,18 +9,16 @@ import { FIELD_GRIDS, FIELD_OPEN, FIELD_PARTS } from './field-shape.js';
 import { lightInView } from './eye.js';
 import { FieldReader, WORDS, encodeProbe, packed, probesOf } from './field.js';
 import type { Field } from './field.js';
-import { unpackWords } from './pack.js';
+import { sideBySide, unpackField } from './unpack.js';
+import type { PackedField, UnpackedField } from './unpack.js';
 
-/** Fetches, unzips and unpacks the traced field. */
-export async function loadField(): Promise<Field> {
+/** The field, and its words as the texture holds them if they are known already. */
+export type LoadedField = Field & { readonly laid?: Uint32Array };
+
+/** Fetches the traced field, which `unpack` unpacks. */
+export async function loadField(unpack: (field: PackedField) => Promise<UnpackedField> = unpackField): Promise<LoadedField> {
   const parts = await Promise.all(FIELD_PARTS.map((part) => part()));
-  const text = atob(parts.map((part) => part.default).join(''));
-  const zipped = Uint8Array.from(text, (c) => c.charCodeAt(0));
-  const stream = new Blob([zipped]).stream().pipeThrough(new DecompressionStream('gzip'));
-  const texels = unpackWords(new Uint8Array(await new Response(stream).arrayBuffer()));
-  const expected = FIELD_GRIDS.reduce((n, g) => n + probesOf(g), 0) * WORDS;
-  if (texels.length !== expected) throw new Error(`light field: ${String(texels.length)} words where its grids need ${String(expected)}; run npm run light.`);
-  return { grids: FIELD_GRIDS, texels, open: FIELD_OPEN };
+  return { grids: FIELD_GRIDS, open: FIELD_OPEN, ...await unpack({ text: parts.map((part) => part.default).join(''), grids: FIELD_GRIDS }) };
 }
 
 /** A field of open air everywhere, for a model the traced light was not made for: a few chapters on their own. */
@@ -38,31 +37,6 @@ class SharedTexture extends Data3DTexture {
   }
 }
 
-/** The grids side by side in one 3D texture (./field.ts `packed`). */
-function texture(field: Field): SharedTexture {
-  const { size: [width, height, depth], at } = packed(field.grids);
-  const data = new Uint32Array(width * height * depth * WORDS);
-  let from = 0;
-  field.grids.forEach(({ size: [nx, ny, nz] }, i) => {
-    const [ox, oy, oz] = at[i] ?? [0, 0, 0];
-    for (let z = 0; z < nz; z += 1) {
-      for (let y = 0; y < ny; y += 1) {
-        data.set(field.texels.subarray(from, from + nx * WORDS), (ox + width * (oy + y + height * (oz + z))) * WORDS);
-        from += nx * WORDS;
-      }
-    }
-  });
-  const map = new SharedTexture(data, width, height, depth);
-  map.format = RGBAIntegerFormat;
-  map.type = UnsignedIntType;
-  map.internalFormat = 'RGBA32UI';
-  map.minFilter = NearestFilter;
-  map.magFilter = NearestFilter;
-  map.unpackAlignment = 4;
-  map.needsUpdate = true;
-  return map;
-}
-
 /** Mean radiance and lean of what a reflection map shows, for `fieldOverMap`. */
 export interface MapLight { readonly mean: readonly [number, number, number]; readonly lean: readonly [number, number, number] }
 
@@ -72,21 +46,25 @@ export const OPEN_LIGHT: MapLight = {
   lean: [FIELD_OPEN[5] ?? 0, FIELD_OPEN[6] ?? 0, FIELD_OPEN[7] ?? 0],
 };
 
-export class LightField {
-  readonly reader: FieldReader;
-  /** The light an eye outside meets, looking level across the avenue from the plaza. */
-  readonly outside: number;
+/** What every lit material reads the field from. Make it before any material compiles; its texture is empty until the field's probes are here. */
+export class FieldUniforms {
+  readonly map: SharedTexture;
   // Plain numbers, which three.js hands on uncloned, so that a change here reaches every material: what the reflection map shows (./field-shader.ts), and, in the
   // first of `opened`, how far the light of enclosed places is brought up to open air's.
-  private readonly mean = new Float32Array(3);
-  private readonly lean = new Float32Array(3);
-  private readonly opened = new Float32Array(3);
+  readonly mean = new Float32Array(3);
+  readonly lean = new Float32Array(3);
+  readonly opened = new Float32Array(3);
 
-  constructor(field: Field) {
-    this.reader = FieldReader.of(field);
-    this.outside = lightInView(this.reader, 0, 6, 1000, 0, 0, -1);
-    this.mapShows(OPEN_LIGHT);
-    const map = texture(field);
+  constructor() {
+    const [width, height, depth] = packed(FIELD_GRIDS).size;
+    const map = new SharedTexture(null, width, height, depth);
+    map.format = RGBAIntegerFormat;
+    map.type = UnsignedIntType;
+    map.internalFormat = 'RGBA32UI';
+    map.minFilter = NearestFilter;
+    map.magFilter = NearestFilter;
+    map.unpackAlignment = 4;
+    this.map = map;
     for (const name of ['standard', 'physical', 'lambert', 'phong', 'toon']) {
       const uniforms = (ShaderLib as Record<string, { uniforms: Record<string, { value: unknown }> } | undefined>)[name]?.uniforms;
       if (uniforms?.['probesSH'] === undefined) throw new Error(`light field: three.js's ${name} shader has no uniform for a volume of light probes.`);
@@ -96,15 +74,29 @@ export class LightField {
       uniforms['probesResolution'] = { value: this.opened };
     }
   }
+}
+
+export class LightField {
+  readonly reader: FieldReader;
+  /** The light an eye outside meets, looking level across the avenue from the plaza. */
+  readonly outside: number;
+
+  constructor(private readonly uniforms: FieldUniforms, field: LoadedField) {
+    this.reader = FieldReader.of(field);
+    this.outside = lightInView(this.reader, 0, 6, 1000, 0, 0, -1);
+    this.mapShows(OPEN_LIGHT);
+    uniforms.map.image.data = field.laid ?? sideBySide(field.grids, field.texels);
+    uniforms.map.needsUpdate = true;
+  }
 
   /** With the roof cut away (src/viewer/section-cut.ts) daylight falls in: rooms are drawn nearly as light as open air, and keep what shade they have. */
   openedUp(open: boolean): void {
-    this.opened[0] = open ? 0.82 : 0;
+    this.uniforms.opened[0] = open ? 0.82 : 0;
   }
 
   /** Says what the scene's reflection map shows from now on. */
   mapShows(light: MapLight): void {
-    this.mean.set(light.mean);
-    this.lean.set(light.lean);
+    this.uniforms.mean.set(light.mean);
+    this.uniforms.lean.set(light.lean);
   }
 }

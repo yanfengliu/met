@@ -1,10 +1,8 @@
 /** Direct and diffuse light reaching the paving, independent of the camera.
  * Project the actual closed forms used to walk, including the feet, turned
  * pedestals, shallow bevels and glazed cases. Clear glass casts no shadow.
- * A local tile limits each integration to the light pool of one sculpture. */
-import { Vector3 } from 'three';
-import type { BufferGeometry, Matrix4 } from 'three';
-
+ * A local tile limits each integration to the light pool of one sculpture.
+ * Plain numbers in and out, so that a worker can do it (src/viewer/help.ts). */
 import { KEY, raster } from './occlusion.js';
 
 export interface FloorRect {
@@ -15,8 +13,11 @@ export interface FloorRect {
 }
 
 export interface Caster {
-  readonly geometry: BufferGeometry;
-  readonly matrix: Matrix4;
+  /** Three numbers a vertex, in the piece's own frame. */
+  readonly position: Float32Array;
+  readonly index: Uint16Array | Uint32Array;
+  /** Its place, column by column. */
+  readonly matrix: readonly number[];
 }
 
 export interface Installation {
@@ -56,7 +57,6 @@ export function pavingShade(rect: FloorRect, installations: readonly Installatio
   const foot = new Float32Array(LENGTH), base = new Float32Array(LENGTH);
   const soft = new Float32Array(LENGTH), lamp = new Float32Array(LENGTH);
   const scratch = new Float32Array(LENGTH), halo = new Float32Array(LENGTH);
-  const p = new Vector3();
   for (const work of installations) {
     const a = Math.round((work.x - rect.x) * SCALE) - N / 2;
     const b = Math.round((work.z - rect.z) * SCALE) - N / 2;
@@ -66,18 +66,17 @@ export function pavingShade(rect: FloorRect, installations: readonly Installatio
     foot.fill(0);
     lamp.fill(0);
     soft.fill(0);
-    for (const { geometry, matrix } of work.pieces) {
-      const index = geometry.getIndex()?.array;
-      if (!(index instanceof Uint16Array || index instanceof Uint32Array)) throw new Error('Expected indexed floor caster.');
-      const attr = geometry.getAttribute('position');
-      const x = new Float32Array(attr.count), z = new Float32Array(attr.count);
-      const y = new Float32Array(attr.count);
+    for (const { position, index, matrix } of work.pieces) {
+      const count = position.length / 3;
+      const x = new Float32Array(count), z = new Float32Array(count);
+      const y = new Float32Array(count);
+      const [ax = 0, ay = 0, az = 0, , bx = 0, by = 0, bz = 0, , cx = 0, cy = 0, cz = 0, , ox = 0, oy = 0, oz = 0] = matrix;
       let low = Infinity;
-      for (let i = 0; i < attr.count; i++) {
-        p.fromBufferAttribute(attr, i).applyMatrix4(matrix);
-        x[i] = (p.x - rect.x) * SCALE - a - .5;
-        z[i] = (p.z - rect.z) * SCALE - b - .5;
-        const rise = Math.max(0, p.y - work.floor);
+      for (let i = 0; i < count; i++) {
+        const px = position[i * 3] ?? 0, py = position[i * 3 + 1] ?? 0, pz = position[i * 3 + 2] ?? 0;
+        x[i] = (ax * px + bx * py + cx * pz + ox - rect.x) * SCALE - a - .5;
+        z[i] = (az * px + bz * py + cz * pz + oz - rect.z) * SCALE - b - .5;
+        const rise = Math.max(0, ay * px + by * py + cy * pz + oy - work.floor);
         y[i] = -rise;
         low = Math.min(low, rise);
       }
@@ -88,7 +87,7 @@ export function pavingShade(rect: FloorRect, installations: readonly Installatio
           if (h > -.15) foot[j] = Math.max(foot[j] ?? 0, Math.exp(8 * h));
         }
       }
-      for (let i = 0; i < attr.count; i++) {
+      for (let i = 0; i < count; i++) {
         x[i] = (x[i] ?? 0) + dx * SCALE * (y[i] ?? 0);
         z[i] = (z[i] ?? 0) + dz * SCALE * (y[i] ?? 0);
       }

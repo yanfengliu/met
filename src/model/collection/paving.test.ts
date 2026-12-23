@@ -4,7 +4,7 @@ import { BoxGeometry, Matrix4 } from 'three';
 import { expect, it } from 'vitest';
 
 import { TERRACE_Y } from '../roche-north/plan.js';
-import { BOUNDS, installations } from './floor-casters.js';
+import { BOUNDS, caster, installations } from './floor-casters.js';
 import { pavingShade, SCALE } from './sculpture/paving-shade.js';
 import type { FloorRect } from './sculpture/paving-shade.js';
 
@@ -15,7 +15,7 @@ function sample(r: FloorRect, data: Uint8Array, x: number, z: number, channel = 
 
 it('turns the cast and the spill with the work, keeping the contact and the rest of the room fixed', () => {
   const r = { x: -3, z: -3, width: 192, height: 192 };
-  const pieces = [{ geometry: new BoxGeometry(.46, 1.4, .46), matrix: new Matrix4().makeTranslation(0, .7, 0) }];
+  const pieces = [caster({ geometry: new BoxGeometry(.46, 1.4, .46), matrix: new Matrix4().makeTranslation(0, .7, 0) })];
   const shade = (facing: number) => pavingShade(r, [{ x: 0, z: 0, floor: 0, facing, pieces }]);
   const north = shade(0), south = shade(Math.PI);
   const probe = (a: Uint8Array, x: number, z: number) => sample(r, a, x, z);
