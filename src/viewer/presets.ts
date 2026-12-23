@@ -116,7 +116,7 @@ export const PRESETS: readonly ViewPreset[] = [
   { id: 'int-grand-stair-west', label: 'Grand Staircase, looking west', group: 'interior', camera: mapLook([0, L2 + EYE, -27], [0, L2 + 3, -62], 68) },
   { id: 'int-dendur-se', label: 'Temple of Dendur from the south-east', group: 'interior', camera: look([118.8, 6.7, -71.5], [141, 9.5, -90], 35) },
   { id: 'int-engelhard-north', label: 'American Wing court, looking north', group: 'interior', camera: look([67.195, 5.85, -113.769], [77.195, 7.734, -114.013], 53.94) },
-  { id: 'int-greek-roman-court', label: 'Greek and Roman court', group: 'interior', camera: mapLook([-136, L1 + EYE, -3], [-104, L1 + 2.5, -11], 45) },
+  { id: 'int-greek-roman-court', label: 'Greek and Roman court', group: 'interior', camera: look([-101.97, 5.763, -21.77], [-117.59, 5.643, -25.22], 45) },
   { id: 'int-arms-armor-court', label: 'Arms and Armor court', group: 'interior', camera: look([61.1, L1 + 1.7, -82.64], [70.04, L1 + 3.2, -80.16], 48) },
   { id: 'int-medieval-hall-east', label: 'Medieval Sculpture Hall, looking east', group: 'interior', camera: look([0, L1 + 1.59, -118.8], [0, L1 + 15.92, -83.32], 53) },
   { id: 'int-lehman-pyramid-up', label: 'Lehman Wing court, looking up', group: 'interior', camera: look([-11.3, LG + 1.5, -150.8], [3.5, 25.3, -150.8], 55.5) },

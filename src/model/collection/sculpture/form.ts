@@ -1,4 +1,4 @@
-/** Detailed sculpture in the American Wing and Gallery 153. Worker-safe. The two
+/** Detailed sculpture in the American Wing, Gallery 153 and the Roman court. Worker-safe. The two
  * resolutions come from the same poses. Only their sampling density and the finest
  * marks change. Both have exactly the installed extents, with the origin under the work. */
 import type { FormBuilder, FormShape } from '../../../build/forms.js';
@@ -31,6 +31,7 @@ import type { Built } from './out.js';
 import { ruth } from './ruth.js';
 import { torso } from './torso.js';
 import { warrior } from './warrior.js';
+import { ROMAN_CARVINGS } from '../roman/index.js';
 import { clamp } from './vec.js';
 
 export const SCULPTURE = 'sculpture';
@@ -63,6 +64,7 @@ export const CARVINGS: Readonly<Record<number, Carving>> = Object.freeze({
   247967: { build: diskos, triangles: 66_000, reach: 2.15 },
   248268: { build: goddess, triangles: 65_000, reach: 2.1 },
   248899: { build: eleusis, triangles: 106_000, reach: 3.25 },
+  ...ROMAN_CARVINGS,
 });
 
 /** Carvings that stand for no catalogued object: the two busts before Tiepolo's Triumph. */

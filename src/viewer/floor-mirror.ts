@@ -95,6 +95,7 @@ export class FloorMirror {
   /** Lets go of the picture; call before any mirror is drawn, since the floor shows in the others' pictures. */
   clear(): void {
     floorMirror.strength.value = 0;
+    floorMirror.sharp.value = null;
     floorMirror.fine.value = null;
     floorMirror.coarse.value = null;
   }
@@ -129,6 +130,7 @@ export class FloorMirror {
       scene.fog = fog;
       renderer.setRenderTarget(before);
     }
+    floorMirror.sharp.value = target.texture;
     floorMirror.fine.value = lobe.fine;
     floorMirror.coarse.value = lobe.coarse;
     floorMirror.edges.value.set(surface.min.x - 0.1, surface.max.x + 0.1, surface.min.z - 0.1, surface.max.z + 0.1);

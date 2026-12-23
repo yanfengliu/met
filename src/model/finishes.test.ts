@@ -1,14 +1,14 @@
 /** The real materials should use the same two programs and one grain tile: limestone and granite, which carry the front's weather, share one, and every other
  * finish the other, so that the weather's longer link holds up no other stone. Geometry with individual
  * sandstone blocks must avoid the limestone shader's synthetic mortar courses. */
-import { DataTexture, LinearMipmapLinearFilter, RepeatWrapping, ShaderLib } from 'three';
-import type { MeshStandardMaterial, WebGLProgramParametersWithUniforms } from 'three';
+import { DataTexture, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, ShaderLib } from 'three';
+import type { WebGLProgramParametersWithUniforms } from 'three';
 import { expect, it } from 'vitest';
 
 import { noRenderer } from '../build/testing.js';
 
 import { grainTile, makeGrain } from './finish-grain.js';
-import { mmwMaterials } from './mmw/materials.js';
+import { surfaced } from './finishes.js';
 import { palette } from './palette.js';
 import { siteMaterials } from './site/materials.js';
 
@@ -46,7 +46,9 @@ it('selects finishes with one draw-wide uniform and shares the same metre scale 
     return value;
   }
   const { limestone, brick, plaster, granite, sandstone, marbleFloor, parquet, stoneFloor } = palette;
-  const finishes = [limestone, brick, plaster, granite, sandstone, marbleFloor, parquet, stoneFloor, mmwMaterials.marbleGreen, palette.foliage];
+  // The one floor with the marble finish adds its columns' shade to the program (hunt/materials.ts), so a material of the test's own stands for it.
+  const marble = surfaced(new MeshStandardMaterial({ name: 'marble' }), 'marble');
+  const finishes = [limestone, brick, plaster, granite, sandstone, marbleFloor, parquet, stoneFloor, marble, palette.foliage];
   expect(new Set(finishes.map(kind)).size).toBe(finishes.length);
   expect(kind(siteMaterials.foliage)).toBe(kind(palette.foliage));
   expect(kind(siteMaterials.granite)).toBe(kind(granite));

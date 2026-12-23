@@ -10,6 +10,7 @@ import { ARMOR_COURT_LAMPS } from './mmw/armor-lamps.js';
 import { HALL_LAMPS } from './hunt/lamps.js';
 import { STAIR_LAMPS } from './hunt/stair-lamps.js';
 import { DENDUR_LAMPS } from './roche-north/dendur-lamps.js';
+import { ROMAN_LAMPS } from './mmw/roman-lamps.js';
 
 export interface Lamp {
   readonly x: number;
@@ -31,4 +32,5 @@ export const LAMPS: readonly Lamp[] = [
   ...ARMOR_COURT_LAMPS,
   ...MEDIEVAL_HALL_LAMPS,
   ...EGYPT_LAMPS, ...ROOM_LAMPS,
+  ...ROMAN_LAMPS,
 ];

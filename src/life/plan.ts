@@ -71,8 +71,11 @@ function outside(): Floor {
 /** The desk's octagon with its corners (src/model/hunt/information-desk.ts: faces 2.84 m from the middle). */
 const DESK = 3.02;
 
-/** The galleries' floors lie this far below the hall's stone, from the end walls' outer faces and the west wall's back on. */
-const GALLERY_STEP = 0.03;
+/**
+ * How far over the hall's own stone the floors beyond its walls lie, from the end walls' outer faces and the west wall's back on: the Belfer Court's flags to the
+ * south, the granite of Egypt's entrance to the north, the bare slab of the medieval galleries to the west.
+ */
+const BEYOND = { south: 0.012, north: 0, west: -0.03 } as const;
 const HALL_FLOOR_Z = -33.2;
 
 function hall(): Floor {
@@ -81,7 +84,7 @@ function hall(): Floor {
     // Through the middle doorway of each end wall and the west wall's passages, a few steps into what lies behind.
     if (Math.abs(x) < 35 && Math.abs(x) >= HALL_X - 0.15) return z < -14.4 && z > -18.6;
     return z <= HALL_WEST_Z + 0.3 && z > -36.9 && Math.abs(x) > 10.3 && Math.abs(x) < 20;
-  }), (x, z) => MAIN_FLOOR_Y - (Math.abs(x) > HALL_END_WALL_X || z < HALL_FLOOR_Z ? GALLERY_STEP : 0));
+  }), (x, z) => MAIN_FLOOR_Y + (x < -HALL_END_WALL_X ? BEYOND.south : x > HALL_END_WALL_X ? BEYOND.north : z < HALL_FLOOR_Z ? BEYOND.west : 0));
 }
 
 /** How far the piers' and walls' moulded feet and dadoes stand out from them, at most, over the knee. */

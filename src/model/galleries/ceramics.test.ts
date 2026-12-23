@@ -48,12 +48,17 @@ describe('named gallery vessels', () => {
     const berlin = shape(254896);
     expect(berlin).toBeDefined();
     expect(berlin).not.toBe(shape(248292));
-    expect(forms.size).toBe(9);
+    // The great Geometric kraters, which a visitor to the Great Hall sees across it, have a form of their own (./geometric.ts).
+    const krater = shape(248904);
+    expect(krater).toBeDefined();
+    expect(shape(248905)).toBe(krater);
+    expect(shape(253422)).toBe(krater);
+    expect(forms.size).toBe(10);
     const up = new Vector3(0, 1, 0);
     for (const form of forms) {
       expect(attributeProblems(form)).toEqual([]);
       expect(boxOf(form)).toEqual({ min: [-0.5, 0, -0.5], max: [0.5, 1, 0.5] });
-      expect(triangles(form)).toBeLessThanOrEqual(form === berlin ? 19000 : 550);
+      expect(triangles(form)).toBeLessThanOrEqual(form === berlin ? 19000 : form === krater ? 2700 : 550);
       expect(openAlong(form, up)).toBeNull();
       expect(inwardAlong(form, up, 32).worst).toBe(0);
       const parts = partVolumes(form, up);

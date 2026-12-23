@@ -5,12 +5,15 @@
  * Exterior-moulding rule (coordinator, 2026-10-11): cornices, string courses, sills, mouldings and their modillions and dentils may reach 1.5 m beyond the exterior
  * faces (the fronts' runs in facade-layout.ts); walls never. The pieces the rule covers are those buildFrontCornices and buildFrontOrders add (cornices, entablature,
  * water table, cresting, and the pilasters' moulded bases and capitals), collected below by geometry.
- * Budget (coordinator): at most 585,000 triangles counting instances, 163 instanced meshes and 1 step light over all four exports. The meshes were
+ * The Roman court's step also lines galleries 150 to 152 (./roman-belfer.ts), rooms the Hunt wing builds bare between the Great Hall and gallery 153, so its piece
+ * may lie in them too (BELFER).
+ * Budget (coordinator): at most 655,000 triangles counting instances, 163 instanced meshes and 1 step light over all four exports. The meshes were
  * 160 until the parade's first rider became the armour for man and horse 22874 (work unit 35), whose far form and walk proxy are two meshes of
  * their own: 162 and 499,164 triangles as measured then. They were 162 until the parade's stage took the sloped band of the court's photographs,
  * a geometry of its own (work unit 35): 163 and 498,817 triangles as measured then. The triangles were 500,000 until the Arms and Armor Court was built
  * as its photographs show it, its ironwork, cases, banners, vault and the organ on its balcony: 570,698 and 151 meshes as measured then (2026-12-23),
- * and 582,350 and 152 beside the way into Ancient Egypt built the same day.
+ * and 582,350 and 152 beside the way into Ancient Egypt built the same day; and 585,000 until the Roman court, galleries 150 to 155 and the southern wings'
+ * laylights followed: 651,132 as measured then.
  * `extrudeOutline` (./facade-parts.ts) extrudes an outline both ways round, as the armour court gables' clockwise one is (src/model/closure.test.ts).
  * Bound: geometry is built in Node without WebGL; the check is on vertex positions, so a face between two in-bounds vertices is not checked separately.
  */
@@ -24,6 +27,7 @@ import { SEQUENCE } from '../../build/sequence.js';
 import { Timeline } from '../../build/timeline.js';
 import type { Kit, StepDef } from '../../build/types.js';
 import { KRAVIS_EAST_Z, SACKLER_GLASS_TOP_Y } from '../frame.js';
+import { HALL_END_WALL_X } from '../hunt/dims.js';
 import { COURT_EAST_FOOT_Y } from '../roche-north/plan.js';
 import { KRAVIS_ROOF_Y } from '../roche-south/kravis.js';
 import { RF_ROOF_Y } from '../roche-south/rockefeller.js';
@@ -48,6 +52,8 @@ const BLOCKS: readonly Rect[] = [
   [-88.1, KRAVIS_EAST_Z, -49.7, -1.9],
   [-151.5, -38.5, -88.1, 9.9],
 ];
+/** Galleries 150 to 152, from gallery 153's end wall to the Great Hall's and through the doors in it, whose casings show on the hall's side. */
+const BELFER: Rect = [-49.7, -32.41, 1.3 - HALL_END_WALL_X, -2.9];
 const OVERSTEP = 0.3;
 const MOULDING_REACH = 1.5;
 
@@ -139,6 +145,7 @@ describe('mmw pieces', () => {
           v.fromBufferAttribute(position, k).applyMatrix4(piece.matrix);
           if (inside(BLOCKS, v.x, v.z, OVERSTEP)) continue;
           if (moulding && inside(MOULDING_ZONES, v.x, v.z, 0)) continue;
+          if (step.id === 'greek-court-peristyle' && inside([BELFER], v.x, v.z, 0.01)) continue;
           outside.push(`${step.id} piece ${String(i)} vertex (${v.x.toFixed(2)}, ${v.y.toFixed(2)}, ${v.z.toFixed(2)})`);
           return;
         }
@@ -162,9 +169,9 @@ describe('mmw pieces', () => {
     expect(any).toBe(true);
   });
 
-  it('stay within 585,000 triangles, 163 instanced meshes and 1 step light', () => {
+  it('stay within 655,000 triangles, 163 instanced meshes and 1 step light', () => {
     const stats = new Timeline(ALL).stats();
-    expect(stats.triangles).toBeLessThanOrEqual(585_000);
+    expect(stats.triangles).toBeLessThanOrEqual(655_000);
     expect(stats.meshes).toBeLessThanOrEqual(163);
     expect(stats.lights).toBeLessThanOrEqual(1);
   });

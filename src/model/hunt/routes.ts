@@ -92,9 +92,10 @@ const SOUTH_AISLE = [HALL_SPAWN, [8, NAVE_MID_Z], [4, DESK_PASS_Z], [-4, DESK_PA
 export const ROUTE_R4: Route = {
   id: 'R4',
   // Take the open west aisle past the Temple of Artemis column, then
-  // rejoin the axis at the first threshold of the Roman court.
+  // rejoin the axis at the first threshold of the Roman court. Inside, turn
+  // east of the axis, where the bronze boy stands before the fountain.
   points: [...SOUTH_AISLE, [-81.53, MARBLE_PASS_Z], [-83.38, NAVE_MID_Z], [-90.03, NAVE_MID_Z],
-    [-92.19, -20.245], [-96.38, -20.245], [-98.51, NAVE_MID_Z], [-113.5, NAVE_MID_Z]],
+    [-92.19, -20.245], [-96.38, -20.245], [-98.51, NAVE_MID_Z], [-107.5, NAVE_MID_Z], [-110.2, -15.4]],
   startY: MAIN,
   // The court's green marble field lies 4 cm over the main floor (src/model/mmw/greek-court.ts).
   endY: MAIN + 0.04,

@@ -19,6 +19,8 @@ const UPPER_SOFFIT = LEVEL_2_FRONT - LEVEL_1 - SLAB;
 const GAP = .875;
 const COLUMN_AXIS = 2.626;
 const SHAFT = .807;
+/** The stone goes down behind the paving, so that the floor's mirror, a little under it, never sees past the wall's foot. */
+const FOOT = -.12;
 
 export function jaharisWall(z0: number, z1: number): boolean {
   return z0 === z1 && Math.abs(Math.abs(z0 - CENTRE) - INNER - RETURN / 2) < .001;
@@ -32,7 +34,7 @@ const head: readonly Band[] = [
   [7.42, 7.782, .157], [7.782, 7.83, .194], [7.83, 7.923, .243],
   [7.923, 7.975, .295], [7.975, 8.035, .323], [8.035, 8.067, .358], [8.067, SPRING, .404],
 ];
-const base: readonly Band[] = [[0, .196, .028], [.196, .216, .049], [.216, .248, .056], [.248, .263, .041]];
+const base: readonly Band[] = [[FOOT, .196, .028], [.196, .216, .049], [.216, .248, .056], [.248, .263, .041]];
 
 /** The backs of the walls meet the adjacent ceilings. Above the
  * projecting cornice the two spandrels close the second-storey well. */
@@ -43,7 +45,7 @@ function bayWalls(kit: Kit): void {
     const z = CENTRE + s * INNER, far = z + s * RETURN;
     let start = SOUTH_LINK.x0;
     for (const end of [...OPENINGS.map(x => x - GAP), SOUTH_LINK.x1]) {
-      addBox(kit, galleryStone('stone'), start, LEVEL_1, Math.min(z, far), end, LEVEL_1 + UPPER_SOFFIT, Math.max(z, far));
+      addBox(kit, galleryStone('stone'), start, LEVEL_1 + FOOT, Math.min(z, far), end, LEVEL_1 + UPPER_SOFFIT, Math.max(z, far));
       start = end + 2 * GAP;
     }
   }
@@ -79,12 +81,12 @@ function masonry(b: MeshBuilder): void {
     };
     for (const s of SIGNS) {
       const edge = s * (INNER - .638);
-      crossing(Math.min(edge, s * INNER), Math.max(edge, s * INNER), 0, ORDER, 0);
+      crossing(Math.min(edge, s * INNER), Math.max(edge, s * INNER), FOOT, ORDER, 0);
       const axis = CENTRE + s * (INNER - .333);
       const pier = (a: number, d: number, w: number, depth: number) => {
         b.box([Math.min(x, x + sign * depth), a, axis - w], [Math.max(x, x + sign * depth), d, axis + w]);
       };
-      pier(0, .326, .364, .372);
+      pier(FOOT, .326, .364, .372);
       pier(.326, .423, .356, .328);
       pier(.423, 6.668, .315, .274);
       pier(6.668, 6.737, .333, .301);
@@ -114,8 +116,8 @@ function portals(b: MeshBuilder): void {
       b.box([x + x0, y0, Math.min(wall, z)], [x + x1, y1, Math.max(wall, z)]);
     };
     for (const [a, d, reach] of [[0, .031, .068], [.031, .094, .046], [.094, .122, .069], [.122, .166, .083], [.166, .184, .106]] as const) {
-      face(-GAP - d, -GAP - a, 0, PORTAL + a, reach);
-      face(GAP + a, GAP + d, 0, PORTAL + a, reach);
+      face(-GAP - d, -GAP - a, FOOT, PORTAL + a, reach);
+      face(GAP + a, GAP + d, FOOT, PORTAL + a, reach);
       face(-GAP - d, GAP + d, PORTAL + a, PORTAL + d, reach);
     }
     if (x !== OPENINGS[1]) continue;

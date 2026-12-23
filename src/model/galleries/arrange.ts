@@ -6,6 +6,7 @@
 import { Box3, Vector3 } from 'three';
 
 import { axisGap } from '../../simu/contact.js';
+import { B_SOUTH_X, OUTER_WALL } from '../core/constants.js';
 import { PAINTING_ROOMS, floorOf } from '../core/gallery-plan.js';
 import { COURT_AXIS_Z } from '../roche-north/plan.js';
 import { clearAt } from '../collection/clearances.js';
@@ -128,6 +129,10 @@ function rails(room: Room, y: number): Rail[] {
   return list;
 }
 
+/** The map draws these rooms 1.6 m past the wall they lie behind, Weston's front of 1888, out into the Petrie Court. Their objects stay inside it. */
+const BEHIND_THE_FRONT: ReadonlySet<string> = new Set(['526', '527', '528', '529', '531', '532', '533']);
+const FRONT_INNER_X = B_SOUTH_X + OUTER_WALL;
+
 function gap(a: Box3, b: Box3): number {
   return Math.hypot(axisGap(a.min.x, a.max.x, b.min.x, b.max.x), axisGap(a.min.z, a.max.z, b.min.z, b.max.z));
 }
@@ -169,6 +174,7 @@ export function arrange(site: Site, gallery: Gallery, all: readonly PlaceholderE
     // arcade. A free floor cell can otherwise conceal the entire window.
     if (gallery.number === '701' && b.min.z < COURT_AXIS_Z + 3.72 && b.max.z > COURT_AXIS_Z - 3.72) return false;
     if (passages.some((p) => p.intersectsBox(b))) return false;
+    if (BEHIND_THE_FRONT.has(gallery.number) && b.min.x < FRONT_INNER_X) return false;
     if (used.some((u) => gap(u.box, b) < (u.wall && wall ? 0.12 : 0.82))) return false;
     if (!contains(gallery, b) || !clear(b, y, doors, wall)) return false;
     const body = b.clone();

@@ -36,6 +36,9 @@ import { LocalHelper } from './helpers.testing.js';
 
 afterEach(() => { vi.restoreAllMocks(); });
 
+/** The carved works whose far forms the page asks for: `CARVINGS` (../model/collection/sculpture/form.ts). */
+const CARVED = 42;
+
 describe('the first model', () => {
   it('takes no carving and no armour in a step it collects ahead', () => {
     const asked = vi.spyOn(far, 'carvingGeometry'), armours = vi.spyOn(armoury, 'armourFarGeometry');
@@ -82,8 +85,8 @@ describe('the first model', () => {
       expect(started.every((h) => h.ended), `${mode}: every helper is let go`).toBe(true);
       // What the helpers leave, the page does.
       const carvedHere = byPage.filter((ask) => ask === 'carve').length;
-      if (mode === 'absent' || mode === 'none') expect(carvedHere, mode).toBe(22);
-      if (mode === 'fails') expect(carvedHere, mode).toBeGreaterThan(22 - 2 * started.length - 1);
+      if (mode === 'absent' || mode === 'none') expect(carvedHere, mode).toBe(CARVED);
+      if (mode === 'fails') expect(carvedHere, mode).toBeGreaterThan(CARVED - 2 * started.length - 1);
     }
   });
 });

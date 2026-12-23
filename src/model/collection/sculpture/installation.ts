@@ -4,6 +4,7 @@
 import { FROG_CENTRE } from '../../roche-north/plan.js';
 import type { Size } from '../types.js';
 import type { Built } from './out.js';
+import { romanSize } from '../roman/index.js';
 
 // The stated height of 06.311 excludes its low, oval marble bed.
 // The catalogue gives the height of 03.12.17 both ways.
@@ -12,6 +13,8 @@ export const DRUM_HEIGHT = .41275;
 const BEHIND = .055;
 
 export function installedSize(id: number, size: Size): Size {
+  const roman = romanSize(id, size);
+  if (roman) return roman;
   // The listed 28.101 width and depth fall inside the projected outline.
   // Include the arrow point and the extended toes at true figure scale.
   if (id === 11998) return { h: size.h, w: 1.5678, d: .4639 };

@@ -8,6 +8,8 @@ import type { MeshStandardMaterial, Texture } from 'three';
 
 /** What the mirror last drew, set by the page each frame; without a page its strength stays 0 and a floor reflects as other stone does. */
 export const floorMirror = {
+  /** The picture itself, for a finer polish than the finest grind. */
+  sharp: { value: null as Texture | null },
   fine: { value: null as Texture | null },
   coarse: { value: null as Texture | null },
   /** World to the mirror's clip space. */
@@ -21,9 +23,20 @@ export const floorMirror = {
 /** The roughnesses the two pictures are filtered for (src/viewer/stone-lobe.ts), squared: a lobe's width goes with the square. */
 export const GRINDS = [0.09, 0.25] as const;
 
+/**
+ * What a floor reads: `ground` the finer and the coarser grind, for a roughness from 0.3 up; `gloss` the picture itself and the finer grind, for one below that; `both` all
+ * three, for a floor of both. A shader holds sixteen textures and the sun, the rooms' light and the finish take most of them, so a floor names only what it needs.
+ */
+export type Polish = 'ground' | 'gloss' | 'both';
+
 const declarations = /* glsl */ `
+  #ifdef FLOOR_GLOSS
+    uniform sampler2D floorSharp;
+  #endif
   uniform sampler2D floorFine;
-  uniform sampler2D floorCoarse;
+  #ifdef FLOOR_GROUND
+    uniform sampler2D floorCoarse;
+  #endif
   uniform highp mat4 floorClip;
   uniform highp vec4 floorEdges;
   uniform highp float floorLevel;
@@ -38,11 +51,23 @@ const declarations = /* glsl */ `
   vec3 floorMirrored(vec3 p, vec3 v, vec3 n, float rough) {
     vec2 uv = floorAddress(p);
     // The ray the uneven floor sends on, met where the thing it shows stands; the pictures' fourth channel says how far off that is.
-    float seen = min(texture2D(floorCoarse, uv).a, .97);
+    #ifdef FLOOR_GROUND
+      float seen = min(texture2D(floorCoarse, uv).a, .97);
+    #else
+      float seen = min(texture2D(floorFine, uv).a, .97);
+    #endif
     vec3 turned = reflect(-v, n);
     turned.y = max(turned.y, .3 * v.y);
     uv = floorAddress(p + turned * distance(cameraPosition, p) * seen / (1. - seen));
-    return mix(texture2D(floorFine, uv).rgb, texture2D(floorCoarse, uv).rgb, clamp((rough * rough - ${GRINDS[0].toFixed(2)}) / ${(GRINDS[1] - GRINDS[0]).toFixed(2)}, 0., 1.));
+    vec3 shown = texture2D(floorFine, uv).rgb;
+    #ifdef FLOOR_GLOSS
+      float grind = rough * rough / ${GRINDS[0].toFixed(2)};
+      if (grind < 1.) return mix(textureLod(floorSharp, uv, 3.2 * grind + 1.6 * seen).rgb, shown, grind);
+    #endif
+    #ifdef FLOOR_GROUND
+      shown = mix(shown, texture2D(floorCoarse, uv).rgb, clamp((rough * rough - ${GRINDS[0].toFixed(2)}) / ${(GRINDS[1] - GRINDS[0]).toFixed(2)}, 0., 1.));
+    #endif
+    return shown;
   }
 `;
 
@@ -62,20 +87,22 @@ const polish = /* glsl */ `
 `;
 
 /** Lets `floor`, a surfaced material (./finishes.ts), mirror the room it lies in, wherever it is laid as one of the polished floors. */
-export function polished<T extends MeshStandardMaterial>(floor: T): T {
+export function polished<T extends MeshStandardMaterial>(floor: T, grade: Polish = 'ground'): T {
   const finish = floor.onBeforeCompile.bind(floor);
   const key = floor.customProgramCacheKey();
-  floor.customProgramCacheKey = () => `${key}-polished`;
+  const reads = `${grade === 'ground' ? '' : '#define FLOOR_GLOSS\n'}${grade === 'gloss' ? '' : '#define FLOOR_GROUND\n'}`;
+  floor.customProgramCacheKey = () => `${key}-polished-${grade}`;
   floor.onBeforeCompile = (shader, renderer) => {
     finish(shader, renderer);
+    if (grade !== 'ground') shader.uniforms['floorSharp'] = floorMirror.sharp;
     shader.uniforms['floorFine'] = floorMirror.fine;
-    shader.uniforms['floorCoarse'] = floorMirror.coarse;
+    if (grade !== 'gloss') shader.uniforms['floorCoarse'] = floorMirror.coarse;
     shader.uniforms['floorClip'] = floorMirror.clip;
     shader.uniforms['floorEdges'] = floorMirror.edges;
     shader.uniforms['floorLevel'] = floorMirror.level;
     shader.uniforms['floorShine'] = floorMirror.strength;
     shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', `${declarations}\nvoid main() {`)
+      .replace('void main() {', `${reads}${declarations}\nvoid main() {`)
       .replace('#include <lights_fragment_maps>', polish);
   };
   return floor;

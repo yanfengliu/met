@@ -1,6 +1,6 @@
 /**
  * The page's finished model, its longest carvings and drawings made by helpers while the page collects everything else (docs/design/spec.md, First load).
- * The distant forms of the twenty-two carved works and the three kit armours take about 1,250 of the 2,000 ms that the steps take to collect, and each is a pure
+ * The distant forms of the 43 carved works and the three kit armours take over half of the time that the steps take to collect, and each is a pure
  * function of its record (./help.ts), so a helper's bytes are the page's own.
  * - The page collects each step that needs none of them at once, works through what no helper has begun, then batches every step in the sequence's order: the
  *   timeline is the one `new Timeline(steps)` builds, piece for piece (./first-model.test.ts).
@@ -14,7 +14,7 @@ import { armourFarGeometry, PLACED_ARMOURS } from '../model/collection/armour/fa
 import { BOUNDS, FLOOR_ROOMS, installations } from '../model/collection/floor-casters.js';
 import { ON_VIEW } from '../model/collection/on-view.js';
 import { shadeFloor } from '../model/collection/paving.js';
-import { carvingGeometry } from '../model/collection/sculpture/far.js';
+import { carvingGeometry, PAIRED } from '../model/collection/sculpture/far.js';
 import { carvingDetail } from '../model/collection/sculpture/form.js';
 import { standShadows } from '../model/collection/sculpture/stand.js';
 import { GALLERY_BUSTS } from '../model/core/gallery-busts.js';
@@ -47,9 +47,10 @@ export const askForGlass = (helpers: Helpers): Promise<unknown> =>
 export const askForDendur = (helpers: Helpers): Promise<unknown> =>
   Promise.all(dendurWork().map((work) => helpers.ask('dendur', work).then((bytes) => { prepare(work, bytes); })));
 
-/** Asks the helpers for every carved work and armour, the longest first by the triangles their detailed forms declare. */
+/** Asks the helpers for every carved work and armour, the longest first by the triangles their detailed forms declare. The second of a pair is drawn with the first one's form, so nobody is asked for it. */
 export function askForCarvings(helpers: Helpers): Promise<unknown> {
   const works = [...ON_VIEW, ...GALLERY_BUSTS].flatMap((entry) => {
+    if (PAIRED[entry.id] !== undefined) return [];
     const detail = carvingDetail(entry.id, entry.size);
     return detail === undefined ? [] : [{ weight: detail.triangles, ask: () => helpers.ask('carve', detail.record).then((form) => carvingGeometry(entry, form)) }];
   });

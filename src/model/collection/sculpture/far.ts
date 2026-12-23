@@ -10,9 +10,12 @@ import { reliefAddress } from './slab-light.js';
 import { plainAddress, surface } from './surface.js';
 
 const geometries = new Map<number, BufferGeometry>();
+/** Of the pair of Autumn vases (66.29.1 and 66.29.2) the second takes the first one's form, so one mesh draws both. */
+export const PAIRED: Readonly<Record<number, number>> = { 204620: 204619 };
 
 export function carvingGeometry(entry: Pick<CatalogueEntry, 'id' | 'size'>, prepared?: FormShape): BufferGeometry | undefined {
-  const found = geometries.get(entry.id);
+  const own = PAIRED[entry.id] ?? entry.id;
+  const found = geometries.get(own);
   if (found) return found;
   const detail = carvingDetail(entry.id, entry.size);
   if (detail === undefined) return;
@@ -24,10 +27,10 @@ export function carvingGeometry(entry: Pick<CatalogueEntry, 'id' | 'size'>, prep
   g.setAttribute('detailFinish', new BufferAttribute(finish, 2, true));
   g.setIndex(new BufferAttribute(index, 1));
   reliefAddress(g, detail.record, true);
-  g.name = 'sculpture-' + String(entry.id);
+  g.name = 'sculpture-' + String(own);
   g.computeBoundingBox();
   g.computeBoundingSphere();
-  geometries.set(entry.id, g);
+  geometries.set(own, g);
   return g;
 }
 

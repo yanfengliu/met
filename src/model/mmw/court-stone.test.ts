@@ -156,7 +156,7 @@ describe('court and pavilion carving', () => {
   it('keeps the vertical cut and the surface normals consistent on the ornament', () => {
     const parts: BufferGeometry[] = [
       giantPilaster(END_ARCHITRAVE_Y - WATER_TABLE_Y), windowArchivolt(), nicheArchivolt(), crownKeystone(),
-      courtColumn('peristyle', 0.66, 5.6), courtColumn('armour', 0.7, 5.74), courtColumn('upper', 0.5, 4.4),
+      courtColumn('peristyle', 0.81, 6.55), courtColumn('armour', 0.7, 5.74), courtColumn('upper', 0.56, 5.11),
     ];
     for (const part of parts) {
       expect(attributeProblems(part)).toEqual([]);

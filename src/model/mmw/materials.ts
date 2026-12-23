@@ -1,7 +1,8 @@
 /**
  * Materials of the McKim, Mead & White area that the shared palette lacks, each defined once (docs/design/spec.md, Batching).
- * Colours are the suggested bases of docs/research/interior.md (Arms and Armor Court, Leon Levy and Shelby White Court) or, for the Astor Court, by eye from the
- * Met's published views of a Ming scholar's garden (white walls, grey tiles, dark timber, grey paving); confidence low-medium as each entry says.
+ * Colours are the suggested bases of docs/research/interior.md (Arms and Armor Court) or, for the Astor Court, by eye from the Met's published views of a Ming
+ * scholar's garden (white walls, grey tiles, dark timber, grey paving); confidence low-medium as each entry says. The Roman court's are in ./roman-paint.ts and
+ * ./roman-floor.ts.
  */
 import { Color, MeshStandardMaterial } from 'three';
 import type { MeshPhysicalMaterial } from 'three';
@@ -36,16 +37,6 @@ function courtGlass(): MeshPhysicalMaterial {
 }
 
 export const mmwMaterials = Object.freeze({
-  /** Greek and Roman court floor: dark polished marble (interior.md, P6: #2e3236). */
-  marbleDark: surfaced(standard('mmwMarbleDark', '#2e3236', 0.22), 'marble'),
-  /** The court floor's central field of green marble (interior.md, P6: #2f4a3f). */
-  marbleGreen: surfaced(standard('mmwMarbleGreen', '#2f4a3f', 0.24), 'marble'),
-  /** White marble inlay and borders (interior.md, P6: #dcd8cf). */
-  marbleWhite: surfaced(standard('mmwMarbleWhite', '#dcd8cf', 0.3), 'marble'),
-  /** Dark grey pedestals (interior.md, P6: #5b5f63). */
-  pedestalGrey: standard('mmwPedestalGrey', '#5b5f63', 0.5),
-  /** Flat plaster ceilings of the courts' porticoes. */
-  ceilingPlaster: surfaced(standard('mmwCeilingPlaster', '#e4dccd', 0.9), 'plaster'),
   /** The parade's stage: its deck and the strip inside its band, dark boarded wood (interior-images.md #104 and #105: sRGB 74, 59, 51 and 48, 31, 24). */
   armorPlatform: surfaced(standard('mmwArmorPlatform', '#6e5240', 0.9), 'boards'),
   /** The stage's sloped band, a lighter boarded wood (interior-images.md #104 and #105: sRGB 127, 86, 65 and 64, 40, 30). */

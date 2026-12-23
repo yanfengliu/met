@@ -156,7 +156,8 @@ describe('the detail layer’s geometric specular antialiasing', () => {
     expect(patterned.fragmentShader).toContain(kernelWidening(PATTERN_NORMAL));
     expect(patterned.vertexShader).toContain('centroid varying vec3 vNormal;');
     const plain = compiled(detailMaterial());
-    expect(plain.vertexShader + plain.fragmentShader).not.toContain('centroid');
+    // Its colours alone are read at the covered part of a pixel (../model/collection/sculpture/surface.ts).
+    expect(new Set((plain.vertexShader + plain.fragmentShader).match(/(?<=centroid varying \w+ )\w+/g))).toEqual(new Set(['vColor']));
     expect(plain.vertexShader + plain.fragmentShader).not.toContain(CENTRE_NORMAL);
     expect(plain.fragmentShader).toContain('#include <lights_physical_fragment>');
   });

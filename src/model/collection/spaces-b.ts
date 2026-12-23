@@ -12,6 +12,7 @@ import { PARTITION as MMW_PARTITION } from '../mmw/dims.js';
 import { COURT_DOORS, COURT_X0 } from '../roche-south/kravis.js';
 import { ROOM_WALL, ROOM_WALLS } from '../roche-south/lehman.js';
 import { brushedArt } from './brushwork.js';
+import { pedestal, pedestalStone } from './pedestal.js';
 import { collectionStep } from './place.js';
 import type { CollectionStepDef, Placement } from './place.js';
 
@@ -21,7 +22,7 @@ const FACE = { north: Math.PI / 2, south: -Math.PI / 2, east: 0, west: Math.PI }
 // A row down the court's middle, between its limestone south wall (X −61.45) and Weston's 1888 front (X −49.7), facing east along it, with a gap
 // from Z −112.5 to −94.5 where Weston's porch stands 2.85 m out (Z −104.3..−97.6) and the door's passage (Z −102.62..−99.33) opens into the
 // court; the relief on the south wall in the middle of its solid stretch between the floor map's second and third doors (Z −113.11..−108.87), and the
-// bust in a vitrine before the wall in the middle of the stretch between the fifth and sixth (Z −93.05..−88.84): roche-south/kravis.ts COURT_DOORS
+// bust on its own pedestal (55.9 × 45.7 cm by its record; the height is an estimate) before the wall in the middle of the stretch between the fifth and sixth (Z −93.05..−88.84): roche-south/kravis.ts COURT_DOORS
 // (work unit 24).
 const PETRIE_X = (COURT_X0 + B_SOUTH_X) / 2;
 /** The middle of the court wall's solid stretch between its doors `k` and `k` + 1, counted from 1 west to east (roche-south/kravis.ts COURT_DOORS). */
@@ -40,7 +41,7 @@ const PETRIE: readonly Placement[] = [
   { id: 204804, x: PETRIE_X, z: -82.0, floor: MAIN_FLOOR_Y, facing: FACE.east },
   { id: 192714, x: PETRIE_X, z: -76.0, floor: MAIN_FLOOR_Y, facing: FACE.east },
   { id: 231004, x: COURT_X0, z: betweenCourtDoors(2), floor: MAIN_FLOOR_Y, facing: FACE.north },
-  { id: 824469, x: COURT_X0 + 0.9, z: betweenCourtDoors(5), floor: MAIN_FLOOR_Y, facing: FACE.north },
+  { id: 824469, x: COURT_X0 + 0.9, z: betweenCourtDoors(5), floor: MAIN_FLOOR_Y, facing: FACE.north, plinth: 0.95, block: [0.56, 0.46] },
 ];
 
 export const petrieSpace: CollectionStepDef = {
@@ -52,6 +53,8 @@ export const petrieSpace: CollectionStepDef = {
   preset: 'int-petrie-court',
   space: 'petrie-court',
   placements: PETRIE,
+  plinth: pedestalStone,
+  support: pedestal(),
 };
 export const petrieCollectionStep = collectionStep(petrieSpace);
 

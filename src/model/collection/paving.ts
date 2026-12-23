@@ -5,6 +5,7 @@ import { DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMateri
 
 import { surfaced } from '../finishes.js';
 import { MAIN_FLOOR_Y } from '../frame.js';
+import { asksInside, floorAsks } from '../mmw/jaharis-light.js';
 import { CENTRE, HALFWIDTH, NORTH, SOUTH } from '../mmw/jaharis-plan.js';
 import { COURT_AXIS_Z, COURT_POOL } from '../roche-north/plan.js';
 import { textureUniform } from '../texture-uniform.js';
@@ -50,10 +51,10 @@ const colour = /* glsl */ `
     vec4 streak = texture(finishGrain, face * vec2(.71, .87) + .33 * plateGrain.r);
     float polishMark = (.82 - .55 * smoothstep(.01,.12,pitch)) * (.051 * streak.g + .049 * plateGrain.g);
     float vein = plateGrain.r - .5;
-    float ash = .142 * tint + .135 * vein + .09 * cloud + .064 * fleck + polishMark;
+    float ash = (greek ? .088 : .142) * tint + .135 * vein + .09 * cloud + .064 * fleck + polishMark;
     float edge = .21 * lip - .735 * pore;
-    vec3 stone = greek ? vec3(.369,.354,.342) : vec3(.52,.451,.343);
-    stone *= vec3(1. + ash + edge) + (.077 * tint + .07 * cloud) * vec3(.84,.28,-.43);
+    vec3 stone = greek ? vec3(.5,.478,.452) : vec3(.52,.451,.343);
+    stone *= vec3(1. + ash + edge) + ((greek ? .04 : .077) * tint + .07 * cloud) * vec3(.84,.28,-.43);
     // The traced light fills the room. What it is too coarse for is painted: the foot of each wall, jamb, pier and the pool's kerb, and under each work.
     float shade = shadow.r;
     if (greek) {
@@ -74,7 +75,7 @@ const colour = /* glsl */ `
       shade *= (1. - .28 * exp(-18. * contact)) * (1. - .09 * exp(-contact * 2.4));
     }
     vec3 spill = vec3(.34,.222,.105) * shadow.g;
-    diffuseColor.rgb = stone * shade * (greek ? vec3(.86,.87,.9) : vec3(.94,.93,.91)) * (1. + spill);
+    diffuseColor.rgb = stone * shade * (greek ? vec3(.88,.87,.85) : vec3(.94,.93,.91)) * (1. + spill);
     roughnessFactor = clamp((greek ? .39 : .47) + .15 * tint + .08 * vein + .07 * pore + .06 * abs(h), .31, .63);
   }
 `;
@@ -96,6 +97,7 @@ export function paving(room: FloorRoom): MeshStandardMaterial {
     shader.uniforms['plate'] = { value: new Vector4(r.x, r.z, SCALE / r.width, SCALE / r.height) };
     shader.fragmentShader = 'uniform sampler2D exhibitShade; uniform vec4 plate;\n' +
       shader.fragmentShader.replace('#include <metalnessmap_fragment>', colour + '\n#include <metalnessmap_fragment>');
+    shader.fragmentShader = asksInside(shader.fragmentShader, floorAsks);
     floorReflection(shader, gloss[room], gloss.landing);
   };
   cache.set(room, material);

@@ -1,5 +1,6 @@
 /** Local stone and metal, in metres. Use the same coordinates for the instanced form and
  * its full resolution carving so the small mineral inclusions stay on the same grain. */
+import { ShaderChunk } from 'three';
 import type { MeshStandardMaterial } from 'three';
 import { grainTile } from '../../finish-grain.js';
 import { textureUniform } from '../../texture-uniform.js';
@@ -165,6 +166,12 @@ export function plainAddress(material: MeshStandardMaterial): void {
   Object.assign(material, { defaultAttributeValues: { uv: [0, 0] } });
 }
 
+/**
+ * The stone's colour, read at the part of a pixel its triangle covers. Read at the pixel's centre, as three.js reads it, the colour of a narrow triangle in a dark
+ * fold runs on past the triangle's edge to less than none, and the light it gave back drew single black dots on the marbles.
+ */
+const covered = (chunk: 'color_pars_vertex' | 'color_pars_fragment'): string => ShaderChunk[chunk].replaceAll('varying vec', 'centroid varying vec');
+
 /** The colour and the finish have already been read in the material's vertex shader. */
 export function surface(shader: Shader, material: MeshStandardMaterial, scale: 'far' | 'near' = 'near'): void {
   sculptureShadow(shader);
@@ -174,9 +181,11 @@ export function surface(shader: Shader, material: MeshStandardMaterial, scale: '
   // its live slot, which follows uploads and evictions in slab-light.ts.
   shader.uniforms['facets'] = scale === 'far' ? textureUniform(material, facets) : { value: facets() };
   shader.uniforms['eleusisTile'] = scale === 'far' ? textureUniform(material, () => reliefTile().value) : reliefTile(material);
-  shader.vertexShader = HEAD + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERTEX);
+  shader.vertexShader = HEAD + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERTEX)
+    .replace('#include <color_pars_vertex>', covered('color_pars_vertex'));
   shader.fragmentShader = HEAD + GRAIN + eleusisRelief + shader.fragmentShader
     .replace(exhibitLight, `${lamp}\n${COURT}`)
+    .replace('#include <color_pars_fragment>', covered('color_pars_fragment'))
     .replace('#include <color_fragment>', '#include <color_fragment>\n' + COLOUR)
     .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + NORMAL)
     .replace('roughnessFactor = vDetailFinish.x;', 'roughnessFactor = vDetailFinish.x;\nroughnessFactor = clamp(roughnessFactor + weather * (.14 * grit.r - .06 * grit.b + .11 * pitting + 1.8 * weather * variance), .15, 1.);');

@@ -11,6 +11,7 @@ import type { PlaceholderEntry } from '../collection/types.js';
 import { MeshBuilder, lathe, sweep } from '../lib/index.js';
 import type { V2 } from '../lib/index.js';
 import { berlinProfile, MUSICIAN } from './berlin-profile.js';
+import { GEOMETRIC_KRATERS, geometricKrater } from './geometric.js';
 
 /** A handle or spout with an oval section, swept in the plane of the silhouette and capped at both ends. */
 function fitting(body: MeshBuilder, path: readonly V2[], radius: number, paired = false): void {
@@ -37,6 +38,7 @@ function vessel(profile: readonly V2[], fittings?: (body: MeshBuilder) => void):
 
 const shapes = {
   berlin: berlinProfile,
+  geometric: geometricKrater,
   amphora: () => vessel([
     [0, 0], [0.22, 0], [0.22, 0.036], [0.15, 0.065], [0.32, 0.22], [0.45, 0.4], [0.5, 0.54], [0.48, 0.62],
     [0.4, 0.69], [0.19, 0.77], [0.18, 0.92], [0.24, 0.95], [0.24, 1], [0.17, 1], [0.145, 0.9], [0, 0.84],
@@ -82,6 +84,7 @@ function shapeOf({ id, kind, objectName, size }: PlaceholderEntry): Shape | unde
   if (kind === 'plinth') return name === 'goblet' ? 'bowl' : name === 'sugar caster' ? 'bottle' : undefined;
   if (kind !== 'vessel') return undefined;
   if (id === MUSICIAN) return 'berlin';
+  if (GEOMETRIC_KRATERS.has(id)) return 'geometric';
   if (/\b(?:fragment|lid|cover|knob|bail|handle of|in the form of)\b/.test(name)) return undefined;
   if (/\b(?:dish|plate|bowl|basin)\b/.test(name) && size.d < size.w * 0.2 && Math.abs(size.h - size.w) < size.w * 0.1) return 'plate';
   if (/\bamphora\b/.test(name) || name === 'jar, two-handled') return 'amphora';

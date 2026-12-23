@@ -10,6 +10,10 @@ import type { M3, V3 } from './vec.js';
 export const UNION = 0;
 export const CARVE = 1;
 export const CLIP = 2;
+/** Marks in the list where limbs that stand `apart` part from their body, where the next of them starts, and where they are put together. */
+const PART = 3;
+const NEXT = 4;
+const MEET = 5;
 
 const ELLIPSOID = 0;
 const CONE = 1;
@@ -283,6 +287,15 @@ export class Field {
     }
   }
 
+  /** Adds limbs that each join what stands so far, but not one another: where two of them touch there is a crease and no fillet. */
+  apart(...limbs: readonly (() => void)[]): void {
+    limbs.forEach((limb, i) => {
+      this.push(HALF, [0, 0, 0], I3, [], 1e9, { op: i === 0 ? PART : NEXT });
+      limb();
+    });
+    this.push(HALF, [0, 0, 0], I3, [], 1e9, { op: MEET });
+  }
+
   /** The masses that can matter within `r` of a point: their indices into `out`, and how many. */
   cull(cx: number, cy: number, cz: number, r: number, out: Int32Array): number {
     let n = 0;
@@ -295,6 +308,27 @@ export class Field {
       if (dx * dx + dy * dy + dz * dz <= reach * reach) out[n++] = i;
     }
     return n;
+  }
+
+  /**
+   * Those of the first `n` masses of `list` that can still matter within `r` of a point, into `out`, which may be `list` itself. A fillet is as wide as the later of its
+   * two masses asks, so the list is read from its end. A mass's own distance changes by hardly more than a metre a metre, but for its displacement; tapered ones stay.
+   */
+  sift(list: Int32Array, n: number, x: number, y: number, z: number, r: number, out: Int32Array): number {
+    let first = n;
+    let wide = 0;
+    for (let q = n - 1; q >= 0; q--) {
+      const i = list[q] ?? 0;
+      if (this.op[i] === UNION && this.kind[i] !== HALF && this.tp[i * 6 + 4] === 0) {
+        const k = this.k[i] ?? 0;
+        const widest = k > wide ? k : wide;
+        if (this.mass(i, x, y, z) > 1.05 * r + 1.45 * widest + 2 * (this.reach[i] ?? 0)) continue;
+        wide = widest;
+      }
+      out[--first] = i;
+    }
+    for (let q = first; q < n; q++) out[q - first] = out[q] ?? 0;
+    return n - first;
   }
 
   /** Every mass, as a list for `evalList`. */
@@ -391,6 +425,8 @@ export class Field {
   evalList(list: Int32Array, n: number, x: number, y: number, z: number): number {
     this.evals++;
     let d = 1e9;
+    let body = 1e9;
+    let limbs = 1e9;
     for (let q = 0; q < n; q++) {
       const i = list[q] ?? 0;
       const di = this.mass(i, x, y, z);
@@ -401,18 +437,19 @@ export class Field {
           const h = k - Math.abs(d - di);
           d = (d < di ? d : di) - (h > 0 ? (h * h) / (4 * k) : 0);
         } else if (di < d) d = di;
-      } else if (op === CARVE) {
-        const c = -di;
+      } else if (op === CARVE || op === CLIP) {
+        const c = op === CARVE ? -di : di;
         if (k > 0) {
           const h = k - Math.abs(d - c);
           d = (d > c ? d : c) + (h > 0 ? (h * h) / (4 * k) : 0);
         } else if (c > d) d = c;
-      } else {
-        if (k > 0) {
-          const h = k - Math.abs(d - di);
-          d = (d > di ? d : di) + (h > 0 ? (h * h) / (4 * k) : 0);
-        } else if (di > d) d = di;
-      }
+      } else if (op === PART) {
+        body = d;
+        limbs = 1e9;
+      } else if (op === NEXT) {
+        if (d < limbs) limbs = d;
+        d = body;
+      } else if (limbs < d) d = limbs;
     }
     return d;
   }
@@ -451,7 +488,7 @@ export class Field {
     for (let q = 0; q < n; q++) {
       const i = list[q] ?? 0;
       const op = this.op[i];
-      if (op === CLIP) continue;
+      if (op !== UNION && op !== CARVE) continue;
       const di = this.mass(i, x, y, z);
       if (op === UNION) {
         if (di < d) d = di;

@@ -43,7 +43,7 @@ export const core = Object.freeze({
    * Gallery 600's polished dark stone floor, grey with a green cast (interior-images.md #42): it reads 1.5 to 2.1 times the blue wall's foot there, of which
    * about a third is what it mirrors.
    */
-  tiepoloFloor: polished(shaded(surfaced(standard('core.tiepoloFloor', '#3b3d32', 0.2), 'bank'))),
+  tiepoloFloor: polished(shaded(surfaced(standard('core.tiepoloFloor', '#3b3d32', 0.2), 'bank')), 'gloss'),
   /** The Vaux front's grey-white granite bands, voussoirs and trim ([C7] about #B9B4AA). */
   granite: surfaced(standard('core.granite', '#b9b4aa', 0.72), 'granite'),
   /**

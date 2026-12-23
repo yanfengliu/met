@@ -57,20 +57,33 @@ import { ARMOR_COURT } from './mmw/wings.js';
  */
 const SIGHT_MATERIALS: number = 0;
 /**
- * R6 ends near Diana. Visits 153 and 700 face the Amazon and Ruth. The other results include sculpture through the walls of 155, 157 and 701, and armour seen through floors or walls. The
- * near set does not read these barriers. It selects the standing armour 22973 in its mid form from the eyes of galleries 374 and 375, 8.6 m and 5.7 m from it through the
- * court's south wall, and the armours for man and horse 35739 from gallery 374's, 11.4 m off, and 22874 from gallery 375's, 11.7 m off; the two in
- * their mid forms from gallery 378's, 9.3 m and 8.4 m from them through the north wall, and from gallery 681's upstairs, 11.1 m and 10.3 m from them
- * through the floor. No spawn, route end or gallery visit stands within 3 m of a detailed armour.
+ * R4 ends in the Roman court between its bronze boy, the diadoumenos and the old market woman, R6 near Diana and R7 in the Petrie Court between two marbles and an urn.
+ * Visits 153 and 700 face the Amazon and Ruth, and 549 stands in the Petrie Court. The other results are sculpture and armour through walls and floors, which the near
+ * set does not read: of the Petrie Court's row from the galleries beside it and under it, of 155, 157 and 701, and the standing armour 22973 in its mid form from the eyes of
+ * galleries 374 and 375, 8.6 m and 5.7 m from it through the court's south wall, and the armours for man and horse 35739 from gallery 374's, 11.4 m off, and 22874 from
+ * gallery 375's, 11.7 m off; the two in their mid forms from gallery 378's, 9.3 m and 8.4 m from them through the north wall, and from gallery 681's upstairs, 11.1 m and
+ * 10.3 m from them through the floor. No spawn, route end or gallery visit stands within 3 m of a detailed armour.
  */
 const DETAIL_PLACES: readonly string[] = [
+  'R4 end: 248891 near, 252469 near, 248132 near, 116000 triangles in 3 calls',
   'R6 end: 11998 near, 171000 triangles in 1 call',
+  'R7 end: 208619 near, 211505 near, 204620 near, 128000 triangles in 3 calls',
   'gallery 153: 253373 near, 226000 triangles in 1 call',
-  'gallery 155: 253373 near, 226000 triangles in 1 call',
   'gallery 157: 248899 near, 106000 triangles in 1 call',
   'gallery 374: 22973 mid, 35739 mid, 53831 triangles in 2 calls',
   'gallery 375: 22973 mid, 22874 mid, 48728 triangles in 2 calls',
   'gallery 378: 22874 mid, 35739 mid, 64675 triangles in 2 calls',
+  'gallery 526: 204758 near, 204619 near, 92000 triangles in 2 calls',
+  'gallery 527: 204619 near, 204812 near, 96000 triangles in 2 calls',
+  'gallery 529: 208619 near, 40000 triangles in 1 call',
+  'gallery 531: 208619 near, 204620 near, 84000 triangles in 2 calls',
+  'gallery 532: 204620 near, 44000 triangles in 1 call',
+  'gallery 533: 192714 near, 204804 near, 84000 triangles in 2 calls',
+  'gallery 549: 824469 near, 204620 near, 204804 near, 208619 near, 158000 triangles in 4 calls',
+  'gallery 608: 204804 near, 192714 near, 84000 triangles in 2 calls',
+  'gallery 612: 204812 near, 211505 near, 204619 near, 140000 triangles in 3 calls',
+  'gallery 613: 204812 near, 204619 near, 96000 triangles in 2 calls',
+  'gallery 614: 204758 near, 204619 near, 92000 triangles in 2 calls',
   'gallery 681: 22874 mid, 35739 mid, 64675 triangles in 2 calls',
   'gallery 700: 11952 near, 187000 triangles in 1 call',
   'gallery 701: 10909 near, 203000 triangles in 1 call',

@@ -7,9 +7,9 @@
 import { MAIN_FLOOR_Y } from '../frame.js';
 import { cased, caseBase, onCherry } from '../mmw/armor-standing.js';
 import { LEVEL_1 } from '../mmw/dims.js';
-import { mmwMaterials } from '../mmw/materials.js';
+import { romanSlate } from '../mmw/roman-paint.js';
 import { palette } from '../palette.js';
-import { ARMOR_COURT, ROMAN_COURT } from '../mmw/wings.js';
+import { ARMOR_COURT } from '../mmw/wings.js';
 import { COURT, COURT_AXIS_Z, DUCK_BASE, FROG_BASE, PLATFORM_Y, TERRACE_Y } from '../roche-north/plan.js';
 import { MEDIEVAL_STATUES, pedestal } from '../core/medieval-statues.js';
 import { collectionStep } from './place.js';
@@ -42,24 +42,24 @@ export const dendurSpace: CollectionStepDef = {
 export const dendurCollectionStep = collectionStep(dendurSpace);
 
 // --- The Leon Levy and Shelby White Court (gallery 162; mmw/greek-court.ts) ---------------------------------------------------------------------
-// The eight large figures on the spots inside the peristyle, on its green marble field (4 cm over the main floor), facing the basin; the small ones in
-// the porticoes, off the white inlay lines across them (Z −28.65..−28.53 and −6.02..−5.90), on the dark field 3 cm over the floor.
-const [, COURT_Z0, , COURT_Z1] = ROMAN_COURT;
+// Where the works stand was solved from one photograph of the installation (docs/research/interior-images.md #114: its camera from the columns' known places), with
+// the height and width of each one's slate block: the two Hercules between the columns of the long sides, Dionysos at the south end of the axis, Aphrodite, the old
+// woman and the bronze boy round the basin. The other six are not in the pictures viewed; they take places of like works that are: Hermes the Three Graces', the youth
+// a headless woman's, Pan a torso's in the west walk, Caligula and the two small torsos three heads' on tall shafts.
 const FIELD = LEVEL_1 + 0.04;
-const PORTICO = LEVEL_1 + 0.03;
 const ROMAN: readonly Placement[] = [
-  { id: 247000, x: -129.1, z: -22.4, floor: FIELD, facing: FACE.east },
-  { id: 247001, x: -129.1, z: -12.8, floor: FIELD, facing: FACE.west },
-  { id: 255973, x: -124.2, z: -22.4, floor: FIELD, facing: FACE.east },
-  { id: 254925, x: -124.2, z: -12.8, floor: FIELD, facing: FACE.west },
-  { id: 254697, x: -114.4, z: -22.4, floor: FIELD, facing: FACE.east },
-  { id: 248132, x: -114.4, z: -12.8, floor: FIELD, facing: FACE.west },
-  { id: 252469, x: -109.5, z: -22.4, floor: FIELD, facing: FACE.east },
-  { id: 248891, x: -109.5, z: -12.8, floor: FIELD, facing: FACE.west },
-  { id: 256127, x: -136.0, z: COURT_Z0 + 2.65, floor: PORTICO, facing: FACE.east },
-  { id: 248851, x: -102.6, z: COURT_Z0 + 2.65, floor: PORTICO, facing: FACE.east },
-  { id: 254608, x: -136.0, z: COURT_Z1 - 2.5, floor: PORTICO, facing: FACE.west },
-  { id: 255210, x: -102.6, z: COURT_Z1 - 2.5, floor: PORTICO, facing: FACE.west },
+  { id: 247000, x: -124.5, z: -25.5, floor: FIELD, facing: FACE.east, plinth: 0.35, block: [1.28, 1.28] },
+  { id: 247001, x: -124.25, z: -10.53, floor: FIELD, facing: FACE.west, plinth: 0.5, block: [1.28, 1.28] },
+  { id: 255973, x: -127.2, z: -17.75, floor: FIELD, facing: FACE.north, plinth: 1.2, block: [1.3, 0.95] },
+  { id: 254925, x: -119.35, z: -22.7, floor: FIELD, facing: FACE.east, plinth: 0.8, block: [0.95, 0.85] },
+  { id: 254697, x: -119.34, z: -12.98, floor: FIELD, facing: FACE.north, plinth: 0.78, block: [0.82, 0.82] },
+  { id: 248132, x: -109.2, z: -22.6, floor: FIELD, facing: 0.5, plinth: 0.95, block: [0.8, 0.8] },
+  { id: 252469, x: -112.0, z: -21.1, floor: FIELD, facing: FACE.north, plinth: 0.95, block: [0.72, 0.62] },
+  { id: 248891, x: -112.07, z: -17.5, floor: FIELD, facing: FACE.north, plinth: 1.0, block: [0.93, 0.93] },
+  { id: 256127, x: -110.2, z: -28.7, floor: FIELD, facing: FACE.east, plinth: 1.15, block: [0.5, 0.5] },
+  { id: 248851, x: -106.7, z: -23.96, floor: FIELD, facing: Math.PI / 3, plinth: 1.62, block: [0.46, 0.42] },
+  { id: 254608, x: -110.26, z: -23.95, floor: FIELD, facing: 1.2, plinth: 1.4, block: [0.36, 0.36] },
+  { id: 255210, x: -123.5, z: -20.3, floor: FIELD, facing: FACE.north, plinth: 1.3, block: [0.42, 0.36] },
 ];
 
 export const greekCourtSpace: CollectionStepDef = {
@@ -67,12 +67,12 @@ export const greekCourtSpace: CollectionStepDef = {
   chapter: 'koch-plaza-2014',
   year: '2007',
   title: 'Set the Roman court’s marbles and bronzes',
-  detail: 'Two Hercules, Dionysos leaning on a female figure, Hermes and Aphrodite stand round the basin, smaller marbles in cases in the porticoes, as reinstalled in 2007.',
+  detail: 'Two Hercules, Dionysos leaning on a goddess, Aphrodite, an old market woman and a bronze boy stand round the basin on slate blocks, as reinstalled in 2007.',
   preset: 'int-greek-roman-court',
   space: 'greek-roman-court',
   placements: ROMAN,
-  // interior-images.md #P6: the court's marbles stand on dark grey pedestals.
-  plinth: mmwMaterials.pedestalGrey,
+  // interior-images.md #P6, #114: plain blocks of the floor's own blue-grey slate.
+  plinth: romanSlate,
 };
 export const greekCourtCollectionStep = collectionStep(greekCourtSpace);
 

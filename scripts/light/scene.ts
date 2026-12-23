@@ -136,9 +136,12 @@ const OTHER_ROOMS = new Set(['corridor', 'exhibition', 'shop', 'cafe', 'restaura
 const DAYLIT = [
   { minX: -32, maxX: 32, minZ: -33, maxZ: 0, gallery: false },
   { minX: -9.8, maxX: 9.8, minZ: -60, maxZ: -33, gallery: false },
-  // Galleries of the main floor under vaults of their own height, their lamps listed: the Arms and Armor Court, the Medieval Sculpture Hall.
+  // Galleries of the main floor under vaults or skylights of their own height, their lamps listed: the Arms and Armor Court, the Medieval Sculpture Hall, the
+  // Roman court (over whose covered walk lie other galleries) and gallery 153.
   { minX: 57.15, maxX: 92.6, minZ: -86.2, maxZ: -72.6, gallery: true },
   { minX: -14.2, maxX: 14.2, minZ: -117.6, maxZ: -83.3, gallery: true },
+  { minX: -139.25, maxX: -99.35, minZ: -32.05, maxZ: -2.5, gallery: true },
+  { minX: -87.45, maxX: -50.35, minZ: -21.9, maxZ: -13.2, gallery: true },
 ];
 /** The staircase's own well, part of which the map gives the galleries beside it: no soffit in it glows. */
 const WELL = { minX: -4.4, maxX: 4.4, minZ: -59.7, maxZ: -33.2 };

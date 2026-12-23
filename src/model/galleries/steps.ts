@@ -19,6 +19,7 @@ import { MeshBuilder } from '../lib/index.js';
 import { cubiculum } from './cubiculum.js';
 import { amphora, MUSICIAN } from './berlin-painter.js';
 import { contact, deck } from './deck.js';
+import { GEOMETRIC_KRATERS, geometricClay } from './geometric.js';
 import { labelCode } from './case-labels.js';
 import { LION_CUB } from './lion-cub.js';
 import { quartzite } from './quartzite.js';
@@ -77,6 +78,7 @@ export function buildExhibit(kit: Kit, { at, entry }: Exhibit): void {
   for (const { role, geometry, matrix, colour } of pieces) {
     if (role === 'object') {
       if (entry.id === MUSICIAN) kit.addTagged(geometry, amphora, matrix, tag);
+      else if (GEOMETRIC_KRATERS.has(entry.id)) kit.addTagged(geometry, geometricClay(), matrix, tag);
       else if (entry.id === LION_CUB) kit.addTagged(geometry, quartzite, matrix, tag);
       else if (entry.id === SARDIS) kit.addTagged(geometry, sardisStone, matrix, tag);
       else if (entry.id === RAEMKAI) kit.addTagged(geometry, canvas(), matrix, tag, RELIEFS);

@@ -17,6 +17,7 @@ import type { Kit } from '../../build/types.js';
 import { doorTag } from '../doors.js';
 import { doorUnit, MeshBuilder, moulding, voussoirs, windowUnit } from '../lib/index.js';
 import { palette } from '../palette.js';
+import { westonBrick } from '../roche-south/petrie-finishes.js';
 import { holeLining, openWall, type Hole } from './arches.js';
 import {
   B_SOUTH_X,
@@ -129,8 +130,8 @@ function middleWalls(): BufferGeometry {
 
 /** The facade's brick walls: the two arched bays and the pavilion, and the plain wall behind the strips and the end blocks, footing to parapet. */
 export function westonWalls(kit: Kit): void {
-  kit.add(middleWalls(), palette.brick, new Matrix4());
-  for (const [a0, a1] of FILLS) elevationBox(kit, SOUTH, palette.brick, a0, a1, WALL_BASE_Y, PARAPET_Y, 0, OUTER_WALL);
+  kit.add(middleWalls(), westonBrick, new Matrix4());
+  for (const [a0, a1] of FILLS) elevationBox(kit, SOUTH, westonBrick, a0, a1, WALL_BASE_Y, PARAPET_Y, 0, OUTER_WALL);
 }
 
 /** A disc `d` across and `t` deep standing out of the south face at (y, z): a roundel. */
@@ -246,7 +247,7 @@ export function westonTrim(kit: Kit): void {
   addBox(kit, stone, B_SOUTH_X, L1 - DOOR.threshold, CENTRE_Z - DOOR_LINED.width / 2, B_SOUTH_X + OUTER_WALL, L1, CENTRE_Z + DOOR_LINED.width / 2);
   for (const x of [-3.6, 3.6]) {
     kit.add(disc, stone, roundelMatrix(L2 + 3.6, z(CENTRE_Z, x), 1.25, 0.12));
-    kit.add(disc, palette.brick, roundelMatrix(L2 + 3.6, z(CENTRE_Z, x), 0.85, 0.16));
+    kit.add(disc, westonBrick, roundelMatrix(L2 + 3.6, z(CENTRE_Z, x), 0.85, 0.16));
   }
   // The coping over the middle section, to the end blocks', which overhang their returns, and over the bit of wall beyond the west end block.
   elevationBox(kit, e, stone, ends[0] + 0.08, ends[1] - 0.08, PARAPET_Y, COPING_TOP_Y, 0.08, OUTER_WALL);

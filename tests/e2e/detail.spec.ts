@@ -399,6 +399,7 @@ test.describe('the detail layer, with the armours 22973, 22874 and 35739', () =>
   });
 
   test('builds each armour and carving in Chrome, on the page’s thread and in its worker, to the bytes pinned for Node', async ({ page }) => {
+    test.setTimeout(150_000); // 47 forms on two threads at once: 43 s on a loaded desktop.
     const errors = watchErrors(page);
     const ids = Object.keys(PLACED_ARMOURS).map(Number);
     const records = ids.flatMap((id) => {

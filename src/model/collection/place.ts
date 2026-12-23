@@ -22,7 +22,6 @@ import { artMaterial, finishOf, giltMaterial, plinthMaterial, vitrineGlass } fro
 import type { ArtSurface } from './material.js';
 import { bellRatio, philaeCapital } from './philae.js';
 import { shapedCanvas, shapedFrame } from './shaped-canvas.js';
-import { courtFigure } from './sculptures.js';
 import { carvingGeometry, sculptureMaterial } from './sculpture/far.js';
 import { carvingDetail, SCULPTURE } from './sculpture/form.js';
 import { wallCard } from './sculpture/inscription.js';
@@ -50,7 +49,12 @@ export interface Placement {
   readonly plinth?: number;
   /** The artwork's pieces, where its room shows it in a way of its own; its body first. */
   readonly show?: (entry: PlaceholderEntry, at: Placement) => ArtPiece[];
+  /** And its width and depth, where the space's photographs show them. */
+  readonly block?: readonly [w: number, d: number];
 }
+
+/** Rooms whose carvings stand on the space's own plain blocks, as their photographs show, not on a moulded stand with its card. */
+const PLAIN_BLOCKS: ReadonlySet<string> = new Set(['greek-roman-court', 'petrie-court']);
 
 /** One piece of an artwork: its geometry, its role (which material it takes) and its final world matrix; an armour the kit builds, its detailed form. */
 export interface ArtPiece {
@@ -77,7 +81,7 @@ export function formOf(entry: PlaceholderEntry): BufferGeometry {
   const { h, w, d } = installedSize(entry.id, entry.size);
   switch (entry.kind) {
     case 'figure':
-      return courtFigure(entry) ?? dendurForm(entry.id) ?? (Math.max(w, d) > 1.15 * h ? recumbentFigure() : w > 0.7 * h ? figureGroup() : standingFigure());
+      return dendurForm(entry.id) ?? (Math.max(w, d) > 1.15 * h ? recumbentFigure() : w > 0.7 * h ? figureGroup() : standingFigure());
     case 'bust':
       return bust();
     case 'vessel':
@@ -138,7 +142,7 @@ export function artworkPieces(entry: PlaceholderEntry, at: Placement, form = for
     const card = wallCard(entry, at);
     if (card) pieces.push(card);
     const base = pieces[1];
-    if (base?.role === 'plinth') pieces[1] = { ...base, ...standOf(entry, form, base.matrix) };
+    if (base?.role === 'plinth' && !PLAIN_BLOCKS.has(entry.space)) pieces[1] = { ...base, ...standOf(entry, form, base.matrix) };
   }
   return pieces;
 }
@@ -178,7 +182,8 @@ function displayPieces(entry: PlaceholderEntry, at: Placement, form: BufferGeome
     }
     return pieces;
   }
-  if (entry.display === 'vitrine') {
+  // A small work goes under glass, unless its space stands it in the open on a tall block.
+  if (entry.display === 'vitrine' && at.plinth === undefined) {
     const vw = Math.max(VITRINE.least, w + 2 * VITRINE.margin);
     const vd = Math.max(VITRINE.least, d + 2 * VITRINE.margin);
     const top = at.floor + VITRINE.base;
@@ -191,8 +196,8 @@ function displayPieces(entry: PlaceholderEntry, at: Placement, form: BufferGeome
   if (entry.display === 'floor') return [{ geometry: form, role: 'object', matrix: placed(at.x, at.floor, at.z, at.facing, w, h, d) }];
   const pedestal = entry.pedestal ?? courtPedestal(entry.id);
   const ph = at.plinth ?? pedestal?.h ?? plinthHeight(entry);
-  const pw = pedestal?.w ?? Math.max(0.45, w + 0.2);
-  const pd = pedestal?.d ?? Math.max(0.45, d + 0.2);
+  const pw = at.block?.[0] ?? pedestal?.w ?? Math.max(0.45, w + 0.2);
+  const pd = at.block?.[1] ?? pedestal?.d ?? Math.max(0.45, d + 0.2);
   const flare = bellRatio(entry.id);
   // Keep each bearing in place even if a foot or an arm overhangs it.
   const [dx, dz] = offsetOf(entry.id);
@@ -237,6 +242,8 @@ export interface CollectionStepDef {
   readonly plinth?: Material;
   /** What makes the objects' shared material, where it is not material.ts `artMaterial` (brushwork.ts `brushedArt`). */
   readonly paint?: typeof artMaterial;
+  /** And their form, in the unit box (default: the plain box). */
+  readonly support?: BufferGeometry;
 }
 
 /** Every artwork of a step as pieces, with the surfaces its shared material draws (the same order). */
@@ -244,7 +251,8 @@ export function stepArtworks(def: CollectionStepDef): { readonly pieces: readonl
   const pieces = def.placements.map((at) => {
     const entry = entryOf(at.id);
     if (entry.space !== def.space) throw new Error(`Step "${def.id}" places object ${String(at.id)}, which picks.ts puts in ${entry.space}, not ${def.space}.`);
-    return artworkPieces(entry, at);
+    const { support } = def;
+    return artworkPieces(entry, at).map((piece) => (support && piece.role === 'plinth' && !piece.material ? { ...piece, geometry: support } : piece));
   });
   const surfaces = def.placements.map((at, i) => {
     const entry = entryOf(at.id);

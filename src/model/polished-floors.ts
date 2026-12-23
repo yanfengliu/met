@@ -4,6 +4,8 @@
  */
 import { MAIN_FLOOR_Y } from './frame.js';
 import { HALL_WEST_Z, HALL_X, SCREEN_Z } from './hunt/dims.js';
+import { FLOOR_Y } from './mmw/roman-plan.js';
+import { ROMAN_COURT } from './mmw/wings.js';
 import { DENDUR_CEILING_Y, PLATFORM, PLATFORM_Y } from './roche-north/plan.js';
 
 export type Span = readonly [low: number, high: number];
@@ -76,6 +78,22 @@ export const POLISHED: readonly PolishedFloor[] = [
     tall: 7,
     height: 4,
     clear: 0.0015,
+    indoors: true,
+  },
+  {
+    // The Roman court up to its skylight, with the covered walk and, through the columns at its ends, the first of the rooms past them.
+    name: 'roman-court',
+    level: FLOOR_Y,
+    x: [ROMAN_COURT[0], ROMAN_COURT[2]],
+    z: [ROMAN_COURT[1], ROMAN_COURT[3]],
+    shows: { x: [ROMAN_COURT[0] - 7, ROMAN_COURT[2] + 6], y: [FLOOR_Y - 0.3, 25], z: [ROMAN_COURT[1] - 1, ROMAN_COURT[3] + 1] },
+    beyond: [
+      { side: 'south', along: [ROMAN_COURT[1], ROMAN_COURT[3]] },
+      { side: 'north', along: [ROMAN_COURT[1], ROMAN_COURT[3]] },
+      { side: 'east', along: [ROMAN_COURT[0], ROMAN_COURT[2]] },
+    ],
+    tall: 8,
+    height: 8,
     indoors: true,
   },
 ];

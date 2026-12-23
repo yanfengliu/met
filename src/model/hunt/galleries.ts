@@ -93,8 +93,10 @@ export const gallerySteps: readonly StepDef[] = [
           partition(kit, [HALL_END_WALL_X, -24.4], [EXT_NORTH_X - SIDE, -24.4], lo, wingTop, [0.3, 0.75]);
           partition(kit, [45.4, front], [45.4, -24.4], lo, wingTop, [0.5]);
         }
-        partition(kit, [-45.6, -13.65], [-HALL_END_WALL_X, -13.65], lo, wingTop, [0.5]);
-        partition(kit, [-45.6, -21.6], [-HALL_END_WALL_X, -21.6], lo, wingTop, [0.5]);
+        // On the main floor the map opens the Belfer Court's three bays to each other from X −41.96; the hall's doors need the rest of the width too.
+        const bays: readonly Door[] = f === 0 ? [[-41.96, -HALL_END_WALL_X]] : [0.5];
+        partition(kit, [-45.6, -13.65], [-HALL_END_WALL_X, -13.65], lo, wingTop, bays);
+        partition(kit, [-45.6, -21.6], [-HALL_END_WALL_X, -21.6], lo, wingTop, bays);
         // The south wing's inner partition takes the map's doors on the main floor (dims.ts WING_DOORS_SOUTH), the way on into the McKim, Mead & White wing.
         partition(kit, [-45.6, front], [-45.6, HALL_WEST_WALL_Z], lo, wingTop, f === 0 ? WING_DOORS_SOUTH : [0.2, 0.62]);
         for (const x of [-GALLERY_OUTER_X, GALLERY_OUTER_X]) partition(kit, [x, HALL_WEST_WALL_Z], [x, BACK_Z], lo, hi, f === 0 ? SIDE_DOORS.main : SIDE_DOORS.second);

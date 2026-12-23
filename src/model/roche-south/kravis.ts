@@ -16,6 +16,8 @@ import { column, hippedSkylight, laylight, ridgeSkylight, wall, type Opening } f
 import { palette } from '../palette.js';
 import { OUTER_WALL, ROCHE_SECOND_FLOOR_Y } from './blocks.js';
 import { mat } from './materials.js';
+import { petriePaving, petrieStone } from './petrie-finishes.js';
+import { petrieWalls } from './petrie-walls.js';
 import type { P2 } from './poly.js';
 import { clipEdges, partitionBoxes, sharedEdges, type Room } from './rooms.js';
 import { at, boxAt, hollowBoxes, libraryWallOn, paneMatrix, prism, UNIT_BOX, UNIT_TRIANGLE, wallAlong } from './shapes.js';
@@ -46,6 +48,8 @@ const GUTTER = 0.45;
 export const PETRIE_EAVE_Y = CORE_COPING_TOP_Y + GUTTER;
 /** The 1888 front's base course stands 0.14 m proud at the main floor (core); the court's floor stops at it, so nothing of the court touches the old front's trim. Under Weston's end blocks the floor and its slab run on into their ground storeys and podiums (core/weston-ends.ts), separate closed pieces whose faces there lie inside one another or behind the court's end walls. */
 const OLD_FRONT_CLEAR = 0.15;
+/** Where the court's east wall meets the 1888 front's east end block (interior.md: the block's face, X −50.9). */
+const OLD_FRONT_FACE = -50.9;
 /** The court's floor finish, laid on the slab so its top is the main floor (MAIN_FLOOR_Y), the level of the 1888 door sill and porch. */
 const FINISH = 0.03;
 const RIDGE_Z0 = -128.0;
@@ -225,13 +229,18 @@ const COURT_SOUTH = wall({
   width: Z_EAST - Z_IN,
   height: PETRIE_EAVE_Y - MAIN_FLOOR_Y,
   thickness: COURT_WALL,
+  detail: 'high',
   openings: courtOpenings().map(({ z0, z1, sill, spring, crown }): Opening => ({ shape: crown > spring ? 'arch' : 'rect', x: alongWall((z0 + z1) / 2), y: sill, width: z1 - z0, height: crown - sill })),
 });
 
 function court(kit: Kit): void {
-  kit.add(UNIT_BOX, palette.stoneFloor, boxAt([COURT_X0, MAIN_FLOOR_Y - FINISH, Z_IN], [X1 - OLD_FRONT_CLEAR, MAIN_FLOOR_Y, Z_EAST]));
-  // The wall's front faces the court (north): run it from east to west.
-  kit.add(COURT_SOUTH, palette.limestone, libraryWallOn([COURT_X0, Z_EAST], [COURT_X0, Z_IN], MAIN_FLOOR_Y));
+  kit.add(UNIT_BOX, petriePaving, boxAt([COURT_X0, MAIN_FLOOR_Y - FINISH, Z_IN], [X1 - OLD_FRONT_CLEAR, MAIN_FLOOR_Y, Z_EAST]));
+  // The wall's front faces the court (north): run it from east to west. It and the east wall's facing are one piece with their dressing.
+  const walls = petrieWalls({
+    x: COURT_X0, z0: Z_IN, z1: Z_EAST, north: OLD_FRONT_FACE, floor: MAIN_FLOOR_Y, height: PETRIE_EAVE_Y - MAIN_FLOOR_Y,
+    openings: courtOpenings(), wall: COURT_SOUTH, place: libraryWallOn([COURT_X0, Z_EAST], [COURT_X0, Z_IN], MAIN_FLOOR_Y),
+  });
+  kit.add(walls, petrieStone, at(0, 0, 0));
   // The round columns in the middle of the wide doorways, on the court's floor under the wall's head.
   for (const { x, z } of courtColumns()) kit.add(COURT_COLUMN, palette.limestone, at(x, MAIN_FLOOR_Y, z));
   kit.add(UNIT_BOX, palette.limestone, boxAt([COURT_X0 - COURT_WALL, PETRIE_EAVE_Y - 0.6, Z_IN], [COURT_X0 + 0.25, PETRIE_EAVE_Y, Z_EAST]));

@@ -26,7 +26,7 @@ import type { BufferGeometry } from 'three';
 import type { Kit } from '../../build/types.js';
 import { moulding } from '../lib/index.js';
 import type { V3 } from '../lib/index.js';
-import { palette } from '../palette.js';
+import { westonBrick } from '../roche-south/petrie-finishes.js';
 import {
   B_SOUTH_X,
   COPING_TOP_Y,
@@ -150,13 +150,13 @@ export function westonEndWalls(kit: Kit): void {
   for (const b of END_BLOCKS) {
     const length = Math.abs(b.outer - b.inner);
     const parts = partsOf(b);
-    boxOut(kit, b, palette.brick, 0, PROJ, BASE.top, PODIUM.bottom, 0, length);
-    boxOut(kit, b, palette.brick, 0, PROJ, HEAD, PARAPET_Y, 0, length);
+    boxOut(kit, b, westonBrick, 0, PROJ, BASE.top, PODIUM.bottom, 0, length);
+    boxOut(kit, b, westonBrick, 0, PROJ, HEAD, PARAPET_Y, 0, length);
     parts.forEach(([u0, u1], i) => {
-      boxOut(kit, b, palette.brick, 0, i % 2 === 1 ? PROJ - RECESS : PROJ, PODIUM.top, HEAD, u0, u1);
+      boxOut(kit, b, westonBrick, 0, i % 2 === 1 ? PROJ - RECESS : PROJ, PODIUM.top, HEAD, u0, u1);
     });
     const { us, width } = pilasters(b);
-    for (const u of us) boxOut(kit, b, palette.brick, PROJ, PROJ + STANDS.pilaster, UPPER.base, UPPER.console, u - width / 2, u + width / 2);
+    for (const u of us) boxOut(kit, b, westonBrick, PROJ, PROJ + STANDS.pilaster, UPPER.base, UPPER.console, u - width / 2, u + width / 2);
   }
 }
 
