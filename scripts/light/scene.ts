@@ -2,9 +2,8 @@
  * What the light bake traces: the museum's triangles as the page builds them, each with the colour it reflects or lets through, the rooms that have lamps
  * of their own, and the lamps. Loaded through Vite (./bake.ts), since it reads the model's modules.
  */
-import { BufferAttribute, BufferGeometry, Matrix4 } from 'three';
+import { Matrix4 } from 'three';
 import type { InstancedMesh, Material, MeshStandardMaterial } from 'three';
-import { MeshBVH, SAH } from 'three-mesh-bvh';
 
 import { SEQUENCE } from '../../src/build/sequence.js';
 import { Timeline } from '../../src/build/timeline.js';
@@ -15,6 +14,7 @@ import { reflectsOf } from '../../src/model/reflects.js';
 import { SUN_AZIMUTH_DEG, SUN_ELEVATION_DEG, sunDirection } from '../../src/viewer/sun.js';
 import { sunThrough } from '../../src/viewer/light/glazing.js';
 import type { KIND, TriangleSet } from './tracer.js';
+import { treeOf } from './tree.js';
 
 type Kinds = Readonly<Record<keyof typeof KIND, number>>;
 
@@ -29,9 +29,6 @@ const PICTURE = 0.3;
 
 const byte = (v: number): number => Math.round(Math.sqrt(Math.min(1, Math.max(0, v))) * 255);
 const word = (kind: number, r: number, g: number, b: number): number => ((kind << 24) | (byte(r) << 16) | (byte(g) << 8) | byte(b)) >>> 0;
-
-const sharedFloats = (length: number): Float32Array => new Float32Array(new SharedArrayBuffer(length * 4));
-const sharedWords = (length: number): Uint32Array => new Uint32Array(new SharedArrayBuffer(length * 4));
 
 /** The kind of `mesh`'s triangles and the colour they start from. */
 function surfaceOf(material: MeshStandardMaterial, kinds: Kinds): { kind: number; colour: [number, number, number] } {
@@ -118,33 +115,10 @@ export function lightScene(kinds: Kinds, opening: ReadonlySet<string>): LightSce
       }
     }
   }
-  const soup = new BufferGeometry();
-  soup.setAttribute('position', new BufferAttribute(corners, 3));
-  const tree = new MeshBVH(soup, { strategy: SAH, targetLeafSize: 4, maxDepth: 60 });
-  const order = soup.index;
-  if (order === null) throw new Error('light scene: the tree kept no triangle order.');
-  const triangles = sharedFloats(count * 9);
-  const words = sharedWords(count);
-  for (let i = 0; i < count; i += 1) {
-    const a = order.getX(3 * i) * 3;
-    const b = order.getX(3 * i + 1) * 3;
-    const c = order.getX(3 * i + 2) * 3;
-    words[i] = colours[Math.floor(a / 9)] ?? 0;
-    for (let k = 0; k < 3; k += 1) {
-      const p = corners[a + k] ?? 0;
-      triangles[9 * i + k] = p;
-      triangles[9 * i + 3 + k] = (corners[b + k] ?? 0) - p;
-      triangles[9 * i + 6 + k] = (corners[c + k] ?? 0) - p;
-    }
-  }
-  const roots = (tree as unknown as { _roots: ArrayBuffer[] })._roots;
-  if (roots.length !== 1 || roots[0] === undefined) throw new Error(`light scene: expected one tree, got ${String(roots.length)}.`);
-  const links = sharedWords(roots[0].byteLength / 4);
-  links.set(new Uint32Array(roots[0]));
   const sun = sunDirection(SUN_AZIMUTH_DEG, SUN_ELEVATION_DEG);
   const { min, max } = timeline.bounds;
   return {
-    set: { triangles, words, nodes: new Float32Array(links.buffer), links },
+    set: treeOf(corners, colours),
     toSun: [sun.x, sun.y, sun.z],
     lamps: LAMPS,
     bounds: [min.x, min.y, min.z, max.x, max.y, max.z],

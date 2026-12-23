@@ -26,8 +26,10 @@ export const PROBE_FLOATS = 18;
 export const REACH = 1.5;
 /** How far a surface point moves off its surface before it reads the grid, in grid steps: into the room, away from what lies behind the wall. */
 export const LIFT = 0.3;
-/** What a probe that does not see a point still counts for, over one that does: enough to answer where none sees it, too little to show through a wall. */
-export const UNSEEN = 0.004;
+/** What a probe that only just does not see a point still counts for, over one that does: enough to answer where none sees it, too little to show through a wall. */
+export const UNSEEN = 0.01;
+/** How fast that falls, in halvings a grid step past what the probe sees: where none sees a point the least hidden answers. */
+export const HIDING = 6;
 /** At its foot a grid gives way to the next over this many metres, inside the floor. */
 export const FOOT = 0.3;
 
@@ -224,15 +226,17 @@ export class FieldReader {
       const dy = py - iy - oy;
       const dz = pz - iz - oz;
       const near = (1 - Math.abs(dx)) * (1 - Math.abs(dy)) * (1 - Math.abs(dz));
-      const sees = seen(dx, this.probes[at + 12 + (dx > 0 ? 1 : 0)] ?? 0)
-        * seen(dy, this.probes[at + 14 + (dy > 0 ? 1 : 0)] ?? 0)
-        * seen(dz, this.probes[at + 16 + (dz > 0 ? 1 : 0)] ?? 0);
-      // A probe behind the surface answers for less of its light.
+      const reachX = this.probes[at + 12 + (dx > 0 ? 1 : 0)] ?? 0;
+      const reachY = this.probes[at + 14 + (dy > 0 ? 1 : 0)] ?? 0;
+      const reachZ = this.probes[at + 16 + (dz > 0 ? 1 : 0)] ?? 0;
+      const sees = seen(dx, reachX) * seen(dy, reachY) * seen(dz, reachZ);
+      const past = Math.max(0, Math.abs(dx) - reachX) + Math.max(0, Math.abs(dy) - reachY) + Math.max(0, Math.abs(dz) - reachZ);
+      // A probe behind the surface answers for little of its light: it stands in the next room more often than not.
       const tx = -dx * spacing[0];
       const ty = -dy * spacing[1];
       const tz = -dz * spacing[2];
       const wrap = 0.5 + (0.5 * (tx * nx + ty * ny + tz * nz)) / Math.max(1e-4, Math.hypot(tx, ty, tz));
-      const w = near * (sees * (wrap * wrap + 0.15) + UNSEEN) + 1e-7;
+      const w = near * (wrap * wrap * wrap + 0.02) * (sees + UNSEEN * 2 ** (-HIDING * past)) + 1e-9;
       total += w;
       for (let c = 0; c < 3; c += 1) {
         const mean = (this.probes[at + 4 * c] ?? 0) * w;

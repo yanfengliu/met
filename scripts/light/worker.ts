@@ -11,6 +11,7 @@ import type { Lamp } from '../../src/model/lamps.js';
 import type * as LampsModule from './lamp-light.js';
 import type * as RandomModule from './random.js';
 import type * as SightModule from './sight.js';
+import type * as StandModule from './stand.js';
 import type * as TracerModule from './tracer.js';
 import type { TriangleSet } from './tracer.js';
 import type { LightScene } from './scene.js';
@@ -20,6 +21,7 @@ const { KIND, Tracer, channel } = await load<typeof TracerModule>('./tracer.ts')
 const { Random, evenly } = await load<typeof RandomModule>('./random.ts');
 const { LampLight } = await load<typeof LampsModule>('./lamp-light.ts');
 const { Views, fitBox } = await load<typeof SightModule>('./sight.ts');
+const { Stands } = await load<typeof StandModule>('./stand.ts');
 const { ClearSky, GROUND_ALBEDO, SUN_LIGHT } = await load<typeof Daylight>('../../src/viewer/light/daylight.ts');
 const { FieldReader, LIFT, PROBE_FLOATS, REACH } = await load<typeof FieldModule>('../../src/viewer/light/field.ts');
 
@@ -116,100 +118,50 @@ const reaches = new Float32Array(mine.length * 6);
 const firstDoubt = new Float32Array(mine.length);
 let kept = 0;
 
-function probeAt(index: number): [number, number, number, Grid] {
+function probeAt(index: number): [number, number, number, Grid, readonly [number, number, number]] {
   let g = job.grids.length - 1;
   while (g > 0 && index < (starts[g] ?? 0)) g -= 1;
   const grid = job.grids[g];
   if (grid === undefined) throw new Error('light worker: a probe outside every grid.');
   const local = index - (starts[g] ?? 0);
   const [nx, ny] = grid.size;
+  const cell = [local % nx, Math.floor(local / nx) % ny, Math.floor(local / (nx * ny))] as const;
   return [
-    grid.origin[0] + grid.spacing[0] * (local % nx),
-    grid.origin[1] + grid.spacing[1] * (Math.floor(local / nx) % ny),
-    grid.origin[2] + grid.spacing[2] * Math.floor(local / (nx * ny)),
+    grid.origin[0] + grid.spacing[0] * cell[0],
+    grid.origin[1] + grid.spacing[1] * cell[1],
+    grid.origin[2] + grid.spacing[2] * cell[2],
     grid,
+    cell,
   ];
 }
 
 const AXES = [[-1, 0, 0], [1, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1]] as const;
 
-/** How far a probe sees along each axis, in grid steps: the middle one of five rays side by side, so that a thin post does not count as a wall. */
-function look(slot: number, x: number, y: number, z: number, grid: Grid): void {
+const stands = new Stands(tracer, job.set, LIFT, evenly(120, job.seed + 2), evenly(24, job.seed + 3));
+const views = new Views(2 * 8 * 120 + 27);
+
+/**
+ * How far a probe that stands on `stand` sees along each axis, in grid steps from its grid point `at`: the middle one of five rays side by side, so that a thin post
+ * does not count as a wall. Then the box these make is fitted to what it is asked about (./sight.ts).
+ */
+function look(slot: number, stand: StandModule.Place, at: StandModule.Place, grid: Grid): void {
   AXES.forEach(([ax, ay, az], i) => {
     const step = Math.abs(ax) * grid.spacing[0] + Math.abs(ay) * grid.spacing[1] + Math.abs(az) * grid.spacing[2];
+    const ahead = (ax * (stand[0] - at[0]) + ay * (stand[1] - at[1]) + az * (stand[2] - at[2])) / step;
     const found: number[] = [];
     for (let k = 0; k < 5; k += 1) {
       const a = k === 0 ? 0 : (k & 1 ? 1 : -1) * 0.22;
       const b = k === 0 ? 0 : (k > 2 ? 1 : -1) * 0.22;
-      const ox = x + (ax === 0 ? a : 0) * grid.spacing[0];
-      const oy = y + (ay === 0 ? (ax === 0 ? b : a) : 0) * grid.spacing[1];
-      const oz = z + (az === 0 ? b : 0) * grid.spacing[2];
+      const ox = stand[0] + (ax === 0 ? a : 0) * grid.spacing[0];
+      const oy = stand[1] + (ay === 0 ? (ax === 0 ? b : a) : 0) * grid.spacing[1];
+      const oz = stand[2] + (az === 0 ? b : 0) * grid.spacing[2];
       const hit = tracer.first(ox, oy, oz, ax, ay, az, step * REACH);
-      found.push(hit === -1 ? REACH : tracer.side < 0 && (job.set.words[hit] ?? 0) >>> 24 === 0 ? 0 : tracer.t / step);
+      found.push(hit === -1 ? REACH : tracer.side < 0 && (job.set.words[hit] ?? 0) >>> 24 === KIND.solid ? 0 : Math.max(0, tracer.t / step + ahead));
     }
     found.sort((p, q) => p - q);
     reaches[slot * 6 + i] = found[2] ?? 0;
   });
-  if (job.fit) fitBox(viewsFrom(x, y, z, grid), reaches, slot * 6, REACH);
-}
-
-/** Where a surface may stand that asks this probe: along these directions, through what is in the way. */
-const about = evenly(56, job.seed + 2);
-const views = new Views(4 * 56 + 27);
-
-/** The points the page may ask a probe about, as src/viewer/light/field.ts places them: off every surface within a step of it, seen or not; and, for what moves about, a few in the open. */
-function viewsFrom(x: number, y: number, z: number, grid: Grid): SightModule.Views {
-  const [sx, sy, sz] = grid.spacing;
-  const lift = Math.min(sx, sy, sz) * LIFT;
-  views.count = 0;
-  const ask = (px: number, py: number, pz: number, weight: number): void => {
-    if (py < grid.origin[1] - grid.below) return;
-    const [ax, ay, az] = [px - x, py - y, pz - z];
-    // Under its lowest probes a grid answers as at them.
-    const [ox, oy, oz] = [ax / sx, (Math.max(py, grid.origin[1]) - y) / sy, az / sz];
-    if (Math.max(Math.abs(ox), Math.abs(oy), Math.abs(oz)) >= 1) return;
-    const d = Math.max(1e-6, Math.hypot(ax, ay, az));
-    views.add(ox, oy, oz, tracer.clear(x, y, z, ax / d, ay / d, az / d, d), weight);
-  };
-  for (let i = 0; i < about.length; i += 3) {
-    const [dx, dy, dz] = [about[i] ?? 0, about[i + 1] ?? 0, about[i + 2] ?? 0];
-    const far = 1.25 / Math.max(Math.abs(dx) / sx, Math.abs(dy) / sy, Math.abs(dz) / sz);
-    let from = 0;
-    for (let k = 0; k < 4 && from < far; k += 1) {
-      const hit = tracer.first(x + dx * from, y + dy * from, z + dz * from, dx, dy, dz, far - from);
-      if (hit === -1) break;
-      const t = from + tracer.t;
-      normalOf(hit, face);
-      const cosine = face[0] * dx + face[1] * dy + face[2] * dz;
-      // Even over the surfaces, not over the sphere: a far or slanting one is met by fewer rays.
-      const weight = Math.min(6, (t / Math.min(sx, sy, sz)) ** 2 / Math.max(0.12, Math.abs(cosine)));
-      ask(x + dx * t + face[0] * lift, y + dy * t + face[1] * lift, z + dz * t + face[2] * lift, weight);
-      if ((job.set.words[hit] ?? 0) >>> 24 === KIND.sheet) ask(x + dx * t - face[0] * lift, y + dy * t - face[1] * lift, z + dz * t - face[2] * lift, weight);
-      from = t + 2e-3;
-    }
-  }
-  for (let i = 0; i < 27; i += 1) if (i !== 13) ask(x + ((i % 3) - 1) * 0.6 * sx, y + ((Math.floor(i / 3) % 3) - 1) * 0.6 * sy, z + (Math.floor(i / 9) - 1) * 0.6 * sz, 0.15);
-  return views;
-}
-
-const face: [number, number, number] = [0, 0, 0];
-/** The unit normal of a triangle's front into `out`. */
-function normalOf(hit: number, out: [number, number, number]): void {
-  const { triangles } = job.set;
-  const e = hit * 9;
-  const ax = triangles[e + 3] ?? 0;
-  const ay = triangles[e + 4] ?? 0;
-  const az = triangles[e + 5] ?? 0;
-  const bx = triangles[e + 6] ?? 0;
-  const by = triangles[e + 7] ?? 0;
-  const bz = triangles[e + 8] ?? 0;
-  const nx = ay * bz - az * by;
-  const ny = az * bx - ax * bz;
-  const nz = ax * by - ay * bx;
-  const n = 1 / Math.max(1e-20, Math.hypot(nx, ny, nz));
-  out[0] = nx * n;
-  out[1] = ny * n;
-  out[2] = nz * n;
+  if (job.fit) fitBox(stands.viewsFrom(stand, at, grid, views), reaches, slot * 6, REACH);
 }
 
 /** What one ray brings: the light of sun and sky, that of lamps and glowing ceilings, and, off a surface, where it struck and how much that sends back this way. */
@@ -235,7 +187,7 @@ function send(x: number, y: number, z: number, dx: number, dy: number, dz: numbe
   const kind = word >>> 24;
   const front = tracer.side >= 0;
   if (!front && kind === KIND.solid) return 'inside';
-  normalOf(hit, facing);
+  [facing[0], facing[1], facing[2]] = stands.normal(hit);
   if (!front) for (let k = 0; k < 3; k += 1) facing[k] = -(facing[k] ?? 0);
   const [nx, ny, nz] = facing;
   const px = x + dx * tracer.t + nx * 2e-3;
@@ -260,7 +212,9 @@ function send(x: number, y: number, z: number, dx: number, dy: number, dz: numbe
 }
 
 function gather(slot: number, index: number): void {
-  const [x, y, z, grid] = probeAt(index);
+  const [gx, gy, gz, grid, cell] = probeAt(index);
+  const stand = stands.of(grid, ...cell);
+  const [x, y, z] = stand;
   const random = new Random(Math.imul(index + 1, 0x9e3779b1) ^ job.seed);
   firsts[slot] = kept;
   const at = slot * 12;
@@ -317,7 +271,7 @@ function gather(slot: number, index: number): void {
   firstDoubt[slot] = Math.max(0, squares / sent - ((bright[4] ?? 0) / sent) ** 2) / sent;
   lamps.seenFrom(x, y, z, (r, g, b, dx, dy, dz) => { put([r, g, b], dx, dy, dz, fixed, at, 1); });
   if (inside > 0.25 * job.rays && inside > 0.35 * solid) reaches.fill(0, slot * 6, slot * 6 + 6);
-  else look(slot, x, y, z, grid);
+  else look(slot, stand, [gx, gy, gz], grid);
 }
 
 /** One more bounce: the fixed light, and what each place met sends back of the light the last result says it gets. */

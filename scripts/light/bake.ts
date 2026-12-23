@@ -1,5 +1,5 @@
 /**
- * npm run light: traces the museum's light and writes the field the page reads (src/viewer/light/field-data-*.ts). About a minute on 16 threads.
+ * npm run light: traces the museum's light and writes the field the page reads (src/viewer/light/field-data-*.ts). About two minutes on 16 threads.
  * It builds the model the page builds, sends rays from every probe of its grids, follows the light through its bounces until they stop changing the
  * result, and packs the probes. No browser, no graphics card, no network; the same model and seed give the same bytes.
  * Options: --rays=256 --extra=1024 --seed=1 --threads=16 --out=<folder> --draft (a coarser field for a quick look), --check (afterwards, holds the field

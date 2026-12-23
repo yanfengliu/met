@@ -71,6 +71,14 @@ describe('the light on a surface', () => {
     room.irradiance(1.3, 1.5, 1.5, -1, 0, 0, out);
     expect(out[1]).toBeGreaterThan(9.5);
   });
+  it('comes from the probe that is least hidden, where none sees the place', () => {
+    const grid: Grid = { origin: [0, 0, 0], spacing: [1, 1, 1], size: [4, 4, 4], below: 0 };
+    // Every probe is buried but the one at (1, 1, 1), which sees a third of a step.
+    const room = field(grid, (x, y, z) => (x === 1 && y === 1 && z === 1 ? [...even(3), 1.5, 0.3, 1.5, 1.5, 1.5, 1.5] : [...even(0.1), 0, 0, 0, 0, 0, 0]));
+    const out = new Float32Array(3);
+    room.irradiance(1.55, 1.2, 1.2, 0, 0, 0, out);
+    expect(out[1]).toBeGreaterThan(2);
+  });
 });
 
 describe('the traced field', () => {

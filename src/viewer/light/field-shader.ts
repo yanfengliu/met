@@ -8,7 +8,7 @@
  */
 import { ShaderChunk } from 'three';
 
-import { FOOT, LIFT, REACH, UNSEEN, packed } from './field.js';
+import { FOOT, HIDING, LIFT, REACH, UNSEEN, packed } from './field.js';
 import type { Grid } from './field.js';
 
 const vec = (v: readonly number[]): string => `vec3(${v.map((n) => n.toFixed(5)).join(', ')})`;
@@ -58,11 +58,13 @@ function reader(grids: readonly Grid[], open: readonly number[]): string {
       // How far this probe sees toward the point on each axis (./field.ts REACH in 15 parts).
       uvec3 side = uvec3(greaterThan(d, vec3(0.)));
       uvec3 far = (uvec3(w.a) >> (uvec3(8u, 16u, 24u) + 4u * side)) & 15u;
-      vec3 seen = clamp((vec3(far) * ${(REACH / 15).toFixed(4)} + .1 - abs(d)) * 5., 0., 1.);
+      vec3 past = abs(d) - vec3(far) * ${(REACH / 15).toFixed(4)};
+      vec3 seen = clamp((.1 - past) * 5., 0., 1.);
+      past = max(past, 0.);
       vec3 near = 1. - abs(d);
       vec3 to = -d * spacing;
       float wrap = .5 + .5 * dot(to, n) / max(length(to), 1e-4);
-      float weight = near.x * near.y * near.z * (seen.x * seen.y * seen.z * (wrap * wrap + .15) + ${UNSEEN.toFixed(4)}) + 1e-7;
+      float weight = near.x * near.y * near.z * (wrap * wrap * wrap + .02) * (seen.x * seen.y * seen.z + ${UNSEEN.toFixed(4)} * exp2(-${HIDING.toFixed(1)} * (past.x + past.y + past.z))) + 1e-9;
       vec3 light = vec3(uvec3(w.r, w.r >> 9, w.r >> 18) & 511u) * exp2(float(w.r >> 27) - 24.) * weight;
       vec4 a = fieldSigned(w.g);
       vec4 b = fieldSigned(w.b);
