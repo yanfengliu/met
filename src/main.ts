@@ -13,6 +13,7 @@ import { displayOf } from './model/galleries/display.js';
 import { GALLERY_OBJECTS } from './model/galleries/objects.js';
 import { DOORS } from './model/doors.js';
 import { doorLeavesOf } from './model/lib/window.js';
+import { firstModel } from './viewer/first-model.js';
 import { loggia, northropTexture } from './model/roche-north/loggia.js';
 import { cardContent } from './ui/art-card.js';
 import type { ArtCardContent } from './ui/art-card.js';
@@ -52,7 +53,7 @@ const MAX_FRAME_SECONDS = 0.1;
 
 const vec = (v: Vector3): [number, number, number] => [v.x, v.y, v.z];
 
-function boot(mount: MountViewer, upload: UploadTexture): void {
+async function boot(mount: MountViewer, upload: UploadTexture): Promise<void> {
   const query = readQuery();
   const warnings = [...query.warnings];
   let steps = selectSteps(SEQUENCE, query.solo);
@@ -68,7 +69,7 @@ function boot(mount: MountViewer, upload: UploadTexture): void {
   // The model's build alone: modules have already loaded, with whatever geometry they build on import. The 4 s budget gate times readyMs,
   // which runs from navigation start and so includes that (tests/e2e/layout.spec.ts).
   performance.mark('met:build-start');
-  const timeline = new Timeline(steps);
+  const timeline = steps === SEQUENCE ? await firstModel(steps) : new Timeline(steps);
   performance.mark('met:build-end');
   const buildMs = performance.measure('met:build', 'met:build-start', 'met:build-end').duration;
 
@@ -431,8 +432,4 @@ function boot(mount: MountViewer, upload: UploadTexture): void {
   requestAnimationFrame(frame);
 }
 
-try {
-  Viewer.start(boot);
-} catch (error) {
-  showError(error);
-}
+Viewer.start(boot).catch(showError);

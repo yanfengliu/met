@@ -59,9 +59,9 @@ function record(extension: string, fail = false) {
 }
 
 describe('preparing the room programs', () => {
-  it.each(['EXT_color_buffer_float', 'EXT_color_buffer_half_float'])('links for %s before building and releases after lighting', extension => {
+  it.each(['EXT_color_buffer_float', 'EXT_color_buffer_half_float'])('links for %s before building and releases after lighting', async extension => {
     const r = record(extension);
-    withRoomPrograms(r.renderer, () => {
+    await withRoomPrograms(r.renderer, () => {
       r.checkState();
       expect([...r.linked].map(m => m.name)).toEqual(expect.arrayContaining(['PMREM.Background', 'SphericalGaussianBlur', 'PMREMGGXConvolution']));
       expect(r.released.size).toBe(0);
@@ -71,18 +71,18 @@ describe('preparing the room programs', () => {
     expect(r.released).toEqual(r.linked);
   });
 
-  it('leaves unsupported devices on the original hemisphere-only path', () => {
+  it('leaves unsupported devices on the original hemisphere-only path', async () => {
     const r = record('OES_texture_float_linear');
-    withRoomPrograms(r.renderer, () => r.events.push('build'));
+    await withRoomPrograms(r.renderer, () => { r.events.push('build'); });
     r.checkState();
     expect(r.events).toEqual(['build']);
     expect(r.linked.size).toBe(0);
   });
 
-  it.each([true, false])('cleans up when a shader or the model fails (shader failure %s)', shader => {
+  it.each([true, false])('cleans up when a shader or the model fails (shader failure %s)', async shader => {
     const r = record('EXT_color_buffer_float', shader);
-    expect(() => { withRoomPrograms(r.renderer, () => { throw new Error('Model failure'); }); })
-      .toThrow(shader ? 'Shader failure' : 'Model failure');
+    await expect(withRoomPrograms(r.renderer, () => { throw new Error('Model failure'); }))
+      .rejects.toThrow(shader ? 'Shader failure' : 'Model failure');
     r.checkState();
     expect(r.events.at(-1)).toBe('dispose target');
     expect(r.linked.size).toBeGreaterThan(0);

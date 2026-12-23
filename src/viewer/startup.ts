@@ -59,16 +59,16 @@ function submit(renderer: WebGLRenderer, generator: PMREMGenerator, room: RoomEn
 
 /** Keep the prelinked materials alive until the real environment has acquired
  * its programs. Disposing them earlier drops the program cache's last references. */
-export function withRoomPrograms(renderer: WebGLRenderer, build: () => void): void {
+export async function withRoomPrograms(renderer: WebGLRenderer, build: () => void | Promise<void>): Promise<void> {
   if (!supportsRoomReflections(renderer.extensions)) {
-    build();
+    await build();
     return;
   }
   const room = new RoomEnvironment();
   const generator = new PMREMGenerator(compiler(renderer));
   try {
     submit(renderer, generator, room);
-    build();
+    await build();
   } finally {
     generator.dispose();
     room.dispose();

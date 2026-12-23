@@ -2,6 +2,7 @@
  * One instance at the artwork's scale. Keep the catalogue material for the other works. */
 import { BufferAttribute, BufferGeometry, MeshStandardMaterial } from 'three';
 
+import type { FormShape } from '../../../build/forms.js';
 import { exhibitLight } from '../exhibit-light.js';
 import type { CatalogueEntry } from '../types.js';
 import { carving, carvingDetail } from './form.js';
@@ -10,12 +11,12 @@ import { plainAddress, surface } from './surface.js';
 
 const geometries = new Map<number, BufferGeometry>();
 
-export function carvingGeometry(entry: CatalogueEntry): BufferGeometry | undefined {
+export function carvingGeometry(entry: CatalogueEntry, prepared?: FormShape): BufferGeometry | undefined {
   const found = geometries.get(entry.id);
   if (found) return found;
   const detail = carvingDetail(entry.id, entry.size);
   if (detail === undefined) return;
-  const { position, normal, colour, finish, index } = carving(detail.record, false);
+  const { position, normal, colour, finish, index } = prepared ?? carving(detail.record, false);
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(position, 3));
   g.setAttribute('normal', new BufferAttribute(normal, 3));

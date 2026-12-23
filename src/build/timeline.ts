@@ -11,7 +11,7 @@ import { batchPieces, setCullBounds } from './batch.js';
 import { foldMaterial, folds, placeOf, slotGeometry } from './detail.js';
 import type { DetailObject } from './detail.js';
 import { collectStep } from './kit.js';
-import type { CollectedPiece } from './kit.js';
+import type { CollectedPiece, CollectedStep } from './kit.js';
 import { materialName } from './sight.js';
 import type { PieceTag, StepDef } from './types.js';
 
@@ -82,13 +82,15 @@ export class Timeline {
   /** The tags of every mesh with a tagged piece, by mesh (`tagOf`). */
   private readonly tagged = new Map<InstancedMesh, readonly (PieceTag | null)[]>();
 
-  constructor(defs: readonly StepDef[]) {
+  /** The page can collect the early architecture while the workers carve.
+   * Consume each result once, always batching in the original sequence. */
+  constructor(defs: readonly StepDef[], prepared?: ReadonlyMap<StepDef, CollectedStep>) {
     this.root.name = 'model';
     const materials = new Set<Material>();
     const steps: BuiltStep[] = [];
     let lightTotal = 0;
     defs.forEach((def, index) => {
-      const built = this.buildStep(def, index, materials);
+      const built = this.buildStep(def, index, materials, prepared?.get(def));
       lightTotal += built.lights.length;
       steps.push(built);
       this.root.add(built.group);
@@ -147,8 +149,8 @@ export class Timeline {
     });
   }
 
-  private buildStep(def: StepDef, index: number, materials: Set<Material>): BuiltStep {
-    const { pieces, lights } = collectStep(def);
+  private buildStep(def: StepDef, index: number, materials: Set<Material>, prepared?: CollectedStep): BuiltStep {
+    const { pieces, lights } = prepared ?? collectStep(def);
     const boxes = pieces.map((piece, i) => {
       const geometry = piece.geometry;
       if (geometry.boundingBox === null) geometry.computeBoundingBox();

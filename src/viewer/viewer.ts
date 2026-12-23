@@ -61,7 +61,7 @@ export class Viewer {
 
   /** The renderer can submit the room's shader programs before the model is
    * ready. Attach its canvas and draw the environment once boot has the bounds. */
-  static start(boot: (mount: MountViewer, upload: UploadTexture) => void): void {
+  static async start(boot: (mount: MountViewer, upload: UploadTexture) => Promise<void>): Promise<void> {
     const renderer = startRenderer();
     try {
       configureStage(renderer, {
@@ -70,8 +70,8 @@ export class Viewer {
         shadowType: PCFShadowMap, shadowAutoUpdate: false,
       });
       renderer.localClippingEnabled = true;
-      withRoomPrograms(renderer, () => {
-        boot((container, model) => new Viewer(container, model, renderer), map => {
+      await withRoomPrograms(renderer, () => {
+        return boot((container, model) => new Viewer(container, model, renderer), map => {
           renderer.initTexture(map);
           renderer.getContext().flush();
         });
