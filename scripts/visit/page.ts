@@ -43,7 +43,7 @@ export async function takeClock(page: Page, door: string): Promise<void> {
         if (!met || !state || !shown || shown.angle === null || !met.walk.eye || !met.walk.look) throw new Error('The page has no walk or no door.');
         const life = (met as Life).life ?? null;
         return { eye: met.walk.eye, look: met.walk.look, angle: state.angle, drawn: shown.angle, grounded: met.walk.onGround,
-          stops: met.eye.stops, target: met.eye.target, crowd: life?.digest ?? null, people: life?.count ?? 0 };
+          stops: met.eye.stops, target: met.eye.target, white: met.eye.white, crowd: life?.digest ?? null, people: life?.count ?? 0 };
       },
       light(size) {
         const canvas = document.querySelector('canvas');

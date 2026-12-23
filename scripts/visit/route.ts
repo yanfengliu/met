@@ -20,10 +20,10 @@ export const KEYS = [
 ] as const;
 /** When E sets the leaves going, how long they swing, and how far. */
 export const OPENS = { at: 5.1, takes: 0.7, to: 90 } as const;
-/** Drags of the free mouse, in seconds and pixels: down to the pulls, up to the vault, and round to the hall's north end. */
+/** Drags of the free mouse, in seconds and pixels: down to the pulls, up to the vault as the leaves part, and round to the hall's north end. */
 export const DRAGS = [
   { from: 3.1, to: 4.5, x: [800, 800], y: [210, 732] },
-  { from: 5.4, to: 6.9, x: [800, 800], y: [732, 112] },
+  { from: 4.9, to: 6.3, x: [800, 800], y: [732, 112] },
   { from: 11.6, to: 13.4, x: [1100, 420], y: [450, 520] },
 ] as const;
 
@@ -50,7 +50,7 @@ export interface Still {
 export const STILLS: readonly Still[] = [
   { name: 'front', query: 'view=ref-front-axis', patches: { attic: [720, 240, 880, 285], frieze: [700, 325, 790, 332], lunette: [780, 410, 820, 460], doorGlass: [740, 575, 760, 600], niche: [590, 480, 615, 500] } },
   { name: 'landing', query: 'cam=2.2,5.6,8,0,6.2,-1.2' },
-  { name: 'hall-north', query: 'view=int-great-hall-floor-north', patches: { wallTop: [100, 330, 200, 420], endLunette: [700, 240, 900, 350] } },
+  { name: 'hall-north', query: 'view=int-great-hall-floor-north', patches: { wallTop: [100, 330, 200, 420], endLunette: [700, 240, 900, 350], litArch: [1190, 60, 1230, 250], behindScreen: [520, 600, 560, 720] } },
   { name: 'doors-shut', query: 'cam=1.4,5.71,-9.5,0,5.1,-1.7&doors=closed' },
   { name: 'doors-open', query: 'cam=1.4,5.71,-9.5,0,5.1,-1.7&doors=open' },
   { name: 'under-the-dome', query: 'cam=3.5,5.71,-12.2,-3,9.5,-24' },
@@ -65,4 +65,6 @@ export const PHOTOGRAPHS: Readonly<Record<string, { readonly photo: number; read
   'front doorGlass': { photo: 0.09, most: 0.3 },
   'front niche': { photo: 0.53, least: 0.4, most: 0.7 },
   'hall-north endLunette': { photo: 0.44, least: 0.25, most: 0.6 },
+  'hall-north litArch': { photo: 2.2, least: 1.4 },
+  'hall-north behindScreen': { photo: 0.09, most: 0.45 },
 };

@@ -58,6 +58,8 @@ async function replay(context: BrowserContext, name: string, hz: number, extra: 
     await takeClock(page, DOOR);
     await page.goto(`${site}?${query}`);
     await untilFrozen(page);
+    // What moves by itself starts over with the walk, whatever the page's first frames took.
+    await page.keyboard.press('r');
     const start = await step(page, 0);
     if (Math.hypot(...start.eye.map((v, k) => v - ([0, 3.63 + 1.6, 6.45][k] ?? 0))) > 0.02) throw new Error(`${name}: the walk starts at ${start.eye.join(', ')}.`);
     const samples: Checks.Sample[] = [];

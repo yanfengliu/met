@@ -6,7 +6,7 @@ import type { Sample } from './checks.js';
 import { DRAGS, KEYS, SECONDS, dragAt } from './route.js';
 
 const at = (z: number, stops = 0, crowd: string | null = null): Sample =>
-  ({ eye: [0, 5.71, z], look: [0, 0, -1], angle: 0, drawn: 0, grounded: true, stops, target: stops, crowd, people: 0 });
+  ({ eye: [0, 5.71, z], look: [0, 0, -1], angle: 0, drawn: 0, grounded: true, stops, target: stops, white: [1, 1, 1], crowd, people: 0 });
 /** A walk at 2 m/s from z = 3, sampled `hz` times a second for two seconds. */
 const walk = (hz: number, late = 0): Sample[] => Array.from({ length: 2 * hz }, (_, i) => at(3 - 2 * ((i + 1) / hz - late), (i + 1) / hz, String(Math.floor((60 * (i + 1)) / hz))));
 

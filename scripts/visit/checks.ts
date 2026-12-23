@@ -11,6 +11,8 @@ export interface Sample {
   /** The eye's exposure and the one it is settling to, in stops. */
   readonly stops: number;
   readonly target: number;
+  /** What the eye multiplies red, green and blue by, to see the light round it as white. */
+  readonly white: readonly number[];
   /** The crowd's state in one word, and its size; null when the page has none. */
   readonly crowd: string | null;
   readonly people: number;
