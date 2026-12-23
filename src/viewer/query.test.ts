@@ -12,7 +12,7 @@ describe('parseQuery', () => {
   });
 
   it('defaults to nothing set', () => {
-    expect(parseQuery('')).toEqual({ shot: false, view: null, cam: null, cut: null, solo: null, noui: false, walk: false, spawn: null, floor: null, doors: null, eye: null, warnings: [] });
+    expect(parseQuery('')).toEqual({ shot: false, view: null, cam: null, cut: null, solo: null, noui: false, walk: false, spawn: null, floor: null, doors: null, eye: null, life: true, seed: 1, step: null, warnings: [] });
   });
 
   it('ignores malformed values with a warning that names the parameter, the value and what is accepted', () => {
@@ -36,6 +36,15 @@ describe('eye=', () => {
     expect(parseQuery('?eye=held')).toMatchObject({ eye: 'held', warnings: [] });
     expect(parseQuery('?eye=settled')).toMatchObject({ eye: 'settled', warnings: [] });
     expect(parseQuery('?eye=shut')).toMatchObject({ eye: null, warnings: ['Query parameter eye="shut" is not a way of seeing; use eye=held or eye=settled. It is ignored.'] });
+  });
+});
+
+describe('the visitors', () => {
+  it('are there unless life=0, from seed 1 unless another is named, and at the step a still picture asks for', () => {
+    expect(parseQuery('?life=0&seed=7&step=600')).toMatchObject({ life: false, seed: 7, step: 600, warnings: [] });
+    const q = parseQuery('?seed=many');
+    expect(q.seed).toBe(1);
+    expect(q.warnings).toEqual(['Query parameter seed="many" is not a whole number; use seed=<0 to 999999999>. It is ignored.']);
   });
 });
 

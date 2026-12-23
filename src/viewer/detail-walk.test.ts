@@ -155,7 +155,7 @@ describe('the detail layer in the page’s frame, on the real walk mode and came
       'if (detail.frame(rig.camera.position, viewer.cut.enabled ? viewer.cut.height : null, query.shot, forward)) needsRender = true;',
       'artLabel.frame(',
       'viewer.render(detail.blends)',
-      'if (readyMs === null && frames >= READY_FRAMES && detail.settled) {',
+      'if (readyMs === null && frames >= READY_FRAMES && detail.settled && ',
     ];
     expect(calls.flatMap((call) => once('the page’s frame', frame, call))).toEqual([]);
     expect([...calls].sort((a, b) => frame.indexOf(a) - frame.indexOf(b)), 'the calls in the order the page’s frame writes them').toEqual(calls);

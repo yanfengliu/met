@@ -18,6 +18,12 @@ export interface Query {
   readonly spawn: string | null;
   /** `all` or a floor id (src/viewer/floors.ts); resolved by `startFloor`, which warns about one that names no floor. */
   readonly floor: string | null;
+  /** `life=0`: no visitors (src/life/visitors.ts). */
+  readonly life: boolean;
+  /** `seed=<n>`: where the visitors go, a whole number. */
+  readonly seed: number;
+  /** `step=<n>`: the step of 1/60 s a still picture shows the visitors at, counted from their start; null for the start itself. */
+  readonly step: number | null;
   /** `doors=open` or `doors=closed`: the state every unlocked door takes at load (src/viewer/doors.ts); null when absent or malformed. */
   readonly doors: 'open' | 'closed' | null;
   /** `eye=held` keeps the exposure the page opened with, `eye=settled` takes each place's at once: the two controls of the walk's replay (scripts/visit). Null: it adapts. */
@@ -54,6 +60,14 @@ function number(params: URLSearchParams, name: string, warnings: string[], unit:
   return null;
 }
 
+function whole(params: URLSearchParams, name: string, warnings: string[]): number | null {
+  const value = params.get(name);
+  if (value === null) return null;
+  if (/^\d{1,9}$/.test(value)) return Number(value);
+  warnings.push(`Query parameter ${name}="${value}" is not a whole number; use ${name}=<0 to 999999999>. It is ignored.`);
+  return null;
+}
+
 /** Parses a query string such as `?view=top&cut=6.5`. Pure: no URL access. */
 export function parseQuery(search: string): Query {
   const params = new URLSearchParams(search);
@@ -81,6 +95,10 @@ export function parseQuery(search: string): Query {
     solo: text('solo'),
     noui: flag(params, 'noui', warnings) === true,
     walk: flag(params, 'walk', warnings) === true,
+    life: flag(params, 'life', warnings) !== false,
+    seed: whole(params, 'seed', warnings) ?? 1,
+    // An old link may still carry the name of a build step here: that says nothing now, and is no mistake.
+    step: /\D/.test(params.get('step') ?? '') ? null : whole(params, 'step', warnings),
     spawn: text('spawn'),
     floor: text('floor'),
     doors: either(params, 'doors', 'a door state', 'open', 'closed', warnings),

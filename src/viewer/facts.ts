@@ -4,6 +4,7 @@
  * done to `window.__met`, however deep, reaches the page's state, and tests still drive it through its real controls.
  */
 import type { Vec3 } from '../build/types.js';
+import type { LifeFacts } from '../life/visitors.js';
 import type { WalkFacts } from '../walk/walk-mode.js';
 import type { DetailFacts } from './detail-layer.js';
 import type { WaterFacts } from './engelhard-water.js';
@@ -86,6 +87,8 @@ export interface MetFacts {
   readonly eye: { readonly stops: number; readonly target: number; readonly light: number; readonly white: readonly number[]; readonly still: boolean };
   /** Whether the clouds are painted to the end (src/viewer/light/clouds.ts): a second or so after the first frame. */
   readonly sky: { readonly whole: boolean };
+  /** The visitors (src/life/visitors.ts, `LifeFacts`): how many, their seed, step and digest, and what the last frame drew of them; null with `life=0`. */
+  readonly life: LifeFacts | null;
   readonly perf: {
     /**
      * Milliseconds of the model's build: every step's `build` and its meshes (performance marks met:build-start, met:build-end).

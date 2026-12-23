@@ -3,7 +3,7 @@
  * Frames render on demand: when the camera, the cut, the doors, the sight filter's masks, the detail layer's forms or the size changed, and for the
  * first 5 frames, after which `window.__shotReady` is set once every detailed form the eye wants is drawn.
  */
-import { helper, helpersHere } from './viewer/head-start.js';
+import { grown, helper, helpersHere } from './viewer/head-start.js';
 
 import { Ray, Vector3 } from 'three';
 
@@ -20,6 +20,7 @@ import { help } from './viewer/help.js';
 import { Helpers } from './viewer/helpers.js';
 import { cardContent } from './ui/art-card.js';
 import type { ArtCardContent } from './ui/art-card.js';
+import { Visitors, order } from './life/visitors.js';
 import { showError } from './ui/error-panel.js';
 import { installStyles } from './ui/styles.js';
 import { createUi } from './ui/ui.js';
@@ -59,7 +60,7 @@ const MAX_FRAME_SECONDS = 0.1;
 
 const vec = (v: Vector3): [number, number, number] => [v.x, v.y, v.z];
 
-async function boot({ mount, drawn }: Boot, helpers: Helpers): Promise<void> {
+async function boot({ mount, drawn, surrounded }: Boot, helpers: Helpers): Promise<void> {
   const query = readQuery();
   const warnings = [...query.warnings];
   let steps = selectSteps(SEQUENCE, query.solo);
@@ -67,6 +68,12 @@ async function boot({ mount, drawn }: Boot, helpers: Helpers): Promise<void> {
     warnings.push(`Query parameter solo="${String(query.solo)}" names no chapter; use one of ${chapterRanges(SEQUENCE).map((r) => r.chapter.id).join(', ')}. It is ignored.`);
     steps = SEQUENCE;
   }
+
+  // The visitors' parts are made by workers meanwhile, so that people stand there soon after the building does. They keep out of a chapter shown by itself.
+  const parts = query.life && steps === SEQUENCE ? order() : null;
+
+  const available = steps.length === SEQUENCE.length;
+  if (available) surrounded();
 
   // The traced light comes beside the model. It was traced for the whole museum, so chapters on their own stand in open air instead.
   const light = steps === SEQUENCE ? loadField((field) => helpers.ask('field', field)) : Promise.resolve(openAir());
@@ -97,10 +104,9 @@ async function boot({ mount, drawn }: Boot, helpers: Helpers): Promise<void> {
   // The sight filter (src/viewer/sight-view.ts): walking, a mesh whose material carries a sight distance is hidden, by its layer mask, while the eye
   // is farther from it than that. It refuses here a material that may not carry one, before anything is drawn.
   const sight = new SightView(timeline.steps);
-  const available = steps.length === SEQUENCE.length;
   const viewer = mount(viewport, { light: await light, root: timeline.root, bounds: timeline.bounds, casterBounds: timeline.casterBounds,
     fountains: steps.some(step => step.id === 'collection-engelhard-court'),
-    materials: timeline.materials, capped, showAvenue: available });
+    materials: timeline.materials, capped, showAvenue: available, grown: available ? await grown : undefined });
   viewer.env.shadows.movers.add(doors.root);
   castShadows([...meshes, ...doors.meshes]);
   // The detail layer (src/viewer/detail-layer.ts): near the eye, an object with a detailed form is drawn in it, built in a worker, its cheap form
@@ -109,6 +115,12 @@ async function boot({ mount, drawn }: Boot, helpers: Helpers): Promise<void> {
   const detail = new DetailLayer(timeline.details, new WorkerPool(), { compile: (make) => viewer.compile(make) });
   viewer.scene.add(detail.root);
   viewer.attach(detail.materials);
+  // The visitors (src/life/visitors.ts): a crowd of its own beside the finished building.
+  const life = parts === null ? null : new Visitors(query.seed, query.shot ? (query.step ?? 0) : null, parts, (make) => viewer.compile(make));
+  if (life !== null) {
+    viewer.env.shadows.movers.add(life.root);
+    viewer.attach(life.materials);
+  }
   const rig = viewer.rig;
   // One BVH per geometry serves the zoom's pick, the hit query and the walk's collision (src/walk/bvh-cache.ts).
   const bvhs = new GeometryBvhs();
@@ -181,7 +193,14 @@ async function boot({ mount, drawn }: Boot, helpers: Helpers): Promise<void> {
   const greet = namedView === null && query.cam === null && floorAtLoad.floor === null && !query.walk;
 
   // What moves by itself follows the museum's own clock, which a system set to less motion holds until the user lets it go (docs/design/spec.md, Life).
-  const living = new Living([courtWater(viewer.water)]);
+  const living = new Living([
+    courtWater(viewer.water),
+    (m) => viewer.animate(m.seconds),
+    (m) => {
+      if (m.again) life?.restart();
+      return life?.frame({ ...m, height: viewer.renderer.domElement.height, seconds: m.since }) ?? 'none';
+    },
+  ]);
   // The setting is read once and then heard, never asked again each frame: Chrome sends no change for one that a script has already read.
   const lessMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let calm = lessMotion.matches;
@@ -407,7 +426,7 @@ async function boot({ mount, drawn }: Boot, helpers: Helpers): Promise<void> {
       needsRender = false;
     }
     walk.noteFrame(performance.now() - work);
-    if (readyMs === null && frames >= READY_FRAMES && detail.settled) {
+    if (readyMs === null && frames >= READY_FRAMES && detail.settled && !(query.shot && life?.settled === false)) {
       performance.mark('met:ready');
       readyMs = performance.now();
       viewer.eye.held = query.eye === 'held';
@@ -444,6 +463,7 @@ async function boot({ mount, drawn }: Boot, helpers: Helpers): Promise<void> {
     get detail() { return snapshot(detail.facts); },
     get water() { return snapshot(viewer.water?.facts ?? null); },
     get time() { return snapshot(living.facts); },
+    get life() { return life === null ? null : snapshot(life.facts); },
     get steel() { return snapshot(viewer.steelFacts([...timeline.materials, ...detail.materials])); },
     get eye() { return snapshot({ stops: viewer.eye.stops, target: viewer.eye.target, light: viewer.eye.light, white: viewer.eye.white, still: viewer.eye.still }); },
     get sky() { return snapshot({ whole: viewer.env.skyWhole() }); },

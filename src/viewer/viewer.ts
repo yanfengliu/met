@@ -7,6 +7,8 @@ import { CustomToneMapping, Mesh, PCFShadowMap, PlaneGeometry, SRGBColorSpace, S
 import type { Box3, InstancedMesh, Material, Object3D, Ray } from 'three';
 
 import { configureStage, resizeViewport } from '../simu/render.js';
+import type { Grown } from '../planting/grow.js';
+import { SEEDLING } from '../planting/seedling.js';
 import { Avenue } from './avenue.js';
 import { flatFromFirstCorner } from './flat-corner.js';
 import { FloorMirror } from './floor-mirror.js';
@@ -39,6 +41,8 @@ import type { SteelFacts } from './steel-environment.js';
 export interface ViewerModel {
   readonly fountains?: boolean;
   readonly showAvenue?: boolean;
+  /** What the surroundings are made of (./head-start.ts); without it they are grown when they are made. */
+  readonly grown?: Grown | undefined;
   /** The traced light (./light/light-field.ts). */
   readonly light: LoadedField;
   readonly root: Object3D;
@@ -68,6 +72,8 @@ export interface Boot {
   readonly mount: (container: HTMLElement, model: ViewerModel) => Viewer;
   /** Asks for the shader programs of one step's pieces, as soon as the step is collected (./early-links.ts). */
   readonly drawn: (pieces: Iterable<Drawn>) => void;
+  /** Asks for the programs of all that stands round the museum (./avenue.ts). */
+  readonly surrounded: () => void;
 }
 
 export class Viewer {
@@ -114,6 +120,7 @@ export class Viewer {
       await withSkyPrograms(renderer, () => boot({
         mount: (container, model) => new Viewer(container, model, renderer, cut, contacts, uniforms, programs),
         drawn: (pieces) => { early?.take(pieces); },
+        surrounded: () => { early?.link(new Avenue(SEEDLING)); },
       }));
       early?.close();
     } catch (error) {
@@ -139,7 +146,7 @@ export class Viewer {
 
     this.env = createEnvironment(r, this.scene, model.bounds, model.casterBounds, new LightField(uniforms, model.light));
     this.gaze = new Gaze(this.env.field.reader);
-    this.street = model.showAvenue ? new Avenue() : null;
+    this.street = model.showAvenue ? new Avenue(model.grown) : null;
     if (this.street) this.scene.add(this.street);
     this.contacts?.under(this.env.clearSky);
     this.paving = this.contacts && model.fountains ? new PavingLight(this.scene) : null;
@@ -240,6 +247,11 @@ export class Viewer {
       this.drawnWhite = white;
     }
     return changed;
+  }
+
+  /** Moves the avenue's leaves, jets and cars to `seconds` on the museum's clock. */
+  animate(seconds: number): 'none' | 'seen' {
+    return this.street?.animate(seconds) === true ? 'seen' : 'none';
   }
 
   render(blends: readonly DetailBlend[] = []): void {
