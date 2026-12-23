@@ -12,9 +12,10 @@ import { footprintClearance } from './footprint.js';
 import type { Point } from './footprint.js';
 import { parkY, zoneAt } from './ground.js';
 import { siteMaterials } from './materials.js';
-import { EAST_DRIVE, FOOTPATHS } from './paths.js';
+import { EAST_DRIVE, EAST_DRIVE_WIDTH, FOOTPATHS, FOOTPATH_WIDTH, TRANSVERSE, TRANSVERSE_WIDTH, polylineDistance } from './path-lines.js';
 
-const LAMP = lampPost({ height: 4, detail: 'low' });
+/** The post's iron is plain enough at eight sides; its pale globe stands against the sky, so it is rounder. */
+const LAMP = { post: lampPost({ height: 4, detail: 'low' }).post, lamp: lampPost({ height: 4, detail: 'medium' }).lamp } as const;
 const BENCH = bench({ length: 2, detail: 'low' });
 
 /** OSM bench nodes in the park within the site (world frame, 1 cm). */
@@ -71,8 +72,12 @@ function along(line: readonly Point[], spacing: number, offset: number): Point[]
 
 const fits = ([x, z]: Point): boolean => x > SITE_MIN_X + 1 && x < SITE_MAX_X - 1 && z > SITE_MIN_Z + 1 && zoneAt(x, z) === 'park' && footprintClearance(x, z) > 3;
 
+/** No post stands in a way that another one runs into, nor within 30 cm of its edge. */
+const besideWays = (p: Point): boolean =>
+  polylineDistance(p, EAST_DRIVE) > EAST_DRIVE_WIDTH / 2 + 0.3 && polylineDistance(p, TRANSVERSE) > TRANSVERSE_WIDTH / 2 + 0.3 && FOOTPATHS.every((line) => polylineDistance(p, line) > FOOTPATH_WIDTH / 2 + 0.3);
+
 /** The lamp posts' positions. */
-export const PARK_LAMPS: readonly Point[] = [...FOOTPATHS.flatMap((line) => along(line, 30, 2.7)), ...along(EAST_DRIVE, 36, 5.8)].filter(fits);
+export const PARK_LAMPS: readonly Point[] = [...FOOTPATHS.flatMap((line) => along(line, 30, 2.7)), ...along(EAST_DRIVE, 36, 5.8)].filter((p) => fits(p) && besideWays(p));
 
 export const parkLampsStep: StepDef = {
   id: 'site-park-lamps',

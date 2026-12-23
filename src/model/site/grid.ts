@@ -85,10 +85,9 @@ function clip(polygon: readonly Point[], edge: SlantedEdge, sign: number): Point
 }
 
 function crossing(edge: SlantedEdge, x0: number, x1: number, z0: number, z1: number): boolean {
-  const lo = (u: number, v: number): number => Math.min(u, v);
-  const hi = (u: number, v: number): number => Math.max(u, v);
-  if (hi(edge.a[0], edge.b[0]) <= x0 || lo(edge.a[0], edge.b[0]) >= x1 || hi(edge.a[1], edge.b[1]) <= z0 || lo(edge.a[1], edge.b[1]) >= z1) return false;
-  const s = [side(edge.a, edge.b, x0, z0), side(edge.a, edge.b, x1, z0), side(edge.a, edge.b, x1, z1), side(edge.a, edge.b, x0, z1)];
+  const { a, b } = edge;
+  if (Math.max(a[0], b[0]) <= x0 || Math.min(a[0], b[0]) >= x1 || Math.max(a[1], b[1]) <= z0 || Math.min(a[1], b[1]) >= z1) return false;
+  const s = [side(a, b, x0, z0), side(a, b, x1, z0), side(a, b, x1, z1), side(a, b, x0, z1)];
   return Math.min(...s) < -1e-9 && Math.max(...s) > 1e-9;
 }
 
@@ -140,17 +139,34 @@ export function cellAt(i: number, j: number): Cell | undefined {
 
 // ---------------------------------------------------------------- surfaces
 
+const ZONE_IDS: Readonly<Record<Zone, number>> = { park: 0, walkWest: 1, road: 2, walkEast: 3, driveNorth: 4, driveSouth: 5, islandSouth: 6, mouth: 7 };
+/** One number for a corner of a zone's cells, to a tenth of a millimetre: 23 bits each for X and Z. */
+const cornerKey = (zone: Zone, x: number, z: number): number => (ZONE_IDS[zone] * 2 ** 23 + Math.round((x + 512) * 1e4)) * 2 ** 23 + Math.round((z + 512) * 1e4);
+
+const levels = new Map<number, number>();
+/** The terrain's level at a corner, worked out once. */
+function h(zone: Zone, x: number, z: number, key = cornerKey(zone, x, z)): number {
+  let y = levels.get(key);
+  if (y === undefined) {
+    y = terrainY(zone, x, z);
+    levels.set(key, y);
+  }
+  return y;
+}
+
 /** An indexed surface with smooth normals averaged over its own faces (zones never share vertices, so curbs and walls stay sharp). */
 class Surface {
-  private readonly positions: number[] = [];
-  private readonly indices: number[] = [];
-  private readonly ids = new Map<string, number>();
+  readonly positions: number[] = [];
+  readonly indices: number[] = [];
+  private readonly ids = new Map<number, number>();
 
-  vertex(key: string, x: number, y: number, z: number): number {
+  /** The terrain's corner at (x, z) in a zone. */
+  vertex(zone: Zone, x: number, z: number): number {
+    const key = cornerKey(zone, x, z);
     const known = this.ids.get(key);
     if (known !== undefined) return known;
     const id = this.positions.length / 3;
-    this.positions.push(x, y, z);
+    this.positions.push(x, h(zone, x, z, key), z);
     this.ids.set(key, id);
     return id;
   }
@@ -243,30 +259,30 @@ function buildPad(): BufferGeometry {
   return builder.build();
 }
 
+/** The terrain over the cells of the zones that `lies` holds for. */
+function terrain(lies: (zone: Zone) => boolean): Surface {
+  const surface = new Surface();
+  for (const { x0, x1, z0, z1, zone, cut } of CELLS) {
+    if (zone === null || !lies(zone)) continue;
+    const outline: readonly Point[] = cut?.outside ?? [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+    surface.fan(outline.map(([x, z]) => surface.vertex(zone, x, z)));
+  }
+  return surface;
+}
+
+/** The grass alone as bare points and triangles, for what reads the lawn's level without a mesh (src/planting/lawn-levels.ts). */
+export function grassFaces(): { readonly position: readonly number[]; readonly index: readonly number[] } {
+  const { positions, indices } = terrain(isGrass);
+  return { position: positions, index: indices };
+}
+
 function buildGround(): GroundGeometry {
-  const grass = new Surface();
-  const bare = new Surface();
   const curbs = new MeshBuilder();
   const walls = new MeshBuilder();
   const cuts = new MeshBuilder();
-  const heights = new Map<string, number>();
-  const nodeKey = (zone: Zone, x: number, z: number): string => `${zone}|${x.toFixed(4)}|${z.toFixed(4)}`;
-  const h = (zone: Zone, x: number, z: number): number => {
-    const key = nodeKey(zone, x, z);
-    let y = heights.get(key);
-    if (y === undefined) {
-      y = terrainY(zone, x, z);
-      heights.set(key, y);
-    }
-    return y;
-  };
-
   for (const cell of CELLS) {
     const { x0, x1, z0, z1, zone } = cell;
     if (zone === null) continue;
-    const surface = isGrass(zone) ? grass : bare;
-    const outline: readonly Point[] = cell.cut?.outside ?? [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
-    surface.fan(outline.map(([x, z]) => surface.vertex(nodeKey(zone, x, z), x, h(zone, x, z), z)));
     if (cell.cut !== null) {
       // The excavation along the slanted line: the outline's points that lie on it, facing the inside part.
       const { a, b } = cell.cut.edge;
@@ -288,6 +304,7 @@ function buildGround(): GroundGeometry {
       [0, -1],
     ] as const) {
       const other = cellAt(cell.i + di, cell.j + dj);
+      if (other?.zone === zone && other.cut === null) continue;
       const p: Point = di === 1 ? [x1, z0] : di === -1 ? [x0, z1] : dj === 1 ? [x1, z1] : [x0, z0];
       const q: Point = di === 1 ? [x1, z1] : di === -1 ? [x0, z0] : dj === 1 ? [x0, z1] : [x1, z0];
       const toward: Point = [di, dj];
@@ -296,7 +313,7 @@ function buildGround(): GroundGeometry {
         wallQuad(cuts, p, q, PAD_Y, h(zone, p[0], p[1]), PAD_Y, h(zone, q[0], q[1]), toward);
         continue;
       }
-      if (other.cut !== null || other.zone === null || other.zone === zone || di < 0 || dj < 0) continue;
+      if (other.cut !== null || other.zone === null || di < 0 || dj < 0) continue;
       // One face per shared edge, from the lower zone's level up to the higher one's, facing the lower zone.
       const a0 = h(zone, p[0], p[1]);
       const a1 = h(zone, q[0], q[1]);
@@ -310,7 +327,7 @@ function buildGround(): GroundGeometry {
     }
   }
   // The terrain and the pad are sheets, surfaces with no inside (../lib/sheet.ts); the curbs, walls and cuts are faces along vertical lines.
-  return { grass: sheet(grass.build()), bare: sheet(bare.build()), curbs: sheet(curbs.build()), walls: sheet(walls.build()), cuts: sheet(cuts.build()), pad: sheet(buildPad()) };
+  return { grass: sheet(terrain(isGrass).build()), bare: sheet(terrain((zone) => !isGrass(zone)).build()), curbs: sheet(curbs.build()), walls: sheet(walls.build()), cuts: sheet(cuts.build()), pad: sheet(buildPad()) };
 }
 
 let ground: GroundGeometry | null = null;

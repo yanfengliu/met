@@ -1,0 +1,165 @@
+/**
+ * The planting drawn outside the build's timeline: each kind of plant is one crown mesh (./crown.ts) set down many times, and every plant draws the share of
+ * its cards that its distance from the eye asks for (`keepAt`). Plants of a kind with about the same share go down in one draw call; the shader does the
+ * rest, so a plant moving from one call to the next does not change on screen.
+ */
+import { BufferGeometry, Color, Group, InstancedMesh, Sphere, Vector3 } from 'three';
+import type { Material, Matrix4 } from 'three';
+
+import { geometryOf } from './arrays.js';
+import { CARD_INDICES } from './crown.js';
+import type { CrownMesh } from './crown.js';
+import { KEEP, TWIGS_TO, keepAt } from './leaf-material.js';
+import { plantMatrix } from './plants.js';
+import type { Plant } from './plants.js';
+import type { Sight } from './sight.js';
+
+/**
+ * The most of a crown each draw call shows, by kind: plants drawing no more than a share of their cards go into its call. A choice between triangles and calls,
+ * made where the plaza is dearest: many steps for the planes, which stand near and along the whole avenue, fewer for the lindens' two short rows, the park's
+ * far trees and the beds' low plants.
+ */
+export const SHARES = { street: [1, 0.64, 0.32, 0.13, KEEP.least], close: [1, 0.5, 0.17], wide: [1, 0.62, 0.26, KEEP.least], low: [1, 0.34, KEEP.least] } as const;
+
+/** The plants of a call go into the next richer one in use where that draws no more than this many cards over: they cost less than a call. */
+const SPARE = 620;
+
+/** One draw call's plants. Its buffers are written only where the list of them changes, so standing still costs nothing. */
+class Roster {
+  readonly mesh: InstancedMesh;
+  private readonly held: Int32Array;
+  private count = 0;
+  private stale = false;
+
+  constructor(name: string, geometry: BufferGeometry, material: Material, plants: readonly Plant[]) {
+    this.mesh = new InstancedMesh(geometry, material, plants.length);
+    this.mesh.name = name;
+    this.mesh.receiveShadow = true;
+    this.mesh.frustumCulled = false;
+    this.mesh.matrixAutoUpdate = false;
+    this.mesh.visible = false;
+    this.mesh.count = 0;
+    if (plants.some((p) => p.tint !== undefined)) this.mesh.setColorAt(0, new Color(1, 1, 1));
+    this.held = new Int32Array(plants.length).fill(-1);
+  }
+
+  begin(): void {
+    this.count = 0;
+  }
+
+  add(k: number, plant: Plant, matrix: Matrix4): void {
+    const at = this.count;
+    this.count += 1;
+    if (this.held[at] === k) return;
+    this.held[at] = k;
+    this.mesh.setMatrixAt(at, matrix);
+    if (this.mesh.instanceColor !== null) this.mesh.setColorAt(at, new Color(...(plant.tint ?? [1, 1, 1])));
+    this.stale = true;
+  }
+
+  end(): void {
+    this.mesh.count = this.count;
+    this.mesh.visible = this.count > 0;
+    if (!this.stale) return;
+    this.stale = false;
+    this.mesh.instanceMatrix.needsUpdate = true;
+    if (this.mesh.instanceColor !== null) this.mesh.instanceColor.needsUpdate = true;
+  }
+}
+
+/** The balls the plants of a mesh stand in, and their matrices. */
+function standing(plants: readonly Plant[], geometry: BufferGeometry): readonly { readonly plant: Plant; readonly matrix: Matrix4; readonly ball: Sphere }[] {
+  if (geometry.boundingSphere === null) geometry.computeBoundingSphere();
+  const own = geometry.boundingSphere ?? new Sphere(new Vector3(), 20);
+  return plants.map((plant) => {
+    const matrix = plantMatrix(plant);
+    return { plant, matrix, ball: own.clone().applyMatrix4(matrix) };
+  });
+}
+
+/** Stems and limbs of trees that stand outside the model, each drawn while its foot is within `to` metres of the eye. */
+export class StemLayer extends Group {
+  private readonly plants: ReturnType<typeof standing>;
+  private readonly roster: Roster;
+  private readonly to: number;
+
+  constructor(name: string, geometry: BufferGeometry, material: Material, plants: readonly Plant[], to: number) {
+    super();
+    this.name = name;
+    this.plants = standing(plants, geometry);
+    this.roster = new Roster(`${name}#0`, geometry, material, plants);
+    this.to = to;
+    this.add(this.roster.mesh);
+  }
+
+  update(sight: Sight): void {
+    this.roster.begin();
+    this.plants.forEach(({ plant, matrix, ball }, k) => {
+      if (ball.center.distanceTo(sight.eye) < this.to && sight.sees(ball)) this.roster.add(k, plant, matrix);
+    });
+    this.roster.end();
+  }
+}
+
+export class LeafLayer extends Group {
+  /** How far off the nearest plant drawn stands, metres. */
+  nearest = Infinity;
+  private readonly plants: ReturnType<typeof standing>;
+  private readonly calls: readonly Roster[];
+  private readonly shares: readonly number[];
+  /** How many cards each call draws of a plant, and the plants it holds for the picture being sorted, by number. */
+  private readonly cards: readonly number[];
+  private readonly held: readonly number[][];
+  private readonly small: number;
+
+  /** `small` is the material's own (./leaf-material.ts, LeafSurface). */
+  constructor(name: string, mesh: CrownMesh, material: Material, plants: readonly Plant[], shares: readonly number[], small = 1) {
+    super();
+    this.name = name;
+    this.small = small;
+    this.shares = shares;
+    this.cards = shares.map((share) => Math.ceil(mesh.cards * share));
+    this.held = shares.map(() => []);
+    const whole = geometryOf(mesh);
+    this.plants = standing(plants, whole);
+    this.calls = this.cards.map((cards, k) => {
+      const part = new BufferGeometry();
+      for (const [key, attribute] of Object.entries(whole.attributes)) part.setAttribute(key, attribute);
+      part.setIndex(whole.getIndex());
+      part.boundingSphere = whole.boundingSphere;
+      part.setDrawRange(0, k === 0 ? mesh.indices : cards * CARD_INDICES);
+      const call = new Roster(`${name}#${String(k)}`, part, material, plants);
+      this.add(call.mesh);
+      return call;
+    });
+  }
+
+  /** Sorts the plants in sight into draw calls, but for those from number `own` on when `all` is false. */
+  update(sight: Sight, all = true, own = 0): void {
+    for (const list of this.held) list.length = 0;
+    this.nearest = Infinity;
+    this.plants.forEach(({ plant, ball }, k) => {
+      if ((!all && k >= own) || !sight.sees(ball)) return;
+      const away = Math.hypot(plant.x - sight.eye.x, plant.y - sight.eye.y, plant.z - sight.eye.z);
+      this.nearest = Math.min(this.nearest, away);
+      const keep = this.small === 1 && away < TWIGS_TO ? 1 : keepAt(away * this.small);
+      let to = 0;
+      while (to + 1 < this.calls.length && keep <= (this.shares[to + 1] ?? 0) + 1e-6) to += 1;
+      this.held[to]?.push(k);
+    });
+    for (let from = this.held.length - 1; from > 0; from -= 1) {
+      const few = this.held[from] ?? [];
+      let to = from - 1;
+      while (to >= 0 && this.held[to]?.length === 0) to -= 1;
+      if (to >= 0 && few.length * ((this.cards[to] ?? 0) - (this.cards[from] ?? 0)) < SPARE) this.held[to]?.push(...few.splice(0));
+    }
+    this.calls.forEach((call, to) => {
+      call.begin();
+      for (const k of this.held[to] ?? []) {
+        const own = this.plants[k];
+        if (own !== undefined) call.add(k, own.plant, own.matrix);
+      }
+      call.end();
+    });
+  }
+}

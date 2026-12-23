@@ -13,9 +13,18 @@
 import { Color, MeshStandardMaterial } from 'three';
 import type { Material } from 'three';
 
+import { barkMaterial } from '../../planting/bark.js';
+import { canvasMaterial } from '../../planting/canvas-material.js';
+import { coatMaterial } from '../../planting/coat-material.js';
+import { painted, silted, stony, tarred, trodden, turf } from '../../planting/land-material.js';
+import { gritMaterial } from '../../planting/grit-material.js';
+import { massMaterial } from '../../planting/mass-material.js';
+import { inscribed } from '../../planting/needle-material.js';
+import { flagged, slabbed } from '../../planting/pave-material.js';
+import { givesWay } from '../../planting/presence.js';
 import { surfaced } from '../finishes.js';
 import { palette } from '../palette.js';
-import { fountainSurface } from './water.js';
+import { poolMaterial, streamMaterial } from './water.js';
 
 function surface(name: string, colour: string, roughness: number, castShadow: boolean, metalness = 0): MeshStandardMaterial {
   const material = new MeshStandardMaterial({ name, color: new Color(colour), roughness, metalness });
@@ -36,8 +45,6 @@ function landscapeCopy<T extends Material>(source: T, name: string): T {
   return uncut(material);
 }
 
-const jet = new MeshStandardMaterial({ name: 'siteJet', color: new Color('#eef5f8'), roughness: 0.15, metalness: 0, transparent: true, opacity: 0.7, depthWrite: false });
-jet.userData['castShadow'] = false;
 /** Marks `material` as walked through: foliage. */
 function soft<T extends Material>(material: T): T {
   material.userData['solid'] = false;
@@ -45,57 +52,77 @@ function soft<T extends Material>(material: T): T {
 }
 
 export const siteMaterials = Object.freeze({
-  /** Graded earth under the streets and drives before they are paved. */
-  bareGround: uncut(surface('siteBareGround', '#857a69', 1, false)),
+  /** The bed under the streets and drives. All of it is paved over: only hairlines between slabs show it, so it is as dark as a joint. */
+  bareGround: uncut(surface('siteBareGround', '#4c4a46', 1, false)),
   /** The cut faces of the building excavation round the footprint: the building's works, so cut. */
   excavation: surface('siteExcavation', '#6b5b49', 1, false),
   /** The building pad: a concrete slab at the bottom of the excavation; the building's works, so cut. */
   pad: surface('sitePad', '#b9ae98', 0.95, false),
   /** Manhattan schist outcrops: dark grey with a faint sheen (King of Hearts 2013, the park north of the American Wing). */
-  schist: uncut(surface('siteSchist', '#5f5c58', 0.8, true)),
+  schist: stony(uncut(surface('siteSchist', '#5f5c58', 0.8, false))),
+  /** Cleopatra's Needle and its pedestal: red Aswan granite, greyed by the weather. */
+  needle: inscribed(uncut(surface('siteNeedle', '#a08a78', 0.85, false))),
   /** Retaining walls of the drives and the park's perimeter wall: grey ashlar. */
   wallStone: surfaced(uncut(surface('siteWallStone', '#8a847a', 0.9, true)), 'ashlar'),
   /** Lane markings, crosswalk bars and stop lines. */
-  paint: uncut(surface('sitePaint', '#e6e4dd', 0.7, false)),
+  paint: painted(uncut(surface('sitePaint', '#a9a7a2', 0.8, false))),
   /** The roadway's gutters along the curbs, darker than the lanes. */
-  gutter: uncut(surface('siteGutter', '#454b4e', 0.9, false)),
+  gutter: silted(uncut(surface('siteGutter', '#504e4a', 0.9, false))),
   /** The frosted globes of the park's cast-iron lamp posts. */
   lampGlobe: uncut(surface('siteLampGlobe', '#f1eee4', 0.35, true)),
   /** Park paths: the light asphalt of the orthophoto. */
-  pathAsphalt: uncut(surface('sitePathAsphalt', '#7b7974', 0.95, false)),
-  /** The 2014 plaza's granite paving: a cool mid grey, about 0.7 of the limestone's lightness in Schneider 2019 (paving #7c7f84 by columns #bdb5a8). */
-  plazaGranite: surfaced(uncut(surface('sitePlazaGranite', '#979a9d', 0.75, false)), 'paving'),
-  /** The fountains' dark granite squares (Hałun 2023). */
-  darkGranite: surfaced(uncut(surface('siteDarkGranite', '#3b3d3e', 0.4, false)), 'granite'),
-  /** Fountain jets: clear water. Transparent, so it never casts shadows. */
-  jet: fountainSurface(soft(uncut(jet)), 'jet'),
+  pathAsphalt: trodden(uncut(surface('sitePathAsphalt', '#7b7974', 0.95, false))),
+  /** The 2014 plaza's granite paving, a mid grey (src/planting/pave-material.ts). */
+  plazaGranite: slabbed(uncut(surface('sitePlazaGranite', '#686664', 0.84, false))),
+  /** The fountains' dark granite squares, wet: brown-grey where the water leaves them bare (Hałun 2023). */
+  darkGranite: surfaced(uncut(surface('siteDarkGranite', '#443f3a', 0.55, false)), 'granite'),
+  /** Fountain jets as plain streams of clear water. Transparent, so it never casts shadows. */
+  jet: streamMaterial('siteJet'),
   /** The red angular parasols over the benches (orthophoto 2018, both end pavilions). */
-  parasolRed: uncut(surface('siteParasolRed', '#c3302a', 0.6, true)),
-  /** Decomposed granite under the grove trees (orthophoto 2018). */
-  gravel: uncut(surface('siteGravel', '#958f85', 1, false)),
+  parasolRed: canvasMaterial('siteParasolRed', '#c3302a', [1.8, 2.3], 2.9),
+  /** Fine tan gravel under the grove trees and in the lindens' squares (orthophoto 2018). */
+  gravel: gritMaterial('siteGravel', 'gravel', new Color('#958f85')),
+  /** Bark mulch in the planting beds. */
+  mulch: gritMaterial('siteMulch', 'mulch', new Color('#3f342b')),
   /** The front steps' treads, a shade lighter than the risers (palette granite); Schneider 2019 reads the flight at #716c65..#84827b by columns #bdb5a8. */
   stepTread: surfaced(surface('siteStepTread', '#a39e94', 0.7, true), 'granite'),
-  /** The site's tree crowns, shrubs and hedges: the palette's foliage, as landscape. */
+  /** The palette's foliage, as landscape. No piece of the site has it now, but src/viewer/section-cut.test.ts and src/model/finishes.test.ts name it. */
   // Three.js material copies need their shader hooks attached again.
   foliage: surfaced(landscapeCopy(palette.foliage, 'siteFoliage'), 'foliage'),
-  /** The site's tree trunks: the palette's bark, as landscape. */
-  bark: landscapeCopy(palette.bark, 'siteBark'),
-  /** Curbs, plaza kerbs and benches: the palette's granite, as landscape. */
-  granite: surfaced(landscapeCopy(palette.granite, 'siteGranite'), 'granite'),
+  /** The site's tree trunks: the ridged grey-brown of lindens, elms and oaks. */
+  bark: barkMaterial('siteBark', 'ridged'),
+  /** The London planes' flaking bark: cream and olive among grey. */
+  barkPlane: barkMaterial('siteBarkPlane', 'plane'),
+  /** Curbs, plaza kerbs and benches: grey granite, a shade lighter than the paving. */
+  granite: surfaced(uncut(surface('siteGranite', '#86847f', 0.8, true)), 'granite'),
   /** Fences, lamp posts, bench frames, parasol masts, tables, chairs and light poles: the palette's dark metal, as landscape. */
   metalDark: landscapeCopy(palette.metalDark, 'siteMetalDark'),
+  /** The groves' tables and chairs in grey steel, plain, where the page does not draw its finer ones; and the blocks inside the curb's furniture. */
+  seat: givesWay(uncut(surface('siteSeat', '#8b908e', 0.6, true))),
   /** Park bench seats: the palette's wood, as landscape. */
   wood: landscapeCopy(palette.wood, 'siteWood'),
   /** The lenses of the plaza's light poles: the palette's glass, as landscape. */
   glass: landscapeCopy(palette.glass, 'siteGlass'),
-  /** The plaza fountains' water: the palette's water, as landscape; the building's pools keep the palette's, which is cut. */
-  water: fountainSurface(landscapeCopy(palette.water, 'siteWater'), 'basin'),
-  /** The avenue's sidewalks: the palette's paving, as landscape. */
-  sidewalk: surfaced(landscapeCopy(palette.sidewalk, 'siteSidewalk'), 'paving'),
-  /** A deeper green for some park crowns. */
-  foliageDeep: surfaced(soft(uncut(surface('siteFoliageDeep', '#3d5f2a', 0.9, true))), 'foliage'),
-  /** A second, yellower foliage green, so the park's trees are not all one colour. */
-  foliageLight: surfaced(soft(uncut(surface('siteFoliageLight', '#5b7f34', 0.9, true))), 'foliage'),
-  /** The dark glossy evergreen of the southern magnolias by the steps (Hałun 2023). */
-  foliageDark: surfaced(soft(uncut(surface('siteFoliageDark', '#253f24', 0.7, true))), 'foliage'),
+  /** The plaza fountains' water, a surface of its own; the building's pools keep the palette's, which is cut. */
+  water: poolMaterial('siteWater'),
+  /** The park's lawns within the site, with blades, wear and litter (src/planting/land-material.ts); the colour is their average, which the walls near them take on. */
+  grass: turf(uncut(surface('grass', '#465929', 1, false))),
+  /** The streets and drives: worn city asphalt, a neutral grey. */
+  asphalt: tarred(uncut(surface('asphalt', '#5a5956', 0.93, false))),
+  /** The avenue's sidewalks: concrete flags on the far side, asphalt blocks beside the park (src/planting/pave-material.ts). */
+  walk: flagged(uncut(surface('siteSidewalk', '#676562', 0.85, false))),
+  /** The palette's paving, as landscape. No piece of the site has it now, but src/model/finishes.test.ts names it. */
+  sidewalk: surfaced(landscapeCopy(palette.sidewalk, 'sitePaving'), 'paving'),
+  /** The curb's furniture and the vendors' things, drawn only: every face carries its own colour (src/planting/coat.ts). A walker meets the blocks inside them. */
+  street: soft(uncut(coatMaterial('siteStreet'))),
+  /** The masses of the groves' plane crowns (src/planting/wood.ts), a living leaf's green. */
+  crownPlane: massMaterial('siteFoliagePlane', [0.07, 0.125, 0.034]),
+  /** The clipped lindens' masses. */
+  crownLinden: massMaterial('siteFoliageLinden', [0.06, 0.115, 0.027]),
+  /** The park trees' masses. */
+  crownPark: massMaterial('siteFoliagePark', [0.058, 0.108, 0.026], 0, 0.42),
+  /** The magnolias' masses, which stay near by too: the dark inside of a dense evergreen. */
+  crownMagnolia: massMaterial('siteFoliageMagnolia', [0.02, 0.036, 0.013], 0.72),
+  /** The beds' shrubs, dark inside in the same way. */
+  crownShrub: massMaterial('siteFoliageShrub', [0.034, 0.06, 0.02], 0.8, 0.86, 0.5),
 });

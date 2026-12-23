@@ -5,17 +5,11 @@
  * parasols over the benches before both end pavilions, planting beds along the Hunt extensions with a magnolia at each end of the steps.
  * Nothing stands within 1.5 m of the end pavilions' fronts (Z +9.85..+11.35), where their porches may project (coordinator, 2026-10-11).
  */
-import { Matrix4, Vector3 } from 'three';
+import { Matrix4 } from 'three';
 import type { Material } from 'three';
 
 import type { Kit, StepDef } from '../../build/types.js';
 import {
-  ALLEE_NORTH_MIN_X,
-  ALLEE_ROW_Z_INNER,
-  ALLEE_ROW_Z_OUTER,
-  ALLEE_SOUTH_MAX_X,
-  ALLEE_SPACING,
-  ALLEE_TREES_PER_ROW,
   FOUNTAIN_CENTRE_X,
   FOUNTAIN_CENTRE_Z,
   FOUNTAIN_SIZE,
@@ -27,21 +21,23 @@ import {
   STEPS_BOTTOM_Z,
   STEPS_HALF_WIDTH,
 } from '../frame.js';
-import { hedge, tree } from '../lib/index.js';
-import type { Tree } from '../lib/index.js';
-import { palette } from '../palette.js';
+import { LOW_STRETCH, STRETCH } from '../../planting/beds.js';
+import { BED_SHRUBS } from '../../planting/species.js';
+import { PLAZA_LIGHT, assemble } from '../../planting/street-pieces.js';
+import { WEST_SIDE, coreOf } from '../../planting/street-plan.js';
 import { FRONTAGE, PAVING_GAP, walkWestY } from './ground.js';
 import { CELLS } from './grid.js';
-import { BENCH, CHAIR, PARASOL_CANOPY, PARASOL_MAST, POLE, POLE_LENS, TABLE } from './furniture.js';
+import { BENCH, CHAIR, PARASOL_CANOPY, PARASOL_MAST, POLE_LENS, TABLE } from './furniture.js';
 import { fountainParts } from './fountain.js';
-import { clumps } from './lumps.js';
 import { siteMaterials } from './materials.js';
 import { seeded } from './random.js';
 import { STEPS_BACK_Z } from './steps.js';
 import { UNIT_BLOCK, UNIT_TILE, blockMatrix, planeMatrix, surfaceMatrix } from './tiles.js';
+import { plantMatrix } from '../../planting/plants.js';
+import type { PlantedShape } from '../../planting/plants.js';
 
 /** The plaza's finished level: the granite lies a paving gap above the old sidewalk. */
-const plazaY = (x: number, z: number): number => walkWestY(x, z) + PAVING_GAP;
+export const plazaY = (x: number, z: number): number => walkWestY(x, z) + PAVING_GAP;
 
 export interface Box2 {
   readonly x0: number;
@@ -93,6 +89,9 @@ function frameOf(b: Box2): Matrix4 {
   return planeMatrix((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, plazaY, Math.max(b.x1 - b.x0, b.z1 - b.z0));
 }
 
+/** Where each fountain stands: its square's middle on the paving. */
+export const FOUNTAIN_FRAMES: readonly Matrix4[] = FOUNTAINS.map(frameOf);
+
 export const fountainsStep: StepDef = {
   id: 'plaza-fountains',
   chapter: 'koch-plaza-2014',
@@ -101,10 +100,9 @@ export const fountainsStep: StepDef = {
   detail: 'Two squares of dark granite, 13.8 m across, flank the steps; each holds a round basin over a shallow stone dome, ringed by 48 nozzles.',
   build(kit) {
     const f = fountainParts();
-    FOUNTAINS.forEach((b) => {
-      const m = frameOf(b);
+    FOUNTAIN_FRAMES.forEach((m) => {
       kit.add(f.stone, siteMaterials.darkGranite, m);
-      kit.add(f.nozzles, siteMaterials.darkGranite, m);
+      kit.add(f.nozzles, siteMaterials.street, m);
     });
   },
 };
@@ -117,8 +115,7 @@ export const fountainWaterStep: StepDef = {
   detail: 'Water fills each basin in a thin sheet over the dome while 48 jets arc in from the rim; heated, they run all year.',
   build(kit) {
     const f = fountainParts();
-    FOUNTAINS.forEach((b) => {
-      const m = frameOf(b);
+    FOUNTAIN_FRAMES.forEach((m) => {
       kit.add(f.water, siteMaterials.water, m);
       kit.add(f.jets, siteMaterials.jet, m);
     });
@@ -128,7 +125,7 @@ export const fountainWaterStep: StepDef = {
 // ---------------------------------------------------------------- groves and beds
 
 const BORDER = 0.6;
-const BORDER_HEIGHT = 0.12;
+export const BORDER_HEIGHT = 0.12;
 
 /** A raised rectangle of `fill` over b inside a granite border `width` wide, its top `height` above the paving, tilted with it. */
 function bed(kit: Kit, b: Box2, fill: Material, width: number, height: number): void {
@@ -165,8 +162,23 @@ export function groveTrees(b: Box2): [number, number][] {
   return out;
 }
 
-const SHRUB = hedge({ length: 2.4, height: 0.8, width: 1.3, seed: 4, detail: 'low' });
-const MAGNOLIA_X = 34.0;
+/** The magnolias stand in the inner ends of the facade beds. */
+export const MAGNOLIA_X = 34.0;
+
+/** The facade beds' height above the paving, and the soil in them. */
+const BED = { width: 0.3, height: 0.4 } as const;
+const SOIL = BED.height - 0.04;
+
+/** The shrubs of the facade beds: stretches of one length end to end (src/planting/beds.ts), the low one where a magnolia stands, its foot in the bed. */
+export const BED_PLANTS: readonly PlantedShape[] = FACADE_BEDS.flatMap((b, n) => {
+  const count = Math.floor((b.x1 - b.x0 - 2 * BED.width + 0.6) / STRETCH);
+  const [mid, z] = [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2];
+  return Array.from({ length: count }, (_, k): PlantedShape => {
+    const x = mid + (k - (count - 1) / 2) * STRETCH;
+    const low = Math.abs(Math.abs(x) - MAGNOLIA_X) < STRETCH / 2;
+    return { x, y: plazaY(x, z) + SOIL, z, scale: 1, yaw: 0, shape: low ? LOW_STRETCH : (k + n) % LOW_STRETCH };
+  });
+});
 
 export const grovesStep: StepDef = {
   id: 'plaza-groves',
@@ -179,13 +191,12 @@ export const grovesStep: StepDef = {
       bed(kit, b, siteMaterials.gravel, BORDER, BORDER_HEIGHT);
     });
     FACADE_BEDS.forEach((b) => {
-      bed(kit, b, palette.grass, 0.3, 0.4);
-      const cz = (b.z0 + b.z1) / 2;
-      for (let x = b.x0 + 1.6; x < b.x1 - 1.4; x += 2.6) {
-        if (Math.abs(Math.abs(x + 1.2) - MAGNOLIA_X) < 2.4) continue;
-        kit.add(SHRUB, siteMaterials.foliage, onPlaza(x + 1.2, cz, 0.35));
-      }
+      bed(kit, b, siteMaterials.mulch, BED.width, BED.height);
     });
+    for (const p of BED_PLANTS) {
+      const mass = BED_SHRUBS[p.shape];
+      if (mass !== undefined) kit.add(mass, siteMaterials.crownShrub, plantMatrix(p));
+    }
   },
 };
 
@@ -206,6 +217,36 @@ const POLES: readonly (readonly [number, number])[] = POLE_SPOTS.flatMap(([x, z]
   [-x, z],
 ]);
 
+/** The curb's furniture, the vendors and the plaza's lights, one mesh (src/planting/street-plan.ts). */
+const CURB_THINGS = [...WEST_SIDE, ...POLES.map(([x, z]) => ({ piece: PLAZA_LIGHT, x, y: plazaY(x, z), z, turn: 0 }))];
+const CURBSIDE = assemble(CURB_THINGS).build();
+
+/** The groves' 30 tables, each clear of the trees, and the four chairs drawn up to each, their fronts to it. */
+export const [TABLE_SPOTS, CHAIR_SPOTS] = ((): readonly [readonly Matrix4[], readonly Matrix4[]] => {
+  const random = seeded(2014);
+  const tables: Matrix4[] = [];
+  const chairs: Matrix4[] = [];
+  GROVES.forEach((b) => {
+    const trees = groveTrees(b);
+    const want = tables.length < 30 - 7 * 3 ? 8 : 7;
+    let placed = 0;
+    for (let attempt = 0; attempt < 400 && placed < want; attempt += 1) {
+      const x = b.x0 + 1.6 + (b.x1 - b.x0 - 3.2) * random();
+      const z = b.z0 + 1.6 + (b.z1 - b.z0 - 3.2) * random();
+      if (trees.some(([tx, tz]) => Math.hypot(tx - x, tz - z) < 1.3)) continue;
+      const up = BORDER_HEIGHT - 0.04;
+      tables.push(onPlaza(x, z, up));
+      const turn = random() * Math.PI * 2;
+      for (let c = 0; c < 4; c += 1) {
+        const a = turn + (c * Math.PI) / 2;
+        chairs.push(onPlaza(x + 0.75 * Math.sin(a), z + 0.75 * Math.cos(a), up).multiply(new Matrix4().makeRotationY(a + Math.PI + (random() - 0.5) * 0.4)));
+      }
+      placed += 1;
+    }
+  });
+  return [tables, chairs];
+})();
+
 export const furnitureStep: StepDef = {
   id: 'plaza-furniture',
   chapter: 'koch-plaza-2014',
@@ -223,109 +264,16 @@ export const furnitureStep: StepDef = {
         kit.add(BENCH, siteMaterials.granite, new Matrix4().makeTranslation(x, plazaY(x, BENCH_Z), BENCH_Z));
       }
     }
-    const random = seeded(2014);
-    let tables = 0;
-    GROVES.forEach((b) => {
-      const trees = groveTrees(b);
-      const want = tables < 30 - 7 * 3 ? 8 : 7;
-      let placed = 0;
-      for (let attempt = 0; attempt < 400 && placed < want; attempt += 1) {
-        const x = b.x0 + 1.6 + (b.x1 - b.x0 - 3.2) * random();
-        const z = b.z0 + 1.6 + (b.z1 - b.z0 - 3.2) * random();
-        if (trees.some(([tx, tz]) => Math.hypot(tx - x, tz - z) < 1.3)) continue;
-        const up = BORDER_HEIGHT - 0.04;
-        kit.add(TABLE, siteMaterials.metalDark, onPlaza(x, z, up));
-        const turn = random() * Math.PI * 2;
-        for (let c = 0; c < 4; c += 1) {
-          const a = turn + (c * Math.PI) / 2;
-          // Each chair faces the table: its front (+Z) turned toward the table's centre.
-          const chair = onPlaza(x + 0.75 * Math.sin(a), z + 0.75 * Math.cos(a), up).multiply(new Matrix4().makeRotationY(a + Math.PI + (random() - 0.5) * 0.4));
-          kit.add(CHAIR, siteMaterials.metalDark, chair);
-        }
-        placed += 1;
-      }
-      tables += placed;
-    });
+    // Plain ones: the page draws finer in their place (src/planting/cafe.ts).
+    for (const m of TABLE_SPOTS) kit.add(TABLE, siteMaterials.seat, m);
+    for (const m of CHAIR_SPOTS) kit.add(CHAIR, siteMaterials.seat, m);
+    kit.add(CURBSIDE, siteMaterials.street, new Matrix4());
+    for (const thing of CURB_THINGS) {
+      const core = coreOf(thing);
+      if (core !== null) kit.add(UNIT_BLOCK, siteMaterials.seat, core);
+    }
     for (const [x, z] of POLES) {
-      const m = new Matrix4().makeTranslation(x, plazaY(x, z), z);
-      kit.add(POLE, siteMaterials.metalDark, m);
-      kit.add(POLE_LENS, siteMaterials.glass, m);
+      kit.add(POLE_LENS, siteMaterials.glass, new Matrix4().makeTranslation(x, plazaY(x, z), z));
     }
-  },
-};
-
-// ---------------------------------------------------------------- trees
-
-const GROVE_TREES = [tree({ height: 11, spread: 7.5, seed: 52, detail: 'medium' }), tree({ height: 11, spread: 7.5, seed: 77, detail: 'medium' })];
-/** Southern magnolias (Hałun 2023): a dense, glossy, oval evergreen crown 4.6 m wide and 9 m tall on a short trunk. */
-const MAGNOLIA_CROWN = clumps([
-  { x: 0, y: 0.3, z: 0, r: 0.46, h: 0.3, seed: 51 },
-  { x: -0.12, y: 0.5, z: 0.1, r: 0.38, h: 0.24, seed: 52 },
-  { x: 0.12, y: 0.55, z: -0.1, r: 0.36, h: 0.24, seed: 53 },
-  { x: 0, y: 0.72, z: 0.05, r: 0.3, h: 0.2, seed: 54 },
-  { x: 0.05, y: 0.86, z: -0.03, r: 0.18, h: 0.13, seed: 55 },
-]);
-const MAGNOLIA_Z = 1.2;
-
-function planted(kit: Kit, shape: Tree, crown: Material, x: number, y: number, z: number, scale: number, yaw: number): void {
-  const m = new Matrix4().makeRotationY(yaw).scale(new Vector3(scale, scale, scale)).setPosition(x, y, z);
-  kit.add(shape.trunk, siteMaterials.bark, m);
-  kit.add(shape.foliage, crown, m);
-}
-
-export const groveTreesStep: StepDef = {
-  id: 'plaza-grove-trees',
-  chapter: 'koch-plaza-2014',
-  year: '2014',
-  title: 'Plant the groves',
-  detail: 'Fifty-two London planes, thirteen to a grove on a grid turned 45° to the avenue, and a magnolia at each end of the steps.',
-  build(kit) {
-    const random = seeded(106);
-    // Each tree in turn takes the next of the grove shapes.
-    let tree = 0;
-    for (const b of GROVES) {
-      for (const [x, z] of groveTrees(b)) {
-        const shape = GROVE_TREES[tree % GROVE_TREES.length] ?? GROVE_TREES[0];
-        if (shape !== undefined) planted(kit, shape, siteMaterials.foliage, x, plazaY(x, z) + BORDER_HEIGHT - 0.05, z, 0.9 + 0.2 * random(), random() * Math.PI * 2);
-        tree += 1;
-      }
-    }
-    for (const s of [-1, 1]) {
-      const x = s * MAGNOLIA_X;
-      const y = plazaY(x, MAGNOLIA_Z) + 0.35;
-      kit.add(UNIT_BLOCK, siteMaterials.bark, blockMatrix(x, y, MAGNOLIA_Z, 0.3, 1.6, 0.3));
-      kit.add(MAGNOLIA_CROWN, siteMaterials.foliageDark, new Matrix4().makeRotationY(s > 0 ? 0.4 : 2.1).scale(new Vector3(4.6, 9, 4.6)).setPosition(x, y + 0.9, MAGNOLIA_Z));
-    }
-  },
-};
-
-/** Little-leaf lindens pruned as aerial hedges (exterior.md [P8]): clear stems carrying clipped box crowns that nearly touch along the row. */
-const LINDEN_CROWN = hedge({ length: 4.4, height: 2.7, width: 3.4, seed: 9, detail: 'low' });
-const LINDEN_STEM = 2.8;
-
-export function alleeTrees(): [number, number][] {
-  const out: [number, number][] = [];
-  for (const z of [ALLEE_ROW_Z_INNER, ALLEE_ROW_Z_OUTER]) {
-    for (let k = 0; k < ALLEE_TREES_PER_ROW; k += 1) {
-      out.push([ALLEE_NORTH_MIN_X + k * ALLEE_SPACING, z]);
-      out.push([ALLEE_SOUTH_MAX_X - k * ALLEE_SPACING, z]);
-    }
-  }
-  return out;
-}
-
-export const alleesStep: StepDef = {
-  id: 'plaza-allees',
-  chapter: 'koch-plaza-2014',
-  year: '2014',
-  title: 'Plant the linden allées',
-  detail: 'Four rows of 13 lindens before the end pavilions, pruned into aerial hedges in line with the facade windows.',
-  build(kit) {
-    alleeTrees().forEach(([x, z]) => {
-      const y = plazaY(x, z);
-      kit.add(UNIT_BLOCK, siteMaterials.darkGranite, blockMatrix(x, y - 0.02, z, 1.6, 0.03, 1.6));
-      kit.add(UNIT_BLOCK, siteMaterials.bark, blockMatrix(x, y, z, 0.28, LINDEN_STEM + 0.4, 0.28));
-      kit.add(LINDEN_CROWN, siteMaterials.foliage, blockMatrix(x, y + LINDEN_STEM, z, 1, 1, 1));
-    });
   },
 };

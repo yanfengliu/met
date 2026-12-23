@@ -5,7 +5,6 @@
  */
 import type { Kit, StepDef } from '../../build/types.js';
 import { CURB_EAST_Z, CURB_WEST_Z, SITE_MAX_X, SITE_MIN_X } from '../frame.js';
-import { palette } from '../palette.js';
 import { CROSS_STREETS_X, CROSS_STREET_HALF_WIDTH, EAST_LINE_Z, PARK_EDGE_Z, TRANSVERSE_MOUTH, parkY, roadY, surfaceY, walkEastY, walkWestY } from './ground.js';
 import type { Zone } from './ground.js';
 import { CELLS, GRID_XS } from './grid.js';
@@ -107,7 +106,7 @@ export const fifthAvenueStep: StepDef = {
   title: 'Pave Fifth Avenue',
   detail: 'One way south, 14 m from curb to curb, with granite curbs and gutters, lane lines and the crosswalks at 80th to 84th Street.',
   build(kit) {
-    tileZones(kit, ['road', 'mouth'], palette.asphalt);
+    tileZones(kit, ['road', 'mouth'], siteMaterials.asphalt);
     gutters(kit);
     curbs(kit);
     markings(kit);
@@ -137,7 +136,7 @@ export const sidewalksStep: StepDef = {
   title: 'Lay the Met-side sidewalks',
   detail: 'Concrete sidewalks along the park and across the frontage to the facade line, and the low stone wall at the park edge.',
   build(kit) {
-    tileZones(kit, ['walkWest'], siteMaterials.sidewalk);
+    tileZones(kit, ['walkWest'], siteMaterials.walk);
     parkWall(kit);
   },
 };
@@ -148,6 +147,6 @@ export const eastSidewalkStep: StepDef = {
   title: 'Lay the far sidewalk',
   detail: 'The east sidewalk of Fifth Avenue to the building line opposite, cut by the mouths of 80th to 84th Street.',
   build(kit) {
-    tileZones(kit, ['walkEast'], siteMaterials.sidewalk);
+    tileZones(kit, ['walkEast'], siteMaterials.walk);
   },
 };

@@ -6,7 +6,6 @@
 import { Matrix4 } from 'three';
 
 import type { StepDef } from '../../build/types.js';
-import { palette } from '../palette.js';
 import { groundGeometry } from './grid.js';
 import { siteMaterials } from './materials.js';
 
@@ -19,7 +18,7 @@ export const terrainStep: StepDef = {
   detail: 'The park rises 2 to 9 m west of the avenue; the street band is graded and the footprint excavated to the ground floor.',
   build(kit) {
     const g = groundGeometry();
-    kit.add(g.grass, palette.grass, IDENTITY);
+    kit.add(g.grass, siteMaterials.grass, IDENTITY);
     kit.add(g.bare, siteMaterials.bareGround, IDENTITY);
     kit.add(g.walls, siteMaterials.wallStone, IDENTITY);
     kit.add(g.curbs, siteMaterials.granite, IDENTITY);

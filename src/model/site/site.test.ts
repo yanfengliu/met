@@ -11,11 +11,12 @@ import { collectStep } from '../../build/kit.js';
 import type { CollectedStep } from '../../build/kit.js';
 import { Timeline } from '../../build/timeline.js';
 import type { StepDef } from '../../build/types.js';
-import { ALLEE_TREES_PER_ROW, FOOTPRINT_AREA_M2, LANDING_Y, STEP_RISER, STEP_TREAD, STEPS_BOTTOM_Z, STEPS_HALF_WIDTH, STEPS_TOP_Z } from '../frame.js';
+import { ALLEE_TREES_PER_ROW, FOOTPRINT_AREA_M2, FOUNTAIN_JETS, LANDING_Y, STEP_RISER, STEP_TREAD, STEPS_BOTTOM_Z, STEPS_HALF_WIDTH, STEPS_TOP_Z } from '../frame.js';
 import { insideFootprint } from './footprint.js';
-import { fountainParts, JET_LANDING, NOZZLE_RADIUS } from './fountain.js';
+import { JET_LIP, POOL_Y, fountainParts } from './fountain.js';
 import { PAD_Y, groundGeometry } from './grid.js';
 import { frontSteps1970, kochPlazaSteps, siteSteps } from './index.js';
+import { NOZZLE_RADIUS, jetAngle, jetAt, jetFlight, jetHeight } from './jets.js';
 import { siteMaterials } from './materials.js';
 import { stepRows } from './steps.js';
 
@@ -159,7 +160,7 @@ describe('front steps', () => {
 
 describe('plaza', () => {
   it('has two fountains with 48 jets each, four groves of 13 trees, 52 allée trees and 106 trees in all', () => {
-    expect(pieces('plaza-fountains').filter((p) => p.material === siteMaterials.darkGranite)).toHaveLength(4);
+    expect(pieces('plaza-fountains').filter((p) => p.material === siteMaterials.darkGranite)).toHaveLength(2);
     expect(pieces('plaza-fountain-water').filter((p) => p.material === siteMaterials.jet)).toHaveLength(2);
     expect(pieces('plaza-groves').filter((p) => p.material === siteMaterials.gravel)).toHaveLength(4);
     const crowns = (id: string): number => pieces(id).filter((p) => p.material.name.toLowerCase().includes('foliage')).length;
@@ -171,26 +172,27 @@ describe('plaza', () => {
 });
 
 describe('site budget', () => {
-  it('has high and low arcs, each running from the rim to the ring of spray in the basin', () => {
-    const jets = Array.from({ length: 48 }, () => ({ peak: 0, rim: 0, landing: Infinity }));
+  it('has high and low arcs, each from its trough on the rim to the pool, as ./jets.ts throws them at second 0', () => {
+    const jets = Array.from({ length: FOUNTAIN_JETS }, () => ({ peak: 0, rim: 0, landing: Infinity }));
     const p = fountainParts().jets.getAttribute('position');
     for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i);
-      const y = p.getY(i);
-      const z = p.getZ(i);
-      const sector = Math.floor((Math.atan2(z, x) / (2 * Math.PI) + 1) * jets.length) % jets.length;
-      const arc = jets[sector];
+      const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
+      // Angles run from +X toward −Z, and jet k stands half a step past k.
+      const arc = jets[Math.floor((Math.atan2(-z, x) / (2 * Math.PI) + 1) * jets.length) % jets.length];
       if (!arc) throw new Error('Missing fountain arc.');
       arc.peak = Math.max(arc.peak, y);
-      if (y < .15) arc.rim = Math.max(arc.rim, Math.hypot(x, z));
-      if (y < 0) arc.landing = Math.min(arc.landing, Math.hypot(x, z));
+      if (y > JET_LIP - 0.03) arc.rim = Math.max(arc.rim, Math.hypot(x, z));
+      if (y < POOL_Y + 0.06) arc.landing = Math.min(arc.landing, Math.hypot(x, z));
     }
-    for (const { peak, rim, landing } of jets) {
-      expect(peak).toBeGreaterThan(.8);
-      expect(Math.abs(rim - NOZZLE_RADIUS)).toBeLessThan(.04);
-      expect(Math.abs(landing - JET_LANDING)).toBeLessThan(.08);
-    }
-    expect(Math.min(...jets.map((arc) => arc.peak))).toBeLessThan(1.1);
+    jets.forEach(({ peak, rim, landing }, k) => {
+      const height = jetHeight(jetAngle(k), 0);
+      // Nine straight stretches cut a little off the top of an arc.
+      expect(Math.abs(peak - JET_LIP - height), `jet ${String(k)} rises`).toBeLessThan(0.05 + 0.02 * height);
+      expect(Math.abs(rim - NOZZLE_RADIUS), `jet ${String(k)} leaves its trough`).toBeLessThan(0.05);
+      expect(Math.abs(landing - jetAt(height, jetFlight(height, JET_LIP - POOL_Y))[0]), `jet ${String(k)} lands`).toBeLessThan(0.08);
+      expect(landing).toBeGreaterThan(0.5);
+    });
+    expect(Math.min(...jets.map((arc) => arc.peak))).toBeLessThan(0.6);
     expect(Math.max(...jets.map((arc) => arc.peak))).toBeGreaterThan(2.6);
   });
 

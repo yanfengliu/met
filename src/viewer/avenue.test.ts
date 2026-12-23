@@ -1,46 +1,230 @@
-/** Cross-check the entrance backdrop with the city's intervals in surroundings.md V2
- * and the site's cross-street profile. A blocked return, a missing curb or a wall
- * crossing the site edge is visible from the steps even if the front still looks right. */
-import { Mesh, MeshBasicMaterial, DoubleSide, Raycaster, Vector3 } from 'three';
-import { describe, expect, it } from 'vitest';
-import { EAST_LINE_Z, roadY, walkEastY } from '../model/site/ground.js';
-import { avenueCoverage, avenueGeometry } from './avenue.js';
+/**
+ * The museum's surroundings as the page draws them (./avenue.ts), without a page: what the layer costs from the dearest places, what it leaves out for a
+ * section, a floor's plan and a room without a window, and when it asks for a new picture. How it looks: the shots. Its plans: the tests in src/planting/.
+ */
+import { Frustum, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh, PerspectiveCamera, Scene, Sphere, Vector3 } from 'three';
+import type { Object3D } from 'three';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { Timeline } from '../build/timeline.js';
+import { CROSS_STREETS_X, CROSS_STREET_HALF_WIDTH, EAST_LINE_Z, roadY, walkEastY } from '../model/site/ground.js';
+import { plaza2014Steps } from '../model/site/index.js';
+import { GROVE_PLANTS } from '../model/site/plaza-trees.js';
+import { FRONTS, cityPlan } from '../planting/city-plan.js';
+import { grow } from '../planting/grow.js';
+import type { Grown } from '../planting/grow.js';
+import { avenueRoadY, avenueWalkEastY } from '../planting/land.js';
+import { indoors, outlook } from '../planting/outlook.js';
+import { GROVE_PLANES } from '../planting/species.js';
+import { Avenue } from './avenue.js';
 
-describe('the view east across the avenue', () => {
-  const geometry = avenueGeometry();
-  const street = new Mesh(geometry, new MeshBasicMaterial({ side: DoubleSide }));
-  it('frames the 18.3 m opening of East 82nd between 1009 and 1010', () => {
-    const ray = (x: number, y: number): number => new Raycaster(new Vector3(x, y, 0), new Vector3(0, 0, 1), 0, 100)
-      .intersectObject(street)[0]?.distance ?? Infinity;
-    expect(ray(-8.51, 25)).toBeLessThan(53);
-    expect(ray(-8.51, 28)).toBe(Infinity);
-    expect(ray(9.81, 50)).toBeLessThan(53);
-    expect(ray(9.81, 52)).toBe(Infinity);
-    for (const x of [-8.1, 0, 9.4]) expect(ray(x, 5)).toBe(Infinity);
+/** The brief for the layer: at most this much drawn from any one place. */
+const MAX_TRIANGLES = 500_000;
+const MAX_CALLS = 60;
+
+let grown: Grown;
+beforeAll(() => {
+  grown = grow();
+}, 60_000);
+
+/** The page's camera (src/viewer/rig.ts): a walker's lens, or the orbit's from the air. */
+function camera(eye: Vector3, target: Vector3, lens = 60): PerspectiveCamera {
+  const c = new PerspectiveCamera(lens, 16 / 9, 0.1, 9000);
+  c.position.copy(eye);
+  c.lookAt(target);
+  c.updateMatrixWorld();
+  return c;
+}
+
+/** A walker at (x, z) looking `turn` degrees round from +X toward +Z, a little up into the trees. */
+const walker = (x: number, z: number, turn: number, y = 1.7): PerspectiveCamera => {
+  const a = (turn * Math.PI) / 180;
+  return camera(new Vector3(x, y, z), new Vector3(x + 30 * Math.cos(a), y + 1, z + 30 * Math.sin(a)));
+};
+
+const isMesh = (o: Object3D): o is Mesh => o instanceof Mesh;
+
+const instances = (m: Mesh): number => (m instanceof InstancedMesh ? m.count : m.geometry instanceof InstancedBufferGeometry ? m.geometry.instanceCount : 1);
+
+/** The meshes three.js would draw for `view`, as WebGLRenderer finds them: visible, on a layer, and in the frame unless they are never culled. */
+function drawn(avenue: Avenue, view: PerspectiveCamera, cut = false): Mesh[] {
+  avenue.update(view.position, cut);
+  avenue.look(view);
+  const frustum = new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(view.projectionMatrix, view.matrixWorldInverse));
+  const out: Mesh[] = [];
+  avenue.traverseVisible((o) => {
+    // What throws a shade alone has no instance to draw in the picture (src/planting/street-shade.ts).
+    if (!isMesh(o) || instances(o) === 0) return;
+    if (o.frustumCulled) {
+      const holder = o instanceof InstancedMesh ? o : o.geometry;
+      if (holder.boundingSphere === null) holder.computeBoundingSphere();
+      if (!frustum.intersectsSphere(new Sphere().copy(holder.boundingSphere ?? new Sphere()).applyMatrix4(o.matrixWorld))) return;
+    }
+    out.push(o);
   });
-  it('keeps road and sidewalk on separate levels at the line where the model ends', () => {
-    for (const x of [-162, -81, 0, 80, 162]) for (const dx of [-5.5, -5.2, 0, 5.2, 5.5]) {
-      const sample = new Raycaster(new Vector3(x + dx, 5, EAST_LINE_Z + .02), new Vector3(0, -1, 0));
-      const expected = Math.abs(dx) < 5.35 ? roadY : walkEastY;
-      expect(sample.intersectObject(street)[0]?.point.y).toBeCloseTo(expected(x + dx, EAST_LINE_Z), 5);
+  return out;
+}
+
+const trianglesOf = (m: Mesh): number => (Math.min(m.geometry.index?.count ?? m.geometry.getAttribute('position').count, m.geometry.drawRange.count) / 3) * instances(m);
+const names = (list: readonly Mesh[]): string[] => list.map((m) => m.name);
+
+describe('Fifth Avenue seen from the entrance', () => {
+  it('keeps the measured row: 82nd Street open between its corners, 1009 at 27.4 m and 1010 at 51 m', () => {
+    const { houses } = cityPlan();
+    const row = FRONTS.map((f) => ({ front: f, house: houses.find((h) => h.open > 0 && Math.abs(h.x0 - f[1]) < 1e-6 && Math.abs(h.x1 - f[2]) < 1e-6) }));
+    for (const { front, house } of row) {
+      expect(house, String(front[0])).toBeDefined();
+      expect((house?.y ?? 0) + (house?.h ?? 0), `${String(front[0])}'s roof`).toBeCloseTo(front[4], 6);
+      expect(house?.z0 ?? 0).toBeGreaterThan(EAST_LINE_Z);
+      expect(house?.z1).toBe(front[3]);
+    }
+    const roof = (address: number): number | undefined => FRONTS.find(([a]) => a === address)?.[4];
+    expect([roof(1009), roof(1010)]).toEqual([27.4, 51]);
+    // Nothing of the city stands in any of the five streets the museum faces.
+    for (const c of CROSS_STREETS_X) {
+      for (const h of houses) {
+        if (h.z0 < 180) expect(h.x1 < c - CROSS_STREET_HALF_WIDTH || h.x0 > c + CROSS_STREET_HALF_WIDTH, `x ${String(h.x0)}..${String(h.x1)}, z ${String(h.z0)}`).toBe(true);
+      }
     }
   });
-  it('stays beyond the site edge, bounded and repeatable in both shape and colour', () => {
-    expect(geometry.boundingBox?.min.z).toBeGreaterThanOrEqual(EAST_LINE_Z);
-    expect(geometry.index?.count).toBeLessThan(3 * 80000);
-    const second = avenueGeometry();
-    for (const field of ['position', 'color']) {
-      const values = geometry.getAttribute(field).array;
-      expect(values.every(Number.isFinite)).toBe(true);
-      expect(Buffer.from(values.buffer).equals(Buffer.from(second.getAttribute(field).array.buffer))).toBe(true);
+
+  it('carries the site’s street levels on past its east edge without a step', () => {
+    for (const x of [-190, -81, -40, 0, 63, 162]) {
+      expect(avenueRoadY(x, EAST_LINE_Z)).toBeCloseTo(roadY(x, EAST_LINE_Z), 9);
+      expect(avenueWalkEastY(x, EAST_LINE_Z)).toBeCloseTo(walkEastY(x, EAST_LINE_Z), 9);
     }
   });
-  it('withdraws for section, aerial and reverse views from beyond the lot line', () => {
-    expect(avenueCoverage(5.71, -6, false)).toBe(1);
-    expect(avenueCoverage(1.7, 44.5, false)).toBe(1);
-    expect(avenueCoverage(5.71, -6, true)).toBe(0);
-    expect(avenueCoverage(1.7, 48, false)).toBe(.5);
-    expect(avenueCoverage(1.7, 50, false)).toBe(0);
-    expect(avenueCoverage(85, -35, false)).toBe(0);
+});
+
+describe('what the layer draws', () => {
+  it(`stays within ${String(MAX_TRIANGLES)} triangles and ${String(MAX_CALLS)} calls from the dearest places, as the traffic runs`, () => {
+    // The ones that cost most of either, of every 4 m of the plaza and the avenue sixteen ways round, every 2 m near those, and the air round the site.
+    const views = [
+      ...([[142, 24, 157.5], [146, 24, 157.5], [132, 24, 157.5], [148, 28, 157.5], [140, 27, 180], [124, 20, 157.5], [-40, 3, 135], [-34, 3, 135], [-36, 4, 157.5], [-32, 8, 180], [-32, 12, 180], [32, 12, 337.5], [-104, 16, 22.5]] as const).map(([x, z, turn]) => walker(x, z, turn)),
+      ...Array.from({ length: 8 }, (_, k) => camera(new Vector3(420 * Math.cos((k * Math.PI) / 4), 330, 420 * Math.sin((k * Math.PI) / 4)), new Vector3(0, 0, -60), 45)),
+      camera(new Vector3(-9, 545, -105), new Vector3(-9, 0, -106), 45),
+      // The plaza as a visitor finds it, and the grove's middle.
+      camera(new Vector3(0, 1.7, 25), new Vector3(0, 6, 0)), camera(new Vector3(66, 1.7, 20), new Vector3(57, 2.2, 11)),
+    ];
+    const avenue = new Avenue(grown);
+    const over: string[] = [];
+    let [most, calls] = [0, 0];
+    for (const seconds of [0, 21, 28, 77, 126]) {
+      avenue.animate(seconds);
+      views.forEach((view, k) => {
+        const list = drawn(avenue, view);
+        const triangles = list.reduce((sum, m) => sum + trianglesOf(m), 0);
+        [most, calls] = [Math.max(most, triangles), Math.max(calls, list.length)];
+        if (triangles > MAX_TRIANGLES || list.length > MAX_CALLS) over.push(`view ${String(k)} at ${String(seconds)} s: ${String(Math.round(triangles))} triangles, ${String(list.length)} calls`);
+      });
+    }
+    expect(over).toEqual([]);
+    // The places above are still the dear ones.
+    expect(most).toBeGreaterThan(0.85 * MAX_TRIANGLES);
+    expect(calls).toBeGreaterThan(0.85 * MAX_CALLS);
+  });
+
+  it('is nothing at all in a room without a window, and at a window only what that window faces', () => {
+    const avenue = new Avenue(grown);
+    // The main floor behind the Great Hall's west wall, and the balcony's middle window over the doors.
+    const [room, window] = [walker(-60, -60, 0, 5.7), walker(0, -4.5, 90, 12.6)];
+    expect(indoors(-60, 5.7, -60) && outlook(-60, 5.7, -60) === 0).toBe(true);
+    expect(drawn(avenue, room)).toEqual([]);
+    expect(avenue.animate(3)).toBe(false);
+    expect(names(drawn(avenue, window))).toContain('houses');
+    expect(avenue.animate(4)).toBe(true);
+    // Turned round, the same visitor sees the hall alone.
+    expect(drawn(avenue, walker(0, -4.5, 270, 12.6)).filter((m) => m.name.startsWith('grove') || m.name.startsWith('allee') || m.name.startsWith('cars-') && m.name !== 'cars-shade')).toEqual([]);
+  });
+
+  it('leaves the ground and the model’s own trees in a section, without the city, the street and the trees outside the model', () => {
+    const avenue = new Avenue(grown);
+    const view = camera(new Vector3(-9, 200, 60), new Vector3(-9, 0, -20), 45);
+    const whole = names(drawn(avenue, view));
+    for (const name of ['land', 'houses', 'far-trees', 'cars-shade']) expect(whole).toContain(name);
+    const left = drawn(avenue, view, true);
+    expect(names(left)).toContain('land');
+    expect(names(left).filter((n) => /^(houses|water-tanks|far-|cars-|signal|street-stems|ring-stems|lawn)/.test(n))).toEqual([]);
+    GROVE_PLANES.forEach((_, k) => {
+      const crowns = left.filter((m) => m.name.startsWith(`grove-planes-${String(k)}#`)).reduce((sum, m) => sum + instances(m), 0);
+      expect(crowns, `planes of shape ${String(k)}`).toBeGreaterThan(0);
+      expect(crowns, `planes of shape ${String(k)}`).toBeLessThanOrEqual(GROVE_PLANTS.filter((p) => p.shape === k).length);
+    });
+  });
+
+  it('throws the far curb’s shade wherever the visitor is, and draws none of it in the picture', () => {
+    // The sun's maps are drawn once: from the scene as it is then, even if the visit starts in a room without a window.
+    const avenue = new Avenue(grown);
+    const casting = (cut: boolean): Mesh[] => {
+      drawn(avenue, walker(-60, -60, 0, 5.7), cut);
+      const out: Mesh[] = [];
+      avenue.traverseVisible((o) => {
+        if (isMesh(o) && o.castShadow) out.push(o);
+      });
+      return out;
+    };
+    const casters = casting(false);
+    expect(names(casters).sort()).toEqual(['far-curb-shade', 'needle-shade', ...GROVE_PLANES.map((_, k) => `street-crowns-${String(k)}-shade`), 'street-stems-shade']);
+    for (const mesh of casters) {
+      expect(instances(mesh), mesh.name).toBe(0);
+      (mesh.onBeforeShadow as () => void)();
+      expect(instances(mesh), mesh.name).toBeGreaterThan(0);
+      expect(trianglesOf(mesh), mesh.name).toBeGreaterThan(0);
+      (mesh.onAfterShadow as () => void)();
+      expect(instances(mesh), mesh.name).toBe(0);
+    }
+    expect(casting(true)).toEqual([]);
+  });
+
+  it('takes a crown’s leaves off with the model’s own crown, as a floor’s plan does', () => {
+    const [avenue, scene, model] = [new Avenue(grown), new Scene(), new Timeline(plaza2014Steps)];
+    scene.add(model.root, avenue);
+    const view = camera(new Vector3(-9, 200, 60), new Vector3(-9, 0, -20), 45);
+    const planes = (): string[] => names(drawn(avenue, view, true)).filter((n) => n.startsWith('grove-planes-0'));
+    expect(planes().length).toBeGreaterThan(0);
+    let taken = 0;
+    model.root.traverse((o) => {
+      if (!isMesh(o) || o.geometry !== GROVE_PLANES[0]?.mass) return;
+      o.layers.mask = 0;
+      taken += 1;
+    });
+    expect(taken).toBe(1);
+    expect(planes()).toEqual([]);
+    expect(names(drawn(avenue, view, true)).some((n) => n.startsWith('grove-planes-1'))).toBe(true);
+  });
+});
+
+describe('the layer’s clock', () => {
+  /** Where every car and lamp stands. */
+  const standing = (avenue: Avenue): number[] => {
+    const list = drawn(avenue, walker(0, 47, 180));
+    return list.filter((m) => m.name.startsWith('cars-')).flatMap((m) => [instances(m), ...(m instanceof InstancedMesh ? Array.from(m.instanceMatrix.array.slice(0, 16 * m.count)) : [])]);
+  };
+
+  it('asks for a new picture only when its time changes and what moves could be in sight', () => {
+    const avenue = new Avenue(grown);
+    drawn(avenue, walker(0, 47, 200));
+    expect(avenue.animate(0)).toBe(false);
+    expect(avenue.animate(0.5)).toBe(true);
+    // A held clock.
+    expect(avenue.animate(0.5)).toBe(false);
+    // High over the park, looking away from the museum: nothing out there moves enough to show.
+    drawn(avenue, camera(new Vector3(0, 300, -260), new Vector3(0, 0, -800), 45));
+    expect(avenue.animate(1)).toBe(false);
+  });
+
+  it('shows the same at the same second however it got there, and begins again at 0', () => {
+    const [straight, steps] = [new Avenue(grown), new Avenue(grown)];
+    const first = standing(straight);
+    expect(first.length).toBeGreaterThan(16 * 10);
+    straight.animate(21.3);
+    for (let k = 1; k <= 21.3 * 60; k += 1) steps.animate(k / 60);
+    steps.animate(21.3);
+    const later = standing(straight);
+    expect(later).not.toEqual(first);
+    expect(standing(steps)).toEqual(later);
+    straight.animate(0);
+    expect(standing(straight)).toEqual(first);
+    straight.animate(21.3);
+    expect(standing(straight)).toEqual(later);
   });
 });

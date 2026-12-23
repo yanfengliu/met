@@ -4,7 +4,6 @@
  * The terrain already holds their faces (grid.ts); this step paves them, caps the retaining walls and fences the north drive (OSM fence 739699912).
  */
 import type { Kit, StepDef } from '../../build/types.js';
-import { palette } from '../palette.js';
 import { DRIVE_NORTH, DRIVE_SOUTH, parkY, surfaceY } from './ground.js';
 import type { Rect, Zone } from './ground.js';
 import { CELLS, GRID_XS, GRID_ZS } from './grid.js';
@@ -42,7 +41,7 @@ function coping(kit: Kit, points: readonly { x: number; z: number; top: number; 
 function pave(kit: Kit, zone: Zone): void {
   for (const cell of CELLS) {
     if (cell.zone !== zone || cell.cut !== null) continue;
-    kit.add(UNIT_TILE, palette.asphalt, surfaceMatrix(cell.x0, cell.x1, cell.z0, cell.z1, (x, z) => surfaceY(zone, x, z)));
+    kit.add(UNIT_TILE, siteMaterials.asphalt, surfaceMatrix(cell.x0, cell.x1, cell.z0, cell.z1, (x, z) => surfaceY(zone, x, z)));
   }
 }
 

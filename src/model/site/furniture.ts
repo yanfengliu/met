@@ -1,7 +1,7 @@
 /**
  * Plaza furniture of 2014 (exterior.md [P9], [P10]), built locally from boxes because the library's bench and lamp are the Central Park cast-iron kinds:
  * backless granite benches (OSM bench nodes: backrest=no), the red angular cantilevered parasols over them (Spatial Affairs Bureau; the 2018 orthophoto
- * shows them as red trapezoids 4.5 m wide and 6 m deep), café tables and chairs for the groves (30 and 120, [P7]), and slim light poles (L'Observatoire).
+ * shows them as red trapezoids 4.5 m wide and 6 m deep), café tables and chairs for the groves (30 and 120, [P7]), and the lenses of the slim light poles (L'Observatoire).
  * Origins at the base centre, +Z toward Fifth Avenue; sizes are estimates (E). Every piece is a closed solid but the pole's lens, a sheet (../lib/sheet.ts).
  */
 import { Matrix4, Vector3 } from 'three';
@@ -29,6 +29,11 @@ export const PARASOL_MAST: BufferGeometry = built((b) => {
   b.box([-0.05, -0.05, 0], [0.05, 0.05, 5.6]);
   // The arm rises from the mast top toward the front edge, under the canopy.
   b.transform(from, new Matrix4().makeRotationX(-Math.atan2(0.5, 5.6)).setPosition(0, 3.25, -2.87));
+  // Ribs across, under the cloth, each as wide as it is there.
+  for (const t of [0.02, 0.26, 0.5, 0.74, 0.98]) {
+    const [z, half] = [-2.9 + 5.8 * t, 1.8 + 0.5 * t];
+    b.box([-half + 0.03, 3.262 + 0.5 * t, z - 0.02], [half - 0.03, 3.296 + 0.5 * t, z + 0.02]);
+  }
 });
 
 /** The canopy: a thin trapezoid, 3.6 m wide at the back and 4.6 m at the front over 5.8 m, tipped up 5° toward the street. */
@@ -67,11 +72,7 @@ export const CHAIR: BufferGeometry = built((b) => {
   for (const x of [-0.19, 0.17]) for (const z of [-0.18, 0.16]) b.box([x, 0, z], [x + 0.025, 0.42, z + 0.025]);
 });
 
-/** A slim light pole 6 m tall with a flat head (the metal), and the head's lens (the light). */
-export const POLE: BufferGeometry = built((b) => {
-  b.box([-0.07, 0, -0.07], [0.07, 6.0, 0.07]);
-  b.box([-0.12, 6.0, -0.35], [0.12, 6.12, 0.35]);
-});
+/** The lens under the head of a plaza light (src/planting/street-pieces.ts, PLAZA_LIGHT). */
 export const POLE_LENS: BufferGeometry = sheet(
   built((b) => {
     b.polygon([new Vector3(-0.1, 5.995, -0.32), new Vector3(0.1, 5.995, -0.32), new Vector3(0.1, 5.995, 0.32), new Vector3(-0.1, 5.995, 0.32)]);

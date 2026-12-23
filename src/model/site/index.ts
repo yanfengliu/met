@@ -10,7 +10,8 @@ import { drivesStep } from './drives.js';
 import { parkLampsStep } from './lamps.js';
 import { parkTreesStep, rockStep } from './park.js';
 import { pathsStep } from './paths.js';
-import { alleesStep, fountainWaterStep, fountainsStep, furnitureStep, groveTreesStep, grovesStep, pavingStep } from './plaza.js';
+import { fountainWaterStep, fountainsStep, furnitureStep, grovesStep, pavingStep } from './plaza.js';
+import { alleesStep, groveTreesStep } from './plaza-trees.js';
 import { flightStep, landingStep, railingsStep } from './steps.js';
 import { padStep, terrainStep } from './terrain.js';
 

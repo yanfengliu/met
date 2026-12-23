@@ -58,12 +58,20 @@ const PREPARED: readonly Prepared[] = BLOCKS.map((b) => ({
   maxZ: Math.max(...b.polygon.map((p) => p[1])),
 }));
 
+/** The footprint's extent. */
+export const FOOTPRINT_BOUNDS = {
+  minX: Math.min(...PREPARED.map((b) => b.minX)),
+  maxX: Math.max(...PREPARED.map((b) => b.maxX)),
+  minZ: Math.min(...PREPARED.map((b) => b.minZ)),
+  maxZ: Math.max(...PREPARED.map((b) => b.maxZ)),
+} as const;
+
 function insidePolygon(polygon: readonly Point[], x: number, z: number): boolean {
   let inside = false;
-  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i, i += 1) {
-    const [xi, zi] = polygon[i] ?? [0, 0];
-    const [xj, zj] = polygon[j] ?? [0, 0];
-    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  let before = polygon[polygon.length - 1] ?? ([0, 0] as const);
+  for (const here of polygon) {
+    if (here[1] > z !== before[1] > z && x < ((before[0] - here[0]) * (z - here[1])) / (before[1] - here[1]) + here[0]) inside = !inside;
+    before = here;
   }
   return inside;
 }
@@ -84,6 +92,7 @@ export function insideFootprint(x: number, z: number): boolean {
 export function insideOutline(x: number, z: number): boolean {
   if (insideFootprint(x, z)) return true;
   const g = 0.08;
+  if (x < FOOTPRINT_BOUNDS.minX - g || x > FOOTPRINT_BOUNDS.maxX + g || z < FOOTPRINT_BOUNDS.minZ - g || z > FOOTPRINT_BOUNDS.maxZ + g) return false;
   return (insideFootprint(x - g, z) && insideFootprint(x + g, z)) || (insideFootprint(x, z - g) && insideFootprint(x, z + g));
 }
 
@@ -128,14 +137,6 @@ export const SLANTED_EDGES: readonly SlantedEdge[] = BLOCKS.flatMap((block) =>
     return [];
   }),
 );
-
-/** The footprint's extent. */
-export const FOOTPRINT_BOUNDS = {
-  minX: Math.min(...PREPARED.map((b) => b.minX)),
-  maxX: Math.max(...PREPARED.map((b) => b.maxX)),
-  minZ: Math.min(...PREPARED.map((b) => b.minZ)),
-  maxZ: Math.max(...PREPARED.map((b) => b.maxZ)),
-} as const;
 
 /**
  * Distance from (x, z) to the nearest block, 0 inside: the clearance test for trees and rocks.

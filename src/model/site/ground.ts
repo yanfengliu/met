@@ -62,14 +62,13 @@ export const PAVING_GAP = 0.03;
 
 /** Piecewise-linear sidewalk level at the profile line ([F6]); X is clamped to the profile's ends. */
 export function streetY(x: number): number {
-  const first = STREET_PROFILE[0] ?? [SITE_MIN_X, 0];
-  if (x <= first[0]) return first[1];
-  for (let i = 1; i < STREET_PROFILE.length; i += 1) {
-    const [x1, y1] = STREET_PROFILE[i] ?? first;
-    const [x0, y0] = STREET_PROFILE[i - 1] ?? first;
-    if (x <= x1) return y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
+  let last = STREET_PROFILE[0] ?? ([SITE_MIN_X, 0] as const);
+  if (x <= last[0]) return last[1];
+  for (const next of STREET_PROFILE) {
+    if (x <= next[0]) return last[1] + ((next[1] - last[1]) * (x - last[0])) / (next[0] - last[0]);
+    last = next;
   }
-  return (STREET_PROFILE[STREET_PROFILE.length - 1] ?? first)[1];
+  return last[1];
 }
 
 /** The finished level of the Met-side sidewalk and the plaza at (x, z), z up to the west curb. */
@@ -250,20 +249,28 @@ function solveSpline(raw: readonly (readonly [number, number, number])[]): (x: n
     }
   }
   const solution = m.map((row, i) => (row[size] ?? 0) / (row[i] ?? 1));
-  const weights = solution.slice(0, n);
   const [a0 = 0, a1 = 0, a2 = 0] = solution.slice(n);
+  // The site asks for some 40,000 levels while the page starts, so the sum runs over plain numbers, x, z and half the weight of each point, and takes
+  // φ from the square of the distance.
+  const terms = Float64Array.from(points.flatMap(([xi, zi], i) => [xi, zi, 0.5 * (solution[i] ?? 0)]));
   return (xm, zm) => {
     const x = xm / SPLINE_SCALE;
     const z = zm / SPLINE_SCALE;
     let y = a0 + a1 * x + a2 * z;
-    points.forEach(([xi, zi], i) => {
-      y += (weights[i] ?? 0) * phi(Math.hypot(x - xi, z - zi));
-    });
+    for (let i = 0; i < terms.length; i += 3) {
+      const dx = x - (terms[i] ?? 0);
+      const dz = z - (terms[i + 1] ?? 0);
+      const square = dx * dx + dz * dz;
+      if (square > 1e-18) y += (terms[i + 2] ?? 0) * square * Math.log(square);
+    }
     return y;
   };
 }
 
 const parkSpline = solveSpline(PARK_POINTS);
+
+/** The park's drives lie this far above its ground (./paths.ts). */
+export const DRIVE_LIFT = 0.07;
 
 /** The park's ground level at (x, z). */
 export function parkY(x: number, z: number): number {
@@ -303,8 +310,12 @@ export function surfaceY(zone: Zone, x: number, z: number): number {
     case 'walkEast':
       return walkEastY(x, z);
     case 'road':
-    case 'mouth':
       return roadY(x, Math.max(z, CURB_WEST_Z));
+    case 'mouth': {
+      // The asphalt climbs from the gutter to the transverse's own at the park's edge, so that the road runs on without a step.
+      const up = Math.min(1, Math.max(0, (CURB_WEST_Z - z) / (CURB_WEST_Z - PARK_EDGE_Z)));
+      return roadY(x, CURB_WEST_Z) * (1 - up) + (parkY(x, PARK_EDGE_Z) + DRIVE_LIFT) * up;
+    }
     case 'driveNorth':
       return driveY(DRIVE_NORTH, z);
     case 'driveSouth':
