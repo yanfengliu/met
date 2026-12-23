@@ -8,6 +8,7 @@ import type { Box3, InstancedMesh, Material, Object3D, Ray } from 'three';
 
 import { configureStage, resizeViewport } from '../simu/render.js';
 import { Avenue } from './avenue.js';
+import { flatFromFirstCorner } from './flat-corner.js';
 import { FloorMirror } from './floor-mirror.js';
 import { PavingLight } from './paving-light.js';
 import { EngelhardWater } from './engelhard-water.js';
@@ -54,7 +55,9 @@ const CARRIED = 6;
 /** The WebGL 2 renderer, or a RendererError that says WebGL 2 could not start and what to do (src/viewer/renderer-error.ts). */
 function startRenderer(): WebGLRenderer {
   try {
-    return new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+    const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+    flatFromFirstCorner(renderer.getContext());
+    return renderer;
   } catch (error) {
     throw new RendererError(rendererFailureMessage(error), { cause: error });
   }
