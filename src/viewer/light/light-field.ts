@@ -1,8 +1,8 @@
 /**
  * The page's light field: the traced probes (./field-shape.ts and its data) as the texture every lit material reads (./field-shader.ts), and the same probes on the
- * CPU for the visitor's eye (./eye.ts). It joins the scene as three.js's volume of light probes, which the renderer hands to the materials.
+ * CPU for the visitor's eye (./eye.ts). It stands in the uniforms three.js starts every lit material from, so it must be made before the first of them compiles.
  */
-import { Data3DTexture, NearestFilter, Object3D, RGBAIntegerFormat, UnsignedIntType, Vector3 } from 'three';
+import { Data3DTexture, NearestFilter, RGBAIntegerFormat, ShaderLib, UnsignedIntType } from 'three';
 
 import { FIELD_GRIDS, FIELD_OPEN, FIELD_PARTS } from './field-shape.js';
 import { lightInView } from './eye.js';
@@ -31,8 +31,15 @@ export function openAir(): Field {
   return { grids: FIELD_GRIDS, texels, open: FIELD_OPEN };
 }
 
+/** Every material has the one texture: three.js clones a shader's uniforms for each, and clones of this would each be sent to the graphics card. */
+class SharedTexture extends Data3DTexture {
+  override clone(): this {
+    return this;
+  }
+}
+
 /** The grids side by side in one 3D texture (./field.ts `packed`). */
-function texture(field: Field): Data3DTexture {
+function texture(field: Field): SharedTexture {
   const { size: [width, height, depth], at } = packed(field.grids);
   const data = new Uint32Array(width * height * depth * WORDS);
   let from = 0;
@@ -45,7 +52,7 @@ function texture(field: Field): Data3DTexture {
       }
     }
   });
-  const map = new Data3DTexture(data, width, height, depth);
+  const map = new SharedTexture(data, width, height, depth);
   map.format = RGBAIntegerFormat;
   map.type = UnsignedIntType;
   map.internalFormat = 'RGBA32UI';
@@ -65,35 +72,39 @@ export const OPEN_LIGHT: MapLight = {
   lean: [FIELD_OPEN[5] ?? 0, FIELD_OPEN[6] ?? 0, FIELD_OPEN[7] ?? 0],
 };
 
-export class LightField extends Object3D {
-  /** What three.js's renderer looks for: it binds `texture`, `boundingBox` and `resolution` to every lit material. */
-  readonly isLightProbeGrid = true;
-  readonly texture: Data3DTexture;
-  /** Not a box: the two vectors of the reflection map's light, in the uniforms three.js has for the volume's corners. */
-  readonly boundingBox = { min: new Vector3(), max: new Vector3() };
-  /** Its x says how far the light of enclosed places is brought up to open air's (`openedUp`); the rest is unused. */
-  readonly resolution = new Vector3(0, 0, 0);
+export class LightField {
   readonly reader: FieldReader;
   /** The light an eye outside meets, looking level across the avenue from the plaza. */
   readonly outside: number;
+  // Plain numbers, which three.js hands on uncloned, so that a change here reaches every material: what the reflection map shows (./field-shader.ts), and, in the
+  // first of `opened`, how far the light of enclosed places is brought up to open air's.
+  private readonly mean = new Float32Array(3);
+  private readonly lean = new Float32Array(3);
+  private readonly opened = new Float32Array(3);
 
   constructor(field: Field) {
-    super();
-    this.name = 'light-field';
-    this.texture = texture(field);
     this.reader = FieldReader.of(field);
     this.outside = lightInView(this.reader, 0, 6, 1000, 0, 0, -1);
     this.mapShows(OPEN_LIGHT);
+    const map = texture(field);
+    for (const name of ['standard', 'physical', 'lambert', 'phong', 'toon']) {
+      const uniforms = (ShaderLib as Record<string, { uniforms: Record<string, { value: unknown }> } | undefined>)[name]?.uniforms;
+      if (uniforms?.['probesSH'] === undefined) throw new Error(`light field: three.js's ${name} shader has no uniform for a volume of light probes.`);
+      uniforms['probesSH'] = { value: map };
+      uniforms['probesMin'] = { value: this.mean };
+      uniforms['probesMax'] = { value: this.lean };
+      uniforms['probesResolution'] = { value: this.opened };
+    }
   }
 
   /** With the roof cut away (src/viewer/section-cut.ts) daylight falls in: rooms are drawn nearly as light as open air, and keep what shade they have. */
   openedUp(open: boolean): void {
-    this.resolution.x = open ? 0.82 : 0;
+    this.opened[0] = open ? 0.82 : 0;
   }
 
   /** Says what the scene's reflection map shows from now on. */
   mapShows(light: MapLight): void {
-    this.boundingBox.min.set(...light.mean);
-    this.boundingBox.max.set(...light.lean);
+    this.mean.set(light.mean);
+    this.lean.set(light.lean);
   }
 }

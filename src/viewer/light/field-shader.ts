@@ -1,6 +1,8 @@
 /**
- * The light field in the shaders. three.js gives every lit material one volume of light probes (its `USE_LIGHT_PROBES_GRID` hook: the uniforms, and the call in
+ * The light field in the shaders. three.js can give lit materials a volume of light probes (its `USE_LIGHT_PROBES_GRID` hook: the uniforms, and the call in
  * `lights_fragment_begin`); this module replaces what reads it, so stone, bronze, cloth and visitors alike take the traced light with no change of their own.
+ * The hook is switched on here and not by a volume in the scene: `WebGLRenderer.compile` does not look for one, so it would link every program without the
+ * field, in parallel and in vain, and each again, alone, at its first draw (24 s of a cold start). ./light-field.ts gives the uniforms their values.
  * The arithmetic is ./field.ts's, corner for corner. It also turns the reflection map, which shows open air, into each place's own: the map's picture,
  * brightened or dimmed to the light that comes from that side here.
  */
@@ -11,26 +13,20 @@ import type { Grid } from './field.js';
 
 const vec = (v: readonly number[]): string => `vec3(${v.map((n) => n.toFixed(5)).join(', ')})`;
 const ivec = (v: readonly number[]): string => `ivec3(${v.map((n) => n.toFixed(0)).join(', ')})`;
+const list = (type: string, values: readonly string[]): string => `${type}[${String(values.length)}](${values.join(', ')})`;
 
 function reader(grids: readonly Grid[], open: readonly number[]): string {
   const { at } = packed(grids);
-  const calls = grids.map((grid, i) => {
-    const step = Math.min(...grid.spacing) * LIFT;
-    const call = `
-      if (left > .001) {
-        vec3 q = (p - ${vec(grid.origin)}) / ${vec(grid.spacing)};
-        vec3 edge = min(q, ${vec(grid.size.map((n) => n - 1))} - q);
-        float share = min(left, clamp(min(edge.x, min(edge.y, edge.z)), 0., 1.));
-        if (share > .001) {
-          fieldGather(${ivec(at[i] ?? [0, 0, 0])}, ${vec(grid.spacing)}, ${ivec(grid.size)}, q + n * ${step.toFixed(4)} / ${vec(grid.spacing)}, n, share);
-          left -= share;
-        }
-      }`;
-    return call;
-  }).join('');
+  const count = String(grids.length);
   const lean = [0, 1, 2].map((c) => vec([1, 2, 3].map((a) => (open[4 * c + a] ?? 0) * (open[4 * c] ?? 0)))).join(', ');
   return /* glsl */ `
-#ifdef USE_LIGHT_PROBES_GRID
+#ifndef USE_LIGHT_PROBES_GRID
+  #define USE_LIGHT_PROBES_GRID
+#endif
+  const vec3 FIELD_ORIGIN[${count}] = ${list('vec3', grids.map((g) => vec(g.origin)))};
+  const vec3 FIELD_SPACING[${count}] = ${list('vec3', grids.map((g) => vec(g.spacing)))};
+  const ivec3 FIELD_SIZE[${count}] = ${list('ivec3', grids.map((g) => ivec(g.size)))};
+  const ivec3 FIELD_AT[${count}] = ${list('ivec3', grids.map((_, i) => ivec(at[i] ?? [0, 0, 0])))};
   uniform highp usampler3D probesSH;
   // What the reflection map holds: its mean radiance, and the direction its light leans to; then how far rooms are opened up (./light-field.ts).
   uniform vec3 probesMin;
@@ -45,8 +41,10 @@ function reader(grids: readonly Grid[], open: readonly number[]): string {
     return max(vec4(ivec4(word << 24, word << 16, word << 8, word) >> 24) / 127., -1.);
   }
 
-  void fieldGather(ivec3 at, vec3 spacing, ivec3 size, vec3 q, vec3 n, float share) {
-    q = clamp(q, vec3(0.), vec3(size) - 1.001);
+  void fieldGather(int i, vec3 q, vec3 n, float share) {
+    ivec3 at = FIELD_AT[i];
+    vec3 spacing = FIELD_SPACING[i];
+    q = clamp(q + n * min(spacing.x, min(spacing.y, spacing.z)) * ${LIFT.toFixed(3)} / spacing, vec3(0.), vec3(FIELD_SIZE[i]) - 1.001);
     ivec3 cell = ivec3(floor(q));
     vec3 f = q - vec3(cell);
     vec3 mean = vec3(0.);
@@ -102,7 +100,17 @@ function reader(grids: readonly Grid[], open: readonly number[]): string {
     fieldMean = vec3(0.);
     fieldLean = mat3(0.);
     float left = 1.;
-    ${calls}
+    // The finest grid that holds the point answers, and shares its last step with the next.
+    for (int i = 0; i < ${count}; i++) {
+      vec3 q = (p - FIELD_ORIGIN[i]) / FIELD_SPACING[i];
+      vec3 edge = min(q, vec3(FIELD_SIZE[i]) - 1. - q);
+      float share = min(left, clamp(min(edge.x, min(edge.y, edge.z)), 0., 1.));
+      if (share > .001) {
+        fieldGather(i, q, n, share);
+        left -= share;
+        if (left < .001) break;
+      }
+    }
     if (left > .001) {
       fieldMean += left * ${vec([open[0] ?? 0, open[4] ?? 0, open[8] ?? 0])};
       fieldLean += left * mat3(${lean});
@@ -115,7 +123,6 @@ function reader(grids: readonly Grid[], open: readonly number[]): string {
     }
     return PI * fieldFacing(n);
   }
-#endif
 `;
 }
 

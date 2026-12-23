@@ -101,7 +101,6 @@ export function createEnvironment(renderer: WebGLRenderer, scene: Scene, bounds:
   scene.add(sky);
 
   const field = new LightField(traced);
-  scene.add(field);
 
   // PMREM itself renders to RGBA16F. WebGL 2 alone only guarantees sampling it. Without that target nothing mirrors; the field still lights every surface.
   let steel: SteelLight | null = null;
