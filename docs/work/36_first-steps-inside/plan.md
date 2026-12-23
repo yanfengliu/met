@@ -72,7 +72,14 @@ Views: `ref-front-axis` (wide) and `door-landing` (close, `cam=2.2,5.6,8,0,6.2,-
 
 ## Rounds
 
-To be filled as they run.
+Each round names what gave the picture away, its cause, what changed and what the same views then measured. Shares are of the sunlit attic wall (front) or of the upper long wall (hall), in linear light, as in the success signs.
+
+1. **Shade as bright as sun.** Front frieze 0.70, lunette 0.77 and door glass 0.98 against 0.16, 0.16 and 0.09 in Schneider's photograph; one cream tone in the hall. Cause: a flat fill and a studio reflection. Change: a light field traced by a script through the real model (`7ac8807` to `96a51f4`), kept inside its rooms, with probes that landed in stone stood in the open. Held against Blender's Cycles on the same triangles, ours over Cycles: front 1.00, landing 0.99, hall north 1.02, hall toward the doors 1.12.
+2. **Edges and shadows.** Stairs of light on edges before the sky, thick shadow edges near the eye, sun creeping round thin walls. Changes: samples averaged as the screen shows them (`f4ad38e`), a fine shadow map that follows the visitor and depth taken from both faces (`0004365`).
+3. **A flat blue sky.** Change: a sky and round clouds computed from the same sun that lights the building (`0eebc60`).
+4. **Stepping in changed nothing.** Change: an eye that settles to what it looks at, on a clock apart from the display's (`702a080`, `0ebf0fb`), and the replayed visit, whose control with the eye held must and does fail.
+5. **A yellow hall and floors that mirrored nothing.** Cause: the eye took lamplight and warm stone at face value; the floor had a painted sheen. Changes: the eye gets used to a room's colour as well (`c073b40`); ground stone mirrors its room through its own grain (`344ddea`, `50b2017`); picture galleries got their laylights, and lamps and daylight one gain (`59ea03a`).
+6. **The front's forms.** Discs for a cresting, no banners, lunettes that showed the lit hall. Change: rebuilt from the photographs (`b80282a`; Schneider 2019, PerpetualTraveler 2022 and Hałun 2023: the commit's own message names a photographer wrongly). Now frieze 0.21, lunette 0.12, door glass 0.23 and niche 0.62 (0.53 in the photograph).
 
 ## Resuming
 
