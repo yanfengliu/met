@@ -3,7 +3,7 @@
  * It builds the model the page builds, sends rays from every probe of its grids, follows the light through its bounces until they stop changing the
  * result, and packs the probes. No browser, no graphics card, no network; the same model and seed give the same bytes.
  * Options: --rays=256 --extra=1024 --seed=1 --threads=16 --out=<folder> --draft (a coarser field for a quick look), --check (afterwards, holds the field
- * against rays at places on the surfaces; ./check.ts) and --check=only (nothing written).
+ * against rays at places on the surfaces; ./check.ts) and --check=only (nothing written). For ./reference/run.ts: --lamp-gain, --glass-gain and --glow (of ceilings), --dump.
  */
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
@@ -51,7 +51,8 @@ const PART = 900_000;
 const LAMP_GAIN = Number(option('lamp-gain') ?? 9);
 const GLASS_GAIN = Number(option('glass-gain') ?? 4.5);
 /** A gallery's lamps and laylights as an even glow of its ceiling: about 3,600 lux on the floor in these units, 400 in the room. */
-const CEILINGS = [0.118, 0.108, 0.094] as const;
+const GLOW = Number(option('glow') ?? 1);
+const CEILINGS = [0.118 * GLOW, 0.108 * GLOW, 0.094 * GLOW] as const;
 /** A laylight with the day behind it, in the same units; its material glows by as much (src/model/roche-south/materials.ts). */
 const DIFFUSER = [0.42, 0.44, 0.45] as const;
 

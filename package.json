@@ -21,6 +21,7 @@
     "shots": "node scripts/capture.ts shots",
     "entrance": "npm run build && node scripts/entrance-replay.ts",
     "light": "node scripts/light/bake.ts",
+    "light:reference": "node scripts/light/reference/run.ts",
     "sculpture": "npm run build && node scripts/sculpture-visit.ts",
     "sweep": "node scripts/capture.ts sweep",
     "met-catalogue": "node scripts/met-catalogue.ts",
