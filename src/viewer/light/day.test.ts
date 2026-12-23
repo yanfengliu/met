@@ -91,6 +91,7 @@ describe('three.js\'s shader library', () => {
     expect(once).not.toBe(plain);
     expect(read()).toBe(once);
     expect(ShaderChunk.lights_fragment_begin).toContain('sunShare()');
+    expect(ShaderChunk.lights_pars_begin, 'a material may ask for the sun in its own light function').toContain('float sunShare();');
     expect(ShaderChunk.lights_fragment_begin.match(/RE_Direct\( directLight/g)?.length, 'one sun, not one a map').toBeLessThanOrEqual(4);
     expect(ShaderChunk.fog_fragment).toBe('');
   });

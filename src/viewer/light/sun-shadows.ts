@@ -51,8 +51,10 @@ const sun = /* glsl */ `
 #endif
 `;
 
+const WITH_MAPS = `defined( USE_SHADOWMAP ) && defined( SHADOWMAP_TYPE_PCF ) && NUM_DIR_LIGHT_SHADOWS == ${String(MAPS)}`;
+
 const share = /* glsl */ `
-#if defined( USE_SHADOWMAP ) && defined( SHADOWMAP_TYPE_PCF ) && NUM_DIR_LIGHT_SHADOWS == ${String(MAPS)}
+#if ${WITH_MAPS}
   // Smooth edges without noise: a tent three texels wide in four fetches of the hardware's own two-by-two filter (after Castano), and five wide in nine.
   float sunTent3( sampler2DShadow map, vec2 size, vec3 at ) {
     vec2 uv = at.xy * size;
@@ -124,6 +126,8 @@ export function installSunShadows(): void {
   if (!THREE_LOOP.test(lights)) throw new Error("installSunShadows: three.js's lights_fragment_begin has no loop over directional lights to replace.");
   chunks['lights_fragment_begin'] = lights.replace(THREE_LOOP, () => sun);
   chunks['shadowmap_pars_fragment'] = `${pars}\n${share}`;
+  // A material's own light function comes before the maps' code in three's shaders; a leaf's asks for the sun behind it (src/planting/leaf-material.ts).
+  chunks['lights_pars_begin'] = `${chunks['lights_pars_begin'] ?? ''}\n#if ${WITH_MAPS}\n  float sunShare();\n#endif`;
 }
 
 /** The map that follows the visitor: how it moves over the sun's picture of the world. */
