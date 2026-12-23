@@ -1,0 +1,87 @@
+/** The page's side of the workers that make the visitors' parts: it shares out the work and gathers what comes back. */
+import type { Mesh } from '../draw/mesh.js';
+import type { Picture } from '../draw/atlas.js';
+import { sheetOf, workOf } from './names.js';
+
+/** Names made together, and the layer of the picture stack each of their sheets has. */
+export interface Job {
+  readonly names: readonly string[];
+  readonly layers: Readonly<Record<string, number>>;
+}
+/** What comes back: each part's three meshes, and its sheet if it has one of its own. */
+export type Goods = readonly { readonly name: string; readonly meshes: readonly Mesh[]; readonly sheet?: Picture }[];
+
+/** All that is drawn of a crowd: meshes three by three in the order of the names, and pictures by layer. */
+export interface Stock {
+  readonly names: readonly string[];
+  readonly meshes: readonly Mesh[];
+  readonly pictures: readonly Picture[];
+}
+
+/** Milliseconds a piece of work takes, about, and each further name in it: measured in the page's workers. Cloth has to settle. */
+const LONG: Readonly<Record<string, readonly [number, number]>> = { top: [550, 80], bottom: [430, 50], head: [120, 0], hair: [105, 105], shoes: [60, 15], hat: [45, 45], arms: [25, 25] };
+const longOf = ({ names }: Job): number => {
+  const [first, more] = LONG[workOf(names[0] ?? '').split('.')[0] ?? ''] ?? [2, 2];
+  return first + more * (names.length - 1);
+};
+
+/** The jobs that make `names`, the longest first, and the order of the picture stack. */
+export function jobsFor(names: readonly string[]): { readonly jobs: readonly Job[]; readonly sheets: readonly string[] } {
+  const sheets = [...new Set(names.map(sheetOf).filter((s) => s !== undefined))], works = new Map<string, string[]>();
+  for (const name of new Set(names)) works.set(workOf(name), [...(works.get(workOf(name)) ?? []), name]);
+  const jobs = [...works.values()].map((list): Job => ({
+    names: list, layers: Object.fromEntries(list.map(sheetOf).filter((s) => s !== undefined).map((s) => [s, sheets.indexOf(s)])),
+  })).sort((a, b) => longOf(b) - longOf(a));
+  return { jobs, sheets };
+}
+
+/** Shares the jobs out so that all are done at about the same time: each goes to whoever has least to do. */
+export function shares(jobs: readonly Job[], hands: number): readonly (readonly Job[])[] {
+  const lots = Array.from({ length: Math.min(hands, jobs.length) }, () => ({ jobs: [] as Job[], long: 0 }));
+  for (const job of jobs) {
+    const lot = lots.reduce((a, b) => (b.long < a.long ? b : a));
+    lot.jobs.push(job);
+    lot.long += longOf(job);
+  }
+  return lots.map((l) => l.jobs);
+}
+
+/** Puts together what the jobs gave. */
+export function stockOf(names: readonly string[], sheets: readonly string[], goods: Iterable<Goods>): Stock {
+  const parts = new Map([...goods].flat().map((g) => [g.name, g])), pictures = new Map([...parts.values()].flatMap((g) => (g.sheet === undefined ? [] : [[sheetOf(g.name) ?? '', g.sheet] as const])));
+  const need = <T>(value: T | undefined, what: string): T => {
+    if (value === undefined) throw new Error(`The visitors' ${what} was not made.`);
+    return value;
+  };
+  return { names, meshes: names.flatMap((n) => need(parts.get(n), n).meshes), pictures: sheets.map((s) => need(pictures.get(s), s)) };
+}
+
+/**
+ * Makes `names` in up to `most` workers. They are let go when the last part is in.
+ * Each gets all of its work at once: the page is busy building the museum meanwhile, and a worker that had to ask for more would wait for it.
+ */
+export function make(names: readonly string[], most: number): Promise<Stock> {
+  const { jobs, sheets } = jobsFor(names), goods: Goods[] = [], workers: Worker[] = [];
+  return new Promise<Stock>((resolve, reject) => {
+    const end = (): void => { for (const w of workers) w.terminate(); };
+    for (const lot of shares(jobs, most)) {
+      const worker = new Worker(new URL('./factory-worker.ts', import.meta.url), { type: 'module', name: 'met-visitors' });
+      workers.push(worker);
+      worker.onmessage = ({ data }: MessageEvent<Goods>) => {
+        goods.push(data);
+        if (goods.length < jobs.length) return;
+        end();
+        try {
+          resolve(stockOf(names, sheets, goods));
+        } catch (error) {
+          reject(error instanceof Error ? error : new Error(String(error)));
+        }
+      };
+      worker.onerror = (event) => {
+        end();
+        reject(new Error(`A visitors' worker failed: ${event.message}`));
+      };
+      for (const job of lot) worker.postMessage(job);
+    }
+  });
+}

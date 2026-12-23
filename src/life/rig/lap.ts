@@ -1,0 +1,172 @@
+/**
+ * Where the hands of a seated person rest: on their own thighs, wherever the treads have put those. Whatever the arms do in a seat, hands and forearms stay out of the thighs.
+ * Limits: a thigh is a round bar as thick as the trousers over it, and a hand is three points; the belly and the other hand are not looked at.
+ */
+import { arm } from './limbs.js';
+import { between, fromAxes, multiply, within } from './quat.js';
+import { B, RIGHT_ARM, RIGHT_LEG } from './skeleton.js';
+import type { V3 } from './skeleton.js';
+import type { Rig } from './skin.js';
+import type { Stance } from './stance-names.js';
+
+interface Rest {
+  /** Whether the wrist is measured from its own thigh, or from the middle between both. */
+  readonly own: boolean;
+  /** Ways the elbows point: to their own side, up, and ahead. */
+  readonly elbow: V3;
+  readonly left: Hand;
+  readonly right: Hand;
+}
+interface Hand {
+  /** The wrist's place: a share of the way from hip to knee, then metres to its own side and over the trousers, for someone 1.76 m tall. */
+  readonly at: readonly [along: number, aside: number, over: number];
+  /** Ways the fingers and the back of the hand point, as the elbow's, but tipped with the thighs. */
+  readonly fingers: V3;
+  readonly back: V3;
+}
+
+/** Choices, checked by eye. */
+const RESTS: Readonly<Partial<Record<Stance, Rest>>> = {
+  lap: {
+    own: true, elbow: [0.6, -0.35, -0.7],
+    left: { at: [0.44, -0.008, 0.036], fingers: [-0.3, -0.19, 0.93], back: [0.08, 0.97, 0.2] }, right: { at: [0.5, -0.008, 0.036], fingers: [-0.25, -0.19, 0.94], back: [0.08, 0.97, 0.2] },
+  },
+  /** One hand lies over the back of the other. */
+  clasped: {
+    own: false, elbow: [0.75, -0.45, -0.4],
+    left: { at: [0.7, 0.075, 0.022], fingers: [-0.86, -0.1, 0.5], back: [0.25, 0.93, 0.25] }, right: { at: [0.73, 0.075, 0.05], fingers: [-0.88, -0.2, 0.42], back: [0.2, 0.95, 0.2] },
+  },
+  /** Fingers folded in one another. */
+  elbows: {
+    own: false, elbow: [0.7, -0.7, 0],
+    left: { at: [1.2, 0.045, 0.03], fingers: [-0.3, -0.42, 0.86], back: [0.92, 0.25, 0.3] }, right: { at: [1.17, 0.045, 0.036], fingers: [-0.45, -0.3, 0.84], back: [0.86, 0.4, 0.3] },
+  },
+};
+
+/** Metres that each point of an arm keeps from the trousers, for someone 1.76 m tall: wrist, knuckles, finger tips, the middle of the forearm. */
+const KEEP = [0.03, 0.024, 0.012, 0.045] as const, SOFT = 0.014;
+
+const at = (a: Float32Array | Float64Array, i: number): number => a[i] ?? 0;
+
+export class Lap {
+  /** Both knees, set by ./pose.ts as it places the legs. */
+  readonly knee = new Float32Array(6);
+  private readonly hip = new Float64Array(6);
+  private readonly along = new Float64Array(6);
+  private readonly up = new Float64Array(6);
+  private readonly t = new Float32Array(4);
+  private long = 0.43;
+  private near = 0.1;
+  private far = 0.066;
+
+  /** `world` and `place` are those of the shoulders and hips; the arms' own turns are read from `local` and written there. `cloth` is the trousers' height over the bone at hip and knee. */
+  rest(world: Float32Array, place: Float32Array, local: Float32Array, rig: Rig, d: { readonly yaw: number; readonly sit: number; readonly stanceA: Stance | undefined; readonly holdA: number; readonly stanceB: Stance | undefined; readonly holdB: number }, size: number, cloth: readonly [number, number]): void {
+    const { hip, knee, along, up } = this;
+    this.near = cloth[0];
+    this.far = cloth[1];
+    for (const k of [0, 1] as const) {
+      const h = (B.thigh + k * RIGHT_LEG) * 3, o = k * 3;
+      for (let c = 0; c < 3; c++) hip[o + c] = at(place, h + c);
+      const x = at(knee, o) - at(hip, o), y = at(knee, o + 1) - at(hip, o + 1), z = at(knee, o + 2) - at(hip, o + 2), l = Math.hypot(x, y, z);
+      this.long = l;
+      along[o] = x / l;
+      along[o + 1] = y / l;
+      along[o + 2] = z / l;
+      const flat = Math.sqrt(Math.max(1e-6, 1 - (y / l) ** 2));
+      up[o] = -((x / l) * (y / l)) / flat;
+      up[o + 1] = flat;
+      up[o + 2] = -((z / l) * (y / l)) / flat;
+    }
+    const upper = Math.abs(at(rig.offsets, B.forearm * 3)) * size, fore = Math.abs(at(rig.offsets, B.hand * 3)) * size;
+    const first = d.stanceA === undefined ? undefined : RESTS[d.stanceA], second = d.stanceB === undefined ? undefined : RESTS[d.stanceB];
+    if (first !== undefined) this.lay(first, d.holdA * d.sit * (second === undefined ? 1 - d.holdB : 1), world, place, local, d.yaw, size, upper, fore);
+    if (second !== undefined) this.lay(second, d.holdB * d.sit, world, place, local, d.yaw, size, upper, fore);
+    for (const k of [0, 1] as const) this.lift(k, world, place, local, size, upper, fore, d.sit);
+  }
+
+  /** How thick the trousers are over the bone, at a share of the way from hip to knee. */
+  private thick(u: number): number {
+    return this.near + (this.far - this.near) * Math.min(1, Math.max(0, u));
+  }
+
+  /** Brings both arms a share of the way to where they rest. */
+  private lay(r: Rest, share: number, world: Float32Array, place: Float32Array, local: Float32Array, yaw: number, size: number, upper: number, fore: number): void {
+    if (share <= 0) return;
+    const { hip, along, up, t } = this, s = Math.sin(yaw), c = Math.cos(yaw);
+    // Ahead along both thighs in the body's own upright plane.
+    const ahead = ((at(along, 0) + at(along, 3)) * s + (at(along, 2) + at(along, 5)) * c) / 2, rise = (at(along, 1) + at(along, 4)) / 2, l = Math.hypot(ahead, rise);
+    for (const k of [0, 1] as const) {
+      const sign = k === 0 ? 1 : -1, o = k * 3, a = B.arm + k * RIGHT_ARM, p = a * 3;
+      const ax = r.own ? at(along, o) : (s * ahead) / l, ay = r.own ? at(along, o + 1) : rise / l, az = r.own ? at(along, o + 2) : (c * ahead) / l;
+      const ux = r.own ? at(up, o) : (-s * rise) / l, uy = r.own ? at(up, o + 1) : ahead / l, uz = r.own ? at(up, o + 2) : (-c * rise) / l;
+      // The wearer's left, square to both.
+      const lx = uy * az - uz * ay, ly = uz * ax - ux * az, lz = ux * ay - uy * ax;
+      // On knees drawn up high the hands lie farther out.
+      const side = k === 0 ? r.left : r.right, u = side.at[0] + 0.4 * Math.max(0, ay), far = u * this.long * (r.own ? 1 : l), out = sign * side.at[1] * size, over = this.thick(u) + side.at[2] * size;
+      const hx = r.own ? at(hip, o) : (at(hip, 0) + at(hip, 3)) / 2, hy = r.own ? at(hip, o + 1) : (at(hip, 1) + at(hip, 4)) / 2, hz = r.own ? at(hip, o + 2) : (at(hip, 2) + at(hip, 5)) / 2;
+      const [ex, ey, ez] = r.elbow;
+      arm(world, a * 4, (a + 1) * 4, sign, at(place, p), at(place, p + 1), at(place, p + 2), hx + ax * far + lx * out + ux * over, hy + ay * far + ly * out + uy * over, hz + az * far + lz * out + uz * over, upper, fore, c * sign * ex + s * ez, ey, -s * sign * ex + c * ez);
+      const turned = (v: V3): V3 => [lx * sign * v[0] + ux * v[1] + ax * v[2], ly * sign * v[0] + uy * v[1] + ay * v[2], lz * sign * v[0] + uz * v[1] + az * v[2]];
+      hand(world, (a + 2) * 4, sign, turned(side.fingers), turned(side.back));
+      for (let j = a; j < a + 3; j++) {
+        within(world, (j - 1) * 4, world, j * 4, t, 0);
+        between(local, j * 4, t, 0, share, local, j * 4);
+      }
+    }
+  }
+
+  /** Lifts a hand and a forearm over the thighs where they would sink in. */
+  private lift(k: 0 | 1, world: Float32Array, place: Float32Array, local: Float32Array, size: number, upper: number, fore: number, share: number): void {
+    const { t, up } = this, sign = k === 0 ? 1 : -1, a = B.arm + k * RIGHT_ARM, p = a * 3, q = (a + 2) * 4;
+    for (let j = a; j < a + 3; j++) multiply(world, (j - 1) * 4, local, j * 4, world, j * 4);
+    const sx = at(place, p), sy = at(place, p + 1), sz = at(place, p + 2);
+    const [ax, ay, az] = axis(world, a * 4, sign), [bx, by, bz] = axis(world, (a + 1) * 4, sign), [fx, fy, fz] = axis(world, q, sign);
+    const ex = sx + ax * upper, ey = sy + ay * upper, ez = sz + az * upper, x = ex + bx * fore, y = ey + by * fore, z = ez + bz * fore;
+    // The back of the hand is its Y; bent fingers hang below the line of the hand.
+    const qx = at(world, q), qy = at(world, q + 1), qz = at(world, q + 2), qw = at(world, q + 3), nx = 2 * (qx * qy - qw * qz), ny = 1 - 2 * (qx * qx + qz * qz), nz = 2 * (qy * qz + qw * qx);
+    const by1 = 0.085 * size, by2 = 0.135 * size, hang = 0.03 * size;
+    const low = Math.max(
+      this.under(x, y, z, KEEP[0] * size), this.under(x + fx * by1, y + fy * by1, z + fz * by1, KEEP[1] * size),
+      this.under(x + fx * by2 - nx * hang, y + fy * by2 - ny * hang, z + fz * by2 - nz * hang, KEEP[2] * size),
+      // The forearm turns about the elbow: its middle rises half as much as the wrist.
+      1.6 * this.under((ex + x) / 2, (ey + y) / 2, (ez + z) / 2, KEEP[3] * size));
+    // The lift sets in little by little: a straight arm that is lifted at once throws its elbow out.
+    const high = share * SOFT * size * Math.log1p(Math.exp(low / (SOFT * size)));
+    if (high < 1e-4) return;
+    const ux = (at(up, 0) + at(up, 3)) / 2, uy = (at(up, 1) + at(up, 4)) / 2, uz = (at(up, 2) + at(up, 5)) / 2;
+    arm(world, a * 4, (a + 1) * 4, sign, sx, sy, sz, x + ux * high, y + uy * high, z + uz * high, upper, fore, ex - (sx + x) / 2, ey - (sy + y) / 2, ez - (sz + z) / 2);
+    for (let j = a; j < a + 3; j++) {
+      within(world, (j - 1) * 4, world, j * 4, t, 0);
+      for (let c = 0; c < 4; c++) local[j * 4 + c] = at(t, c);
+    }
+  }
+
+  /**
+   * How far a point lies under the upper side of the thighs, `keep` more than their cloth: at most 0 for one that is clear of them.
+   * That side falls off beyond the thigh's own width and past its ends, ever more steeply, so a hand that goes from the lap to the seat beside it passes over the thigh and never jumps.
+   */
+  private under(x: number, y: number, z: number, keep: number): number {
+    const { hip, along, up, long } = this;
+    let most = -1;
+    for (const o of [0, 3]) {
+      const dx = x - at(hip, o), dy = y - at(hip, o + 1), dz = z - at(hip, o + 2), u = (dx * at(along, o) + dy * at(along, o + 1) + dz * at(along, o + 2)) / long;
+      const h = dx * at(up, o) + dy * at(up, o + 1) + dz * at(up, o + 2), r = this.thick(u) + keep;
+      const aside = Math.max(0, dx * dx + dy * dy + dz * dz - (u * long) ** 2 - h * h) / (1.25 * r) ** 2, past = Math.max(0, u - 1) * 4, before = Math.max(0, 0.15 - u) * 3;
+      most = Math.max(most, r * (1 - aside - past * past - before * before) - h);
+    }
+    return most;
+  }
+}
+
+/** Which way an arm's bone points, from joint to joint. */
+function axis(q: Float32Array, i: number, sign: number): V3 {
+  const x = at(q, i), y = at(q, i + 1), z = at(q, i + 2), w = at(q, i + 3);
+  return [sign * (1 - 2 * (y * y + z * z)), sign * 2 * (x * y + w * z), sign * 2 * (x * z - w * y)];
+}
+
+/** Turns a hand so that its fingers point along `f` and its back along `b`, as near as may be. The hand's X runs along the fingers (away from them on the right), its Y out of the back. */
+export function hand(out: Float32Array, i: number, sign: number, f: V3, b: V3): void {
+  const fl = Math.hypot(...f), x: V3 = [(sign * f[0]) / fl, (sign * f[1]) / fl, (sign * f[2]) / fl], d = b[0] * x[0] + b[1] * x[1] + b[2] * x[2];
+  const v: V3 = [b[0] - x[0] * d, b[1] - x[1] * d, b[2] - x[2] * d], l = Math.hypot(...v), y: V3 = [v[0] / l, v[1] / l, v[2] / l];
+  fromAxes(out, i, x[0], x[1], x[2], y[0], y[1], y[2], x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]);
+}

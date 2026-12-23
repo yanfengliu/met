@@ -1,0 +1,338 @@
+/** Turns what the crowd knows of a person (where they stand, how far their steps have come, what they are doing) into the turn of every joint. */
+import { CLIP_DATA } from '../motions/clips.js';
+import { Clip } from '../motions/clip.js';
+import { TIPTOE, dipOf } from './gait.js';
+import type { Ankle, Shoe } from './gait.js';
+import { Lap } from './lap.js';
+import { arm, leg } from './limbs.js';
+import { between, fromAxes, multiply, normalize, setAxis, within } from './quat.js';
+import { B, JOINTS, PARENT, RIGHT_ARM, RIGHT_LEG } from './skeleton.js';
+import type { Build, Rig } from './skin.js';
+import type { Motion } from '../motions/names.js';
+import { armsOf } from './stance.js';
+import type { Stance } from './stance-names.js';
+
+const clips = new Map<Motion, Clip>();
+export function clipOf(name: Motion): Clip {
+  let c = clips.get(name);
+  if (c === undefined) {
+    const d = CLIP_DATA[name];
+    c = new Clip(d.seconds, d.frames, d.data);
+    clips.set(name, c);
+  }
+  return c;
+}
+
+/** How one person carries themselves. */
+export interface Manner {
+  /** Size of the arms' swing and of the hips' sway, 1 for an ordinary walk. */
+  readonly swing: number;
+  readonly sway: number;
+  /** Degrees: how far the back bends forward, the arms hang off the body and the feet turn out. */
+  readonly stoop: number;
+  readonly arms: number;
+  readonly toeOut: number;
+  /** Metres from the bone of the thigh to the outside of the trousers over it, at the hip and at the knee. */
+  readonly lap: readonly [number, number];
+}
+export const PLAIN_MANNER: Manner = { swing: 1, sway: 1, stoop: 0, arms: 7, toeOut: 7, lap: [0.1, 0.066] };
+
+export interface Doing {
+  /** Place of the body over the ground, the way it faces, and how much of a walk this is (0 to 1). */
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  walk: number;
+  /** Where both ankles are, and the left foot's cycle, which the right one follows by half. */
+  readonly ankles: readonly [Ankle, Ankle];
+  phase: number;
+  /** Share of the cycle in which a foot is down. */
+  duty: number;
+  /** Size of the steps against a natural one. */
+  amount: number;
+  /** How far the knees bend more than on the level, metres. */
+  crouch: number;
+  /** Seconds into the motions of standing and talking, which gestures, and how much of them: the arms hang for the rest. */
+  clip: number;
+  motion: Motion;
+  talk: number;
+  /** What the arms hold on to, and how far they have come to it: the second over the first. */
+  stanceA: Stance | undefined;
+  holdA: number;
+  stanceB: Stance | undefined;
+  holdB: number;
+  /** Where the head looks against the body, radians: to the left and up. */
+  lookYaw: number;
+  lookPitch: number;
+  /** Weight on the left leg (1), the right one (−1) or both (0). */
+  shift: number;
+  /** How far down a person has sat (0 to 1), and the height of the seat. */
+  sit: number;
+  seat: number;
+}
+
+const RAD = Math.PI / 180;
+/** Where the wrists of someone 1.76 m tall lie who leans back on their hands: metres out from the hips, behind them (the right one farther) and over the seat; and the way the fingers point, out and back, and how steeply the back of the hand falls. A tread is 40 cm deep. */
+const PROP = { out: 0.265, back: 0.15, apart: 0.035, up: 0.034, fingers: [0.93, -0.36], slope: 0.24 } as const;
+
+/** How far a foot that is hard to reach draws the hips of someone 1.76 m tall down, metres: all of the first part, then less and less, up to both together. A foot ahead that comes down on a lower tread may draw them down by this much more; one left behind on a lower tread draws them down by a third, for whoever climbs pushes off from the ball of that foot. The rest a heel makes up for by rising, up to this pitch. */
+const SINK = 0.03, MORE = 0.03, LOWER = 0.15;
+
+/** How little the hips mind a foot that is in the air: 0 while it is down, 1 halfway through its swing. */
+function aloft(cycle: number, duty: number): number {
+  const t = (cycle - Math.floor(cycle) - duty) / (1 - duty);
+  return t <= 0 ? 0 : Math.min(1, 2 * Math.sin(Math.PI * t) ** 2);
+}
+
+/** Lifts the heel of a foot that the leg would not reach, by as much as it takes: the foot turns on its ball, which stays where it is. The hip's joint is at x, y, z. */
+function tiptoe(at: Ankle, shoe: Shoe, x: number, y: number, z: number, reach: number): void {
+  const dx = x - at.x, dy = y - at.y, dz = z - at.z;
+  if (dx * dx + dy * dy + dz * dz <= reach * reach) return;
+  const s = Math.sin(at.yaw), c = Math.cos(at.yaw), { ball, high } = shoe, was = at.pitch;
+  // The ball from the ankle, then the hip from the ball: along the foot, up and across.
+  const ahead = ball * Math.cos(was) + high * Math.sin(was), under = high * Math.cos(was) - ball * Math.sin(was);
+  const along = dx * s + dz * c - ahead, up = dy + under, across = dx * c - dz * s, far = Math.hypot(along, up), arm = Math.hypot(ball, high);
+  const turn = Math.acos(Math.max(-1, Math.min(1, (reach * reach - arm * arm - far * far - across * across) / (2 * arm * far))));
+  const pitch = Math.min(was, Math.max(TIPTOE, Math.atan2(high, ball) + Math.atan2(up, along) - turn));
+  const go = ahead - ball * Math.cos(pitch) - high * Math.sin(pitch);
+  at.x += s * go;
+  at.z += c * go;
+  at.y += high * Math.cos(pitch) - ball * Math.sin(pitch) - under;
+  at.toes += 0.92 * (Math.min(0, was) - Math.min(0, pitch));
+  at.pitch = pitch;
+}
+
+export class Poser {
+  /** Each joint's local turn: what ./skin.ts needs. */
+  readonly local = new Float32Array(JOINTS * 4);
+  private readonly world = new Float32Array(JOINTS * 4);
+  private readonly place = new Float32Array(JOINTS * 3);
+  private readonly sum = new Float32Array(JOINTS * 4);
+  private readonly hips = new Float32Array(3);
+  private readonly t = new Float32Array(16);
+  private readonly lap = new Lap();
+  /** The hips' place for the skin's matrices. */
+  readonly root = new Float32Array(3);
+
+  pose(rig: Rig, build: Build, shoe: Shoe, manner: Manner, d: Doing): void {
+    const { local, sum, hips, t } = this;
+    sum.fill(0);
+    hips.fill(0);
+    const talk = d.talk * (1 - d.walk), idle = clipOf('idle');
+    if (d.walk + talk < 1) idle.add(d.clip / idle.seconds, 1 - d.walk - talk, sum, hips);
+    if (d.walk > 0) clipOf('walk').add(d.phase, d.walk, sum, hips);
+    if (talk > 0) {
+      const c = clipOf(d.motion);
+      c.add(d.clip / c.seconds, talk, sum, hips);
+    }
+    for (let j = 0; j < JOINTS; j++) {
+      normalize(sum, j * 4);
+      for (let c = 0; c < 4; c++) local[j * 4 + c] = sum[j * 4 + c] ?? 0;
+    }
+    this.back(manner, d);
+    this.arms(manner, d);
+    if (d.stanceA !== undefined && d.holdA > 0) this.hold(rig, build, d.stanceA, d.holdA);
+    if (d.stanceB !== undefined && d.holdB > 0) this.hold(rig, build, d.stanceB, d.holdB);
+    // Hips: turned and tipped by the step or the shift of weight, and as high as the feet allow.
+    const phase = d.phase * 2 * Math.PI, w = d.walk * d.amount, rest = (1 - d.walk) * (1 - d.sit), size = build.size;
+    const thigh = Math.abs(rig.offsets[B.shin * 3 + 1] ?? 0.4) * size * build.legs, shin = Math.abs(rig.offsets[B.foot * 3 + 1] ?? 0.4) * size * build.legs, full = thigh + shin;
+    const roll = 3.6 * w * Math.sin(phase + 0.35) * manner.sway + 4.5 * d.shift * rest;
+    setAxis(t, 0, 0, 1, 0, d.yaw - 5 * RAD * w * Math.cos(phase) * manner.sway);
+    setAxis(t, 4, 0, 0, 1, roll * RAD);
+    multiply(t, 0, t, 4, t, 8);
+    // Sitting tips the hips back; getting up or down bends the whole body forward over the feet.
+    const halfway = 4 * d.sit * (1 - d.sit);
+    setAxis(t, 4, 1, 0, 0, ((2 + manner.stoop * 0.2) * d.walk - 13 * d.sit * d.sit + 24 * halfway) * RAD);
+    multiply(t, 8, t, 4, local, 0);
+    const sideways = 0.021 * d.walk * manner.sway * Math.sin(phase + 0.1) + 0.034 * d.shift * rest * size;
+    const rx = d.x + Math.cos(d.yaw) * sideways, rz = d.z - Math.sin(d.yaw) * sideways;
+    // Lowest as a foot comes down, highest as the body passes over it on a nearly straight leg: a smooth rise and fall just under what both legs allow, so the longer the steps the deeper.
+    const bob = (d.walk * dipOf(d.amount, (0.5 + 0.5 * Math.cos(2 * phase - 0.3)) ** 2) + d.crouch) * size;
+    const joints = [0, 1].map((k) => (B.thigh + k * RIGHT_LEG) * 3).map((o) => this.spun(0, (rig.offsets[o] ?? 0) * size * build.wide, (rig.offsets[o + 1] ?? 0) * size, 0));
+    const high = d.y + shoe.high + full + 0.05 * size - bob, reach = full * 0.9985;
+    // What the legs ask takes over from the planned rise and fall over a few millimetres, not at once.
+    const soft = (0.001 + 0.005 * d.walk) * size;
+    let asked = 1;
+    for (const k of [0, 1] as const) {
+      const at = d.ankles[k], [x, up, z] = joints[k] ?? [0, 0, 0], dx = at.x - rx - x, dz = at.z - rz - z, h = dx * dx + dz * dz;
+      // How far the tread it stands on lies under the body's own height, and whether it is left behind there.
+      const below = Math.max(0, d.y - at.y + shoe.high * Math.cos(at.pitch) - shoe.ball * Math.sin(Math.min(0, at.pitch))), left = Math.min(1, below / 0.06) * Math.min(1, Math.max(0, -(dx * Math.sin(d.yaw) + dz * Math.cos(d.yaw)) / 0.2));
+      const want = (high + up - at.y - Math.sqrt(Math.max(0, reach * reach - h))) * (1 - d.walk * aloft(d.phase + k * 0.5, d.duty));
+      const first = (SINK * (1 - 0.67 * left) + Math.min(LOWER, below) * (1 - left)) * size, more = MORE * size * (1 - 0.67 * left);
+      asked += Math.exp((want < first ? want : first + more * (1 - Math.exp((first - want) / more))) / soft);
+    }
+    const y = high - soft * Math.log(asked);
+    this.root[0] = rx;
+    this.root[1] = y + (d.seat + 0.125 * size - y) * d.sit * (2 - d.sit) ** (1 - d.sit);
+    this.root[2] = rz;
+    for (const k of [0, 1] as const) {
+      const [x, up, z] = joints[k] ?? [0, 0, 0];
+      tiptoe(d.ankles[k], shoe, rx + x, this.root[1] + up, rz + z, reach);
+    }
+    // The head first: the upper back turns with it, and the arms with that.
+    this.head(d);
+    this.stand(rig, build);
+    const leaning = d.stanceB === 'leanBack' ? d.holdB : d.stanceA === 'leanBack' ? d.holdA * (1 - d.holdB) : 0;
+    if (leaning * d.sit > 0) this.prop(rig, d, size, build.wide, leaning * d.sit);
+    this.legs(d, thigh, shin);
+    if (d.sit > 0) this.lap.rest(this.world, this.place, local, rig, d, size, manner.lap);
+  }
+
+  /** A vector turned by the local turn at `i`. */
+  private spun(i: number, x: number, y: number, z: number): readonly [number, number, number] {
+    const q = this.local, qx = q[i] ?? 0, qy = q[i + 1] ?? 0, qz = q[i + 2] ?? 0, qw = q[i + 3] ?? 1;
+    const tx = 2 * (qy * z - qz * y), ty = 2 * (qz * x - qx * z), tz = 2 * (qx * y - qy * x);
+    return [x + qw * tx + qy * tz - qz * ty, y + qw * ty + qz * tx - qx * tz, z + qw * tz + qx * ty - qy * tx];
+  }
+
+  /** Straightens the clips' crouch, bends an old back, and turns the shoulders against the hips in a walk. */
+  private back(m: Manner, d: Doing): void {
+    const phase = d.phase * 2 * Math.PI, w = d.walk * d.amount;
+    for (const j of [B.spine, B.spine1, B.spine2]) this.ease(j, 0.35);
+    this.ease(B.neck, 0.5);
+    this.ease(B.head, 0.7);
+    const breath = Math.sin(d.clip * 1.55) * 0.35;
+    this.turn(B.spine1, 1, 0, 0, (m.stoop * 0.35 + breath * 0.4) * RAD);
+    this.turn(B.spine2, 1, 0, 0, (m.stoop * 0.45 - 1.5 - breath) * RAD);
+    this.turn(B.neck, 1, 0, 0, (4 - m.stoop * 0.15) * RAD);
+    this.turn(B.head, 1, 0, 0, (-5 - m.stoop * 0.6) * RAD);
+    // Shoulders turn against the hips; the head stays with the way ahead.
+    const against = 9 * RAD * w * Math.cos(phase) * m.swing;
+    this.turn(B.spine1, 0, 1, 0, against * 0.5);
+    this.turn(B.spine2, 0, 1, 0, against * 0.5);
+    this.turn(B.neck, 0, 1, 0, -against * 0.45);
+    // The back curves the other way from the hips, and slumps a little in a seat.
+    const rest = (1 - d.walk) * (1 - d.sit);
+    this.turn(B.spine, 0, 0, 1, (-2.4 * w * Math.sin(phase + 0.35) * m.sway - 3.4 * d.shift * rest) * RAD);
+    this.turn(B.spine2, 0, 0, 1, -2.2 * d.shift * rest * RAD);
+    this.turn(B.neck, 0, 0, 1, 1.4 * d.shift * rest * RAD);
+    this.turn(B.spine, 1, 0, 0, 11 * d.sit * RAD);
+    this.turn(B.spine1, 1, 0, 0, 8 * d.sit * RAD);
+    this.turn(B.neck, 1, 0, 0, -7 * d.sit * RAD);
+  }
+
+  /** Keeps a share of a joint's turn. */
+  private ease(j: number, share: number): void {
+    const { local, t } = this;
+    t[0] = t[1] = t[2] = 0;
+    t[3] = 1;
+    between(t, 0, local, j * 4, share, local, j * 4);
+  }
+
+  private turn(j: number, x: number, y: number, z: number, angle: number): void {
+    setAxis(this.t, 0, x, y, z, angle);
+    multiply(this.local, j * 4, this.t, 0, this.local, j * 4);
+  }
+
+  /** Hanging arms, and their swing in a walk: back with the leg of their own side, the elbow folding as they come forward. */
+  private arms(m: Manner, d: Doing): void {
+    const free = Math.max(d.walk, 1 - d.talk);
+    if (free <= 0) return;
+    const { local, t } = this;
+    for (let k = 0; k < 2; k++) {
+      const side = k === 0 ? 1 : -1, o = k * RIGHT_ARM, c = Math.cos((d.phase + k * 0.5) * 2 * Math.PI + 0.15);
+      const swing = m.swing * d.walk * (0.35 + 0.65 * d.amount);
+      // Forward is minus: the arm hangs from a sideways rest, so it first drops, then swings about the body's left-right axis.
+      const forward = (2 + (3 - 17 * c) * swing) * RAD, bend = (14 + (3 + 12 * (0.5 - 0.5 * c)) * swing) * RAD;
+      setAxis(t, 0, 1, 0, 0, -forward);
+      setAxis(t, 4, 0, 0, 1, -side * (90 - m.arms) * RAD);
+      multiply(t, 0, t, 4, t, 8);
+      // Rolled in a little: the palm lies by the thigh, the thumb and first finger lead.
+      setAxis(t, 4, 1, 0, 0, 12 * RAD);
+      multiply(t, 8, t, 4, t, 12);
+      between(local, (B.arm + o) * 4, t, 12, free, local, (B.arm + o) * 4);
+      setAxis(t, 0, 0, 1, 0, -side * bend);
+      between(local, (B.forearm + o) * 4, t, 0, free, local, (B.forearm + o) * 4);
+      setAxis(t, 0, 0, 0, 1, side * 4 * RAD);
+      between(local, (B.hand + o) * 4, t, 0, free, local, (B.hand + o) * 4);
+      setAxis(t, 0, 0, 0, 1, 0);
+      between(local, (B.shoulder + o) * 4, t, 0, free, local, (B.shoulder + o) * 4);
+    }
+  }
+
+  /** Brings the arms a share of the way to a stance. */
+  private hold(rig: Rig, build: Build, stance: Stance, share: number): void {
+    const { local } = this, arms = armsOf(rig.figure, build, stance);
+    if (arms.lean !== 0) for (const j of [B.spine, B.spine1, B.spine2]) this.turn(j, 1, 0, 0, (arms.lean / 3) * RAD * share);
+    for (const side of [0, 1] as const) {
+      if (!arms.holds[side]) continue;
+      for (let n = 0; n < 4; n++) {
+        const j = (B.shoulder + side * RIGHT_ARM + n) * 4;
+        between(local, j, arms.turns, side * 16 + n * 4, share, local, j);
+      }
+    }
+  }
+
+  /** World turns and places of the trunk, arms and hips. */
+  private stand(rig: Rig, build: Build): void {
+    const { world, place, local, root } = this;
+    for (let c = 0; c < 4; c++) world[c] = local[c] ?? 0;
+    for (let c = 0; c < 3; c++) place[c] = root[c] ?? 0;
+    for (let j = 1; j < JOINTS; j++) {
+      const up = PARENT[j] ?? 0;
+      multiply(world, up * 4, local, j * 4, world, j * 4);
+      const s = build.size * (j === B.thigh || j === B.thigh + RIGHT_LEG ? build.wide : j === B.arm || j === B.arm + RIGHT_ARM ? build.shoulders : 1);
+      const x = (rig.offsets[j * 3] ?? 0) * s, y = (rig.offsets[j * 3 + 1] ?? 0) * s, z = (rig.offsets[j * 3 + 2] ?? 0) * s;
+      const qx = world[up * 4] ?? 0, qy = world[up * 4 + 1] ?? 0, qz = world[up * 4 + 2] ?? 0, qw = world[up * 4 + 3] ?? 1;
+      const tx = 2 * (qy * z - qz * y), ty = 2 * (qz * x - qx * z), tz = 2 * (qx * y - qy * x);
+      place[j * 3] = (place[up * 3] ?? 0) + x + qw * tx + qy * tz - qz * ty;
+      place[j * 3 + 1] = (place[up * 3 + 1] ?? 0) + y + qw * ty + qz * tx - qx * tz;
+      place[j * 3 + 2] = (place[up * 3 + 2] ?? 0) + z + qw * tz + qx * ty - qy * tx;
+    }
+  }
+
+  /** Hands that a seated person leans on lie flat on the seat, out beside the hips and a little behind. */
+  private prop(rig: Rig, d: Doing, size: number, wide: number, share: number): void {
+    const { world, place, local, root, t } = this, s = Math.sin(d.yaw), c = Math.cos(d.yaw);
+    const upper = Math.abs(rig.offsets[B.forearm * 3] ?? 0.3) * size, fore = Math.abs(rig.offsets[B.hand * 3] ?? 0.26) * size;
+    for (const k of [0, 1] as const) {
+      const sign = k === 0 ? 1 : -1, a = B.arm + k * RIGHT_ARM, p = a * 3;
+      const out = sign * (PROP.out + (wide - 1) * 0.15) * size, back = -(PROP.back + PROP.apart * k) * size;
+      const ex = sign * 0.35, ez = -0.93, fx = sign * PROP.fingers[0], fz = PROP.fingers[1];
+      arm(world, a * 4, (a + 1) * 4, sign, place[p] ?? 0, place[p + 1] ?? 0, place[p + 2] ?? 0, (root[0] ?? 0) + c * out + s * back, d.seat + PROP.up * size, (root[2] ?? 0) - s * out + c * back, upper, fore, c * ex + s * ez, 0.05, -s * ex + c * ez);
+      // The hand's X runs along the fingers and its Y away from the palm: up, but for the slope that brings the tips of loosely bent fingers down to the stone.
+      const fl = Math.hypot(fx, fz), x = (sign * (c * fx + s * fz)) / fl, z = (sign * (-s * fx + c * fz)) / fl, cs = Math.cos(PROP.slope), sn = sign * Math.sin(PROP.slope);
+      fromAxes(world, (a + 2) * 4, x * cs, sn, z * cs, -x * sn, cs, -z * sn, -z, 0, x);
+      for (let j = a; j < a + 3; j++) {
+        within(world, (j - 1) * 4, world, j * 4, t, 0);
+        between(local, j * 4, t, 0, share, local, j * 4);
+      }
+    }
+  }
+
+  /** Both legs from the hips to where the ankles are. */
+  private legs(d: Doing, thigh: number, shin: number): void {
+    const { world, place, local, t } = this;
+    for (const k of [0, 1] as const) {
+      const at = d.ankles[k], j = B.thigh + k * RIGHT_LEG, h = j * 3;
+      // Knees point between the way the body faces and the way the toes do.
+      let turn = at.yaw - d.yaw;
+      turn -= Math.round(turn / (2 * Math.PI)) * 2 * Math.PI;
+      const yaw = d.yaw + turn * 0.6;
+      const knee = leg(world, j * 4, (j + 1) * 4, place[h] ?? 0, place[h + 1] ?? 0, place[h + 2] ?? 0, at.x, at.y, at.z, thigh, shin, Math.sin(yaw), 0.12, Math.cos(yaw));
+      this.lap.knee[k * 3] = knee.x;
+      this.lap.knee[k * 3 + 1] = knee.y;
+      this.lap.knee[k * 3 + 2] = knee.z;
+      setAxis(t, 0, 0, 1, 0, at.yaw);
+      setAxis(t, 4, 1, 0, 0, -at.pitch);
+      multiply(t, 0, t, 4, world, (j + 2) * 4);
+      within(world, 0, world, j * 4, local, j * 4);
+      within(world, j * 4, world, (j + 1) * 4, local, (j + 1) * 4);
+      within(world, (j + 1) * 4, world, (j + 2) * 4, local, (j + 2) * 4);
+      setAxis(local, (j + 3) * 4, 1, 0, 0, -at.toes);
+    }
+  }
+
+  /** The head turns to what is looked at, the neck and upper back helping. */
+  private head(d: Doing): void {
+    const { local, t } = this;
+    const yaw = Math.max(-1.2, Math.min(1.2, d.lookYaw)), pitch = Math.max(-0.7, Math.min(0.95, d.lookPitch));
+    for (const [j, share] of [[B.spine2, 0.14], [B.neck, 0.3], [B.head, 0.56]] as const) {
+      setAxis(t, 0, 0, 1, 0, yaw * share);
+      setAxis(t, 4, 1, 0, 0, -pitch * share);
+      multiply(t, 0, t, 4, t, 8);
+      multiply(local, j * 4, t, 8, local, j * 4);
+    }
+  }
+}

@@ -1,0 +1,112 @@
+/**
+ * How feet and hips move through a walking cycle. The cycle of a foot runs from its heel's strike (0) through stance to the next strike (1).
+ * Angles follow the usual clinical curves for level walking at a natural speed (D. A. Winter, The Biomechanics and Motor Control of Human Gait), from memory and rounded; a slower walk takes a share of them.
+ * A planted foot turns about a point on the ground that does not move: the heel until the sole is down, then the ball of the foot. So it cannot slide.
+ */
+import { curl, spline } from '../body/spline.js';
+
+/** Where a foot stands: its ankle's place over the ground when the sole is flat, the ground's height and the way the toes point. */
+export interface Plant {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+}
+
+export interface Foot {
+  /** The place it stands on or has left, and the place it goes to. */
+  readonly from: Plant;
+  readonly to: Plant;
+  /** Where it is in its cycle, 0 to 1. */
+  cycle: number;
+  /** How much higher than the place before the one it stands on lies: below 0 after a step down. */
+  fall: number;
+}
+
+/** What the leg is placed by. Pitch is positive with the toes up. */
+export interface Ankle {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  pitch: number;
+  /** Bend of the toes against the foot, radians, up. */
+  toes: number;
+}
+
+/** Heights and lengths of a shod foot, metres: ankle over the ground, and the heel's and the ball's distance behind and ahead of it. */
+export interface Shoe {
+  readonly high: number;
+  readonly heel: number;
+  readonly ball: number;
+}
+
+/** Share of the cycle a foot stays down: more when walking slowly. */
+export const dutyAt = (speed: number): number => 0.62 + 0.06 * Math.max(0, 1 - speed / 1.2);
+/** Where in the cycle the body passes over the foot, on the level and on the way down a flight, where the feet land closer under the body. */
+export const OVER = 0.212;
+export const OVER_DOWN = 0.15;
+
+/** Step length for a speed, metres, for a person `height` tall. Fits 0.74 m at 1.4 m/s and 0.5 m at 0.6 m/s for 1.75 m. */
+export const stepLength = (speed: number, height: number): number => 0.63 * Math.max(0.05, speed) ** 0.46 * (height / 1.75) ** 0.7;
+
+const RAD = Math.PI / 180;
+/** How far a heel can rise over the ball of the foot, radians. */
+export const TIPTOE = -1.2;
+/** How far a walk lowers the hips of someone 1.76 m tall under a straight leg, metres: `amount` is the size of the steps against a natural one, `now` goes from 0, as the body passes over a foot, to 1, when a foot comes down. */
+export const dipOf = (amount: number, now: number): number => 0.022 + 0.034 * amount ** 3.4 * now;
+/** Foot against the ground through stance, by share of the stance: heel strike, sole down, heel up, toe off. */
+const STANCE = curl([0, 0.06, 0.14, 0.2, 0.6, 0.72, 0.84, 0.93, 1], [20, 12, 2, 0, 0, -7, -23, -42, -58].map((d) => d * RAD));
+/** And through the swing. */
+const SWING = curl([0, 0.12, 0.28, 0.45, 0.62, 0.78, 0.9, 1], [-58, -60, -44, -24, -5, 10, 19, 21].map((d) => d * RAD));
+/** Height of the ankle over the line between where the foot leaves and lands, as a share of the leg's length. */
+const LIFT = curl([0, 0.14, 0.32, 0.5, 0.7, 0.86, 1], [0, 0.03, 0.042, 0.026, 0.012, 0.008, 0]);
+/** How far along the swing has come. */
+const REACH = curl([0, 0.15, 0.35, 0.55, 0.75, 0.9, 1], [0, 0.075, 0.33, 0.62, 0.87, 0.975, 1]);
+
+/** The ankle of a standing foot whose sole is tipped by `pitch`. */
+function tipped(at: Plant, pitch: number, shoe: Shoe, out: Ankle): void {
+  // Tipped back it turns on the heel, tipped forward on the ball.
+  const arm = pitch > 0 ? -shoe.heel : shoe.ball, c = Math.cos(pitch), s = Math.sin(pitch);
+  // From the point on the ground to the ankle: `arm` behind it and `high` over it before it tips.
+  const ahead = arm - arm * c - shoe.high * s, up = -arm * s + shoe.high * c;
+  out.x = at.x + Math.sin(at.yaw) * ahead;
+  out.z = at.z + Math.cos(at.yaw) * ahead;
+  out.y = at.y + up;
+  out.yaw = at.yaw;
+  out.pitch = pitch;
+}
+
+const last: Ankle = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, toes: 0 };
+
+/** How a foot comes down, against the heel's strike of a level walk: nearly flat on a step up, with the ball first on a step down. */
+const strike = (climb: number): number => (climb > 0.02 ? 0.2 : climb < -0.02 ? -1.5 : 1);
+const lands = (pitch: number, climb: number): number => (pitch > 0 ? pitch * strike(climb) : pitch);
+
+/** Places an ankle. `amount` is the size of the step against a natural one (0 to 1), `leg` the leg's length in metres. */
+export function ankleOf(foot: Foot, duty: number, amount: number, leg: number, shoe: Shoe, out: Ankle): Ankle {
+  if (foot.cycle < duty) {
+    const pitch = lands(spline(STANCE, foot.cycle / duty), foot.fall) * amount;
+    tipped(foot.from, pitch, shoe, out);
+    // The toes stay on the ground while the heel lifts.
+    out.toes = pitch < 0 ? -pitch * 0.92 : 0;
+    return out;
+  }
+  const t = Math.min(1, (foot.cycle - duty) / (1 - duty)), { from, to } = foot;
+  const s = spline(REACH, t), climb = to.y - from.y;
+  tipped(from, spline(STANCE, 1) * amount, shoe, last);
+  tipped(to, lands(spline(STANCE, 0), climb) * amount, shoe, out);
+  // Going up, the foot rises first and then goes forward; going down it goes forward first.
+  const rise = climb > 0.02 ? Math.min(1, s * 1.9) : climb < -0.02 ? Math.max(0, s * 2.1 - 1.1) : s;
+  const clear = Math.abs(climb) > 0.02 ? 0.055 * Math.sin(Math.PI * Math.min(1, t * 1.08)) : 0;
+  const flat0 = last.y - from.y, flat1 = out.y - to.y;
+  out.x = last.x + (out.x - last.x) * s;
+  out.z = last.z + (out.z - last.z) * s;
+  out.y = from.y + climb * rise * rise * (3 - 2 * rise) + flat0 + (flat1 - flat0) * s + spline(LIFT, t) * leg * (0.35 + 0.65 * amount) + clear;
+  let turn = to.yaw - from.yaw;
+  turn -= Math.round(turn / (2 * Math.PI)) * 2 * Math.PI;
+  out.yaw = from.yaw + turn * s;
+  out.pitch = lands(spline(SWING, t), climb) * amount;
+  out.toes = Math.max(0, 0.92 * -spline(STANCE, 1) * amount * (1 - t * 3.2));
+  return out;
+}

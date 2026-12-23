@@ -1,0 +1,230 @@
+/**
+ * Hands and bare arms. A hand is a bundle of round bones under one skin: every point of its mesh lies where a line out from the middle of its finger leaves the bundle, so fingers grow out of the palm without a seam.
+ */
+import { B, RIGHT_ARM } from '../rig/skeleton.js';
+import type { V3 } from '../rig/skeleton.js';
+import type { Hold, Weights } from '../rig/weights.js';
+import { rigid } from '../rig/weights.js';
+import { SLOT, addGrid } from '../draw/mesh.js';
+import type { MeshBuilder } from '../draw/mesh.js';
+import type { Body } from './form.js';
+import { bent, reach, smooth } from '../wear/cut.js';
+import type { Hit } from './tube.js';
+
+interface Bone {
+  readonly a: V3;
+  readonly b: V3;
+  readonly ra: number;
+  readonly rb: number;
+}
+
+/** How a hand is held: bend at each finger's three joints in degrees, spread, and the thumb. */
+export interface Grip {
+  readonly fingers: readonly (readonly [number, number, number])[];
+  readonly thumb: readonly [across: number, out: number, bend: number];
+}
+export const RELAXED: Grip = { fingers: [[17, 27, 11], [20, 31, 13], [22, 33, 14], [24, 34, 15]], thumb: [24, 4, 14] };
+/** Round a cup, and flat behind a phone or a folder with the thumb over its edge. */
+export const ROUND: Grip = { fingers: [[30, 46, 26], [32, 48, 28], [33, 50, 28], [34, 52, 30]], thumb: [62, 14, 30] };
+export const FLAT: Grip = { fingers: [[10, 22, 38], [12, 24, 40], [13, 26, 42], [15, 30, 44]], thumb: [8, -22, 6] };
+export const GRIPS = { relaxed: RELAXED, round: ROUND, flat: FLAT } as const;
+export type GripName = keyof typeof GRIPS;
+
+const add = (a: V3, b: V3, s = 1): V3 => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
+const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const unit = (a: V3): V3 => {
+  const l = Math.hypot(a[0], a[1], a[2]);
+  return [a[0] / l, a[1] / l, a[2] / l];
+};
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const mix = (a: V3, b: V3, t: number): V3 => add(a, sub(b, a), t);
+
+const hit: Hit = { d: 0, nx: 0, ny: 0, nz: 0 };
+
+/** Knuckles across the hand (toward the thumb), along it, and each finger's lengths and thickness, for a man's hand; metres. */
+const FINGERS = [
+  { across: 0.0285, along: 0.093, back: 0, bones: [0.043, 0.026, 0.022], thick: 0.0088 },
+  { across: 0.0085, along: 0.096, back: 0.002, bones: [0.047, 0.03, 0.023], thick: 0.009 },
+  { across: -0.0115, along: 0.091, back: 0.001, bones: [0.044, 0.028, 0.023], thick: 0.0085 },
+  { across: -0.0295, along: 0.082, back: -0.003, bones: [0.034, 0.02, 0.021], thick: 0.0075 },
+] as const;
+
+/** Signed distance to a round bone whose thickness changes along it. */
+function boneAt(p: V3, o: Bone): number {
+  const ab = sub(o.b, o.a), t = Math.min(1, Math.max(0, dot(sub(p, o.a), ab) / dot(ab, ab)));
+  const q = sub(p, mix(o.a, o.b, t));
+  return Math.hypot(q[0], q[1], q[2]) - (o.ra + (o.rb - o.ra) * t);
+}
+
+export interface HandFrame {
+  readonly wrist: V3;
+  /** Along the fingers, toward the thumb, and out of the back of the hand. */
+  readonly along: V3;
+  readonly thumb: V3;
+  readonly back: V3;
+}
+
+export function handFrame(body: Body, side: 0 | 1): HandFrame {
+  const o = side * RIGHT_ARM, elbow = body.joints.p[B.forearm + o] ?? [0, 0, 0], wrist = body.joints.p[B.hand + o] ?? [0, 0, 0];
+  const along = unit(sub(wrist, elbow));
+  const ahead: V3 = [0, 0, 1];
+  const thumb = unit(sub(ahead, [along[0] * dot(ahead, along), along[1] * dot(ahead, along), along[2] * dot(ahead, along)]));
+  const c = cross(along, thumb);
+  // The back of the hand faces away from the body.
+  const back: V3 = c[0] * (side === 0 ? 1 : -1) > 0 ? c : [-c[0], -c[1], -c[2]];
+  return { wrist, along, thumb, back };
+}
+
+/** Where the hand's skin begins, from the wrist joint; the arm's goes on a little way inside it. */
+const CUFF = -0.012;
+
+export function hand(out: MeshBuilder, body: Body, side: 0 | 1, grip: Grip, layer: number, every: number): void {
+  const { wrist, along, thumb, back } = handFrame(body, side), k = body.figure.name === 'man' ? 1 : 0.9;
+  const at = (a: number, t: number, b: number): V3 => add(add(add(wrist, along, a * k), thumb, t * k), back, b * k);
+  const flat: Bone[] = [];
+  const chains: Bone[][] = [];
+  FINGERS.forEach((f, i) => {
+    const knuckle = at(f.along, f.across, 0.003 + f.back);
+    flat.push({ a: at(0.004, f.across * 0.52, 0.001), b: knuckle, ra: 0.0135 * k, rb: 0.0118 * k });
+    let turn = 0, p = knuckle;
+    const chain: Bone[] = [];
+    f.bones.forEach((l, n) => {
+      turn += ((grip.fingers[i]?.[n] ?? 0) * Math.PI) / 180;
+      // Fingers curl toward the palm and close up toward the middle one.
+      const d = unit(add(add([0, 0, 0], along, Math.cos(turn)), back, -Math.sin(turn)));
+      const q = add(add(p, d, l * k), thumb, -Math.sign(f.across) * 0.0017 * (n + 1) * (i === 0 || i === 3 ? 1 : 0.4) * k);
+      const r = f.thick * k * (1 - 0.09 * n);
+      chain.push({ a: p, b: q, ra: r * (n === 0 ? 1.08 : 1), rb: r * 0.92 });
+      p = q;
+    });
+    chains.push(chain);
+  });
+  // The thumb: its ball, then two bones, set across the palm.
+  const [across, open, fold] = grip.thumb.map((d) => (d * Math.PI) / 180) as [number, number, number];
+  const root = at(0.012, 0.02, -0.008), dir = (turn: number): V3 => {
+    const a = Math.cos(turn) * Math.cos(open), t = Math.sin(open), b = -Math.sin(turn) * Math.cos(open);
+    return unit(add(add(add([0, 0, 0], along, a), thumb, t), back, b));
+  };
+  const joint = add(root, unit(add(add(add([0, 0, 0], along, 0.86), thumb, 0.42), back, -0.32)), 0.046 * k);
+  const mid = add(joint, dir(across), 0.034 * k), tip = add(mid, dir(across + fold), 0.026 * k);
+  const ball: Bone = { a: root, b: joint, ra: 0.0165 * k, rb: 0.0118 * k };
+  const thumbChain: Bone[] = [{ a: joint, b: mid, ra: 0.0112 * k, rb: 0.0098 * k }, { a: mid, b: tip, ra: 0.0101 * k, rb: 0.0078 * k }];
+  flat.push(ball, { a: at(0.02, -0.022, -0.006), b: at(0.07, -0.026, -0.004), ra: 0.0125 * k, rb: 0.0105 * k }, { a: at(-0.03, 0, 0), b: at(0.012, 0, 0), ra: 0.021 * k, rb: 0.018 * k });
+  const all = [...flat, ...chains.flat(), ...thumbChain];
+  /** Distance to the skin over the bones of the palm and one finger: neighbours touch but do not web together. */
+  const skin = (p: V3, bones: readonly Bone[]): number => {
+    const soft = 0.0075 * k;
+    let d = 1;
+    for (const b of bones) {
+      const e = boneAt(p, b), h = Math.max(soft - Math.abs(d - e), 0) / soft;
+      d = Math.min(d, e) - h * h * soft * 0.25;
+    }
+    return d;
+  };
+  const surface = (from: V3, way: V3, bones: readonly Bone[]): V3 => {
+    let lo = 0, hi = 0.075 * k;
+    // Walk out until the last place that is still inside the bundle ends.
+    for (let i = 0; i < 26; i++) {
+      const m = (lo + hi) / 2;
+      if (skin(add(from, way, m), bones) < 0) lo = m;
+      else hi = m;
+    }
+    return add(from, way, lo);
+  };
+  const facing = (p: V3, bones: readonly Bone[]): V3 => {
+    const e = 0.0012;
+    return unit([
+      skin([p[0] + e, p[1], p[2]], bones) - skin([p[0] - e, p[1], p[2]], bones),
+      skin([p[0], p[1] + e, p[2]], bones) - skin([p[0], p[1] - e, p[2]], bones),
+      skin([p[0], p[1], p[2] + e], bones) - skin([p[0], p[1], p[2] - e], bones),
+    ]);
+  };
+  const open3 = (p: V3, n: V3): number => {
+    let lost = 0;
+    for (const far of [0.006, 0.016]) lost += 0.5 * (1 - Math.min(1, Math.max(0, skin(add(p, n, far), all)) / far));
+    return 1 - 0.75 * lost;
+  };
+  const hold: Hold = rigid(B.hand + side * RIGHT_ARM), fore = body.forearm[side];
+  const length = Math.hypot(...sub(wrist, fore.origin));
+  /** The arm's own outline where the hand begins: the two skins are one there. */
+  const outline = (from: V3, way: V3): V3 => {
+    const s = length + dot(sub(from, wrist), along), [, outer, inner, front, rear] = reach(fore, Math.min(s, fore.end), 0);
+    const x = dot(way, fore.x), z = dot(way, fore.z);
+    return add(from, way, 1 / Math.hypot(x / (x > 0 ? outer : inner), z / (z > 0 ? front : rear)));
+  };
+  /** A tube of skin along a line of points, closed at its end. */
+  const tube = (line: readonly V3[], cols: number, bones: readonly Bone[], closing: boolean, cuff = false): void => {
+    const rows = line.length + (closing ? 2 : 0);
+    const grid: V3[][] = [];
+    for (let i = 0; i < rows; i++) {
+      const j = Math.min(line.length - 1, i), p = line[j] ?? wrist, a = line[Math.max(0, j - 1)] ?? p, b = line[Math.min(line.length - 1, j + 1)] ?? p;
+      const d = unit(sub(b, a)), u = unit(sub(back, [d[0] * dot(back, d), d[1] * dot(back, d), d[2] * dot(back, d)])), v = cross(d, u);
+      const lift = i < line.length ? 0 : i === line.length ? 0.72 : 1.5;
+      grid.push(Array.from({ length: cols }, (_, c) => {
+        const t = (c / cols) * 2 * Math.PI, across2 = add([Math.cos(t) * u[0], Math.cos(t) * u[1], Math.cos(t) * u[2]], v, Math.sin(t));
+        const way = unit([across2[0] * Math.cos(lift) + d[0] * Math.sin(lift), across2[1] * Math.cos(lift) + d[1] * Math.sin(lift), across2[2] * Math.cos(lift) + d[2] * Math.sin(lift)]);
+        const arm = cuff && lift === 0 ? 1 - smooth(CUFF * k, 0.03 * k, dot(sub(p, wrist), along)) : 0;
+        return arm > 0 ? mix(surface(p, way, bones), outline(p, way), arm) : surface(p, way, bones);
+      }));
+    }
+    addGrid(out, {
+      rows, cols, closed: true, flip: true, slot: SLOT.skin, sheet: layer, position: (i, j) => grid[i]?.[j] ?? wrist,
+      normal: (i, j) => {
+        const p = grid[i]?.[j] ?? wrist, n = facing(p, bones), arm = cuff ? 1 - smooth(CUFF * k, 0.03 * k, dot(sub(p, wrist), along)) : 0;
+        if (arm <= 0) return n;
+        fore.hit(...p, hit);
+        return unit(mix(n, [hit.nx, hit.ny, hit.nz], arm));
+      },
+      hold: () => hold, shade: (i, j) => {
+        const p = grid[i]?.[j] ?? wrist;
+        return cuff && i < 3 ? 1 : open3(p, facing(p, bones));
+      },
+    }, 1);
+  };
+  const cols = every === 1 ? 8 : every === 2 ? 6 : 4;
+  const along2 = (a: V3, b: V3, n: number): V3[] => Array.from({ length: n }, (_, i) => mix(a, b, i / n));
+  // Meshes are thinned here, not by the grid, so that the coarse hand keeps its shape.
+  const thin = (n: number): number => Math.max(1, Math.round(n / every));
+  tube([at(CUFF, 0, 0), ...along2(at(0.004, 0.002, 0), at(0.094, 0.002, 0), thin(8)), at(0.094, 0.002, 0)], every === 1 ? 16 : every === 2 ? 10 : 6, flat, true, true);
+  if (every < 4) {
+    [...chains, thumbChain].forEach((chain, n) => {
+      const line = chain.flatMap((b, i) => along2(i === 0 ? mix(b.a, b.b, -0.1) : b.a, b.b, every === 1 ? 3 : 1));
+      const end = chain[chain.length - 1], root = n < 4 ? flat[n] : ball;
+      if (end !== undefined) line.push(end.b);
+      // Each grows out of its own bone in the palm.
+      tube(line, cols, root === undefined ? chain : [root, ...chain], true);
+    });
+  } else {
+    // From far off the fingers are one soft shape.
+    const a = chains[1]?.[0], b = chains[1]?.[1], c = chains[2]?.[2];
+    if (a !== undefined && b !== undefined && c !== undefined) tube([a.a, a.b, c.a], 6, all, true);
+    tube([ball.b, tip], 4, [...flat, ...thumbChain], false);
+  }
+}
+
+/** Skin of an arm from `from` metres below the shoulder joint to the wrist. */
+export function bareArm(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1, from: number, layer: number, every: number): void {
+  const upper = body.upperArm[side], lower = body.forearm[side], k = body.figure.name === 'man' ? 1 : 0.9;
+  const o = side * RIGHT_ARM, elbow = body.joints.p[B.forearm + o] ?? [0, 0, 0];
+  const length = Math.hypot(...sub(elbow, body.joints.p[B.arm + o] ?? [0, 0, 0])), wrist = length + Math.hypot(...sub(body.joints.p[B.hand + o] ?? [0, 0, 0], elbow));
+  const end = wrist + CUFF * k, tube = bent(upper, lower, length, 0.035);
+  const rows = 4 * Math.max(1, Math.round((end - from) / 0.022 / 4)), cols = 16;
+  // The last ring lies inside the hand, a little narrower.
+  const along = (i: number): number => (i > rows - 1 ? end + 0.01 * (i - rows + 1) : from + ((end - from) * i) / (rows - 1));
+  const at = (i: number, j: number, grow: number): V3 => {
+    const s = along(i), a = (j / cols) * 2 * Math.PI, p = tube(s, a, grow);
+    // The point of the elbow behind and the soft fold in front of it.
+    const t = (s - length) / 0.03, behind = Math.exp(-t * t);
+    return behind < 0.01 ? p : add(p, [0, 0, 1], behind * (Math.cos(a) < 0 ? -0.004 * Math.cos(a) ** 2 : -0.002 * Math.cos(a) ** 2));
+  };
+  const normal = (i: number, j: number): V3 => {
+    const u = sub(at(Math.min(rows, i + 0.5), j, 0), at(Math.max(0, i - 0.5), j, 0)), v = sub(at(i, j + 0.5, 0), at(i, j - 0.5, 0)), n = unit(cross(u, v));
+    return side === 0 ? n : [-n[0], -n[1], -n[2]];
+  };
+  addGrid(out, {
+    rows: rows + 1, cols, closed: true, flip: side === 1, slot: SLOT.skin, sheet: layer, position: (i, j) => at(i, j, i === rows ? -0.003 : 0), normal, hold: (i, j) => weights.arm(at(i, j, 0), side),
+    // Under the sleeve it is dark.
+    shade: (i) => Math.min(1, 0.35 + (along(i) - from) / 0.07),
+  }, every);
+}

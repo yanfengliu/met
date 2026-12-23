@@ -1,0 +1,186 @@
+/** Everyone in two batches, one for hair and one for the rest: a mesh for each part and distance, a row of bones and a row of colours for each person. */
+import { BatchedMesh, BufferAttribute, BufferGeometry, DataArrayTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, NearestFilter, RGBAFormat, UnsignedByteType } from 'three';
+import type { Camera, Material, Object3D, Scene } from 'three';
+import { SHEET_H, SHEET_W } from './atlas.js';
+import type { Picture } from './atlas.js';
+import { LOOK } from '../cast/guise.js';
+import { LIVE, PARTS, ROW, visitorDepth, visitorMaterial } from './material.js';
+import type { Tables } from './material.js';
+import type { Mesh } from './mesh.js';
+
+function table(width: number, height: number): DataTexture {
+  const t = new DataTexture(new Float32Array(width * height * 4), width, height, RGBAFormat, FloatType);
+  t.minFilter = t.magFilter = NearestFilter;
+  t.generateMipmaps = false;
+  t.needsUpdate = true;
+  return t;
+}
+
+/** A stack of `depth` pictures, all empty. */
+function stack(depth: number): DataArrayTexture {
+  const t = new DataArrayTexture(new Uint8Array(SHEET_W * SHEET_H * 4 * depth), SHEET_W, SHEET_H, depth);
+  t.format = RGBAFormat;
+  t.type = UnsignedByteType;
+  t.magFilter = LinearFilter;
+  t.minFilter = LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 4;
+  return t;
+}
+
+/**
+ * A stack on its way to the graphics card, a few pictures with each frame that draws: all at once would hold one up. Nothing of it stays behind.
+ *
+ * No setting of the texture may change on the way: three.js looks a texture up by its settings, and a changed one gets an empty texture of its own that only the pictures still to come reach.
+ */
+class Pictures {
+  private readonly stack: DataArrayTexture;
+  private sent = 0;
+
+  /** `to`: what the materials read, from the first picture on. */
+  constructor(private readonly list: (Uint8Array | undefined)[], private readonly to: { value: DataArrayTexture }) {
+    this.stack = stack(Math.max(1, list.length));
+  }
+
+  /** Sends up to `most` more; true when all are on the card. */
+  send(most: number): boolean {
+    const { list, stack: t } = this, from = this.sent, to = this.sent = Math.min(list.length, from + most), image = t.image as { data: Uint8Array | null };
+    if (from >= list.length) return true;
+    this.to.value = t;
+    for (let i = from; i < to; i++) {
+      image.data?.set(list[i] ?? [], i * SHEET_W * SHEET_H * 4);
+      list[i] = undefined;
+      t.addLayerUpdate(i);
+    }
+    if (to === list.length) t.onUpdate = () => { image.data = null; };
+    t.needsUpdate = true;
+    return false;
+  }
+}
+
+/** A batch that can show one choice of meshes to the eye and another to the sun. */
+class Batch extends BatchedMesh {
+  /** Called before each pass that draws it, with the sun's camera or without one. */
+  before?: (sun: Camera | undefined) => void;
+
+  override onBeforeRender(...all: Parameters<BatchedMesh['onBeforeRender']>): void {
+    // The batch calls this itself for a shadow map, and then has no scene to give.
+    if ((all[1] as Scene | null) !== null) this.before?.(undefined);
+    super.onBeforeRender(...all);
+  }
+
+  override onBeforeShadow(...all: Parameters<BatchedMesh['onBeforeShadow']>): void {
+    this.before?.(all[3]);
+    super.onBeforeShadow(...all);
+  }
+}
+
+/** The materials everyone is drawn with. They outlive any crowd, so that their programs can be linked before there is one to draw. */
+export class Cloths {
+  readonly tables = { bones: { value: table(ROW / 4, 1) }, looks: { value: table(LOOK, 1) }, facing: { value: stack(1) }, tint: { value: stack(1) }, tick: { value: 0 } } satisfies Tables;
+  readonly body = visitorMaterial(this.tables, false);
+  readonly bodyDepth = visitorDepth(this.tables, false);
+  readonly hair = visitorMaterial(this.tables, true);
+  readonly hairDepth = visitorDepth(this.tables, true);
+
+  constructor() {
+    this.tables.facing.value.needsUpdate = this.tables.tint.value.needsUpdate = true;
+  }
+
+  /** Batches of nothing in each of the four materials, to link their programs with. */
+  samples(): Object3D[] {
+    return [this.body, this.bodyDepth, this.hair, this.hairDepth].map((material) => {
+      const mesh = new Batch(1, 3, 3, material);
+      mesh.receiveShadow = true;
+      mesh.addInstance(mesh.addGeometry(geometryOf({
+        position: new Float32Array(9), normal: new Int16Array(12), bone: new Uint8Array(12), weight: new Uint8Array(12), chart: new Uint16Array(6), kind: new Uint8Array(12), index: new Uint32Array([0, 1, 2]),
+      })));
+      return mesh;
+    });
+  }
+}
+
+function geometryOf(m: Mesh): BufferGeometry {
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(m.position, 3));
+  g.setAttribute('normal', new BufferAttribute(m.normal, 4, true));
+  g.setAttribute('aBone', new BufferAttribute(m.bone, 4));
+  g.setAttribute('aShare', new BufferAttribute(m.weight, 4, true));
+  g.setAttribute('aChart', new BufferAttribute(m.chart, 2, true));
+  g.setAttribute('aKind', new BufferAttribute(m.kind, 4));
+  g.setIndex(new BufferAttribute(m.index, 1));
+  return g;
+}
+
+/** One of the two batches: `each` instances for a person, all hidden at first. */
+function batch(count: number, each: number, meshes: readonly (Mesh | undefined)[], surface: Material, depth: Material, name: string): { mesh: Batch; geometry: number[]; instances: number[] } {
+  const own = meshes.filter((m) => m !== undefined), vertices = own.reduce((n, m) => n + m.position.length / 3, 0), indices = own.reduce((n, m) => n + m.index.length, 0);
+  const mesh = new Batch(count * each, Math.max(3, vertices), Math.max(3, indices), surface), still = new Matrix4();
+  mesh.customDepthMaterial = depth;
+  mesh.name = name;
+  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.frustumCulled = mesh.perObjectFrustumCulled = mesh.sortObjects = false;
+  const geometry = meshes.map((m) => (m === undefined ? -1 : mesh.addGeometry(geometryOf(m)))), first = geometry.find((g) => g >= 0), instances: number[] = [];
+  if (first !== undefined)
+    for (let i = 0; i < count * each; i++) {
+      const id = mesh.addInstance(first);
+      instances.push(id);
+      mesh.setMatrixAt(id, still);
+      mesh.setVisibleAt(id, false);
+    }
+  return { mesh, geometry, instances };
+}
+
+export class People {
+  readonly body: Batch;
+  readonly hair: Batch;
+  /** A row of `ROW` numbers and one of `LOOK` texels for each person. */
+  readonly bones: Float32Array;
+  readonly looks: Float32Array;
+  private readonly bonesTable: DataTexture;
+  private readonly looksTable: DataTexture;
+  private readonly pictures: readonly Pictures[];
+  /** For every mesh, its place in either batch: -1 in the one it is not in. */
+  private readonly inBody: readonly number[];
+  private readonly inHair: readonly number[];
+  private readonly bodies: readonly number[];
+  private readonly heads: readonly number[];
+
+  /** `hairy[i]`: mesh `i` is somebody's hair. A person has one such part at most. */
+  constructor(readonly count: number, meshes: readonly Mesh[], hairy: readonly boolean[], layers: readonly Picture[], cloths = new Cloths()) {
+    this.bonesTable = table(ROW / 4, count);
+    this.looksTable = table(LOOK, count);
+    this.bones = this.bonesTable.image.data as Float32Array;
+    this.looks = this.looksTable.image.data as Float32Array;
+    for (let i = 0; i < count; i++) this.bones[i * ROW + LIVE * 4 + 3] = 1;
+    const { tables } = cloths;
+    this.pictures = [new Pictures(layers.map((p) => p.facing), tables.facing), new Pictures(layers.map((p) => p.tint), tables.tint)];
+    tables.bones.value = this.bonesTable;
+    tables.looks.value = this.looksTable;
+    ({ mesh: this.body, geometry: this.inBody, instances: this.bodies } = batch(count, PARTS, meshes.map((m, i) => (hairy[i] === true ? undefined : m)), cloths.body, cloths.bodyDepth, 'visitors'));
+    ({ mesh: this.hair, geometry: this.inHair, instances: this.heads } = batch(count, 1, meshes.map((m, i) => (hairy[i] === true ? m : undefined)), cloths.hair, cloths.hairDepth, 'visitors-hair'));
+  }
+
+  /** Sends up to `most` more pictures to the graphics card with the next frame drawn, or all of them; true when there are none left. */
+  send(most = Infinity): boolean {
+    let none = true;
+    for (const p of this.pictures) {
+      if (p.send(most)) continue;
+      none = false;
+      if (most < Infinity) break;
+    }
+    return none;
+  }
+
+  /** Shows a person's part as mesh `mesh`, or hides it. */
+  show(person: number, part: number, mesh: number, shown: boolean): void {
+    const hair = this.inHair[mesh] ?? -1, batch = hair >= 0 ? this.hair : this.body, id = (hair >= 0 ? this.heads[person] : this.bodies[person * PARTS + part]) ?? 0;
+    batch.setVisibleAt(id, shown);
+    if (shown) batch.setGeometryIdAt(id, hair >= 0 ? hair : (this.inBody[mesh] ?? 0));
+  }
+
+  update(): void {
+    this.bonesTable.needsUpdate = true;
+    this.looksTable.needsUpdate = true;
+  }
+}

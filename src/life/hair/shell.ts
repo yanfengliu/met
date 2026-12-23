@@ -1,0 +1,177 @@
+/** Hair as shells that stand off the scalp. Their rows run with the strands from the crown, the parting or the tie to the ends; their sheet carries the locks (./locks.ts). */
+import { B } from '../rig/skeleton.js';
+import type { V3 } from '../rig/skeleton.js';
+import { rigid } from '../rig/weights.js';
+import type { Hold } from '../rig/weights.js';
+import { Sheet } from '../draw/atlas.js';
+import type { Rect } from '../draw/atlas.js';
+import { MeshBuilder, SLOT, addGrid } from '../draw/mesh.js';
+import { sampler } from '../wear/finish.js';
+import type { Part } from '../wear/finish.js';
+import { field, step, strands } from './locks.js';
+import type { Locks, Strand } from './locks.js';
+
+export interface Shell {
+  readonly rows: number;
+  readonly cols: number;
+  /** A place on the shell in face millimetres: `v` from root (0) to end (1), `turn` from −0.5 to 0.5 round from the middle of the face. */
+  readonly at: (v: number, turn: number) => V3;
+  readonly locks: Locks;
+  /** Lumps that the mesh carries, millimetres. */
+  readonly rough: number;
+  /** Texel rows of the sheet. */
+  readonly share: number;
+  /** The shell runs from side to side and is open in front. */
+  readonly open?: boolean;
+  /** All of its first row is one point. */
+  readonly pole?: V3;
+  /** Which bones carry a place given in metres; the skull when absent. */
+  readonly hold?: (place: V3) => Hold;
+  /** Share of the way before which nothing grows, by the turn from the middle of the face. */
+  readonly bald?: (turn: number) => number;
+  /** Pushes a place off the garment it falls over; `whole`: the shell gives way all round, as a tail does. */
+  readonly worn?: (p: V3) => V3;
+  readonly whole?: boolean;
+}
+
+interface Layer {
+  readonly shell: Shell;
+  readonly rect: Rect;
+}
+
+/** A surface's points and facings, whole rows and columns, in metres. */
+interface Web {
+  readonly points: Float64Array;
+  readonly normals: Float64Array;
+  readonly across: number;
+}
+
+export function hairPart(shells: readonly Shell[], seed: number, eyes: V3, scale: number, layer: number): Part {
+  const k = scale / 1000, sheet = new Sheet(), layers: Layer[] = [];
+  let y = 0;
+  for (const shell of shells) {
+    layers.push({ shell, rect: { x: 0, y, w: 512, h: shell.share } });
+    y += shell.share;
+  }
+  const webs = layers.map((l, i) => weave(l, seed + i * 31, eyes, k));
+  layers.forEach((l, i) => {
+    const web = webs[i];
+    if (web !== undefined) bakeLocks(sheet, l, web, seed + i * 31);
+  });
+  const skull = rigid(B.head);
+  const meshes = [1, 2, 4].map((every) => {
+    const out = new MeshBuilder();
+    layers.forEach(({ shell, rect }, i) => {
+      const web = webs[i], { bald } = shell;
+      if (web === undefined) return;
+      const read = (from: Float64Array, row: number, col: number): V3 => {
+        const o = (row * web.across + col) * 3;
+        return [from[o] ?? 0, from[o + 1] ?? 0, from[o + 2] ?? 0];
+      };
+      addGrid(out, {
+        rows: shell.rows + 1, cols: web.across, closed: shell.open !== true, flip: false, slot: SLOT.hair, sheet: layer, rect,
+        position: (a, b) => read(web.points, a, b), normal: (a, b) => read(web.normals, a, b), hold: (a, b) => shell.hold?.(read(web.points, a, b)) ?? skull, shade: () => 1,
+        ...(bald === undefined ? {} : { skip: (a: number, b: number) => (a + every) / shell.rows < Math.min(bald(turnOf(shell, b)), bald(turnOf(shell, b + every))) }),
+      }, every);
+    });
+    return out.done();
+  });
+  return { sheet, meshes };
+}
+
+function weave({ shell }: Layer, seed: number, eyes: V3, k: number): Web {
+  const { rows, cols } = shell, closed = shell.open !== true, across = closed ? cols : cols + 1;
+  const smooth = new Float64Array((rows + 1) * across * 3), points = new Float64Array(smooth.length), normals = new Float64Array(smooth.length);
+  for (let i = 0; i <= rows; i++) for (let j = 0; j < across; j++) smooth.set(shell.at(i / rows, turnOf(shell, j)), (i * across + j) * 3);
+  if (shell.worn !== undefined) lay(smooth, rows, across, shell.worn, shell.whole === true);
+  facings(smooth, rows, across, closed, shell.pole, normals);
+  for (let i = 0; i <= rows; i++)
+    for (let j = 0; j < across; j++) {
+      const v = i / rows, turn = turnOf(shell, j) + 0.5, o = (i * across + j) * 3;
+      const lump = (field(seed + 21, turn * 11, v * 6, 11) + field(seed + 22, turn * 23, v * 11, 23) - 1) * shell.rough * step(0, 0.15, v) * (1 - 0.6 * step(0.8, 1, v));
+      for (let c = 0; c < 3; c++) points[o + c] = ((smooth[o + c] ?? 0) + (normals[o + c] ?? 0) * lump) * k + (eyes[c] ?? 0);
+    }
+  facings(points, rows, across, closed, shell.pole, normals);
+  return { points, normals, across };
+}
+
+/** Lays strands over a garment: they rest on it where they touch it, and lean out over the last few centimetres above that, as hair does that falls over a collar. */
+function lay(p: Float64Array, rows: number, across: number, worn: (p: V3) => V3, whole: boolean): void {
+  const off = new Float64Array(p.length), at = (o: number, c: number): number => (p[o + c] ?? 0) + (off[o + c] ?? 0);
+  for (let round = 0; round < 20; round++)
+    for (let r = 1; r <= rows; r++) {
+      const i = round % 2 === 0 ? r : rows + 1 - r;
+      let most: V3 = [0, 0, 0], far = 0;
+      for (let j = 0; j < across; j++) {
+        const o = (i * across + j) * 3, up = o - across * 3, down = i === rows ? up : o + across * 3;
+        // A push dies out over some four rows.
+        for (let c = 0; c < 3; c++) off[o + c] = 0.97 * ((off[up + c] ?? 0) + (off[down + c] ?? 0)) / 2;
+        const q = worn([at(o, 0), at(o, 1), at(o, 2)]), by: V3 = [q[0] - (p[o] ?? 0), q[1] - (p[o + 1] ?? 0), q[2] - (p[o + 2] ?? 0)], long = Math.hypot(by[0], by[1], by[2]);
+        off.set(by, o);
+        if (long > far) [most, far] = [by, long];
+      }
+      if (whole) for (let j = 0; j < across; j++) off.set(most, (i * across + j) * 3);
+    }
+  for (let k = 0; k < p.length; k++) p[k] = (p[k] ?? 0) + (off[k] ?? 0);
+}
+
+const turnOf = (shell: Shell, col: number): number => {
+  const t = shell.open === true ? col / shell.cols : (col / shell.cols) % 1;
+  return shell.open === true ? t - 0.5 : t > 0.5 ? t - 1 : t;
+};
+
+function facings(p: Float64Array, rows: number, across: number, closed: boolean, pole: V3 | undefined, out: Float64Array): void {
+  const at = (i: number, j: number): number => (Math.min(rows, Math.max(0, i)) * across + (closed ? (j + across) % across : Math.min(across - 1, Math.max(0, j)))) * 3;
+  for (let i = 0; i <= rows; i++)
+    for (let j = 0; j < across; j++) {
+      const a = at(i - 1, j), b = at(i + 1, j), c = at(i, j - 1), d = at(i, j + 1), o = at(i, j);
+      const u = [(p[b] ?? 0) - (p[a] ?? 0), (p[b + 1] ?? 0) - (p[a + 1] ?? 0), (p[b + 2] ?? 0) - (p[a + 2] ?? 0)] as const;
+      const w = [(p[d] ?? 0) - (p[c] ?? 0), (p[d + 1] ?? 0) - (p[c + 1] ?? 0), (p[d + 2] ?? 0) - (p[c + 2] ?? 0)] as const;
+      const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]] as const, l = Math.hypot(n[0], n[1], n[2]);
+      const facing = i === 0 && pole !== undefined ? pole : l < 1e-12 ? ([0, 1, 0] as const) : ([n[0] / l, n[1] / l, n[2] / l] as const);
+      out[o] = facing[0];
+      out[o + 1] = facing[1];
+      out[o + 2] = facing[2];
+    }
+}
+
+function bakeLocks(sheet: Sheet, { shell, rect }: Layer, web: Web, seed: number): void {
+  const { rows, cols } = shell, closed = shell.open !== true, strip = { rows: rows + 1, cols: web.across, closed, flip: false, ids: Int32Array.from({ length: (rows + 1) * web.across }, (_, i) => i) };
+  const length = measure(shell, 'down'), girth = measure(shell, 'round'), lock = strands(shell.locks, seed, girth, length), s: Strand = { high: 0, tone: 0, shade: 1, cover: 1 };
+  const facing = sampler(strip, web.normals);
+  sheet.bake(rect, {
+    rows, cols, closed, flip: false, at: sampler(strip, web.points),
+    facing: (row, col, into) => {
+      facing(row, col, into);
+      const l = Math.hypot(into[0] ?? 0, into[1] ?? 0, into[2] ?? 0) || 1;
+      for (let c = 0; c < 3; c++) into[c] = (into[c] ?? 0) / l;
+    },
+    paint: (row, col, _p, into) => {
+      const v = row / rows, turn = turnOf(shell, col);
+      lock(v, turn, s);
+      into.raise = (shell.locks.lift * s.high) / 1000;
+      into.tint[0] = s.tone;
+      into.shade = s.shade;
+      // Curls are too small to shine as one.
+      into.tint[2] = shell.locks.curl === undefined ? 0 : 1;
+      const from = shell.bald?.(turn);
+      into.tint[3] = s.cover * (from === undefined ? 1 : step(from, from + 0.12, v + 0.1 * (s.high - 0.5)));
+    },
+  }, 0);
+}
+
+/** Mean length down a shell, or its girth where it is widest, in millimetres. */
+function measure(shell: Shell, way: 'down' | 'round'): number {
+  const gap = (a: V3, b: V3): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  let best = 0, sum = 0;
+  if (way === 'down') {
+    for (const turn of [0.02, 0.25, -0.25, 0.45]) for (let i = 0; i < 12; i++) sum += gap(shell.at(i / 12, turn), shell.at((i + 1) / 12, turn)) / 4;
+    return sum;
+  }
+  for (const v of [0.35, 0.6, 0.85]) {
+    sum = 0;
+    for (let j = 0; j < 24; j++) sum += gap(shell.at(v, j / 24 - 0.5), shell.at(v, (j + 1) / 24 - 0.5));
+    best = Math.max(best, sum);
+  }
+  return best;
+}

@@ -1,0 +1,104 @@
+/** People who came together: how they walk side by side, take turns to talk, and what each of them turns to next. */
+import type { Dice } from './dice.js';
+import { begin } from './manners.js';
+import { wrap } from './person.js';
+import type { Act, Frame, Person } from './person.js';
+import type { Seat, Spot } from './plan.js';
+import { STEP } from './walkers.js';
+
+/** What a group keeps doing: sitting on the steps, standing about the plaza, going up to the doors and down, passing along the avenue; crossing the hall, looking round it, talking, waiting at the desk, working there. */
+export type Habit = 'sit' | 'plaza' | 'climb' | 'pass' | 'cross' | 'look' | 'talk' | 'desk' | 'staff';
+
+export interface Party {
+  readonly habit: Habit;
+  readonly members: readonly Frame[];
+}
+
+export interface Group {
+  readonly id: number;
+  readonly habit: Habit;
+  readonly members: readonly Person[];
+  state: 'going' | 'there' | 'sitting' | 'line';
+  /** Seconds until the group moves on. */
+  until: number;
+  spot: Spot | undefined;
+  seats: readonly Seat[] | undefined;
+  /** Which way a passer-by goes. */
+  way: number;
+  /** Whose turn it is to talk, and for how long. */
+  word: number;
+  wordFor: number;
+}
+
+/** People who came together keep level with each other. */
+export function together(g: Group, ticks: number): void {
+  if (g.members.length < 2) return;
+  let far = 0, slow = Infinity;
+  for (const p of g.members) {
+    far += p.going ? p.left : 0;
+    slow = Math.min(slow, p.speed);
+  }
+  far /= g.members.length;
+  const n = g.members.length;
+  g.members.forEach((p, i) => {
+    if (!p.going || !Number.isFinite(far)) return;
+    p.hurry = (slow / p.speed) * (1 + Math.max(-0.3, Math.min(0.28, (p.left - far) * 0.3)));
+    if (p.left < 2) return;
+    // Side by side: each has a place across the way.
+    let mean = 0;
+    const ax = Math.cos(p.way), az = -Math.sin(p.way);
+    for (const q of g.members) mean += (q.x * ax + q.z * az) / n;
+    const off = Math.max(-0.5, Math.min(0.5, (i - (n - 1) / 2) * 0.72 + mean - (p.x * ax + p.z * az)));
+    p.ux += ax * off * 1.4 * STEP;
+    p.uz += az * off * 1.4 * STEP;
+    // Now and then a word on the way.
+    p.who = Math.floor((ticks * STEP + g.id * 3.7 + i * 1.9) / 3.1) % 3 === 0 ? g.members[(i + 1) % n]?.id ?? -1 : -1;
+  });
+}
+
+/** The one who has the word looks from one to the next; the others look at them. */
+export function talk(g: Group, dice: Dice): void {
+  if (g.members.length < 2) return;
+  g.wordFor -= STEP;
+  if (g.wordFor <= 0) {
+    g.word = (g.word + 1 + dice.below(g.members.length - 1)) % g.members.length;
+    g.wordFor = dice.range(2.5, 9);
+  }
+  const speaker = g.members[g.word];
+  g.members.forEach((p, i) => {
+    p.talking = i === g.word && p.act === 'talk';
+    if (p.act === 'talk') p.who = i === g.word ? g.members[(i + 1 + (Math.floor(g.wordFor / 1.8) % (g.members.length - 1))) % g.members.length]?.id ?? -1 : speaker?.id ?? -1;
+  });
+}
+
+/** Sights that can be looked at without throwing the head back: at most 41 degrees up. Someone under a dome looks at the next one. */
+export function easy(p: Person, sees: Spot['see']): Spot['see'] {
+  const low = sees.filter(([x, y, z]) => y - p.eye < 0.87 * Math.hypot(x - p.x, z - p.z));
+  return low.length > 0 ? low : sees;
+}
+
+export function nextAct(g: Group, p: Person, first: boolean, sights: Spot['see'], dice: Dice): void {
+  const use = g.spot?.use, group = g.members.length > 1, sat = p.sit > 0;
+  let act: Act;
+  if (g.habit === 'staff') act = 'serve';
+  else if (use === 'portrait') act = g.members[0] === p ? 'photo' : 'pose';
+  else if (use === 'talk' && group) act = dice.chance(0.86) ? 'talk' : 'phone';
+  else if (sat) act = group ? dice.pick(['talk', 'talk', 'look', 'rest', 'phone'] as const) : dice.pick(['look', 'rest', 'phone', 'phone', 'map'] as const);
+  else if (use === 'map') act = g.members[0] === p ? (p.can('map') ? 'map' : 'phone') : group ? 'talk' : 'look';
+  else act = dice.pick(p.can('photo') ? (['look', 'look', 'photo', group ? 'talk' : 'phone', 'look'] as const) : (['look', 'rest', group ? 'talk' : 'look'] as const));
+  if (act === 'phone' && !p.can('phone')) act = 'look';
+  if (act === 'map' && !p.can('map')) act = 'rest';
+  if (act === 'photo' && !p.can('photo')) act = 'look';
+  begin(p, act, dice);
+  p.talking = false;
+  p.who = -1;
+  const sees = easy(p, g.spot?.see ?? sights);
+  p.see = act === 'look' || act === 'photo' ? dice.pick(sees) : undefined;
+  if (act === 'pose' || (act === 'photo' && use === 'portrait')) p.who = g.members[g.members[0] === p ? 1 : 0]?.id ?? -1;
+  else if (act === 'photo' && p.see !== undefined && !first && !sat) p.face = Math.atan2(p.see[0] - p.x, p.see[2] - p.z);
+  // Whoever looks far to the side turns that way with the whole body.
+  if (act === 'look' && !sat && !group && p.see !== undefined) {
+    const to = Math.atan2(p.see[0] - p.x, p.see[2] - p.z), off = wrap(to - p.face);
+    if (Math.abs(off) > 0.8) p.face = wrap(to - Math.sign(off) * 0.45);
+  }
+}

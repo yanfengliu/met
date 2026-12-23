@@ -1,0 +1,123 @@
+/**
+ * A living face as one surface from the crown to the collarbones, in millimetres: +Y up from the pupils, +Z ahead of the ear, +X to the wearer's left.
+ * Rows are loops that follow the head: level over the brow, dipping along the jaw, then down the neck. Columns run round from the middle of the face.
+ * Proportions are ordinary adult anthropometry (head 228 mm high, 153 wide, 195 long for a man); the features are choices, checked by eye at one to four metres.
+ */
+import { relief, step } from './features.js';
+import { curl, spline } from './spline.js';
+
+/** What makes one face differ from another. Everything is 1 for the plain face unless it says otherwise. */
+export interface Face {
+  /** Breadth of the skull and of the jaw. */
+  readonly wide: number;
+  readonly jaw: number;
+  /** How far the chin stands out and hangs, in millimetres. */
+  readonly chin: number;
+  /** Strength of the brow ridge: 1 for a man, about 0.2 for a woman. */
+  readonly brow: number;
+  /** Height of the brow hair over the pupil, millimetres, and its thickness. */
+  readonly browAt: number;
+  readonly browHair: number;
+  readonly nose: number;
+  readonly noseWide: number;
+  /** A bump on the bridge, millimetres. */
+  readonly hump: number;
+  readonly lips: number;
+  readonly mouthWide: number;
+  /** Corners of the mouth, millimetres up. */
+  readonly smile: number;
+  readonly cheek: number;
+  /** Size of the eye opening. */
+  readonly eye: number;
+  /** 0 to 1: folds beside the nose, bags, thinner lips. */
+  readonly age: number;
+  /** 0 to 1: a child's round cheeks and small nose. */
+  readonly young: number;
+  /** Beard shadow or a beard: 0 to 1. */
+  readonly beard: number;
+  readonly neck: number;
+  /** 0 to 1: a narrow chin, a shallow brow and soft eye corners, as many women have. */
+  readonly fine: number;
+}
+
+export const PLAIN: Face = {
+  wide: 1, jaw: 1, chin: 0, brow: 0.8, browAt: 21, browHair: 1, nose: 1, noseWide: 1, hump: 0, lips: 1, mouthWide: 1, smile: 1.9, cheek: 1, eye: 1, age: 0, young: 0, beard: 0.25, neck: 1, fine: 0,
+};
+
+/** Rows of the finest mesh, and which of them each loop below falls on. */
+export const FACE_ROWS = 64;
+/** Loops: row, then height and depth in front, height, half-width and depth at the side, height and depth behind, and squareness. */
+const LOOPS: readonly (readonly number[])[] = [
+  [0, 113.5, -18, 113.5, 0.5, -18, 113.5, -18, 2],
+  [3, 107, 21, 109, 39, -18, 106, -58, 2],
+  [8, 87, 57, 92, 62, -19, 84, -92, 2.1],
+  [13, 62, 74.5, 66, 74, -19, 54, -109, 2.2],
+  [17, 38, 80, 42, 77, -19, 26, -114, 2.3],
+  [20, 22, 81, 24, 76.5, -18, 6, -114, 2.35],
+  [25, 0, 74.5, 2, 74.5, -16, -14, -110, 2.35],
+  [29, -20, 74, -15, 72.5, -14, -32, -102, 2.3],
+  [35, -47, 77, -36, 69, -13, -50, -90, 2.2],
+  [41, -70, 77, -54, 62.5, -13, -66, -79, 2.15],
+  [45, -86, 75, -67, 58, -14, -78, -73, 2.15],
+  [48, -103, 75, -78, 54, -15, -88, -70.5, 2.1],
+  [51, -116.5, 67, -87, 51, -17, -97, -70, 2.05],
+  [53, -119.5, 51, -96, 50, -18.5, -106, -69.5, 2],
+  [55, -124, 35, -108, 51, -21, -118, -70, 2],
+  [57, -146, 31, -130, 53.5, -25, -131, -71, 2],
+  [59, -182, 28, -154, 61, -31, -143, -77, 2],
+  [61, -206, 34, -172, 74, -36, -152, -94, 2],
+  [63, -252, 50, -190, 92, -40, -172, -108, 2],
+  [64, -304, 60, -200, 100, -42, -186, -114, 2],
+];
+const track = LOOPS.map((l) => l[0] ?? 0);
+const field = (n: number): number[] => LOOPS.map((l) => l[n] ?? 0);
+const FIELDS = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => curl(track, field(n)));
+
+const bell = (t: number): number => Math.exp(-t * t);
+/** How much shorter a child's face is below the eyes. */
+export const SHORT = 0.12;
+
+/** The point of the face at `row` (0 to 64) and `turn` round it (0 is the middle of the face, 0.5 the nape), in millimetres. */
+export function facePoint(row: number, turn: number, f: Face, into: Float64Array): void {
+  const [yF = 0, zF = 0, yS = 0, xS = 0, zS = 0, yB = 0, zB = 0, square = 2] = FIELDS.map((s) => spline(s, row));
+  const a = angleOf(turn), sn = Math.sin(a), cs = Math.cos(a);
+  const s = Math.abs(sn), c = Math.abs(cs), e = 2 / square;
+  const jaw = 1 + (f.jaw - 1) * bell((row - 48) / 7);
+  const neck = 1 + (f.neck - 1) * step(44, 59, row) * (1 - step(59.5, 63, row));
+  let x = Math.sign(sn) * xS * s ** e * (1 + (f.wide - 1) * (1 - step(46, 58, row))) * jaw * neck;
+  let y: number, z: number;
+  if (cs >= 0) {
+    // Loops dip toward the chin: most of the fall is in front of the cheek.
+    const k = c ** 1.7;
+    y = yS + (yF - yS) * k;
+    z = zS + (zF - zS) * c ** e;
+    const on = step(0.03, 0.42, c) * (1 - step(50, 53.5, row));
+    if (on > 0) z += relief(Math.abs(x), y, f) * on;
+    if (row > 40 && row < 54) {
+      const chin = bell((row - 49.5) / 4) * c ** 6;
+      z += f.chin * chin;
+      x *= 1 - 0.13 * f.fine * bell((row - 49.5) / 4.5) * c ** 1.4;
+      y -= f.chin * 0.4 * chin + 2.5 * f.age * bell((x - 40) / 14) * bell((row - 48) / 5);
+    }
+    if (row > 54) z += 2.4 * f.brow * bell(x / 9) * bell((y + 148) / 12) * f.neck;
+  } else {
+    const k = c ** 1.5;
+    y = yS + (yB - yS) * k;
+    z = zS + (zB - zS) * c ** e;
+    // The hollow of the nape between its two cords.
+    if (row > 34) z += 3 * bell(x / 9) * bell((y + 110) / 40);
+  }
+  if (f.young > 0) {
+    // A child's face is short below the eyes.
+    const lower = Math.max(0, -y);
+    y += lower * SHORT * f.young * (1 - step(51, 60, row));
+    // Its cheeks are full down to the mouth.
+    x *= 1 + 0.12 * f.young * bell((y + 52) / 24);
+  }
+  into[0] = x;
+  into[1] = y;
+  into[2] = z;
+}
+
+/** Columns stand closer in the face than behind it. */
+export const angleOf = (turn: number): number => turn * 2 * Math.PI - 0.52 * Math.sin(turn * 2 * Math.PI);

@@ -1,0 +1,113 @@
+/** The head and neck as a part: the face's surface (./face.ts) on its sheet, three meshes and the ears. */
+import { B } from '../rig/skeleton.js';
+import type { V3 } from '../rig/skeleton.js';
+import { Weights } from '../rig/weights.js';
+import { Sheet } from '../draw/atlas.js';
+import type { Rect } from '../draw/atlas.js';
+import { MeshBuilder, SLOT, addGrid } from '../draw/mesh.js';
+import type { Mesh } from '../draw/mesh.js';
+import { valueNoise } from '../../model/lib/organic.js';
+import type { Body } from './form.js';
+import type { Hit } from './tube.js';
+import { FACE_ROWS, SHORT, facePoint } from './face.js';
+import type { Face } from './face.js';
+import { step, tint } from './features.js';
+import type { Tints } from './features.js';
+import { ear } from './ear.js';
+
+export const FACE_COLS = 48;
+const RECT: Rect = { x: 0, y: 0, w: 512, h: 256, turned: true };
+
+export interface Head {
+  readonly sheet: Sheet;
+  readonly meshes: readonly Mesh[];
+  /** Metres in the build pose of the point between the pupils, and the head's size against the face's millimetres. */
+  readonly eyes: V3;
+  readonly scale: number;
+}
+
+/** Where the face's millimetres lie in the build pose: the crown at the figure's height. */
+export function headFrame(body: Body): { readonly eyes: V3; readonly scale: number } {
+  const scale = body.figure.name === 'man' ? 1 : 0.945;
+  const skull = body.joints.p[B.head] ?? [0, 0, 0];
+  return { eyes: [0, body.figure.height - 0.1135 * scale, skull[2] + 0.021 * scale], scale };
+}
+
+/** The lowest that any top's neckline comes on the two figures (../wear/wardrobe.ts), in front by the way to the side, and behind. Skin farther down is never seen, and draws in, so that no neck that turns comes through a shirt. */
+const OPEN = { man: { front: 1.402, climb: 1.1, back: 1.49 }, woman: { front: 1.27, climb: 1.65, back: 1.39 } } as const;
+
+/** `roots` is how much hair colour the scalp shows, by row and by the turn from the middle of the face. */
+export function head(body: Body, face: Face, layer: number, roots?: (row: number, turn: number) => number): Head {
+  const { eyes, scale } = headFrame(body), k = scale / 1000;
+  const sheet = new Sheet();
+  const hit: Hit = { d: 0, nx: 0, ny: 0, nz: 0 }, raw = new Float64Array(3), tints: Tints = { hair: 0, blood: 0, eye: 0, shine: 0, shade: 1 };
+  const at = (row: number, col: number, into: Float64Array): void => {
+    facePoint(row, col / FACE_COLS, face, into);
+    into[0] = (into[0] ?? 0) * k + eyes[0];
+    into[1] = (into[1] ?? 0) * k + eyes[1];
+    into[2] = (into[2] ?? 0) * k + eyes[2];
+    if (row <= 57) return;
+    // Below the throat the skin is the chest's, just under where clothes begin. A child's neck, wide for its shoulders, goes under sooner.
+    body.trunk.hit(into[0], into[1], into[2], hit);
+    const side = Math.abs(into[0]), open = OPEN[body.figure.name], line = into[2] < -0.02 ? open.back : Math.min(open.back, open.front + open.climb * side), hidden = step(0.006, 0.03, line - into[1]);
+    const out = (-0.0015 - Math.max(0.01 * hidden, (0.008 + 0.014 * face.young) * step(0.055 - 0.022 * face.young, 0.1 - 0.035 * face.young, side)) - hit.d) * step(57.5, 62, row);
+    into[0] += hit.nx * out;
+    into[1] += hit.ny * out;
+    into[2] += hit.nz * out;
+  };
+  sheet.bake(RECT, {
+    rows: FACE_ROWS, cols: FACE_COLS, closed: true, flip: false, at,
+    paint: (row, col, p, into) => {
+      const x = ((p[0] ?? 0) - eyes[0]) / k, seen = ((p[1] ?? 0) - eyes[1]) / k, z = ((p[2] ?? 0) - eyes[2]) / k;
+      // A child's face was drawn together below the eyes; its colours are laid out before that.
+      const y = seen < 0 ? seen / (1 - SHORT * face.young * (1 - step(51, 60, row))) : seen;
+      // Hairs of the brow run outward and up.
+      const grain = y > 0 ? valueNoise(x * 0.5 + y * 0.35, y * 1.5 - Math.abs(x) * 0.6, 0, 5) : valueNoise(x * 0.36, y * 0.42, z * 0.36, 6);
+      tint(x, y, z, face, grain, tints);
+      const turn = Math.min(col / FACE_COLS, 1 - col / FACE_COLS);
+      into.tint[0] = Math.max(tints.hair, (roots?.(row, turn) ?? 0) * (0.72 + 0.28 * valueNoise(x * 0.7, y * 0.7, z * 0.7, 9)));
+      into.tint[1] = tints.blood;
+      into.tint[2] = tints.eye;
+      into.tint[3] = tints.shine;
+      into.shade = tints.shade;
+      into.raise = y > 5 ? 0.0004 * tints.hair * grain : 0;
+    },
+  }, 0.85);
+  const weights = new Weights(body);
+  const points = new Float64Array((FACE_ROWS + 1) * FACE_COLS * 3), normals = new Float64Array(points.length);
+  for (let i = 0; i <= FACE_ROWS; i++)
+    for (let j = 0; j < FACE_COLS; j++) {
+      at(i, j, raw);
+      points.set(raw, (i * FACE_COLS + j) * 3);
+    }
+  const read = (i: number, j: number): V3 => {
+    const o = (Math.min(FACE_ROWS, Math.max(0, i)) * FACE_COLS + ((j + FACE_COLS) % FACE_COLS)) * 3;
+    return [points[o] ?? 0, points[o + 1] ?? 0, points[o + 2] ?? 0];
+  };
+  for (let i = 0; i <= FACE_ROWS; i++)
+    for (let j = 0; j < FACE_COLS; j++) {
+      const a = read(i - 1, j), b = read(i + 1, j), c = read(i, j - 1), d = read(i, j + 1);
+      const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const, v = [d[0] - c[0], d[1] - c[1], d[2] - c[2]] as const;
+      const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]] as const, l = Math.hypot(n[0], n[1], n[2]);
+      // The crown is one point: it faces up.
+      normals.set(l < 1e-9 ? [0, 1, 0] : [n[0] / l, n[1] / l, n[2] / l], (i * FACE_COLS + j) * 3);
+    }
+  const slice = (from: Float64Array, i: number, j: number): V3 => {
+    const o = (i * FACE_COLS + j) * 3;
+    return [from[o] ?? 0, from[o + 1] ?? 0, from[o + 2] ?? 0];
+  };
+  const meshes = [1, 2, 4].map((every) => {
+    const out = new MeshBuilder();
+    addGrid(out, {
+      rows: FACE_ROWS + 1, cols: FACE_COLS, closed: true, flip: false, slot: SLOT.skin, sheet: layer, rect: RECT,
+      position: (i, j) => slice(points, i, j), normal: (i, j) => slice(normals, i, j), hold: (i, j) => weights.head(slice(points, i, j)),
+      // The collar shades the lowest rows, the jaw the throat.
+      shade: (i, j) => 1 - Math.max(0, i - 58) * 0.05 - 0.22 * Math.exp(-(((i - 55) / 3) ** 2)) * Math.max(0, Math.cos((j / FACE_COLS) * 2 * Math.PI)),
+      // Beside the neckline clothes cover the chest and lie close on it.
+      skip: (i, j) => i > 60 && Math.abs(slice(points, i, j)[0]) > 0.068 * scale && Math.abs(slice(points, i, (j + every) % FACE_COLS)[0]) > 0.068 * scale,
+    }, every);
+    ear(out, eyes, k, face, layer, every);
+    return out.done();
+  });
+  return { sheet, meshes, eyes, scale };
+}
