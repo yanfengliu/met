@@ -211,6 +211,7 @@ export class Viewer {
     rig.updateClipping();
     renderer.toneMappingExposure = this.eye.exposure;
     if (this.contacts) this.contacts.exposure.value = this.eye.exposure;
+    if (!this.cut.enabled) this.env.shadows.follow(rig.camera.position);
     this.street?.update(rig.camera.position, this.cut.enabled);
     this.paving?.clear();
     this.water?.reflect(renderer, rig.camera);

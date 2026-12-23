@@ -1,25 +1,41 @@
 /**
- * The sun's shadows: one sun, five maps. Three hold what stands still, each finer one inside the next: the whole museum, eleven centimetres to a texel; the front,
- * two; the entrance, from the landing through the doors to where their light ends, one. They are drawn once, and again only when the model or its cut changes.
+ * The sun's shadows: one sun, six maps. Four hold what stands still, each finer one inside the next: the whole museum, eleven centimetres to a texel; the front,
+ * two; the visitor's surroundings, under two, wherever in the museum the visitor is; the entrance, from the landing through the doors to where their light ends,
+ * one. They are drawn once, and again only when the model or its cut changes, and the visitor's alone when the visitor has walked out of its middle.
  * Two hold what moves (visitors, door leaves, cars), over the street and the steps and, finer, at the entrance, and are drawn again whenever something did, so
  * a swinging door costs two small maps and not the building.
- * three.js gives each shadow map to a light of its own, so four dark lights carry the others, and the shader below reads them all for the one sun.
+ * three.js gives each shadow map to a light of its own, so five dark lights carry the others, and the shader below reads them all for the one sun.
  */
 import { Box3, DirectionalLight, Group, ShaderChunk, Vector3 } from 'three';
 import type { Camera, Light, Scene, WebGLRenderer } from 'three';
 
 import { fitRegion } from '../sun.js';
 
-interface Region { readonly name: string; readonly box: Box3; readonly texels: number; readonly moves: boolean }
+interface Region {
+  readonly name: string;
+  readonly box: Box3;
+  readonly texels: number;
+  readonly moves?: true;
+  /** Its box stands round the visitor's eye. */
+  readonly follows?: true;
+}
 const box = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): Box3 => new Box3(new Vector3(x0, y0, z0), new Vector3(x1, y1, z1));
 /** In the order the shader reads them, after the sun's own map of the whole museum. */
 const REGIONS: readonly Region[] = [
-  { name: 'sun-front', box: box(-37, 0, -4, 37, 31, 31), texels: 4096, moves: false },
-  { name: 'sun-entrance', box: box(-9.5, 3.5, -8, 9.5, 12, 10), texels: 2048, moves: false },
+  { name: 'sun-front', box: box(-37, 0, -4, 37, 31, 31), texels: 4096 },
+  { name: 'sun-visitor', box: box(-24, -4, -24, 24, 12, 24), texels: 3072, follows: true },
+  { name: 'sun-entrance', box: box(-9.5, 3.5, -8, 9.5, 12, 10), texels: 2048 },
   { name: 'sun-moving', box: box(-62, -1, -5, 62, 8, 50), texels: 2048, moves: true },
   { name: 'sun-moving-entrance', box: box(-9.5, 3.5, -8, 9.5, 8, 10), texels: 2048, moves: true },
 ];
 const MAPS = REGIONS.length + 1;
+/** How far the visitor may stray from the middle of their map, in metres as the sun sees them, before it is drawn round them again. */
+const STRAY = 5;
+/**
+ * How far off its surface a point looks for the sun, in texels. The maps hold the faces the sun meets first (./glazing.ts), so a lit face would shade itself
+ * wherever the smoothing reaches past it; with the far faces in them instead, light came round every corner of a thin wall.
+ */
+const OFF_SURFACE = 2.3;
 
 const THREE_LOOP = /#if \( NUM_DIR_LIGHTS > 0 \) && defined\( RE_Direct \)[\s\S]*?#pragma unroll_loop_end\s*#endif/;
 
@@ -72,25 +88,26 @@ const share = /* glsl */ `
     return at.z > 0.0 && at.z < 1.0 ? clamp( min( rim.x, rim.y ) * 40.0, 0.0, 1.0 ) : 0.0;
   }
 
-  // The part of the sun that reaches this fragment.
+  // The part of the sun that reaches this fragment. Each map is asked only where the finer ones leave something over.
   float sunShare() {
     #define SUN_AT( i ) vec3( vDirectionalShadowCoord[ i ].xy, vDirectionalShadowCoord[ i ].z + directionalLightShadows[ i ].shadowBias )
     #define SUN_SIZE( i ) directionalLightShadows[ i ].shadowMapSize
-    float lit = 1.0;
-    vec3 wide = SUN_AT( 0 ), front = SUN_AT( 1 ), door = SUN_AT( 2 );
+    vec3 whole = SUN_AT( 0 ), front = SUN_AT( 1 ), visitor = SUN_AT( 2 ), door = SUN_AT( 3 );
     float inDoor = sunWithin( door );
-    float inFront = inDoor < 1.0 ? sunWithin( front ) : 0.0;
-    if ( inDoor < 1.0 ) {
-      if ( inFront < 1.0 && all( greaterThan( wide, vec3( 0.0 ) ) ) && all( lessThan( wide, vec3( 1.0 ) ) ) ) lit = sunTent5( directionalShadowMap[ 0 ], SUN_SIZE( 0 ), wide );
-      if ( inFront > 0.0 ) lit = mix( lit, sunTent3( directionalShadowMap[ 1 ], SUN_SIZE( 1 ), front ), inFront );
-    }
-    if ( inDoor > 0.0 ) lit = mix( lit, sunTent5( directionalShadowMap[ 2 ], SUN_SIZE( 2 ), door ), inDoor );
+    float inVisitor = inDoor < 1.0 ? sunWithin( visitor ) : 0.0;
+    float inFront = max( inDoor, inVisitor ) < 1.0 ? sunWithin( front ) : 0.0;
+    float lit = 1.0;
+    if ( max( max( inDoor, inVisitor ), inFront ) < 1.0 && all( greaterThan( whole, vec3( 0.0 ) ) ) && all( lessThan( whole, vec3( 1.0 ) ) ) )
+      lit = sunTent5( directionalShadowMap[ 0 ], SUN_SIZE( 0 ), whole );
+    if ( inFront > 0.0 ) lit = mix( lit, sunTent3( directionalShadowMap[ 1 ], SUN_SIZE( 1 ), front ), inFront );
+    if ( inVisitor > 0.0 ) lit = mix( lit, sunTent5( directionalShadowMap[ 2 ], SUN_SIZE( 2 ), visitor ), inVisitor );
+    if ( inDoor > 0.0 ) lit = mix( lit, sunTent5( directionalShadowMap[ 3 ], SUN_SIZE( 3 ), door ), inDoor );
     if ( lit > 0.0 ) {
-      vec3 near = SUN_AT( 4 ), street = SUN_AT( 3 );
+      vec3 near = SUN_AT( 5 ), street = SUN_AT( 4 );
       float inNear = sunWithin( near );
       float free = 1.0;
-      if ( inNear < 1.0 && sunWithin( street ) > 0.0 ) free = sunTent3( directionalShadowMap[ 3 ], SUN_SIZE( 3 ), street );
-      if ( inNear > 0.0 ) free = mix( free, sunTent5( directionalShadowMap[ 4 ], SUN_SIZE( 4 ), near ), inNear );
+      if ( inNear < 1.0 && sunWithin( street ) > 0.0 ) free = sunTent3( directionalShadowMap[ 4 ], SUN_SIZE( 4 ), street );
+      if ( inNear > 0.0 ) free = mix( free, sunTent5( directionalShadowMap[ 5 ], SUN_SIZE( 5 ), near ), inNear );
       lit = min( lit, free );
     }
     return lit;
@@ -109,10 +126,43 @@ export function installSunShadows(): void {
   chunks['shadowmap_pars_fragment'] = `${pars}\n${share}`;
 }
 
+/** The map that follows the visitor: how it moves over the sun's picture of the world. */
+class VisitorMap {
+  private x = Infinity;
+  private y = Infinity;
+  private readonly position: Vector3;
+  private readonly target: Vector3;
+  private readonly right: Vector3;
+
+  /** `light` stands for a visitor at the origin; `stepX` and `stepY` are two of its texels. */
+  constructor(readonly light: DirectionalLight, private readonly up: Vector3, toSun: Vector3, private readonly stepX: number, private readonly stepY: number, private readonly museum: Box3) {
+    this.position = light.position.clone();
+    this.target = light.target.position.clone();
+    this.right = new Vector3().crossVectors(up, toSun);
+  }
+
+  /** Stands round `eye` if it has strayed too far; says whether it moved. By whole pairs of texels, so that what it shows stays where it was, the glazing's screen included. */
+  follow(eye: Vector3): boolean {
+    const x = eye.dot(this.right);
+    const y = eye.dot(this.up);
+    if (Math.hypot(x - this.x, y - this.y) < STRAY) return false;
+    // Far from the museum there is nothing near to shade: it stays where it last was, and what it shows there still holds.
+    if (Number.isFinite(this.x) && this.museum.distanceToPoint(eye) > STRAY) return false;
+    this.x = Math.round(x / this.stepX) * this.stepX;
+    this.y = Math.round(y / this.stepY) * this.stepY;
+    for (const [place, from] of [[this.light.position, this.position], [this.light.target.position, this.target]] as const) {
+      place.copy(from).addScaledVector(this.right, this.x).addScaledVector(this.up, this.y);
+    }
+    return true;
+  }
+}
+
 export class SunShadows {
   /** Everything that moves and throws a shadow, and nothing else. */
   readonly movers = new Group();
+  private readonly visitor: VisitorMap;
   private stillDirty = true;
+  private visitorDirty = true;
   private moversDirty = true;
 
   /** `sun` keeps the whole museum's map; its dark companions join `scene` after it. */
@@ -122,7 +172,8 @@ export class SunShadows {
     const limit = renderer.capabilities.maxTextureSize;
     const still = [sun];
     const moving: DirectionalLight[] = [];
-    for (const { name, box: region, texels, moves } of REGIONS) {
+    let visitor: VisitorMap | null = null;
+    for (const { name, box: region, texels, moves, follows } of REGIONS) {
       const light = new DirectionalLight(0x000000, 0);
       light.name = name;
       light.castShadow = true;
@@ -141,31 +192,38 @@ export class SunShadows {
       camera.updateProjectionMatrix();
       const size = Math.min(texels, limit);
       shadow.mapSize.set(size, size);
-      const texel = Math.max(fit.width, fit.height) / size;
-      shadow.normalBias = 1.6 * texel;
+      shadow.normalBias = (OFF_SURFACE * Math.max(fit.width, fit.height)) / size;
       shadow.bias = -0.004 / fit.depth;
       scene.add(light, light.target);
-      (moves ? moving : still).push(light);
+      if (follows) visitor = new VisitorMap(light, fit.up, toSun, (2 * fit.width) / size, (2 * fit.height) / size, casters);
+      else (moves ? moving : still).push(light);
     }
+    if (visitor === null) throw new Error('SunShadows: no map follows the visitor.');
+    this.visitor = visitor;
+    sun.shadow.normalBias = (OFF_SURFACE * Math.max(sun.shadow.camera.right - sun.shadow.camera.left, sun.shadow.camera.top - sun.shadow.camera.bottom)) / sun.shadow.mapSize.x;
 
     // three.js draws shadow maps at the start of a render, all lights with all objects. Which light sees what is decided here.
     const { shadowMap } = renderer;
     const draw = shadowMap.render.bind(shadowMap);
+    const around = [visitor.light];
     shadowMap.render = (lights: Light[], rendered: Scene, camera: Camera): void => {
       // A picture without the sun in it (the clouds, a reflection map) leaves the maps for the next that has it.
-      if (lights.length === 0 || (!this.stillDirty && !this.moversDirty)) return;
+      if (lights.length === 0 || !(this.stillDirty || this.visitorDirty || this.moversDirty)) return;
       if (rendered !== scene) scene.updateMatrixWorld();
       const { visible } = this.movers;
-      if (this.stillDirty) {
+      if (this.stillDirty || this.visitorDirty) {
         this.movers.visible = false;
         shadowMap.needsUpdate = true;
-        draw(still, scene, camera);
+        draw(this.stillDirty ? [...still, ...around] : around, scene, camera);
         this.movers.visible = visible;
       }
-      shadowMap.needsUpdate = true;
-      draw(moving, this.movers as unknown as Scene, camera);
+      if (this.stillDirty || this.moversDirty) {
+        shadowMap.needsUpdate = true;
+        draw(moving, this.movers as unknown as Scene, camera);
+      }
       shadowMap.needsUpdate = false;
       this.stillDirty = false;
+      this.visitorDirty = false;
       this.moversDirty = false;
     };
   }
@@ -178,5 +236,10 @@ export class SunShadows {
   /** Something among the movers moved. */
   moved(): void {
     this.moversDirty = true;
+  }
+
+  /** The visitor's eye is at `eye`: call before each frame. */
+  follow(eye: Vector3): void {
+    if (this.visitor.follow(eye)) this.visitorDirty = true;
   }
 }

@@ -42,7 +42,7 @@ import { ModelPicker } from './viewer/pick.js';
 import { DEFAULT_FOV, DEFAULT_PRESET, PRESETS, presetById, resolvePreset } from './viewer/presets.js';
 import type { CameraPose } from './viewer/presets.js';
 import { readQuery } from './viewer/query.js';
-import { screenGlazing } from './viewer/light/glazing.js';
+import { castShadows } from './viewer/light/glazing.js';
 import { loadField, openAir } from './viewer/light/light-field.js';
 import { capsMesh } from './viewer/section-cut.js';
 import { SightView } from './viewer/sight-view.js';
@@ -102,7 +102,7 @@ async function boot(mount: MountViewer, upload: UploadTexture): Promise<void> {
     fountains: steps.some(step => step.id === 'collection-engelhard-court'),
     materials: timeline.materials, capped, showAvenue: available });
   viewer.env.shadows.movers.add(doors.root);
-  screenGlazing([...meshes, ...doors.meshes]);
+  castShadows([...meshes, ...doors.meshes]);
   // The detail layer (src/viewer/detail-layer.ts): near the eye, an object with a detailed form is drawn in it, built in a worker, its cheap form
   // folded out of the frame. With no object declaring one it starts no worker and draws nothing. Its programs are linked when its first form arrives,
   // for each way a frame draws, and no form enters before: a program linked in a walking frame stalled it 167 to 183 ms (work unit 35).

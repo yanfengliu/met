@@ -132,9 +132,7 @@ export function createEnvironment(renderer: WebGLRenderer, scene: Scene, bounds:
   camera.updateProjectionMatrix();
   const mapSize = Math.min(SHADOW_MAP, renderer.capabilities.maxTextureSize);
   sun.shadow.mapSize.set(mapSize, mapSize);
-  const texel = Math.max(fit.right - fit.left, fit.top - fit.bottom) / mapSize;
   sun.shadow.bias = -0.02 / (fit.far - fit.near);
-  sun.shadow.normalBias = Math.max(0.02, texel * 1.6);
   scene.add(sun, sun.target);
   const shadows = new SunShadows(renderer, scene, sun, toSun, casters.isEmpty() ? bounds : casters);
 
