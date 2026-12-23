@@ -11,11 +11,11 @@ import type { ClearSky } from './daylight.js';
 const TURNS = 128;
 const ROWS = 48;
 
-/** The clear sky's radiance by bearing (across) and height (up; the square root of its sine, for finer steps at the horizon). */
+/** The clear sky's radiance by bearing (across) and height (up; the square root of its sine, for finer steps at the horizon), the first row level and the last overhead. */
 export function clearSkyTable(sky: ClearSky): DataTexture {
   const data = new Uint16Array(TURNS * ROWS * 4);
   for (let j = 0; j < ROWS; j += 1) {
-    const up = ((j + 0.5) / ROWS) ** 2;
+    const up = (j / (ROWS - 1)) ** 2;
     const side = Math.sqrt(1 - up * up);
     for (let i = 0; i < TURNS; i += 1) {
       const a = (2 * Math.PI * (i + 0.5)) / TURNS;
@@ -37,10 +37,14 @@ export function clearSkyTable(sky: ClearSky): DataTexture {
   return map;
 }
 
-/** GLSL: where a direction falls in the tables. */
+/** GLSL: where a direction falls in the clouds' picture, and in the clear sky's table, whose outer rows' middles are its ends. */
 export const skyPlace = /* glsl */ `
   vec2 skyPlace(vec3 d) {
     return vec2(atan(d.z, d.x) * .15915494, sqrt(clamp(d.y, 0., 1.)));
+  }
+  vec2 clearSkyPlace(vec3 d) {
+    vec2 at = skyPlace(d);
+    return vec2(at.x, (at.y * ${(ROWS - 1).toFixed(1)} + .5) / ${ROWS.toFixed(1)});
   }
 `;
 
@@ -86,7 +90,7 @@ export function skyDome(clear: Texture | null, clouds: Texture | null, toSun: Ve
         vec3 d = normalize(vDirection);
         vec2 at = skyPlace(d);
         // The table's two ends meet behind the viewer; reading it without a level of detail leaves no seam there.
-        vec3 light = textureLod(clear, at, 0.).rgb;
+        vec3 light = textureLod(clear, clearSkyPlace(d), 0.).rgb;
         float toward = max(dot(d, toSun), 0.);
         vec3 disc = sunColour * (${DISC.toFixed(1)} * smoothstep(.99996, .99999, toward) + .35 * pow(toward, 1800.) + .05 * pow(toward, 90.));
         if (covered > .5) {

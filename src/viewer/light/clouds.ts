@@ -10,8 +10,8 @@ import { SUN_LIGHT } from './daylight.js';
 
 const QUICK = [1024, 256] as const;
 const WHOLE = [4096, 1024] as const;
-/** The large picture is painted in this many upright slices, one a frame. */
-const SLICES = 24;
+/** The large picture is painted in this many upright slices, one a frame: some 25 ms in all on an RTX 4090, so a card fifty times slower still draws on. */
+const SLICES = 48;
 /** Where in the endless field of heaps the museum stands, in kilometres: chosen by eye, so that a few stand over the front. */
 const SHIFT = [0.3, 5.8] as const;
 
@@ -28,7 +28,9 @@ const fragmentShader = /* glsl */ `
   const float BASE = 1.2;
   const float DEEP = .95;
   const float CELL = 1.55;
-  const float THICK = 26.;
+  const float THICK = 48.;
+  // How far inward from its skin a heap reaches its full thickness.
+  const float SKIN = .05;
 
   uint mixed(uvec3 q) {
     q *= uvec3(1597334673u, 3812015801u, 2798796415u);
@@ -49,14 +51,22 @@ const fragmentShader = /* glsl */ `
     return mix(w.x, w.y, f.y);
   }
 
-  // Round lumps with creases between them, large ones carrying smaller ones.
-  float lumps(vec3 p, int octaves) {
-    float sum = 0., part = .56, all = 0.;
-    for (int i = 0; i < octaves; i++) {
-      sum += part * abs(2. * smoothNoise(p) - 1.);
+  // Round billows packed side by side, large ones carrying smaller ones: 1 at a billow's heart, near 0 in the creases between them.
+  float billows(vec3 p, int octaves) {
+    float sum = 0., part = .58, all = 0.;
+    for (int o = 0; o < octaves; o++) {
+      vec3 cell = floor(p);
+      float near = 1.;
+      for (int k = -1; k <= 1; k++) for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+        ivec3 at = ivec3(cell) + ivec3(i, j, k);
+        uint n = mixed(uvec3(at + 4096));
+        vec3 off = vec3(at) + vec3(n & 1023u, (n >> 10) & 1023u, (n >> 20) & 1023u) / 1023. - p;
+        near = min(near, dot(off, off));
+      }
+      sum += part * (1. - near);
       all += part;
-      p = p * 2.13 + vec3(17.1, 5.3, 9.7);
-      part *= .52;
+      p = p * 2.27 + vec3(17.1, 5.3, 9.7);
+      part *= .46;
     }
     return sum / all;
   }
@@ -64,9 +74,8 @@ const fragmentShader = /* glsl */ `
   // How high the heap over this place reaches above the base; under 0 there is none.
   float heap(vec2 p) {
     p += shift;
-    // Bent outlines: large bends, and small frays at the base.
-    p += .8 * vec2(smoothNoise(vec3(p, 3.)) - .5, smoothNoise(vec3(p, 7.)) - .5);
-    p += .3 * vec2(smoothNoise(vec3(p * 3.7, 13.)) - .5, smoothNoise(vec3(p * 3.7, 17.)) - .5);
+    // Bent outlines; bent more, they would fold over themselves.
+    p += .42 * vec2(smoothNoise(vec3(p, 3.)) - .5, smoothNoise(vec3(p, 7.)) - .5);
     vec2 cell = floor(p / CELL);
     float top = -1.;
     for (int j = -1; j <= 1; j++) {
@@ -87,22 +96,28 @@ const fragmentShader = /* glsl */ `
     return top - 2.5 * exp(-dot(p - under, p - under) * .55);
   }
 
-  float density(vec3 q, int octaves) {
+  // How thick the cloud is here, from 0 to 1, its skin softened over that many kilometres.
+  float density(vec3 q, int octaves, float skin) {
     float up = q.y - BASE;
     if (up < 0. || up > DEEP) return 0.;
     float top = heap(q.xz);
-    if (top < -.22) return 0.;
-    float n = lumps(q * vec3(2.9, 3.3, 2.9), octaves);
-    float s = top + (n - .36) * .56 * smoothstep(-.03, .2, up) - up;
-    return clamp(s * 9., 0., 1.) * smoothstep(0., .045, up);
+    if (top < -.3) return 0.;
+    // The base is level, but not a plate.
+    up -= .1 * smoothNoise(vec3(q.xz * 3.1, 23.)) + .06 * smoothNoise(vec3(q.xz * 8.3, 29.));
+    if (up < 0.) return 0.;
+    float n = billows(q * vec3(2.6, 3., 2.6), octaves);
+    // The billows shape the outline at the base too, only less: the air there is still.
+    float s = top + (n - .62) * mix(.42, .95, smoothstep(0., .25, up)) - up;
+    return clamp(s / skin, 0., 1.) * smoothstep(0., skin, up);
   }
 
   float shade(vec3 q) {
-    float sum = 0., from = 0., to = .035;
-    for (int i = 0; i < 6; i++) {
-      sum += density(q + toSun * mix(from, to, .5), i < 2 ? 4 : 2) * (to - from);
+    // Each sample stands for a longer way than the last, so it is softened over a longer one: sharp ones would show as steps.
+    float sum = 0., from = 0., to = .03;
+    for (int i = 0; i < 8; i++) {
+      sum += density(q + toSun * mix(from, to, .5), i < 2 ? 3 : i < 4 ? 2 : 1, max(SKIN, 1.6 * (to - from))) * (to - from);
       from = to;
-      to = to * 1.9 + .02;
+      to = to * 1.55 + .025;
     }
     return sum * THICK;
   }
@@ -122,14 +137,14 @@ const fragmentShader = /* glsl */ `
     float toward = dot(d, toSun);
     float rim = .82 + .5 * pow(max(toward, 0.), 6.) + .16 * toward * toward;
     bool inside = false;
-    for (int i = 0; i < 280; i++) {
+    for (int i = 0; i < 360; i++) {
       if (t > end || through < .012) break;
       vec3 q = d * t;
-      float fine = .016 + .003 * t;
-      float here = density(q, 6);
+      float fine = .011 + .003 * t;
+      float here = density(q, 4, SKIN);
       if (here <= 0.) {
         inside = false;
-        t += heap(q.xz) > -.3 ? fine * 1.6 : fine * 5.;
+        t += heap(q.xz) > -.4 ? fine * 1.4 : fine * 5.;
         continue;
       }
       if (!inside) {
@@ -141,7 +156,7 @@ const fragmentShader = /* glsl */ `
       float depth = shade(q);
       float up = clamp((q.y - BASE) / .6, 0., 1.);
       // Light scatters many times in a cloud: the deeper parts still glow, softly.
-      vec3 sun = sunlight * .31831 * rim * (.62 * exp(-depth) + .3 * exp(-.22 * depth) + .13 * exp(-.05 * depth));
+      vec3 sun = sunlight * .31831 * rim * (.6 * exp(-.7 * depth) + .3 * exp(-.14 * depth) + .15 * exp(-.03 * depth));
       vec3 soft = mix(vec3(.46, .5, .58), vec3(.5, .66, .95), up) * mix(.72, 1.05, up);
       float taken = 1. - exp(-here * THICK * fine);
       light += through * taken * (sun + soft);

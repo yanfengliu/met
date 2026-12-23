@@ -161,7 +161,7 @@ const composite = depth + /* glsl */ `
       if (texture(roomDepth, uv).r < 1.) {
         vec3 ray = toWorld * vec3((uv * 2. - 1.) * lens.xy, -1.);
         float extinction = z * haze * length(ray);
-        vec3 horizon = textureLod(clearSky, skyPlace(normalize(vec3(ray.x, .045 * length(ray.xz), ray.z))), 0.).rgb;
+        vec3 horizon = textureLod(clearSky, clearSkyPlace(normalize(vec3(ray.x, .045 * length(ray.xz), ray.z))), 0.).rgb;
         scene = mix(horizon, scene, exp(-extinction * extinction));
       }
       gl_FragColor = vec4(filmCurve(scene * exposure), 1.);
