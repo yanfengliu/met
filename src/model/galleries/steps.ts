@@ -11,6 +11,9 @@ import { unitBox } from '../collection/kinds.js';
 import { giltMaterial, vitrineGlass } from '../collection/material.js';
 import { artworkTag } from '../collection/place.js';
 import type { PlaceholderEntry } from '../collection/types.js';
+import { statuary } from '../egypt/statuary.js';
+import { limestoneBlocks } from '../egypt/stone.js';
+import { drawnOn, rockOf } from '../egypt/works.js';
 import { MeshBuilder } from '../lib/index.js';
 import { cubiculum } from './cubiculum.js';
 import { amphora, MUSICIAN } from './berlin-painter.js';
@@ -25,7 +28,8 @@ import { GALLERY_OBJECTS } from './objects.js';
 import { GALLERY_PLACEMENTS } from './placements.js';
 import { SARDIS } from './sardis-plan.js';
 import { sardisStone } from './sardis-stone.js';
-import { limestone, RAEMKAI } from './raemkai.js';
+import { PERNEB } from './perneb.js';
+import { RAEMKAI, RELIEFS } from './raemkai.js';
 import type { Atlas } from './samples-decode.js';
 
 export const GALLERY_STEP_PREFIX = 'galleries-objects-';
@@ -73,8 +77,11 @@ export function buildExhibit(kit: Kit, { at, entry }: Exhibit): void {
       if (entry.id === MUSICIAN) kit.addTagged(geometry, amphora, matrix, tag);
       else if (entry.id === LION_CUB) kit.addTagged(geometry, quartzite, matrix, tag);
       else if (entry.id === SARDIS) kit.addTagged(geometry, sardisStone, matrix, tag);
-      else if (entry.id === RAEMKAI) kit.addTagged(geometry, limestone, matrix, tag);
+      else if (entry.id === RAEMKAI) kit.addTagged(geometry, canvas(), matrix, tag, RELIEFS);
+      else if (entry.id === PERNEB) kit.addTagged(geometry, limestoneBlocks, matrix, tag);
+      else if (rockOf(entry)) kit.addTagged(geometry, statuary, matrix, tag, rockOf(entry));
       else if (slot !== undefined) kit.addTagged(geometry, canvas(), matrix, tag, slotColour(slot, entry));
+      else if (drawnOn(entry)) kit.addTagged(geometry, canvas(), matrix, tag, drawnOn(entry));
       else kit.addTagged(geometry, finishMaterial, matrix, tag, finishColour(entry.colour, entry.medium, display.entry.kind));
     } else if (role === 'plinth') {
       const work = pieces[0];

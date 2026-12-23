@@ -6,6 +6,8 @@ import type { Material } from 'three';
 
 import type { Kit } from '../../build/types.js';
 import { paving } from '../collection/paving.js';
+import { FABRIC, put } from '../egypt/fabric.js';
+import { egyptian, GRANITE } from '../egypt/plan.js';
 import { palette } from '../palette.js';
 import { FOOTING_DEPTH, LEVEL_G, OUTER_WALL, PARTITION, SLAB, SOUTH_LINK } from './dims.js';
 import { buildJaharis, jaharisWall } from './jaharis.js';
@@ -51,7 +53,7 @@ export function buildFloors(kit: Kit, wings: readonly Wing[]): void {
         const gallery: Rect = [SOUTH_LINK.x0, -22.1, SOUTH_LINK.x1, -13];
         slab(kit, palette.stoneFloor, storey.slab, [...(storey.voids ?? []), gallery], storey.y, SLAB);
         slab(kit, paving('greek'), [gallery], storey.voids ?? [], storey.y, SLAB);
-      } else slab(kit, palette.stoneFloor, storey.slab, storey.voids ?? [], storey.y, SLAB);
+      } else slab(kit, palette.stoneFloor, storey.slab, wing.block.startsWith('north') && storey.level === '1' ? GRANITE : storey.voids ?? [], storey.y, SLAB);
     });
   });
 }
@@ -74,11 +76,13 @@ export function buildPartitions(kit: Kit, wings: readonly Wing[], skip: readonly
         if (wing.block === 'south-j' && storey.level === '1' && jaharisWall(z0, z1)) continue;
         const mx = (x0 + x1) / 2;
         const mz = (z0 + z1) / 2;
-        if (insideAny(skip, mx, mz)) continue;
+        if (insideAny(skip, mx, mz) || egyptian(wing.block, storey.level, mx, mz)) continue;
         const top = wallTop(wing, s, storey, mx, mz);
         const half = PARTITION / 2;
-        if (x0 === x1) addBox(kit, palette.plaster, x0 - half, storey.y, Math.min(z0, z1), x0 + half, top, Math.max(z0, z1));
-        else addBox(kit, palette.plaster, Math.min(x0, x1), storey.y, z0 - half, Math.max(x0, x1), top, z0 + half);
+        const box = x0 === x1 ? [x0 - half, storey.y, Math.min(z0, z1), x0 + half, top, Math.max(z0, z1)] as const : [Math.min(x0, x1), storey.y, z0 - half, Math.max(x0, x1), top, z0 + half] as const;
+        // The north campaign's share the batch of the Egyptian galleries' finishes.
+        if (wing.block.startsWith('north')) put(kit, FABRIC.plaster, ...box);
+        else addBox(kit, palette.plaster, ...box);
       }
     });
   });

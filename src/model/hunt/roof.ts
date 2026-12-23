@@ -117,6 +117,15 @@ function leadGable(width: number, length: number, pitch: number, curb: number): 
 }
 const gables = new Map<string, THREE.BufferGeometry>();
 
+/** The flat roofs' outlines [x0, z0, x1, z1] and tops: the wings inside their parapets, and the galleries behind the hall round the stair hall. */
+export const FLAT_ROOFS: readonly (readonly [number, number, number, number, number])[] = [
+  [EXT_SOUTH_X + 1.2, HALL_WEST_WALL_Z, -HALL_END_WALL_X, EXT_FACE_Z - EXT_WALL_T, WING_ROOF_Y],
+  [HALL_END_WALL_X, HALL_WEST_WALL_Z, EXT_NORTH_X - 1.2, EXT_FACE_Z - EXT_WALL_T, WING_ROOF_Y],
+  [EXT_SOUTH_X + 1.2, BACK_Z, -STAIR_HALL_OUTER_X, HALL_WEST_WALL_Z, GALLERY_ROOF_Y],
+  [STAIR_HALL_OUTER_X, BACK_Z, EXT_NORTH_X - 1.2, HALL_WEST_WALL_Z, GALLERY_ROOF_Y],
+  [-STAIR_HALL_OUTER_X, BACK_Z, STAIR_HALL_OUTER_X, CROSS_HALL_FRONT_Z - 0.8, GALLERY_ROOF_Y],
+];
+
 export const roofSteps: readonly StepDef[] = [
   {
     id: 'hunt-roof',
@@ -125,16 +134,8 @@ export const roofSteps: readonly StepDef[] = [
     title: 'Close the roofs and the hall skylights',
     detail: "A low hipped roof closes over the Great Hall's domes round a long glazed skylight; the wings and the galleries behind get flat roofs with skylights, and the building opens in December 1902.",
     build(kit) {
-      // Flat roofs first: the wings (inside their parapets) and the galleries behind the hall round the stair hall: plaster ceilings under a lead skin.
-      const flat = (x0: number, z0: number, x1: number, z1: number, top: number): void => {
-        box(kit, palette.plaster, [x0, top - 0.4, z0], [x1, top - 0.05, z1]);
-        box(kit, palette.roofLead, [x0, top - 0.05, z0], [x1, top, z1]);
-      };
-      flat(EXT_SOUTH_X + 1.2, HALL_WEST_WALL_Z, -HALL_END_WALL_X, EXT_FACE_Z - EXT_WALL_T, WING_ROOF_Y);
-      flat(HALL_END_WALL_X, HALL_WEST_WALL_Z, EXT_NORTH_X - 1.2, EXT_FACE_Z - EXT_WALL_T, WING_ROOF_Y);
-      flat(EXT_SOUTH_X + 1.2, BACK_Z, -STAIR_HALL_OUTER_X, HALL_WEST_WALL_Z, GALLERY_ROOF_Y);
-      flat(STAIR_HALL_OUTER_X, BACK_Z, EXT_NORTH_X - 1.2, HALL_WEST_WALL_Z, GALLERY_ROOF_Y);
-      flat(-STAIR_HALL_OUTER_X, BACK_Z, STAIR_HALL_OUTER_X, CROSS_HALL_FRONT_Z - 0.8, GALLERY_ROOF_Y);
+      // Flat roofs first: a lead skin over the galleries' plaster ceilings (./galleries.ts).
+      for (const [x0, z0, x1, z1, top] of FLAT_ROOFS) box(kit, palette.roofLead, [x0, top - 0.05, z0], [x1, top, z1]);
       // The Grand Staircase's pitched lead roof over its barrel vault, from the hall's west wall to the stair hall's end wall.
       const length = HALL_WEST_WALL_Z - CROSS_HALL_FRONT_Z + 0.8;
       const stair = ridgeSkylight({ width: 2 * STAIR_HALL_OUTER_X + 0.4, length, pitch: 28, curbHeight: 0.3, bays: 8 });

@@ -21,6 +21,7 @@ import { CATALOGUE } from '../collection/catalogue.js';
 import { WALL_GAP } from '../collection/place.js';
 import { clear, openings } from './arrange.js';
 import { CUBICULUM_VIEW } from './cubiculum.js';
+import { ON_PEDESTALS } from '../egypt/entrance.js';
 import { displayOf, panelMatrix, piecesOf } from './display.js';
 import type { GalleryPlacement } from './display.js';
 import { galleries } from './index.js';
@@ -117,7 +118,9 @@ describe('the hang in numbered galleries', () => {
         }
         const hung = d.entry.display === 'wall' && !at.panel;
         if (hung ? !anchored(room.walls, at, b) : Math.abs(b.min.y - at.floor) > 1e-5) flag('unsupported');
-        if (!LEVELS[g.floor].some((h) => Math.abs(h - at.floor) < FINISH)) flag('wrong storey');
+        // Four works of gallery 100 stand on pedestals the room is built with, which hold them up as a floor does.
+        const top = ON_PEDESTALS.get(at.id);
+        if (top === undefined ? !LEVELS[g.floor].some((h) => Math.abs(h - at.floor) < FINISH) : Math.abs(top - at.floor) > 1e-5) flag('wrong storey');
         if (!contains(g, b)) flag('outside room');
         if (!room.supported(b, at.floor)) flag('missing slab');
         if (!clear(b, at.floor, doors, hung)) flag('door or route');

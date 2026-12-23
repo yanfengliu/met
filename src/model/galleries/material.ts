@@ -9,18 +9,19 @@
 import { DataTexture, LinearFilter, MeshStandardMaterial, RGBAFormat, SRGBColorSpace, UnsignedByteType } from 'three';
 
 import type { InstanceColour } from '../../build/types.js';
-import { exhibitLight } from '../collection/exhibit-light.js';
 import { reflects } from '../reflects.js';
 import { texelsOf } from '../prepared.js';
 import { textureUniform } from '../texture-uniform.js';
 import { finishOf } from '../collection/material.js';
 import type { PlaceholderEntry } from '../collection/types.js';
+import { tombPainting } from '../egypt/tomb-painting.js';
 import { drawAtlas, SAMPLE_SIDE } from './samples-decode.js';
 import type { Atlas } from './samples-decode.js';
 import { WALL_SAMPLES } from './samples-wall.js';
 import { PAINTING_SAMPLES } from './samples.js';
 import { studyAtlas, studyColour, studySlot } from './study-atlas.js';
 import { sampledPanel, sampledWallWork } from './wall-work.js';
+import { workLight } from './work-light.js';
 
 /** An instance keeps its three sRGB bytes and the two percentages that finishOf returns. A power
  * of two divisor lets the complete pair of bytes survive the instance's float32 round trip. */
@@ -43,7 +44,7 @@ finishMaterial.onBeforeCompile = (shader) => {
     `)
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = finish.x;')
     .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = finish.y;')
-    .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + exhibitLight);
+    .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + workLight);
 };
 finishMaterial.customProgramCacheKey = () => 'met-gallery-finish-instance';
 const linear = (byte: number): number => (byte <= 10 ? byte / 3294.6 : ((byte / 255 + 0.055) / 1.055) ** 2.4);
@@ -113,15 +114,20 @@ export function canvasMaterial(source: DataTexture | (() => DataTexture), name: 
     shader.uniforms['artAtlas'] = atlas;
     shader.uniforms['studyAtlas'] = studies;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vArtPos;\nvarying vec3 vArtNormal;\nflat varying vec2 vWorkSize;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvArtPos = position;\nvArtNormal = normal;\nvWorkSize = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz));');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vArtPos;\nvarying vec3 vArtNormal;\nflat varying vec2 vWorkSize;\nflat varying float vWorkDeep;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvArtPos = position;\nvArtNormal = normal;\nvWorkSize = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz));\nvWorkDeep = length(instanceMatrix[2].xyz);');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform highp sampler2D artAtlas;\nuniform highp sampler2DArray studyAtlas;\nvarying vec3 vArtPos;\nvarying vec3 vArtNormal;\nflat varying vec2 vWorkSize;')
+      .replace('#include <common>', '#include <common>\nuniform highp sampler2D artAtlas;\nuniform highp sampler2DArray studyAtlas;\nvarying vec3 vArtPos;\nvarying vec3 vArtNormal;\nflat varying vec2 vWorkSize;\nflat varying float vWorkDeep;\n' + tombPainting)
       .replace(
         '#include <color_fragment>',
         // three.js defines USE_INSTANCING_COLOR in the vertex shader only. The fragment receives vColor through USE_COLOR.
         // Clamp within the first and last cell centres to keep filtering clear of neighbouring slots.
-        `if (vArtNormal.z > 0.5) {
+        // A drawn work's colour comes first: changes between pixels are read outside every branch.
+        `vec3 fine = fwidth(vArtPos);
+  vec4 carved = vec4(0.);
+  if (vColor.b > .985 && vColor.b < .99999) {
+    diffuseColor.rgb *= tombPainting(vArtPos, vArtNormal, vec3(vWorkSize, vWorkDeep), vColor.rg, fine, carved);
+  } else if (vArtNormal.z > 0.5) {
     float side = ${SAMPLE_SIDE.toFixed(1)};
     vec2 slot = round(vColor.rg * ${ATLAS_SIDE.toFixed(1)});
     vec2 pos = vec2(vArtPos.x, 0.5 - vArtPos.y);
@@ -142,9 +148,14 @@ export function canvasMaterial(source: DataTexture | (() => DataTexture), name: 
       float upper = (.5 + pos.y) * vWorkSize.y;
       diffuseColor.rgb *= (1. - .28 * exp(-edge * 205.)) * (1. - .41 * exp(-upper * 86.));
     }
+  } else if (vColor.b > 0. && vColor.b < .985) {
+    // The edges of a relief are its own stone.
+    vec2 rim = clamp(vec2(vArtPos.x + .5, 1. - vArtPos.y) * ${SAMPLE_SIDE.toFixed(1)}, vec2(2.), vec2(${(SAMPLE_SIDE - 2).toFixed(1)}));
+    diffuseColor.rgb *= 1.2 * texture(artAtlas, (round(vColor.rg * ${ATLAS_SIDE.toFixed(1)}) * ${SAMPLE_SIDE.toFixed(1)} + rim) / vec2(textureSize(artAtlas, 0))).rgb;
   } else {
     diffuseColor.rgb *= vec3(0.09, 0.075, 0.06);
-  }`,
+  }
+  diffuseColor.rgb *= tpRelief(carved);`,
       );
   };
   material.customProgramCacheKey = () => 'met-gallery-canvas';

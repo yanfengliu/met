@@ -1,8 +1,8 @@
 /** Cloudy white quartzite, with an iron-stained fracture from the crown past the muzzle.
  * Reference in docs/research/galleries.md, The Met 66.99.2. */
 import { MeshStandardMaterial } from 'three';
-import { exhibitLight } from '../collection/exhibit-light.js';
 import { grainTile } from '../finish-grain.js';
+import { workLight } from './work-light.js';
 
 const quartz = /* glsl */ `
   vec3 p = vCub * vec3(1.25, 1.2, 2.34);
@@ -32,5 +32,5 @@ quartzite.onBeforeCompile = (shader) => {
   shader.fragmentShader = varyings + 'uniform sampler2D sand;\n' + shader.fragmentShader
     .replace('#include <color_fragment>', quartz)
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor -= .22 * inclusion;')
-    .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + exhibitLight);
+    .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + workLight);
 };

@@ -6,6 +6,8 @@
  * and the Byzantine galleries on X ±9.75; gallery 534 on X −28.67, Z −37.72 and −57.53; gallery 099 on X 44.38 and Z −65.65.
  */
 import type { Kit, StepDef } from '../../build/types.js';
+import { FABRIC, put } from '../egypt/fabric.js';
+import { egyptEntrance } from '../egypt/index.js';
 import { palette } from '../palette.js';
 import {
   BACK_Z,
@@ -22,12 +24,11 @@ import {
   SECOND,
   SLAB,
   STAIR_OUTER_X,
-  WING_DOORS_NORTH,
   WING_DOORS_SOUTH,
 } from './dims.js';
 import { EAST_FRONT_SECOND_DOOR_WIDTH, EAST_FRONT_SECOND_DOOR_X } from '../frame.js';
 import { box } from './shapes.js';
-import { GALLERY_ROOF_Y, WING_ROOF_Y } from './roof.js';
+import { FLAT_ROOFS, GALLERY_ROOF_Y, WING_ROOF_Y } from './roof.js';
 import { DOOR_HEAD, SIDE_DOORS } from './stair-galleries.js';
 
 const WALL = PARTITION_T;
@@ -46,16 +47,16 @@ function partition(kit: Kit, a: readonly [number, number], b: readonly [number, 
   let start = lo;
   const piece = (s: number, e: number): void => {
     if (e - s < 0.05) return;
-    if (alongX) box(kit, palette.plaster, [s, y0, a[1] - WALL / 2], [e, y1, a[1] + WALL / 2]);
-    else box(kit, palette.plaster, [a[0] - WALL / 2, y0, s], [a[0] + WALL / 2, y1, e]);
+    if (alongX) put(kit, FABRIC.plaster, s, y0, a[1] - WALL / 2, e, y1, a[1] + WALL / 2);
+    else put(kit, FABRIC.plaster, a[0] - WALL / 2, y0, s, a[0] + WALL / 2, y1, e);
   };
   for (const [g0 = 0, g1 = 0] of gaps) {
     piece(start, g0);
     start = g1;
     // The wall over the door.
     if (y1 - y0 < DOOR_HEAD + 0.2) continue;
-    if (alongX) box(kit, palette.plaster, [g0, y0 + DOOR_HEAD, a[1] - WALL / 2], [g1, y1, a[1] + WALL / 2]);
-    else box(kit, palette.plaster, [a[0] - WALL / 2, y0 + DOOR_HEAD, g0], [a[0] + WALL / 2, y1, g1]);
+    if (alongX) put(kit, FABRIC.plaster, g0, y0 + DOOR_HEAD, a[1] - WALL / 2, g1, y1, a[1] + WALL / 2);
+    else put(kit, FABRIC.plaster, a[0] - WALL / 2, y0 + DOOR_HEAD, g0, a[0] + WALL / 2, y1, g1);
   }
   piece(start, hi);
 }
@@ -66,7 +67,7 @@ export const gallerySteps: readonly StepDef[] = [
     chapter: 'hunt-1902',
     year: '1902',
     title: 'Fit out the galleries of the wing',
-    detail: "The second-floor galleries and the rooms behind the Great Hall: floor plates over the wings and the ranges round the staircase, and walls on the map's room lines.",
+    detail: "Floors, ceilings and walls of the galleries in the wings and round the staircase, on the map's room lines, and in the north wing the way into the galleries of Ancient Egypt.",
     build(kit) {
       const y0 = SECOND - SLAB;
       const front = EXT_FACE_Z - EXT_WALL_T;
@@ -86,12 +87,15 @@ export const gallerySteps: readonly StepDef[] = [
       ];
       floors.forEach(([lo, hi], f) => {
         const wingTop = Math.min(hi, WING_ROOF_Y - 0.4);
-        partition(kit, [HALL_END_WALL_X, -10.95], [45.4, -10.95], lo, wingTop, [0.5]);
-        partition(kit, [HALL_END_WALL_X, -24.4], [EXT_NORTH_X - SIDE, -24.4], lo, wingTop, [0.3, 0.75]);
-        // The wings' inner partitions take the map's doors on the main floor (dims.ts WING_DOORS_*), the way on into the McKim, Mead & White wings.
-        partition(kit, [45.4, front], [45.4, -24.4], lo, wingTop, f === 0 ? WING_DOORS_NORTH : [0.5]);
+        // On the north wing's main floor stand the walls of gallery 100 (`egyptEntrance`).
+        if (f === 1) {
+          partition(kit, [HALL_END_WALL_X, -10.95], [45.4, -10.95], lo, wingTop, [0.5]);
+          partition(kit, [HALL_END_WALL_X, -24.4], [EXT_NORTH_X - SIDE, -24.4], lo, wingTop, [0.3, 0.75]);
+          partition(kit, [45.4, front], [45.4, -24.4], lo, wingTop, [0.5]);
+        }
         partition(kit, [-45.6, -13.65], [-HALL_END_WALL_X, -13.65], lo, wingTop, [0.5]);
         partition(kit, [-45.6, -21.6], [-HALL_END_WALL_X, -21.6], lo, wingTop, [0.5]);
+        // The south wing's inner partition takes the map's doors on the main floor (dims.ts WING_DOORS_SOUTH), the way on into the McKim, Mead & White wing.
         partition(kit, [-45.6, front], [-45.6, HALL_WEST_WALL_Z], lo, wingTop, f === 0 ? WING_DOORS_SOUTH : [0.2, 0.62]);
         for (const x of [-GALLERY_OUTER_X, GALLERY_OUTER_X]) partition(kit, [x, HALL_WEST_WALL_Z], [x, BACK_Z], lo, hi, f === 0 ? SIDE_DOORS.main : SIDE_DOORS.second);
         partition(kit, [-28.67, -37.72], [-28.67, -57.53], lo, hi, [0.5]);
@@ -106,6 +110,8 @@ export const gallerySteps: readonly StepDef[] = [
       partition(kit, [20.12, HALL_WEST_WALL_Z], [20.12, -55.16], SECOND, GALLERY_ROOF_Y - 0.4, [0.5]);
       partition(kit, [GALLERY_OUTER_X, -56.31], [25.24, -56.31], SECOND, GALLERY_ROOF_Y - 0.4, [0.4]);
       partition(kit, [-39.56, -56.88], [-GALLERY_OUTER_X, -56.88], SECOND, GALLERY_ROOF_Y - 0.4, [0.5]);
+      for (const [x0, z0, x1, z1, top] of FLAT_ROOFS) put(kit, FABRIC.plaster, x0, top - 0.4, z0, x1, top - 0.05, z1);
+      egyptEntrance(kit);
     },
   },
 ];

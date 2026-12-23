@@ -235,8 +235,7 @@ export const GALLERY_OUTER_X = 9.75;
 export const SEAM_PASSAGE_NORTH = { z0: -10.95, z1: EXT_FACE_Z - EXT_WALL_T } as const;
 export const SEAM_PASSAGE_SOUTH = { z0: -22.13, z1: -13.0 } as const;
 /**
- * The map's main-floor doors on the wings' inner partitions, as spans of world Z. X +45.4: from gallery 101 into the Old Kingdom gallery (103), and from
- * gallery 100 into its bay beyond. X −45.6: from galleries 152, 150 and 151 into the Greek galleries, the middle one on the Great Hall's axis.
+ * The map's main-floor doors on the south wing's inner partition (X −45.6), as spans of world Z: from galleries 152, 150 and 151 into the Greek galleries,
+ * the middle one on the Great Hall's axis. The north wing's walls and doors are the Egyptian galleries' own (src/model/egypt/entrance.ts).
  */
-export const WING_DOORS_NORTH: readonly (readonly [number, number])[] = [[-7.48, -5.19], [-18.14, -16.38]];
 export const WING_DOORS_SOUTH: readonly (readonly [number, number])[] = [[-9.07, -7.3], [-19.24, -16.05], [-27.99, -26.2]];

@@ -56,16 +56,17 @@ function stone(x: number, y: number, z: number): number {
 /** Surface nets. One shared vertex per cut cell, pulled part way from its edge crossings to the centre to avoid needle tips.
  * Join the four neighbouring cells around each pierced grid edge with outward winding. */
 function sculpt(): BufferGeometry {
-  const pitch = 3.5;
-  const nx = 42, ny = 40, nz = 74;
+  // The grid's lines pass through the eyes, which a wider mesh would else miss.
+  const pitch = 6.2;
+  const nx = 25, ny = 23, nz = 45;
   const stride = nx * ny;
   const samples = new Float32Array(stride * nz);
   const vertices = new Int32Array(samples.length).fill(-1);
   const builder = new MeshBuilder();
   const axes = [1, nx, stride] as const;
-  const X = (x: number): number => x * pitch - 71;
-  const Y = (y: number): number => y * pitch - 8;
-  const Z = (z: number): number => z * pitch - 128;
+  const X = (x: number): number => x * pitch - 73.4;
+  const Y = (y: number): number => y * pitch - 7.5;
+  const Z = (z: number): number => z * pitch - 141.3;
   for (let z = 0; z < nz; z++) {
     for (let y = 0; y < ny; y++) {
       for (let x = 0; x < nx; x++) samples[x + y * nx + z * stride] = stone(X(x), Y(y), Z(z));

@@ -4,6 +4,7 @@
  * end pavilion H (1910–1913). South: Wing J (1914–1917) and the south end pavilion K (1914–1926). Dates: docs/research/history.md, Chronology (L77).
  */
 import type { StepDef } from '../../build/types.js';
+import { egyptFloors, egyptRooms } from '../egypt/index.js';
 import { buildFrontCornices, buildFrontOrders, buildFrontWalls, buildFrontWindows } from './facade.js';
 import { NORTH_FRONT, SOUTH_FRONT } from './facade-layout.js';
 import type { Front } from './facade-layout.js';
@@ -88,8 +89,8 @@ function campaignSteps(c: Campaign): StepDef[] {
         buildPartyWalls(kit, c.party);
       },
     },
-    { id: id('floors'), chapter: 'mckim-mead-white-1926', year: c.year, title: `Lay the ${w.wings}' upper floors`, detail: w.floors, build: (kit) => { buildFloors(kit, c.wings); } },
-    { id: id('galleries'), chapter: 'mckim-mead-white-1926', year: c.year, title: `Wall off the ${w.wings}' galleries`, detail: w.galleries, build: (kit) => { buildPartitions(kit, c.wings, c.courts); } },
+    { id: id('floors'), chapter: 'mckim-mead-white-1926', year: c.year, title: `Lay the ${w.wings}' upper floors`, detail: w.floors, build: (kit) => { buildFloors(kit, c.wings); if (c.key === 'north') egyptFloors(kit); } },
+    { id: id('galleries'), chapter: 'mckim-mead-white-1926', year: c.year, title: `Wall off the ${w.wings}' galleries`, detail: w.galleries, build: (kit) => { buildPartitions(kit, c.wings, c.courts); if (c.key === 'north') egyptRooms(kit); } },
     { id: id('windows'), chapter: 'mckim-mead-white-1926', year: c.year, title: `Glaze the ${w.wings}' windows`, detail: w.windows, build: (kit) => { buildFrontWindows(kit, c.front); } },
     { id: id('orders'), chapter: 'mckim-mead-white-1926', year: c.year, title: `Set the ${w.wings}' pilasters and arches`, detail: w.orders, build: (kit) => { buildFrontOrders(kit, c.front); } },
     { id: id('cornices'), chapter: 'mckim-mead-white-1926', year: c.year, title: `Crown the ${w.wings} with their cornice`, detail: w.cornices, build: (kit) => { buildFrontCornices(kit, c.front); } },

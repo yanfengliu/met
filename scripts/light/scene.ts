@@ -137,6 +137,8 @@ const DAYLIT = [{ minX: -32, maxX: 32, minZ: -33, maxZ: 0 }, { minX: -9.8, maxX:
 /** The staircase's own well, part of which the map gives the galleries beside it: no soffit in it glows. */
 const WELL = { minX: -4.4, maxX: 4.4, minZ: -59.7, maxZ: -33.2 };
 const within = (r: typeof WELL, x: number, z: number): boolean => x > r.minX && x < r.maxX && z > r.minZ && z < r.maxZ;
+/** The Egyptian galleries, whose lamps are all listed (src/model/egypt/lamps.ts, tracks.ts), but the Temple of Dendur's. */
+const listed = (name: string | null): boolean => name !== null && /^1[0-3]\d$/.test(name) && name !== '131';
 
 /** Even-odd fill of the rooms' outlines, row by row. */
 function roomCells(): LightScene['rooms'] {
@@ -150,7 +152,7 @@ function roomCells(): LightScene['rooms'] {
     const cells = new Uint8Array(new SharedArrayBuffer(width * depth));
     for (const room of FLOOR_MAPS[id].rooms) {
       const value = room.type === 'gallery' ? 1 : OTHER_ROOMS.has(room.type) ? 2 : 0;
-      if (value === 0) continue;
+      if (value === 0 || (id === '1' && listed(room.name))) continue;
       for (const part of room.parts) {
         const rings = [part.outer, ...part.holes];
         for (let j = 0; j < depth; j += 1) {

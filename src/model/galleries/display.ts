@@ -2,11 +2,13 @@
 import { Box3, Matrix4, Vector3 } from 'three';
 import type { BufferGeometry } from 'three';
 
+import { canvas } from '../collection/kinds.js';
 import { artworkPieces } from '../collection/place.js';
 import type { ArtPiece, Placement } from '../collection/place.js';
 import type { PlaceholderEntry } from '../collection/types.js';
-import { facade, PERNEB } from './perneb.js';
-import { chapel, RAEMKAI } from './raemkai.js';
+import { egyptianWork } from '../egypt/works.js';
+import { facade, PERNEB, TOMB } from './perneb.js';
+import { CHAPEL, RAEMKAI } from './raemkai.js';
 import { wallWork } from './wall-work.js';
 import { ceramicOf } from './ceramics.js';
 import { furnitureOf } from './furniture.js';
@@ -17,6 +19,8 @@ import { FOOT, PLATFORM, SARDIS } from './sardis-plan.js';
 export interface Display {
   readonly entry: PlaceholderEntry;
   readonly form?: BufferGeometry;
+  /** Where the form's pieces stand in its unit box, when it does not fill that box itself. */
+  readonly parts?: readonly Matrix4[];
 }
 
 /** The fallback for an unfamiliar object name in the generated data is a block. Show furniture on its feet
@@ -27,11 +31,10 @@ export function displayOf(entry: PlaceholderEntry): Display {
     return { entry: { ...entry, size, display: 'floor' }, form: sardis() };
   }
   if (entry.id === LION_CUB) return { entry, form: lionCub() };
-  if (entry.id === RAEMKAI) return { entry, form: chapel };
-  if (entry.id === PERNEB) {
-    const size = { ...entry.size, w: entry.sizeFrom.w === 'estimate' ? 6.75 : entry.size.w };
-    return { entry: { ...entry, display: 'floor', size }, form: facade };
-  }
+  if (entry.id === RAEMKAI) return { entry, form: canvas(), parts: CHAPEL };
+  if (entry.id === PERNEB) return { entry: { ...entry, display: 'floor', size: TOMB }, form: facade() };
+  const egyptian = egyptianWork(entry);
+  if (egyptian) return egyptian;
   const furniture = furnitureOf(entry);
   if (furniture) return { entry: entry.display === 'vitrine' ? entry : { ...entry, display: 'floor' }, form: furniture };
   const vessel = ceramicOf(entry);
@@ -43,7 +46,11 @@ export function displayOf(entry: PlaceholderEntry): Display {
   return { entry };
 }
 
-export const piecesOf = (display: Display, at: Placement): ArtPiece[] => artworkPieces(display.entry, at, display.form);
+export function piecesOf({ entry, form, parts }: Display, at: Placement): ArtPiece[] {
+  const [work, ...stand] = artworkPieces(entry, at, form);
+  if (!work) return stand;
+  return [...(parts?.map((part) => ({ ...work, matrix: work.matrix.clone().multiply(part) })) ?? [work]), ...stand];
+}
 
 /** An optional floor-supported hanging partition, on a mapped edge where the building has no suitable wall.
  * Its front is the hanging plane and the frame stands WALL_GAP proud of it. */
