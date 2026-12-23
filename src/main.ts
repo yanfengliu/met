@@ -182,9 +182,11 @@ async function boot({ mount, drawn }: Boot, helpers: Helpers): Promise<void> {
 
   // What moves by itself follows the museum's own clock, which a system set to less motion holds until the user lets it go (docs/design/spec.md, Life).
   const living = new Living([courtWater(viewer.water)]);
+  // The setting is read once and then heard, never asked again each frame: Chrome sends no change for one that a script has already read.
   const lessMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  living.clock.held = lessMotion.matches;
-  lessMotion.addEventListener('change', () => { living.clock.held = lessMotion.matches; });
+  let calm = lessMotion.matches;
+  living.clock.held = calm;
+  lessMotion.addEventListener('change', (event) => { living.clock.held = calm = event.matches; });
 
   let needsRender = true;
   const ranges = chapterRanges(steps);
@@ -201,7 +203,7 @@ async function boot({ mount, drawn }: Boot, helpers: Helpers): Promise<void> {
     floor: floors.id,
     artCard: shownArt,
     timeHeld: living.clock.held,
-    timeNote: living.clock.held && !lessMotion.matches,
+    timeNote: living.clock.held && !calm,
   });
   /** E, or a click while the pointer is locked: opens or closes the door the walking eye looks at now, away from the walker (Doors). */
   const useDoor = (): void => {
