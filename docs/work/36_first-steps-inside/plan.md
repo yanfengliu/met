@@ -3,7 +3,7 @@
 Status: active
 Owner: Claude on main
 Created: 2026-12-22
-Updated: 2026-12-22
+Updated: 2026-12-23
 
 ## Problem and outcome
 
@@ -80,6 +80,13 @@ Each round names what gave the picture away, its cause, what changed and what th
 4. **Stepping in changed nothing.** Change: an eye that settles to what it looks at, on a clock apart from the display's (`702a080`, `0ebf0fb`), and the replayed visit, whose control with the eye held must and does fail.
 5. **A yellow hall and floors that mirrored nothing.** Cause: the eye took lamplight and warm stone at face value; the floor had a painted sheen. Changes: the eye gets used to a room's colour as well (`c073b40`); ground stone mirrors its room through its own grain (`344ddea`, `50b2017`); picture galleries got their laylights, and lamps and daylight one gain (`59ea03a`).
 6. **The front's forms.** Discs for a cresting, no banners, lunettes that showed the lit hall. Change: rebuilt from the photographs (`b80282a`; Schneider 2019, PerpetualTraveler 2022 and Hałun 2023: the commit's own message names a photographer wrongly). Now frieze 0.21, lunette 0.12, door glass 0.23 and niche 0.62 (0.53 in the photograph).
+7. **Nobody there, bare streets, a hall of one arch.** Changes: visitors with weight and distance on the steps and in the hall, plants, fountains and traffic, and the hall rebuilt from two photographs whose cameras were solved together (`fd93c54`, `1ea756d`, `be1927f`, `4d7ee2d`).
+8. **A staircase of guesses.** Change: the Grand Staircase from photographs solved together, its rise, goings and side galleries with it (`8ad2cc4`).
+9. **Dead ends beside the hall.** Changes: the mastaba of Perneb and the Egyptian rooms on to Dendur (`2e48bcc`), and the temple stone by stone (`3ef9ae0`).
+10. **Rooms like empty shells.** Changes: the paintings galleries, the armour court and the Medieval Hall (`1a7f083`), the Leon Levy and Shelby White Court (`167a5ad`), the medieval galleries round the staircase (`5476e90`). Found on the way: a material holds at most 16 pictures; and with four samples a face seen edge-on is shaded outside its own edge, which turned colours negative and drew black dots beside the frames.
+11. **Roofs of nothing.** Change: the northern roofs from the skylight architects' photograph from the air, its camera solved to 3 pixels over 64 points (`27cbcf3`).
+12. **The hall's section and its west wall.** Changes: arches, vaults, domes and the wall toward the staircase from six photographs, and the strips of lamps on the staircase arch drawn live (`bb8ca69`).
+13. **A hall as flat as its light.** Wall by the daylit arch 1 : 0.85 in tone where the October photograph has 1 : 2.2, and piers dark whatever the lamps did. Causes, in the order found: the domes' forty globes gave no light; the trace lost about half of what windows give to walls far from them, since its even rays met a window by luck; a room's light seen from outside, and through a show case, was raised like daylight; the houses across the avenue were missing, so the wall opposite looked up at a bright sky that is shaded brick. Changes: windows aimed at, second looks shared with the neighbours, the gain tied to the way in, the houses in the scene, and all lamps fitted to 45 places in four photographs. The trace now agrees with a path tracer at 53 places to 1 % on average and 18 % from place to place. The seated king got the steep beam that the photograph shows on his shoulders and lap. Still short of the photograph: the arch by the window, 0.95 of the wall opposite; at 0.8 m between probes the field blurs that much, and the photograph's day was nearly twice as bright at the windows.
 
 ## Resuming
 

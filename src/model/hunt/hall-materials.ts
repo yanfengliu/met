@@ -38,7 +38,7 @@ floor.roughness = 0.31;
  * White glass with the day behind it: it shows neither sky nor roof (interior-images.md #161). It stops the sun's beam and spreads it. Its glow, `emissiveIntensity`
  * in the light's units, is what the traced light takes from it (scripts/light/scene.ts); the page draws a share of it (./hall-finish.ts `eyeGlass`).
  */
-const oculus = eyeGlass(new MeshStandardMaterial({ name: 'huntOculusGlass', color: new Color('#ebece6'), roughness: 0.85, side: DoubleSide, emissive: new Color('#eef1f2'), emissiveIntensity: 1.7 }));
+const oculus = eyeGlass(new MeshStandardMaterial({ name: 'huntOculusGlass', color: new Color('#ebece6'), roughness: 0.85, side: DoubleSide, emissive: new Color('#eef1f2'), emissiveIntensity: 0.56 }));
 oculus.userData['diffuses'] = true;
 
 export const hall = Object.freeze({

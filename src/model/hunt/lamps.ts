@@ -1,21 +1,26 @@
 /**
  * The Great Hall's electric light, for the light tracer: every lamp the model shows, and none that it does not (interior-images.md #P1, #P2).
- * By day the light through the domes leads, and these only warm what it leaves in shade. The page draws no lamp's light live. World metres; a lamp with
- * `aim` throws its light in a cone of half-angle `angle` (radians) toward that place, any other one all round. Lumens are of the fitting as fixed, and all
- * of them are estimates. The places here also hang the fittings themselves (./hall-lamps.ts, ./hall-ends.ts).
+ * By day the windows light the outer walls' vaults and the piers that face them, cool and bright; these light the rest, golden. World metres; a lamp with
+ * `aim` throws its light in a cone of half-angle `angle` (radians) toward that place, any other one all round. The places here also hang the fittings
+ * themselves (./hall-lamps.ts, ./hall-ends.ts, ./hall-domes.ts). The lumens are of the fittings as fixed. They, the glow of the domes' eyes and the clearness of the
+ * windows were fitted together to the brightness and the hue of 45 places in four photographs (interior-images.md #P1, #P2, #154 and #160): each photograph
+ * its own daylight, the lamps the same in all. They stand a quarter under that fit, because the traced light's probes, .8 m apart, make about that much too much of a near lamp.
  */
 import type { Lamp } from '../lamps.js';
 import { HALL_WEST_Z, HALL_X, MAIN, NAVE_MID_Z, SECOND, SLAB, WALL_BACK_Z } from './dims.js';
 import { BAYS, END_BAY, END_CASES, KING, PIER, SIDE_CASES, SIDES, SPRING, VAULT, WAY, WEST } from './hall-dims.js';
 
 /**
- * What the lamps look like to an eye settled on the daylight beside them, in which the photographs show the stone barely warmer than by day (P2): the
- * spotlights nearly white, the glass bowls and the bars a little warmer, the cases yellow.
+ * The lamps' hue against daylight, about 3,000 K: stone that they alone light is half again as red and half as blue as stone by the windows (P2: the west vaults and
+ * the pendentives against the vaults beside the facade).
  */
-const WHITE = '#fff6ea';
-const SOFT = '#fff2dd';
-const WARM = '#fff0d6';
-const AMBER = '#ffdf9e';
+const GOLDEN = '#ffce7c';
+
+/**
+ * The forty globes round each dome's eye (interior-images.md #161), the hall's strongest lamps: how many, how far from its middle and how high over the arches' centres
+ * they hang, just under the glass, and one globe's lumens. In the list a lamp stands for the five between two of the eye's ribs.
+ */
+export const GLOBES = { round: 40, r: 2.55, y: 10.9, lumens: 440, ribs: 8 } as const;
 
 /** An opal pendant: the middle of its bowl, the ceiling its chains hang from, and its light. */
 export interface Pendant {
@@ -28,7 +33,7 @@ export interface Pendant {
   readonly size: number;
 }
 const LOW_CEILING = SECOND - SLAB;
-const pendant = (x: number, y: number, z: number, ceiling: number, lumens = 800, size = 1): Pendant => ({ x, y, z, ceiling, lumens, size });
+const pendant = (x: number, y: number, z: number, ceiling: number, lumens = 2400, size = 1): Pendant => ({ x, y, z, ceiling, lumens, size });
 const across = (at: readonly number[], put: (v: number) => readonly Pendant[]): Pendant[] => at.flatMap((v) => put(v));
 
 /** The middles of the aisles under the balcony, east and west. */
@@ -42,10 +47,10 @@ const AISLE_Z = SIDES.map(aisle);
  * an eighth (P2) to half (P1) of the light of the stone in the nave.
  */
 export const PENDANTS: readonly Pendant[] = [
-  ...across([-28, 28], (x) => [-5.06, 0, 5.06].map((e) => pendant(x, 8.55, NAVE_MID_Z + e, LOW_CEILING, 1600))),
+  ...across([-28, 28], (x) => [-5.06, 0, 5.06].map((e) => pendant(x, 8.55, NAVE_MID_Z + e, LOW_CEILING, 3200))),
   ...across([-20.8, -13.9, 13.9, 20.8], (x) => AISLE_Z.map((z) => pendant(x, 8.55, z, LOW_CEILING))),
   ...across([-4.9, 4.9], (x) => [pendant(x, 8.55, aisle(WEST), LOW_CEILING)]),
-  ...across([-28.9, 28.9], (x) => AISLE_Z.map((z) => pendant(x, SECOND + 3.48, z, SPRING + 2.45, 900, 1.53))),
+  ...across([-28.9, 28.9], (x) => AISLE_Z.map((z) => pendant(x, SECOND + 3.48, z, SPRING + 2.45, 3200, 1.53))),
 ];
 export const BOWL_R = 0.37;
 
@@ -66,19 +71,17 @@ const HAUNCH = (30 * Math.PI) / 180;
 /** The bouquets of the four niches, and the one on the desk. */
 export const NICHE_FLOWERS: readonly (readonly [number, number, number])[] = SIDES.flatMap((side) => [-1, 1].map((s) => [s * 8.64, MAIN + 2.35, side.z - side.out * (PIER.proud + 0.1)] as const));
 export const DESK_FLOWERS = [0, MAIN + 2.7, NAVE_MID_Z] as const;
-/** The breast of the seated king (./hall-pharaoh.ts): one strong beam reaches him from before, over his right side (P2), and two from behind (P1). */
-const BREAST = [KING.back - 0.7, MAIN + 2.3, NAVE_MID_Z] as const;
 
 export const SPOT_PAIRS: readonly SpotPair[] = SIDES.flatMap((side) => BAYS.flatMap((bay) => [-1, 1].map((s): SpotPair => {
   const [rx, ry] = [(VAULT.half * bay.half) / (BAYS[0]?.half ?? 1), VAULT.rise];
   const [nx, ny] = [(-s * Math.cos(HAUNCH)) / rx, -Math.sin(HAUNCH) / ry];
   const l = Math.hypot(nx, ny);
-  // In the middle bay one lights the flowers in the far niche across the nave and the other the desk or the king; in the others both light the floor, or him.
+  // In the middle bay one lights the flowers in the far niche across the nave and the other the desk; in the others both light the floor.
   const niche = NICHE_FLOWERS.find(([x, , z]) => Math.sign(x) === -s && Math.sign(z - NAVE_MID_Z) === -side.out);
   const floor = [bay.x - s * 2.5, MAIN, NAVE_MID_Z - side.out * 3] as const;
   return {
     x: bay.x + s * rx * Math.cos(HAUNCH), y: SPRING + ry * Math.sin(HAUNCH), z: side.z + side.out * (side === WEST ? PIER.depth + 0.5 : WAY), nx: nx / l, ny: ny / l,
-    aims: bay.x === 0 && niche !== undefined ? [niche, side === WEST && s < 0 ? BREAST : DESK_FLOWERS] : [floor, bay.x > 0 && s > 0 ? BREAST : [bay.x + s * 1.5, MAIN, NAVE_MID_Z]],
+    aims: bay.x === 0 && niche !== undefined ? [niche, DESK_FLOWERS] : [floor, [bay.x + s * 1.5, MAIN, NAVE_MID_Z]],
   };
 })));
 /** How far a spotlight's face stands out from the vault, and how far apart the two of a pair are. */
@@ -96,40 +99,53 @@ export const BAR = { long: 0.64, high: 0.1, deep: 0.08 } as const;
 export const ROWS = { at: [-3.75, -2.25, -0.75, 0.75, 2.25, 3.75], x: END_BAY.cases + 0.24, y: SECOND + END_CASES.top } as const;
 const rows: Lamp[] = [-1, 1].flatMap((s) => ROWS.at.map((k): Lamp => {
   const [x, y, z] = [s * ROWS.x, ROWS.y + 0.06, NAVE_MID_Z + k];
-  return { x, y, z, colour: WARM, lumens: 800, radius: 0.04, aim: [s * END_BAY.recess, y + 1.6, z], angle: 1.1 };
+  return { x, y, z, colour: GOLDEN, lumens: 1700, radius: 0.04, aim: [s * END_BAY.recess, y + 1.6, z], angle: 1.1 };
 }));
 
 /** The small floodlight at each end of a case front's cornice: how far from the nave's middle it stands, its height and its |x| (P1, P2). */
 export const FLOODS = { out: 6.02, y: SECOND + END_CASES.top + 0.2, x: END_BAY.cases + 0.12 } as const;
 const floods: Lamp[] = [-1, 1].flatMap((s) => [-1, 1].map((k): Lamp => {
   const [x, y, z] = [s * (FLOODS.x + 0.08), FLOODS.y + 0.05, NAVE_MID_Z + k * FLOODS.out];
-  return { x, y, z, colour: WARM, lumens: 400, radius: 0.05, aim: [s * END_BAY.recess, y + 4, z - k * 0.5], angle: 0.7 };
+  return { x, y, z, colour: GOLDEN, lumens: 500, radius: 0.05, aim: [s * END_BAY.recess, y + 4, z - k * 0.5], angle: 0.7 };
 }));
 
-const bars: Lamp[] = BARS.map(([x, y, z]): Lamp => ({ x, y: y + 0.06, z, colour: WARM, lumens: 700, radius: 0.05, aim: [x, y + 3, z - 0.3], angle: 1.3 }));
+const bars: Lamp[] = BARS.map(([x, y, z]): Lamp => ({ x, y: y + 0.06, z, colour: GOLDEN, lumens: 2800, radius: 0.05, aim: [x, y + 3, z - 0.3], angle: 1.3 }));
 
 /** The cases' own light, from under their heads, which spills on the balcony before them. */
 const cases: Lamp[] = [-1, 1].flatMap((s) => [-4.9, -1.65, 1.65, 4.9].map((k): Lamp => {
   const [x, y, z] = [s * (END_BAY.cases - 0.05), SECOND + 1.95, NAVE_MID_Z + k];
-  return { x, y, z, colour: AMBER, lumens: 250, radius: 0.25, aim: [x - s * 2, y - 1.15, z], angle: 1.2 };
+  return { x, y, z, colour: GOLDEN, lumens: 260, radius: 0.25, aim: [x - s * 2, y - 1.15, z], angle: 1.2 };
 }));
 
 /**
- * Narrow beams on the flowers and the king, wide ones on the floor. The wide ones are weak: by day no photograph shows their pools of light, and the traced light's probes are too far
+ * Narrow beams on the flowers, wide ones on the floor. The wide ones are weak: by day no photograph shows their pools of light, and the traced light's probes are too far
  * apart to keep a strong beam off the vault that its lamp hangs on.
  */
 const spots: Lamp[] = SPOT_PAIRS.flatMap(({ x, y, z, nx, ny, aims }) => aims.map((aim, k): Lamp => ({
-  x: x + nx * SPOT_REACH, y: y + ny * SPOT_REACH, z: z + (k - 0.5) * SPOT_GAP, colour: WHITE, radius: 0.05, aim, ...(aim === BREAST ? (x < 0 ? { lumens: 3000, angle: 0.11 } : { lumens: 1500, angle: 0.15 }) : aim[1] > MAIN ? { lumens: 1000, angle: 0.15 } : { lumens: 600, angle: 0.55 }),
+  x: x + nx * SPOT_REACH, y: y + ny * SPOT_REACH, z: z + (k - 0.5) * SPOT_GAP, colour: GOLDEN, radius: 0.05, aim, ...(aim[1] > MAIN ? { lumens: 2000, angle: 0.15 } : { lumens: 2000, angle: 0.55 }),
 })));
+
+const globes: Lamp[] = BAYS.flatMap((bay) => Array.from({ length: GLOBES.ribs }, (_, k): Lamp => {
+  const a = (k * 2 * Math.PI) / GLOBES.ribs;
+  return { x: bay.x + GLOBES.r * Math.cos(a), y: SPRING + GLOBES.y, z: NAVE_MID_Z + GLOBES.r * Math.sin(a), colour: GOLDEN, lumens: (GLOBES.lumens * GLOBES.round) / GLOBES.ribs, radius: 0.1 };
+}));
+
+/**
+ * The beam on the seated king (./hall-pharaoh.ts), from the north dome's ring of globes: P2 shows his shoulders, his lap and his headcloth's edges bright and his breast dark, so it
+ * comes down steeply, and over his right side. The page draws what it gives him itself (./hall-gleam.ts), and the traced light keeps what he and his platform send on.
+ */
+export const KING_BEAM: Lamp = { x: 15.6, y: SPRING + GLOBES.y, z: NAVE_MID_Z - 1.9, colour: GOLDEN, lumens: 5200, radius: 0.08, aim: [KING.back - 0.85, MAIN + 1.7, NAVE_MID_Z], angle: 0.08, live: true };
 
 /** Every electric light of the Great Hall. */
 export const HALL_LAMPS: readonly Lamp[] = [
-  ...PENDANTS.map(({ x, y, z, lumens, size }): Lamp => ({ x, y, z, colour: SOFT, lumens, radius: BOWL_R * size })),
+  ...PENDANTS.map(({ x, y, z, lumens, size }): Lamp => ({ x, y, z, colour: GOLDEN, lumens, radius: BOWL_R * size })),
   ...bars,
   ...cases,
   ...floods,
   ...rows,
   ...spots,
+  KING_BEAM,
+  ...globes,
 ];
 
 /** The plan the lamps stand in, for the test that keeps them inside the hall. */

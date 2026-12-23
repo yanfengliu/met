@@ -11,6 +11,7 @@ import { MeshBuilder } from '../lib/index.js';
 import { seededRandom } from '../lib/organic.js';
 import { textureUniform } from '../texture-uniform.js';
 import { pruned } from './hall-build.js';
+import { gleaming } from './hall-gleam.js';
 import { pictures, type Cell } from './hall-pictures.js';
 import { dishes } from './stair-dishes.js';
 import { signs } from './hall-signs.js';
@@ -379,6 +380,7 @@ print.onBeforeCompile = (shader) => {
       #endif`);
 };
 print.customProgramCacheKey = () => 'met-hall-print';
+gleaming(print);
 
 /** What a plain part is made of: its roughness, and whether it is bare metal. */
 export interface Stuff {

@@ -424,7 +424,7 @@ function platform(f: Fittings): void {
 }
 
 /** Dark granodiorite with a satin polish. */
-const [STONE, SATIN]: [string, Stuff] = ['#5a503e', { rough: 0.4 }];
+const [STONE, SATIN]: [string, Stuff] = ['#51483a', { rough: 0.36 }];
 
 /**
  * The hollows that little light gets into, finer than the light's grid can tell (P2 shows them black): the middle of each, across to either side, up and

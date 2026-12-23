@@ -39,12 +39,15 @@ export function agedBronze<T extends MeshStandardMaterial>(metal: T, moving: boo
 }
 
 /**
- * The front's door and lunette glass: ordinary dark glass, smooth, with next to no colour of its own. A pane passes what `opacity` leaves (the palette's, which
- * the traced light reads too) less what it mirrors at this angle, and what it mirrors stands over that undimmed; three.js would dim it by the opacity. One
+ * The front's door and lunette glass: ordinary clear glass, smooth, with next to no colour of its own, dark from outside only because the rooms behind it are. Nine
+ * tenths of the daylight pass it, sun and sky alike: from inside the hall the windows are the brightest things in it and light the vaults before them as strongly
+ * as the domes light the floor (interior-images.md #P2, #160). A pane shows what `opacity` leaves less what it mirrors at this angle, and what it mirrors stands over that undimmed; three.js would dim it by the opacity. One
  * sheet is drawn for a pane's two faces, so its index is 1.8, whose mirror at a right angle, 8%, is what two faces of glass at 1.5 send back.
  */
 export function clearPane<T extends MeshPhysicalMaterial>(pane: T): T {
   pane.color.set('#0b0e0f');
+  pane.opacity = .15;
+  pane.userData['sunThrough'] = .9;
   pane.roughness = .03;
   pane.ior = 1.8;
   pane.envMapIntensity = 1;

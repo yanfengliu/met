@@ -16,6 +16,7 @@ import { BAYS, CROWN, NAVE_HALF, SPRING } from './hall-dims.js';
 import { ARCH_FACE, FRET, FRET_CELLS } from './hall-finish.js';
 import { hall } from './hall-materials.js';
 import { Fittings, print } from './hall-print.js';
+import { GLOBES } from './lamps.js';
 import { scaled } from './shapes.js';
 
 /** Half the square that a dome is drawn over, the arches' outer radius; the pendentives lie on a sphere through its corners about the arches' centre. */
@@ -165,6 +166,8 @@ const crown = lazy(() => {
 
 /** The shell's curve: its height over the ring's top at radius `r`. */
 const shellY = (r: number): number => SHELL.y + Math.sqrt(SHELL.r * SHELL.r - r * r) - RING_TOP;
+/** The height of the eyes' glass. */
+export const eyeGlassY = (): number => SPRING + RING_TOP + shellY(SHELL_END) + GLASS.up;
 /**
  * The masonry round a shell and its ring, over the pendentives and the arches, measured from the ring's top. Along the hall it goes on into the next bay's
  * toward the middle, and outward to the end arches' backs, a little farther at its top. Across, it covers the front of the vaults' masonry
@@ -204,10 +207,10 @@ const shell = lazy(() => {
 
 /**
  * What the eye is made of (interior-images.md #161): pale glass in eight parts round a disc of a third of its radius, held by flat ribs with a stepped edge and one
- * ring of dark bronze, and round its edge forty frosted lamps, five to a part. `up` is the pane's height over the shell's end and `pane` its radius, inside the
+ * ring of dark bronze, and round its edge forty frosted lamps, five to a part (./lamps.ts). `up` is the pane's height over the shell's end and `pane` its radius, inside the
  * band; `ring` is the middle ring's radius, and `wide` and `deep` are the bars'.
  */
-const GLASS = { up: -0.045, pane: EYE + 0.05, ribs: 8, ring: 0.895, wide: 0.19, deep: 0.1, lamps: 40 } as const;
+const GLASS = { up: -0.045, pane: EYE + 0.05, ribs: 8, ring: 0.895, wide: 0.19, deep: 0.1 } as const;
 
 /** The pane, flat at y = 0, its uv metres from the middle for ./hall-finish.ts `eyeGlass`. */
 const pane = lazy(() => {
@@ -222,7 +225,7 @@ const pane = lazy(() => {
 /** The bars under the pane at y = 0, a finger's breadth through it, and the lamps. The ribs end inside the ring and inside the band. */
 const bars = lazy(() => {
   const f = new Fittings();
-  const { ribs, ring: r, wide, deep, lamps } = GLASS;
+  const { ribs, ring: r, wide, deep } = GLASS;
   const [top, edge] = [0.01, EYE + 0.02];
   f.plain('#4a3c2c', { rough: 0.55 }, (b) => {
     for (let k = 0; k < ribs; k++) {
@@ -236,7 +239,7 @@ const bars = lazy(() => {
   });
   const lamp = part((b) => { latheInto(b, { points: [[0, -0.24], [0.108, -0.18], [0.108, -0.06], [0, 0]], closed: false }, { segments: 6 }); });
   f.glow('#fff4de', 0.9, (b) => {
-    for (let k = 0; k < lamps; k++) b.append(lamp, new THREE.Matrix4().makeRotationY(((k + 0.5) / lamps) * 2 * Math.PI).multiply(new THREE.Matrix4().makeTranslation(EYE - 0.17, -0.01, 0)));
+    for (let k = 0; k < GLOBES.round; k++) b.append(lamp, new THREE.Matrix4().makeRotationY(((k + 0.5) / GLOBES.round) * 2 * Math.PI).multiply(new THREE.Matrix4().makeTranslation(GLOBES.r, -0.01, 0)));
   });
   return f.build();
 });

@@ -266,7 +266,7 @@ export function eyeGlass<T extends MeshStandardMaterial>(material: T): T {
         float r = length(vPane);
         float soft = fwidth(r) + .004;
         float pale = max(1. - smoothstep(.9 - soft, .9 + soft, r), smoothstep(2.36 - soft, 2.36 + soft, r));
-        totalEmissiveRadiance *= .13 * mix(vec3(.56, .8, 1.), vec3(.86, .98, 1.08), pale);
+        totalEmissiveRadiance *= .383 * mix(vec3(.56, .8, 1.), vec3(.86, .98, 1.08), pale);
       }`);
   };
   return material;
