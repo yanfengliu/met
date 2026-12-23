@@ -87,7 +87,7 @@ const SHEETS: Readonly<Record<string, number>> = {
   'engelhard-curtain-wall/glassDark': 2,
   'engelhard-curtain-wall/rn-clearGlass': 1,
   'engelhard-glass-roof/rn-clearGlass': 7,
-  'great-hall-domes/glass': 3,
+  'great-hall-domes/huntOculusGlass': 3,
   'greek-court-skylight/glass': 1,
   'hunt-roof/glass': 3,
   'lehman-gallery-glass/rocheSouthGlass': 24,

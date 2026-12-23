@@ -1,35 +1,48 @@
-/** Static contact at the Great Hall's square plinths. These occlude the broad overhead
- * light even when the edge of the plinth lies off screen or behind glass. Column positions
- * and the floor shader use the same dimensions. Geometry still drives the screen-space pass. */
+/**
+ * Where the Great Hall's Ionic columns stand, and the shade their square plinths cast on the floor right beside them. That shade occludes the broad
+ * overhead light even when the plinth lies off screen or behind glass, where the screen-space pass has nothing to go by. The columns (./hall.ts) and the
+ * floor's shader read the same positions.
+ */
 import type { MeshStandardMaterial } from 'three';
+
 import { PLINTH_WIDTH } from '../lib/column.js';
-import { CENTRE_COLUMN_X, END_SCREEN_Z, NAVE_EAST_Z, NAVE_WEST_Z, PIER_X, WALL_BACK_Z } from './dims.js';
+import { WALL_BACK_Z } from './dims.js';
+import { CENTRE_COLUMNS, COLUMN_SET, EAST, END_COLUMN_X, END_COLUMNS, WEST } from './hall-dims.js';
 
-export const IONIC_D = .75;
-export const PORCH_Z = WALL_BACK_Z - .6;
-const half = PLINTH_WIDTH * IONIC_D / 2;
+export const IONIC_D = 0.75;
+/** The pair inside the entrance arch, on the lines of the doorway screen's own columns. */
+export const PORCH_Z = WALL_BACK_Z - 0.6;
+const PORCH_X = 1.27;
 
-/** Shortest planar distance to a row of square bases, separable along the two axes.
- * Emit the small constant expression once at material creation. */
+/** The columns in rows square to the axes: every X of a row with every Z of it. */
+const ROWS: readonly { readonly xs: readonly number[]; readonly zs: readonly number[] }[] = [
+  { xs: [-PORCH_X, PORCH_X], zs: [PORCH_Z] },
+  { xs: CENTRE_COLUMNS, zs: [EAST.z + EAST.out * COLUMN_SET, WEST.z + WEST.out * COLUMN_SET] },
+  { xs: [-END_COLUMN_X, END_COLUMN_X], zs: END_COLUMNS },
+];
+/** Every column's axis, as (x, z). */
+export const HALL_COLUMNS: readonly (readonly [number, number])[] = ROWS.flatMap(({ xs, zs }) => xs.flatMap((x) => zs.map((z) => [x, z] as const)));
+
+const half = (PLINTH_WIDTH * IONIC_D) / 2;
+
+/** Shortest distance in plan to a row's plinths, worked out along the two axes apart. The constant expression is written once, as the material is made. */
 function distance(xs: readonly number[], zs: readonly number[]): string {
   const nearest = (axis: string, values: readonly number[]): string =>
-    values.map((v) => 'abs(vBuildingPosition.' + axis + ' - (' + v.toFixed(4) + '))').reduce((a, b) => 'min(' + a + ', ' + b + ')');
-  return 'length(max(vec2(' + nearest('x', xs) + ', ' + nearest('z', zs) + ') - ' + half.toFixed(4) + ', 0.))';
+    values.map((v) => `abs(vBuildingPosition.${axis} - (${v.toFixed(4)}))`).reduce((a, b) => `min(${a}, ${b})`);
+  return `length(max(vec2(${nearest('x', xs)}, ${nearest('z', zs)}) - ${half.toFixed(4)}, 0.))`;
 }
 
 const shade = /* glsl */ `
-  float porchDist = ${distance([CENTRE_COLUMN_X[1], CENTRE_COLUMN_X[2]], [PORCH_Z])};
-  float naveDist = ${distance(CENTRE_COLUMN_X, [NAVE_EAST_Z, NAVE_WEST_Z])};
-  float endDist = ${distance([PIER_X[0], PIER_X[3]], END_SCREEN_Z)};
-  float footDist = min(porchDist, min(naveDist, endDist));
+  float footDist = ${ROWS.map(({ xs, zs }) => distance(xs, zs)).reduce((a, b) => `min(${a}, ${b})`)};
   float masked = .47 * exp2(-footDist * 27.) + .26 * exp2(-footDist * 3.7);
-  outgoingLight *= 1. - masked * max(vBuildingNormal.y, 0.);
+  outgoingLight *= 1. - masked * max(vBuildingNormal.y, 0.) * step(vBuildingPosition.y, 6.);
 `;
 
-/** Local to the Great Hall. Keep the other terrazzo floors and the marble bands' grain. */
+/** Adds that shade to a floor's material; for the Great Hall's floors alone. */
 export function underColumns<T extends MeshStandardMaterial>(floor: T): T {
   const finish = floor.onBeforeCompile.bind(floor);
-  floor.customProgramCacheKey = () => 'met-colonnade-floor';
+  const key = floor.customProgramCacheKey.bind(floor)();
+  floor.customProgramCacheKey = () => `${key} met-colonnade-floor`;
   floor.onBeforeCompile = (shader, renderer) => {
     finish(shader, renderer);
     shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', shade + '\n#include <opaque_fragment>');

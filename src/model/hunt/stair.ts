@@ -12,7 +12,7 @@
 import type { Kit, StepDef } from '../../build/types.js';
 import { GALLERY_600_DOOR_CROWN, GALLERY_600_DOOR_HALF_WIDTH } from '../frame.js';
 import { palette } from '../palette.js';
-import { archivolt, barrelVault, columnParts, entablature, stairFlight, stairLanding, wall, type V3 } from '../lib/index.js';
+import { archivolt, barrelVault, entablature, stairFlight, stairLanding, wall, type V3 } from '../lib/index.js';
 import {
   BACK_Z,
   CROSS_HALL_BACK_Z,
@@ -32,6 +32,7 @@ import {
 } from './dims.js';
 import { hunt } from './materials.js';
 import { at, box } from './shapes.js';
+import { stairColumn } from './stair-column.js';
 import { STAIR_GABLE_TOP_Y, STAIR_VAULT_SPRING_Y } from './walls.js';
 
 /** The landing's level: 27 of the 46 risers. */
@@ -81,6 +82,7 @@ function arcade(sign: number): ReturnType<typeof wall> {
     }),
   });
 }
+const column = lazy(() => stairColumn(COLUMN_D, COLUMN_TOP_Y - PODIUM_Y));
 const upperWall = lazy(() => wall({ width: HALL_LENGTH, height: STAIR_WALL_TOP_Y - COLUMN_TOP_Y, thickness: WALL_T }));
 
 export const stairSteps: readonly StepDef[] = [
@@ -111,15 +113,9 @@ export const stairSteps: readonly StepDef[] = [
     title: 'Raise the staircase colonnades and arcades',
     detail: 'At the second floor coupled fluted Corinthian columns rise on the walls of the stair, before an arcade of five arches each side that opens onto the galleries.',
     build(kit) {
-      const column = columnParts({ diameter: COLUMN_D, height: COLUMN_TOP_Y - PODIUM_Y, detail: 'low' });
       for (const s of [-1, 1]) {
         for (const z of PIER_Z) {
-          for (const dz of [-PAIR / 2, PAIR / 2]) {
-            const m = at(s * COLUMN_X, PODIUM_Y, z + dz);
-            if (column.base !== undefined) kit.add(column.base, hunt.stairStone, m);
-            kit.add(column.shaft, hunt.stairStone, m);
-            kit.add(column.capital, hunt.stairStone, m);
-          }
+          for (const dz of [-PAIR / 2, PAIR / 2]) kit.add(column(), hunt.stairStone, at(s * COLUMN_X, PODIUM_Y, z + dz));
         }
       }
       sides(kit, arcade(1), ARCADE_X, PODIUM_Y, arcade(-1));

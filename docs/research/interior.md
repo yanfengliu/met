@@ -79,7 +79,9 @@ Sourced facts:
 
 Heights (estimates, low confidence): the balcony floor is at `L2`, 6.86 m above the main floor. The main arches look semicircular in P1 and P2, so over a 16.5 m wall-line span they rise about 8.3 m; with their springing about 14 m above the main floor (judged from P2, a little above the balcony storey), their crowns are near 22 m, and a saucer dome rising 3 to 4 m above its pendentive ring puts the dome crowns at about 25 ± 3 m, each with a circular skylight at its crown. The roof ridge over the hall, 29.26 m above the main floor, bounds them from above.
 
-Elements to model (P1, P2): four great piers on each long side, with pilasters and an entablature at balcony level, carrying round arches; the three saucer domes on panelled pendentives with a moulded base ring and a crown skylight; the balcony on all four sides with its stone balustrade (pierced roundels on the long sides, P1), carried at the ends by the four-column screens; the two end arches with painted half-domes; the round information desk with a tall arrangement in a central urn; the four pier niches with flowers; and a light buff floor with darker bands (pattern not mapped).
+Measured from P1 and P2 together (work unit 36): both cameras were solved at once against the map's walls and columns, to within a pixel at 1024 px. The solution lies 0.70 m higher than the levels above from the balcony up, and the model takes that off. Over the balcony's floor the imposts' tops, from which every arch springs, stand 3.35 m high (Y 14.32). The transverse arches have a radius of 7.10 m and stand 1.16 m proud of the long walls, whose arches are as high and 6.30 m in half span. The end bays are barrels as wide as the nave, and on each end wall a second stone arch, stilted by 0.43 m, frames a shallow recess of terracotta: there are no half-domes. The sizes are in `src/model/hunt/hall-dims.ts`.
+
+Elements to model (P1, P2): four great piers on each long side, with pilasters and an entablature at balcony level, carrying round arches; the three saucer domes on panelled pendentives with a moulded base ring and a crown skylight; the balcony on all four sides with its stone balustrade (square panels pierced by eight wedges between crossed petals, P1 and P2) over a frieze with carved cartouches, carried at the ends by the four-column screens; the end bays' barrels with their stone arches and terracotta recesses; the eight-sided information desk with a tall arrangement in a central vase; the four pier niches with flowers; and a light buff floor with darker bands (pattern not mapped).
 
 Materials and colours: photo samples are the median of a small patch of image pixels, read in the browser. P1 has a warm white balance and P2 a cool, dim one, so the suggested base colour is a judgement between them, lifted toward a plausible albedo.
 
@@ -87,12 +89,12 @@ Materials and colours: photo samples are the median of a small patch of image pi
 |---|---|---|---|---|
 | Limestone walls and piers | #7e7262, #918c86 | #bca66b, #b79561 | #c8bca4 | medium |
 | Pendentives and domes | #7b7158 | — | #c4b9a0 | medium |
-| End half-domes (painted) | #774120 | #865112 | #b0663a | medium |
+| End recesses (painted) | #774120 | #865112 | #a5683d | medium |
 | Screen columns | #d8dbe0 | #dac38e | #d4cfc4 | medium |
 | Balustrade | #aeaeae | #c3ad75 | #c4bdaa | medium |
 | Floor field | — | #e5d093, #cbb179 | #d8ccb0 | low |
 
-Lighting: daylight through the dome skylights and the three-part facade windows; pendant lanterns in the end bays below the balcony (P2); concealed and spot lighting on the domes and walls (P1, P2).
+Lighting: daylight through the dome skylights, whose white glass spreads it so that no patch of sun falls from them (interior-images.md #2), and the three-part facade windows; pendant lanterns in the end bays below the balcony (P2); concealed and spot lighting on the domes and walls (P1, P2).
 
 ### Information desk seen from the balcony
 

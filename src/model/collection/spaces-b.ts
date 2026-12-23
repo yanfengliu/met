@@ -5,7 +5,7 @@
  */
 import { B_SOUTH_X, GALLERY_CEILING_Y, PARTITION } from '../core/constants.js';
 import { MAIN_FLOOR_Y, SECOND_FLOOR_Y } from '../frame.js';
-import { HALL_WEST_Z, HALL_X, WALL_BACK_Z } from '../hunt/dims.js';
+import { HALL_WEST_Z, WALL_BACK_Z } from '../hunt/dims.js';
 import { MAP_WALLS } from '../mmw/plan-data.js';
 import { PARTITION as MMW_PARTITION } from '../mmw/dims.js';
 import { COURT_DOORS, COURT_X0 } from '../roche-south/kravis.js';
@@ -109,7 +109,7 @@ export const lehmanCollectionStep = collectionStep(lehmanSpace);
 
 // --- The Great Hall Balcony (galleries 202, 204, 205; hunt/dims.ts, hunt/hall.ts) ------------------------------------------------------------
 // Cases along the back walls of the west and east balconies (Z −32.06 and −3.1), clear of the Grand Staircase's opening (X ±3.69), the west wall's
-// doors (X ±15..17) and the east wall's three arched bays; one on the north end balcony, near its end wall.
+// doors (X ±15..17) and the east wall's three arched bays. The end walls are taken up by the hall's own cases (../hunt/hall-ends.ts).
 const WEST_CASES = HALL_WEST_Z + 0.6;
 const EAST_CASES = WALL_BACK_Z - 0.6;
 const BALCONY: readonly Placement[] = [
@@ -124,7 +124,7 @@ const BALCONY: readonly Placement[] = [
   { id: 44745, x: -6.5, z: EAST_CASES, floor: SECOND_FLOOR_Y, facing: FACE.west },
   { id: 50263, x: 6.5, z: EAST_CASES, floor: SECOND_FLOOR_Y, facing: FACE.west },
   { id: 64484, x: 9.5, z: EAST_CASES, floor: SECOND_FLOOR_Y, facing: FACE.west },
-  { id: 42449, x: HALL_X - 0.55, z: -12.5, floor: SECOND_FLOOR_Y, facing: FACE.south },
+  { id: 42449, x: 26.0, z: EAST_CASES, floor: SECOND_FLOOR_Y, facing: FACE.west },
 ];
 
 export const balconySpace: CollectionStepDef = {

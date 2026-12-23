@@ -1,40 +1,38 @@
 /**
- * The Great Hall's fit-out: the flower arrangements in the four pedimented pier niches, pendant lanterns in the end bays (P2) and two warm lights,
- * and, from Kevin Roche's 1970 renovation, the round information desk with the tall arrangement in its central urn (P1).
- * Evidence: P1 (Daderot 2020) for the desk (about 6 m across, on the axis in the nave) and the niche flowers; P2 (TheCatalyst31 2025) for the lanterns.
+ * The Great Hall's fit-out: the flowers in the four pedimented pier niches, the lamps (./hall-lamps.ts) and the lobby's furniture and signs (./hall-lobby.ts),
+ * and, from Kevin Roche's 1970 renovation, the round information desk with the tall arrangement in the vase at its middle (./information-desk.ts).
+ * Evidence: P1 (Daderot 2020) for the desk, on the axis of the nave, and the flowers; P2 (TheCatalyst31 2025) for the lamps. No step here gives light:
+ * ./lamps.ts lists what the light tracer reads.
  */
-
 import type { StepDef } from '../../build/types.js';
-import { palette } from '../palette.js';
-import { lathe, MeshBuilder, ProfilePen, urn } from '../lib/index.js';
-import { MAIN, NAVE_EAST_Z, NAVE_MID_Z, NAVE_WEST_Z, SECOND, SLAB } from './dims.js';
-import { bouquet } from './flowers.js';
-import { HALL_NICHE } from './hall.js';
-import { counterContents, counterStone, deskBody, deskContents, deskVase } from './information-desk.js';
+import { ProfilePen } from '../lib/index.js';
+import { latheInto } from '../lib/sweep.js';
+import { MAIN, NAVE_MID_Z } from './dims.js';
+import { deskBouquet, nicheBouquet } from './flowers.js';
+import { lazy } from './hall-build.js';
+import { PIER, SIDES } from './hall-dims.js';
+import { lamps } from './hall-lamps.js';
+import { lobby } from './hall-lobby.js';
+import { HALL_NICHE } from './hall-piers.js';
+import { Fittings, print } from './hall-print.js';
+import { counterStone, DESK, deskContents, deskStone } from './information-desk.js';
 import { hunt } from './materials.js';
 import { at } from './shapes.js';
 
-const lazy = <T>(make: () => T): (() => T) => {
-  let value: T | undefined;
-  return () => (value ??= make());
-};
-
-// The inside floor of each urn is at 0.86 of its height (lib/fittings.ts). Sink the cut ends just into that floor.
-const nicheFlowers = lazy(() => bouquet('niche', 1.1, 1.5, HALL_NICHE.depth - 0.02));
-const deskFlowers = lazy(() => bouquet('desk', 2.55, 2.74, 2.55));
-const desk = lazy(deskBody);
+const nicheFlowers = lazy(nicheBouquet);
+const deskFlowers = lazy(deskBouquet);
+const desk = lazy(deskStone);
 const fittings = lazy(deskContents);
-const centreUrn = lazy(deskVase);
 
-/** A pendant lantern: an octagonal bronze cage round a lit globe, hung on a rod; origin at its top (the ceiling). */
-const lanternFrame = lazy(() => {
-  const b = new MeshBuilder();
-  b.box([-0.03, -1.6, -0.03], [0.03, 0, 0.03]);
-  const cage = new ProfilePen(0, -2.72).to(0.18, -2.7).to(0.4, -2.55).to(0.46, -2.0).to(0.34, -1.68).to(0, -1.6).open();
-  b.append(lathe(cage, { segments: 8 }));
-  return b.build();
-});
-const lanternGlobe = lazy(() => lathe(new ProfilePen(0, -2.6).to(0.36, -2.4).to(0.36, -1.9).to(0, -1.72).open(), { segments: 12 }));
+/** The niches' urn (P1): a pale glazed bowl on a foot, wide enough for a bush, open 0.14 m deep. */
+export const URN = { height: 0.6, mouth: 0.2, floor: 0.46 } as const;
+export const nicheUrn = lazy(() => new Fittings().plain('#d8d6c6', { rough: 0.3 }, (b) => {
+  latheInto(b, new ProfilePen(0, 0).to(0.13, 0).to(0.135, 0.02).to(0.1, 0.05).to(0.085, 0.09).to(0.15, 0.15).to(0.215, 0.24).to(0.235, 0.33).to(0.22, 0.43).to(0.185, 0.51).to(0.185, 0.54).to(0.22, 0.575).to(0.225, URN.height)
+    .to(URN.mouth, URN.height).to(0.165, 0.54).to(0.18, URN.floor).to(0, URN.floor).open(), { segments: 18 });
+}).build());
+
+/** How far the urn's middle stands from the pier's face: near the front of the niche's shelf, so that light reaches the wall behind the flowers. */
+export const URN_OUT = 0.5;
 
 export const fitoutSteps: readonly StepDef[] = [
   {
@@ -42,26 +40,18 @@ export const fitoutSteps: readonly StepDef[] = [
     chapter: 'hunt-1902',
     year: '1902',
     title: 'Light and furnish the Great Hall',
-    detail: 'Flowers fill the four pedimented niches of the centre piers, bronze lanterns hang in the end bays under the balcony, and warm light fills the hall.',
+    detail: 'Flowers fill the four pedimented niches of the centre piers, opal lamps hang on chains under the balcony, and kiosks, signs, benches and mats make the hall a lobby.',
     build(kit) {
-      const vase = urn({ height: 1.0, flowers: false, detail: 'low' });
-      for (const [z, out] of [
-        [NAVE_EAST_Z, 1],
-        [NAVE_WEST_Z, -1],
-      ] as const) {
+      for (const side of SIDES) {
         for (const x of [-8.64, 8.64]) {
-          const zz = z + out * (HALL_NICHE.depth / 2);
-          kit.add(vase.urn, palette.limestone, at(x, MAIN + HALL_NICHE.sill, zz));
-          kit.add(nicheFlowers(), hunt.flowers, at(x, MAIN + HALL_NICHE.sill + 0.85, zz, x < 0 ? Math.PI : 0));
+          const turn = side.out > 0 ? Math.PI : 0;
+          const z = side.z - side.out * (PIER.proud + URN_OUT);
+          kit.add(nicheUrn(), print, at(x, MAIN + HALL_NICHE.sill, z, turn));
+          kit.add(nicheFlowers(), hunt.flowers, at(x, MAIN + HALL_NICHE.sill + URN.height, z, turn));
         }
       }
-      for (const s of [-1, 1]) {
-        for (const z of [NAVE_MID_Z - 2.0, NAVE_MID_Z + 2.0]) {
-          const m = at(s * 28.2, SECOND - SLAB, z);
-          kit.add(lanternFrame(), palette.bronze, m);
-          kit.add(lanternGlobe(), hunt.lanternGlow, m);
-        }
-      }
+      lamps(kit);
+      lobby(kit);
     },
   },
 ];
@@ -73,14 +63,13 @@ export const greatHallDesk1970Steps: readonly StepDef[] = [
     chapter: 'roche-steps-lehman-1975',
     year: '1970',
     title: 'Set the round information desk',
-    detail: "Kevin Roche's 1970 renovation put a round information desk on the axis of the nave, a tall flower arrangement rising from the urn at its centre.",
+    detail: "Kevin Roche's 1970 renovation put a round information desk on the axis of the nave, a wide dome of flowering branches rising from the vase at its middle.",
     build(kit) {
       // P1 shows the desk on the camera's line down the middle of the nave.
-      const z = NAVE_MID_Z;
-      kit.add(desk(), counterStone, at(0, MAIN, z));
-      kit.add(fittings(), counterContents, at(0, MAIN, z));
-      kit.add(centreUrn(), palette.limestone, at(0, MAIN + 1.7, z));
-      kit.add(deskFlowers(), hunt.flowers, at(0, MAIN + 1.7 + 1.11, z));
+      const here = at(0, MAIN, NAVE_MID_Z);
+      kit.add(desk(), counterStone, here);
+      kit.add(fittings(), print, here);
+      kit.add(deskFlowers(), hunt.flowers, at(0, MAIN + DESK.mouth - 0.13, NAVE_MID_Z));
     },
   },
 ];
