@@ -32,7 +32,7 @@ import type { SteelLight } from './steel-environment.js';
 const idle: FormBuilds = { ask: () => undefined, take: () => [], askTile: () => undefined, takeTile: () => null, busy: 0, dispose: () => undefined };
 
 /** A court and a room, the room at the scene's strength (./environment.ts). */
-const lightOf = (): SteelLight => ({ court: new Texture(), room: new Texture(), roomIntensity: 0.35 });
+const lightOf = (): SteelLight => ({ court: new Texture(), courtIntensity: MIRRORED, room: new Texture(), roomIntensity: 0.35 });
 
 /** `material`'s fragment shader as three.js links it, its chunks included, and the uniforms it binds: its standard shader through its `onBeforeCompile`. */
 function linked(material: Material): { readonly fragment: string; readonly uniforms: WebGLProgramParametersWithUniforms['uniforms'] } {
@@ -112,7 +112,7 @@ describe('polished steel', () => {
     ]);
     expect(() => { mirrorSteel([polishedSteel(new MeshBasicMaterial({ name: 'plain' }))], light); }).toThrow(/"plain" is polished steel \(userData\.steel\) but no MeshStandardMaterial/);
     const court = new Texture({ width: 768, height: 1024 });
-    expect(() => { mirrorSteel([steel], { court, room: new Texture({ width: 768, height: 512 }), roomIntensity: 0.35 }); }).toThrow(/1024 texels high and the room 512/);
+    expect(() => { mirrorSteel([steel], { court, courtIntensity: MIRRORED, room: new Texture({ width: 768, height: 512 }), roomIntensity: 0.35 }); }).toThrow(/1024 texels high and the room 512/);
   });
 
   it('is every armour the model places, in its far, mid and detailed forms, and the court’s back rank, each mirroring the one environment at one strength, and nothing else of the model or the layer', () => {

@@ -104,6 +104,8 @@ export function steelEnvironment(pmrem: PMREMGenerator, size = STEEL_SIZE): Text
 /** What polished steel is given (./environment.ts): the court it mirrors, and the room it takes its diffuse light from, at the room's strength. */
 export interface SteelLight {
   readonly court: Texture;
+  /** How strongly the court is mirrored, once its picture is brought to the mean of the scene's own map (./environment.ts). */
+  readonly courtIntensity: number;
   readonly room: Texture;
   readonly roomIntensity: number;
 }
@@ -122,7 +124,7 @@ export function mirrorSteel(materials: Iterable<Material>, light: SteelLight | n
     if (!(material instanceof MeshStandardMaterial)) throw new Error(`Material ${materialName(material)} is polished steel (userData.steel) but no MeshStandardMaterial, the one material that mirrors the steel environment here.`);
     if (light === null) continue;
     material.envMap = light.court;
-    material.envMapIntensity = MIRRORED;
+    material.envMapIntensity = light.courtIntensity;
     const room = steelRoom(material);
     room.steelRoom.value = light.room;
     room.steelRoomIntensity.value = light.roomIntensity;
@@ -156,7 +158,7 @@ export interface SceneLight {
  */
 export function steelFacts(materials: Iterable<Material>, light: SteelLight | null, scene: SceneLight): SteelFacts {
   const steel = [...materials].filter(isPolishedSteel);
-  const court = steel.filter((m) => m instanceof MeshStandardMaterial && light !== null && m.envMap === light.court && m.envMapIntensity === MIRRORED);
+  const court = steel.filter((m) => m instanceof MeshStandardMaterial && light !== null && m.envMap === light.court && m.envMapIntensity === light.courtIntensity);
   const room = steel.filter((m) => scene.environment !== null && steelRoom(m).steelRoom.value === scene.environment && steelRoom(m).steelRoomIntensity.value === scene.environmentIntensity);
   return { reflections: scene.environment !== null, materials: steel.map((m) => m.name), court: court.length, room: room.length };
 }

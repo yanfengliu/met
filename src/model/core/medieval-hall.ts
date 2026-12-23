@@ -5,7 +5,7 @@
  * int-medieval-hall-east), and a marble floor in a white-and-black pattern (Heckscher p. 18, as quoted in interior.md). Heights are estimates
  * (interior.md: the hall's height was not found; the 15.85 m choir screen bounds it from below).
  */
-import { Color, PointLight, Vector3 } from 'three';
+import { Vector3 } from 'three';
 import type { BufferGeometry } from 'three';
 
 import type { Kit } from '../../build/types.js';
@@ -200,10 +200,6 @@ export function hallClerestoryVault(kit: Kit): void {
   });
   endWallLinings(kit);
   aisleLinings(kit);
-  const light = new PointLight(new Color('#ffe6c4'), 420, 48, 2);
-  light.position.set(0, 15.5, (VAUX_HALL_WEST_Z + VAUX_HALL_EAST_Z) / 2);
-  light.castShadow = false;
-  kit.light(light);
 }
 
 /** Plaster on the nave's part of the end walls above the roofs (the walls below are plastered throughout), and the balconies at the second floor. */

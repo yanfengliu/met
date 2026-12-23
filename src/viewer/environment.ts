@@ -1,33 +1,24 @@
 /**
- * The world around the model: sky dome, haze, sun with soft shadows fitted to the model, hemisphere fill, PMREM room reflections, and a neutral workspace ground;
- * and what the armours' polished steel mirrors instead of the room (./steel-environment.ts).
+ * The world around the model: the sun with its shadows (./light/sun-shadows.ts), the sky, haze, the traced light that fills the shade (./light/light-field.ts), the reflection map made
+ * from that sky, and a neutral workspace ground; and what the armours' polished steel mirrors (./steel-environment.ts).
+ * All of it reads one day (./light/daylight.ts), so sun, sky, shade and reflections keep their true proportions.
  * None of this is part of the model: the timeline never touches it, and the model's site chapter lays its own terrain on top of the workspace ground.
  */
-import {
-  BackSide,
-  Color,
-  DirectionalLight,
-  FogExp2,
-  HemisphereLight,
-  Mesh,
-  MeshStandardMaterial,
-  PlaneGeometry,
-  PMREMGenerator,
-  ShaderMaterial,
-  SphereGeometry,
-} from 'three';
-import type { Box3, Scene, WebGLRenderer } from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { Color, DirectionalLight, FogExp2, Mesh, MeshStandardMaterial, PlaneGeometry, PMREMGenerator } from 'three';
+import type { Box3, DataTexture, Scene, WebGLRenderer } from 'three';
 
-import { steelEnvironment } from './steel-environment.js';
+import { Clouds } from './light/clouds.js';
+import { ClearSky, SUN_LIGHT } from './light/daylight.js';
+import type { Field } from './light/field.js';
+import { LightField, OPEN_LIGHT } from './light/light-field.js';
+import { clearSkyTable, showClouds, skyDome, withReflectedGround } from './light/sky-dome.js';
+import { SunShadows } from './light/sun-shadows.js';
+import { MIRRORED, STEEL_ENVIRONMENT, steelEnvironment } from './steel-environment.js';
 import type { SteelLight } from './steel-environment.js';
 import { SUN_AZIMUTH_DEG, SUN_ELEVATION_DEG, fitShadow, sunDirection } from './sun.js';
 
-const HORIZON = new Color('#d3dbe2');
-const ZENITH = new Color('#6f9fd6');
-const SUN_COLOUR = new Color('#fff2df');
 /** Haze (exponential squared): under 1% at 300 m, about 6% at 1 km, 60% at 4 km and all horizon colour by 10 km, so the ground fades into the sky. */
-const FOG_DENSITY = 0.00025;
+export const FOG_DENSITY = 0.00025;
 const GROUND_SIZE = 30_000;
 /** One grid cell of the workspace ground, in metres. */
 const GRID_CELL = 10;
@@ -39,54 +30,6 @@ const SHADOW_MAP = 4096;
 export function workspaceGroundY(bounds: Box3): number {
   const lowest = bounds.isEmpty() ? 0 : Math.min(0, bounds.min.y);
   return lowest - GROUND_GAP;
-}
-
-function skyDome(toSun: { x: number; y: number; z: number }): Mesh {
-  const material = new ShaderMaterial({
-    name: 'sky',
-    side: BackSide,
-    depthWrite: false,
-    fog: false,
-    toneMapped: false,
-    uniforms: {
-      horizon: { value: HORIZON },
-      zenith: { value: ZENITH },
-      sunColour: { value: SUN_COLOUR },
-      toSun: { value: [toSun.x, toSun.y, toSun.z] },
-    },
-    vertexShader: /* glsl */ `
-      varying vec3 vDirection;
-      void main() {
-        vDirection = position;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        gl_Position.z = gl_Position.w; // on the far plane, behind everything
-      }`,
-    fragmentShader: /* glsl */ `
-      uniform vec3 horizon;
-      uniform vec3 zenith;
-      uniform vec3 sunColour;
-      uniform vec3 toSun;
-      varying vec3 vDirection;
-      void main() {
-        vec3 d = normalize(vDirection);
-        float up = max(d.y, 0.0);
-        vec3 colour = mix(horizon, zenith, pow(up, 0.55));
-        float sun = max(dot(d, normalize(toSun)), 0.0);
-        colour += sunColour * (pow(sun, 900.0) * 3.0 + pow(sun, 12.0) * 0.18);
-        gl_FragColor = vec4(colour, 1.0);
-        #include <colorspace_fragment>
-      }`,
-  });
-  const dome = new Mesh(new SphereGeometry(1, 48, 24), material);
-  dome.name = 'sky';
-  dome.frustumCulled = false;
-  dome.renderOrder = -1000;
-  dome.scale.setScalar(1000);
-  dome.onBeforeRender = (_renderer, _scene, camera) => {
-    dome.position.copy(camera.position);
-    dome.updateMatrixWorld();
-  };
-  return dome;
 }
 
 /**
@@ -120,8 +63,14 @@ function groundMaterial(): MeshStandardMaterial {
 
 export interface Environment {
   readonly sky: Mesh;
+  /** The clear sky's radiance by direction, for the haze (./contact-shading.ts). */
+  readonly clearSky: DataTexture;
   readonly ground: Mesh;
   readonly sun: DirectionalLight;
+  readonly shadows: SunShadows;
+  readonly field: LightField;
+  /** Paints more of the clouds, or all the rest of them; says whether the sky now looks different. */
+  readonly paintClouds: (all: boolean) => boolean;
   readonly groundY: number;
   /**
    * What polished steel mirrors (./steel-environment.ts) and the room it takes its diffuse light from, given to its materials as the viewer attaches
@@ -135,33 +84,40 @@ export function supportsRoomReflections(extensions: Pick<WebGLRenderer['extensio
   return extensions.has('EXT_color_buffer_float') || extensions.has('EXT_color_buffer_half_float');
 }
 
-/** Adds sky, haze, lights, reflections and the workspace ground to `scene`, with the sun's shadow camera fitted to `casters`. */
-export function createEnvironment(renderer: WebGLRenderer, scene: Scene, bounds: Box3, casters: Box3): Environment {
+/** Adds sky, haze, sun, traced light, reflections and the workspace ground to `scene`, with the sun's shadow camera fitted to `casters`. */
+export function createEnvironment(renderer: WebGLRenderer, scene: Scene, bounds: Box3, casters: Box3, traced: Field): Environment {
   const toSun = sunDirection(SUN_AZIMUTH_DEG, SUN_ELEVATION_DEG);
   const groundY = workspaceGroundY(bounds);
-  scene.background = HORIZON.clone();
-  scene.fog = new FogExp2(HORIZON.getHex(), FOG_DENSITY);
+  const day = new ClearSky([toSun.x, toSun.y, toSun.z]);
+  // The horizon to the north, across the sun: what the haze takes on where one colour must do for every direction.
+  const horizon = new Color(...day.mean(1, 0.03, 0));
+  scene.background = horizon.clone();
+  scene.fog = new FogExp2(0, FOG_DENSITY);
+  scene.fog.color.copy(horizon);
 
-  const sky = skyDome(toSun);
+  const clearSky = clearSkyTable(day);
+  const clouds = supportsRoomReflections(renderer.extensions) ? new Clouds(toSun) : null;
+  const sky = skyDome(clearSky, clouds?.first(renderer) ?? null, toSun, day.onGround());
   scene.add(sky);
 
-  // PMREM itself renders to RGBA16F. WebGL 2 alone only guarantees sampling it.
-  // Without that target, let the hemisphere supply the missing diffuse room light.
-  const reflections = supportsRoomReflections(renderer.extensions);
+  const field = new LightField(traced);
+  scene.add(field);
+
+  // PMREM itself renders to RGBA16F. WebGL 2 alone only guarantees sampling it. Without that target nothing mirrors; the field still lights every surface.
   let steel: SteelLight | null = null;
-  if (reflections) {
+  if (supportsRoomReflections(renderer.extensions)) {
     const pmrem = new PMREMGenerator(renderer);
-    const room = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environment = room;
-    scene.environmentIntensity = 0.35;
-    // The steel's own, by the same generator at the room's size, so it links no PMREM filter program of its own (./steel-environment.ts `STEEL_SIZE`).
-    steel = { court: steelEnvironment(pmrem), room, roomIntensity: scene.environmentIntensity };
+    const open = withReflectedGround(sky, (dome) => pmrem.fromScene(dome, 0, 0.1, 5000).texture);
+    scene.environment = open;
+    // The steel's own, by the same generator at the same size, so it links no PMREM filter program of its own (./steel-environment.ts `STEEL_SIZE`). The field
+    // scales every reflection by the light here over the sky's; the court's picture is brought to the sky's mean first.
+    const mean = 0.2126 * OPEN_LIGHT.mean[0] + 0.7152 * OPEN_LIGHT.mean[1] + 0.0722 * OPEN_LIGHT.mean[2];
+    steel = { court: steelEnvironment(pmrem), courtIntensity: (MIRRORED * mean) / STEEL_ENVIRONMENT.opening, room: open, roomIntensity: scene.environmentIntensity };
     pmrem.dispose();
   }
 
-  scene.add(new HemisphereLight(new Color('#cfdfff'), new Color('#8a7f6d'), reflections ? 0.75 : 1.95));
-
-  const sun = new DirectionalLight(SUN_COLOUR, 2.7);
+  const brightest = Math.max(...SUN_LIGHT);
+  const sun = new DirectionalLight(new Color(...SUN_LIGHT).multiplyScalar(1 / brightest), brightest);
   sun.name = 'sun';
   sun.castShadow = true;
   const fit = fitShadow(casters.isEmpty() ? bounds : casters, toSun, groundY);
@@ -178,10 +134,10 @@ export function createEnvironment(renderer: WebGLRenderer, scene: Scene, bounds:
   const mapSize = Math.min(SHADOW_MAP, renderer.capabilities.maxTextureSize);
   sun.shadow.mapSize.set(mapSize, mapSize);
   const texel = Math.max(fit.right - fit.left, fit.top - fit.bottom) / mapSize;
-  sun.shadow.radius = 3;
-  sun.shadow.bias = -0.0003;
-  sun.shadow.normalBias = Math.max(0.02, texel * 1.5);
+  sun.shadow.bias = -0.02 / (fit.far - fit.near);
+  sun.shadow.normalBias = Math.max(0.02, texel * 1.6);
   scene.add(sun, sun.target);
+  const shadows = new SunShadows(renderer, scene, sun, toSun, casters.isEmpty() ? bounds : casters);
 
   const ground = new Mesh(new PlaneGeometry(GROUND_SIZE, GROUND_SIZE), groundMaterial());
   ground.name = 'workspace-ground';
@@ -189,5 +145,10 @@ export function createEnvironment(renderer: WebGLRenderer, scene: Scene, bounds:
   ground.position.y = groundY;
   ground.receiveShadow = true;
   scene.add(ground);
-  return { sky, ground, sun, groundY, steel };
+  const paintClouds = (all: boolean): boolean => {
+    const whole = clouds?.next(renderer, all) ?? null;
+    if (whole !== null) showClouds(sky, whole);
+    return whole !== null;
+  };
+  return { sky, clearSky, ground, sun, shadows, field, paintClouds, groundY, steel };
 }

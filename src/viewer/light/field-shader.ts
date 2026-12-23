@@ -1,0 +1,154 @@
+/**
+ * The light field in the shaders. three.js gives every lit material one volume of light probes (its `USE_LIGHT_PROBES_GRID` hook: the uniforms, and the call in
+ * `lights_fragment_begin`); this module replaces what reads it, so stone, bronze, cloth and visitors alike take the traced light with no change of their own.
+ * The arithmetic is ./field.ts's, corner for corner. It also turns the reflection map, which shows open air, into each place's own: the map's picture,
+ * brightened or dimmed to the light that comes from that side here.
+ */
+import { ShaderChunk } from 'three';
+
+import { LIFT, REACH, packed } from './field.js';
+import type { Grid } from './field.js';
+
+const vec = (v: readonly number[]): string => `vec3(${v.map((n) => n.toFixed(5)).join(', ')})`;
+const ivec = (v: readonly number[]): string => `ivec3(${v.map((n) => n.toFixed(0)).join(', ')})`;
+
+function reader(grids: readonly Grid[], open: readonly number[]): string {
+  const { at } = packed(grids);
+  const calls = grids.map((grid, i) => {
+    const step = Math.min(...grid.spacing) * LIFT;
+    const call = `
+      if (left > .001) {
+        vec3 q = (p - ${vec(grid.origin)}) / ${vec(grid.spacing)};
+        vec3 edge = min(q, ${vec(grid.size.map((n) => n - 1))} - q);
+        float share = min(left, clamp(min(edge.x, min(edge.y, edge.z)), 0., 1.));
+        if (share > .001) {
+          fieldGather(${ivec(at[i] ?? [0, 0, 0])}, ${vec(grid.spacing)}, ${ivec(grid.size)}, q + n * ${step.toFixed(4)} / ${vec(grid.spacing)}, n, share);
+          left -= share;
+        }
+      }`;
+    return call;
+  }).join('');
+  const lean = [0, 1, 2].map((c) => vec([1, 2, 3].map((a) => (open[4 * c + a] ?? 0) * (open[4 * c] ?? 0)))).join(', ');
+  return /* glsl */ `
+#ifdef USE_LIGHT_PROBES_GRID
+  uniform highp usampler3D probesSH;
+  // What the reflection map holds: its mean radiance, and the direction its light leans to; then how far rooms are opened up (./light-field.ts).
+  uniform vec3 probesMin;
+  uniform vec3 probesMax;
+  uniform vec3 probesResolution;
+
+  // The light round this fragment: per colour the mean radiance, and its lean times that mean.
+  vec3 fieldMean = vec3(0.);
+  mat3 fieldLean = mat3(0.);
+
+  vec4 fieldSigned(uint word) {
+    return max(vec4(ivec4(word << 24, word << 16, word << 8, word) >> 24) / 127., -1.);
+  }
+
+  void fieldGather(ivec3 at, vec3 spacing, ivec3 size, vec3 q, vec3 n, float share) {
+    q = clamp(q, vec3(0.), vec3(size) - 1.001);
+    ivec3 cell = ivec3(floor(q));
+    vec3 f = q - vec3(cell);
+    vec3 mean = vec3(0.);
+    mat3 lean = mat3(0.);
+    float total = 0.;
+    for (int k = 0; k < 8; k++) {
+      ivec3 corner = ivec3(k & 1, (k >> 1) & 1, k >> 2);
+      vec3 d = f - vec3(corner);
+      uvec4 w = texelFetch(probesSH, at + cell + corner, 0);
+      // How far this probe sees toward the point on each axis (./field.ts REACH in 15 parts).
+      uvec3 side = uvec3(greaterThan(d, vec3(0.)));
+      uvec3 far = (uvec3(w.a) >> (uvec3(8u, 16u, 24u) + 4u * side)) & 15u;
+      vec3 seen = clamp((vec3(far) * ${(REACH / 15).toFixed(4)} + .1 - abs(d)) * 5., 0., 1.);
+      vec3 near = 1. - abs(d);
+      vec3 to = -d * spacing;
+      float wrap = .5 + .5 * dot(to, n) / max(length(to), 1e-4);
+      float weight = near.x * near.y * near.z * seen.x * seen.y * seen.z * (wrap * wrap + .15) + 1e-6;
+      vec3 light = vec3(uvec3(w.r, w.r >> 9, w.r >> 18) & 511u) * exp2(float(w.r >> 27) - 24.) * weight;
+      vec4 a = fieldSigned(w.g);
+      vec4 b = fieldSigned(w.b);
+      total += weight;
+      mean += light;
+      lean[0] += light.r * a.xyz;
+      lean[1] += light.g * vec3(a.w, b.xy);
+      lean[2] += light.b * vec3(b.zw, max(float(int(w.a << 24) >> 24) / 127., -1.));
+    }
+    fieldMean += mean * share / total;
+    fieldLean += lean * (share / total);
+  }
+
+  // The light one matt surface takes, over pi: ./field.ts facing, for three colours at once.
+  vec3 fieldFacing(vec3 n) {
+    vec3 mean = max(fieldMean, vec3(1e-7));
+    vec3 q = clamp(vec3(length(fieldLean[0]), length(fieldLean[1]), length(fieldLean[2])) / mean, 1e-4, 1.);
+    vec3 cosine = (n * fieldLean) / (mean * q);
+    vec3 power = 1. + 2. * q;
+    vec3 even = (1. - q) / (1. + q);
+    return mean * (even + (1. - even) * (power + 1.) * pow(max(vec3(0.), .5 + .5 * cosine), power));
+  }
+
+  // The radiance that comes from a direction, as finely as two orders of harmonics tell it.
+  vec3 fieldToward(vec3 d) {
+    return max(fieldMean * .12, fieldMean + 1.8 * (d * fieldLean));
+  }
+
+  // The light here over the light in the reflection map, from the same side.
+  vec3 fieldOverMap(vec3 d) {
+    vec3 map = max(probesMin * .12, probesMin * (1. + 1.8 * dot(probesMax, d)));
+    return min(fieldToward(d) / max(map, vec3(1e-5)), vec3(24.));
+  }
+
+  vec3 getLightProbeGridIrradiance(vec3 p, vec3 n) {
+    fieldMean = vec3(0.);
+    fieldLean = mat3(0.);
+    float left = 1.;
+    ${calls}
+    if (left > .001) {
+      fieldMean += left * ${vec([open[0] ?? 0, open[4] ?? 0, open[8] ?? 0])};
+      fieldLean += left * mat3(${lean});
+    }
+    if (probesResolution.x > 0.) {
+      float bright = dot(fieldMean, vec3(.2126, .7152, .0722));
+      float lift = pow(${(0.2126 * (open[0] ?? 0) + 0.7152 * (open[4] ?? 0) + 0.0722 * (open[8] ?? 0)).toFixed(5)} / clamp(bright, 1e-4, 10.), probesResolution.x);
+      fieldMean *= lift;
+      fieldLean *= lift;
+    }
+    return PI * fieldFacing(n);
+  }
+#endif
+`;
+}
+
+/**
+ * In place of three's chunk: what the reflection map mirrors, turned into this place's light. Its diffuse light is taken only where there is no field, which
+ * already holds it. The two lines that read the map stay as three writes them, since polished steel swaps them for its own (src/build/steel.ts).
+ */
+const reflections = /* glsl */ `
+#if defined( RE_IndirectDiffuse ) && defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_CUBE_UV ) && defined( STANDARD ) && ! defined( USE_LIGHT_PROBES_GRID )
+  iblIrradiance += getIBLIrradiance( geometryNormal );
+#endif
+#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
+  vec3 iblRadiance = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );
+  #ifdef USE_CLEARCOAT
+    vec3 glazeRadiance = getIBLRadiance( geometryViewDir, geometryClearcoatNormal, material.clearcoatRoughness );
+  #endif
+  #ifdef USE_LIGHT_PROBES_GRID
+    vec3 mirrored = normalize( mix( reflect( - geometryViewDir, geometryNormal ), geometryNormal, pow4( material.roughness ) ) );
+    iblRadiance *= fieldOverMap( transformNormalByInverseViewMatrix( mirrored, viewMatrix ) );
+    #ifdef USE_CLEARCOAT
+      glazeRadiance *= fieldOverMap( transformNormalByInverseViewMatrix( reflect( - geometryViewDir, geometryClearcoatNormal ), viewMatrix ) );
+    #endif
+  #endif
+  radiance += iblRadiance;
+  #ifdef USE_CLEARCOAT
+    clearcoatRadiance += glazeRadiance;
+  #endif
+#endif
+`;
+
+/** Puts the field into three's shader library; call once, before the first material compiles. */
+export function installField(grids: readonly Grid[], open: readonly number[]): void {
+  const chunks = ShaderChunk as Record<string, string>;
+  chunks['lightprobes_pars_fragment'] = reader(grids, open);
+  chunks['lights_fragment_maps'] = reflections;
+}

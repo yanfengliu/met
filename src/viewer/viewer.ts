@@ -1,9 +1,9 @@
 /**
  * The viewer: renderer, scene, environment, camera rig and section cut around one model root.
- * Renderer: WebGL2, MSAA, `preserveDrawingBuffer: true` (headless capture reads a blank canvas without it), ACES filmic tone mapping, sRGB output,
- * PCF soft shadows re-rendered only when the model or the cut changed, and local clipping for the section cut.
+ * Renderer: WebGL2, MSAA, `preserveDrawingBuffer: true` (headless capture reads a blank canvas without it), the page's own film curve (./light/film.ts), sRGB output,
+ * the sun's shadows in three maps, the still ones drawn again only when the model or the cut changed (./light/sun-shadows.ts), and local clipping for the section cut.
  */
-import { ACESFilmicToneMapping, Mesh, PCFShadowMap, SRGBColorSpace, Scene, WebGLRenderer } from 'three';
+import { CustomToneMapping, Mesh, PCFShadowMap, SRGBColorSpace, Scene, Vector3, WebGLRenderer } from 'three';
 import type { Box3, InstancedMesh, Material, Object3D, Texture } from 'three';
 
 import { configureStage, resizeViewport } from '../simu/render.js';
@@ -15,6 +15,11 @@ import { CapPass } from './cap-pass.js';
 import { ContactShading, MAX_PIXELS, supportsContactShading } from './contact-shading.js';
 import { createEnvironment } from './environment.js';
 import type { Environment } from './environment.js';
+import { Eye, lightInView } from './light/eye.js';
+import type { Field } from './light/field.js';
+import { installField } from './light/field-shader.js';
+import { installFrame } from './light/frame-shader.js';
+import { installSunShadows } from './light/sun-shadows.js';
 import { RendererError, rendererFailureMessage } from './renderer-error.js';
 import { SectionCut } from './section-cut.js';
 import { withRoomPrograms } from './startup.js';
@@ -25,6 +30,8 @@ import type { SteelFacts } from './steel-environment.js';
 export interface ViewerModel {
   readonly fountains?: boolean;
   readonly showAvenue?: boolean;
+  /** The traced light (./light/light-field.ts). */
+  readonly light: Field;
   readonly root: Object3D;
   readonly bounds: Box3;
   readonly casterBounds: Box3;
@@ -34,6 +41,8 @@ export interface ViewerModel {
 }
 
 const MAX_PIXEL_RATIO = 2;
+/** The farthest a camera travels in one frame, in metres; past it, it was put there, and the eye has had its time. */
+const CARRIED = 6;
 
 /** The WebGL 2 renderer, or a RendererError that says WebGL 2 could not start and what to do (src/viewer/renderer-error.ts). */
 function startRenderer(): WebGLRenderer {
@@ -57,7 +66,11 @@ export class Viewer {
   readonly env: Environment;
   private readonly capPass: CapPass;
   private readonly contacts: ContactShading | null;
-  private shadowsDirty = true;
+  /** How bright the page draws the world (./light/eye.ts). */
+  readonly eye = new Eye();
+  private readonly ahead = new Vector3();
+  private readonly lookedFrom = new Vector3(Infinity, 0, 0);
+  private drawnStops = Infinity;
 
   /** The renderer can submit the room's shader programs before the model is
    * ready. Attach its canvas and draw the environment once boot has the bounds. */
@@ -66,7 +79,7 @@ export class Viewer {
     try {
       configureStage(renderer, {
         pixelRatio: window.devicePixelRatio, pixelRatioCap: MAX_PIXEL_RATIO,
-        toneMapping: ACESFilmicToneMapping, exposure: 1, colorSpace: SRGBColorSpace,
+        toneMapping: CustomToneMapping, exposure: 1, colorSpace: SRGBColorSpace,
         shadowType: PCFShadowMap, shadowAutoUpdate: false,
       });
       renderer.localClippingEnabled = true;
@@ -93,10 +106,13 @@ export class Viewer {
     r.domElement.dataset['testid'] = 'canvas';
     container.appendChild(r.domElement);
 
-    this.env = createEnvironment(r, this.scene, model.bounds, model.casterBounds);
+    installFrame();
+    installSunShadows();
+    installField(model.light.grids, model.light.open);
+    this.env = createEnvironment(r, this.scene, model.bounds, model.casterBounds, model.light);
     this.street = model.showAvenue ? new Avenue() : null;
     if (this.street) this.scene.add(this.street);
-    this.contacts = supportsContactShading(r) ? new ContactShading() : null;
+    this.contacts = supportsContactShading(r) ? new ContactShading(this.env.clearSky) : null;
     this.paving = this.contacts && model.fountains ? new PavingLight(this.scene) : null;
     this.water = model.fountains ? new EngelhardWater(this.scene, this.contacts !== null) : null;
     this.attach(model.materials);
@@ -160,19 +176,42 @@ export class Viewer {
     }
   }
 
-  /** The shadow map is re-rendered on the next frame; call after the model moved or the cut changed. */
+  /** Every shadow map is drawn again with the next frame; call after the model or the cut changed. */
   markShadowsDirty(): void {
-    this.shadowsDirty = true;
+    this.env.shadows.changed();
+  }
+
+  /** The moving things' shadows are drawn again with the next frame; call after a door, a visitor or a car moved. */
+  markMoved(): void {
+    this.env.shadows.moved();
+  }
+
+  /**
+   * The eye looks from where the camera stands for `seconds` of the page's time, and settles at once when `jump` says so or the camera was put somewhere else
+   * rather than carried there. Returns whether its exposure changed enough to draw again.
+   */
+  look(seconds: number, jump = false): boolean {
+    const { camera } = this.rig;
+    const { x, y, z } = camera.position;
+    camera.getWorldDirection(this.ahead);
+    const put = camera.position.distanceTo(this.lookedFrom) > CARRIED;
+    this.lookedFrom.copy(camera.position);
+    const { field } = this.env;
+    field.openedUp(this.cut.enabled);
+    // A building cut open is looked at from outside it, in daylight.
+    const light = this.cut.enabled ? field.outside : lightInView(field.reader, x, y, z, this.ahead.x, this.ahead.y, this.ahead.z);
+    this.eye.look(light, seconds, jump || put);
+    const changed = Math.abs(this.eye.stops - this.drawnStops) > 0.004;
+    if (changed) this.drawnStops = this.eye.stops;
+    return changed;
   }
 
   render(blends: readonly DetailBlend[] = []): void {
     const { renderer, scene, rig } = this;
     rig.updateClipping();
+    renderer.toneMappingExposure = this.eye.exposure;
+    if (this.contacts) this.contacts.exposure.value = this.eye.exposure;
     this.street?.update(rig.camera.position, this.cut.enabled);
-    if (this.shadowsDirty) {
-      renderer.shadowMap.needsUpdate = true;
-      this.shadowsDirty = false;
-    }
     this.paving?.clear();
     this.water?.reflect(renderer, rig.camera);
     if (!this.cut.enabled) this.paving?.reflect(renderer, rig.camera);
@@ -183,7 +222,7 @@ export class Viewer {
     }
   }
 
-  /** Renders `frames` frames, each with a shadow update and a GPU sync, and returns the mean milliseconds per frame. Changes no model state. */
+  /** Renders `frames` frames as a walk does, each with the moving things' shadows and a GPU sync, and returns the mean milliseconds per frame. Changes no model state. */
   benchmark(frames: number): number {
     const gl = this.renderer.getContext();
     const pixel = new Uint8Array(4);
@@ -191,7 +230,7 @@ export class Viewer {
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
     const start = performance.now();
     for (let i = 0; i < frames; i += 1) {
-      this.renderer.shadowMap.needsUpdate = true;
+      this.markMoved();
       this.render();
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
     }

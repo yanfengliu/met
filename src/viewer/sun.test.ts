@@ -4,7 +4,7 @@
 import { Box3, Matrix4, OrthographicCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { fitShadow, sunDirection } from './sun.js';
+import { SUN_AZIMUTH_DEG, SUN_ELEVATION_DEG, fitRegion, fitShadow, sunDirection } from './sun.js';
 
 describe('sunDirection', () => {
   it('maps true bearings to grid axes rotated by the grid bearing', () => {
@@ -47,5 +47,29 @@ describe('fitShadow', () => {
     // It comes from the bounds, not a constant: a building twice as wide gets a wider frustum.
     const wider = fitShadow(new Box3(new Vector3(-400, 0, -250), new Vector3(400, 40, 10)), toSun, -0.5);
     expect(wider.right - wider.left).toBeGreaterThan(fit.right - fit.left);
+  });
+});
+
+describe('fitRegion', () => {
+  it('holds its region and every caster toward the sun, seen along the sun\'s beam', () => {
+    const toSun = sunDirection(SUN_AZIMUTH_DEG, SUN_ELEVATION_DEG);
+    const region = new Box3(new Vector3(-9, 3.5, -8), new Vector3(9, 12, 10));
+    const casters = new Box3(new Vector3(-200, 0, -250), new Vector3(200, 33, 50));
+    const fit = fitRegion(region, casters, toSun);
+    const right = new Vector3().crossVectors(fit.up, toSun);
+    expect(fit.up.dot(toSun)).toBeCloseTo(0, 9);
+    expect(fit.position.clone().sub(fit.target).normalize().dot(toSun)).toBeCloseTo(1, 9);
+    for (const box of [region, casters]) {
+      for (let i = 0; i < 8; i += 1) {
+        const p = new Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).sub(fit.position);
+        const along = -p.dot(toSun);
+        expect(along).toBeGreaterThan(0);
+        expect(along).toBeLessThan(fit.depth);
+        if (box === region) {
+          expect(Math.abs(p.dot(right))).toBeLessThanOrEqual(fit.width / 2 + 1e-9);
+          expect(Math.abs(p.dot(fit.up))).toBeLessThanOrEqual(fit.height / 2 + 1e-9);
+        }
+      }
+    }
   });
 });

@@ -1,0 +1,201 @@
+/**
+ * npm run light: traces the museum's light and writes the field the page reads (src/viewer/light/field-data-*.ts). About a minute on 16 threads.
+ * It builds the model the page builds, sends rays from every probe of its grids, follows the light through its bounces until they stop changing the
+ * result, and packs the probes. No browser, no graphics card, no network; the same model and seed give the same bytes.
+ * Options: --rays=256 --extra=1024 --seed=1 --threads=16 --out=<folder> --draft (a coarser field for a quick look).
+ */
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpus } from 'node:os';
+import { join, resolve } from 'node:path';
+import { performance } from 'node:perf_hooks';
+import { Worker } from 'node:worker_threads';
+import { gzipSync } from 'node:zlib';
+
+import { createServer } from 'vite';
+
+import type * as Daylight from '../../src/viewer/light/daylight.js';
+import type * as FieldModule from '../../src/viewer/light/field.js';
+import type { Grid } from '../../src/viewer/light/field.js';
+import type * as PackModule from '../../src/viewer/light/pack.js';
+import type * as SceneModule from './scene.js';
+import type * as SmoothModule from './smooth.js';
+import type * as TracerModule from './tracer.js';
+import type { Job } from './worker.js';
+
+const load = async <T>(path: string): Promise<T> => (await import(new URL(path, import.meta.url).href)) as T;
+const { ClearSky, GROUND_ALBEDO } = await load<typeof Daylight>('../../src/viewer/light/daylight.ts');
+const { PROBE_FLOATS, WORDS, encodeProbe, probesOf } = await load<typeof FieldModule>('../../src/viewer/light/field.ts');
+const { packWords } = await load<typeof PackModule>('../../src/viewer/light/pack.ts');
+const { KIND } = await load<typeof TracerModule>('./tracer.ts');
+const { smooth } = await load<typeof SmoothModule>('./smooth.ts');
+
+const option = (name: string): string | undefined => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+const draft = process.argv.includes('--draft');
+const root = resolve(import.meta.dirname, '../..');
+const out = resolve(option('out') ?? join(root, 'src/viewer/light'));
+const rays = Number(option('rays') ?? (draft ? 96 : 256));
+const extra = Number(option('extra') ?? (draft ? 0 : 4 * rays));
+const seed = Number(option('seed') ?? 1);
+const threads = Number(option('threads') ?? Math.max(2, Math.min(16, Math.floor(cpus().length / 2))));
+const bounces = Number(option('bounces') ?? 8);
+/** Past this many characters a data file is split: the repository holds no file over a mebibyte. */
+const PART = 900_000;
+
+/**
+ * Real daylight in a museum is a two-hundredth of the daylight outside, and an eye that has settled sees both. The page's eye settles over a few seconds and
+ * must show both through one doorway, so the field keeps that order and shortens the range: lamps, and daylight that has come through glass, count this
+ * many times over. An artistic choice; the sun's own beam is not changed.
+ */
+const LAMP_GAIN = Number(option('lamp-gain') ?? 9);
+const GLASS_GAIN = Number(option('glass-gain') ?? 3);
+/** A gallery's lamps and laylights as an even glow of its ceiling: about 3,600 lux on the floor in these units, 400 in the room. */
+const CEILINGS = [0.118, 0.108, 0.094] as const;
+
+/** Finest first: the front as far as its cornices reach out, the Great Hall, the steps and the roof over them, then the whole building and the plaza. */
+const GRIDS: readonly Grid[] = [
+  { origin: [-34.2, 3.45, -3.35], spacing: [0.6, 0.6, 0.5], size: [115, 42, 15] },
+  { origin: [-32, 4.45, -32.6], spacing: [0.8, 0.75, 0.8], size: [81, 25, 38] },
+  { origin: [-34.5, 0.4, -34.6], spacing: [1.5, 1.45, 1.5], size: [47, 23, 32] },
+  { origin: [-160, -3.6, -186], spacing: [4, 2.9, 4], size: [81, 13, 57] },
+];
+
+const started = performance.now();
+const say = (text: string): void => { console.log(`${((performance.now() - started) / 1000).toFixed(1).padStart(6)} s  ${text}`); };
+
+const server = await createServer({ configFile: false, root, appType: 'custom', logLevel: 'error', server: { middlewareMode: true, ws: false, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true } });
+let scene: SceneModule.LightScene;
+try {
+  const { lightScene } = await server.ssrLoadModule('/scripts/light/scene.ts') as typeof SceneModule;
+  scene = lightScene(KIND, new Set(['hunt-entrance-south', 'hunt-entrance-middle', 'hunt-entrance-north']));
+} finally {
+  await server.close();
+}
+say(`${String(scene.count)} triangles in the tree`);
+
+const sky = new ClearSky(scene.toSun);
+
+/** What an open place sees: the mean sky over the lit ground. */
+function openAir(): number[] {
+  const ground = sky.onGround();
+  const n = 4096;
+  const sum = new Float64Array(12);
+  for (let i = 0; i < n; i += 1) {
+    const y = 1 - (2 * i + 1) / n;
+    const side = Math.sqrt(1 - y * y);
+    const a = i * Math.PI * (3 - Math.sqrt(5));
+    const d = [side * Math.cos(a), y, side * Math.sin(a)] as const;
+    const c = y >= 0 ? sky.mean(d[0], d[1], d[2]) : ground.map((g, k) => (g * (GROUND_ALBEDO[k] ?? 0)) / Math.PI);
+    for (let k = 0; k < 3; k += 1) {
+      const v = (c[k] ?? 0) / n;
+      sum[4 * k] = (sum[4 * k] ?? 0) + v;
+      for (let axis = 0; axis < 3; axis += 1) sum[4 * k + 1 + axis] = (sum[4 * k + 1 + axis] ?? 0) + v * (d[axis] ?? 0);
+    }
+  }
+  return Array.from(sum, (v, i) => Number((i % 4 === 0 ? v : v / (sum[i - (i % 4)] ?? 1)).toFixed(5)));
+}
+const open = openAir();
+
+const probes = GRIDS.reduce((n, g) => n + probesOf(g), 0);
+const buffer = (): Float32Array => new Float32Array(new SharedArrayBuffer(probes * PROBE_FLOATS * 4));
+const buffers = [buffer(), buffer()] as const;
+const doubt = new Float32Array(new SharedArrayBuffer(probes * 4));
+const workers = Array.from({ length: threads }, (_, worker) => new Worker(new URL('./worker.ts', import.meta.url), {
+  workerData: {
+    set: scene.set, toSun: scene.toSun, lamps: scene.lamps, rooms: scene.rooms, grids: GRIDS, open, rays, extra, seed, lampGain: LAMP_GAIN, glassGain: GLASS_GAIN,
+    ceilings: CEILINGS, groundY: -0.5, doubt, buffers, worker, workers: threads,
+  } satisfies Job,
+}));
+
+/** Sends one pass to every thread and waits for them all. */
+function pass(n: number): Promise<Record<string, number>[]> {
+  return Promise.all(workers.map((w) => new Promise<Record<string, number>>((done, fail) => {
+    const answered = (value: Record<string, number>): void => { w.off('error', fail); done(value); };
+    w.once('message', answered);
+    w.once('error', fail);
+    w.postMessage({ pass: n });
+  })));
+}
+
+try {
+  const first = await pass(-1);
+  const total = (key: string, from: Record<string, number>[]): number => from.reduce((n, r) => n + (r[key] ?? 0), 0);
+  say(`${String(probes)} probes, ${(total('rays', first) / 1e6).toFixed(1)} million rays`);
+  smooth(GRIDS, buffers[0], doubt, PROBE_FLOATS, 2);
+  for (let i = 0; i < bounces; i += 1) {
+    const change = total('change', await pass(i)) / probes / 3;
+    smooth(GRIDS, buffers[(i + 1) & 1] ?? buffers[0], doubt, PROBE_FLOATS, i === bounces - 1 ? 4 : 2);
+    say(`bounce ${String(i + 1)}: mean change ${change.toExponential(2)}`);
+  }
+} finally {
+  await Promise.all(workers.map((w) => w.terminate()));
+}
+const result = buffers[bounces & 1] ?? buffers[0];
+
+/** Probes inside solids take the mean of the lit ones round them, ring by ring, so that a point whose every probe is buried still reads something near. */
+function fill(): number {
+  let buried = 0;
+  let base = 0;
+  for (const grid of GRIDS) {
+    const [nx, ny, nz] = grid.size;
+    const known = new Uint8Array(probesOf(grid));
+    for (let i = 0; i < known.length; i += 1) {
+      const at = (base + i) * PROBE_FLOATS;
+      known[i] = [12, 13, 14, 15, 16, 17].some((k) => (result[at + k] ?? 0) > 0) ? 1 : 0;
+      if (known[i] === 0) buried += 1;
+    }
+    for (let ring = 0; ring < 6; ring += 1) {
+      const found: { readonly at: number; readonly values: Float64Array }[] = [];
+      for (let i = 0; i < known.length; i += 1) {
+        if (known[i] !== 0) continue;
+        const x = i % nx;
+        const y = Math.floor(i / nx) % ny;
+        const z = Math.floor(i / (nx * ny));
+        const sum = new Float64Array(12);
+        let n = 0;
+        for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const) {
+          const [a, b, c] = [x + dx, y + dy, z + dz];
+          if (a < 0 || b < 0 || c < 0 || a >= nx || b >= ny || c >= nz) continue;
+          const j = a + nx * (b + ny * c);
+          if (known[j] === 0) continue;
+          n += 1;
+          for (let k = 0; k < 12; k += 1) sum[k] = (sum[k] ?? 0) + (result[(base + j) * PROBE_FLOATS + k] ?? 0);
+        }
+        if (n > 0) found.push({ at: i, values: sum.map((v) => v / n) });
+      }
+      for (const { at, values } of found) {
+        known[at] = 1;
+        values.forEach((v, k) => { result[(base + at) * PROBE_FLOATS + k] = v; });
+      }
+    }
+    base += probesOf(grid);
+  }
+  return buried;
+}
+const buried = fill();
+
+const texels = new Uint32Array(probes * WORDS);
+for (let i = 0; i < probes; i += 1) encodeProbe(result.subarray(i * PROBE_FLOATS, (i + 1) * PROBE_FLOATS), texels, i * WORDS);
+const text = gzipSync(packWords(texels), { level: 9 }).toString('base64');
+mkdirSync(out, { recursive: true });
+// An earlier, longer field left more parts than this one has.
+for (const name of readdirSync(out)) if (/^field-data-\d+\.ts$/.test(name)) rmSync(join(out, name));
+const parts = Math.ceil(text.length / PART);
+const names: string[] = [];
+for (let i = 0; i < parts; i += 1) {
+  const name = `field-data-${String(i + 1)}`;
+  names.push(name);
+  writeFileSync(join(out, `${name}.ts`), `// Generated by npm run light (scripts/light/bake.ts): the traced light field, part ${String(i + 1)} of ${String(parts)}. Gzipped probes in base64.\nexport default '${text.slice(i * PART, (i + 1) * PART)}';\n`);
+}
+writeFileSync(join(out, 'field-shape.ts'), [
+  '// Generated by npm run light (scripts/light/bake.ts): the shape of the traced light field and the light of open air.',
+  "import type { Grid } from './field.js';",
+  '',
+  `export const FIELD_GRIDS: readonly Grid[] = ${JSON.stringify(GRIDS)};`,
+  `export const FIELD_OPEN: readonly number[] = ${JSON.stringify(open)};`,
+  `export const FIELD_BAKE = ${JSON.stringify({ triangles: scene.count, rays, seed, bounces, lamps: scene.lamps.length })} as const;`,
+  '/** The packed probes, each part a module of its own that the page loads beside the model. */',
+  `export const FIELD_PARTS: readonly (() => Promise<{ readonly default: string }>)[] = [${names.map((n) => `() => import('./${n}.js')`).join(', ')}];`,
+  '',
+].join('\n'));
+say(`${String(buried)} probes stand inside solids; ${(text.length / 1024).toFixed(0)} KiB in ${String(parts)} parts, to ${out}`);
+if (process.argv.includes('--dump')) writeFileSync(join(out, 'field.f32'), Buffer.from(result.buffer as ArrayBuffer));

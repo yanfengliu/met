@@ -86,3 +86,40 @@ export function fitShadow(casters: Box3, toSun: Vector3, groundY: number, margin
     far: far + margin,
   };
 }
+
+export interface RegionFit {
+  readonly position: Vector3;
+  readonly target: Vector3;
+  /** The shadow camera's up: its picture's sides run along the world's x as the sun sees it. */
+  readonly up: Vector3;
+  readonly width: number;
+  readonly height: number;
+  readonly depth: number;
+}
+
+/**
+ * An orthographic shadow camera whose picture just holds `region` as the sun sees it, and whose depth takes in every caster in `casters` between the region
+ * and the sun, and whatever lies in the beams beyond it. The front runs along x, so the picture is turned to it and wastes little.
+ */
+export function fitRegion(region: Box3, casters: Box3, toSun: Vector3): RegionFit {
+  const right = new Vector3(1, 0, 0).addScaledVector(toSun, -toSun.x).normalize();
+  const up = new Vector3().crossVectors(toSun, right);
+  const spread = (box: Box3, axis: Vector3): readonly [number, number] => {
+    let low = Infinity;
+    let high = -Infinity;
+    for (let i = 0; i < 8; i += 1) {
+      const d = axis.x * (i & 1 ? box.max.x : box.min.x) + axis.y * (i & 2 ? box.max.y : box.min.y) + axis.z * (i & 4 ? box.max.z : box.min.z);
+      low = Math.min(low, d);
+      high = Math.max(high, d);
+    }
+    return [low, high];
+  };
+  const [x0, x1] = spread(region, right);
+  const [y0, y1] = spread(region, up);
+  const [r0, r1] = spread(region, toSun);
+  const [c0, c1] = casters.isEmpty() ? [r0, r1] : spread(casters, toSun);
+  const near = Math.max(r1, c1) + 1;
+  const far = Math.min(r0, c0) - 1;
+  const at = (along: number): Vector3 => new Vector3().addScaledVector(right, (x0 + x1) / 2).addScaledVector(up, (y0 + y1) / 2).addScaledVector(toSun, along);
+  return { position: at(near), target: at(far), up, width: x1 - x0, height: y1 - y0, depth: near - far };
+}

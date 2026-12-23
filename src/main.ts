@@ -42,6 +42,7 @@ import { ModelPicker } from './viewer/pick.js';
 import { DEFAULT_FOV, DEFAULT_PRESET, PRESETS, presetById, resolvePreset } from './viewer/presets.js';
 import type { CameraPose } from './viewer/presets.js';
 import { readQuery } from './viewer/query.js';
+import { loadField, openAir } from './viewer/light/light-field.js';
 import { capsMesh } from './viewer/section-cut.js';
 import { SightView } from './viewer/sight-view.js';
 import { Viewer, type MountViewer, type UploadTexture } from './viewer/viewer.js';
@@ -61,6 +62,9 @@ async function boot(mount: MountViewer, upload: UploadTexture): Promise<void> {
     warnings.push(`Query parameter solo="${String(query.solo)}" names no chapter; use one of ${chapterRanges(SEQUENCE).map((r) => r.chapter.id).join(', ')}. It is ignored.`);
     steps = SEQUENCE;
   }
+
+  // The traced light comes beside the model. It was traced for the whole museum, so chapters on their own stand in open air instead.
+  const light = steps === SEQUENCE ? loadField() : Promise.resolve(openAir());
 
   // The 2D canvas can defer drawing the thousands of glass pieces until
   // WebGL reads the pixels. Let it rasterise while the CPU builds the museum.
@@ -93,10 +97,10 @@ async function boot(mount: MountViewer, upload: UploadTexture): Promise<void> {
   // is farther from it than that. It refuses here a material that may not carry one, before anything is drawn.
   const sight = new SightView(timeline.steps);
   const available = steps.length === SEQUENCE.length;
-  const viewer = mount(viewport, { root: timeline.root, bounds: timeline.bounds, casterBounds: timeline.casterBounds,
+  const viewer = mount(viewport, { light: await light, root: timeline.root, bounds: timeline.bounds, casterBounds: timeline.casterBounds,
     fountains: steps.some(step => step.id === 'collection-engelhard-court'),
     materials: timeline.materials, capped, showAvenue: available });
-  viewer.scene.add(doors.root);
+  viewer.env.shadows.movers.add(doors.root);
   // The detail layer (src/viewer/detail-layer.ts): near the eye, an object with a detailed form is drawn in it, built in a worker, its cheap form
   // folded out of the frame. With no object declaring one it starts no worker and draws nothing. Its programs are linked when its first form arrives,
   // for each way a frame draws, and no form enters before: a program linked in a walking frame stalled it 167 to 183 ms (work unit 35).
@@ -349,7 +353,7 @@ async function boot(mount: MountViewer, upload: UploadTexture): Promise<void> {
     // walker's physics steps instead, against the walker (Doors: Walking).
     const doorChange = doors.sync(query.shot || walk.active ? 0 : seconds, query.shot);
     if (doorChange !== 'none') {
-      if (doorChange === 'shadows') viewer.markShadowsDirty();
+      if (doorChange === 'shadows') viewer.markMoved();
       needsRender = true;
     }
     if (walk.active) {
@@ -362,7 +366,7 @@ async function boot(mount: MountViewer, upload: UploadTexture): Promise<void> {
     }
     const swung = doors.takeChange();
     if (swung !== 'none') {
-      if (swung === 'shadows') viewer.markShadowsDirty();
+      if (swung === 'shadows') viewer.markMoved();
       needsRender = true;
     }
     if (rig.update()) needsRender = true;
@@ -374,6 +378,9 @@ async function boot(mount: MountViewer, upload: UploadTexture): Promise<void> {
     if (detail.frame(rig.camera.position, viewer.cut.enabled ? viewer.cut.height : null, query.shot, forward)) needsRender = true;
     const waterStep = query.shot || stillWater.matches || document.hidden || readyMs === null ? 0 : seconds;
     if (viewer.water?.frame(rig.camera, viewer.cut.enabled, waterStep)) needsRender = true;
+    if (viewer.env.paintClouds(query.shot)) needsRender = true;
+    // The visitor's eye settles to the light it meets; a still picture shows it settled.
+    if (viewer.look(query.shot ? 0 : seconds, query.shot || frames < READY_FRAMES)) needsRender = true;
     artLabel.frame(walk.active, drawnView);
     shownArt = artLabel.id === null ? null : cardFor(artLabel.id);
     ui.sync(state());
@@ -421,6 +428,7 @@ async function boot(mount: MountViewer, upload: UploadTexture): Promise<void> {
     get detail() { return snapshot(detail.facts); },
     get water() { return snapshot(viewer.water?.facts ?? null); },
     get steel() { return snapshot(viewer.steelFacts([...timeline.materials, ...detail.materials])); },
+    get eye() { return snapshot({ stops: viewer.eye.stops, target: viewer.eye.target, light: viewer.eye.light }); },
     perf: Object.freeze({
       buildMs,
       get readyMs() { return readyMs; },

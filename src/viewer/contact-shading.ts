@@ -3,12 +3,14 @@
  * model's materials intact. Only the colour and depth drawn this frame enter the two filters.
  * The final draw is into the canvas, so screenshots, picking and the controls share a viewport.
  */
-import { DepthTexture, FogExp2, HalfFloatType, NearestFilter, RGFormat, ShaderMaterial, Vector2, Vector4, WebGLRenderTarget } from 'three';
-import type { Object3D, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { DepthTexture, FogExp2, HalfFloatType, Matrix3, NearestFilter, RGFormat, ShaderMaterial, Vector2, Vector4, WebGLRenderTarget } from 'three';
+import type { Object3D, PerspectiveCamera, Scene, Texture, WebGLRenderer } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { prepareTextures } from '../model/texture-uniform.js';
 import { BlendWindow, drawDistant } from './detail-blend.js';
 import type { DetailBlend } from './detail-blend.js';
+import { filmShader } from './light/film.js';
+import { skyPlace } from './light/sky-dome.js';
 import { linkContactPasses } from './startup.js';
 
 const vertexShader = /* glsl */ `
@@ -54,7 +56,7 @@ const occlusion = depth + /* glsl */ `
 
     // A spiral on the projected disc. The radius spans about a metre at room scale,
     // tightening at close range to keep enough samples under the lip of a frame.
-    float radius = min(1.45, 0.34 * z);
+    float radius = min(.9, .34 * z);
     float pixels = radius * size.y / (2. * lens.y * z);
     vec3 h = fract(gl_FragCoord.xyx * vec3(.1031, .103, .0973));
     h += dot(h, h.yzx + 33.33);
@@ -83,12 +85,22 @@ const occlusion = depth + /* glsl */ `
 const composite = depth + /* glsl */ `
   uniform sampler2D roomLight;
   uniform sampler2D contact;
-  uniform vec4 haze;
   uniform vec4 patchBox;
   #ifndef STORE_PATCH
     uniform sampler2D distantLight;
     uniform vec4 patchWeights;
     uniform vec4 limits[4];
+    uniform sampler2D clearSky;
+    uniform mat3 toWorld;
+    uniform float haze;
+    uniform float exposure;
+    ${filmShader}
+    ${skyPlace}
+
+    // Even noise between pixels, one step of the screen's 256 either way: long gradients in the sky stay free of bands.
+    float grain(vec2 p) {
+      return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715))));
+    }
   #endif
 
   float obscured(vec2 pixel, float z) {
@@ -119,15 +131,16 @@ const composite = depth + /* glsl */ `
       pixel += patchBox.xy;
     #endif
     vec2 uv = pixel / vec2(textureSize(roomDepth, 0));
-    vec3 scene = texture(roomLight, uv).rgb;
+    vec4 room = texture(roomLight, uv);
+    vec3 scene = room.rgb;
     float z = distanceAt(uv);
     if (z < 105.) {
       float ao = obscured(pixel, z);
-      scene *= max(vec3(.25), exp2(-ao * vec3(4.4, 4.6, 4.85)));
+      // Corners keep out the soft light alone, and the sun's beam falls where its shadow map says (./light/frame-shader.ts).
+      scene *= mix(vec3(1.), max(vec3(.12), exp2(-ao * vec3(5.6, 5.8, 6.1))), room.a);
     }
     #ifdef STORE_PATCH
       gl_FragColor = vec4(scene, min(z, 65000.));
-      return;
     #else
       // Blend the fully shaded light with its counterpart, before the
       // single display transform. Both include the same-frame occlusion.
@@ -143,21 +156,17 @@ const composite = depth + /* glsl */ `
           }
         }
       }
-    #endif
-    gl_FragColor = vec4(scene, 1.);
-    // The sky dome does not write depth and, like the direct path, skips ACES.
-    bool surface = texture(roomDepth, uv).r < 1.;
-    if (surface) {
-      #include <tonemapping_fragment>
-    }
+      // Haze is light too: the horizon's, from the side the eye looks to. The sky writes no depth and already holds its own.
+      if (texture(roomDepth, uv).r < 1.) {
+        vec3 ray = toWorld * vec3((uv * 2. - 1.) * lens.xy, -1.);
+        float extinction = z * haze * length(ray);
+        vec3 horizon = textureLod(clearSky, skyPlace(normalize(vec3(ray.x, .045 * length(ray.xz), ray.z))), 0.).rgb;
+        scene = mix(horizon, scene, exp(-extinction * extinction));
+      }
+      gl_FragColor = vec4(filmCurve(scene * exposure), 1.);
     #include <colorspace_fragment>
-    // Match the direct renderer's fog_fragment, which runs in the output colour space.
-    // At the edge of the ground the haze and untonemapped sky must have the same colour.
-    if (surface) {
-      float extinction = z * haze.w;
-      vec3 horizon = linearToOutputTexel(vec4(haze.rgb, 1.)).rgb;
-      gl_FragColor.rgb = mix(horizon, gl_FragColor.rgb, exp(-extinction * extinction));
-    }
+      gl_FragColor.rgb += (grain(pixel) - .5) / 255.;
+    #endif
   }
 `;
 
@@ -181,7 +190,10 @@ export class ContactShading {
   private readonly room = new WebGLRenderTarget(1, 1, { ...filtered, samples: 4, depthTexture: new DepthTexture(1, 1) });
   private readonly contact = new WebGLRenderTarget(1, 1, { ...filtered, format: RGFormat, depthBuffer: false });
   private readonly lens = new Vector4();
-  private readonly haze = new Vector4();
+  private readonly haze = { value: 0 };
+  private readonly toWorld = new Matrix3();
+  /** What the scene's light is multiplied by before the display curve (./light/eye.ts). */
+  readonly exposure = { value: 1 };
   private readonly size = new Vector2();
   private readonly estimate: FullScreenQuad;
   private readonly display: FullScreenQuad;
@@ -191,12 +203,13 @@ export class ContactShading {
   private primed = false;
   private linked = false;
 
-  constructor() {
-    const props = { vertexShader, depthTest: false, depthWrite: false };
+  constructor(clearSky: Texture) {
+    // The composite curves the light itself.
+    const props = { vertexShader, depthTest: false, depthWrite: false, toneMapped: false };
     const uniforms = { roomDepth: { value: this.room.depthTexture }, lens: { value: this.lens } };
     this.estimate = new FullScreenQuad(new ShaderMaterial({ ...props, uniforms, fragmentShader: occlusion }));
     const light = {
-      ...uniforms, haze: { value: this.haze }, roomLight: { value: this.room.texture }, contact: { value: this.contact.texture },
+      ...uniforms, roomLight: { value: this.room.texture }, contact: { value: this.contact.texture },
       patchBox: { value: this.mix.origin },
     };
     this.save = new FullScreenQuad(new ShaderMaterial({
@@ -205,7 +218,8 @@ export class ContactShading {
     this.display = new FullScreenQuad(new ShaderMaterial({
       ...props, fragmentShader: composite,
       uniforms: {
-        ...light, distantLight: { value: this.patch.texture }, patchWeights: { value: this.mix.weights }, limits: { value: this.mix.boxes },
+        ...light, clearSky: { value: clearSky }, toWorld: { value: this.toWorld }, haze: this.haze, exposure: this.exposure,
+        distantLight: { value: this.patch.texture }, patchWeights: { value: this.mix.weights }, limits: { value: this.mix.boxes },
       },
     }));
   }
@@ -247,7 +261,8 @@ export class ContactShading {
     this.contact.setSize(Math.ceil(width / 2), Math.ceil(height / 2));
     const p = camera.projectionMatrix.elements;
     this.lens.set(1 / p[0], 1 / p[5], p[10], p[14]);
-    this.haze.set(fog.color.r, fog.color.g, fog.color.b, fog.density);
+    this.haze.value = fog.density;
+    this.toWorld.setFromMatrix4(camera.matrixWorld);
     scene.fog = null;
     const room = (): void => {
       renderer.setRenderTarget(this.room);

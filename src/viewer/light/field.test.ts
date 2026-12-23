@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest';
+
+import { FIELD_BAKE, FIELD_GRIDS, FIELD_OPEN } from './field-shape.js';
+import { FieldReader, PROBE_FLOATS, WORDS, decodeProbe, encodeProbe, facing, packShared, packed, probesOf } from './field.js';
+import type { Grid } from './field.js';
+import { loadField } from './light-field.js';
+import { packWords, unpackWords } from './pack.js';
+
+/** A field of one grid whose every probe says `light(x)`. */
+function field(grid: Grid, light: (x: number, y: number, z: number) => number[]): FieldReader {
+  const texels = new Uint32Array(probesOf(grid) * WORDS);
+  for (let i = 0; i < probesOf(grid); i += 1) {
+    const [nx, ny] = grid.size;
+    encodeProbe(light(i % nx, Math.floor(i / nx) % ny, Math.floor(i / (nx * ny))), texels, i * WORDS);
+  }
+  return FieldReader.of({ grids: [grid], texels, open: FIELD_OPEN });
+}
+const FAR = [1.5, 1.5, 1.5, 1.5, 1.5, 1.5];
+const even = (v: number): number[] => [v, 0, 0, 0, v, 0, 0, 0, v, 0, 0, 0];
+
+describe('one probe in four words', () => {
+  it('comes back within its steps: light in 1 part of 256, leans in 1 of 127, distances in 1 of 15', () => {
+    const p = [0.041, 0.31, -0.82, 0.05, 0.037, 0.2, -0.7, 0.01, 0.022, 0, -1, 0, 0, 0.35, 1.5, 0.9, 1.5, 0.02];
+    const words = new Uint32Array(WORDS);
+    const back = new Float32Array(PROBE_FLOATS);
+    encodeProbe(p, words, 0);
+    decodeProbe(words, 0, back);
+    p.forEach((v, i) => {
+      const step = i >= 12 ? 0.05 : i % 4 === 0 ? 0.041 / 256 : 0.5 / 127;
+      expect(Math.abs((back[i] ?? 0) - v), `number ${String(i)}`).toBeLessThanOrEqual(step + 1e-6);
+    });
+  });
+  it('keeps black black and clamps what is too bright', () => {
+    expect(packShared(0, 0, 0)).toBe(0);
+    const words = new Uint32Array(WORDS);
+    const back = new Float32Array(PROBE_FLOATS);
+    encodeProbe([1e9, ...even(1).slice(1), ...FAR], words, 0);
+    decodeProbe(words, 0, back);
+    expect(back[0]).toBeGreaterThan(60_000);
+  });
+});
+
+describe('the light on a surface', () => {
+  it('is the mean in even light, whichever way it faces, and four times the mean square to one beam', () => {
+    for (const [x, y, z] of [[0, 1, 0], [1, 0, 0], [0, 0, -1]] as const) expect(facing(0.7, 0, 0, 0, x, y, z)).toBeCloseTo(0.7, 6);
+    expect(facing(1, 0, 1, 0, 0, 1, 0)).toBeCloseTo(4, 5);
+    expect(facing(1, 0, 1, 0, 0, -1, 0)).toBe(0);
+  });
+  it('is read between probes as they say', () => {
+    const grid: Grid = { origin: [0, 0, 0], spacing: [1, 1, 1], size: [4, 4, 4] };
+    const out = new Float32Array(3);
+    field(grid, (x) => [...even(1 + x), ...FAR]).irradiance(1.5, 1.5, 1.5, 0, 0, 1, out);
+    expect(out[1]).toBeCloseTo(2.5, 1);
+  });
+  it('does not come through a wall: a probe that sees less far than the point does not answer for it', () => {
+    const grid: Grid = { origin: [0, 0, 0], spacing: [1, 1, 1], size: [4, 4, 4] };
+    // A wall at x 1.4: the bright side's probes at 0 and 1 see 0.4 toward it, the dark side's at 2 and 3 see 0.6 back.
+    const room = field(grid, (x) => (x < 1.4 ? [...even(10), 1.5, x === 1 ? 0.4 : 1.4, 1.5, 1.5, 1.5, 1.5] : [...even(0.1), x === 2 ? 0.6 : 1.5, 1.5, 1.5, 1.5, 1.5, 1.5]));
+    const out = new Float32Array(3);
+    room.irradiance(1.5, 1.5, 1.5, 1, 0, 0, out);
+    expect(out[1]).toBeLessThan(0.12);
+    room.irradiance(1.3, 1.5, 1.5, -1, 0, 0, out);
+    expect(out[1]).toBeGreaterThan(9.5);
+  });
+});
+
+describe('the traced field', () => {
+  it('unpacks to the probes that were packed', () => {
+    const words = Uint32Array.from({ length: 4000 }, (_, i) => Math.imul(i, 2654435761) >>> 0);
+    expect(unpackWords(packWords(words))).toEqual(words);
+  });
+  it('has its grids side by side in one texture, none over another', () => {
+    const { size, at } = packed(FIELD_GRIDS);
+    const owner = new Uint8Array(size[0] * size[1] * size[2]);
+    FIELD_GRIDS.forEach((g, i) => {
+      const [ox, oy, oz] = at[i] ?? [0, 0, 0];
+      for (let z = 0; z < g.size[2]; z += 1) for (let y = 0; y < g.size[1]; y += 1) for (let x = 0; x < g.size[0]; x += 1) {
+        const k = ox + x + size[0] * (oy + y + size[1] * (oz + z));
+        owner[k] = (owner[k] ?? 0) + 1;
+      }
+    });
+    expect(Math.max(...size)).toBeLessThanOrEqual(256);
+    expect(owner.some((n) => n > 1)).toBe(false);
+  });
+  it('is whole, holds no broken number, and keeps the order of the visit: street, vestibule, hall', async () => {
+    const read = FieldReader.of(await loadField());
+    const out = new Float32Array(3);
+    const green = (x: number, y: number, z: number, n: readonly [number, number, number]): number => {
+      read.irradiance(x, y, z, ...n, out);
+      expect([...out].every((v) => Number.isFinite(v) && v >= 0), `light at ${String([x, y, z])}`).toBe(true);
+      return out[1] ?? 0;
+    };
+    const landing = green(0, 4, 4, [0, 1, 0]);
+    const vestibule = green(0, 4.2, -2.4, [0, 1, 0]);
+    const hall = green(6, 4.2, -17.6, [0, 1, 0]);
+    expect(landing).toBeGreaterThan(2 * vestibule);
+    expect(vestibule).toBeGreaterThan(2 * hall);
+    expect(hall).toBeGreaterThan(0.01);
+    expect(FIELD_BAKE.rays).toBeGreaterThanOrEqual(128);
+  });
+});

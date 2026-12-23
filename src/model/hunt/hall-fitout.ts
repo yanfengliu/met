@@ -3,7 +3,6 @@
  * and, from Kevin Roche's 1970 renovation, the round information desk with the tall arrangement in its central urn (P1).
  * Evidence: P1 (Daderot 2020) for the desk (about 6 m across, on the axis in the nave) and the niche flowers; P2 (TheCatalyst31 2025) for the lanterns.
  */
-import * as THREE from 'three';
 
 import type { StepDef } from '../../build/types.js';
 import { palette } from '../palette.js';
@@ -62,11 +61,6 @@ export const fitoutSteps: readonly StepDef[] = [
           kit.add(lanternFrame(), palette.bronze, m);
           kit.add(lanternGlobe(), hunt.lanternGlow, m);
         }
-      }
-      for (const x of [-13, 13]) {
-        const light = new THREE.PointLight(new THREE.Color('#ffe2b8'), 405, 70, 2);
-        light.position.set(x, 13.5, NAVE_MID_Z);
-        kit.light(light);
       }
     },
   },
