@@ -42,6 +42,7 @@ const shader = new ShaderMaterial({
     #endif
     varying vec3 waterPoint;
     varying vec3 waterNormal;
+    #include <fog_pars_fragment>
     // A compressed angular description of the banks of roof lights
     // and the west curtain wall, integrated over a subpixel highlight.
     float roof(vec3 r) {

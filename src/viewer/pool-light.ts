@@ -56,6 +56,7 @@ const fragmentShader = /* glsl */ `
   varying vec3 site;
   uniform sampler2D ripples;
   uniform sampler2D courtLight;
+  #include <fog_pars_fragment>
   uniform mat4 reflected;
   uniform vec4 pool;
   uniform vec3 posts[2];

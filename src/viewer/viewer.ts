@@ -79,10 +79,12 @@ export class Viewer {
     try {
       configureStage(renderer, {
         pixelRatio: window.devicePixelRatio, pixelRatioCap: MAX_PIXEL_RATIO,
-        toneMapping: CustomToneMapping, exposure: 1, colorSpace: SRGBColorSpace,
+        // Until the first frame sets the eye's: the reflection maps drawn before it hold plain light (./light/frame-shader.ts).
+        toneMapping: CustomToneMapping, exposure: 0, colorSpace: SRGBColorSpace,
         shadowType: PCFShadowMap, shadowAutoUpdate: false,
       });
       renderer.localClippingEnabled = true;
+      installFrame();
       await withSkyPrograms(renderer, () => {
         return boot((container, model) => new Viewer(container, model, renderer), map => {
           renderer.initTexture(map);
@@ -106,7 +108,6 @@ export class Viewer {
     r.domElement.dataset['testid'] = 'canvas';
     container.appendChild(r.domElement);
 
-    installFrame();
     installSunShadows();
     installField(model.light.grids, model.light.open);
     this.env = createEnvironment(r, this.scene, model.bounds, model.casterBounds, model.light);
@@ -209,13 +210,15 @@ export class Viewer {
   render(blends: readonly DetailBlend[] = []): void {
     const { renderer, scene, rig } = this;
     rig.updateClipping();
-    renderer.toneMappingExposure = this.eye.exposure;
-    if (this.contacts) this.contacts.exposure.value = this.eye.exposure;
+    // The reflections come first, as plain light (./light/frame-shader.ts).
+    renderer.toneMappingExposure = 0;
     if (!this.cut.enabled) this.env.shadows.follow(rig.camera.position);
     this.street?.update(rig.camera.position, this.cut.enabled);
     this.paving?.clear();
     this.water?.reflect(renderer, rig.camera);
     if (!this.cut.enabled) this.paving?.reflect(renderer, rig.camera);
+    renderer.toneMappingExposure = this.eye.exposure;
+    if (this.contacts) this.contacts.exposure.value = this.eye.exposure;
     if (this.contacts && !this.cut.enabled) this.contacts.render(renderer, scene, rig.camera, blends);
     else {
       renderer.render(scene, rig.camera);

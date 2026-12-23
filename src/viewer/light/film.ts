@@ -51,7 +51,38 @@ export function film(rgb: readonly [number, number, number]): [number, number, n
   }) as [number, number, number];
 }
 
+/** Exposed light over KNEE is squeezed toward KNEE + SPAN while the samples of a pixel are averaged; see `squeeze`. */
+const KNEE = 1;
+const SPAN = 3;
+
+/**
+ * What a sample of `peak` (its brightest channel, exposed) counts as while the four samples of a pixel are averaged. One sample of a sky thirty times as bright as the
+ * screen's white would drown three of the dark bar in front of it, and the bar's edge would show as steps. Below the knee light adds up as light.
+ */
+export function squeeze(peak: number): number {
+  const over = peak - KNEE;
+  return over > 0 ? KNEE + over / (1 + over / SPAN) : peak;
+}
+
+/** The reverse of `squeeze`. */
+export function release(peak: number): number {
+  const over = peak - KNEE;
+  return over > 0 ? KNEE + over / Math.max(0.02, 1 - over / SPAN) : peak;
+}
+
 const n = (v: number): string => v.toFixed(6);
+
+/** GLSL for both, on light times an exposure; at exposure 0 they leave the light alone. */
+export const squeezeShader = /* glsl */ `
+  vec3 squeezeLight(vec3 light, float exposure) {
+    float over = exposure * max(light.r, max(light.g, light.b)) - ${n(KNEE)};
+    return over > 0. ? light * (${n(KNEE)} + over / (1. + over / ${n(SPAN)})) / (${n(KNEE)} + over) : light;
+  }
+  vec3 releaseLight(vec3 light, float exposure) {
+    float over = exposure * max(light.r, max(light.g, light.b)) - ${n(KNEE)};
+    return over > 0. ? light * (${n(KNEE)} + over / max(.02, 1. - over / ${n(SPAN)})) / (${n(KNEE)} + over) : light;
+  }
+`;
 
 /** GLSL for `film`, given linear light times the exposure. */
 export const filmShader = /* glsl */ `

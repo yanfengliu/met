@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { sunDirection, SUN_AZIMUTH_DEG, SUN_ELEVATION_DEG } from '../sun.js';
 import { ClearSky, SUN_LIGHT } from './daylight.js';
-import { curve, film, uncurve } from './film.js';
+import { curve, film, release, squeeze, uncurve } from './film.js';
 import { installField } from './field-shader.js';
 import { FIELD_GRIDS, FIELD_OPEN } from './field-shape.js';
 import { installFrame } from './frame-shader.js';
@@ -53,6 +53,26 @@ describe('the film curve', () => {
     const red = film([0.6, 0.2, 0.1]);
     expect(red[0]).toBeGreaterThan(red[1]);
     expect(red[1]).toBeGreaterThan(red[2]);
+  });
+});
+
+describe('averaging the samples of a pixel', () => {
+  it('leaves light the screen can show as it is, keeps the order of what is brighter, and gives it back', () => {
+    for (const v of [0, 0.02, 0.5, 1]) expect(squeeze(v)).toBe(v);
+    let last = 1;
+    for (let v = 1.1; v < 60; v *= 1.2) {
+      const s = squeeze(v);
+      expect(s).toBeGreaterThan(last);
+      expect(s).toBeLessThan(4);
+      expect(release(s) / v).toBeCloseTo(1, 5);
+      last = s;
+    }
+  });
+  it('shows a dark bar\'s edge before a bright sky in steps the eye can tell apart', () => {
+    const steps = [0, 1, 2, 3, 4].map((sky) => curve(release((sky * squeeze(30) + (4 - sky) * squeeze(0.03)) / 4)));
+    for (let i = 1; i < 4; i += 1) expect((steps[i] ?? 0) - (steps[i - 1] ?? 0), `step ${String(i)}`).toBeGreaterThan(0.08);
+    const plain = [0, 1, 2, 3, 4].map((sky) => curve((sky * 30 + (4 - sky) * 0.03) / 4));
+    expect((plain[2] ?? 0) - (plain[1] ?? 0), 'averaged as raw light the second step is lost').toBeLessThan(0.03);
   });
 });
 

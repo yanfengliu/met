@@ -80,6 +80,7 @@ export function skyDome(clear: Texture | null, clouds: Texture | null, toSun: Ve
       uniform vec3 ground;
       uniform float withGround;
       varying vec3 vDirection;
+      #include <fog_pars_fragment>
       ${skyPlace}
       void main() {
         vec3 d = normalize(vDirection);

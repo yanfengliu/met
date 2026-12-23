@@ -9,7 +9,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { prepareTextures } from '../model/texture-uniform.js';
 import { BlendWindow, drawDistant } from './detail-blend.js';
 import type { DetailBlend } from './detail-blend.js';
-import { filmShader } from './light/film.js';
+import { filmShader, squeezeShader } from './light/film.js';
 import { skyPlace } from './light/sky-dome.js';
 import { linkContactPasses } from './startup.js';
 
@@ -86,6 +86,8 @@ const composite = depth + /* glsl */ `
   uniform sampler2D roomLight;
   uniform sampler2D contact;
   uniform vec4 patchBox;
+  uniform float exposure;
+  ${squeezeShader}
   #ifndef STORE_PATCH
     uniform sampler2D distantLight;
     uniform vec4 patchWeights;
@@ -93,7 +95,6 @@ const composite = depth + /* glsl */ `
     uniform sampler2D clearSky;
     uniform mat3 toWorld;
     uniform float haze;
-    uniform float exposure;
     ${filmShader}
     ${skyPlace}
 
@@ -132,7 +133,7 @@ const composite = depth + /* glsl */ `
     #endif
     vec2 uv = pixel / vec2(textureSize(roomDepth, 0));
     vec4 room = texture(roomLight, uv);
-    vec3 scene = room.rgb;
+    vec3 scene = releaseLight(room.rgb, exposure);
     float z = distanceAt(uv);
     if (z < 105.) {
       float ao = obscured(pixel, z);
@@ -210,7 +211,7 @@ export class ContactShading {
     this.estimate = new FullScreenQuad(new ShaderMaterial({ ...props, uniforms, fragmentShader: occlusion }));
     const light = {
       ...uniforms, roomLight: { value: this.room.texture }, contact: { value: this.contact.texture },
-      patchBox: { value: this.mix.origin },
+      patchBox: { value: this.mix.origin }, exposure: this.exposure,
     };
     this.save = new FullScreenQuad(new ShaderMaterial({
       ...props, fragmentShader: composite, defines: { STORE_PATCH: 1 }, uniforms: light,
@@ -218,7 +219,7 @@ export class ContactShading {
     this.display = new FullScreenQuad(new ShaderMaterial({
       ...props, fragmentShader: composite,
       uniforms: {
-        ...light, clearSky: { value: clearSky }, toWorld: { value: this.toWorld }, haze: this.haze, exposure: this.exposure,
+        ...light, clearSky: { value: clearSky }, toWorld: { value: this.toWorld }, haze: this.haze,
         distantLight: { value: this.patch.texture }, patchWeights: { value: this.mix.weights }, limits: { value: this.mix.boxes },
       },
     }));
