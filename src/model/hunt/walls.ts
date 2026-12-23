@@ -1,11 +1,9 @@
 /**
- * Hunt wing, the limestone walls (1898–1900): the pavilion's front wall in two layers (a rusticated skin with the arches' outer order and the niches,
- * and the thick body behind it with the inner order), its rusticated end piers, the flanking extensions' fronts, the side walls on the
+ * Hunt wing, the limestone walls (1898–1900): the pavilion's front wall in two layers (a smooth skin with the arches' outer order and the niches,
+ * and the thick body behind it with the inner order), its banded ends (./pier-parts.ts), the flanking extensions' fronts, the side walls on the
  * McKim, Mead & White seams, and the Great Hall's end and west walls that rise above the extensions' roofs.
- * Evidence: S7 (Schneider 2019) at 1:1 for the arches, piers and extensions; S9 (Epicgenius 2023 frame 30) for the end piers' rustication; floor map for the hall walls.
+ * Evidence: S7 (Schneider 2019) at 1:1 for the arches, piers and extensions; S7 and Hałun 2023 (fountain) for the banded ends; floor map for the hall walls.
  */
-import * as THREE from 'three';
-
 import type { Kit, StepDef } from '../../build/types.js';
 import { palette } from '../palette.js';
 import { wall, type Opening } from '../lib/index.js';
@@ -17,8 +15,6 @@ import {
   BACK_Z,
   BAY_X,
   CORNICE_TOP_Y,
-  END_PIER_FRONT_Z,
-  END_PIER_WIDTH,
   EXT_BASE_TOP_Y,
   EXT_FACE_Z,
   EXT_NORTH_X,
@@ -33,6 +29,7 @@ import {
   SECOND,
   ATTIC_BACK_Z,
   MAIN,
+  NICHE,
   PAIR_X,
   PAVILION_HALF,
   SEAM_PASSAGE_NORTH,
@@ -40,13 +37,15 @@ import {
   SLAB,
   STAIR_HALF,
   WALL_BACK_Z,
+  WALL_END_W,
+  WALL_END_X,
   WALL_Z,
-  COLUMN_TOP_Y,
 } from './dims.js';
+import { wallEnd } from './pier-parts.js';
 import { FOUNDATION_TOP } from './podium.js';
 import { at, box } from './shapes.js';
 
-/** Banded rustication: courses of 0.6 m with 9 cm channels 8 cm deep (S7, S9: the end piers' bands read from across the avenue). */
+/** Banded rustication on the flanks' base: courses of 0.6 m with 9 cm channels 8 cm deep (S7, S9). */
 const RUSTICATION = { course: 0.6, joint: 0.09, depth: 0.08 } as const;
 
 /**
@@ -59,50 +58,40 @@ export const STAIR_VAULT_SPRING_Y = 22.4;
 /** Top of the stair hall's walls, where its pitched roof sits. */
 export const STAIR_GABLE_TOP_Y = STAIR_VAULT_SPRING_Y + 3.69 + 0.3;
 
-/** The niches in the piers between the columns of each pair (S7: round-headed, 1.5 m wide, from Y 6.5 to 10.5). */
-export const NICHE = { width: 1.5, sill: 6.5, top: 10.5 } as const;
-
-const SKIN_HALF = PAVILION_HALF - END_PIER_WIDTH;
+const SKIN_HALF = WALL_END_X - WALL_END_W;
 const WALL_H = CORNICE_TOP_Y - LANDING;
+
+/** The niches' openings, 2 cm clear of the linings that fill them (./pier-parts.ts), as deep as the half drum needs behind the skin. */
+const nicheOpenings = (depth?: number): Opening[] =>
+  PAIR_X.map((x) => ({ shape: 'arch', x, y: NICHE.sill - 0.02 - LANDING, width: NICHE.width + 0.04, height: NICHE.top - NICHE.sill + 0.04, ...(depth === undefined ? {} : { depth }) }));
 
 function skinOpenings(): Opening[] {
   const arches: Opening[] = BAY_X.map((x) => ({ shape: 'arch', x, y: 0, width: ARCH_OUTER_SPAN, height: ARCH_SPRING_Y + ARCH_OUTER_SPAN / 2 - LANDING }));
-  const niches: Opening[] = PAIR_X.map((x) => ({ shape: 'arch', x, y: NICHE.sill - LANDING, width: NICHE.width, height: NICHE.top - NICHE.sill }));
-  return [...arches, ...niches];
+  return [...arches, ...nicheOpenings()];
 }
 
-/** The pavilion's front: skin (outer order, niches, rustication to the imposts) and body (inner order), both from the landing to the cornice top. */
+/** The pavilion's front: skin (outer order, niches) and body (inner order), both from the landing to the cornice top, and the banded ends. The piers between are smooth ashlar with fine joints (S7, S10). */
 function pavilionFront(kit: Kit): void {
-  const skin = wall({ width: 2 * SKIN_HALF, height: WALL_H, thickness: ARCH_SKIN, openings: skinOpenings(), rustication: { ...RUSTICATION, stop: ARCH_SPRING_Y - LANDING - 0.3 } });
+  const skin = wall({ width: 2 * SKIN_HALF, height: WALL_H, thickness: ARCH_SKIN, openings: skinOpenings(), detail: 'high' });
   kit.add(skin, palette.limestone, at(0, LANDING, WALL_Z));
   const body = wall({
     width: 2 * PAVILION_HALF - 0.04,
     height: WALL_H,
     thickness: -WALL_BACK_Z - ARCH_SKIN,
-    openings: BAY_X.map((x) => ({ shape: 'arch', x, y: 0, width: ARCH_INNER_SPAN, height: ARCH_SPRING_Y + ARCH_INNER_SPAN / 2 - LANDING })),
+    openings: [
+      ...BAY_X.map((x): Opening => ({ shape: 'arch', x, y: 0, width: ARCH_INNER_SPAN, height: ARCH_SPRING_Y + ARCH_INNER_SPAN / 2 - LANDING })),
+      ...nicheOpenings(NICHE.width / 2 + 0.06 - ARCH_SKIN),
+    ],
+    detail: 'high',
   });
   kit.add(body, palette.limestone, at(0, LANDING, WALL_Z - ARCH_SKIN));
+  for (const s of [-1, 1]) kit.add(wallEnd(FOUNDATION_TOP), palette.limestone, at(s * WALL_END_X, 0, WALL_Z, s < 0 ? -Math.PI / 2 : 0));
 }
 
-/** Rusticated end piers at the pavilion's corners: a front-banded and a side-banded block, each 1 cm inside the other's banded face. */
-function endPiers(kit: Kit): void {
-  const depth = END_PIER_FRONT_Z - EXT_FACE_Z;
-  const height = COLUMN_TOP_Y - LANDING;
-  const front = wall({ width: END_PIER_WIDTH - 0.01, height, thickness: depth - 0.01, rustication: RUSTICATION });
-  const side = wall({ width: depth - 0.01, height, thickness: END_PIER_WIDTH - 0.01, rustication: RUSTICATION });
-  for (const sign of [-1, 1]) {
-    const cx = sign * (PAVILION_HALF - END_PIER_WIDTH / 2) - sign * 0.005;
-    kit.add(front, palette.limestone, at(cx, LANDING, END_PIER_FRONT_Z));
-    kit.add(side, palette.limestone, at(sign * PAVILION_HALF, LANDING, (END_PIER_FRONT_Z + EXT_FACE_Z) / 2 - 0.005, (sign * Math.PI) / 2));
-  }
-}
+/** S7 at the pavilion's ends, read on the wings' own plane: openings 1.5 m wide with their heads at Y 9.12, 5.7 m either side of each wing's middle; the planting hides their sills. */
+export const EXT_WINDOW = { width: 1.5, sill: 5.4, height: 3.72, offset: 5.7, groundWidth: 1.3, groundSill: 1.2, groundHeight: 1.9 } as const;
 
-/** S7 at the pavilion's ends: the pediments' tops at about Y 11.6 (window 5.0 m from a sill at 5.4), windows 5.15 m either side of each wing's middle. */
-export const EXT_WINDOW = { width: 2.3, sill: 5.4, height: 5.0, offset: 5.15, groundWidth: 1.3, groundSill: 1.2, groundHeight: 1.9 } as const;
-/** S7: a recessed panel over each window (Y 14.3–16.1) and one between the caryatids. */
-export const EXT_PANEL = { width: 2.6, sill: 13.9, height: 2.2, centreWidth: 3.6, centreSill: 13.4, centreHeight: 3.6 } as const;
-
-/** One extension front, X from x0 to x1: rusticated base with ground-floor windows, two tall windows, three recessed panels, up to the parapet. */
+/** One extension front, X from x0 to x1: rusticated base with ground-floor windows and two tall windows, up to the parapet; its bands and panels are in ./pier-parts.ts. */
 function extensionFront(kit: Kit, x0: number, x1: number): void {
   const width = x1 - x0;
   const cx = (x0 + x1) / 2;
@@ -110,9 +99,7 @@ function extensionFront(kit: Kit, x0: number, x1: number): void {
   for (const s of [-1, 1]) {
     openings.push({ x: s * EXT_WINDOW.offset, y: EXT_WINDOW.groundSill, width: EXT_WINDOW.groundWidth, height: EXT_WINDOW.groundHeight });
     openings.push({ x: s * EXT_WINDOW.offset, y: EXT_WINDOW.sill, width: EXT_WINDOW.width, height: EXT_WINDOW.height });
-    openings.push({ x: s * EXT_WINDOW.offset, y: EXT_PANEL.sill, width: EXT_PANEL.width, height: EXT_PANEL.height, depth: 0.15 });
   }
-  openings.push({ x: 0, y: EXT_PANEL.centreSill, width: EXT_PANEL.centreWidth, height: EXT_PANEL.centreHeight, depth: 0.15 });
   // From the footings (below the site's excavation pad) to the parapet: openings and rustication are measured from grade, so shift them by the depth.
   const depth = -FOUNDATION_TOP;
   const shifted = openings.map((o) => ({ ...o, y: (o.y ?? 0) + depth }));
@@ -204,7 +191,6 @@ export const wallSteps: readonly StepDef[] = [
     detail: "Indiana limestone walls rise on the steel frame: the pavilion's thick front with its three arched openings and niches, its banded end piers, and the lower flanking wings.",
     build(kit) {
       pavilionFront(kit);
-      endPiers(kit);
       extensionFront(kit, EXT_SOUTH_X, -PAVILION_HALF);
       extensionFront(kit, PAVILION_HALF, EXT_NORTH_X);
       const top = EXT_PARAPET_Y;
@@ -216,8 +202,3 @@ export const wallSteps: readonly StepDef[] = [
     },
   },
 ];
-
-/** The pier between the columns of each pair: where the niches and panels sit. Used by the sculpture builder. */
-export function nicheCentres(): THREE.Vector3[] {
-  return PAIR_X.map((x) => new THREE.Vector3(x, NICHE.sill, WALL_Z - ARCH_SKIN));
-}

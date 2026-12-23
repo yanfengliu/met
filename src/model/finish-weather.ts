@@ -1,0 +1,235 @@
+/**
+ * A hundred and twenty years of weather on the Fifth Avenue front, drawn by the stone finishes (./finishes.ts): the courses the walls are laid in, the
+ * arches' voussoirs, each stone's own tone, black growth on tops and gutters, the rain's streaks under ledges, the splash at the foot of the walls, and
+ * the front steps' slabs, joints and wear.
+ * It is dirt and stain only: the light draws the shade. Everything is a function of the place in the world, so it runs on unbroken from piece to piece and
+ * holds still at a distance; carved stone brings its own soot (src/model/hunt/carve.ts), because only its maker knows where its hollows are.
+ * Evidence: Schneider 2019 (front-axis, zoomed): courses 0.47 m high with fine joints, some dark and some pale; stones of the pedestals from pale to
+ * brown, streaked under their edges; the uncarved blocks and the gutters grey to black in the same light that leaves the attic's wall pale; granite steps
+ * with dark joints about 2 m apart, a quarter as light as the attic's wall. The reflectances are estimates: sound limestone 0.45 to 0.5, blackened stone
+ * 0.05, treads 0.18, their edges 0.2 and the risers under them 0.11.
+ * All limestone and granite in the museum links this code, indoors too, and the page cannot start before it is linked (./finishes.ts), so it is written
+ * short: straight ramps where a curve would not show, choices instead of products of steps, and one sum for each ledge.
+ */
+import { HUNT_BAY, LANDING_Y, MAIN_FLOOR_Y, MMW_END_PAVILION_FRONT_Z, STEPS_TOP_Z } from './frame.js';
+import {
+  ARCH_INNER_SPAN,
+  ARCH_OUTER_SPAN,
+  ARCH_SPRING_Y,
+  EXT_BASE_TOP_Y,
+  EXT_FACE_Z,
+  EXT_NORTH_X,
+  EXT_SOUTH_X,
+  IMPOST_H,
+  PAVILION_HALF,
+  SCREEN_HEAD_Y,
+  SCREEN_Z,
+  WALL_END_BAND,
+  WALL_END_W,
+  WALL_END_X,
+} from './hunt/dims.js';
+import { LANDING_DEPTH, LANDING_HALF_WIDTH, LANDING_ROWS, RISER, TREAD_DEPTH } from './site/flight.js';
+
+const f = (x: number): string => x.toFixed(4);
+
+/** Whether a row is a landing, and the number of landings above it. */
+const rowIsLanding = LANDING_ROWS.map((k) => `abs(row - ${f(k)}) < .1`).join(' || ');
+const landingsAbove = LANDING_ROWS.map((k) => `step(${f(k + 0.5)}, row)`).join(' + ');
+/** A span as its middle and half its length. */
+const span = (from: number, to: number): string => `${f((from + to) / 2)}, ${f((to - from) / 2)}`;
+
+export const weatherFunctions = /* glsl */ `
+  // Blackened stone, a brown black, and the buff that a century gives clean Indiana limestone, both linear.
+  const vec3 CRUST = vec3(.044, .039, .032);
+  const vec3 PATINA = vec3(.965, .93, .865);
+
+  /** 0 at a, 1 at b and straight between them. */
+  float ramp(float a, float b, float x) {
+    return clamp((x - a) / (b - a), 0., 1.);
+  }
+
+  /** Whether x lies within a span, given as its middle and half its length. */
+  bool amid(float x, vec2 span) {
+    return abs(x - span.x) < span.y;
+  }
+
+  /** How far p lies along the avenue past the ends of the pavilion's flanks, where the links begin. */
+  float past(vec3 p) {
+    return max(p.x - ${f(EXT_NORTH_X)}, ${f(EXT_SOUTH_X)} - p.x);
+  }
+
+  /**
+   * 1 on the stone that faces the avenue's weather: the pavilion, its flanks and the links beside them, and the end pavilions' fronts; 0 indoors. As high as
+   * there are openings, indoors begins at their glass and doors, so that no rain runs down a reveal, or the back of a screen, that is seen from the hall.
+   */
+  float avenueFront(vec3 p) {
+    float x = abs(p.x);
+    bool over = p.y > ${f(ARCH_SPRING_Y + ARCH_INNER_SPAN / 2 + 0.15)};
+    float shut = x > 89. ? (over ? 9.2 : ${f(MMW_END_PAVILION_FRONT_Z - 0.42)}) : over ? -2.7 : past(p) > .02 ? ${f(EXT_FACE_Z - 0.37)} : x > ${f(PAVILION_HALF - 0.3)} ? ${f(EXT_FACE_Z - 0.3)}
+      // The pavilion's lunettes, the windows behind its side banners, its doors. Each bound lies clear of a face, or rounding would speckle the face.
+      : p.y > ${f(SCREEN_HEAD_Y + 0.02)} ? ${f(SCREEN_Z - 0.13)} : x > ${f(ARCH_INNER_SPAN / 2 + 0.15)} ? ${f(SCREEN_Z + 0.07)} : ${f(SCREEN_Z - 0.5)};
+    return clamp((p.z - shut) * (over ? 5. : 100.), 0., 1.);
+  }
+
+  /** Strands of rainwater down a wall, 0 to 1: a broad field says where it runs, a fine one parts the strands. */
+  float strands(float along, float y) {
+    float broad = texture(finishGrain, vec2(along * .083 + .57, y * .011)).r;
+    float fine = texture(finishGrain, vec2(along * .41, y * .023 + .31)).r;
+    return smoothstep(.43, .7, .45 * broad + .55 * fine);
+  }
+
+  /** The bed joints' height and phase, and the stones' length, of the wall at p. */
+  vec3 bond(vec3 p) {
+    float x = abs(p.x);
+    // The links and the end pavilions keep the building's common course; the pavilion's walls and the flanks above their base have the pavilion's.
+    if (past(p) > .02) return vec3(.53, 0., 1.34);
+    vec3 course = vec3(.47, 5.85, 1.72);
+    // Banded courses follow the channels cut between them: the flanks' base, the wall's ends and the podium.
+    if (x > ${f(PAVILION_HALF)} + .02 && p.y < ${f(EXT_BASE_TOP_Y)}) course = vec3(.6, 0., 1.6);
+    if (x > ${f(WALL_END_X - WALL_END_W)} && x < ${f(WALL_END_X)} + .02 && p.z > -1.99) course = vec3(${f(WALL_END_BAND.pitch)}, ${f(WALL_END_BAND.top + WALL_END_BAND.high / 2)}, 1.24);
+    if (p.z > .4 && p.y < ${f(LANDING_Y)}) course = vec3(.68, ${f(LANDING_Y - 0.98)}, 1.9);
+    if (p.z > .4 && p.y > ${f(LANDING_Y)} && p.y < 5.32) course = vec3(.45, 4.6, 1.85);
+    return course;
+  }
+
+  /**
+   * How much the ledge over p has let run down onto it: each ledge's height, how fast its stain fades in 1 over metres, and how much of it there is. 'bay' is
+   * how far p stands from the middle of its arch. A soffit that lies at a ledge's height takes none.
+   */
+  float ledges(vec3 p, float bay) {
+    float x = abs(p.x), y = p.y;
+    float proud = step(.4, p.z);
+    vec3 ledge = x < ${f(WALL_END_X + 1.5)} && p.z > -1.95
+      ? y > 25.2 ? vec3(26.2, 1.82, .75) : y > 21.7 ? vec3(24.99, .91, .16)
+        : y > 5.3 ? (p.z > 1.2 ? vec3(16.6, .455, .3) : vec3(${f(ARCH_SPRING_Y - IMPOST_H)}, 1., .45 * step(abs(bay - 5.25), 1.05) * step(p.z, .5)))
+        : y > 3.92 ? vec3(5.3, 2.5, .7 * proud) : y > ${f(LANDING_Y)} ? vec3(3.9, 5., .6) : vec3(${f(LANDING_Y - 0.3)}, 1.25, .8 * proud)
+      // The flanks: their cornices, the sills of their four windows (./hunt/walls.ts EXT_WINDOW), the cap of their base.
+      : past(p) < .02 ? y > 17.62 ? vec3(21.03, 1., .35) : y > 5.2 ? vec3(17.62, 1., .5) : y > 4.7 ? vec3(5.2, 2., .55 * step(abs(abs(x - 39.97) - 5.7), 1.3)) : vec3(4.7, 1.2, .62)
+      // The links and the end pavilions: a cornice or an architrave, and the cap of their base.
+      : y < 4.08 ? vec3(4.08, 1.2, .62) : vec3(x > 89. ? (y > 17. ? 21.6 : 16.61) : y > 13.2 ? 16.83 : 12.87, 1., .5);
+    return ledge.z * step(y, ledge.x - .004) * exp(min(0., y - ledge.x) * ledge.y);
+  }
+`;
+
+/**
+ * Dressed limestone. Indoors and on the building's other sides it is laid in one plain course; on the avenue front it takes the pavilion's own courses,
+ * its arches' voussoirs and the weather.
+ */
+export const weatheredAshlar = /* glsl */ `
+  float front = avenueFront(p);
+  vec3 course = front > 0. ? bond(p) : vec3(.53, 0., 1.34);
+  vec2 blockSize = course.zx;
+  // Joints are read along whatever runs level there, so those of a running moulding cross it along its run, however its face leans.
+  bool alongZ = axis.x > axis.z;
+  float level = alongZ ? p.z : p.x;
+  vec3 reach = fwidth(p);
+  vec2 q = vec2(level, p.y - course.y) / blockSize;
+  q.x += fract(.5 * floor(q.y));
+  float close = ramp(.6, .15, pitch / blockSize.y);
+
+  // Round the great arches the stones are voussoirs: nineteen to the half circle, with the key at the crown.
+  vec2 spoke = vec2(p.x - ${f(HUNT_BAY)} * clamp(floor(p.x / ${f(HUNT_BAY)} + .5), -1., 1.), p.y - ${f(ARCH_SPRING_Y)});
+  float radius = length(spoke);
+  bool ring = spoke.y > 0. && amid(radius, vec2(${span(ARCH_INNER_SPAN / 2 - 0.15, ARCH_OUTER_SPAN / 2 + 0.8)})) && amid(p.z, vec2(${span(-1.32, 0.3)})) && abs(p.x) < 24.;
+  float fan = atan(spoke.x, max(spoke.y, 1e-4)) * 6.0479 + .5;
+  vec2 cover = jointCover(ring ? vec2(fan, .5) : q, ring ? vec2(radius * .16535, 1e3) : blockSize,
+    ring ? vec2(max(reach.x, max(reach.y, reach.z))) : vec2(alongZ ? reach.z : reach.x, reach.y), .005 - .001 * front);
+  // Carved stone says which joints cross it: all of them, none, or only the upright ones of a running moulding, which has none on its flat tops.
+  float broad = max(axis.x, axis.z);
+  bool coursed = vCarving.y < .5;
+  float whole = coursed ? (ring ? 1. : ramp(.9998, 1., broad)) * close : 0.;
+  float seam = coursed ? whole * max(cover.x, cover.y) : amid(vCarving.y, vec2(2., .5)) && broad > .05 ? close * cover.x : 0.;
+  float split = step(2.5, vCarving.y);
+  // Two numbers to a stone, one for its tone and one for its hue.
+  float seed = stoneSeed(ring ? vec2(floor(fan) + 31., 7.) : floor(q));
+  vec2 stone = whole * (vec2(seed, fract(seed * 61.7)) - .5);
+
+  // Indoors: the plain course, as it was laid.
+  vec3 plain = diffuseColor.rgb * (1. + cloud * .15 + fleck * .16 + stone.x * .094 - .38 * seam);
+
+  // On the front: the strands are read along whatever runs level there, a wall or a moulding, and round a shaft along both its directions. A rough stone
+  // leans a little everywhere, so its face is read along the way it mostly runs.
+  vec2 turning = axis.xz + fwidth(vBuildingNormal.xz);
+  float along = split > .5 ? level : turning.x < .002 ? p.x : turning.y < .002 ? p.z : p.x + p.z;
+  // Each storey of the front has its own strands: water that left one ledge falls clear of the next. The heights lie just off the level faces there.
+  float storey = dot(step(vec4(5.31, 13.29, 18.01, 21.69), vec4(p.y)), vec4(1.));
+  float run = strands(along + 5.3 * storey, p.y);
+  // On stone left rough half of it lies in patches, a little longer than high. Nothing runs along a soffit or a top: there it lies in clouds.
+  run = mix(run, .4 * run + .6 * ramp(.27, .73, texture(finishGrain, vec2(along, 1.6 * p.y) * .29 + .4).r), split);
+  run = mix(run, .1 + .75 * texture(finishGrain, p.xz * .37 + .11).r, ramp(.66, .9, axis.y));
+  float top = ramp(.45, .75, vBuildingNormal.y);
+  float patches = texture(finishGrain, (top > .5 ? p.xz : vec2(along, p.y)) * .061 + .2).r - .5;
+  float grit = texture(finishGrain, uv * 4.3).b - .5;
+  float uneven = 1.2 * patches + .3 * cloud;
+  // The pedestals' stones are the most unlike: replaced ones pale, old ones brown.
+  bool pavilion = abs(p.x) < 32.;
+  stone *= pavilion && p.z > .4 && amid(p.y, vec2(${span(LANDING_Y - 0.02, 5.32)})) ? vec2(.34, .2) : vec2(.15, .09);
+  float tone = stone.x + .07 * vBlock + dot(vec4(patches, cloud, fleck, grit), vec4(.2, .12, .14, .1));
+  float hue = stone.y + .1 * patches;
+  float mortar = -.42 + .52 * ramp(.43, .59, grain.r + patches);
+  vec3 worn = diffuseColor.rgb * PATINA * (1. + tone + seam * mortar) * (1. + hue * vec3(.5, 0., -1.));
+
+  // A film of city dust over everything, thickest at the street; the attic, open to the rain, is the cleanest. The entablature's breaks stand out into the
+  // traffic's air, and shelter themselves.
+  vec3 height = clamp((p.y - vec3(5., 17.8, 21.6)) * vec3(.5, 2.5, 5.), 0., 1.);
+  worn = mix(worn, CRUST * 2., (1. - height.z) * (.58 - .41 * height.x + (p.z > .3 ? .18 * height.y : 0.)));
+
+  float soot = vCarving.x;
+  // Heavy soot closes to a crust; where it is thin the strands wash it into streaks.
+  float dirt = max(0., soot * (.95 + .35 * soot + uneven * (1.25 - soot) + 1.9 * (1. - soot) * (run - .3)));
+  dirt = min(dirt, .98 - .0324 / max(.18, dirt - .62));
+  // Where a crust stands upright, as on the gutters, showers rinse threads of it pale again.
+  float rinsed = ramp(.53, .67, .45 * texture(finishGrain, vec2(along * .17 + .7, p.y * .03)).r + .55 * texture(finishGrain, vec2(along * 2.3, p.y * .06)).r);
+  dirt *= 1. - .32 * rinsed * ramp(.42, .73, soot) * (1. - top) * (1. - split);
+  // Plain ledges, which no maker marked, grow dark on top; under them the rain draws its strands.
+  float clean = 1. - max(dirt, soot < .001 ? top * (p.y > 4.3 ? .62 + uneven : .2) : 0.);
+  clean *= 1. - clamp(1.35 * run * ledges(p, abs(spoke.x)) * (1. - top), 0., .8);
+  // Salt and street water splash the lowest courses, on the pavilion's landing and at the plaza.
+  float splash = p.y < 5. ? exp(-max(0., pavilion && p.y > ${f(LANDING_Y - 0.02)} ? (p.y - ${f(LANDING_Y)}) * 4.55 : 2. * p.y)) : 0.;
+  clean *= 1. - splash * (.34 + uneven);
+  // The crust is uneven itself: dense where it is old, thin where it has scaled or the rain has worn it.
+  worn = mix(CRUST * max(.4, .69 + uneven + .5 * grit + .9 * run), worn, clamp(clean, .02, 1.));
+
+  diffuseColor.rgb = mix(plain, worn, front);
+  polish = front * .08 * (1. - clean);
+`;
+
+/** Granite; on the front steps, laid in slabs with joints, worn at the nosings and dirty in the corners, the risers darker than the treads. */
+export const weatheredGranite = /* glsl */ `
+  diffuseColor.rgb *= 1. + .15 * cloud + .42 * fleck + .23 * (texture(finishGrain, 1.8 * uv).b - .5);
+  vec2 past = vec2(p.z - ${f(STEPS_TOP_Z)}, abs(p.x) - ${f(LANDING_HALF_WIDTH)});
+  float outward = max(past.x, past.y);
+  bool flight = p.z > 3.49 && outward < 11.06 && amid(p.y, vec2(${span(-0.2, LANDING_Y + 0.01)}));
+  // The paving runs on over the pavilion's own podium to the doors. So do the three steps up to them and their threshold, cut from the darker granite.
+  bool paving = amid(p.z, vec2(${span(-0.55, 3.52)})) && amid(p.y, vec2(${span(LANDING_Y - 0.07, LANDING_Y + 0.01)})) && abs(p.x) < 31.;
+  bool inner = amid(p.z, vec2(${span(-1.55, 0.05)})) && amid(p.y, vec2(${span(LANDING_Y + 0.01, MAIN_FLOOR_Y + 0.01)})) && abs(p.x) < 24.;
+  bool tread = vBuildingNormal.y > .5;
+  float row = p.z < 3.5 ? 0. : floor((${f(LANDING_Y)} - p.y) / ${f(RISER)} + (tread ? .5 : .02));
+  // Where the row starts, out from the landing's edge, and how deep it is.
+  float later = ${landingsAbove};
+  float start = (row - 1. - later) * ${f(TREAD_DEPTH)} + later * ${f(LANDING_DEPTH)};
+  float across = (outward - start) / (${rowIsLanding} ? ${f(LANDING_DEPTH)} : ${f(TREAD_DEPTH)});
+  // Past the corner line the rows run along the other side; the top landing has no sides.
+  bool side = past.y > past.x && row > .5;
+  float along = (tread ? side : axis.x > .5) ? p.z : p.x;
+  // Slabs about 1.9 m long, each row's joints where they fell; the top landing is paved in half bond.
+  bool paved = tread && row < .5;
+  vec2 lay = paved ? vec2(p.x / 1.5 + fract(.5 * floor(p.z / .92)), p.z / .92) : vec2(along / 1.9 + stoneSeed(vec2(row, 3.)), .5);
+  vec2 cover = jointCover(lay, paved ? vec2(1.5, .92) : vec2(1.9, 1e3), vec2(pitch), .0035);
+  float seam = max(cover.x, cover.y) * ramp(.5, .12, pitch);
+  float cut = stoneSeed(vec2(floor(lay.x), row * 7. + floor(lay.y) + (side ? 53. : 0.))) - .5;
+  float patches = texture(finishGrain, vec2(p.x + .4 * p.z, p.z - 1.7 * p.y) * .067).r - .5;
+  float run = strands(along * 1.7 + 2.9 * row, p.y);
+  // Feet polish the nosing pale; dirt stays in the corner behind it and runs down the riser from the joints.
+  bool stepped = tread && !paved;
+  float nosing = stepped ? ramp(.86, .97, across) : 0.;
+  float corner = stepped ? ramp(.22, 0., across) : 0.;
+  // The top two centimetres of each edge are worn pale by shoes, and the foot of each riser is black with what they leave.
+  float drop = inner ? mod(p.y - ${f(LANDING_Y)}, ${f((MAIN_FLOOR_Y - LANDING_Y) / 3)}) : row * ${f(RISER)} - ${f(LANDING_Y)} + p.y + ${f(RISER)};
+  float upright = -.06 - .2 * run + .25 * ramp(.035, .02, ${f(RISER)} - drop) - .3 * ramp(.05, 0., drop);
+  float worn = 1. + .17 * cut + .5 * patches + .1 * nosing - .2 * corner - .5 * seam + (tread ? 0. : upright);
+  if (flight || paving || inner) {
+    diffuseColor.rgb *= worn * (tread && inner ? vec3(.86, .88, .915) : vec3(.53, .543, .563));
+    polish = .05 * corner - .08 * nosing + .1 * seam;
+  }
+`;

@@ -1,6 +1,6 @@
-/** Fifth Avenue entrance. See exterior.md S8 and S10. The leaf instance supplies both the
- * reflection plane and the local coordinates for wear. The metal on the jamb stays still. */
-import type { MeshStandardMaterial } from 'three';
+/** Fifth Avenue entrance. See exterior.md S8 and S10. The leaf instance supplies the local
+ * coordinates for wear. The metal on the jamb stays still. */
+import type { MeshPhysicalMaterial, MeshStandardMaterial } from 'three';
 
 import { grainTile } from '../finish-grain.js';
 
@@ -38,59 +38,25 @@ export function agedBronze<T extends MeshStandardMaterial>(metal: T, moving: boo
   return metal;
 }
 
-// The reflection samples an analytical view through the stone reveal. The arch is open to
-// the sky above the trees and buildings. Behind the moving leaf is the warm shaded hall.
-const reflected = /* glsl */ `
-  vec3 toEye = normalize(vViewPosition);
-  vec3 R = inverseTransformDirection(reflect(-toEye, normal), viewMatrix);
-  vec3 here = cameraPosition - (vec4(vViewPosition, 0.) * viewMatrix).xyz;
-  float mu = clamp(dot(normal, toEye), 0., 1.);
-  float F = .044 + .956 * pow(1. - mu, 5.);
-  float front = smoothstep(.01, .21, R.z);
-  vec3 atArch = here + R * (max(0., -here.z) / max(.01, R.z));
-  float reveal = abs(atArch.x);
-  float port = (1. - smoothstep(4.05, 4.16, reveal)) * front;
-  // Daylight between the buildings across Fifth Avenue. A few degrees either side
-  // of the axis the glass sees mostly the street wall, even on the upper panes.
-  float bearing = R.x / max(.01, R.z);
-  float skyline = 1. - smoothstep(.092, .115, abs(bearing - .038));
-  float facade = mix(.005, .024, smoothstep(-.38, .41, bearing));
-  port *= mix(facade, 1., skyline);
-  float azimuth = atan(R.x, R.z);
-  vec2 angular = vec2(azimuth, R.y);
-  vec3 crown = texture(patina, angular * vec2(.86, 1.3)).rgb;
-  float twigs = texture(patina, angular * 2.65).b - .5;
-  // The gap follows the street axis between the crowns. Sunlit paving continues
-  // the streak of daylight below the horizon where the glass faces the street.
-  float gap = 1. - smoothstep(.02, .123, abs(azimuth - .046));
-  float top = .066 - .174 * gap + .024 * sin(azimuth * 13.) + (crown.r - .5) * .14 + twigs * .044;
-  float haze = .015 + min(.08, fwidth(top) * .82);
-  float skylight = smoothstep(top - haze, top + haze, R.y);
-  vec3 sky = mix(vec3(2.12, 2.39, 2.55), vec3(.52, .85, 1.4), smoothstep(.15, .85, R.y));
-  vec3 trees = vec3(.039, .078, .041) * (.43 + 1.1 * crown.g + .51 * twigs);
-  vec3 street = mix(vec3(.36, .346, .304), trees, smoothstep(-.25, -.09, R.y));
-  vec3 daylight = mix(vec3(.64, .62, .57), sky, smoothstep(-.18, .08, R.y));
-  vec3 outside = mix(street, daylight, skylight);
-  // A column cuts off a narrow strip of reflected sky on the edge of an oblique pane.
-  vec2 ray = normalize(R.xz + vec2(0., .00001));
-  vec2 column = vec2(sign(atArch.x) * 1.2, -1.2) - here.xz;
-  float intercept = length(column - ray * max(0., dot(column, ray)));
-  port *= smoothstep(.278, .306, intercept);
-  vec3 mirror = mix(vec3(.024, .025, .031) * (.89 + .21 * crown.g), outside, port);
-  float clear = smoothstep(.6, 2.8, length(vViewPosition));
-  float tint = mix(.938, .974, smoothstep(6.55, 6.85, here.y));
-  float block = mix(.43, tint, clear) * mix(.44, 1., front);
-  vec3 reflection = mirror * (.24 + .76 * F) + .13 * totalSpecular;
-  diffuseColor.a = mix(block, .95, F);
-  outgoingLight = vec3(.005, .008, .011) + reflection / diffuseColor.a;
-`;
-
-export function entrancePane<T extends MeshStandardMaterial>(pane: T): T {
-  pane.customProgramCacheKey = () => 'met-door-pane';
+/**
+ * The front's door and lunette glass: ordinary dark glass, smooth, with next to no colour of its own. A pane passes what `opacity` leaves (the palette's, which
+ * the traced light reads too) less what it mirrors at this angle, and what it mirrors stands over that undimmed; three.js would dim it by the opacity. One
+ * sheet is drawn for a pane's two faces, so its index is 1.8, whose mirror at a right angle, 8%, is what two faces of glass at 1.5 send back.
+ */
+export function clearPane<T extends MeshPhysicalMaterial>(pane: T): T {
+  pane.color.set('#0b0e0f');
+  pane.roughness = .03;
+  pane.ior = 1.8;
+  pane.envMapIntensity = 1;
+  pane.customProgramCacheKey = () => 'met-clear-pane';
   pane.onBeforeCompile = (shader) => {
-    shader.uniforms['patina'] = { value: grainTile() };
-    shader.fragmentShader = 'uniform sampler2D patina;\n' + shader.fragmentShader
-      .replace('#include <opaque_fragment>', reflected + '\n#include <opaque_fragment>');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', /* glsl */ `
+      float paneSlant = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 5.);
+      float paneMirror = mix(material.specularColor.g, 1., paneSlant);
+      diffuseColor.a = 1. - (1. - diffuseColor.a) * (1. - paneMirror);
+      outgoingLight /= diffuseColor.a;
+      #include <opaque_fragment>
+    `);
   };
   return pane;
 }

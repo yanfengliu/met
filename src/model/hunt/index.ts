@@ -4,6 +4,7 @@
  * in constructional order: foundations and podium, walls, the order, arches and glazing, entablature, attic and blocks, sculpture, then the Great Hall's
  * floor, piers, balcony, arches, domes, end vaults and fit-out, the Grand Staircase, the galleries, and the roofs.
  * Chapter `roche-steps-lehman-1975`: Roche's 1970 information desk in the Great Hall, built in that era.
+ * Chapter `koch-plaza-2014`: the banners in the front's arches (./banners.ts), which the plaza's list hangs (src/model/site/index.ts).
  * Each array's steps must name the chapter given in its comment (src/build/sequence.test.ts checks it).
  */
 import type { StepDef } from '../../build/types.js';

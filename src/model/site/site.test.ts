@@ -15,12 +15,12 @@ import { ALLEE_TREES_PER_ROW, FOOTPRINT_AREA_M2, LANDING_Y, STEP_RISER, STEP_TRE
 import { insideFootprint } from './footprint.js';
 import { fountainParts, JET_LANDING, NOZZLE_RADIUS } from './fountain.js';
 import { PAD_Y, groundGeometry } from './grid.js';
-import { frontSteps1970, plaza2014Steps, siteSteps } from './index.js';
+import { frontSteps1970, kochPlazaSteps, siteSteps } from './index.js';
 import { siteMaterials } from './materials.js';
 import { stepRows } from './steps.js';
 
 const KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const ALL: readonly StepDef[] = [...siteSteps, ...frontSteps1970, ...plaza2014Steps];
+const ALL: readonly StepDef[] = [...siteSteps, ...frontSteps1970, ...kochPlazaSteps];
 const collected = new Map<string, CollectedStep>(ALL.map((s) => [s.id, collectStep(s)]));
 const pieces = (id: string): CollectedStep['pieces'] => collected.get(id)?.pieces ?? [];
 
@@ -41,7 +41,7 @@ describe('site steps', () => {
     expect(ALL.filter((s) => (s.detail?.length ?? 0) > 200).map((s) => s.id)).toEqual([]);
     expect(siteSteps.map((s) => s.chapter)).toEqual(siteSteps.map(() => 'site'));
     expect(frontSteps1970.map((s) => [s.chapter, s.year])).toEqual(frontSteps1970.map(() => ['roche-steps-lehman-1975', '1970']));
-    expect(plaza2014Steps.map((s) => [s.chapter, s.year])).toEqual(plaza2014Steps.map(() => ['koch-plaza-2014', '2014']));
+    expect(kochPlazaSteps.map((s) => [s.chapter, s.year])).toEqual(kochPlazaSteps.map(() => ['koch-plaza-2014', '2014']));
     expect(ids).toEqual([
       'site-terrain',
       'site-pad',

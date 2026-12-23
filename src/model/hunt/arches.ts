@@ -1,8 +1,9 @@
 /**
- * Hunt facade, the three great arches and the openings: archivolts and impost blocks on the wall face, the screens inside each arch (pilasters and two small
- * Ionic columns, the door entablature, the banner panel, the transom and the lunette's mullions), the railings on the landing, then all the glazing.
+ * Hunt facade, the three great arches and the openings: each arch's dressed stone (./arch-parts.ts, ./lunette.ts), the screens inside them (pilasters and
+ * two small Ionic columns, the entrance's entablature, the wall behind the banner), the railings on the landing, then all the glazing and the lunettes'
+ * lattices.
  * Evidence: S7 (Schneider 2019) at 1:1 (outer order 10.2 m, inner order 8.3 m springing at Y 13.3; screen members and heights), S10 (PerpetualTraveler 2022)
- * for the Ionic screen columns and the Greek-key door entablature.
+ * for the Ionic screen columns and the Greek key over the doors.
  */
 import * as THREE from 'three';
 
@@ -10,22 +11,18 @@ import type { Kit, StepDef } from '../../build/types.js';
 import { doorTag } from '../doors.js';
 import { palette } from '../palette.js';
 import { PLINTH_WIDTH } from '../lib/column.js';
-import { archivolt, barrelVault, columnParts, doorUnit, MeshBuilder, moulding, surround, windowUnit } from '../lib/index.js';
+import { doorUnit, MeshBuilder, windowUnit } from '../lib/index.js';
 import { sweepInto } from '../lib/sweep.js';
 import type { DoorParts } from '../lib/window.js';
+import { archDressing, entranceDressing } from './arch-parts.js';
+import { doorColumn, hallColumn } from './column-parts.js';
 import {
-  ARCH_CROWN_Y,
   ARCH_INNER_SPAN,
-  ARCH_OUTER_SPAN,
-  ARCH_SKIN,
   ARCH_SPRING_Y,
-  ARCHIVOLT_BAND,
   BAY_X,
   EXT_FACE_Z,
   EXT_NORTH_X,
   EXT_SOUTH_X,
-  IMPOST_H,
-  IMPOST_W,
   LANDING,
   MAIN,
   PAIR_X,
@@ -33,18 +30,19 @@ import {
   PEDESTAL_BASE_W,
   SCREEN_ENTABLATURE_TOP_Y,
   SCREEN_HEAD_Y,
+  SCREEN_PILASTER,
   SCREEN_Z,
-  TRANSOM_BOTTOM_Y,
-  TRANSOM_TOP_Y,
+  SILL_FOOT_Y,
   WALL_Z,
 } from './dims.js';
+import { lunetteGlass, lunetteLattice, LUNETTE_FACE_Z } from './lunette.js';
 import { hunt } from './materials.js';
-import { at, box, lunetteGrille, UNIT_BOX } from './shapes.js';
+import { at, box, UNIT_BOX } from './shapes.js';
+import { flankWindow } from './pier-parts.js';
 import { EXT_WINDOW } from './walls.js';
 
 const HALF = ARCH_INNER_SPAN / 2;
 /** Screen members across the inner opening (S7 at 1:1): side pilasters 0.85 m, Ionic columns of 0.6 m at ±1.2, three equal openings of 1.8 m. */
-const SCREEN_PILASTER = 0.85;
 const SCREEN_COLUMN_X = 1.2;
 const SCREEN_COLUMN_D = 0.6;
 /** The screen's three openings across each arch, X spans about the arch's centre; in the central arch they are the entrance's doors (src/model/collection/placement.test.ts keeps clear of their swing). */
@@ -82,18 +80,32 @@ export function entranceDoor(): DoorParts {
 /** Short returned brass handrails at the three entrance risers, in pairs before the two
  * columns and singly outside. Positions estimated from exterior.md S8. */
 function grips(kit: Kit): void {
-  const section = Array.from({ length: 14 }, (_, i) => [.022 * Math.cos(i * Math.PI / 7), .022 * Math.sin(i * Math.PI / 7)] as const);
+  const section = Array.from({ length: 12 }, (_, i) => [.022 * Math.cos(i * Math.PI / 6), .022 * Math.sin(i * Math.PI / 6)] as const);
   const b = new MeshBuilder();
-  sweepInto(b, { closed: true, points: section }, [
-    [0, 0, .185], [0, .887, .185], [0, .926, .178], [0, .96, .153], [0, .984, .118],
-    [0, 1.239, -.518], [0, 1.246, -.56], [0, 1.237, -.6], [0, 1.211, -.632],
-    [0, 1.172, -.65], [0, 1.137, -.652], [0, .32, -.652],
-  ], { up: [1, 0, 0] });
+  // Up the lower post, over the slope of the steps and down the upper one, every bend an arc of .1 m.
+  const corners = [[0, .185], [.985, .185], [1.262, -.652], [.32, -.652]] as const;
+  const path: [number, number, number][] = [[0, 0, .185]];
+  for (let k = 1; k < 3; k++) {
+    const [a, c, e] = [corners[k - 1], corners[k], corners[k + 1]].map((p) => new THREE.Vector2(...(p ?? [0, 0]))) as [THREE.Vector2, THREE.Vector2, THREE.Vector2];
+    const [into, out] = [c.clone().sub(a).normalize(), e.clone().sub(c).normalize()];
+    const turn = into.angleTo(out);
+    const radius = .1;
+    const centre = c.clone().addScaledVector(out.clone().sub(into).normalize(), radius / Math.cos(turn / 2));
+    const from = c.clone().addScaledVector(into, -radius * Math.tan(turn / 2)).sub(centre);
+    const steps = Math.ceil(turn / .22);
+    const hand = Math.sign(into.cross(out));
+    for (let i = 0; i <= steps; i++) {
+      const p = from.clone().rotateAround(new THREE.Vector2(), (hand * turn * i) / steps).add(centre);
+      path.push([0, p.x, p.y]);
+    }
+  }
+  path.push([0, .32, -.652]);
+  sweepInto(b, { closed: true, points: section }, path, { up: [1, 0, 0] });
   for (const [y, z] of [[.32, -.652], [0, .185]] as const) {
     b.append(new THREE.CylinderGeometry(.045, .061, .019, 24), new THREE.Matrix4().makeTranslation(0, y + .0095, z));
   }
   const rail = b.build();
-  for (const x of [-3.28, -1.31, -1.09, 1.09, 1.31, 3.28]) kit.add(rail, palette.metalDark, at(x, LANDING, 0));
+  for (const x of [-3.28, -1.31, -1.09, 1.09, 1.31, 3.28]) kit.add(rail, palette.bronze, at(x, LANDING, 0));
 }
 
 /** The shadowed Greek key just within the reveal (exterior.md S10). */
@@ -114,13 +126,12 @@ function carvedHead(kit: Kit, a: number, b: number): void {
     }
   }
 }
-/** Windows in the side arches stand on a solid base; the central arch has doors to the floor. */
-const WINDOW_SILL_Y = MAIN + 1.1;
+/**
+ * Windows in the side arches stand on a solid base, which is all that shows under the banners (front-axis zoomed): from the foot of the steps the eye passes
+ * under a cloth's foot (./banners.ts, Y 5.29) to Y 5.41 here. The central arch has doors to the floor.
+ */
+const WINDOW_SILL_Y = MAIN + 1.35;
 const SCREEN_D = 0.5;
-/** Lunette mullion posts at ±1.0..1.5 m (S7: posts 0.5 m wide). */
-const MULLION = { inner: 1.0, outer: 1.5 } as const;
-/** The lunette grille (lunetteGrille's parameters) and the height of its base, the lunette's springing; it stands 0.1 m inside the intrados. */
-export const LUNETTE_GRILLE = { span: ARCH_INNER_SPAN - 0.2, base: 0, cell: 0.42, bar: 0.05, depth: 0.06, y: TRANSOM_TOP_Y + 0.05 } as const;
 
 const merged = new Map<string, { metal: THREE.BufferGeometry; glass: THREE.BufferGeometry }>();
 /** A window unit's frame and bars as one metal geometry (they share a material, so one mesh), with its glass. */
@@ -137,40 +148,6 @@ function glazed(params: Parameters<typeof windowUnit>[0]): { metal: THREE.Buffer
   return made;
 }
 
-/** Height of the inner intrados above the springing at offset dx from the arch's centre. */
-function intradosAt(dx: number): number {
-  return Math.sqrt(Math.max(0, HALF * HALF - dx * dx));
-}
-
-/**
- * The coffered soffit of each arch's inner order, from just behind the outer order's face back to the screen (S10: deep coffers in the soffit), its shell
- * deep enough to hold them. Its front stands SOFFIT_SET back, so that the shell's outer face, wider than the wall's opening, lies in the wall, not in its face.
- */
-const SOFFIT_SET = 0.01;
-const SOFFIT_LENGTH = -SCREEN_Z - ARCH_SKIN - 0.05 - SOFFIT_SET;
-
-function arch(kit: Kit, x: number): void {
-  kit.add(archivolt({ span: ARCH_OUTER_SPAN, band: ARCHIVOLT_BAND, projection: 0.22 }), palette.limestone, at(x, ARCH_SPRING_Y, WALL_Z));
-  const soffit = barrelVault({ span: ARCH_INNER_SPAN - 0.16, length: SOFFIT_LENGTH, thickness: 0.14, coffers: { across: 11, along: 1, depth: 0.1, rib: 0.16 } });
-  kit.add(soffit, palette.limestone, at(x, ARCH_SPRING_Y, WALL_Z - ARCH_SKIN - SOFFIT_SET - SOFFIT_LENGTH / 2));
-  const impost = moulding({
-    profile: 'cornice-plain',
-    path: [
-      [-IMPOST_W / 2, 0, 0],
-      [-IMPOST_W / 2, 0, 0.32],
-      [IMPOST_W / 2, 0, 0.32],
-      [IMPOST_W / 2, 0, 0],
-    ],
-    height: 0.42,
-    projection: 0.16,
-  });
-  for (const s of [-1, 1]) {
-    const cx = x + s * (ARCH_OUTER_SPAN / 2 + IMPOST_W / 2);
-    box(kit, palette.limestone, [cx - IMPOST_W / 2, ARCH_SPRING_Y - IMPOST_H, WALL_Z], [cx + IMPOST_W / 2, ARCH_SPRING_Y - 0.42, WALL_Z + 0.32]);
-    kit.add(impost, palette.limestone, at(cx, ARCH_SPRING_Y - 0.42, WALL_Z));
-  }
-}
-
 /** The stonework of one screen; `doors` leaves the openings down to the floor, otherwise a base under windows. */
 function screen(kit: Kit, x: number, doors: boolean): void {
   const z0 = SCREEN_Z - SCREEN_D / 2;
@@ -180,16 +157,21 @@ function screen(kit: Kit, x: number, doors: boolean): void {
     const xb = x + s * (HALF - SCREEN_PILASTER);
     box(kit, palette.limestone, [Math.min(xa, xb), MAIN, z0], [Math.max(xa, xb), SCREEN_HEAD_Y, z1]);
   }
-  const ionic = columnParts({ order: 'ionic', diameter: SCREEN_COLUMN_D, height: SCREEN_HEAD_Y - MAIN, detail: 'low' });
-  for (const s of [-1, 1]) {
-    const m = at(x + s * SCREEN_COLUMN_X, MAIN, SCREEN_Z);
-    if (ionic.base !== undefined) kit.add(ionic.base, palette.limestone, m);
-    kit.add(ionic.shaft, palette.limestone, m);
-    kit.add(ionic.capital, palette.limestone, m);
+  const column = (doors ? doorColumn : hallColumn)(SCREEN_COLUMN_D, SCREEN_HEAD_Y - MAIN);
+  for (const s of [-1, 1]) kit.add(column, palette.limestone, at(x + s * SCREEN_COLUMN_X, MAIN, SCREEN_Z, doors ? 0 : Math.PI));
+  if (!doors) {
+    // The base under each window runs into the round of a column beside it, past the hollow of the flute there. The shafts taper away from the windows' frames,
+    // so a stone jamb stands on the base outside each frame and daylight shows only through the glass.
+    for (const [a, b] of OPENINGS) {
+      box(kit, palette.limestone, [x + (a < -2 ? a : a - 0.06), MAIN, z0], [x + (b > 2 ? b : b + 0.06), WINDOW_SILL_Y, z1]);
+      if (a > -2) box(kit, palette.limestone, [x + a - 0.1, WINDOW_SILL_Y, z1 - 0.02], [x + a + 0.09, SCREEN_HEAD_Y, z1]);
+      if (b < 2) box(kit, palette.limestone, [x + b - 0.09, WINDOW_SILL_Y, z1 - 0.02], [x + b + 0.1, SCREEN_HEAD_Y, z1]);
+    }
   }
-  if (!doors) for (const [a, b] of OPENINGS) box(kit, palette.limestone, [x + a, MAIN, z0], [x + b, WINDOW_SILL_Y, z1]);
   if (doors) {
     grips(kit);
+    // A granite threshold from the top step to the doors' frames, over the hall's marble.
+    box(kit, hunt.threshold, [x - HALF, MAIN - 0.01, ENTRANCE_DOOR_Z + 0.001], [x + HALF, MAIN + 0.004, SCREEN_Z + 0.02]);
     for (const [a, b] of OPENINGS) carvedHead(kit, a, b);
     // Down to the doors' back face, behind the screen: the pilasters' backs, a pier behind each column, and a lintel over the doors' heads.
     const back = ENTRANCE_DOOR_Z - DOOR_DEPTH;
@@ -203,38 +185,42 @@ function screen(kit: Kit, x: number, doors: boolean): void {
     }
     box(kit, palette.limestone, [x - HALF, SCREEN_HEAD_Y, back], [x + HALF, SCREEN_HEAD_Y + 0.5, z0 - 0.05]);
   }
-  // Door entablature (architrave, Greek-key frieze, cornice), the banner panel, the transom.
-  box(kit, palette.limestone, [x - HALF, SCREEN_HEAD_Y, z0 - 0.05], [x + HALF, SCREEN_HEAD_Y + 0.5, z1 + 0.05]);
-  box(kit, palette.limestoneDark, [x - HALF, SCREEN_HEAD_Y + 0.5, z0], [x + HALF, SCREEN_ENTABLATURE_TOP_Y - 0.45, z1 + 0.02]);
-  box(kit, palette.limestone, [x - HALF, SCREEN_ENTABLATURE_TOP_Y - 0.45, z0 - 0.05], [x + HALF, SCREEN_ENTABLATURE_TOP_Y, z1 + 0.22]);
-  box(kit, palette.limestone, [x - HALF, SCREEN_ENTABLATURE_TOP_Y, z0 - 0.1], [x + HALF, TRANSOM_BOTTOM_Y, z1 - 0.12]);
-  box(kit, palette.limestone, [x - HALF, TRANSOM_BOTTOM_Y, z0 - 0.05], [x + HALF, TRANSOM_TOP_Y, z1 + 0.15]);
-  // Lunette mullion posts, up to the intrados.
-  for (const s of [-1, 1]) {
-    const top = ARCH_SPRING_Y + intradosAt(MULLION.inner);
-    const xa = x + s * MULLION.inner;
-    const xb = x + s * MULLION.outer;
-    box(kit, palette.limestone, [Math.min(xa, xb), TRANSOM_TOP_Y, z0 + 0.1], [Math.max(xa, xb), top, z1 - 0.1]);
-  }
+  // Over the openings: the entrance's own entablature (./arch-parts.ts), or behind the side banners, which hide them whole, plain courses. Then the wall
+  // the banners hang before, up to the lunette's sill.
+  if (doors) kit.add(entranceDressing(), palette.limestone, at(x, ARCH_SPRING_Y, WALL_Z));
+  else box(kit, palette.limestone, [x - HALF, SCREEN_HEAD_Y, z0 - 0.05], [x + HALF, SCREEN_ENTABLATURE_TOP_Y, z1 + 0.05]);
+  box(kit, palette.limestone, [x - HALF, SCREEN_ENTABLATURE_TOP_Y, z0 - 0.1], [x + HALF, SILL_FOOT_Y, z1 - 0.12]);
 }
 
-/** Railings on the landing in front of the side arches, between the pedestals (S7: a lattice of crossed bars). */
+/**
+ * The iron railing on the landing in front of a side arch, between the pedestals: thirteen cells about 0.8 m square, each crossed eight ways, between
+ * stout posts after the second, fifth, eighth and eleventh (front-axis at 1:1; 0.92 m tall).
+ */
 function railing(kit: Kit, x0: number, x1: number): void {
   const z = 3.2;
-  const h = 1.1;
-  const y0 = LANDING;
-  box(kit, palette.metalDark, [x0, y0 + h - 0.06, z - 0.04], [x1, y0 + h, z + 0.04]);
-  box(kit, palette.metalDark, [x0, y0 + 0.08, z - 0.03], [x1, y0 + 0.13, z + 0.03]);
-  const bays = Math.max(1, Math.round((x1 - x0) / 1.6));
-  const w = (x1 - x0) / bays;
-  for (let k = 0; k <= bays; k++) box(kit, palette.metalDark, [x0 + k * w - 0.04, y0, z - 0.04], [x0 + k * w + 0.04, y0 + h, z + 0.04]);
-  const diagonal = Math.hypot(w, h - 0.2);
-  const angle = Math.atan2(h - 0.2, w);
-  for (let k = 0; k < bays; k++) {
-    const cx = x0 + (k + 0.5) * w;
+  const [y0, top, foot] = [LANDING, LANDING + 0.94, LANDING + 0.12];
+  const cells = 13;
+  const w = (x1 - x0) / cells;
+  const bar = (a: readonly [number, number, number], c: readonly [number, number, number]): void => {
+    box(kit, hunt.latticeBronze, a, c);
+  };
+  bar([x0, top - 0.06, z - 0.035], [x1, top, z + 0.035]);
+  bar([x0, foot - 0.02, z - 0.025], [x1, foot + 0.025, z + 0.025]);
+  const middle = (top - 0.06 + foot) / 2;
+  bar([x0, middle - 0.013, z - 0.012], [x1, middle + 0.013, z + 0.012]);
+  const rise = top - 0.06 - foot;
+  const turn = Math.atan2(rise, w);
+  for (let k = 0; k <= cells; k++) {
+    const x = x0 + k * w;
+    const post = k === 0 || k === cells || (k - 2) % 3 === 0;
+    const half = post ? 0.075 : 0.016;
+    const c = Math.min(x1 - half, Math.max(x0 + half, x));
+    bar([c - half, post ? y0 : foot, z - (post ? 0.075 : 0.014)], [c + half, post ? top + 0.03 : top - 0.03, z + (post ? 0.075 : 0.014)]);
+    if (k === cells) break;
+    bar([x + w / 2 - 0.013, foot, z - 0.011], [x + w / 2 + 0.013, top - 0.03, z + 0.011]);
     for (const s of [-1, 1]) {
-      const q = new THREE.Matrix4().compose(new THREE.Vector3(cx, y0 + 0.1 + (h - 0.2) / 2, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), s * angle), new THREE.Vector3(diagonal, 0.03, 0.03));
-      kit.add(UNIT_BOX, palette.metalDark, q);
+      const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), s * turn);
+      kit.add(UNIT_BOX, hunt.latticeBronze, new THREE.Matrix4().compose(new THREE.Vector3(x + w / 2, middle, z), q, new THREE.Vector3(Math.hypot(w, rise), 0.026, 0.02)));
     }
   }
 }
@@ -245,10 +231,10 @@ export const archSteps: readonly StepDef[] = [
     chapter: 'hunt-1902',
     year: '1900',
     title: 'Turn the three great arches',
-    detail: 'Moulded archivolts and impost blocks frame the three arches; inside each, a screen of pilasters and two Ionic columns carries a Greek-key entablature, a panel and the lunette.',
+    detail: 'Carved archivolts spring from dentilled imposts; inside each arch a moulded ring runs down the jambs, and a screen of pilasters and two Ionic columns stands under a three-light lunette.',
     build(kit) {
       BAY_X.forEach((x) => {
-        arch(kit, x);
+        kit.add(archDressing(), palette.limestone, at(x, ARCH_SPRING_Y, WALL_Z));
         screen(kit, x, x === 0);
       });
       // Railings between the pedestals, in front of the side arches.
@@ -264,16 +250,12 @@ export const archSteps: readonly StepDef[] = [
     chapter: 'hunt-1902',
     year: '1901',
     title: 'Glaze the doors, lunettes and windows',
-    detail: 'Bronze-framed glass doors fill the central arch, windows the side arches; square-latticed grilles cover the three lunettes, and the wings get their pedimented windows.',
+    detail: 'Bronze-framed glass doors fill the central arch, windows the side arches; dark bronze lattices of crossed squares cover the three lunettes, and the wings get their pedimented windows.',
     build(kit) {
-      const lunette = windowUnit({ width: ARCH_INNER_SPAN, height: ARCH_CROWN_Y - (TRANSOM_TOP_Y - 0.25), shape: 'arch', cols: 1, rows: 1, frame: 0.1, depth: 0.12 });
-      const g = LUNETTE_GRILLE;
-      const grille = lunetteGrille(g.span, g.base, g.cell, g.bar, g.depth);
       for (const x of BAY_X) {
         const doors = x === 0;
-        kit.add(lunette.frame, palette.metalDark, at(x, TRANSOM_TOP_Y - 0.25, SCREEN_Z - 0.05));
-        kit.add(lunette.glass, palette.glassDark, at(x, TRANSOM_TOP_Y - 0.25, SCREEN_Z - 0.05));
-        kit.add(grille, palette.metalDark, at(x, g.y, SCREEN_Z + 0.1));
+        kit.add(lunetteLattice(), hunt.lunetteBronze, at(x, ARCH_SPRING_Y, LUNETTE_FACE_Z));
+        kit.add(lunetteGlass(), hunt.lunetteGlass, at(x, ARCH_SPRING_Y, LUNETTE_FACE_Z));
         OPENINGS.forEach(([a, b], i) => {
           const width = b - a;
           const bottom = doors ? MAIN : WINDOW_SILL_Y;
@@ -298,14 +280,14 @@ export const archSteps: readonly StepDef[] = [
           }
           const m = at(x + (a + b) / 2, bottom, SCREEN_Z + 0.07);
           const unit = glazed({ width, height: SCREEN_HEAD_Y - bottom, cols: 2, rows: 4, frame: 0.09, bar: 0.05, depth: 0.14 });
-          kit.add(unit.metal, palette.bronze, m);
+          kit.add(unit.metal, hunt.latticeBronze, m);
           kit.add(unit.glass, palette.glassDark, m);
         });
       }
       // The wings: two tall pedimented windows over two ground-floor windows each (S7 at the pavilion's ends).
-      const tall = glazed({ width: EXT_WINDOW.width, height: EXT_WINDOW.height, cols: 2, rows: 4, frame: 0.09, bar: 0.04 });
+      const tall = glazed({ width: EXT_WINDOW.width, height: EXT_WINDOW.height, cols: 2, rows: 4, frame: 0.08, bar: 0.04 });
       const ground = glazed({ width: EXT_WINDOW.groundWidth, height: EXT_WINDOW.groundHeight, cols: 2, rows: 2, frame: 0.07, bar: 0.04 });
-      const aedicule = surround({ width: EXT_WINDOW.width, height: EXT_WINDOW.height, head: 'triangular', trim: 0.32, projection: 0.16, pitch: 20 });
+      const aedicule = flankWindow(EXT_WINDOW.width, EXT_WINDOW.height);
       for (const [x0, x1] of [
         [EXT_SOUTH_X, -PAVILION_HALF],
         [PAVILION_HALF, EXT_NORTH_X],
@@ -313,10 +295,10 @@ export const archSteps: readonly StepDef[] = [
         const cx = (x0 + x1) / 2;
         for (const s of [-1, 1]) {
           const x = cx + s * EXT_WINDOW.offset;
-          kit.add(tall.metal, palette.bronze, at(x, EXT_WINDOW.sill, EXT_FACE_Z - 0.3));
+          kit.add(tall.metal, hunt.latticeBronze, at(x, EXT_WINDOW.sill, EXT_FACE_Z - 0.3));
           kit.add(tall.glass, palette.glassDark, at(x, EXT_WINDOW.sill, EXT_FACE_Z - 0.3));
           kit.add(aedicule, palette.limestone, at(x, EXT_WINDOW.sill, EXT_FACE_Z));
-          kit.add(ground.metal, palette.bronze, at(x, EXT_WINDOW.groundSill, EXT_FACE_Z - 0.3));
+          kit.add(ground.metal, hunt.latticeBronze, at(x, EXT_WINDOW.groundSill, EXT_FACE_Z - 0.3));
           kit.add(ground.glass, palette.glassDark, at(x, EXT_WINDOW.groundSill, EXT_FACE_Z - 0.3));
         }
       }

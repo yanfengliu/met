@@ -5,34 +5,33 @@
  * pavilion's podium at Z +3.5 (the hunt worker builds everything nearer the facade). Levels and extents are frame.ts's: the landing at LANDING_Y from
  * Z +3.5 to STEPS_TOP_Z, the foot at STEPS_BOTTOM_Z and ±STEPS_HALF_WIDTH, STEP_RISER_COUNT risers; the ends run as far out as the front runs forward,
  * so the landing's half-width is STEPS_HALF_WIDTH − (STEPS_BOTTOM_Z − STEPS_TOP_Z) (12.5 m; the map reads 11.3, the orthophoto 11.6).
- * Handrails (exterior.md [P4]; Schneider 2019, orthophoto): two down the middle at X ±4.4, and one down each end at Z +5.8.
+ * Handrails (exterior.md [P4]; Schneider 2019 enlarged, orthophoto): on each flight a pair of dark tubes at X ±4.2, and a pair down each end at Z +5.8.
  */
-import type { Kit, StepDef } from '../../build/types.js';
-import { LANDING_Y, STEP_RISER_COUNT, STEPS_BOTTOM_Z, STEPS_HALF_WIDTH, STEPS_TOP_Z } from '../frame.js';
+import { Matrix4, Vector3, type BufferGeometry } from 'three';
+
+import type { StepDef } from '../../build/types.js';
+import { LANDING_Y, STEP_RISER_COUNT, STEPS_TOP_Z } from '../frame.js';
+import { hunt } from '../hunt/materials.js';
+import { cached } from '../lib/cache.js';
+import { MeshBuilder, type V3 } from '../lib/index.js';
+import { sweepInto } from '../lib/sweep.js';
 import { palette } from '../palette.js';
-import { walkWestY } from './ground.js';
+import { LANDING_DEPTH, LANDING_HALF_WIDTH, LANDING_ROWS, RISER, TREAD_DEPTH } from './flight.js';
 import { siteMaterials } from './materials.js';
-import { UNIT_BLOCK, beamMatrix, blockMatrix } from './tiles.js';
+import { UNIT_BLOCK, blockMatrix } from './tiles.js';
 
 /** The hunt worker's podium ends here; the steps start at its face. */
 export const STEPS_BACK_Z = 3.5;
-/** Risers per flight, top to bottom (counted in Schneider 2019: about 7, 7 and 8). */
-const FLIGHTS: readonly number[] = [7, 7, 8];
-/** Depth of each of the two intermediate landings (interior.md: about 1.7 m; the map's 1.73). */
-const LANDING_DEPTH = 1.73;
 /** Step blocks reach this far below grade, under any paving laid against them later. */
 const BLOCK_BOTTOM = -0.8;
 /** Each tread is a separate 6 cm slab of lighter granite with a 3 cm nosing over the riser below. */
 const TREAD = 0.06;
 const NOSING = 0.03;
-const RUN = STEPS_BOTTOM_Z - STEPS_TOP_Z;
-/** The landing's half-width: the ends descend as far as the front does. */
-export const LANDING_HALF_WIDTH = STEPS_HALF_WIDTH - RUN;
-/** Handrails: 0.95 m above the nosings, 5 cm square, posts about every 2 m. */
-const RAIL_HEIGHT = 0.95;
-const RAIL = 0.05;
-const POST = 0.06;
-const CENTRAL_RAIL_X = 4.4;
+export { LANDING_HALF_WIDTH };
+/** Handrails: 0.93 m above the nosings, tubes 4.2 cm across. */
+const RAIL_HEIGHT = 0.93;
+const RAIL_RADIUS = 0.021;
+const CENTRAL_RAIL_X = 4.2;
 const END_RAIL_Z = 5.8;
 
 export interface StepRow {
@@ -50,29 +49,17 @@ export interface StepRow {
 
 /** The rows of the flight, top to bottom: risers of equal height from the landing to the sidewalk at the foot on the axis. */
 export function stepRows(): StepRow[] {
-  const steps = FLIGHTS.reduce((a, b) => a + b, 0);
-  const foot = walkWestY(0, STEPS_BOTTOM_Z);
-  const riser = (LANDING_Y - foot) / steps;
-  const landings = new Set<number>();
-  let sum = 0;
-  for (const n of FLIGHTS.slice(0, -1)) {
-    sum += n;
-    landings.add(sum);
-  }
-  const tread = (RUN - landings.size * LANDING_DEPTH) / (steps - 1 - landings.size);
   const rows: StepRow[] = [];
   let z = STEPS_TOP_Z;
   let x = LANDING_HALF_WIDTH;
-  for (let k = 1; k < steps; k += 1) {
-    const d = landings.has(k) ? LANDING_DEPTH : tread;
-    rows.push({ k, y: LANDING_Y - k * riser, z: z + d, x: x + d, zIn: z, xIn: x });
+  for (let k = 1; k < STEP_RISER_COUNT; k += 1) {
+    const d = LANDING_ROWS.includes(k) ? LANDING_DEPTH : TREAD_DEPTH;
+    rows.push({ k, y: LANDING_Y - k * RISER, z: z + d, x: x + d, zIn: z, xIn: x });
     z += d;
     x += d;
   }
   return rows;
 }
-
-if (FLIGHTS.reduce((a, b) => a + b, 0) !== STEP_RISER_COUNT) throw new Error(`steps.ts: FLIGHTS sum to ${String(FLIGHTS.reduce((a, b) => a + b, 0))} risers, not frame.ts STEP_RISER_COUNT (${String(STEP_RISER_COUNT)}); make them agree.`);
 
 export const landingStep: StepDef = {
   id: 'steps-landing',
@@ -110,48 +97,87 @@ export const flightStep: StepDef = {
   },
 };
 
-/**
- * A handrail along `points` (u, y): u is Z for the middle rails, X for the end rails; posts at the points and about every 2 m between.
- * Each post stands from 0.2 m under the nosing line, inside the step below it, up to the rail.
- */
-function rail(kit: Kit, points: readonly (readonly [number, number])[], at: (u: number, y: number) => readonly [number, number, number]): void {
-  for (let k = 1; k < points.length; k += 1) {
-    const [u0, y0] = points[k - 1] ?? [0, 0];
-    const [u1, y1] = points[k] ?? [0, 0];
-    kit.add(UNIT_BLOCK, palette.metalDark, beamMatrix(at(u0, y0 - RAIL / 2), at(u1, y1 - RAIL / 2), RAIL, RAIL));
-    const n = Math.max(1, Math.round(Math.abs(u1 - u0) / 2));
-    for (let s = k === 1 ? 0 : 1; s <= n; s += 1) {
-      const u = u0 + ((u1 - u0) * s) / n;
-      const y = y0 + ((y1 - y0) * s) / n;
-      const base = at(u, y - RAIL_HEIGHT - 0.2);
-      kit.add(UNIT_BLOCK, palette.metalDark, blockMatrix(base[0], base[1], base[2], POST, RAIL_HEIGHT + 0.2, POST));
+/** One flight between two levels along `u`, Z in the middle and X at the ends: the edge it starts from and the foot of its last riser. */
+interface Flight {
+  readonly head: readonly [u: number, y: number];
+  readonly foot: readonly [u: number, y: number];
+}
+type Point = readonly [across: number, y: number, u: number];
+
+/** The path through `points` with its corners turned into bends of radius `radius`. */
+function bent(points: readonly Point[], radius: number): Point[] {
+  const at = (k: number): Vector3 => new Vector3(...(points[k] ?? [0, 0, 0]));
+  const out: Point[] = [points[0] ?? [0, 0, 0]];
+  for (let k = 1; k + 1 < points.length; k++) {
+    const c = at(k);
+    const [back, on] = [at(k - 1).sub(c), at(k + 1).sub(c)];
+    const turn = Math.PI - back.angleTo(on);
+    const reach = Math.min(radius * Math.tan(turn / 2), 0.45 * back.length(), 0.45 * on.length());
+    const [a, e] = [back.setLength(reach).add(c), on.setLength(reach).add(c)];
+    const steps = Math.max(2, Math.ceil(turn / 0.4));
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const q = a.clone().multiplyScalar((1 - t) ** 2).addScaledVector(c, 2 * t * (1 - t)).addScaledVector(e, t * t);
+      out.push([q.x, q.y, q.z]);
     }
   }
+  out.push(points.at(-1) ?? [0, 0, 0]);
+  return out;
 }
+
+/**
+ * The pair of round handrails on one flight: two posts stand together on the line `across` = 0 at its head, their tubes bend over, part to either side,
+ * follow the flight down and meet again at two short posts at its foot.
+ */
+function railPairInto(b: MeshBuilder, { head, foot }: Flight, place: (across: number, y: number, u: number) => V3, up: V3): void {
+  const sign = Math.sign(foot[0] - head[0]);
+  const section = Array.from({ length: 8 }, (_, i) => [RAIL_RADIUS * Math.cos((i * Math.PI) / 4), RAIL_RADIUS * Math.sin((i * Math.PI) / 4)] as const);
+  for (const s of [-1, 1]) {
+    const [together, apart] = [0.085 * s, 0.23 * s];
+    const path = bent([
+      [together, head[1] - 0.03, head[0] - 0.16 * sign],
+      [together, head[1] + RAIL_HEIGHT, head[0] - 0.16 * sign],
+      [apart, head[1] + RAIL_HEIGHT, head[0] + 0.14 * sign],
+      [apart, foot[1] + RAIL_HEIGHT, foot[0] + 0.02 * sign],
+      [together, foot[1] + RAIL_HEIGHT - 0.12, foot[0] + 0.36 * sign],
+      [together, foot[1] - 0.03, foot[0] + 0.36 * sign],
+    ], 0.11);
+    sweepInto(b, { closed: true, points: section }, path.map((p) => place(...p)), { up, pathCreaseDeg: 60, profileCreaseDeg: 50 });
+  }
+}
+
+/** Every handrail in one piece: down each of the three flights, a pair either side of the axis and a pair at each end. */
+const railings = (): BufferGeometry =>
+  cached('steps-handrails', {}, () => {
+    const b = new MeshBuilder();
+    const rows = stepRows();
+    const flightsAlong = (edge: number, inner: (r: StepRow) => number, outer: (r: StepRow) => number): Flight[] => {
+      let head: readonly [number, number] = [edge, LANDING_Y];
+      const out: Flight[] = [];
+      for (const k of LANDING_ROWS) {
+        const row = rows[k - 1];
+        if (row === undefined) continue;
+        out.push({ head, foot: [inner(row), row.y] });
+        head = [outer(row), row.y];
+      }
+      const last = rows.at(-1);
+      if (last !== undefined) out.push({ head, foot: [outer(last), last.y - RISER] });
+      return out;
+    };
+    for (const s of [-1, 1]) {
+      for (const f of flightsAlong(STEPS_TOP_Z, (r) => r.zIn, (r) => r.z)) railPairInto(b, f, (across, y, u) => [s * CENTRAL_RAIL_X + across, y, u], [1, 0, 0]);
+      for (const f of flightsAlong(LANDING_HALF_WIDTH, (r) => r.xIn, (r) => r.x)) railPairInto(b, f, (across, y, u) => [s * u, y, END_RAIL_Z + across], [0, 0, 1]);
+    }
+    return b.build();
+  });
 
 export const railingsStep: StepDef = {
   id: 'steps-railings',
   chapter: 'roche-steps-lehman-1975',
   year: '1970',
   title: 'Fix the handrails',
-  detail: 'Dark metal handrails run down the middle of the flight in pairs and down each stepped end.',
+  detail: 'Dark tubular handrails in pairs run down each flight, two pairs in the middle and one at each stepped end.',
   build(kit) {
-    const rows = stepRows();
-    const foot = rows[rows.length - 1];
-    if (foot === undefined) return;
-    // The nosing line: the landing's edge, each step's front edge, and down to the sidewalk 0.4 m past the bottom step.
-    const front: (readonly [number, number])[] = [[STEPS_TOP_Z, LANDING_Y + RAIL_HEIGHT], ...rows.map((r): readonly [number, number] => [r.z, r.y + RAIL_HEIGHT])];
-    const end: (readonly [number, number])[] = [[LANDING_HALF_WIDTH, LANDING_Y + RAIL_HEIGHT], ...rows.map((r): readonly [number, number] => [r.x, r.y + RAIL_HEIGHT])];
-    const simplify = (pts: readonly (readonly [number, number])[]): (readonly [number, number])[] =>
-      pts.filter((p, i) => {
-        const a = pts[i - 1];
-        const b = pts[i + 1];
-        if (a === undefined || b === undefined) return true;
-        const s1 = (p[1] - a[1]) / (p[0] - a[0]);
-        const s2 = (b[1] - p[1]) / (b[0] - p[0]);
-        return Math.abs(s1 - s2) > 1e-6;
-      });
-    for (const s of [-1, 1]) rail(kit, simplify(front), (u, y) => [s * CENTRAL_RAIL_X, y, u]);
-    for (const s of [-1, 1]) rail(kit, simplify(end), (u, y) => [s * u, y, END_RAIL_Z]);
+    kit.add(railings(), hunt.latticeBronze, new Matrix4());
   },
 };

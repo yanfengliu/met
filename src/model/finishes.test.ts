@@ -1,4 +1,5 @@
-/** The real materials should use the same program and grain tile. Geometry with individual
+/** The real materials should use the same two programs and one grain tile: limestone and granite, which carry the front's weather, share one, and every other
+ * finish the other, so that the weather's longer link holds up no other stone. Geometry with individual
  * sandstone blocks must avoid the limestone shader's synthetic mortar courses. */
 import { DataTexture, LinearMipmapLinearFilter, RepeatWrapping, ShaderLib } from 'three';
 import type { MeshStandardMaterial, WebGLProgramParametersWithUniforms } from 'three';
@@ -30,12 +31,11 @@ it('generates repeatable, nonuniform cloud, vein, fleck and fibre channels, filt
 });
 
 it('selects finishes with one draw-wide uniform and shares the same metre scale across instances', () => {
-  const programs = new Set<string>();
+  const programs = new Map<string, Set<number>>();
   const shaders = new Set<string>();
   function kind(material: MeshStandardMaterial): number {
     const shader = { ...ShaderLib.standard, uniforms: {} } as WebGLProgramParametersWithUniforms;
     material.onBeforeCompile(shader, noRenderer);
-    programs.add(material.customProgramCacheKey());
     shaders.add(shader.fragmentShader);
     expect(shader.uniforms['finishGrain']?.value).toBe(grainTile());
     expect(shader.vertexShader).toContain('instanceMatrix * buildingLocal');
@@ -43,6 +43,8 @@ it('selects finishes with one draw-wide uniform and shares the same metre scale 
     const value: unknown = shader.uniforms['finishKind']?.value;
     if (typeof value !== 'number' || value < 0 || !Number.isInteger(value)) throw new Error(material.name + ' has no finish.');
     expect(shader.fragmentShader).toContain('finishKind == ' + String(value));
+    const key = material.customProgramCacheKey();
+    programs.set(key, (programs.get(key) ?? new Set()).add(value));
     return value;
   }
   const { limestone, brick, plaster, granite, sandstone, marbleFloor, parquet, stoneFloor } = palette;
@@ -56,6 +58,7 @@ it('selects finishes with one draw-wide uniform and shares the same metre scale 
   expect(kind(siteMaterials.foliage)).toBe(kind(palette.foliage));
   expect(kind(siteMaterials.granite)).toBe(kind(granite));
   expect(kind(siteMaterials.sidewalk)).toBe(kind(stoneFloor));
-  expect(programs.size).toBe(1);
-  expect(shaders.size).toBe(1);
+  expect(shaders.size).toBe(2);
+  expect([...programs.keys()].sort()).toEqual(['met-surface', 'met-surface-weathered']);
+  expect(programs.get('met-surface-weathered')).toEqual(new Set([kind(limestone), kind(granite)]));
 });

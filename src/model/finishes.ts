@@ -7,10 +7,19 @@
 import type { MeshStandardMaterial } from 'three';
 
 import { grainTile } from './finish-grain.js';
+import { weatheredAshlar, weatheredGranite, weatherFunctions } from './finish-weather.js';
+
+/**
+ * Marks a uv that carries soot: carved stone (src/model/hunt/carve.ts) stores SOOT_MARK less its soot, 0 to 1, in uv.x, and in uv.y which joints may be
+ * drawn across it. No finish here reads uv for anything else, and no ordinary uv comes near the mark, so a geometry without it, or without any uv,
+ * reads as clean, coursed stone.
+ */
+export const SOOT_MARK = -64;
 
 const varying = /* glsl */ `
   varying vec3 vBuildingPosition;
   varying vec3 vBuildingNormal;
+  varying vec2 vCarving;
   flat varying float vBlock;
 `;
 
@@ -23,6 +32,7 @@ const coordinates = /* glsl */ `
   #endif
   vBuildingPosition = (modelMatrix * buildingLocal).xyz;
   vBuildingNormal = inverseTransformDirection(transformedNormal, viewMatrix);
+  vCarving = uv.x < ${String(SOOT_MARK / 2)}. ? vec2(clamp(${String(SOOT_MARK)}. - uv.x, 0., 1.), uv.y) : vec2(0.);
 `;
 
 const functions = /* glsl */ `
@@ -37,10 +47,13 @@ const functions = /* glsl */ `
 
   // Keep sub-pixel joints proportional to their screen coverage. Width is a half-width
   // in metres. Pass the derivatives of the continuous coordinates before the bond offset.
-  float joint(vec2 q, vec2 size, vec2 footprint, float width) {
+  vec2 jointCover(vec2 q, vec2 size, vec2 footprint, float width) {
     vec2 d = abs(fract(q - .5) - .5) * size;
     vec2 aa = max(footprint * .6, vec2(.0001));
-    vec2 cover = (1. - smoothstep(max(vec2(0.), width - aa), width + aa, d)) * min(vec2(1.), width / aa);
+    return (1. - smoothstep(max(vec2(0.), width - aa), width + aa, d)) * min(vec2(1.), width / aa);
+  }
+  float joint(vec2 q, vec2 size, vec2 footprint, float width) {
+    vec2 cover = jointCover(q, size, footprint, width);
     return max(cover.x, cover.y);
   }
 `;
@@ -71,7 +84,7 @@ const courses = /* glsl */ `
 `;
 
 const finish = {
-  ashlar: `vec2 blockSize = vec2(1.34, .53); float jointWidth = .005; float spread = .094; float mortar = -.38;` + courses,
+  ashlar: weatheredAshlar,
   brick: `vec2 blockSize = vec2(.224, .077); float jointWidth = .004; float spread = .29; float mortar = .67;` + courses,
   plaster: /* glsl */ `
     diffuseColor.rgb *= 1. + .054 * cloud + .08 * fleck;
@@ -95,9 +108,7 @@ const finish = {
     diffuseColor.rgb *= clamp(.86 + shade + tips * vec3(.52, .32, .16), .17, 2.3);
     polish = -.14 * tips;
   `,
-  granite: /* glsl */ `
-    diffuseColor.rgb *= 1. + .15 * cloud + .42 * fleck + .23 * (texture(finishGrain, 1.8 * uv).b - .5);
-  `,
+  granite: weatheredGranite,
   paving: /* glsl */ `
     vec2 size = vec2(1.2, .8);
     vec2 tile = uv / size;
@@ -204,19 +215,24 @@ const finish = {
 export type Finish = keyof typeof finish;
 
 // A uniform per material lets the GPU compile the scene's lighting loop once for all
-// the finishes. It is constant across a draw, including across derivative groups.
+// the finishes of a program. It is constant across a draw, including across derivative groups.
 const kinds = Object.keys(finish) as Finish[];
-const chooseFinish = kinds.map((name, id) => `if (finishKind == ${String(id)}) {\n${finish[name]}\n}`).join(' else ');
+/** The two stones that carry the front's weather. It takes half as long again to link, so they have a program of their own and no other stone waits for it. */
+const WEATHERED: readonly Finish[] = ['ashlar', 'granite'];
+const chooseAmong = (names: readonly Finish[]): string => names.map((name) => `if (finishKind == ${String(kinds.indexOf(name))}) {\n${finish[name]}\n}`).join(' else ');
+const weathered = { key: 'met-surface-weathered', functions: functions + weatherFunctions, choose: chooseAmong(WEATHERED) };
+const plain = { key: 'met-surface', functions, choose: chooseAmong(kinds.filter((name) => !WEATHERED.includes(name))) };
 
-/** Attach only at creation. All finishes share a program and one mipmapped tile. */
+/** Attach only at creation. The finishes share two programs and one mipmapped tile. */
 export function surfaced<T extends MeshStandardMaterial>(material: T, kind: Finish): T {
-  material.customProgramCacheKey = () => 'met-surface';
+  const program = WEATHERED.includes(kind) ? weathered : plain;
+  material.customProgramCacheKey = () => program.key;
   material.onBeforeCompile = (shader) => {
     shader.uniforms['finishGrain'] = { value: grainTile() };
     shader.uniforms['finishKind'] = { value: kinds.indexOf(kind) };
     shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + coordinates);
-    shader.fragmentShader = varying + functions + shader.fragmentShader
-      .replace('#include <color_fragment>', '#include <color_fragment>\n' + setup + chooseFinish)
+    shader.fragmentShader = varying + program.functions + shader.fragmentShader
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + setup + program.choose)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + polish, .12, 1.);');
   };
   return material;

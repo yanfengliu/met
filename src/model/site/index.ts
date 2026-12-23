@@ -4,6 +4,7 @@
  * The site is everything outside the footprint within the site bounds (footprint.ts, frame.ts), plus the front steps and landing at Z ≥ +3.5.
  */
 import type { StepDef } from '../../build/types.js';
+import { frontBanners2019Steps } from '../hunt/banners.js';
 import { eastSidewalkStep, fifthAvenueStep, sidewalksStep } from './avenue.js';
 import { drivesStep } from './drives.js';
 import { parkLampsStep } from './lamps.js';
@@ -19,5 +20,8 @@ export const siteSteps: readonly StepDef[] = [terrainStep, padStep, rockStep, dr
 /** Chapter `roche-steps-lehman-1975`: Roche Dinkeloo's rebuilt front steps (1970). */
 export const frontSteps1970: readonly StepDef[] = [landingStep, flightStep, railingsStep];
 
-/** Chapter `koch-plaza-2014`: the David H. Koch Plaza (2014). */
-export const plaza2014Steps: readonly StepDef[] = [pavingStep, fountainsStep, fountainWaterStep, grovesStep, furnitureStep, groveTreesStep, alleesStep];
+/** The David H. Koch Plaza (2014) alone. */
+export const kochPlazaSteps: readonly StepDef[] = [pavingStep, fountainsStep, fountainWaterStep, grovesStep, furnitureStep, groveTreesStep, alleesStep];
+
+/** Chapter `koch-plaza-2014`: the plaza, and the banners hung in the front's three arches since (2019). */
+export const plaza2014Steps: readonly StepDef[] = [...kochPlazaSteps, ...frontBanners2019Steps];

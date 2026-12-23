@@ -3,7 +3,8 @@
  * projection; the eight columns at the settled pair positions; the area's budget; finite matrices; every lunette grille bar inside its aperture, as a part
  * (vertices within the outline, by at most half a bar at the bars' end corners) and as placed (within the arch's intrados, above its springing).
  * Bounds: the block test checks each piece's world bounding box (a box overstepping a corner of an L-shaped edge counts against the nearer edge only);
- * the wings' front allowance is the spec's moulding rule (up to 1.5 m beyond the line), and pieces of the walls step get 2 cm. Budgets are this area's share
+ * the wings' front allowance is the spec's moulding rule (up to 1.5 m beyond the line), which the crowning cornice over the columns has too, and pieces of the
+ * walls step get 2 cm. Budgets are this area's share
  * from the coordinator (650,000 triangles counting instances, 170 instanced meshes, 2 step lights).
  * The walk routes (plan docs/work/1_first-person-walk, M2; the whole walks are in routes.test.ts): the central doors' glazing is passable to the walk mode
  * and uses the entrance finishes, while the palette and the other glazing stay solid. The floor is whole behind the three arches' screens and under the
@@ -27,21 +28,22 @@ import { CollisionWorld, collisionMeshes } from '../../walk/collision.js';
 import type { GroundHit } from '../../walk/collision.js';
 import { HUNT_COLUMN_AXIS_Z, HUNT_COLUMN_COUNT, HUNT_PAIR_AXIS_SPACING, HUNT_PAIR_CENTRE_X_INNER, HUNT_PAIR_CENTRE_X_OUTER } from '../frame.js';
 import { segmentMeets, worldTriangles } from '../lib/check.js';
-import { columnParts } from '../lib/index.js';
 import { HUNT_COLUMN_DIAMETER_LOWER, HUNT_COLUMN_DIAMETER_UPPER, HUNT_COLUMN_HEIGHT } from '../frame.js';
 import { palette } from '../palette.js';
-import { ENTRANCE_DOOR_Z, LUNETTE_GRILLE } from './arches.js';
-import { ARCH_CROWN_Y, ARCH_INNER_SPAN, ARCH_SPRING_Y, BACK_Z, BAY_X, CROSS_HALL_FRONT_Z, MAIN, SCREEN_HEAD_Y, SCREEN_Z, SECOND, STAIR_TOP_Z, WALL_BACK_Z } from './dims.js';
+import { ENTRANCE_DOOR_Z } from './arches.js';
+import { greatColumn } from './column-parts.js';
+import { ARCH_INNER_SPAN, ARCH_SPRING_Y, BACK_Z, BAY_X, COLUMN_TOP_Y, CROSS_HALL_FRONT_Z, LUNETTE_SILL_Y, MAIN, SCREEN_HEAD_Y, SCREEN_Z, SECOND, STAIR_TOP_Z, WALL_BACK_Z, WALL_END_X } from './dims.js';
+import { clearPane } from './entrance-finish.js';
 import { greatHallDesk1970Steps, huntSteps } from './index.js';
-import { lunetteGrille } from './shapes.js';
+import { lightOutline, LUNETTE, lunetteLattice } from './lunette.js';
 import { vauxSteps, westonTuckermanSteps } from '../core/index.js';
 import { INNER_EAST_Z } from '../core/layout.js';
 import { eastOpenings } from '../core/vaux-east.js';
 
 const KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const TOLERANCE = 0.3;
-/** Block hunt-d (exterior.md section 2) and the pavilion's allowed projection (coordinator, 2026-10-11). */
-const BLOCK = { south: -49.7, north: 49.4, back: BACK_Z, wingFrontSouth: -1.9, wingFrontNorth: -2.0, pavilion: 30.4, pavilionFront: 1.2, projection: 3.5 } as const;
+/** Block hunt-d (exterior.md section 2), the pavilion's sides where its wall's banded ends stand (dims.ts), and its allowed projection (coordinator, 2026-10-11). */
+const BLOCK = { south: -49.7, north: 49.4, back: BACK_Z, wingFrontSouth: -1.9, wingFrontNorth: -2.0, pavilion: WALL_END_X, pavilionFront: 1.2, projection: 3.5 } as const;
 const MOULDING_ALLOWANCE = 1.5;
 const BUDGET = { triangles: 650_000, meshes: 170, lights: 2 } as const;
 
@@ -61,7 +63,8 @@ function boxes(stepIndex: number): Box3[] {
 /**
  * How far a world box oversteps the block's outline (0 when inside), and along which edge. On the building's outer outline (the wings' fronts and the
  * pavilion's sides in front of them) mouldings may project up to 1.5 m (spec, Build-step API); walls get the 0.3 m tolerance only. The seams on X −49.7
- * and +49.4 and the back on Z −66.79 (dims.ts BACK_Z, the core's east face) get the tolerance only, and so does the pavilion's projection line at Z +3.5.
+ * and +49.4 and the back on Z −66.79 (dims.ts BACK_Z, the core's east face) get the tolerance only, and so does the pavilion's projection line at Z +3.5 below
+ * the columns' tops; the cornice over them may stand out as other mouldings do (its gutter to Z +4.19, its lions to +4.5).
  */
 function overstep(b: Box3, stepId: string): { by: number; edge: string } {
   const allowance = stepId === 'hunt-walls' ? 0 : MOULDING_ALLOWANCE - TOLERANCE;
@@ -69,7 +72,7 @@ function overstep(b: Box3, stepId: string): { by: number; edge: string } {
     { by: BLOCK.south - b.min.x, edge: 'south seam X −49.7' },
     { by: b.max.x - BLOCK.north, edge: 'north seam X +49.4' },
     { by: BLOCK.back - b.min.z, edge: 'back Z −66.79' },
-    { by: b.max.z - BLOCK.projection, edge: 'pavilion projection Z +3.5' },
+    { by: b.max.z - BLOCK.projection - (b.min.y >= COLUMN_TOP_Y - 1e-6 ? allowance : 0), edge: 'pavilion projection Z +3.5' },
   ];
   for (const side of [-1, 1] as const) {
     const front = side < 0 ? BLOCK.wingFrontSouth : BLOCK.wingFrontNorth;
@@ -102,7 +105,7 @@ describe('Hunt steps', () => {
     expect(ids[ids.length - 1], 'the roof is the last step of 1902').toBe('hunt-roof');
   });
 
-  it('keeps every piece inside block hunt-d, the pavilion front within Z +3.5', () => {
+  it('keeps every piece inside block hunt-d, the pavilion front below its cornice within Z +3.5', () => {
     const offenders: string[] = [];
     AREA.forEach((step, i) => {
       boxes(i).forEach((b, k) => {
@@ -117,9 +120,9 @@ describe('Hunt steps', () => {
     const index = huntSteps.findIndex((s) => s.id === 'hunt-columns');
     const step = huntSteps[index];
     if (step === undefined) throw new Error('no hunt-columns step');
-    const shaft = columnParts({ diameter: HUNT_COLUMN_DIAMETER_LOWER, height: HUNT_COLUMN_HEIGHT, taper: HUNT_COLUMN_DIAMETER_UPPER / HUNT_COLUMN_DIAMETER_LOWER, detail: 'medium' }).shaft;
+    const column = greatColumn(HUNT_COLUMN_DIAMETER_LOWER, HUNT_COLUMN_DIAMETER_UPPER, HUNT_COLUMN_HEIGHT);
     const axes = collectStep(step)
-      .pieces.filter((p) => p.geometry === shaft)
+      .pieces.filter((p) => p.geometry === column)
       .map((p) => new Vector3().setFromMatrixPosition(p.matrix))
       .sort((a, b) => a.x - b.x);
     expect(axes).toHaveLength(HUNT_COLUMN_COUNT);
@@ -145,55 +148,43 @@ describe('Hunt steps', () => {
   });
 });
 
-/** How far (x, y) lies outside a lunette of `span` (a semicircle of radius span / 2) over a rectangle `base` tall, origin at the bottom centre; 0 inside. */
-function outsideLunette(x: number, y: number, span: number, base: number): number {
-  const r = span / 2;
-  return Math.max(0, -y, y <= base ? Math.abs(x) - r : Math.hypot(x, y - base) - r);
+/** How far (x, y) lies outside a convex, counter-clockwise outline; negative inside it. */
+function outsideOutline(x: number, y: number, outline: readonly (readonly [number, number])[]): number {
+  return outline.reduce((worst, [ax, ay], k) => {
+    const [bx, by] = outline[(k + 1) % outline.length] ?? [ax, ay];
+    return Math.max(worst, ((x - ax) * (by - ay) - (y - ay) * (bx - ax)) / Math.hypot(bx - ax, by - ay));
+  }, -Infinity);
 }
 
-describe('lunette grilles', () => {
-  // A bar ends on the last point of its line inside the outline, so only the corners of its end faces may stand out, by half its width.
-  it.each([
-    ['the Hunt lunettes', LUNETTE_GRILLE.span, LUNETTE_GRILLE.base, LUNETTE_GRILLE.cell, LUNETTE_GRILLE.bar, LUNETTE_GRILLE.depth],
-    ['a small one over a tall base', 3, 1.2, 0.3, 0.04, 0.05],
-    ['a coarse one over a short base', 6, 0.5, 0.55, 0.06, 0.08],
-  ])('keeps every bar of %s inside its aperture', (_, span, base, cell, bar, depth) => {
-    const position = lunetteGrille(span, base, cell, bar, depth).getAttribute('position');
+describe('lunette lattices', () => {
+  it('keeps every frame, bar and rosette inside one of the three lights, so none runs into a mullion or the tympanum', () => {
+    const position = lunetteLattice().getAttribute('position');
+    const lights = ([-1, 0, 1] as const).map((l) => lightOutline(l, 0, 0));
     expect(position.count).toBeGreaterThan(0);
-    let worst = 0;
-    let deepest = 0;
+    let worst = -Infinity;
+    const met = [0, 0, 0];
     for (let i = 0; i < position.count; i++) {
-      worst = Math.max(worst, outsideLunette(position.getX(i), position.getY(i), span, base));
-      deepest = Math.max(deepest, Math.abs(position.getZ(i)));
+      const out = lights.map((outline) => outsideOutline(position.getX(i), position.getY(i), outline));
+      const least = Math.min(...out);
+      worst = Math.max(worst, least);
+      met[out.indexOf(least)] = (met[out.indexOf(least)] ?? 0) + 1;
     }
-    expect(worst, 'furthest any vertex lies outside the outline, metres').toBeLessThanOrEqual(bar / 2 + 1e-9);
-    expect(deepest).toBeLessThanOrEqual(depth / 2 + 1e-9);
+    expect(worst, 'furthest any vertex lies outside its light, metres').toBeLessThanOrEqual(0);
+    expect(met.every((n) => n > 100), `vertices in each light: ${met.join(', ')}`).toBe(true);
+    expect(met[0], 'the two side lights mirror each other').toBe(met[2]);
   });
 
-  it('keeps each placed grille inside its arch: above the springing and within the intrados', () => {
+  it('places one in each arch, over its sill and within the intrados', () => {
     const step = huntSteps.find((s) => s.id === 'hunt-windows');
     if (step === undefined) throw new Error('The Hunt chapter has no step hunt-windows.');
-    const g = LUNETTE_GRILLE;
-    const grille = lunetteGrille(g.span, g.base, g.cell, g.bar, g.depth);
-    const pieces = collectStep(step).pieces.filter((p) => p.geometry === grille);
-    expect(pieces.length, 'grilles in hunt-windows').toBe(3);
-    const half = ARCH_INNER_SPAN / 2;
-    const position = grille.getAttribute('position');
-    const v = new Vector3();
+    const pieces = collectStep(step).pieces.filter((p) => p.geometry === lunetteLattice());
+    expect(pieces.map((p) => p.matrix.elements[12]).sort((a, b) => a - b)).toEqual([...BAY_X]);
     for (const piece of pieces) {
-      const cx = piece.matrix.elements[12];
-      let top = -Infinity;
-      let bottom = Infinity;
-      let reach = 0;
-      for (let i = 0; i < position.count; i++) {
-        v.fromBufferAttribute(position, i).applyMatrix4(piece.matrix);
-        top = Math.max(top, v.y);
-        bottom = Math.min(bottom, v.y);
-        reach = Math.max(reach, v.y >= ARCH_SPRING_Y ? Math.hypot(v.x - cx, v.y - ARCH_SPRING_Y) : Math.abs(v.x - cx));
-      }
-      expect(bottom, `bottom of the grille at X ${cx.toFixed(2)}`).toBeGreaterThanOrEqual(ARCH_SPRING_Y - g.bar / 2);
-      expect(top, `top of the grille at X ${cx.toFixed(2)}`).toBeLessThanOrEqual(ARCH_CROWN_Y);
-      expect(reach, `grille at X ${cx.toFixed(2)}: furthest from the arch centre`).toBeLessThanOrEqual(half);
+      const b = worldBox(piece);
+      const x = piece.matrix.elements[12];
+      expect(b.min.y).toBeGreaterThanOrEqual(LUNETTE_SILL_Y);
+      expect(b.max.y).toBeLessThanOrEqual(ARCH_SPRING_Y + LUNETTE.radius);
+      expect(Math.max(b.max.x - x, x - b.min.x)).toBeLessThanOrEqual(ARCH_INNER_SPAN / 2);
     }
   });
 });
@@ -255,7 +246,7 @@ describe('the walk routes through the wing', () => {
     aged.color.set('#443e38');
     aged.roughness = .43;
     aged.metalness = .79;
-    expect(new Set(doors.map((p) => look(p.material))), "the doors' looks: aged bronze and dark glass").toEqual(new Set([look(aged), look(palette.glassDark)]));
+    expect(new Set(doors.map((p) => look(p.material))), "the doors' looks: aged bronze and clear dark glass").toEqual(new Set([look(aged), look(clearPane(palette.glassDark.clone()))]));
     const others = pieces.filter((p) => !doors.includes(p) && p.material.userData['solid'] === false);
     expect(others.map((p) => p.material.name), 'passable pieces of hunt-windows other than the doors').toEqual([]);
     // Only the glazing and frame entries: the palette's water and foliage are passable on purpose (src/model/palette.ts, Walking).

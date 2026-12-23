@@ -1,6 +1,6 @@
 /**
  * The section cut's materials (src/viewer/section-cut.ts): only the building is cut. `attach` runs over the whole sequence's materials; then every piece
- * the site builds as landscape (src/model/site/index.ts's siteSteps and plaza2014Steps) has a material with no plane, no shadow clipping and no cap
+ * the site builds as landscape (src/model/site/index.ts's siteSteps and kochPlazaSteps) has a material with no plane, no shadow clipping and no cap
  * pass, except the building's own works there (the excavation faces and the pad); the park's and plaza's trees and the fountains are checked piece
  * by piece with no exception; and every material of a building step (every other step, the 1970 front steps included) gets the plane with shadow
  * clipping, so the building's courts, pools and roof garden stay cut. Which pieces the cap pass draws is src/viewer/cap-pass.test.ts.
@@ -15,12 +15,12 @@ import { collectStep } from '../build/kit.js';
 import { SEQUENCE } from '../build/sequence.js';
 import type { StepDef } from '../build/types.js';
 import { palette } from '../model/palette.js';
-import { plaza2014Steps, siteSteps } from '../model/site/index.js';
+import { kochPlazaSteps, siteSteps } from '../model/site/index.js';
 import { siteMaterials } from '../model/site/materials.js';
 import { sheet } from '../model/lib/sheet.js';
 import { cappedBySection, capsMesh, cutBySection, SectionCut } from './section-cut.js';
 
-const LANDSCAPE_STEPS: readonly StepDef[] = [...siteSteps, ...plaza2014Steps];
+const LANDSCAPE_STEPS: readonly StepDef[] = [...siteSteps, ...kochPlazaSteps];
 const LANDSCAPE_IDS = new Set(LANDSCAPE_STEPS.map((s) => s.id));
 /** The building's own works the site builds; they stay cut with the building. */
 const WORKS = new Set<Material>([siteMaterials.excavation, siteMaterials.pad]);

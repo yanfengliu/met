@@ -1,12 +1,11 @@
 /**
- * Placement helpers and the few local shapes the parts library does not have (rough stone piles, grilles, half-domes, flat discs, oriented boxes).
+ * Placement helpers and the few local shapes the parts library does not have (half-domes, flat discs, oriented boxes).
  * Every geometry here is built once (module constants or cached by parameters), so equal pieces batch into one instanced mesh (docs/design/spec.md, Batching).
  * Units metres; local frames as each header says, front toward +Z.
  */
 import * as THREE from 'three';
 
 import type { Kit, Vec3 } from '../../build/types.js';
-import { MeshBuilder } from '../lib/index.js';
 import { ProfilePen } from '../lib/index.js';
 import { lathe } from '../lib/index.js';
 
@@ -52,77 +51,6 @@ function once<T>(key: string, make: () => T): T {
   const made = make();
   cache.set(key, made);
   return made;
-}
-
-/**
- * A stepped pile of rough-hewn courses (the uncarved blocks over the column pairs): `courses` boxes, each narrower and shallower than the one below,
- * with their faces broken into slightly uneven slabs. Origin at the bottom centre of the lowest course; spans ±width/2 in X and ±depth/2 in Z at the bottom.
- */
-export function roughPile(width: number, depth: number, height: number, courses: number): THREE.BufferGeometry {
-  return once(`pile|${String(width)}|${String(depth)}|${String(height)}|${String(courses)}`, () => {
-    const b = new MeshBuilder();
-    const h = height / courses;
-    let seed = 7;
-    const jitter = (): number => {
-      seed = (seed * 9301 + 49297) % 233280;
-      return seed / 233280 - 0.5;
-    };
-    for (let k = 0; k < courses; k++) {
-      const w = width / 2 - k * 0.15;
-      const d = depth / 2 - k * 0.12;
-      // Each course is two or three blocks across, set slightly in and out of line.
-      const pieces = k < courses - 2 ? 3 : 2;
-      for (let i = 0; i < pieces; i++) {
-        const x0 = -w + ((2 * w) / pieces) * i + 0.03;
-        const x1 = -w + ((2 * w) / pieces) * (i + 1) - 0.03;
-        const out = 0.06 * jitter();
-        b.box([x0, k * h, -d], [x1, (k + 1) * h - 0.035, d + out]);
-      }
-    }
-    return b.build();
-  });
-}
-
-/**
- * A metal grille of squares set diagonally, filling an arched lunette of `span` (semicircular, radius span/2) above a rectangle `base` tall:
- * bars `bar` wide crossing at 45°, clipped to the outline. Origin at the bottom centre; the grille lies in z ∈ [−depth/2, depth/2].
- */
-export function lunetteGrille(span: number, base: number, cell: number, bar: number, depth: number): THREE.BufferGeometry {
-  return once(`grille|${String(span)}|${String(base)}|${String(cell)}|${String(bar)}|${String(depth)}`, () => {
-    const b = new MeshBuilder();
-    const r = span / 2;
-    const top = base + r;
-    const inside = (x: number, y: number): boolean => y >= 0 && y <= top && Math.abs(x) <= r && (y <= base || x * x + (y - base) * (y - base) <= r * r);
-    // Clip a 45° line through (x0, y0) to the outline by marching along it.
-    const run = (x0: number, y0: number, dx: number, dy: number): void => {
-      const step = 0.02;
-      let s = -top * 2;
-      let start: number | null = null;
-      for (; s <= top * 2 + step; s += step) {
-        const ok = inside(x0 + dx * s, y0 + dy * s);
-        if (ok && start === null) start = s;
-        if ((!ok || s > top * 2) && start !== null) {
-          const a = start;
-          const e = s - step;
-          if (e - a > bar) {
-            const mark = b.vertexCount;
-            // (dx, dy) is a unit direction, so s is distance along the bar and the run from a to e is its length.
-            const length = e - a;
-            b.box([-bar / 2, 0, -depth / 2], [bar / 2, length, depth / 2]);
-            const angle = Math.atan2(dx, dy);
-            b.transform(mark, new THREE.Matrix4().makeTranslation(x0 + dx * a, y0 + dy * a, 0).multiply(new THREE.Matrix4().makeRotationZ(-angle)));
-          }
-          start = null;
-        }
-      }
-    };
-    const n = Math.ceil((span + top) / cell) + 2;
-    for (let i = -n; i <= n; i++) {
-      run(i * cell, 0, Math.SQRT1_2, Math.SQRT1_2);
-      run(i * cell, 0, -Math.SQRT1_2, Math.SQRT1_2);
-    }
-    return b.build();
-  });
 }
 
 /**
