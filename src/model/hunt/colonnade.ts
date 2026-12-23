@@ -1,15 +1,16 @@
 /**
- * Where the Great Hall's Ionic columns stand, and the shade their square plinths cast on the floor right beside them. That shade occludes the broad
- * overhead light even when the plinth lies off screen or behind glass, where the screen-space pass has nothing to go by. The columns (./hall.ts) and the
+ * Where the Great Hall's Ionic columns stand, and the shade their round bases cast on the floor right beside them. That shade occludes the broad
+ * overhead light even when the base lies off screen or behind glass, where the screen-space pass has nothing to go by. The columns (./hall.ts) and the
  * floor's shader read the same positions.
  */
 import type { MeshStandardMaterial } from 'three';
 
-import { PLINTH_WIDTH } from '../lib/column.js';
 import { WALL_BACK_Z } from './dims.js';
 import { CENTRE_COLUMNS, COLUMN_SET, EAST, END_COLUMN_X, END_COLUMNS, WEST } from './hall-dims.js';
 
-export const IONIC_D = 0.75;
+/** The shafts' diameter at the foot, and the radius of their bases (P1 at the south end and beside the desk). */
+export const IONIC_D = 0.7;
+const BASE_R = 0.45;
 /** The pair inside the entrance arch, on the lines of the doorway screen's own columns. */
 export const PORCH_Z = WALL_BACK_Z - 0.6;
 const PORCH_X = 1.27;
@@ -23,13 +24,11 @@ const ROWS: readonly { readonly xs: readonly number[]; readonly zs: readonly num
 /** Every column's axis, as (x, z). */
 export const HALL_COLUMNS: readonly (readonly [number, number])[] = ROWS.flatMap(({ xs, zs }) => xs.flatMap((x) => zs.map((z) => [x, z] as const)));
 
-const half = (PLINTH_WIDTH * IONIC_D) / 2;
-
-/** Shortest distance in plan to a row's plinths, worked out along the two axes apart. The constant expression is written once, as the material is made. */
+/** Shortest distance in plan to a row's bases, whose nearest one is found along the two axes apart. The constant expression is written once, as the material is made. */
 function distance(xs: readonly number[], zs: readonly number[]): string {
   const nearest = (axis: string, values: readonly number[]): string =>
     values.map((v) => `abs(vBuildingPosition.${axis} - (${v.toFixed(4)}))`).reduce((a, b) => `min(${a}, ${b})`);
-  return `length(max(vec2(${nearest('x', xs)}, ${nearest('z', zs)}) - ${half.toFixed(4)}, 0.))`;
+  return `max(length(vec2(${nearest('x', xs)}, ${nearest('z', zs)})) - ${BASE_R.toFixed(4)}, 0.)`;
 }
 
 const shade = /* glsl */ `

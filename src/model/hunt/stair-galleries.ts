@@ -1,7 +1,7 @@
 /**
  * The galleries of Chinese ceramics either side of the Grand Staircase on the second floor (200 and 201), as far as the arcades show them (P3, interior-images.md
- * #9): cream walls with a run of lit wall cases under a cornice between the doors, and a ceiling that curves down to the walls. What stands in the cases is
- * our own: rows of blue-and-white dishes.
+ * #9) and the doorways on the hall's balcony (#154, #155): cream walls with a run of lit wall cases under a cornice between the doors, and a ceiling that curves
+ * down to the walls. What stands in the cases is our own: rows of blue-and-white dishes.
  */
 import * as THREE from 'three';
 
@@ -13,7 +13,7 @@ import { arc, lazy, plate } from './hall-build.js';
 import { Fittings, print } from './hall-print.js';
 import { DISHES } from './stair-dishes.js';
 import { at } from './shapes.js';
-import { WALL } from './stair-dims.js';
+import { HALL_DOOR, LINING, WALL } from './stair-dims.js';
 import { stair } from './stair-materials.js';
 
 /** The outer wall's face, and the rooms' two ends. */
@@ -59,7 +59,10 @@ const ceiling = lazy(() => {
   return b.build();
 });
 
-/** The outer walls' cream coat from the floor to the ceiling's curve, open at the doors, in the world's frame (`stair.cream`). */
+/** The casing of the doorway to the balcony, 1 wide, as (out from the opening, out from the wall). */
+const CASING: readonly V2[] = [[1, 0.014], [1, 0.05], [0.9, 0.055], [0.8, 0.035], [0.12, 0.03], [0, 0.02], [0, 0.014]];
+
+/** The cream coat of the outer walls and of the hall's, from the floor to the ceiling, open at the doors, in the world's frame (`stair.cream`). */
 const coat = lazy(() => {
   const b = new MeshBuilder();
   const [middle, half] = [(WEST + EAST) / 2, (EAST - WEST) / 2];
@@ -70,6 +73,15 @@ const coat = lazy(() => {
     const notches = doors.flatMap(([x0 = 0, x1 = 0]): V2[] => [[x0, 0], [x0, DOOR_HEAD], [x1, DOOR_HEAD], [x1, 0]]);
     plate(b, [[-half, CEILING.foot + 0.02], [-half, 0], ...notches, [half, 0], [half, CEILING.foot + 0.02]], [], -0.02, 0.014);
     b.transform(mark, at(s * FACE, SECOND, middle, (-s * Math.PI) / 2));
+    // On the hall's wall, as one sees it from the gallery: up into the ceiling, and round the doorway to the balcony.
+    const end = b.vertexCount;
+    const [left, right] = [s * WALL.back, s * FACE].map((x) => -x).sort((p, q) => p - q);
+    const [door, wide, head] = [-s * HALL_DOOR.x, HALL_DOOR.half + LINING, HALL_DOOR.head + LINING];
+    const [x0 = 0, x1 = 0, top] = [left, right, CEILING.y + 0.04];
+    plate(b, [[x0 - 0.01, 0], [door - wide, 0], [door - wide, head], [door + wide, head], [door + wide, 0], [x1 + 0.01, 0], [x1 + 0.01, top], [x0 - 0.01, top]], [], -0.02, 0.014);
+    const [inner, outer] = [wide - 0.01, wide + 0.17];
+    sweepInto(b, { points: CASING.map(([d, y]): V2 => [d * (outer - inner), y]), closed: true }, [[door + inner, 0, 0], [door + inner, head - 0.01, 0], [door - inner, head - 0.01, 0], [door - inner, 0, 0]], { up: [0, 0, 1] });
+    b.transform(end, at(0, SECOND, EAST, Math.PI));
   }
   return b.build();
 });

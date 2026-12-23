@@ -8,13 +8,17 @@ import { surfaced } from '../finishes.js';
 import { polished } from '../floor-gloss.js';
 import { palette } from '../palette.js';
 import { underColumns } from './colonnade.js';
-import { archStone, fineJoints, hallTerrazzo, lightType, matRibs } from './hall-finish.js';
+import { archStone, eyeGlass, fineJoints, hallTerrazzo, lightType, matRibs } from './hall-finish.js';
 import { sheet, withSheet } from './hall-print.js';
 import { hunt } from './materials.js';
+import { uplit } from './uplights.js';
 
 function matt(name: string, colour: string, roughness: number): MeshStandardMaterial {
   return new MeshStandardMaterial({ name, color: new Color(colour), roughness, metalness: 0 });
 }
+
+/** Honed limestone has no gloss: not even along the walls, where P2 looks up them at a glancing angle, does it mirror the domes. */
+const STONE_ROUGHNESS = 0.95;
 
 /** A surface nobody stumbles on and that throws no shadow. */
 function flat(material: MeshStandardMaterial): MeshStandardMaterial {
@@ -31,37 +35,36 @@ floor.clearcoatRoughness = 0.3;
 floor.roughness = 0.31;
 
 /**
- * White glass with the day behind it: an even white that shows neither sky nor roof (interior-images.md #2). It stops the sun's beam and spreads it. Its glow,
- * `emissiveIntensity` in the light's units, is what the page draws and what the traced light takes from it (scripts/light/scene.ts).
+ * White glass with the day behind it: it shows neither sky nor roof (interior-images.md #161). It stops the sun's beam and spreads it. Its glow, `emissiveIntensity`
+ * in the light's units, is what the traced light takes from it (scripts/light/scene.ts); the page draws a share of it (./hall-finish.ts `eyeGlass`).
  */
-const oculus = new MeshStandardMaterial({ name: 'huntOculusGlass', color: new Color('#ebece6'), roughness: 0.85, side: DoubleSide, emissive: new Color('#f6f3ea'), emissiveIntensity: 1.7 });
+const oculus = eyeGlass(new MeshStandardMaterial({ name: 'huntOculusGlass', color: new Color('#ebece6'), roughness: 0.85, side: DoubleSide, emissive: new Color('#eef1f2'), emissiveIntensity: 1.7 }));
 oculus.userData['diffuses'] = true;
 
 export const hall = Object.freeze({
   /** Coursed Indiana limestone: the piers and the walls. */
-  wall: fineJoints(hunt.hallStone),
+  wall: Object.assign(fineJoints(hunt.hallStone), { roughness: STONE_ROUGHNESS }),
   /** The same stone in one piece with no coursing: mouldings, the balustrade, the frieze. */
-  trim: surfaced(matt('huntHallTrim', '#cbc0a9', 0.8), 'plaster'),
+  trim: surfaced(matt('huntHallTrim', '#cbc0a9', STONE_ROUGHNESS), 'plaster'),
   /** The same stone again for geometry that carries the dust in its carving as a tint (./hall-build.ts `Painted`). */
-  carved: surfaced(Object.assign(matt('huntHallCarved', '#cbc0a9', 0.8), { vertexColors: true }), 'plaster'),
+  carved: surfaced(Object.assign(matt('huntHallCarved', '#cbc0a9', STONE_ROUGHNESS), { vertexColors: true }), 'plaster'),
   /** The same stone in the arches, with their joints and carving. */
-  arch: archStone(surfaced(matt('huntHallArch', '#cbc0a9', 0.8), 'plaster')),
-  /** Tan plaster of the barrel vaults behind the long walls' arches. */
-  tan: surfaced(matt('huntVaultTan', '#c0a07c', 0.9), 'plaster'),
-  /** Salmon plaster of the end bays' barrels. */
-  salmon: surfaced(matt('huntVaultSalmon', '#c2a089', 0.9), 'plaster'),
+  arch: uplit(archStone(surfaced(matt('huntHallArch', '#cbc0a9', STONE_ROUGHNESS), 'plaster')), 'met-hall-arch'),
+  /** Cream plaster of the barrel vaults behind the long walls' arches and of the end bays' barrels. */
+  tan: uplit(surfaced(matt('huntVaultTan', '#cdc2ad', 0.9), 'plaster'), 'met-hall-vault'),
+  salmon: surfaced(matt('huntVaultSalmon', '#cdc2ad', 0.9), 'plaster'),
   /** Plaster under the balcony. */
-  ceiling: surfaced(matt('huntCeiling', '#cbb793', 0.9), 'plaster'),
+  ceiling: surfaced(matt('huntCeiling', '#cdc0a6', 0.9), 'plaster'),
   /** Terracotta of the lunettes and the end bays' walls, and the darker terracotta round the lunettes. */
-  terracotta: surfaced(matt('huntTerracotta', '#a5683d', 0.88), 'plaster'),
-  terracottaDark: surfaced(matt('huntTerracottaDark', '#8e5933', 0.88), 'plaster'),
-  /** Pale olive of the pendentives and the domes' rings, its geometry tinted where dust lies in the quirks, and the domes' lighter shells. */
-  olive: surfaced(Object.assign(matt('huntPendentive', '#aea27f', 0.86), { vertexColors: true }), 'plaster'),
-  dome: surfaced(matt('huntDomeShell', '#cfc7b1', 0.88), 'plaster'),
+  terracotta: surfaced(matt('huntTerracotta', '#a06d49', 0.88), 'plaster'),
+  terracottaDark: surfaced(matt('huntTerracottaDark', '#8b5f42', 0.88), 'plaster'),
+  /** The pendentives and the domes' rings, a shade darker and yellower than the stone, tinted where dust lies in the quirks; and the domes' lighter shells. */
+  olive: surfaced(Object.assign(matt('huntPendentive', '#ae9d82', 0.86), { vertexColors: true }), 'plaster'),
+  dome: surfaced(matt('huntDomeShell', '#c5bda8', 0.88), 'plaster'),
   /** The domes' eyes. */
   oculus,
   /** The coursed stone again, in the wall that carries the light type. */
-  title: withSheet(lightType(fineJoints(surfaced(matt('huntHallTitle', '#c8bca4', 0.84), 'ashlar')), sheet)),
+  title: withSheet(lightType(fineJoints(surfaced(matt('huntHallTitle', '#c8bca4', STONE_ROUGHNESS), 'ashlar')), sheet)),
   /** Floor mats, each in a colour of its own; a walker steps over them as over the floor. */
   mat: matRibs(surfaced(flat(Object.assign(matt('huntHallMat', '#ffffff', 1), { vertexColors: true })), 'plaster')),
   /** The floor. */

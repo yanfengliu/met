@@ -3,25 +3,26 @@
  * The arches: the joints between their stones, the row of beads between the two fasciae and the egg-and-dart round the outer moulding (P2), drawn from
  * the arch's own coordinates that ./hall-build.ts `archSweep` writes to uv: u counts stones, v is metres out from the intrados.
  * The floor: buff terrazzo with its pinkish bands and thin brown-red lines (P1), drawn from the position in the hall so the pattern lies flush.
- * Three small ones: finer joints for the coursed stone, the ribs of the floor mats, and light type thrown on a wall.
+ * Four small ones: finer joints for the coursed stone, the ribs of the floor mats, light type thrown on a wall, and the glass of the domes' eyes.
  */
 import type { MeshStandardMaterial, Texture } from 'three';
 
 import { NAVE_MID_Z, PIER_X } from './dims.js';
-import { BAYS } from './hall-dims.js';
+import { BAYS, NAVE_HALF, SPRING, WAY } from './hall-dims.js';
 
-/** Where the features lie across an archivolt, metres out from the intrados (./hall-vaults.ts draws the profile to them). */
-export const ARCH_FACE = { bead: 0.4725, carved: [0.9, 1.11], plainTo: 0.87 } as const;
-/** Where v draws a Greek fret instead, over every arch's width: round the domes' eyes (./hall-domes.ts). */
+/** Where the features lie across an archivolt, metres out from the intrados (./hall-arches.ts draws the profile to them). */
+export const ARCH_FACE = { bead: 0.419, carved: [0.87, 1], plainTo: 0.785 } as const;
+/** Where v draws a Greek fret instead, over every arch's width: round the domes' eyes (./hall-domes.ts), where u counts its cells, six to each of the glass's eight parts. */
 export const FRET = [2, 3] as const;
-/** Keys of the fret to a stone. */
-const KEYS = 2;
+export const FRET_CELLS = 48;
 /** Eggs and beads to a stone. */
 const EGGS = 3;
-const BEADS = 12;
+const BEADS = 5;
+/** Half the width of the row of beads. */
+const BEAD = 0.028;
 
-/** Half the width of the floor's rows of chips. */
-const CHIPS = 0.034;
+/** Half the width of the floor's rows of chips (P1: 10 cm wide). */
+const CHIPS = 0.05;
 
 const n = (v: number): string => v.toFixed(4);
 
@@ -55,29 +56,39 @@ const archColour = /* glsl */ `
   diffuseColor.rgb *= 1. + archPlain * (archNear * .1 * stoneTone - .4 * jointHere);
 
   // Beads: round grains with dark gaps, fading to their mean tone when they are too small to tell apart.
-  vec2 bead = vec2((fract(vArch.x * ${n(BEADS)}) - .5) * 2., (vArch.y - ${n(ARCH_FACE.bead)}) / .0175);
+  vec2 bead = vec2((fract(vArch.x * ${n(BEADS)}) - .5) * 2., (vArch.y - ${n(ARCH_FACE.bead)}) / ${n(BEAD)});
   float beadBand = 1. - smoothstep(.8, 1.2, abs(bead.y));
   float beadNear = 1. - smoothstep(.25, .7, archStep.x * ${n(BEADS)});
   diffuseColor.rgb *= 1. - beadBand * mix(.24, .55 * smoothstep(.5, 1.1, length(bead)), beadNear);
 
   // Egg and dart.
   vec2 cell = vec2(fract(vArch.x * ${n(EGGS)}) - .5, (vArch.y - ${n(ARCH_FACE.carved[0])}) / ${n(ARCH_FACE.carved[1] - ARCH_FACE.carved[0])});
-  float carved = smoothstep(-.03, .03, cell.y) * (1. - smoothstep(.97, 1.03, cell.y));
+  // Round the nave the great arches' eggs stop over the drops of leaves at their feet (./hall-arches.ts).
+  float overDrop = 1. - (1. - smoothstep(${n(SPRING + 0.87)}, ${n(SPRING + 0.91)}, vBuildingPosition.y)) * step(abs(vBuildingPosition.z - (${n(NAVE_MID_Z)})), ${n(NAVE_HALF + 0.45)}) * step(abs(vBuildingPosition.x), ${n(PIER_X[3])});
+  float carved = smoothstep(-.03, .03, cell.y) * (1. - smoothstep(.97, 1.03, cell.y)) * overDrop;
   float carvedNear = 1. - smoothstep(.2, .6, archStep.x * ${n(EGGS)});
   vec2 eggAt = vec2(cell.x / .29, (cell.y - .54) / .44);
   float egg = 1. - dot(eggAt, eggAt);
   float hollow = smoothstep(.08, -.18, egg) * (1. - .8 * smoothstep(.40, .46, abs(cell.x) + .12 * cell.y));
   diffuseColor.rgb *= 1. - carved * mix(.2, .52 * hollow, carvedNear);
 
-  // Greek fret: a line one unit wide on a ground that lies back in the shade, each key eight units long and seven high. Too small to tell apart, it leaves its mean.
+  // Greek fret: a line one unit wide on a ground that lies back in the shade, each key eight units long and seven high. At every rib a flower stands in a cell of
+  // its own, and the five keys between two of them turn toward the middle one (interior-images.md #161). Too small to tell apart, the fret leaves its mean.
   if (vArch.y > ${n(FRET[0])} && vArch.y < ${n(FRET[1])}) {
-    vec2 key = vec2(fract(vArch.x * ${n(KEYS)}) * 8., (vArch.y - ${n(FRET[0])}) / ${n(FRET[1] - FRET[0])} * 7.);
+    float place = mod(floor(vArch.x + .5) + 3., 6.);
+    vec2 key = vec2(fract(vArch.x + .5) * 8., (vArch.y - ${n(FRET[0])}) / ${n(FRET[1] - FRET[0])} * 7.);
+    key.x = place < 2.5 ? key.x : place > 3.5 ? 8. - key.x : 2. * min(key.x, 8. - key.x);
     float line = min(abs(key.y - .5), archBar(key, vec2(.5, .5), vec2(.5, 6.5)));
     line = min(line, min(archBar(key, vec2(.5, 6.5), vec2(6.5, 6.5)), archBar(key, vec2(6.5, 6.5), vec2(6.5, 2.5))));
     line = min(line, min(archBar(key, vec2(6.5, 2.5), vec2(2.5, 2.5)), min(archBar(key, vec2(2.5, 2.5), vec2(2.5, 4.5)), archBar(key, vec2(2.5, 4.5), vec2(4.5, 4.5)))));
-    float unit = max(archStep.x * ${n(KEYS * 8)}, archStep.y / ${n(FRET[1] - FRET[0])} * 7.);
+    float unit = max(archStep.x * 8., archStep.y / ${n(FRET[1] - FRET[0])} * 7.);
+    if (place < .5) {
+      vec2 flower = vec2(fract(vArch.x + .5) * 8. - 4., key.y - 3.5);
+      float petal = 2.1 + 1.1 * cos(4. * atan(flower.y, flower.x));
+      line = min(max(length(flower) - petal, .9 - length(flower)) + .5, abs(max(abs(flower.x), abs(flower.y)) - 3.4) + .1);
+    }
     float raised = 1. - smoothstep(.5 - min(.5, .6 * unit), .5 + .6 * unit, line);
-    diffuseColor.rgb *= mix(.8, mix(.56, 1., raised), 1. - smoothstep(.5, 1.3, unit));
+    diffuseColor.rgb *= mix(.89, mix(.76, 1., raised), 1. - smoothstep(.5, 1.3, unit));
   }
 `;
 
@@ -106,11 +117,17 @@ export function archStone<T extends MeshStandardMaterial>(material: T): T {
 }
 
 /**
- * The main floor's pattern (P1, rectified to a plan): a band along each side of the nave, 7.29 to 8.06 m from its middle, and a pair across it at every pier
- * line, 1.59 to 2.21 m either side; in every bay thin lines make an octagon, its sides carried on to the bands, and cut the field's corners. The bands are a
- * redder mix than the field, and their edges and the thin lines are 7 cm rows of brown-red chips (P1 at the kiosks). The balcony's floor is plain.
+ * The main floor's pattern (P1, rectified to a plan with its solved camera): a band along each side of the nave, 6.44 to 7.18 m from its middle, and a pair
+ * across it at every pier line, 1.47 to 2.21 m either side; in every bay thin lines make an octagon, its sides carried on to the bands, and cut the field's
+ * corners. The bands are a redder mix than the field, and their edges and the thin lines are 10 cm rows of redder chips. The middle bay's octagon is a little
+ * shorter across the nave than the side bays'.
  */
-const FLOOR = { band: [7.285, 8.055], cross: [1.59, 2.21], octagon: [[3.42, 1.6], [1.42, 3.95]], corner: [[6.46, 5.675], [4.345, 7.285]] } as const;
+const FLOOR = { band: [6.49, 7.135], cross: [1.525, 2.16], octagon: [[3.56, 1.48], [1.53, 3.63]], middle: 3.43, corner: [[6.46, 4.52], [4.53, 6.49]] } as const;
+/**
+ * The balcony's floor along the outer walls (interior-images.md #151, rectified likewise): in each bay a field `half` to either side of the way's middle, its corners cut
+ * off by `cut`, between bands that run along the wall and the balustrade and across the mouths of the passages, `cross` from each pier line.
+ */
+const WAY_FLOOR = { middle: NAVE_HALF + WAY, half: 2.21, cross: [1.39, 1.96], cut: 1.07 } as const;
 
 const floorFunctions = /* glsl */ `
   float floorSegment(vec2 q, vec2 a, vec2 b) {
@@ -150,19 +167,27 @@ const floorColour = /* glsl */ `
     float band = max(floorBetween(fromMiddle, ${n(bandIn)}, ${n(bandOut)}), floorBetween(pierLine, ${n(crossIn)}, ${n(crossOut)}) * step(fromMiddle, ${n(bandIn)}));
     float edge = max(max(floorLine(fromMiddle - ${n(bandIn)} + ragged, ${n(CHIPS)}), floorLine(fromMiddle - ${n(bandOut)} + ragged, ${n(CHIPS)})),
       max(floorLine(pierLine - ${n(crossIn)} + ragged, ${n(CHIPS)}), floorLine(pierLine - ${n(crossOut)} + ragged, ${n(CHIPS)})) * step(fromMiddle, ${n(bandIn)}));
+    vec2 octagonB = vec2(${n(octB[0])}, along > ${n(PIER_X[2])} ? ${n(octB[1])} : ${n(FLOOR.middle)});
     float d = floorSegment(q, vec2(${n(octA[0])}, 0.), ${v2(octA)});
-    d = min(d, floorSegment(q, vec2(0., ${n(octB[1])}), ${v2(octB)}));
-    d = min(d, floorSegment(q, ${v2(octA)}, ${v2(octB)}));
+    d = min(d, floorSegment(q, vec2(0., octagonB.y), octagonB));
+    d = min(d, floorSegment(q, ${v2(octA)}, octagonB));
     d = min(d, floorSegment(q, ${v2(octA)}, vec2(${n(cornerA[0])}, ${n(octA[1])})));
-    d = min(d, floorSegment(q, ${v2(octB)}, vec2(${n(octB[0])}, ${n(bandIn)})));
+    d = min(d, floorSegment(q, octagonB, vec2(octagonB.x, ${n(bandIn)})));
     d = min(d, floorSegment(q, ${v2(cornerA)}, ${v2(cornerB)}));
-    float line = max(inHall * edge, inBay * floorLine(d + ragged, ${n(CHIPS * 0.94)}));
+    float line = max(inHall * edge, inBay * floorLine(d + ragged, ${n(CHIPS)}));
+    float onWay = up * step(6., p.y) * step(${n(NAVE_HALF)}, fromMiddle) * step(along, ${n(PIER_X[3])});
+    vec2 field = vec2(pierLine - ${n(WAY_FLOOR.cross[1])}, ${n(WAY_FLOOR.half)} - abs(fromMiddle - ${n(WAY_FLOOR.middle)}));
+    float rim = min(abs(pierLine - ${n(WAY_FLOOR.cross[0])}), min(field.x, field.y) > 0. ? min(min(field.x, field.y), .7071 * abs(field.x + field.y - ${n(WAY_FLOOR.cut)})) : length(min(field, 0.)));
+    line = max(line, onWay * floorLine(rim + ragged, ${n(CHIPS)}));
+    band = mix(band, step(min(field.x, field.y), 0.) * step(${n(WAY_FLOOR.cross[0])}, pierLine), onWay);
     // Hairline joints between the pours: down the middle of the pier strips, and a coarse grid where there is no pattern.
     vec2 pour = abs(fract(p.xz / vec2(2.9, 2.75) + vec2(.5, .12)) - .5) * vec2(2.9, 2.75);
-    float hair = mix(max(floorLine(pour.x, .0016), floorLine(pour.y, .0016)), floorLine(pierLine, .0016), inHall) * up;
-    vec3 inlay = mix(vec3(1.), vec3(.92, .74, .62), inHall * band);
-    vec3 chips = vec3(.56, .345, .25) * mix(1., .72 + .56 * chip, chipNear);
-    inlay = mix(inlay, chips, .9 * line);
+    float hair = mix(max(floorLine(pour.x, .0016), floorLine(pour.y, .0016)), floorLine(pierLine, .0016), inHall) * up * (1. - onWay);
+    vec3 inlay = mix(vec3(1.), vec3(.975, .87, .8), max(inHall, onWay) * band);
+    vec3 chips = vec3(.89, .765, .6) * mix(1., .72 + .56 * chip, chipNear);
+    inlay = mix(inlay, chips, line);
+    // The balcony's mix is greyer than the hall's, no warmer than its stone.
+    inlay *= mix(vec3(1.), vec3(.97, 1.03, 1.24), up * step(6., p.y));
     diffuseColor.rgb *= inlay * (1. - .34 * hair);
     // Feet have polished the way from the doors round the desk to the stair, and the nave's middle line.
     vec2 walk = vec2(along, p.z);
@@ -222,6 +247,27 @@ export function fineJoints<T extends MeshStandardMaterial>(material: T): T {
         diffuseColor.rgb *= 1. + .27 * dressed * joint(stoneAt, stoneSize, footprint, .005);
       }
       #include <roughnessmap_fragment>`);
+  };
+  return material;
+}
+
+/**
+ * The glass of the domes' eyes, its uv metres from the middle (./hall-domes.ts): a pale blue against the lamps' light, whiter inside the middle ring and in the strip along
+ * the edge that the lamps stand in front of (interior-images.md #161). It is drawn at a small share of the glow it lights the hall with, as a camera set
+ * for the glass shows it: at its full glow it is blank paper, as in interior-images.md #150.
+ */
+export function eyeGlass<T extends MeshStandardMaterial>(material: T): T {
+  material.customProgramCacheKey = () => 'met-hall-eye';
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = 'varying vec2 vPane;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvPane = uv;');
+    shader.fragmentShader = 'varying vec2 vPane;\n' + shader.fragmentShader.replace('#include <emissivemap_fragment>', /* glsl */ `
+      #include <emissivemap_fragment>
+      {
+        float r = length(vPane);
+        float soft = fwidth(r) + .004;
+        float pale = max(1. - smoothstep(.9 - soft, .9 + soft, r), smoothstep(2.36 - soft, 2.36 + soft, r));
+        totalEmissiveRadiance *= .13 * mix(vec3(.56, .8, 1.), vec3(.86, .98, 1.08), pale);
+      }`);
   };
   return material;
 }

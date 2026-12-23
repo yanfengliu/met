@@ -14,6 +14,7 @@ import { gzipSync } from 'node:zlib';
 
 import { createServer } from 'vite';
 
+import type * as GainModule from '../../src/model/lamp-gain.js';
 import type * as Daylight from '../../src/viewer/light/daylight.js';
 import type * as FieldModule from '../../src/viewer/light/field.js';
 import type { Grid, Triple } from '../../src/viewer/light/field.js';
@@ -30,6 +31,7 @@ const { PROBE_FLOATS, WORDS, encodeProbe, probesOf } = await load<typeof FieldMo
 const { packWords } = await load<typeof PackModule>('../../src/viewer/light/pack.ts');
 const { KIND } = await load<typeof TracerModule>('./tracer.ts');
 const { smooth } = await load<typeof SmoothModule>('./smooth.ts');
+const { LAMP_GAIN: gain } = await load<typeof GainModule>('../../src/model/lamp-gain.ts');
 
 const option = (name: string): string | undefined => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const draft = process.argv.includes('--draft');
@@ -43,13 +45,9 @@ const bounces = Number(option('bounces') ?? 8);
 /** Past this many characters a data file is split: the repository holds no file over a mebibyte. */
 const PART = 900_000;
 
-/**
- * Real daylight in a museum is a two-hundredth of the daylight outside, and an eye that has settled sees both. The page's eye settles over a few seconds and
- * must show both through one doorway, so the field keeps that order and shortens the range: lamps, and daylight that has come through glass, count this
- * many times over. An artistic choice; the sun's own beam is not changed.
- */
-const LAMP_GAIN = Number(option('lamp-gain') ?? 4.5);
-const GLASS_GAIN = Number(option('glass-gain') ?? 4.5);
+/** How many times over lamps, and daylight that has come through glass, count (src/model/lamp-gain.ts). */
+const LAMP_GAIN = Number(option('lamp-gain') ?? gain);
+const GLASS_GAIN = Number(option('glass-gain') ?? gain);
 /** A gallery's lamps as an even glow of its ceiling: about 1,800 lux on the floor in these units, 400 in the room. */
 const GLOW = Number(option('glow') ?? 1);
 const CEILINGS = [0.059 * GLOW, 0.054 * GLOW, 0.047 * GLOW] as const;
@@ -63,6 +61,7 @@ const CEILINGS = [0.059 * GLOW, 0.054 * GLOW, 0.047 * GLOW] as const;
  * a plane of probes on a large face, where they stand half in the stone and leave black marks: the front's pass 5 cm before the arches' recessed rings (Z −0.35),
  * the last one's 1 m before the front of Hunt's flanks (Z −2). The gallery floors' grid reaches a step over the picture galleries' coves (gallery 600's end at 18.9): over its
  * last step it gives way to the coarse one, whose probes stand on the roofs and lit the coves' corners.
+ * Its planes lie where the least wall stands within a hand of them, of all the places they could have.
  */
 const GRIDS: readonly Grid[] = [
   { origin: [-34.2, 3.45, -3.3], spacing: [0.6, 0.6, 0.5], size: [115, 42, 15], below: 0.2 },
@@ -74,7 +73,7 @@ const GRIDS: readonly Grid[] = [
   { origin: [-34.5, 0.4, -34.6], spacing: [1.5, 1.45, 1.5], size: [47, 23, 32], below: 0.75 },
   { origin: [-6.6, 15.1, -116.6], spacing: [1.65, 1.55, 1.65], size: [9, 7, 21], below: 0.7 },
   { origin: [58.4, 14.9, -85.4], spacing: [1.9, 1.6, 1.9], size: [18, 7, 7], below: 0.7 },
-  { origin: [-149.8, 4.9, -182], spacing: [2.2, 2.2, 2.2], size: [137, 8, 82], below: 1.1 },
+  { origin: [-151.575, 4.9, -183.275], spacing: [2.2, 2.2, 2.2], size: [138, 8, 83], below: 1.1 },
   { origin: [-160, -3.6, -185], spacing: [4, 2.9, 4], size: [81, 13, 57], below: 0 },
 ];
 

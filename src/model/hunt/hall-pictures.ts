@@ -1,6 +1,6 @@
 /**
- * The paintings in the lit cases over the Great Hall's ends (./hall-ends.ts), drawn in code on the hall's sheet (./hall-print.ts): hanging scrolls on silk mounts
- * and framed album leaves, as P1 shows them, small and dark on the bright cloth. Ink hills, bamboo, a plum branch and brush writing that spells nothing: all of
+ * The blue and white dishes in the lit cases on the Great Hall's balcony (./hall-cases.ts), painted in code on the hall's sheet (./hall-print.ts): rims of
+ * panels, waves or scrolling leaves round a spray of peonies, a fish or a bough, as interior-images.md #151 and #160 show them behind the glass. All of
  * them are made up.
  */
 import { seededRandom } from '../lib/organic.js';
@@ -15,175 +15,179 @@ export interface Cell {
 type Ink = CanvasRenderingContext2D;
 /** Draws one cell with the origin at its corner and nothing spilling over its edges. */
 export type On = (ctx: Ink, place: Cell, ground: string, draw: (w: number, h: number) => void) => void;
-type Painting = (ctx: Ink, w: number, h: number, random: () => number) => void;
+/** Paints about the origin of a dish of radius 1. */
+type Painting = (ctx: Ink, random: () => number) => void;
 
-export const SCROLLS: readonly Cell[] = [{ x: 1726, y: 1028, w: 158, h: 376 }, { x: 1888, y: 1028, w: 158, h: 376 }, { x: 1570, y: 2, w: 106, h: 252 }, { x: 1680, y: 2, w: 106, h: 252 }];
-export const LEAVES: readonly Cell[] = [0, 1, 2, 3].map((k) => ({ x: 950 + 192 * k, y: 1347, w: 188, h: 186 }));
+export const DISHES: readonly Cell[] = [0, 1, 2, 3].map((k) => ({ x: 950 + 192 * k, y: 1347, w: 188, h: 186 }));
 
-const ink = (a: number): string => `rgba(38, 34, 30, ${a.toFixed(3)})`;
+const TURN = 2 * Math.PI;
+const cobalt = (a: number): string => `rgba(58, 78, 112, ${a.toFixed(3)})`;
 
-/** Hills one before the other, each darker, that sink into mist at their feet; a few trees and a pavilion on the nearest shore. */
-const hills: Painting = (ctx, w, h, random) => {
-  for (let k = 0; k < 5; k++) {
-    const [foot, tall] = [h * (0.42 + 0.13 * k), h * (0.34 - 0.045 * k)];
-    const [a, c, e] = [random() * 6, 2 + 2 * random(), random() * 6];
-    const wash = ctx.createLinearGradient(0, foot - tall, 0, foot);
-    wash.addColorStop(0, ink(0.2 + 0.13 * k));
-    wash.addColorStop(1, ink(0));
-    ctx.fillStyle = wash;
-    ctx.beginPath();
-    ctx.moveTo(0, foot);
-    for (let i = 0; i <= 40; i++) {
-      const t = i / 40;
-      const rise = 0.5 + 0.34 * Math.sin(a + c * t * 2) + 0.12 * Math.sin(e + 17 * t) + 0.05 * Math.sin(43 * t + a);
-      ctx.lineTo(t * w, foot - tall * Math.max(0.05, rise));
-    }
-    ctx.lineTo(w, foot);
-    ctx.fill();
-  }
-  for (let k = 0; k < 9; k++) {
-    const [x, y] = [w * (0.08 + 0.5 * random()), h * (0.88 + 0.06 * random())];
-    ctx.fillStyle = ink(0.75);
-    ctx.fillRect(x, y - h * 0.07, 1.4, h * 0.07);
-    ctx.fillStyle = ink(0.4);
-    for (let i = 0; i < 4; i++) ctx.fillRect(x - 5 + 7 * random(), y - h * (0.05 + 0.035 * random()), 6, 2.4);
-  }
-  ctx.fillStyle = ink(0.8);
-  ctx.fillRect(w * 0.68, h * 0.87, w * 0.16, 2.4);
-  for (const x of [0.71, 0.8]) ctx.fillRect(w * x, h * 0.87, 1.4, h * 0.035);
-};
+function ring(ctx: Ink, r: number, wide: number, a = 0.9): void {
+  ctx.strokeStyle = cobalt(a);
+  ctx.lineWidth = wide;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, TURN);
+  ctx.stroke();
+}
 
-/** Canes of bamboo and their leaves. */
-const bamboo: Painting = (ctx, w, h, random) => {
-  for (let k = 0; k < 3; k++) {
-    const x = w * (0.28 + 0.2 * k);
-    ctx.fillStyle = ink(0.5 + 0.14 * k);
-    for (let y = h; y > h * 0.12; y -= h * 0.13) ctx.fillRect(x + (h - y) * 0.05, y - h * 0.122, 2.6 + k * 0.5, h * 0.115);
-  }
-  for (let k = 0; k < 46; k++) {
-    ctx.save();
-    ctx.translate(w * (0.2 + 0.6 * random()), h * (0.1 + 0.66 * random()));
-    ctx.rotate(0.6 + 1.9 * random());
-    ctx.fillStyle = ink(0.35 + 0.5 * random());
-    ctx.beginPath();
-    ctx.ellipse(w * 0.08, 0, w * 0.09, 1.9, 0, 0, 2 * Math.PI);
-    ctx.fill();
-    ctx.restore();
-  }
-};
-
-/** A branch of plum across the sheet, with red and white blossom. */
-const plum: Painting = (ctx, w, h, random) => {
-  ctx.strokeStyle = ink(0.85);
-  ctx.lineCap = 'round';
-  const at = (t: number): readonly [number, number] => [w * (0.04 + 0.86 * t), h * (0.86 - 0.68 * t + 0.08 * Math.sin(t * 9))];
-  const line = (from: readonly [number, number], to: readonly [number, number], wide: number): void => {
-    ctx.lineWidth = wide;
-    ctx.beginPath();
-    ctx.moveTo(...from);
-    ctx.lineTo(...to);
-    ctx.stroke();
-  };
-  for (let k = 0; k < 14; k++) line(at(k / 14), at((k + 1) / 14), 5.5 - 0.32 * k);
-  for (let k = 0; k < 13; k++) {
-    const from = at(0.12 + 0.85 * random());
-    const to = [from[0] + w * (0.28 * random() - 0.08), from[1] - h * (0.06 + 0.2 * random())] as const;
-    line(from, to, 1.4);
-    for (let i = 0; i < 4; i++) {
-      const s = random();
-      ctx.fillStyle = random() < 0.6 ? '#b4412f' : '#f7efe2';
+/** A blossom of round petals in two tones, with a pale heart. */
+function blossom(ctx: Ink, x: number, y: number, r: number, petals: number, random: () => number): void {
+  for (const [out, size, tone] of [[0.62, 0.42, 0.5], [0.34, 0.34, 0.85]] as const) {
+    for (let k = 0; k < petals; k++) {
+      const a = ((k + random() * 0.3) / petals) * TURN;
+      ctx.fillStyle = cobalt(tone);
       ctx.beginPath();
-      ctx.arc(from[0] + (to[0] - from[0]) * s + 5 * random() - 2.5, from[1] + (to[1] - from[1]) * s + 5 * random() - 2.5, 2.2 + 1.8 * random(), 0, 2 * Math.PI);
+      ctx.arc(x + r * out * Math.cos(a), y + r * out * Math.sin(a), r * size, 0, TURN);
       ctx.fill();
     }
   }
+  ctx.fillStyle = 'rgba(236, 240, 242, 0.85)';
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.16, 0, TURN);
+  ctx.fill();
+}
+
+/** A leaf from (x, y) along angle `a`. */
+function leaf(ctx: Ink, x: number, y: number, a: number, long: number, tone: number): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(a);
+  ctx.fillStyle = cobalt(tone);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(long * 0.5, -long * 0.34, long, 0);
+  ctx.quadraticCurveTo(long * 0.5, long * 0.34, 0, 0);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** A stem that winds round the rim with leaves to either side and a blossom here and there. */
+function scrolling(ctx: Ink, r: number, waves: number, random: () => number): void {
+  ctx.strokeStyle = cobalt(0.85);
+  ctx.lineWidth = 0.02;
+  ctx.beginPath();
+  for (let k = 0; k <= 120; k++) {
+    const a = (k / 120) * TURN;
+    const s = r + 0.055 * Math.sin(a * waves);
+    ctx.lineTo(s * Math.cos(a), s * Math.sin(a));
+  }
+  ctx.stroke();
+  for (let k = 0; k < waves * 2; k++) {
+    const a = ((k + 0.5) / (waves * 2)) * TURN;
+    if (k % 2 === 0) blossom(ctx, r * Math.cos(a), r * Math.sin(a), 0.08, 6, random);
+    else for (const s of [-1, 1]) leaf(ctx, r * Math.cos(a), r * Math.sin(a), a + Math.PI / 2 + s * (0.7 + 0.3 * random()), 0.12, 0.7);
+  }
+}
+
+/** A spray of peonies. */
+const peonies: Painting = (ctx, random) => {
+  ctx.strokeStyle = cobalt(0.85);
+  ctx.lineWidth = 0.025;
+  for (const [x, y] of [[-0.18, -0.16], [0.2, 0.02], [-0.06, 0.24]] as const) {
+    ctx.beginPath();
+    ctx.moveTo(0.02, 0.44);
+    ctx.quadraticCurveTo(x * 0.4, 0.2, x, y);
+    ctx.stroke();
+    blossom(ctx, x, y, 0.15, 8, random);
+  }
+  for (let k = 0; k < 14; k++) leaf(ctx, 0.5 * (random() - 0.5), 0.6 * (random() - 0.4), TURN * random(), 0.13 + 0.06 * random(), 0.45 + 0.4 * random());
 };
 
-/** Columns of brush strokes. */
-const writing: Painting = (ctx, w, h, random) => {
-  ctx.strokeStyle = ink(0.88);
-  ctx.lineCap = 'round';
-  const [columns, rows] = [3, 8];
-  const size = Math.min(w / columns, h / rows) * 0.62;
-  for (let c = 0; c < columns; c++) {
-    for (let r = 0; r < rows - (c === 0 ? 3 : 0); r++) {
-      const [x, y] = [w * ((c + 0.5) / columns), h * ((r + 0.5) / rows)];
-      for (let k = 0; k < 5; k++) {
-        const flat = random() < 0.55;
-        const [dx, dy] = [(random() - 0.5) * size, (random() - 0.5) * size];
-        ctx.lineWidth = 1 + 1.6 * random();
-        ctx.beginPath();
-        ctx.moveTo(x + dx - (flat ? size * 0.4 : 0), y + dy - (flat ? 0 : size * 0.4));
-        ctx.lineTo(x + dx + (flat ? size * 0.4 : size * 0.2 * (random() - 0.5)), y + dy + (flat ? -size * 0.08 : size * 0.4));
-        ctx.stroke();
-      }
-    }
+/** A fish among water weeds. */
+const fish: Painting = (ctx, random) => {
+  ctx.fillStyle = cobalt(0.8);
+  ctx.beginPath();
+  ctx.ellipse(-0.02, 0, 0.3, 0.13, -0.3, 0, TURN);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(0.22, -0.08);
+  ctx.quadraticCurveTo(0.42, -0.26, 0.46, -0.02);
+  ctx.quadraticCurveTo(0.36, -0.05, 0.22, -0.08);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(236, 240, 242, 0.7)';
+  ctx.lineWidth = 0.012;
+  for (let k = 0; k < 7; k++) {
+    ctx.beginPath();
+    ctx.arc(-0.2 + 0.07 * k, 0.055 - 0.022 * k, 0.07, -0.9, 0.7);
+    ctx.stroke();
+  }
+  for (let k = 0; k < 16; k++) {
+    const a = 0.3 + (Math.PI - 0.6) * random();
+    leaf(ctx, 0.42 * Math.cos(a), 0.16 + 0.28 * Math.sin(a), -Math.PI / 2 + 0.9 * (random() - 0.5), 0.2 + 0.1 * random(), 0.35 + 0.4 * random());
   }
 };
 
-/** The painter's seal. */
-function seal(ctx: Ink, x: number, y: number, size: number): void {
-  ctx.fillStyle = '#b3382c';
-  ctx.fillRect(x, y, size, size);
-  ctx.fillStyle = 'rgba(240, 226, 200, 0.8)';
-  ctx.fillRect(x + size * 0.25, y + size * 0.2, size * 0.14, size * 0.6);
-  ctx.fillRect(x + size * 0.55, y + size * 0.35, size * 0.25, size * 0.14);
+/** A gnarled bough with buds. */
+const bough: Painting = (ctx, random) => {
+  ctx.strokeStyle = cobalt(0.9);
+  ctx.lineCap = 'round';
+  const at = (t: number): readonly [number, number] => [-0.42 + 0.84 * t, 0.34 - 0.62 * t + 0.09 * Math.sin(t * 9)];
+  for (let k = 0; k < 10; k++) {
+    ctx.lineWidth = 0.055 - 0.004 * k;
+    ctx.beginPath();
+    ctx.moveTo(...at(k / 10));
+    ctx.lineTo(...at((k + 1) / 10));
+    ctx.stroke();
+  }
+  for (let k = 0; k < 11; k++) {
+    const [x, y] = at(0.1 + 0.85 * random());
+    const [u, v] = [x + 0.24 * (random() - 0.4), y - 0.06 - 0.16 * random()];
+    ctx.lineWidth = 0.016;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(u, v);
+    ctx.stroke();
+    blossom(ctx, u, v, 0.055, 5, random);
+  }
+};
+
+/** Panels round the rim, each with a spray in it, parted by narrow ones. */
+function panelled(ctx: Ink, random: () => number): void {
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * TURN;
+    ctx.save();
+    ctx.rotate(a);
+    ctx.strokeStyle = cobalt(0.85);
+    ctx.lineWidth = 0.018;
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(0.6, s * 0.17);
+      ctx.quadraticCurveTo(0.78, s * 0.2, 0.93, s * 0.27);
+      ctx.stroke();
+    }
+    ctx.fillStyle = cobalt(0.55);
+    ctx.fillRect(0.66, 0.225, 0.2, 0.035);
+    blossom(ctx, 0.78, 0, 0.075, 6, random);
+    for (const s of [-1, 1]) leaf(ctx, 0.78, s * 0.05, s * 1.2, 0.13, 0.6);
+    ctx.restore();
+  }
 }
 
-/** Draws every scroll and leaf. */
+/** Draws every dish, on the pale cloth that shows round it. */
 export function pictures(ctx: Ink, on: On): void {
-  const part = (x: number, y: number, w: number, h: number, ground: string, draw: () => void): void => {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.beginPath();
-    ctx.rect(0, 0, w, h);
-    ctx.clip();
-    ctx.fillStyle = ground;
-    ctx.fillRect(0, 0, w, h);
-    draw();
-    ctx.restore();
-  };
-  const scrolls: readonly (readonly [silk: string, band: string, paper: string, Painting])[] = [
-    ['#5f6d74', '#8d7a55', '#d6c8a8', hills], ['#7d6c4e', '#4f5b4c', '#d9cdb0', bamboo], ['#6f4a45', '#a58d5f', '#ddd2b7', writing], ['#59664f', '#93805a', '#cfc09e', plum],
-  ];
-  scrolls.forEach(([silk, band, paper, paint], k) => {
-    const place = SCROLLS[k];
-    if (place === undefined) return;
-    const random = seededRandom(1100 + k);
-    on(ctx, place, silk, (w, h) => {
-      // Woven dots in the silk, the two hanging strips at the head, and a band over and under the painting.
-      ctx.fillStyle = 'rgba(255, 244, 214, 0.12)';
-      for (let y = 4; y < h; y += 9) for (let x = 4 + (y % 2) * 4; x < w; x += 9) ctx.fillRect(x, y, 3, 3);
-      const [x, y, pw, ph] = [w * 0.12, h * 0.25, w * 0.76, h * 0.58];
-      ctx.fillStyle = band;
-      for (const at of [0.34, 0.62]) ctx.fillRect(w * at, 0, w * 0.04, h * 0.19);
-      ctx.fillRect(x, y - h * 0.06, pw, h * 0.06);
-      ctx.fillRect(x, y + ph, pw, h * 0.04);
-      part(x, y, pw, ph, paper, () => {
-        paint(ctx, pw, ph, random);
-        seal(ctx, pw * 0.86, ph * 0.06, pw * 0.09);
-      });
-    });
-  });
-  const leaves: readonly (readonly [paper: string, round: boolean, Painting])[] = [['#c9b48a', true, plum], ['#d3c6a5', false, hills], ['#bfa77c', true, bamboo], ['#d0c09a', false, plum]];
-  leaves.forEach(([paper, round, paint], k) => {
-    const place = LEAVES[k];
+  const designs: readonly (readonly [Painting, rim: 'panels' | 'scroll' | 'waves'])[] = [[peonies, 'panels'], [fish, 'waves'], [bough, 'panels'], [peonies, 'scroll']];
+  designs.forEach(([paint, rim], k) => {
+    const place = DISHES[k];
     if (place === undefined) return;
     const random = seededRandom(1200 + k);
-    on(ctx, place, '#2f241b', (w, h) => {
-      // A dark frame, a pale mount, and on it a square leaf or a round fan.
-      part(w * 0.07, h * 0.07, w * 0.86, h * 0.86, '#a4957a', () => {
-        const [s, m] = [w * 0.86, w * 0.09];
+    on(ctx, place, '#d9deda', (w, h) => {
+      ctx.translate(w / 2, h / 2);
+      ctx.scale(w / 2, h / 2);
+      ring(ctx, 0.965, 0.03);
+      ring(ctx, 0.58, 0.02);
+      if (rim === 'panels') panelled(ctx, random);
+      else if (rim === 'scroll') scrolling(ctx, 0.77, 6, random);
+      else for (let n = 0; n < 3; n++) for (let i = 0; i < 26; i++) {
+        const a = ((i + 0.5 * (n % 2)) / 26) * TURN;
+        const r = 0.66 + 0.1 * n;
+        ctx.strokeStyle = cobalt(0.75);
+        ctx.lineWidth = 0.02;
         ctx.beginPath();
-        if (round) ctx.ellipse(s / 2, s / 2, s / 2 - m, s / 2 - m * 1.1, 0, 0, 2 * Math.PI);
-        else ctx.rect(m, m * 1.2, s - 2 * m, s - 2.4 * m);
-        ctx.clip();
-        ctx.fillStyle = paper;
-        ctx.fillRect(0, 0, s, s);
-        ctx.translate(m, m);
-        paint(ctx, s - 2 * m, s - 2 * m, random);
-        seal(ctx, (s - 2 * m) * 0.72, (s - 2 * m) * 0.8, 9);
-      });
+        ctx.arc(r * Math.cos(a), r * Math.sin(a), 0.075, a - 1.3, a + 1.3);
+        ctx.stroke();
+      }
+      paint(ctx, random);
     });
   });
 }

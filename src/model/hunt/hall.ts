@@ -4,19 +4,19 @@
  * Plan: the floor map in the canonical frame (docs/research/interior.md, The Great Hall). Sizes and forms: ./hall-dims.ts, read from P1 and P2.
  */
 import type { Kit, StepDef } from '../../build/types.js';
-import { ionicColumn } from '../lib/ionic-column.js';
 import { HALL_COLUMNS, IONIC_D } from './colonnade.js';
 import { ARCH_INNER_SPAN, BAY_X, HALL_WEST_Z, HALL_X, MAIN, NAVE_MID_Z, SCREEN_Z, WALL_BACK_Z } from './dims.js';
 import { balconyEdge } from './hall-balustrade.js';
 import { lazy } from './hall-build.js';
-import { ARCH_R, BAYS, BAY_HALF, COLUMN_TOP, DIE, EDGE_SET, END_EDGE_X, RUN_HALF, SIDES } from './hall-dims.js';
+import { hallColumn } from './hall-column.js';
+import { ARCH_R, BAYS, BAY_HALF, COLUMN_PITCH, COLUMN_TOP, EDGE_SET, END_EDGE_X, RUN_HALF, SIDES } from './hall-dims.js';
 import { hall } from './hall-materials.js';
 import { piers } from './hall-piers.js';
 import { balconyFloor, walls } from './hall-walls.js';
 import { at, box } from './shapes.js';
 import * as THREE from 'three';
 
-export { HALL_NICHE } from './hall-piers.js';
+export { HALL_NICHE } from './hall-niche.js';
 
 /** The floor's thickness over the podium. */
 const FLOOR_T = 0.03;
@@ -27,13 +27,13 @@ function floor(kit: Kit): void {
   for (const x of BAY_X) box(kit, hall.floor, [x - ARCH_INNER_SPAN / 2, MAIN - FLOOR_T, WALL_BACK_Z], [x + ARCH_INNER_SPAN / 2, MAIN, SCREEN_Z]);
 }
 
-const sideEdge = lazy(() => balconyEdge({ half: RUN_HALF, ...DIE.side }));
-const endEdge = lazy(() => balconyEdge({ half: ARCH_R, ...DIE.end }));
+const sideEdge = lazy(() => balconyEdge({ half: RUN_HALF, pitch: COLUMN_PITCH.side }));
+const endEdge = lazy(() => balconyEdge({ half: ARCH_R, pitch: COLUMN_PITCH.end }));
+const column = lazy(() => hallColumn(IONIC_D, COLUMN_TOP - MAIN));
 
 function balcony(kit: Kit): void {
   balconyFloor(kit);
-  const column = ionicColumn({ diameter: IONIC_D, height: COLUMN_TOP - MAIN });
-  for (const [x, z] of HALL_COLUMNS) kit.add(column, hall.trim, at(x, MAIN, z));
+  for (const [x, z] of HALL_COLUMNS) kit.add(column(), hall.trim, at(x, MAIN, z));
   for (const side of SIDES) {
     for (const bay of BAYS) {
       const m = at(bay.x, 0, side.z + side.out * EDGE_SET, side.out > 0 ? Math.PI : 0);

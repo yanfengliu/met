@@ -111,8 +111,8 @@ export const PRESETS: readonly ViewPreset[] = [
   { id: 'ref-park-north', label: 'Photo: north side from the park', group: 'exterior', camera: look([178, 7, -118], [145, 12, -68], 45) },
   // Park at the top, Fifth Avenue at the bottom, north to the right.
   { id: 'ref-plan-ortho', label: 'Photo: plan from above', group: 'exterior', camera: look([0, 600, -85], [0, 0, -85], 30, [0, 0, -1]) },
-  { id: 'int-great-hall-balcony-south', label: 'Great Hall from the north balcony', group: 'interior', camera: look([26.3, L2 + EYE, -17.6], [-30, L1 + 2.6, -17.6], 46) },
-  { id: 'int-great-hall-floor-north', label: 'Great Hall floor, looking north', group: 'interior', camera: look([6, L1 + EYE, -15.6], [30, 13.1, -17.6], 55) },
+  { id: 'int-great-hall-balcony-south', label: 'Great Hall from the north balcony', group: 'interior', camera: look([25.61, L2 + EYE, -17.54], [6.12, 8.09, -17.49], 52.8) },
+  { id: 'int-great-hall-floor-north', label: 'Great Hall floor, looking north', group: 'interior', camera: look([2.57, L1 + EYE, -15.33], [21.38, 10.58, -20.07], 45.5) },
   { id: 'int-grand-stair-west', label: 'Grand Staircase, looking west', group: 'interior', camera: mapLook([0, L2 + EYE, -27], [0, L2 + 3, -62], 68) },
   { id: 'int-dendur-se', label: 'Temple of Dendur from the south-east', group: 'interior', camera: look([118.8, 6.7, -71.5], [141, 9.5, -90], 35) },
   { id: 'int-engelhard-north', label: 'American Wing court, looking north', group: 'interior', camera: look([67.195, 5.85, -113.769], [77.195, 7.734, -114.013], 53.94) },

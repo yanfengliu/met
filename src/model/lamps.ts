@@ -4,11 +4,12 @@ import { ROOM_LAMPS } from './egypt/tracks.js';
 import { ARMOR_COURT_LAMPS } from './mmw/armor-lamps.js';
 
 /**
- * The museum's electric light, for the traced light field (scripts/light.ts): the page draws no lamp's light live. Lamps stand at world places in metres; a lamp
+ * The museum's electric light, for the traced light field (scripts/light.ts): the page draws no lamp's light live but where `live` says so. Lamps stand at world places in metres; a lamp
  * with `aim` throws its light in a cone of half-angle `angle` (radians) toward that place, any other one all round. Lumens are of the fitting as fixed.
  */
 import { HALL_LAMPS } from './hunt/lamps.js';
 import { STAIR_LAMPS } from './hunt/stair-lamps.js';
+import { UPLIGHTS } from './hunt/uplights.js';
 import { DENDUR_LAMPS } from './roche-north/dendur-lamps.js';
 import { ROMAN_LAMPS } from './mmw/roman-lamps.js';
 
@@ -23,6 +24,8 @@ export interface Lamp {
   readonly radius: number;
   readonly aim?: readonly [number, number, number];
   readonly angle?: number;
+  /** The page draws what this lamp gives a surface itself: the light field holds only what that surface sends on. */
+  readonly live?: true;
 }
 
 export const LAMPS: readonly Lamp[] = [
@@ -33,4 +36,5 @@ export const LAMPS: readonly Lamp[] = [
   ...MEDIEVAL_HALL_LAMPS,
   ...EGYPT_LAMPS, ...ROOM_LAMPS,
   ...ROMAN_LAMPS,
+  ...UPLIGHTS,
 ];

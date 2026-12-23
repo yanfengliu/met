@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { MAIN, SECOND } from './dims.js';
 import { SPRING } from './hall-dims.js';
-import { BARS, HALL_LAMPS, LAMP_PLAN, PENDANTS, SPOT_PAIRS } from './lamps.js';
+import { BARS, HALL_LAMPS, LAMP_PLAN, PENDANTS, ROWS, SPOT_PAIRS } from './lamps.js';
 
 describe('the Great Hall’s lamps', () => {
   it('stand inside the hall, over head height and under its vaults', () => {
@@ -19,8 +19,8 @@ describe('the Great Hall’s lamps', () => {
     }
   });
 
-  it('are the pendants, the spotlights, the bars, the cases and the cases’ floodlights, and no others', () => {
-    expect(HALL_LAMPS).toHaveLength(PENDANTS.length + 2 * SPOT_PAIRS.length + BARS.length + 8 + 4);
+  it('are the pendants, the spotlights, the bars, the cases, their floodlights and the rows on their cornices, and no others', () => {
+    expect(HALL_LAMPS).toHaveLength(PENDANTS.length + 2 * SPOT_PAIRS.length + BARS.length + 8 + 4 + 2 * ROWS.at.length);
     const total = HALL_LAMPS.reduce((sum, lamp) => sum + lamp.lumens, 0);
     // By day the domes lead: the photographs show the lamps' light only where daylight does not come.
     expect(total).toBeLessThan(60_000);

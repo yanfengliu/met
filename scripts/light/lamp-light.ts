@@ -3,7 +3,7 @@ import type { Lamp } from '../../src/model/lamps.js';
 import type { Random } from './random.js';
 import type { Tracer } from './tracer.js';
 
-interface Source { readonly x: number; readonly y: number; readonly z: number; readonly power: readonly [number, number, number]; readonly ax: number; readonly ay: number; readonly az: number; readonly cone: number; readonly near: number }
+interface Source { readonly x: number; readonly y: number; readonly z: number; readonly power: readonly [number, number, number]; readonly ax: number; readonly ay: number; readonly az: number; readonly cone: number; readonly near: number; readonly live: boolean }
 
 const linear = (v: number): number => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 
@@ -27,7 +27,7 @@ export class LampLight {
       const d = Math.hypot(to[0] - lamp.x, to[1] - lamp.y, to[2] - lamp.z) || 1;
       return {
         x: lamp.x, y: lamp.y, z: lamp.z, power: [candela * r, candela * g, candela * b],
-        ax: (to[0] - lamp.x) / d, ay: (to[1] - lamp.y) / d, az: (to[2] - lamp.z) / d, cone, near: Math.max(0.3, lamp.radius * 2),
+        ax: (to[0] - lamp.x) / d, ay: (to[1] - lamp.y) / d, az: (to[2] - lamp.z) / d, cone, near: Math.max(0.3, lamp.radius * 2), live: lamp.live === true,
       };
     });
   }
@@ -72,10 +72,11 @@ export class LampLight {
     }
   }
 
-  /** The lamps themselves as (x, y, z) sees them: the mean radiance each brings, and from where. */
+  /** The lamps themselves as (x, y, z) sees them: the mean radiance each brings, and from where. Not those whose light the page draws itself. */
   seenFrom(x: number, y: number, z: number, put: (r: number, g: number, b: number, dx: number, dy: number, dz: number) => void): void {
     const { sources, tracer } = this;
     for (const s of sources) {
+      if (s.live) continue;
       const r = reach(s, x, y, z);
       if (r.d > 60 || r.at <= 0) continue;
       if (!tracer.clear(x, y, z, r.dx, r.dy, r.dz, r.d - s.near * 0.75)) continue;

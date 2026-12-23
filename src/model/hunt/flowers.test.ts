@@ -56,7 +56,7 @@ describe('Great Hall arrangements', () => {
     const shape = inNiches[0]?.geometry;
     if (shape === undefined) throw new Error('no arrangement');
     const low = corners(shape).filter((v) => v.y < 0);
-    const inside = low.filter((v) => Math.hypot(v.x, v.z) < 0.165);
+    const inside = low.filter((v) => Math.hypot(v.x, v.z) < URN.mouth - 0.035);
     expect(inside.length).toBeGreaterThan(0);
     for (const v of inside) expect(v.y).toBeGreaterThan(URN.floor - URN.height);
     const outline = corners(nicheUrn()).map((v) => ({ y: v.y - URN.height, r: Math.hypot(v.x, v.z) }));
@@ -67,15 +67,15 @@ describe('Great Hall arrangements', () => {
     }
   });
 
-  it('keeps each niche’s flowers inside the opening while they stand in it, and off the pier', () => {
+  it('keeps each niche’s flowers inside the opening while they stand in it, and off its back', () => {
     const shape = inNiches[0]?.geometry;
     if (shape === undefined) throw new Error('no arrangement');
-    const half = HALL_NICHE.width / 2;
-    // The niche's front plane, and where its round head begins, in the arrangement's frame.
-    const front = HALL_NICHE.depth - URN_OUT;
-    const spring = HALL_NICHE.height - half - URN.height;
+    const { half, sill, crown, depth } = HALL_NICHE;
+    // The plane of the moulding round the niche, and where its round head begins, in the arrangement's frame.
+    const front = HALL_NICHE.front - URN_OUT;
+    const spring = crown - half - sill - URN.height;
     for (const { x, y, z } of corners(shape)) {
-      expect(z).toBeGreaterThan(-URN_OUT + 0.1);
+      expect(z).toBeGreaterThan(-depth - URN_OUT + 0.1);
       expect(z).toBeLessThan(NICHE_BOUQUET.forward + 0.1);
       expect(Math.abs(x)).toBeLessThan(NICHE_BOUQUET.spread + 0.1);
       if (z < front) expect(y < spring ? Math.abs(x) : Math.hypot(x, y - spring)).toBeLessThan(half);

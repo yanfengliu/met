@@ -83,11 +83,11 @@ export const ROUTE_R3: Route = {
   endY: MAIN,
 };
 
-/** R4's way round the desk, 4 m west of its middle line (0.57 m clear of it at a walker's radius), then turn just west of the central marbles in gallery 153. */
+/** R4's way round the seated king and the desk, 4 m west of their middle line (0.57 m clear of the desk at a walker's radius), then turn just west of the central marbles in gallery 153. */
 const DESK_PASS_Z = NAVE_MID_Z - 4;
 
 const MARBLE_PASS_Z = NAVE_MID_Z - 1.85;
-const SOUTH_AISLE = [HALL_SPAWN, [8, NAVE_MID_Z], [4, DESK_PASS_Z], [-4, DESK_PASS_Z], [-8, NAVE_MID_Z],
+const SOUTH_AISLE = [HALL_SPAWN, [19, NAVE_MID_Z], [15, DESK_PASS_Z], [-4, DESK_PASS_Z], [-8, NAVE_MID_Z],
   [-61.9, NAVE_MID_Z], [-63.75, MARBLE_PASS_Z]] as const;
 export const ROUTE_R4: Route = {
   id: 'R4',

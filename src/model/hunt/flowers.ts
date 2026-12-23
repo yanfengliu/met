@@ -247,18 +247,25 @@ export function deskBouquet(): BufferGeometry {
   return s.build();
 }
 
-/** Limits of a niche's arrangement: the opening's half width with a hand to spare while it stands inside the aedicule, and how far it may spread before it. */
-export const NICHE_BOUQUET = { inside: 0.64, front: 0.04, back: -0.14, spread: 0.92, rise: 1.62, forward: 0.68, droop: 0.34 } as const;
+/**
+ * Limits of a niche's arrangement: the opening's half width with a finger to spare and its springing while it stands inside the pier, and how far it may spread
+ * before it. The consoles beside the niche begin at `consoles`, and there it keeps to the opening for as far as they stand out.
+ */
+export const NICHE_BOUQUET = { inside: 0.51, springing: 1.25, consoles: 0.72, front: 0.27, back: -0.2, spread: 0.95, rise: 1.6, forward: 0.78, droop: 0.34 } as const;
+/** The urn's rim in the arrangement's frame, and how far before it what hangs down hangs. */
+const RIM = { r: 0.276, clear: 0.33 } as const;
 
 /** A niche's arrangement: the origin is in the middle of its urn's mouth, +Z is away from the pier. */
 export function nicheBouquet(): BufferGeometry {
   const s = new Stems();
   const random = seededRandom(1902);
-  const { inside, front, back, spread, rise, forward, droop } = NICHE_BOUQUET;
+  const { inside, springing, consoles, front, back, spread, rise, forward, droop } = NICHE_BOUQUET;
   const fit = (p: Vector3, r = 0): Vector3 => {
-    // Between the pilasters it keeps to the opening, and it stays off the pier's face and off the shelf's edge.
-    const wide = p.z - r < front ? inside : inside + (spread - inside) * Math.min(1, (p.z - r - front) / 0.12);
-    const over = p.y - r < -0.02 && Math.hypot(p.x, p.z) > 0.2 ? 0.27 + r : back + r;
+    // Between the strips it keeps to the opening and under its round head, and it stays off the niche's back and off the shelf's edge.
+    const edge = p.y + r > consoles ? front + 0.17 : front;
+    const head = Math.sqrt(Math.max(0, inside * inside - Math.max(0, p.y + r - springing) ** 2));
+    const wide = p.z - r < edge ? head : head + (spread - head) * Math.min(1, (p.z - r - edge) / 0.12);
+    const over = p.y - r < -0.02 && Math.hypot(p.x, p.z) > RIM.r - 0.05 ? RIM.clear + r : back + r;
     return new Vector3(Math.min(wide - r, Math.max(r - wide, p.x)), p.y, Math.min(forward - r, Math.max(over, p.z)));
   };
   // The mound leans out over the shelf. A share `k` of the way from its middle to its skin, toward `way`:
@@ -288,8 +295,12 @@ export function nicheBouquet(): BufferGeometry {
     round.push({ at, face, r });
     s.branch([new Vector3(way.x * 0.1, -0.1, 0.04), at.clone().addScaledVector(way, -0.3 * r)], 0.008, GREEN[3]);
   }
-  /** Whether `p` is in the urn's lip or its neck: a leaf that begins or ends there would pass through the glaze. */
-  const inLip = (p: Vector3): boolean => p.y < 0.02 && p.y > -0.15 && Math.abs(Math.hypot(p.x, p.z) - 0.2) < 0.05;
+  /** Whether `p` is in the urn's lip or its neck, and whether a leaf from `p` to `q` passes through them, which its ends may both clear. */
+  const inLip = (p: Vector3): boolean => p.y < 0.02 && p.y > -0.15 && Math.abs(Math.hypot(p.x, p.z) - RIM.r) < 0.055;
+  const cutsLip = (p: Vector3, q: Vector3, face: Vector3, wide: number): boolean => {
+    const side = new Vector3().crossVectors(q.clone().sub(p), face).setLength(0.9 * wide);
+    return [0, 0.28, 0.45, 0.62, 1].some((t) => [-1, 0, 1].some((e) => inLip(p.clone().lerp(q, t).addScaledVector(side, t % 1 === 0 ? 0 : e))));
+  };
   // Leaves between them, some hanging over the urn's lip, and a second layer in their shade. Each looks for a way out past the blooms.
   const leaves = 90;
   for (let i = 0; i < leaves; i++) {
@@ -302,7 +313,7 @@ export function nicheBouquet(): BufferGeometry {
       const to = fit(from.clone().addScaledVector(lie, 0.18 + 0.09 * random()), 0.01);
       if (to.distanceTo(from) < 0.12 || !clear(from, to, wide)) continue;
       const tint = pick(GREEN, random);
-      if (!inLip(from) && !inLip(to)) s.leaf(from, to, way, wide, tint, deep);
+      if (!cutsLip(from, to, way, wide)) s.leaf(from, to, way, wide, tint, deep);
       break;
     }
   }

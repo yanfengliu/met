@@ -10,7 +10,7 @@ import type { Kit } from '../../build/types.js';
 import { GALLERY_600_DOOR_CROWN, GALLERY_600_DOOR_HALF_WIDTH } from '../frame.js';
 import { MeshBuilder, ProfilePen, type V2, type V3 } from '../lib/index.js';
 import { sweepInto } from '../lib/sweep.js';
-import { BACK_Z, CROSS_HALL_BACK_Z, CROSS_HALL_FRONT_Z, GALLERY_OUTER_X, HALL_WEST_WALL_Z, HALL_WEST_Z, PARTITION_T, SECOND, STAIR_EAST_Z, STAIR_WEST_Z } from './dims.js';
+import { BACK_Z, CROSS_HALL_BACK_Z, CROSS_HALL_FRONT_Z, GALLERY_OUTER_X, HALL_WEST_WALL_Z, PARTITION_T, SECOND, STAIR_EAST_Z, STAIR_WEST_Z } from './dims.js';
 import { arc, archSweep, blocks, CLEAN, dust, lazy, Painted, plate, rectPlan, risen } from './hall-build.js';
 import { GALLERY_ROOF_Y } from './roof.js';
 import { at, box, scaled } from './shapes.js';
@@ -179,8 +179,6 @@ export function ends(kit: Kit): void {
   const whole = at(0, 0, 0);
   kit.add(endWalls(), stair.wall, whole);
   kit.add(endTrim(), stair.carved, whole);
-  // The bridge between the hall's own balcony and the shelf's back.
-  box(kit, stair.wall, [-EAST_ARCH.half - 0.5, SECOND + SHELF.foot + 0.004, STAIR_EAST_Z + WALL.back - WALL.face - 0.04], [EAST_ARCH.half + 0.5, SECOND - 0.002, HALL_WEST_Z - 0.01]);
   const tall = (RAIL.head - RAIL.foot + 0.01) / BALUSTER.height;
   for (const x of BRIDGE) for (const s of [-1, 1]) kit.add(turnedBalusters(), stair.wall, scaled(s * x, SECOND + RAIL.foot - 0.005, (RAIL.back + RAIL.front) / 2, 0.9, tall, 0.9));
 }

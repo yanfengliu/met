@@ -10,17 +10,18 @@ import type { Kit } from '../../build/types.js';
 import { MeshBuilder, ProfilePen, type V2 } from '../lib/index.js';
 import { sweepInto } from '../lib/sweep.js';
 import { HALL_X, MAIN, NAVE_MID_Z, SECOND, WALL_BACK_Z } from './dims.js';
-import { lazy, rectPlan, risen } from './hall-build.js';
+import { starHoles } from './hall-balustrade.js';
+import { lazy, plate, rectPlan, risen } from './hall-build.js';
 import { ARCH_R, BAYS, COLUMN_TOP, EDGE_SET, END_EDGE_X, PIER, RUN_HALF, SIDES, WEST } from './hall-dims.js';
 import { beamsInto, liningTrimInto, stoneInto, tanInto, terracottaInto } from './hall-linings.js';
 import { hall } from './hall-materials.js';
-import { BASE_PROFILE } from './hall-piers.js';
+import { BASE_PROFILE, LEDGE } from './hall-niche.js';
 import { cellUv, TITLE } from './hall-print.js';
 import { at, box } from './shapes.js';
 
-/** The side bays' walls: half their length, and the far edge of the opening at each end (P1, P2: 1.9 m wide, up to the architrave). */
-const WALL_HALF = 4.145;
-const OPENING_FAR = 6.045;
+/** The side bays' walls: half their length, and the far edge of the opening at each end (P1 on both sides: 1.8 m wide, up to the architrave). */
+const WALL_HALF = 4.105;
+const OPENING_FAR = 5.905;
 const WALL_THICK = 0.8;
 /** Behind the entablature's back the slab starts; it ends under the balcony's own floor. */
 const SLAB_SET = EDGE_SET + 0.6;
@@ -28,7 +29,7 @@ const SLAB = { foot: SECOND - 0.45, top: SECOND - 0.04 } as const;
 
 const ordered = (a: number, b: number): [number, number] => (a < b ? [a, b] : [b, a]);
 
-/** Coursed stone: the side bays' walls but the one below, and the outer walls beside the stair and the entrance. */
+/** Coursed stone: the side bays' walls but the one below, and the outer wall beside the entrance. */
 const ashlar = lazy(() => {
   const b = new MeshBuilder();
   for (const side of SIDES) {
@@ -71,18 +72,21 @@ const typeWall = lazy(() => {
   return g;
 });
 
-/** A jamb's or an anta's outline as (projection, height over the main floor). `pedestal` gives the jambs' the cap at 1.3 m that P1 shows; the antae have a moulded cap in line with the capitals. */
-const JAMB: readonly V2[] = [
-  ...BASE_PROFILE.map(([d, y]): V2 => [d * 0.75 + 0.05, y]), [0.05, 1.12], [0.065, 1.14], [0.065, 1.17],
-  ...new ProfilePen(0.065, 1.17).cyma(0.05, 0.07, 'recta', 2).to(0.12, 1.25).to(0.12, 1.31).to(0, 1.36).open().points,
-  [0, COLUMN_TOP - MAIN + 0.01],
-];
+/** A jamb's or an anta's outline as (projection, height over the main floor): the jambs have the ledge that runs along the walls (P1), the antae a moulded cap in line with the capitals (P2). */
 const TOP = COLUMN_TOP - MAIN;
+const JAMB: readonly V2[] = [...BASE_PROFILE, ...LEDGE, [0, TOP + 0.01]];
 const ANTA: readonly V2[] = [
-  ...BASE_PROFILE.map(([d, y]): V2 => [d * 0.8, y]), [0, TOP - 0.42], [0.022, TOP - 0.41], [0.022, TOP - 0.375], [0, TOP - 0.365], [0, TOP - 0.2],
-  ...new ProfilePen(0, TOP - 0.2).to(0.018, TOP - 0.2).to(0.018, TOP - 0.175).cyma(0.05, 0.075, 'reversa', 2).to(0.085, TOP - 0.1).to(0.085, TOP - 0.02).to(0.07, TOP + 0.01).open().points,
+  ...BASE_PROFILE, [0, TOP - 0.48], [0.018, TOP - 0.475], [0.018, TOP - 0.35], [0.03, TOP - 0.345],
+  ...new ProfilePen(0.03, TOP - 0.345).to(0.03, TOP - 0.325).cyma(0.045, 0.115, 'reversa', 2).to(0.08, TOP - 0.21).to(0.08, TOP - 0.03).to(0.07, TOP + 0.01).open().points,
 ];
-const ANTA_WIDE = 0.68;
+const ANTA_WIDE = 0.38;
+
+/**
+ * The old gratings in the side bays' walls, two pairs of them under each wall's ledge (P1, east and west of the north bay): two stars side by side in a slab, cut as
+ * the balustrade's are, before dark. Each pair's place is on the wall's face over the floor, +Z into the nave.
+ */
+export const GRATING = { half: 0.67, foot: 0.385, head: 0.965, star: 0.255, bar: 0.075, proud: 0.03 } as const;
+export const GRATINGS: readonly THREE.Matrix4[] = SIDES.flatMap((side) => [BAYS[0], BAYS[2]].flatMap((bay) => [-2.495, 2.495].map((x) => at((bay?.x ?? 0) + x, MAIN, side.z + side.out * EDGE_SET, side.out > 0 ? Math.PI : 0))));
 
 /** Moulded stone: jambs, antae, the walls' feet, the outer walls' mouldings and the entrance's beam. */
 const trim = lazy(() => {
@@ -102,9 +106,9 @@ const trim = lazy(() => {
         else post(bay.x + s * (run - ANTA_WIDE), face + side.out * 0.03, bay.x + s * (run + 0.05), face + side.out * 0.68, ANTA);
       }
       if (k !== 1) {
-        // The wall's foot and the two fasciae under the architrave.
+        // The wall's plain foot under its ledge, and the two fasciae under the architrave.
         const [z0, z1] = ordered(face, face + side.out * WALL_THICK);
-        risen(b, rectPlan(bay.x - WALL_HALF, z0, bay.x + WALL_HALF, z1), [...BASE_PROFILE.map(([d, y]): V2 => [d * 0.7 + 0.001, y + MAIN]), [0.001, MAIN + 0.6]]);
+        risen(b, rectPlan(bay.x - WALL_HALF, z0, bay.x + WALL_HALF, z1), lift([...BASE_PROFILE, ...LEDGE].map(([d, y]): V2 => [d + 0.001, y])));
         const band = new ProfilePen(-0.05, COLUMN_TOP - 0.23).to(0.012, COLUMN_TOP - 0.23).to(0.012, COLUMN_TOP - 0.13).to(0.026, COLUMN_TOP - 0.12).to(0.026, COLUMN_TOP + 0.005).to(-0.05, COLUMN_TOP + 0.005).close();
         const ends = side.out > 0 ? [bay.x + WALL_HALF, bay.x - WALL_HALF] : [bay.x - WALL_HALF, bay.x + WALL_HALF];
         sweepInto(b, band, ends.map((x) => [x, 0, face] as const));
@@ -116,6 +120,12 @@ const trim = lazy(() => {
       const z = NAVE_MID_Z + e * ARCH_R;
       post(s * (END_EDGE_X + 0.03), z - e * ANTA_WIDE, s * (END_EDGE_X + 0.68), z + e * 0.05, ANTA);
     }
+  }
+  for (const place of GRATINGS) {
+    const mark = b.vertexCount;
+    const { half, foot, head, star, bar, proud } = GRATING;
+    plate(b, [[-half, foot], [half, foot], [half, head], [-half, head]], [-half / 2, half / 2].flatMap((x) => starHoles(x, (foot + head) / 2, star, bar)), -0.01, proud, false);
+    b.transform(mark, place);
   }
   // Over the pair of columns inside the entrance, its mouldings returned to the wall at each end.
   const beam = new ProfilePen(-1.1, COLUMN_TOP).to(0, COLUMN_TOP).to(0, COLUMN_TOP + 0.17).to(0.02, COLUMN_TOP + 0.17).to(0.02, COLUMN_TOP + 0.33).cyma(0.05, 0.05, 'reversa', 2).to(0.075, COLUMN_TOP + 0.42).to(0, COLUMN_TOP + 0.44)

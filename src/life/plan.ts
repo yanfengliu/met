@@ -3,8 +3,8 @@
  * Solids are where src/model/hunt/dims.ts and the site put them, some rounded outward; plan.test.ts holds them against the page's own collision geometry.
  * Which places people like is a choice, after the photographs of the steps (Schneider 2019, Halun 2023) and of the hall (2020, 2025): groups on the steps on both sides of the rails, clusters of two to four on the hall's floor.
  */
-import { HALL_END_WALL_X, HALL_WEST_Z, HALL_X, NAVE_EAST_Z, NAVE_MID_Z, NAVE_WEST_Z, PIER_X, WALL_BACK_Z } from '../model/hunt/dims.js';
-import { BAYS, CENTRE_COLUMNS, COLUMN_SET, EDGE_SET, END_COLUMN_X, END_COLUMNS, PIER, SIDES } from '../model/hunt/hall-dims.js';
+import { HALL_END_WALL_X, HALL_WEST_Z, HALL_X, NAVE_MID_Z, PIER_X, WALL_BACK_Z } from '../model/hunt/dims.js';
+import { BAYS, CENTRE_COLUMNS, COLUMN_SET, EAST, EDGE_SET, END_COLUMN_X, END_COLUMNS, KING, PIER, SIDES, WEST } from '../model/hunt/hall-dims.js';
 import { CURB_WEST_Z, LANDING_Y, MAIN_FLOOR_Y, STEPS_BOTTOM_Z, STEPS_TOP_Z } from '../model/frame.js';
 import { PAVING_GAP, walkWestY } from '../model/site/ground.js';
 import { FOUNTAINS, GROVES } from '../model/site/plaza.js';
@@ -94,37 +94,37 @@ function hallSolids(): Solid[] {
   const solids: Solid[] = [{ x: 0, z: NAVE_MID_Z, r: DESK }];
   for (const { z, out } of SIDES) {
     const deep = (from: number, to: number): { z0: number; z1: number } => ({ z0: Math.min(z + out * from, z + out * to), z1: Math.max(z + out * from, z + out * to) });
-    // The piers are T-shaped in plan, on a moulded foot, with jambs toward the openings beside them. The four at the middle carry a shelf of flowers toward the nave, the others a half pillar in line with the end's columns.
+    // The piers are T-shaped in plan, on a moulded foot, with jambs and flat pillars toward the openings beside them. The four at the middle carry a shelf of flowers toward the nave, the others a flat pillar in line with the end's columns.
     for (const x of PIER_X) {
-      const middle = Math.abs(x) < 20, [centre, side] = middle ? [0.62, 0.32] : [0.32, FOOT], s = Math.sign(x), ends = [x - s * (PIER.arm + centre), x + s * (PIER.arm + side)];
+      const middle = Math.abs(x) < 20, [centre, side] = middle ? [0.4, 0.4] : [0.4, FOOT], s = Math.sign(x), ends = [x - s * (PIER.arm + centre), x + s * (PIER.arm + side)];
       solids.push({ x0: x - PIER.nave - FOOT, x1: x + PIER.nave + FOOT, ...deep(-PIER.proud - FOOT, 0) }, { x0: Math.min(...ends), x1: Math.max(...ends), ...deep(-FOOT, PIER.depth + FOOT) });
-      const [at, half, far] = middle ? [x, 0.8, 1] : [s * END_COLUMN_X, 0.5, 0.45];
+      const [at, half, far] = middle ? [x, 0.95, 0.8] : [s * END_COLUMN_X, 0.5, 0.42];
       solids.push({ x0: at - half, x1: at + half, ...deep(-PIER.proud - far, -PIER.proud) });
     }
     // Walls close the side bays but for an opening at either end; four columns stand in the middle bay.
     for (const { x } of [BAYS[0], BAYS[2]].filter((bay) => bay !== undefined)) solids.push({ x0: x - 4.25, x1: x + 4.25, ...deep(EDGE_SET - FOOT, EDGE_SET + 0.9) });
-    for (const x of CENTRE_COLUMNS) solids.push({ x, z: z + out * COLUMN_SET, r: 0.55 });
+    for (const x of CENTRE_COLUMNS) solids.push({ x, z: z + out * COLUMN_SET, r: 0.5 });
     // Benches along the south bay's walls.
-    for (const x of [-15.2, -19.4]) solids.push({ x0: x - 1.15, x1: x + 1.15, ...deep(-0.3, EDGE_SET) });
+    for (const x of [-15.2, -19.4]) solids.push({ x0: x - 1.15, x1: x + 1.15, ...deep(-0.36, EDGE_SET) });
   }
   // The north bay: a queue's lane of posts and ropes before the east wall and the ticket machines before the west one. At the piers: boards on stands, and litter bins.
   solids.push(
-    { x0: 12.05, x1: 18.6, z0: -11.5, z1: -9.95 }, { x0: 13.4, x1: 18.7, z0: NAVE_WEST_Z - EDGE_SET, z1: NAVE_WEST_Z + 0.3 },
-    { x0: 10.2, x1: 11.4, z0: -11.1, z1: NAVE_EAST_Z }, { x: -11.05, z: -24.5, r: 0.4 }, { x0: -7.2, x1: -6.7, z0: -10.6, z1: NAVE_EAST_Z },
+    { x0: 12, x1: 19.85, z0: -12.55, z1: -11.05 }, { x0: 13.3, x1: 17.35, z0: WEST.z - EDGE_SET, z1: WEST.z + 0.35 },
+    { x0: 10, x1: 11.1, z0: -11.95, z1: EAST.z }, { x: -11.05, z: -24.5, r: 0.4 }, { x0: -7.25, x1: -6.5, z0: -11.45, z1: -10.35 },
   );
   for (const s of [-1, 1]) {
-    for (const z of END_COLUMNS) solids.push({ x: s * END_COLUMN_X, z, r: 0.55 });
+    for (const z of END_COLUMNS) solids.push({ x: s * END_COLUMN_X, z, r: 0.5 });
     // End walls with their five doorways.
     const w = s < 0 ? { x0: -31.75, x1: -30.3 } : { x0: 30.3, x1: 31.75 };
     for (const [z0, z1] of [[-29.45, -23.3], [-21.7, -19.3], [-16.7, -14.8], [-12.7, -7.05], [-34, -30.8], [-5.45, -1]] as const) solids.push({ ...w, z0, z1 });
   }
-  // The west wall, open to the staircase and to a passage on either side of it.
-  solids.push(...both(3.95, 15.05, -33.4, -31.8), ...both(17.05, 31.7, -33.4, -31.8), ...both(3.55, 4.1, -37, -31.8), ...both(9.3, 10.1, -38, -33));
+  // The west wall, open to the staircase and to a passage on either side of it; beside the stair it stands forward, with pilasters on moulded feet.
+  solids.push(...both(2.5, 7.65, -33.4, -31.58), ...both(7.65, 15.05, -33.4, -31.8), ...both(17.05, 31.7, -33.4, -31.8), ...both(9.3, 10.1, -38, -33));
   // The east wall between the window bays, and two columns inside the entrance.
   solids.push(...both(4.1, 13.7, WALL_BACK_Z - 0.1, -1), ...both(21.55, 30.3, WALL_BACK_Z - 0.1, -1));
   for (const x of [-1.27, 1.27]) solids.push({ x, z: -3.75, r: 0.55 });
-  // A pedestal just inside the north gallery.
-  solids.push({ x: 32.75, z: -15.8, r: 0.6 });
+  // The seated king on his platform, and a pedestal just inside the north gallery.
+  solids.push({ x0: KING.south, x1: KING.north, z0: NAVE_MID_Z - KING.half, z1: NAVE_MID_Z + KING.half }, { x: 32.75, z: -15.8, r: 0.6 });
   return solids;
 }
 
@@ -138,7 +138,7 @@ const LANES: readonly Lane[] = [
 const FRONT_SIGHTS = [[0, 13, 0], [-15, 11, 0], [15, 11, 0], [-8, 17, 1], [8, 17, 1], [0, 21, 0]] as const;
 /** The avenue across the road, for those who sit with the museum behind them. */
 const AVENUE_SIGHTS = [[-34, 2.4, 52], [-12, 4, 52], [9, 2, 50], [31, 5, 52], [60, 1.5, 30], [-60, 1.5, 30], [-20, 1.4, 27], [22, 1.4, 26]] as const;
-const DOMES = [[0, 21, NAVE_MID_Z], [-17, 21, NAVE_MID_Z], [17, 21, NAVE_MID_Z], [0, 11, NAVE_WEST_Z], [-26, 11, NAVE_MID_Z], [26, 11, NAVE_MID_Z]] as const;
+const DOMES = [[0, 21, NAVE_MID_Z], [-17, 21, NAVE_MID_Z], [17, 21, NAVE_MID_Z], [0, 11, WEST.z], [-26, 11, NAVE_MID_Z], [26, 11, NAVE_MID_Z]] as const;
 
 const spot = (floor: number, use: Spot['use'], x: number, z: number, see: Spot['see'], room = 3): Spot => ({ floor, use, x, z, see, room });
 
@@ -149,8 +149,9 @@ const SPOTS: readonly Spot[] = [
   spot(OUTSIDE, 'view', -29.9, 13.2, [[-38.5, 1, 13.3]], 2),
   spot(OUTSIDE, 'view', 29.9, 12.4, [[38.5, 1, 13.3]], 2),
   ...([[-6.6, 6.3], [6.6, 5.9], [-10.3, 7.4], [10.2, 7.2], [-3.2, 5.1], [3.7, 7.7]] as const).map(([x, z], i): Spot => ({ ...spot(OUTSIDE, i % 3 === 1 ? 'talk' : 'view', x, z, i % 2 === 0 ? FRONT_SIGHTS : AVENUE_SIGHTS), high: true })),
-  ...([[-5.2, -12.9], [5.6, -21.9], [14.6, -17.4], [-15.2, -15.2], [-20.3, -20.9], [20.4, -13.9]] as const).map(([x, z]) => spot(HALL, 'view', x, z, DOMES)),
-  ...([[-8.3, -12.5], [8.4, -12.4], [-8.5, -22.7], [8.3, -22.8]] as const).map(([x, z]) => spot(HALL, 'flowers', x, z, [[x < 0 ? -8.64 : 8.64, 6.6, z > NAVE_MID_Z ? NAVE_EAST_Z : NAVE_WEST_Z]], 2)),
+  ...([[-5.2, -12.9], [5.6, -21.9], [-15.2, -15.2], [-20.3, -20.9], [20.4, -13.9]] as const).map(([x, z]) => spot(HALL, 'view', x, z, DOMES)),
+  spot(HALL, 'view', 9.7, -15.3, [[KING.back - 0.6, MAIN_FLOOR_Y + 3, NAVE_MID_Z]]),
+  ...([[-8.3, -13.2], [8.4, -13.1], [-8.5, -22], [8.3, -22.1]] as const).map(([x, z]) => spot(HALL, 'flowers', x, z, [[x < 0 ? -8.64 : 8.64, 6.6, z > NAVE_MID_Z ? EAST.z - PIER.proud : WEST.z + PIER.proud]], 2)),
   ...([[-11.9, -19.8], [11.8, -13.6], [17.4, -22.3], [-18.3, -11.9], [6.6, -29.2], [-7.9, -29], [-22.3, -16.4], [22.4, -18.8]] as const).map(([x, z]) => spot(HALL, 'talk', x, z, DOMES, 4)),
   ...([[4.3, -6.5], [-4.6, -6.2], [-13.4, -5.9], [15.8, -6.2], [-3.9, -23.4]] as const).map(([x, z]) => spot(HALL, 'map', x, z, DOMES, 2)),
   ...([[33.2, -17.6], [-33.3, -17.3], [15.9, -35.2], [-15.9, -35.1], [23.6, -29.2], [-23.9, -29.4], [28.7, -6.6], [-28.8, -28.6]] as const).map(([x, z]) => spot(HALL, 'far', x, z, [[Math.sign(x) * 38, 5.4, z - 4], [x, 5.6, -40]], 3)),

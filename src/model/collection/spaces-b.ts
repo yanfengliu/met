@@ -6,7 +6,8 @@
 import { B_SOUTH_X, PARTITION } from '../core/constants.js';
 import { GALLERY_600_SIDE_Z, floorOf, roomNumbered } from '../core/gallery-plan.js';
 import { MAIN_FLOOR_Y, SECOND_FLOOR_Y } from '../frame.js';
-import { HALL_WEST_Z, WALL_BACK_Z } from '../hunt/dims.js';
+import { NAVE_MID_Z, PIER_X } from '../hunt/dims.js';
+import { NAVE_HALF, PIER } from '../hunt/hall-dims.js';
 import { MAP_WALLS } from '../mmw/plan-data.js';
 import { PARTITION as MMW_PARTITION } from '../mmw/dims.js';
 import { COURT_DOORS, COURT_X0 } from '../roche-south/kravis.js';
@@ -112,24 +113,25 @@ export const lehmanSpace: CollectionStepDef = {
 };
 export const lehmanCollectionStep = collectionStep(lehmanSpace);
 
-// --- The Great Hall Balcony (galleries 202, 204, 205; hunt/dims.ts, hunt/hall.ts) ------------------------------------------------------------
-// Cases along the back walls of the west and east balconies (Z −32.06 and −3.1), clear of the Grand Staircase's opening (X ±3.69), the west wall's
-// doors (X ±15..17) and the east wall's three arched bays. The end walls are taken up by the hall's own cases (../hunt/hall-ends.ts).
-const WEST_CASES = HALL_WEST_Z + 0.6;
-const EAST_CASES = WALL_BACK_Z - 0.6;
+// --- The Great Hall Balcony (galleries 202, 204, 205; hunt/hall-dims.ts) ------------------------------------------------------------
+// The outer walls are taken up by the hall's own case fronts (hunt/hall-cases.ts). These cases stand on the nave's side of the way along each balcony, as
+// interior-images.md #151 shows them: in the passages against the nave's piers, and in the side bays a step from the balustrade. Each faces the way.
+const BY_PIER = NAVE_HALF + PIER.depth + 1.5;
+const BY_RAIL = NAVE_HALF + 2.12;
+const balconyCase = (id: number, side: 1 | -1, x: number, out: number): Placement => ({ id, x, z: NAVE_MID_Z + side * out, floor: SECOND_FLOOR_Y, facing: side > 0 ? FACE.east : FACE.west });
 const BALCONY: readonly Placement[] = [
-  { id: 39666, x: -26.0, z: WEST_CASES, floor: SECOND_FLOOR_Y, facing: FACE.east },
-  { id: 42193, x: -20.5, z: WEST_CASES, floor: SECOND_FLOOR_Y, facing: FACE.east },
-  { id: 50842, x: -11.0, z: WEST_CASES, floor: SECOND_FLOOR_Y, facing: FACE.east },
-  { id: 52798, x: 11.0, z: WEST_CASES, floor: SECOND_FLOOR_Y, facing: FACE.east },
-  { id: 76452, x: 20.5, z: WEST_CASES, floor: SECOND_FLOOR_Y, facing: FACE.east },
-  { id: 61430, x: 26.0, z: WEST_CASES, floor: SECOND_FLOOR_Y, facing: FACE.east },
-  { id: 42480, x: -26.0, z: EAST_CASES, floor: SECOND_FLOOR_Y, facing: FACE.west },
-  { id: 42509, x: -9.5, z: EAST_CASES, floor: SECOND_FLOOR_Y, facing: FACE.west },
-  { id: 44745, x: -6.5, z: EAST_CASES, floor: SECOND_FLOOR_Y, facing: FACE.west },
-  { id: 50263, x: 6.5, z: EAST_CASES, floor: SECOND_FLOOR_Y, facing: FACE.west },
-  { id: 64484, x: 9.5, z: EAST_CASES, floor: SECOND_FLOOR_Y, facing: FACE.west },
-  { id: 42449, x: 26.0, z: EAST_CASES, floor: SECOND_FLOOR_Y, facing: FACE.west },
+  balconyCase(39666, -1, PIER_X[0], BY_PIER),
+  balconyCase(42193, -1, -18.6, BY_RAIL),
+  balconyCase(50842, -1, PIER_X[1], BY_PIER),
+  balconyCase(52798, -1, PIER_X[2], BY_PIER),
+  balconyCase(76452, -1, 18.6, BY_RAIL),
+  balconyCase(61430, -1, PIER_X[3], BY_PIER),
+  balconyCase(42480, 1, PIER_X[0], BY_PIER),
+  balconyCase(42509, 1, -16.1, BY_RAIL),
+  balconyCase(44745, 1, PIER_X[1], BY_PIER),
+  balconyCase(50263, 1, PIER_X[2], BY_PIER),
+  balconyCase(64484, 1, 16.1, BY_RAIL),
+  balconyCase(42449, 1, PIER_X[3], BY_PIER),
 ];
 
 export const balconySpace: CollectionStepDef = {

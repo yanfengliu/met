@@ -35,7 +35,6 @@ import {
   SEAM_PASSAGE_NORTH,
   SEAM_PASSAGE_SOUTH,
   SLAB,
-  STAIR_HALF,
   WALL_BACK_Z,
   WALL_END_W,
   WALL_END_X,
@@ -44,16 +43,15 @@ import {
 import { wallEnd } from './pier-parts.js';
 import { FOUNDATION_TOP } from './podium.js';
 import { at, box } from './shapes.js';
+import { FLOORING, HALL_DOOR, LINING, SHELL_ARCH, WAY_IN } from './stair-dims.js';
 
 /** Banded rustication on the flanks' base: courses of 0.6 m with 9 cm channels 8 cm deep (S7, S9). */
 const RUSTICATION = { course: 0.6, joint: 0.09, depth: 0.08 } as const;
 
 /** Top of the Great Hall's end and west walls: the wings' roofs lie over it, and from there the attic runs up along the hall's flanks (./entablature.ts) and across its back (./roof.ts). */
 export const HALL_WALL_TOP_Y = CORNICE_TOP_Y + 0.1;
-/** The Grand Staircase's barrel vault springs here, 3.9 m to its crown (./stair-dims.ts), and the hall's west wall opens to it. */
-export const STAIR_VAULT_SPRING_Y = 18.47;
-/** Top of the stair hall's walls, where its pitched roof sits. */
-export const STAIR_GABLE_TOP_Y = STAIR_VAULT_SPRING_Y + 3.9 + 0.83;
+/** Top of the stair hall's walls, over the crown of its barrel vault (./stair-dims.ts), where its pitched roof sits. */
+export const STAIR_GABLE_TOP_Y = 23.2;
 
 const SKIN_HALF = WALL_END_X - WALL_END_W;
 const WALL_H = CORNICE_TOP_Y - LANDING;
@@ -104,7 +102,7 @@ function extensionFront(kit: Kit, x0: number, x1: number): void {
   kit.add(front, palette.limestone, at(cx, FOUNDATION_TOP, EXT_FACE_Z));
 }
 
-/** The Great Hall's end walls (doors at both floors) and west wall (the stair's arched opening, doors), up to the wings' roofs. */
+/** The Great Hall's end walls (doors at both floors) and west wall (the stair's arch and the way in under it, doors), up to the wings' roofs. */
 function hallWalls(kit: Kit, floor: number): void {
   const height = HALL_WALL_TOP_Y - floor;
   const lift = MAIN - floor;
@@ -129,28 +127,26 @@ function hallWalls(kit: Kit, floor: number): void {
   });
   kit.add(end, palette.limestone, at(-HALL_X, floor, mid, Math.PI / 2));
   kit.add(end, palette.limestone, at(HALL_X, floor, mid, -Math.PI / 2));
-  // West wall: the Grand Staircase's opening to its top and doors to the galleries behind on both floors; over the opening the stair hall's
-  // end wall rises above it with the arch of its barrel vault.
+  // West wall: the way in to the Grand Staircase, the arch over it and the doorways beside both (./stair-bay.ts), and a door to the galleries behind each side bay's
+  // aisle. Over the wings' roofs it rises on as the stair hall's gable.
+  const balcony = SECOND - floor;
   const west = wall({
     width: 2 * HALL_END_WALL_X,
     height,
     thickness: HALL_WEST_Z - HALL_WEST_WALL_Z,
     openings: [
-      { x: 0, y: lift, width: 2 * STAIR_HALF, height: height - lift - 0.01 },
+      { x: 0, y: lift - FLOORING, width: 2 * (WAY_IN.half + LINING), height: balcony + WAY_IN.head + LINING - lift + FLOORING },
+      { shape: 'arch', x: 0, y: balcony - FLOORING, width: 2 * SHELL_ARCH.half, height: SHELL_ARCH.spring + SHELL_ARCH.half + FLOORING },
+      ...[-HALL_DOOR.x, HALL_DOOR.x].flatMap((x): Opening[] => [
+        { x, y: lift - FLOORING, width: 2 * (HALL_DOOR.half + LINING), height: balcony + HALL_DOOR.low + LINING - lift + FLOORING },
+        { x, y: balcony - FLOORING, width: 2 * (HALL_DOOR.half + LINING), height: HALL_DOOR.head + LINING + FLOORING },
+      ]),
       { x: -16, y: lift, width: 2.0, height: 4.4 },
       { x: 16, y: lift, width: 2.0, height: 4.4 },
-      { x: -16, y: SECOND - floor, width: 2.0, height: 3.8 },
-      { x: 16, y: SECOND - floor, width: 2.0, height: 3.8 },
     ],
   });
   kit.add(west, palette.limestone, at(0, floor, HALL_WEST_Z));
-  const gable = wall({
-    width: 2 * STAIR_HALF + 2.9,
-    height: STAIR_GABLE_TOP_Y - STAIR_VAULT_SPRING_Y,
-    thickness: HALL_WEST_Z - HALL_WEST_WALL_Z,
-    openings: [{ shape: 'arch', x: 0, y: 0, width: 2 * STAIR_HALF, height: STAIR_HALF + 0.02 }],
-  });
-  kit.add(gable, palette.limestone, at(0, STAIR_VAULT_SPRING_Y, HALL_WEST_Z));
+  box(kit, palette.limestone, [-4.55, HALL_WALL_TOP_Y - 0.02, HALL_WEST_WALL_Z], [4.55, STAIR_GABLE_TOP_Y, HALL_WEST_Z]);
   // The front wall's body rises behind the attic.
   box(kit, palette.limestone, [-PAVILION_HALF + 0.02, CORNICE_TOP_Y, WALL_BACK_Z], [PAVILION_HALF - 0.02, HALL_WALL_TOP_Y, ATTIC_BACK_Z]);
 }

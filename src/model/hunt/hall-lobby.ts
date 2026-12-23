@@ -1,22 +1,26 @@
 /**
  * What makes the Great Hall a working lobby (P1, Daderot 2020, from the north balcony; P2, TheCatalyst31 2025, from the floor): five ticket kiosks along the
- * west wall, a queue between brass posts and black ropes on the east, signs on stands and hanging between the end columns, benches, bins under a tablet
- * of names, a clock and plans on the terracotta walls, and mats from the doors. All of it is one mesh in ./hall-print.ts's material, the mats another.
- * The middle of the nave, the way in from the doors and the way round the desk stay clear (src/model/hunt/routes.ts).
+ * west wall, a queue between brass posts and black ropes on the east, signs on stands and hanging between the end columns, benches, a bin under tablets
+ * of names, a clock and plans on the terracotta walls, mats from the doors, and the king north of the desk (./hall-pharaoh.ts). All of it is one mesh in
+ * ./hall-print.ts's material, the mats another.
+ * Places are read in P1 with its solved camera on the plane each thing stands in, heights stretched by 1.8% as this model's storey is.
+ * The nave but for the king, the way in from the doors and the ways round him and the desk stay clear (src/model/hunt/routes.ts).
  */
 import * as THREE from 'three';
 
 import type { Kit } from '../../build/types.js';
-import type { MeshBuilder} from '../lib/index.js';
+import type { MeshBuilder } from '../lib/index.js';
 import { ProfilePen, type V2 } from '../lib/index.js';
 import { latheInto } from '../lib/sweep.js';
 import { ENTRANCE_DOOR_Z } from './arches.js';
 import { HALL_X, MAIN, NAVE_MID_Z, PIER_X } from './dims.js';
-import { dust, lazy, Painted, plate } from './hall-build.js';
+import { dust, lazy, Painted, plate, risen } from './hall-build.js';
 import { tube } from './hall-carving.js';
 import { COLUMN_TOP, EAST, EDGE_SET, END_COLUMN_X, END_COLUMNS, PIER, WEST } from './hall-dims.js';
 import { hall } from './hall-materials.js';
-import { CLOCK, Fittings, NORTH_SIGNS, PLAN, print, QUEUE, SCREEN, SHOP, SHOP_PLATE, SOUTH_SIGNS, STANDS, TABLET, type Stuff } from './hall-print.js';
+import { pharaoh } from './hall-pharaoh.js';
+import { CLOCK, Fittings, NORTH_SIGNS, PLAN, print, QUEUE, SCREEN, SHOP, SHOP_PANEL, SHOP_PLATE, SOUTH_SIGNS, STANDS, TABLET, type Stuff } from './hall-print.js';
+import { GRATING, GRATINGS } from './hall-walls.js';
 import { at } from './shapes.js';
 
 const BRASS = '#d9b978';
@@ -39,7 +43,7 @@ function kiosk(f: Fittings, place: THREE.Matrix4): void {
     plate(b, side, [], -0.23, 0.23);
     // The side view's x is depth: turn it to face +Z.
     b.transform(from, new THREE.Matrix4().makeRotationY(-Math.PI / 2));
-    b.box([-0.33, 0, -0.32], [0.33, 0.016, 0.42]);
+    b.box([-0.275, 0, -0.28], [0.275, 0.016, 0.19]);
   });
   const face = (y: number): number => 0.12 - ((y - 0.93) * 0.05) / 0.9;
   f.plain('#0c0c0d', { rough: 0.2 }, (b) => {
@@ -63,7 +67,7 @@ const FOOT = new ProfilePen(0, 0).to(0.165, 0).to(0.165, 0.014).to(0.14, 0.032).
 function post(f: Fittings, x: number, z: number): void {
   f.plain(BRASS, POLISHED, (b) => {
     const mark = b.vertexCount;
-    latheInto(b, FOOT, { segments: 18 });
+    latheInto(b, FOOT, { segments: 13 });
     latheInto(b, new ProfilePen(0, 0.04).to(0.04, 0.04).to(0.026, 0.085).to(0.024, 0.87).to(0.037, 0.88).to(0.037, 0.925).to(0.026, 0.94).to(0.026, 0.955).to(0.043, 0.985).to(0.034, 1.02).to(0, 1.035).open(), { segments: 9 });
     b.transform(mark, at(x, MAIN, z));
   });
@@ -86,7 +90,7 @@ function rope(f: Fittings, a: V2, c: V2, sag = 0.24): void {
 function postSign(f: Fittings, x: number, z: number, turn: number): void {
   const mark = f.vertexCount;
   f.plain(BRASS, POLISHED, (b) => {
-    latheInto(b, FOOT, { segments: 18 });
+    latheInto(b, FOOT, { segments: 13 });
     latheInto(b, new ProfilePen(0, 0.04).to(0.034, 0.04).to(0.02, 0.085).to(0.018, 1.12).to(0, 1.13).open(), { segments: 8 });
   });
   f.board(QUEUE, tilt(0, 1.22, 0.03, 0.2), 0.32, 0.24, 0.018, BRASS, POLISHED);
@@ -132,25 +136,26 @@ function bench(f: Fittings, x: number, z: number): void {
   f.move(mark, at(x, MAIN, z));
 }
 
-/** A litter bin: a rounded steel front under a dark hood with a slot, facing +Z (P1, under the tablet). */
+/** A litter bin, its back to a wall and its middle door toward +Z: three steel doors under a dark hood with two white lids (P1, under the tablet). */
 function bin(f: Fittings, place: THREE.Matrix4): void {
   const mark = f.vertexCount;
-  const outline = (r: number, d: number): V2[] => Array.from({ length: 9 }, (_, k): V2 => {
-    const t = (k / 8 - 0.5) * 1.9;
-    return [(r * Math.sin(t)) / Math.sin(0.95), (d * (Math.cos(t) - Math.cos(0.95))) / (1 - Math.cos(0.95)) + 0.24];
-  });
-  const solid = (b: MeshBuilder, r: number, d: number, y0: number, y1: number): void => {
-    const from = b.vertexCount;
-    plate(b, [...outline(r, d), [r, 0], [-r, 0]], [], y0, y1);
-    // The plan's (x, z) lies in the plate's plane and its thickness is the height.
-    b.transform(from, new THREE.Matrix4().makeRotationX(-Math.PI / 2).multiply(new THREE.Matrix4().makeScale(1, -1, 1)));
+  /** The bin's plan, `set` in from its sides, between two heights. */
+  const solid = (b: MeshBuilder, set: number, y0: number, y1: number): void => {
+    const [wide, front, deep] = [0.5 - set * 1.5, 0.235 - set * 0.8, 0.6 - set];
+    risen(b, [[-wide, 0], [-front, deep], [front, deep], [wide, 0]], [[0, y0], [0, y1]]);
   };
-  f.plain('#a8a5a0', STEEL, (b) => { solid(b, 0.25, 0.13, 0.05, 0.74); });
-  f.plain('#1f1e1d', SATIN, (b) => {
-    solid(b, 0.23, 0.12, 0, 0.05);
-    solid(b, 0.225, 0.1, 0.74, 0.86);
+  f.plain('#1f1e1d', SATIN, (b) => { solid(b, 0.03, 0, 0.62); });
+  f.plain('#b3b0ab', STEEL, (b) => {
+    // The doors stand a finger proud of the dark carcass, with a gap at every corner.
+    const doors = [[[-0.485, 0.02], [-0.25, 0.57]], [[-0.215, 0.6], [0.215, 0.6]], [[0.25, 0.57], [0.485, 0.02]]] as const;
+    for (const [[x0, z0], [x1, z1]] of doors) {
+      const l = Math.hypot(x1 - x0, z1 - z0);
+      const [nx, nz] = [(z0 - z1) / l, (x1 - x0) / l];
+      risen(b, [[x0 - nx * 0.04, z0 - nz * 0.04], [x0, z0], [x1, z1], [x1 - nx * 0.04, z1 - nz * 0.04]], [[0, 0.06], [0, 0.6]]);
+    }
   });
-  f.plain('#3b3835', SATIN, (b) => { solid(b, 0.255, 0.135, 0.86, 0.93); });
+  f.plain('#2a2826', SATIN, (b) => { solid(b, 0, 0.62, 0.8); });
+  f.plain('#e4e2dc', SATIN, (b) => { for (const s of [-1, 1]) b.box([s * 0.15 - 0.1, 0.8, 0.16], [s * 0.15 + 0.1, 0.815, 0.4]); });
   f.move(mark, place);
 }
 
@@ -174,58 +179,68 @@ function hangingSigns(f: Fittings): void {
   }
 }
 
-/** On the end walls: the clock (P2: left of the doors, 3.3 m up), the plans of the building and a red panel (P1). */
+/** On the end walls: the clock (P2, left of the doors), the plans of the building and a red panel (P1). */
 function wallThings(f: Fittings): void {
   const skin = HALL_X - 0.02;
-  f.dial(CLOCK, at(skin - 0.06, Y(3.3), -25.05, SOUTH_FACE), 0.245, 0.06, 28, '#2a2826', SATIN);
-  f.plain('#2a2826', SATIN, (b) => {
+  const [y, z] = [Y(2.8), -24.165];
+  f.dial(CLOCK, at(skin - 0.05, y, z, SOUTH_FACE), 0.225, 0.05, 24, '#cfcabf', SATIN);
+  f.plain('#cfcabf', SATIN, (b) => {
     const mark = b.vertexCount;
-    latheInto(b, new ProfilePen(0.236, 0.062).to(0.236, 0.0).to(0.268, 0.0).to(0.272, 0.05).to(0.262, 0.074).to(0.245, 0.074).close(), { segments: 28 });
-    b.transform(mark, at(skin, Y(3.3), -25.05, SOUTH_FACE).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2)));
+    latheInto(b, new ProfilePen(0.218, 0.052).to(0.218, 0).to(0.238, 0).to(0.238, 0.058).to(0.225, 0.062).close(), { segments: 24 });
+    b.transform(mark, at(skin, y, z, SOUTH_FACE).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2)));
   });
-  const south = (y: number, z: number): THREE.Matrix4 => at(-skin + 0.03, Y(y), z, NORTH_FACE);
-  f.board(PLAN, south(2.05, -24.66), 1.63, 1.05, 0.03, '#d9d6ce', DULL);
+  const south = (h: number, v: number): THREE.Matrix4 => at(-skin + 0.03, Y(h), v, NORTH_FACE);
+  f.board(PLAN, south(1.62, -22.3), 2.44, 1.24, 0.03, '#d9d6ce', DULL);
   const coats = STANDS[2];
-  if (coats !== undefined) f.board(coats, south(2.05, -25.96), 0.84, 1.05, 0.03, '#d9d6ce', DULL);
-  f.board(SHOP, south(1.72, -11.42), 0.6, 1.37, 0.03, '#a51a18', DULL);
+  if (coats !== undefined) f.board(coats, south(1.77, -24.02), 0.84, 1.05, 0.03, '#d9d6ce', DULL);
+  f.board(SHOP_PANEL, south(1.48, -13.16), 0.6, 0.93, 0.03, '#a51a18', DULL);
+  // The dark behind the gratings' holes.
+  for (const place of GRATINGS) {
+    const mark = f.vertexCount;
+    f.plain('#1d1915', { rough: 0.95 }, (b) => { b.box([-GRATING.half + 0.05, GRATING.foot + 0.02, -0.01], [GRATING.half - 0.05, GRATING.head - 0.02, 0.008], ['-z']); });
+    f.move(mark, place);
+  }
 }
 
-/** The banner in the way to the shop, its small sign on the jamb beside it (P1), and the tablet of names on the south-east pier over two bins. */
+/** The banner in the way to the shop, its small sign on the jamb beside it (P1), and the tablets of names on the south-east pier with a bin before them. */
 function atThePiers(f: Fittings): void {
-  const mouth = WEST.z + WEST.out * (EDGE_SET + 0.45);
-  f.board(SHOP, at(12.42, COLUMN_TOP - 1.42, mouth), 1.18, 2.7, 0.012, '#a51a18', DULL);
-  f.plain('#77736b', STEEL, (b) => { b.box([11.79, COLUMN_TOP - 0.075, mouth - 0.02], [13.05, COLUMN_TOP - 0.045, mouth + 0.008]); });
-  f.board(SHOP_PLATE, at(11.312, Y(1.675), mouth + 0.15, NORTH_FACE), 0.54, 0.35, 0.022, '#cf1f1c', DULL);
-  const pier = PIER_X[1] + PIER.nave;
-  const z = EAST.z - PIER.proud / 2;
-  f.board(TABLET, at(pier + 0.035, Y(2.42), z, NORTH_FACE), 0.94, 1.5, 0.05, '#ddd5c4', DULL);
-  for (const s of [-1, 1]) bin(f, at(pier + 0.16, MAIN, z + s * 0.26, NORTH_FACE));
+  const mouth = WEST.z + WEST.out * (EDGE_SET + 0.4);
+  const [x, w, h] = [12.35, 1.58, 1.62];
+  f.board(SHOP, at(x, COLUMN_TOP - 0.03 - h / 2, mouth), w, h, 0.012, '#a51a18', DULL);
+  f.plain('#77736b', STEEL, (b) => { b.box([x - w / 2 - 0.03, COLUMN_TOP - 0.045, mouth - 0.02], [x + w / 2 + 0.03, COLUMN_TOP - 0.015, mouth + 0.008]); });
+  f.board(SHOP_PLATE, at(11.465, Y(1.567), mouth, NORTH_FACE), 0.52, 0.33, 0.03, '#cf1f1c', DULL);
+  const [side, face] = [PIER_X[1] + PIER.nave, EAST.z];
+  const z = face - PIER.proud / 2;
+  f.board(TABLET, at(side + 0.035, Y(2.3), z, NORTH_FACE), 0.87, 1.92, 0.04, '#ddd5c4', DULL);
+  f.board(TABLET, at((side + PIER_X[1] + PIER.arm) / 2, Y(2.42), face - 0.035, Math.PI), 0.87, 1.92, 0.04, '#ddd5c4', DULL);
+  bin(f, at(side + 0.005, MAIN, z, NORTH_FACE));
 }
 
-/** The queue along the east wall of the north bay: a lane between two rows of posts, closed at its far end, with a sign at each end of it (P1). */
-const LANE = { near: -11.3, far: -10.15, from: 12.7, pitch: 1.75, count: 4 } as const;
+/** The queue before the east wall of the north bay: a lane between two uneven rows of posts, closed at its far end, with a sign at each end of it (P1). */
+const LANE = { near: { z: NAVE_MID_Z + 5.3, x: [13.92, 15.58, 17.3, 19.1] }, far: { z: NAVE_MID_Z + 6.35, x: [12.8, 15.11, 17.1, 19.05] } } as const;
 
 const furniture = lazy(() => {
   const f = new Fittings();
-  for (let k = 0; k < 5; k++) kiosk(f, at(13.75 + 1.15 * k, MAIN, WEST.z + WEST.out * EDGE_SET + 0.62));
-  const x = (k: number): number => LANE.from + LANE.pitch * k;
-  for (const z of [LANE.near, LANE.far]) {
-    for (let k = 0; k < LANE.count; k++) {
-      post(f, x(k), z);
-      if (k > 0) rope(f, [x(k - 1), z], [x(k), z]);
-    }
+  for (let k = 0; k < 5; k++) kiosk(f, at(13.65 + 0.84 * k, MAIN, WEST.z + WEST.out * EDGE_SET + 0.62));
+  for (const { x, z } of [LANE.near, LANE.far]) {
+    x.forEach((px, k) => {
+      post(f, px, z);
+      const before = x[k - 1];
+      if (before !== undefined) rope(f, [before, z], [px, z], 0.12 * (px - before));
+    });
   }
-  rope(f, [x(0), LANE.near], [x(0), LANE.far], 0.12);
-  postSign(f, x(LANE.count - 1) + 0.45, LANE.near + 0.02, NORTH_FACE);
-  postSign(f, x(0) - 0.5, LANE.near, 0);
-  // Two boards stand in the corner of the north-east pier (P1), one by the desk's way to the coats.
-  standSign(f, 0, 10.62, -10.02, NORTH_FACE - 0.25);
-  standSign(f, 1, 10.86, -10.78, NORTH_FACE - 0.15);
+  rope(f, [LANE.near.x[0], LANE.near.z], [LANE.far.x[0], LANE.far.z], 0.14);
+  postSign(f, 19.6, LANE.near.z + 0.02, NORTH_FACE);
+  postSign(f, 12.3, LANE.near.z + 0.3, 0);
+  // Two boards stand before the north-east pier (P1), one by the desk's way to the coats.
+  standSign(f, 0, 10.64, NAVE_MID_Z + 6.71, NORTH_FACE - 0.25);
+  standSign(f, 1, 10.4, NAVE_MID_Z + 6.05, NORTH_FACE - 0.15);
   standSign(f, 2, -11.05, -24.5, NORTH_FACE + 0.3);
   for (const bx of [-15.2, -19.4]) for (const side of [EAST, WEST]) bench(f, bx, side.z + side.out * EDGE_SET - side.out * 0.62);
   hangingSigns(f);
   wallThings(f);
   atThePiers(f);
+  pharaoh(f);
   return f.build();
 });
 
@@ -243,10 +258,10 @@ const mats = lazy(() => {
       b.box([x1 - e, MAIN, z0 + e], [x1, MAIN + thick - 0.002, z1 - e]);
     });
   };
-  mat(3.9, 11.2, -12.65, -11, '#9a865c');
-  mat(-11, -3.75, -12.65, -11, '#9a865c');
-  // Between the columns they stop short of the plinths.
-  for (const [x0, x1] of [[1.82, 2.98], [-0.6, 0.6], [-2.98, -1.82]] as const) mat(x0, x1, -10.6, -7.75, '#6d6a6c');
+  mat(3.9, 11.25, -13.28, -11.82, '#9a865c');
+  mat(-11, -3.75, -13.28, -11.82, '#9a865c');
+  // Between the columns they stop short of the bases.
+  for (const x of [-2.42, 0, 2.42]) mat(x - 0.68, x + 0.68, -10.9, -7.75, '#6d6a6c');
   mat(-3.25, 3.25, -3.05, ENTRANCE_DOOR_Z - 0.3, '#3c3a38', 0.005);
   return p.build();
 });

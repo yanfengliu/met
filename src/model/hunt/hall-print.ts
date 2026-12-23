@@ -10,8 +10,10 @@ import type { BufferGeometry, ColorRepresentation, Material, Matrix4 } from 'thr
 import { MeshBuilder } from '../lib/index.js';
 import { seededRandom } from '../lib/organic.js';
 import { textureUniform } from '../texture-uniform.js';
+import { pruned } from './hall-build.js';
 import { pictures, type Cell } from './hall-pictures.js';
 import { dishes } from './stair-dishes.js';
+import { signs } from './hall-signs.js';
 
 const SHEET = { width: 2048, height: 2048 } as const;
 const cell = (x: number, y: number, w: number, h: number): Cell => ({ x, y, w, h });
@@ -26,17 +28,20 @@ export const LIT_BACK = cell(1568, 384, 256, 128);
 export const SCREEN = cell(1024, 0, 288, 512);
 export const CLOCK = cell(1312, 0, 256, 256);
 export const QUEUE = cell(1312, 256, 256, 192);
-/** The shop's banner and the sign over the cases, each with its ground painted round it so that the sheet's smaller copies bring in nothing else. */
-export const SHOP = cell(1836, 12, 200, 488);
-/** The small sign beside it: the same word, close to. */
+/** The shop's banner, a panel with the same word large at its foot, and that word alone on a small sign, each with its ground painted round it so that the sheet's smaller copies bring in nothing else. */
+export const SHOP = cell(1836, 12, 200, 205);
+export const SHOP_PANEL = cell(1836, 190, 200, 310);
 export const SHOP_PLATE = cell(1850, 374, 197, 128);
 const SHOP_GROUND = cell(1824, 0, 224, 512);
+/** The sign over the cases. */
 export const BAND = cell(26, 388, 972, 92);
+/** The case fronts' paint, a grey brown near the stone's own tone (P2: ./hall-cases.ts). */
+export const FRONT = '#9e978a';
 const BAND_GROUND = cell(0, 384, 1024, 100);
 export const NORTH_SIGNS: readonly Cell[] = [cell(0, 484, 512, 443), cell(512, 484, 512, 443)];
 export const SOUTH_SIGNS: readonly Cell[] = [cell(1024, 516, 512, 350), cell(1536, 516, 512, 350)];
-export const TABLET = cell(0, 1024, 320, 512);
-export const PLAN = cell(324, 1024, 620, 400);
+export const TABLET = cell(0, 1024, 232, 512);
+export const PLAN = cell(324, 1024, 620, 316);
 export const STANDS: readonly Cell[] = [cell(948, 1024, 256, 320), cell(1208, 1024, 256, 320), cell(1468, 1024, 256, 320)];
 /** The light type on the west wall, white on black: a share of light, not a colour (./hall-finish.ts `lightType`). */
 const TYPE = cell(0, 1536, 2048, 512);
@@ -200,6 +205,8 @@ function hangingSigns(ctx: Ink): void {
 /** A made-up plan of a building round courts, for the panels on the south wall. */
 function plan(ctx: Ink): void {
   on(ctx, PLAN, '#f5f3ee', () => {
+    ctx.translate(65, 0);
+    ctx.scale(0.79, 0.79);
     lines(ctx, `bold 26px ${SANS}`, INK, 28, 48, 0, ['Floor 1']);
     const rooms: readonly (readonly [number, number, number, number, string])[] = [
       [150, 250, 320, 54, '#e6cf9f'], [40, 250, 104, 54, '#d9a58b'], [476, 250, 104, 54, '#e3d7b4'], [40, 150, 104, 94, '#d9a58b'], [476, 104, 104, 140, '#c9b4cf'],
@@ -228,12 +235,12 @@ function tablet(ctx: Ink): void {
   on(ctx, TABLET, '#ece6d8', (w) => {
     const random = seededRandom(1870);
     ctx.textAlign = 'center';
-    lines(ctx, `17px ${SERIF}`, '#6a5f4e', w / 2, 36, 0, ['BENEFACTORS']);
+    lines(ctx, `16px ${SERIF}`, '#6a5f4e', w / 2, 36, 0, ['BENEFACTORS']);
     ctx.textAlign = 'left';
     ctx.fillStyle = 'rgba(96, 84, 66, 0.62)';
-    for (let column = 0; column < 4; column++) {
+    for (let column = 0; column < 3; column++) {
       for (let row = 0; row < 56; row++) {
-        let x = 22 + column * 72;
+        let x = 14 + column * 72;
         const words = 2 + Math.floor(random() * 2);
         for (let k = 0; k < words; k++) {
           const long = 9 + random() * 14;
@@ -296,24 +303,28 @@ function draw(texture: Texture): Texture {
   guides(ctx);
   screen(ctx);
   clock(ctx);
-  on(ctx, SHOP_GROUND, '#cf1f1c', (_, h) => { lines(ctx, `72px ${SANS}`, '#ffffff', 34, h - 54, 0, ['Shop']); });
-  // Small spaced capitals in gilt on the case front's bronze (P2; ./hall-ends.ts `BRONZE`).
-  on(ctx, BAND_GROUND, '#6a553a', (w) => {
+  on(ctx, SHOP_GROUND, '#cf1f1c', (_, h) => {
+    lines(ctx, `35px ${SANS}`, '#ffffff', 75, 177, 0, ['Shop']);
+    lines(ctx, `72px ${SANS}`, '#ffffff', 34, h - 54, 0, ['Shop']);
+  });
+  // Small spaced capitals, dark on the case front's paint (P2).
+  on(ctx, BAND_GROUND, FRONT, (w) => {
     ctx.textAlign = 'center';
     ctx.letterSpacing = '15px';
-    lines(ctx, `40px ${SERIF}`, '#d8b45e', w / 2, 61, 0, ['GALLERIES OF ASIAN ART']);
+    lines(ctx, `40px ${SERIF}`, '#3a3028', w / 2, 61, 0, ['GALLERIES OF ASIAN ART']);
     ctx.letterSpacing = '0px';
     ctx.textAlign = 'left';
   });
-  // Cloth lit from in front (P1), its head in the shade of the frame and ochre there, which is all that the floor sees of it (P2).
+  // Cloth lit from in front, pale cream (P1), its head in the shade of the frame and ochre there, which is all that the floor sees of it (P2).
   on(ctx, LIT_BACK, '#ffffff', (w, h) => {
     const wash = ctx.createLinearGradient(0, 0, 0, h);
-    for (const [at, colour] of [[0, '#9c7526'], [0.16, '#c2943f'], [0.34, '#e3bf72'], [0.55, '#f3d797'], [0.78, '#f7dfa4'], [1, '#e8c98c']] as const) wash.addColorStop(at, colour);
+    for (const [at, colour] of [[0, '#a8812f'], [0.12, '#d3a854'], [0.28, '#eccb8a'], [0.5, '#f9e6b9'], [0.76, '#fbecc6'], [1, '#efdcae']] as const) wash.addColorStop(at, colour);
     ctx.fillStyle = wash;
     ctx.fillRect(0, 0, w, h);
   });
   pictures(ctx, on);
   dishes(ctx, on);
+  signs(ctx, on);
   hangingSigns(ctx);
   plan(ctx);
   tablet(ctx);
@@ -375,26 +386,43 @@ export interface Stuff {
   readonly metal?: boolean;
 }
 
+/** The share of its colour that a point keeps, by its place in its part's own frame. */
+export type Shade = (x: number, y: number, z: number) => number;
+
 /** Builds geometry for `print` part by part: plain parts in a colour and a stuff, glowing ones, and panels with a cell of the sheet on their face. */
 export class Fittings {
   private readonly builder = new MeshBuilder();
   private readonly colours: number[] = [];
   private readonly uvs: number[] = [];
 
-  private fill(colour: ColorRepresentation, place: (k: number) => readonly [number, number]): void {
+  private fill(colour: ColorRepresentation, place: (k: number) => readonly [number, number], share?: (k: number) => number): void {
     const c = new Color(colour);
     for (let k = this.uvs.length / 2; k < this.builder.vertexCount; k++) {
-      const [x, y] = place(k);
-      this.colours.push(c.r, c.g, c.b);
-      this.uvs.push(x / SHEET.width, 1 - y / SHEET.height);
+      const spot = place(k);
+      const s = share?.(k) ?? 1;
+      this.colours.push(c.r * s, c.g * s, c.b * s);
+      this.uvs.push(spot[0] / SHEET.width, 1 - spot[1] / SHEET.height);
     }
   }
 
-  plain(colour: ColorRepresentation, stuff: Stuff, draw: (b: MeshBuilder) => void): this {
-    draw(this.builder);
-    const x = PLAIN.x + PLAIN.w * Math.min(0.97, Math.max(0.03, stuff.rough));
-    const y = PLAIN.y + PLAIN.h * (stuff.metal === true ? 0.25 : 0.75);
-    this.fill(colour, () => [x, y]);
+  /** Adds what `draw` builds; with a `shade`, says each new point's. */
+  private drawn(draw: (b: MeshBuilder) => void, shade?: Shade): ((k: number) => number) | undefined {
+    if (shade === undefined) {
+      draw(this.builder);
+      return undefined;
+    }
+    const own = new MeshBuilder();
+    draw(own);
+    const [from, part] = [this.builder.vertexCount, own.build()];
+    this.builder.append(part);
+    const p = part.getAttribute('position');
+    return (k) => shade(p.getX(k - from), p.getY(k - from), p.getZ(k - from));
+  }
+
+  plain(colour: ColorRepresentation, stuff: Stuff, draw: (b: MeshBuilder) => void, shade?: Shade): this {
+    const share = this.drawn(draw, shade);
+    const spot = [PLAIN.x + PLAIN.w * Math.min(0.97, Math.max(0.03, stuff.rough)), PLAIN.y + PLAIN.h * (stuff.metal === true ? 0.25 : 0.75)] as const;
+    this.fill(colour, () => spot, share);
     return this;
   }
 
@@ -420,6 +448,17 @@ export class Fittings {
       const [x, y] = corners[k - start] ?? [0, 0];
       return [from.x + 1 + (from.w - 2) * x, from.y + 1 + (from.h - 2) * y];
     });
+    return this;
+  }
+
+  /** Parts that wear a cell all over: `at` gives the place in it of the k-th point that `draw` adds, in the cell's pixels. */
+  worn(from: Cell, tint: ColorRepresentation, at: (k: number) => readonly [number, number], draw: (b: MeshBuilder) => void, shade?: Shade): this {
+    const start = this.uvs.length / 2;
+    const share = this.drawn(draw, shade);
+    this.fill(tint, (k) => {
+      const [x, y] = at(k - start);
+      return [from.x + x, from.y + y];
+    }, share);
     return this;
   }
 
@@ -450,7 +489,7 @@ export class Fittings {
   }
 
   build(): BufferGeometry {
-    const g = this.builder.build();
+    const g = pruned(this.builder.build());
     g.setAttribute('uv', new Float32BufferAttribute(this.uvs, 2));
     g.setAttribute('color', new Float32BufferAttribute(this.colours, 3));
     return g;

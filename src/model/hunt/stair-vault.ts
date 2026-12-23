@@ -100,7 +100,7 @@ export function vault(): THREE.BufferGeometry {
         b.transform(mark, at(0, 0, s * z));
       }
       const mark = b.vertexCount;
-      archFill(b, R + 0.05, R + 0.05, -0.3, 0, SEGMENTS);
+      archFill(b, R + 0.05, 0, -0.3, 0, SEGMENTS);
       b.transform(mark, at(0, 0, s < 0 ? STAIR_WEST_Z - MID_Z : STAIR_EAST_Z - MID_Z, s < 0 ? 0 : Math.PI));
     }
   });

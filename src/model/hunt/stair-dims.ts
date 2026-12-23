@@ -50,6 +50,19 @@ export const ARCADE = { face: 3.85, half: 1.31, spring: 3.83, impost: 3.06, alon
 export const EAST_ARCH = { half: 2.58, spring: 3.22, band: 0.64 } as const;
 export const WEST_ARCH = { half: 2.11, spring: 3.94, impost: 3.24, band: 0.53 } as const;
 
+/**
+ * The same wall toward the hall (./stair-bay.ts): its arch, whose centre lies under the stair's own, and on each floor a doorway either side, `x` off the axis, into the
+ * galleries beside the stair; `head` is that of the ones on the balcony and `low` of the ones under it (interior-images.md #150, #155 and #156).
+ */
+export const HALL_ARCH = { half: 2.6, spring: 2.96 } as const;
+export const HALL_DOOR = { x: 5.48, half: 0.955, head: 3, low: FOOT + 3.76 } as const;
+/** The caps of the pilasters it stands on: their top, and how far they stand out. */
+export const HALL_CAP = { top: 2.95, out: 0.265 } as const;
+/** The openings the shell has for them (./walls.ts): how much wider than the doorways, the arch, wide enough for both ends of the lining through it, and how thick a floor lies in each. */
+export const LINING = 0.03;
+export const SHELL_ARCH = { half: 2.72, spring: 3.12 } as const;
+export const FLOORING = 0.012;
+
 /** The order over the columns: its frieze's face, and the vault that springs from the arcade walls' planes behind its cornice. */
 export const ORDER = { face: 3.24, foot: 6.06, frieze: 6.4, bed: 6.76, dentil: 6.82, modillion: 6.96, corona: 7.16, top: 7.44, out: 0.58 } as const;
 export const VAULT = { half: 3.9, spring: 7.5, ribs: [6.31, HALF_LENGTH - 0.3] } as const;
