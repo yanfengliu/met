@@ -22,6 +22,8 @@ import { WALL_GAP } from '../collection/place.js';
 import { clear, openings } from './arrange.js';
 import { CUBICULUM_VIEW } from './cubiculum.js';
 import { ON_PEDESTALS } from '../egypt/entrance.js';
+import { FLOOR } from '../medieval/tones.js';
+import { DECK, ON_SHELF, ON_TABLE, PASSED } from '../medieval/works.js';
 import { displayOf, panelMatrix, piecesOf } from './display.js';
 import type { GalleryPlacement } from './display.js';
 import { galleries } from './index.js';
@@ -56,6 +58,9 @@ for (const step of built.steps.filter((s) => galleryObjectSteps.includes(s.def) 
     }
   }
 }
+
+/** Works that stand on what their room is built with, which holds them up as a floor does, and how high: four in gallery 100, and gallery 303's icons and treasures. */
+const TOPS = new Map([...ON_PEDESTALS, ...ON_SHELF.map((id) => [id, FLOOR + DECK.shelf] as const), ...ON_TABLE.map((id) => [id, FLOOR + DECK.table] as const)]);
 
 /** The whole back of a wall frame must be on one real wall face at the specified gap. */
 function anchored(walls: readonly Box3[], at: GalleryPlacement, b: Box3): boolean {
@@ -118,12 +123,11 @@ describe('the hang in numbered galleries', () => {
         }
         const hung = d.entry.display === 'wall' && !at.panel;
         if (hung ? !anchored(room.walls, at, b) : Math.abs(b.min.y - at.floor) > 1e-5) flag('unsupported');
-        // Four works of gallery 100 stand on pedestals the room is built with, which hold them up as a floor does.
-        const top = ON_PEDESTALS.get(at.id);
+        const top = TOPS.get(at.id);
         if (top === undefined ? !LEVELS[g.floor].some((h) => Math.abs(h - at.floor) < FINISH) : Math.abs(top - at.floor) > 1e-5) flag('wrong storey');
         if (!contains(g, b)) flag('outside room');
         if (!room.supported(b, at.floor)) flag('missing slab');
-        if (!clear(b, at.floor, doors, hung)) flag('door or route');
+        if (!PASSED.includes(at.id) && !clear(b, at.floor, doors, hung)) flag('door or route');
         const volume = b.clone();
         volume.min.y += 0.001;
         if (room.intersects(volume)) flag('inside building fabric');

@@ -8,6 +8,7 @@ import type { ArtPiece, Placement } from '../collection/place.js';
 import type { PlaceholderEntry } from '../collection/types.js';
 import { egyptianWork } from '../egypt/works.js';
 import { MeshBuilder } from '../lib/builder.js';
+import { medievalWork } from '../medieval/cores.js';
 import { facade, PERNEB, TOMB } from './perneb.js';
 import { CHAPEL, RAEMKAI } from './raemkai.js';
 import { wallWork } from './wall-work.js';
@@ -47,8 +48,8 @@ export function displayOf(entry: PlaceholderEntry): Display {
   if (entry.id === LION_CUB) return { entry, form: lionCub() };
   if (entry.id === RAEMKAI) return { entry, form: canvas(), parts: CHAPEL };
   if (entry.id === PERNEB) return { entry: { ...entry, display: 'floor', size: TOMB }, form: facade() };
-  const egyptian = egyptianWork(entry);
-  if (egyptian) return egyptian;
+  const own = egyptianWork(entry) ?? medievalWork(entry);
+  if (own) return own;
   const furniture = furnitureOf(entry);
   if (furniture) return { entry: entry.display === 'vitrine' ? entry : { ...entry, display: 'floor' }, form: furniture };
   const vessel = ceramicOf(entry);

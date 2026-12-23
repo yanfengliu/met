@@ -17,6 +17,8 @@ import { setType } from '../model/galleries/case-type.js';
 import { gild } from '../model/galleries/picture-window.js';
 import { drawAtlas } from '../model/galleries/samples-decode.js';
 import type { Atlas } from '../model/galleries/samples-decode.js';
+import { drawMedieval } from '../model/medieval/drawn.js';
+import type { Drawing } from '../model/medieval/drawn.js';
 import { doDendurWork } from '../model/roche-north/dendur-work.js';
 import type { DendurWork } from '../model/roche-north/dendur-work.js';
 import { glassPicture } from '../model/roche-north/loggia-glass.js';
@@ -38,6 +40,8 @@ export interface Work {
   readonly glass: { readonly of: Glass; readonly answer: Picture };
   /** The stones of the Temple of Dendur's gallery, and the pictures they are dressed with. */
   readonly dendur: { readonly of: DendurWork; readonly answer: Uint8Array };
+  /** The medieval galleries' linings, floors and works, a mesh each. */
+  readonly medieval: { readonly of: Drawing; readonly answer: Uint8Array };
   /** The traced light (./light/light-field.ts). */
   readonly field: { readonly of: PackedField; readonly answer: UnpackedField };
   /** The shade under a room's works. */
@@ -64,6 +68,7 @@ const HELP: { readonly [K in Kind]: (of: Work[K]['of']) => Work[K]['answer'] | P
   armour: ({ id, kind }) => (kind === 'standing' ? standingArmourFar(id) : mountedArmourFar(id)),
   glass: glassPicture,
   dendur: doDendurWork,
+  medieval: drawMedieval,
   field: unpackField,
   floor: ({ rect, works }) => pavingShade(rect, works),
   stand: shadowOf,

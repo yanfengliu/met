@@ -22,6 +22,7 @@ import { EAST_Z, VAUX_BAY, VAUX_WEST_PAVILION_WALL_Z, WEST_Z } from '../core/con
 import { INNER_EAST_Z, INNER_WEST_Z } from '../core/layout.js';
 import { eastCorridor } from '../core/vaux-east.js';
 import { WESTON_DOOR } from '../core/weston-facade.js';
+import { FLOOR as LONG_ROOMS_Y } from '../medieval/tones.js';
 import { PARTY_WALL, SOUTH_LINK } from '../mmw/dims.js';
 import { ENGELHARD_PASSAGE, PETRIE_PASSAGE } from '../mmw/party-walls.js';
 import { COURT_DOORS, type CourtDoor } from '../roche-south/kravis.js';
@@ -182,13 +183,13 @@ const corridorMid = (s: number): number => {
 /**
  * R9 (work unit 15, the owner's call of 2026-11-04): from the Hunt Wing's gallery 300, south of the Grand Staircase, west through the corridor in the
  * 1880 east front's inner arch on that side into gallery 304, north across it and east out through the corridor on the north side into gallery 301
- * (src/model/core/vaux-east.ts eastCorridor).
+ * (src/model/core/vaux-east.ts eastCorridor), all three on the medieval galleries' floors.
  */
 export const ROUTE_R9: Route = {
   id: 'R9',
   points: [[corridorMid(-1), BYZANTINE_Z], [corridorMid(-1), GALLERY_304_Z], [corridorMid(1), GALLERY_304_Z], [corridorMid(1), BYZANTINE_Z]],
-  startY: HUNT_SLAB_TOP_Y,
-  endY: HUNT_SLAB_TOP_Y,
+  startY: LONG_ROOMS_Y,
+  endY: LONG_ROOMS_Y,
 };
 
 /** The same route walked the other way. */

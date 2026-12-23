@@ -1,6 +1,7 @@
 import { MEDIEVAL_HALL_LAMPS } from './core/medieval-lamps.js';
 import { EGYPT_LAMPS } from './egypt/lamps.js';
 import { ROOM_LAMPS } from './egypt/tracks.js';
+import { MEDIEVAL_LAMPS } from './medieval/lamps.js';
 import { ARMOR_COURT_LAMPS } from './mmw/armor-lamps.js';
 
 /**
@@ -33,7 +34,7 @@ export const LAMPS: readonly Lamp[] = [
   ...STAIR_LAMPS,
   ...DENDUR_LAMPS,
   ...ARMOR_COURT_LAMPS,
-  ...MEDIEVAL_HALL_LAMPS,
+  ...MEDIEVAL_HALL_LAMPS, ...MEDIEVAL_LAMPS,
   ...EGYPT_LAMPS, ...ROOM_LAMPS,
   ...ROMAN_LAMPS,
   ...UPLIGHTS,

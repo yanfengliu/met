@@ -25,6 +25,7 @@ import { CARDS } from '../model/core/gallery-type.js';
 import { LABELS, labelText } from '../model/galleries/case-labels.js';
 import { PAINTINGS } from '../model/galleries/material.js';
 import { paintings } from '../model/galleries/steps.js';
+import { medievalDrawings } from '../model/medieval/index.js';
 import { prepare } from '../model/prepared.js';
 import { dendurWork } from '../model/roche-north/dendur-work.js';
 import { GLASSES } from '../model/roche-north/loggia-glass.js';
@@ -35,8 +36,8 @@ import type { Helpers } from './helpers.js';
 /** Milliseconds the page builds before it hears what its helpers say, so that none waits long for its next piece of work. */
 const HEARS = 12;
 
-const HELPED = new Set(['skylights-2023', 'engelhard-sculpture', 'armor-court-parade', 'engelhard-loggia', 'dendur-platform', 'dendur-gate', 'dendur-temple']);
-/** Whether a step holds what helpers make: a carved work, as the hand-picked collection's steps and the American Wing court do, the parade's armours, the loggia's glass, or the Temple of Dendur's stones. */
+const HELPED = new Set(['skylights-2023', 'engelhard-sculpture', 'armor-court-parade', 'engelhard-loggia', 'dendur-platform', 'dendur-gate', 'dendur-temple', 'medieval-galleries']);
+/** Whether a step holds what helpers make: a carved work, as the hand-picked collection's steps and the American Wing court do, the parade's armours, the loggia's glass, the Temple of Dendur's stones, or the medieval galleries. */
 export const needsHelp = (step: StepDef): boolean => step.id.startsWith('collection-') || HELPED.has(step.id);
 
 /** Asks the helpers for the loggia's drawings of glass, wherever there is something to draw on. */
@@ -46,6 +47,10 @@ export const askForGlass = (helpers: Helpers): Promise<unknown> =>
 /** Asks the helpers for the stones of the Temple of Dendur's gallery and the pictures they are dressed with. */
 export const askForDendur = (helpers: Helpers): Promise<unknown> =>
   Promise.all(dendurWork().map((work) => helpers.ask('dendur', work).then((bytes) => { prepare(work, bytes); })));
+
+/** Asks the helpers for the medieval galleries. */
+export const askForMedieval = (helpers: Helpers): Promise<unknown> =>
+  Promise.all(medievalDrawings().map((drawing) => helpers.ask('medieval', drawing).then((bytes) => { prepare(drawing.mesh, bytes); })));
 
 /** Asks the helpers for every carved work and armour, the longest first by the triangles their detailed forms declare. The second of a pair is drawn with the first one's form, so nobody is asked for it. */
 export function askForCarvings(helpers: Helpers): Promise<unknown> {
@@ -76,7 +81,7 @@ export function askForPictures(helpers: Helpers): void {
 
 /** Builds `steps`. `collected` hears of each step's pieces as soon as they are there, those with a helper's work last (./early-links.ts). */
 export async function firstModel(steps: readonly StepDef[], helpers: Helpers, collected: (step: CollectedStep) => void): Promise<Timeline> {
-  const made = [askForGlass(helpers), askForDendur(helpers), askForCarvings(helpers)];
+  const made = [askForGlass(helpers), askForDendur(helpers), askForMedieval(helpers), askForCarvings(helpers)];
   const prepared = new Map<StepDef, CollectedStep>();
   let heard = performance.now();
   const collect = async (step: StepDef): Promise<void> => {

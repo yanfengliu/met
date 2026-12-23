@@ -141,6 +141,10 @@ const DAYLIT = [
   { minX: -14.2, maxX: 14.2, minZ: -117.6, maxZ: -83.3, gallery: true },
   { minX: -139.25, maxX: -99.35, minZ: -32.05, maxZ: -2.5, gallery: true },
   { minX: -87.45, maxX: -50.35, minZ: -21.9, maxZ: -13.2, gallery: true },
+  // The medieval galleries round it and round the Grand Staircase (src/model/medieval/lamps.ts).
+  { minX: -9.8, maxX: 9.8, minZ: -67.3, maxZ: -33, gallery: true },
+  { minX: -14.3, maxX: 14.3, minZ: -83.4, maxZ: -66.7, gallery: true },
+  { minX: 14.1, maxX: 50.4, minZ: -105.8, maxZ: -96.2, gallery: true },
 ];
 /** The Great Hall with its balcony, which the map calls a gallery: no vault in it glows. */
 const HALL = { minX: -32, maxX: 32, minZ: -33.2, maxZ: 0 };

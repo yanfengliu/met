@@ -26,6 +26,8 @@ import { SHADE } from '../model/core/gallery-shade.js';
 import { gild } from '../model/galleries/picture-window.js';
 import { drawAtlas } from '../model/galleries/samples-decode.js';
 import { paintings } from '../model/galleries/steps.js';
+import { drawMedieval } from '../model/medieval/drawn.js';
+import { medievalDrawings } from '../model/medieval/index.js';
 import * as prepared from '../model/prepared.js';
 import { dendurWork, doDendurWork } from '../model/roche-north/dendur-work.js';
 import { firstModel, needsHelp } from './first-model.js';
@@ -55,6 +57,7 @@ describe('the first model', () => {
     const grids = paintings();
     const pictures = new Map([['paintings', gild(drawAtlas(grids), grids.width, grids.shaped ?? [])], ['eleusis', eleusisTile()], ['mouldings', cutMouldings()], [SHADE, shadeMaps(galleryCasters())],
       ...dendurWork().map((work): [string, Uint8Array] => [work, doDendurWork(work)]),
+      ...medievalDrawings().map((drawing): [string, Uint8Array] => [drawing.mesh, drawMedieval(drawing)]),
       ...[...standShadows()].map(([name, footing]): [string, Uint8Array] => [name, shadowOf(footing)])]);
     expect(pictures.size, 'the stands of twenty carvings but those on the walls').toBeGreaterThan(19);
     const laid = vi.spyOn(paving, 'shadeFloor'), hung = vi.spyOn(prepared, 'prepare');

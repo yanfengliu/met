@@ -7,6 +7,7 @@
 import type { StepDef } from '../../build/types.js';
 import { coreRoofs } from '../roofscape/core-roofs.js';
 import { roofed } from '../roofscape/sheets.js';
+import { medievalGalleries } from '../medieval/index.js';
 import { choirScreen } from './choir-screen.js';
 import { europeanPaintingsRooms, laylightsGlass } from './galleries.js';
 import { hallFittings } from './medieval-fittings.js';
@@ -57,6 +58,13 @@ export const medievalHallSteps: readonly StepDef[] = [
       choirScreen(kit);
       hallFittings(kit);
     },
+  },
+  {
+    id: 'medieval-galleries',
+    chapter: HALL,
+    title: 'Fit out the medieval galleries',
+    detail: "Plaster, marble and terrazzo over the bare walls and floors between the Great Hall and the hall: Byzantine art round the Grand Staircase, the canopy room, and the treasury to the north.",
+    build: medievalGalleries,
   },
 ];
 

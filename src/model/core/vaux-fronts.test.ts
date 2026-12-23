@@ -207,7 +207,9 @@ describe('the openings the owner chose on 2026-11-04', () => {
     ];
     // Each corridor held on lines 8 cm outside the map's door: brick or wall on every ray there, up to the corridor's head.
     const held = MAP_EAST_DOORS.flatMap(([a, b]) => [a - 0.08, b + 0.08]).map((x) => ({ name: `east corridor's side at X ${x.toFixed(2)}`, x0: x, x1: x, y1: EAST_CORRIDOR_HEAD, z0: eastZ[0], z1: eastZ[1] }));
-    const steps = [...vauxSteps, ...medievalHallSteps, ...huntSteps, ...lehmanStructureSteps, ...lehmanGlassSteps];
+    // The wall's own openings: the casings and the doorway from San Gemini that stand in the corridors today are ../medieval/ways.test.ts's to hold open.
+    const walls = medievalHallSteps.filter((step) => step.id !== 'medieval-galleries');
+    const steps = [...vauxSteps, ...walls, ...huntSteps, ...lehmanStructureSteps, ...lehmanGlassSteps];
     const all = [...clear, ...held];
     const scene = steps
       .flatMap((step) => collectStep(step).pieces.map((p) => meshOf(step, p)))

@@ -459,6 +459,30 @@ The preset for P8 (F-owner-2), once the screen stands on −106.12:
 
 Also found: #72's arcade capitals have their lower edges at about 3.0 to 3.2 m, where the model estimates the springing at 3.6 m (`HALL_ARCADE_SPRING`). Still open: #72's pitch, which moves the heights at the west wall by 0.3 to 0.6 m and its distance by 1.7% but not the bay count; the balconies' projection, floors and ends; the doorways' faces toward the galleries; and the surround's colour under neutral light.
 
+## The medieval galleries
+
+Galleries 300 to 304, 306 and 307 on the main floor, built in `src/model/medieval/` (2026-12-23). In this frame the map's outlines are: 300 and 301, the long rooms either side of the Grand Staircase, X ∓8.6 to ∓3.7, Z -66.8 to -33.2; 303 between their west ends, X ±3.74, Z -66.87 to -56.13; 304 west of them, X ±14.2, Z -83.4 to -66.8; 306, X 14.17 to 37.42, Z -105.63 to -96.31, and 307, X 37.39 to 50.31, Z -104.03 to -97.95, north of the Medieval Sculpture Hall.
+
+Sourced facts:
+
+- Galleries 300 to 303 were reinstalled in April 2026 (The Met, 2026-06-12, `interior-images.md` #180, #181, #182): cream plaster in the long rooms, a glass case of gold and silver vessels on two tables before the apse of 303, and in the apse a curved wall case behind a screen with marble panels and dark plaques.
+- The long rooms have double-stepped niches, and gallery 302 under the stair is a crypt of bare brick (The Met's press release on the Mary and Michael Jaharis Galleries, 2000).
+- Gallery 304 was refitted in 2008: the canopy from near Fiano Romano, 5.49 m high, two tall windows of stained glass on its west wall, and a floor of black and white marble with red slate (The Met's press release, 2008).
+- The doorway from San Nicolò, San Gemini (468207) stands round the way from gallery 300 to 304, its opening 1.05 × 2.04 m (#186).
+
+Read on the photographs:
+
+- Colours, as the picture shows them: the long rooms' walls sRGB (177, 165, 139) to (187, 180, 157) (#181); gallery 304 matt blue-grey, its piers' feet and its skirting black marble with fine veins (#183, #184); gallery 306 terracotta rose, its joinery in the same colour (#185); the floor of 303 a golden buff terrazzo with a rose-brown border (#180).
+- Gallery 304's piers, collars, beams and tracks are scaled by the canopy's height (#183); the Entombment from Biron by its people, taken as large as life (#185): a frame about 3.7 m wide and 4.3 m high on a plinth 0.62 m high.
+- Light: opal lanterns on three chains in the long rooms (#182), black tracks with small white spotlights in 304 and 306 (#183, #185), lamps on the piers' cap under the vault of 303 and strips in its wall case (#180). Lumens and aims are estimates.
+
+Choices and estimates, where no photograph was found:
+
+- The places and heights of the niches; a ceiling at 6.35 m over the floor; the vault's rise in 303; the pattern of the floors away from the parts in view; which wall of 306 has the stained glass; the whole of gallery 307, plain cream with closed doors at its end where the map has the way on to the American Wing; and where most works stand, which the record gives only by gallery.
+- The two ways between gallery 304 and the long rooms are narrower than the openings of the 1880 wall (1.78 m wide, 4 m high): the doorway from San Gemini leaves 1.05 × 2.04 m on the south, a plain stone case with open leaves 1.70 × 2.30 m on the north, for which no photograph was found.
+- The Entombment is on no list of the model's records, so it carries no label. The small icons, leaves, seals, crosses and books in the case behind the screen of 303 stand for a kind of thing, not for a record.
+- The solid body under the Grand Staircase (`src/model/hunt/stair-walls.ts`) fills what is gallery 302 and the apse in the museum. The model closes the crypt's doorway with dark leaves in bare brick, and sets the apse 4.9 m west of the map's and 1.2 m deep where the map's is 2.3 m.
+
 ## The Robert Lehman Wing court and the Vaux facade
 
 The Lehman Wing, by Kevin Roche John Dinkeloo and Associates, opened in 1975 (Heckscher p. 72; its building permit was issued in January 1971, p. 73). It sits on the main entrance's axis on the park side, against the west front of the 1880 Vaux and Mould building.

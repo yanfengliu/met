@@ -24,6 +24,8 @@
  * Both end blocks run 19.75 m and mirror each other about the door, piece for piece, but for the east block's coping, which divides where the
  * blocks' east line crosses it: each of its two lengths is the west's coping mirrored and cut there, the second stopping at the front's face (red with
  * the east block ending on that line, as it did before work unit 22, with a 1 m gap between the two lengths, and with the second's overhang lost).
+ * The medieval galleries' step runs on east of the blocks into the Hunt Wing, where galleries 300, 301 and 303 flank and underlie the Grand Staircase, as far
+ * as the Great Hall's west wall (Z −33.2) and no farther; every other bound holds for it as for the rest.
  * The court's two ends stand symmetric about the door (roche-south/kravis.ts COURT_ENDS_Z; red with its east end back on Z −69.0).
  */
 import { Box3, Vector3 } from 'three';
@@ -58,6 +60,8 @@ const BLOCKS = { x0: -49.7, x1: 49.4, z0: -138.3, z1: EAST_Z } as const;
 const SLACK = 0.3;
 /** The roofs' white flashing runs over the seam, under the Engelhard Court's glass slope (../roofscape/core-roofs.ts). */
 const ROOF_REACH = 3.2;
+/** The Great Hall's west wall, where the medieval galleries' step ends (see the header). */
+const MEDIEVAL_EAST_Z = -33.2;
 const TRIM = 1.5;
 /** The stretch of Weston's south face where its porch stands, and how far trim there may reach into the Petrie Court (see the header). */
 const PORCH = { z0: WESTON_PAVILION_Z - 3.5, z1: WESTON_PAVILION_Z + 3.5, y1: 13.2, reach: 2.9 } as const;
@@ -99,7 +103,7 @@ describe('core steps', () => {
         const pastEast = end && box.max.x <= BLOCKS.x0 + 1e-6;
         const bad =
           box.max.x > BLOCKS.x1 + (piece.material === roofFabric && box.min.y > 14 ? ROOF_REACH : SLACK) ||
-          (box.max.z > BLOCKS.z1 + SLACK && !pastEast) ||
+          (box.max.z > (step.id === 'medieval-galleries' ? MEDIEVAL_EAST_Z + 1e-6 : BLOCKS.z1 + SLACK) && !pastEast) ||
           west > (trim ? TRIM : SLACK) + 1e-6 ||
           south > (porch ? PORCH.reach : end ? (trim ? END_REACH.trim : END_REACH.brick) : trim ? TRIM : SLACK) + 1e-6 ||
           box.min.y < -30 ||
