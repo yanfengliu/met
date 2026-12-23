@@ -93,6 +93,9 @@ async function controlled(page: Page): Promise<void> {
       });
     };
     window.cancelAnimationFrame = (k) => { if (k < 0) queue.delete(k); else cancel(k); };
+    // Playwright's own calls count as gestures, so the page could take the pointer at load, which no visitor's browser lets it, and a drag's press would then use
+    // the door. The walk looks round by dragging, as wherever a browser gives no lock.
+    HTMLCanvasElement.prototype.requestPointerLock = () => Promise.reject(new DOMException('No pointer lock in a replay', 'NotAllowedError'));
   }, door);
 }
 
