@@ -119,4 +119,22 @@ describe('the light bake in a room whose answer is known', () => {
       expect(dark, `the dark side at ${String([y, z])}`).toBeLessThan(0.03 * bright);
     }
   });
+
+  it('a small pane far overhead gives every probe the light of its measure, though a probe\'s even rays meet it once or not at all', async () => {
+    const walls: Walls = { corners: [], words: [] };
+    box(walls, [0, 0, 0], [8, 18, 6], true, KIND.sheet, 0);
+    // A pane 0.8 by 0.6 a little under the ceiling, facing down.
+    const [x0, x1, y, z0, z1] = [3.6, 4.4, 17.9, 2.7, 3.3];
+    walls.corners.push(x0, y, z0, x1, y, z0, x1, y, z1, x0, y, z0, x1, y, z1, x0, y, z1);
+    walls.words.push(((KIND.diffuser << 24) | glowing(4)) >>> 0, ((KIND.diffuser << 24) | glowing(4)) >>> 0);
+    const tall: Grid = { origin: [-1.5, -1.5, -1.5], spacing: [1, 1, 1], size: [12, 22, 10], below: 0 };
+    const { probes } = await bake(walls, tall, 0);
+    for (let i = 0; i < 8; i += 1) for (let j = 0; j < 9; j += 1) for (let k = 0; k < 6; k += 1) {
+      const [dx, dy, dz] = [i + 0.5 - 4, y - (j + 0.5), k + 0.5 - 3];
+      const square = dx * dx + dy * dy + dz * dz;
+      const due = (glowOf(4) * 0.48 * (dy / Math.sqrt(square))) / square / (4 * Math.PI);
+      const mean = probes[(i + 2 + 12 * (j + 2 + 22 * (k + 2))) * PROBE_FLOATS + 4] ?? 0;
+      expect(Math.abs(mean / due - 1), `${String(mean)} for ${String(due)} at probe ${String([i, j, k])}`).toBeLessThan(0.02);
+    }
+  });
 });

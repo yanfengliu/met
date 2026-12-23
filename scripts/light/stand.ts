@@ -17,6 +17,8 @@ const ASIDE = [0.24, 0.45] as const;
 const SERVED = 0.08;
 /** Lines straight up this far beside a place, in metres, to count the solids that hold it: apart, so that a seam under one of them does not decide. */
 const BESIDE: readonly (readonly [number, number])[] = [[0.0013, 0.0017], [-0.0021, 0.0011], [0.0007, -0.0019]];
+/** How far off its front, in metres, a face is asked whether other stone holds it. */
+const LET_IN = 0.004;
 /** Of the places round a grid point in a solid, the ones that matter most are enough to choose by. */
 const ENOUGH = 48;
 
@@ -143,6 +145,8 @@ export class Stands {
     const least = Math.min(sx, sy, sz);
     const lift = least * this.lift;
     this.count = 0;
+    // From the open the first face met is in sight. Of those behind it, and of all that are met from inside a solid, some are let into other stone.
+    const open = tracer.round(x, y, z) === 0;
     const add = (px: number, py: number, pz: number, weight: number): void => {
       if (py < grid.origin[1] - grid.below) return;
       if (Math.max(Math.abs(px - x) / sx, Math.abs(Math.max(py, grid.origin[1]) - y) / sy, Math.abs(pz - z) / sz) >= 1) return;
@@ -157,13 +161,16 @@ export class Stands {
         const hit = tracer.first(x + dx * from, y + dy * from, z + dz * from, dx, dy, dz, far - from);
         if (hit === -1) break;
         const t = from + tracer.t;
+        from = t + 2e-3;
         const [nx, ny, nz] = this.normal(hit);
+        const sheet = (this.set.words[hit] ?? 0) >>> 24 === 1;
+        // No room sees a face let into another piece's stone. Taken for a hidden place, it would cost the probe its sight of what lies beside it.
+        if (!sheet && !(open && k === 0) && tracer.round(x + dx * t + nx * LET_IN, y + dy * t + ny * LET_IN, z + dz * t + nz * LET_IN) > 0) continue;
         // Even over the surfaces, not over the sphere: a far or slanting one is met by fewer rays.
         const weight = Math.min(6, (t / least) ** 2 / Math.max(0.12, Math.abs(nx * dx + ny * dy + nz * dz)));
         add(x + dx * t + nx * lift, y + dy * t + ny * lift, z + dz * t + nz * lift, weight);
         // A sheet has a room on either side.
-        if ((this.set.words[hit] ?? 0) >>> 24 === 1) add(x + dx * t - nx * lift, y + dy * t - ny * lift, z + dz * t - nz * lift, weight);
-        from = t + 2e-3;
+        if (sheet) add(x + dx * t - nx * lift, y + dy * t - ny * lift, z + dz * t - nz * lift, weight);
       }
     }
     for (let i = 0; i < 27; i += 1) if (i !== 13) add(x + ((i % 3) - 1) * 0.6 * sx, y + ((Math.floor(i / 3) % 3) - 1) * 0.6 * sy, z + (Math.floor(i / 9) - 1) * 0.6 * sz, 0.15);

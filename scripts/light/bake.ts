@@ -62,7 +62,7 @@ const CEILINGS = [0.059 * GLOW, 0.054 * GLOW, 0.047 * GLOW] as const;
  */
 const GRIDS: readonly Grid[] = [
   { origin: [-34.2, 3.45, -3.3], spacing: [0.6, 0.6, 0.5], size: [115, 42, 15], below: 0.2 },
-  { origin: [-32, 4.45, -32.6], spacing: [0.8, 0.75, 0.8], size: [81, 25, 38], below: 0.65 },
+  { origin: [-32, 4.45, -32.6], spacing: [0.8, 0.75, 0.8], size: [81, 31, 38], below: 0.65 },
   { origin: [-34.5, 0.4, -34.6], spacing: [1.5, 1.45, 1.5], size: [47, 23, 32], below: 0.75 },
   { origin: [-150, 4.9, -182], spacing: [2.2, 2.2, 2.2], size: [137, 6, 82], below: 1.1 },
   { origin: [-160, -3.6, -185], spacing: [4, 2.9, 4], size: [81, 13, 57], below: 0 },

@@ -9,6 +9,7 @@ import type * as FieldModule from '../../src/viewer/light/field.js';
 import type { Grid } from '../../src/viewer/light/field.js';
 import type { Lamp } from '../../src/model/lamps.js';
 import type * as LampsModule from './lamp-light.js';
+import type * as PanesModule from './pane-light.js';
 import type * as RandomModule from './random.js';
 import type * as SightModule from './sight.js';
 import type * as StandModule from './stand.js';
@@ -20,6 +21,7 @@ const load = async <T>(path: string): Promise<T> => (await import(new URL(path, 
 const { GLOW_MOST, KIND, PANEL, Tracer, channel } = await load<typeof TracerModule>('./tracer.ts');
 const { Random, evenly } = await load<typeof RandomModule>('./random.ts');
 const { LampLight } = await load<typeof LampsModule>('./lamp-light.ts');
+const { PaneLight } = await load<typeof PanesModule>('./pane-light.ts');
 const { Views, fitBox } = await load<typeof SightModule>('./sight.ts');
 const { Stands } = await load<typeof StandModule>('./stand.ts');
 const { ClearSky, GROUND_ALBEDO, SUN_LIGHT } = await load<typeof Daylight>('../../src/viewer/light/daylight.ts');
@@ -66,6 +68,7 @@ const STRONG = 0.015;
 
 const lamps = new LampLight(tracer, job.lamps, job.lampGain);
 const { lit } = lamps;
+const panes = new PaneLight(tracer, job.set, KIND.diffuser, (word, shift) => channel(word, shift) * GLOW_MOST, job.rays);
 
 /** The room over whose floor (x, z) lies and whose ceiling y could be: 1 a gallery, 2 another room, 0 none. */
 function roomAt(x: number, y: number, z: number): number {
@@ -192,6 +195,7 @@ function send(x: number, y: number, z: number, dx: number, dy: number, dz: numbe
   const py = y + dy * tracer.t + ny * 2e-3;
   const pz = z + dz * tracer.t + nz * 2e-3;
   for (let k = 0; k < 3; k += 1) back[k] = (kind === KIND.diffuser ? PANEL : channel(word, 16 - 8 * k)) * (t[k] ?? 0) * gain;
+  const pane = kind === KIND.diffuser ? panes.counts(hit, tracer.t, nx * dx + ny * dy + nz * dz) * GLOW_MOST : 0;
   struck[0] = px;
   struck[1] = py;
   struck[2] = pz;
@@ -203,7 +207,7 @@ function send(x: number, y: number, z: number, dx: number, dy: number, dz: numbe
   lamps.on(px, py, pz, nx, ny, nz, random);
   const room = kind === KIND.diffuser || ny >= -0.6 ? 0 : roomAt(px, py, pz);
   for (let k = 0; k < 3; k += 1) {
-    const glow = kind === KIND.diffuser ? channel(word, 16 - 8 * k) * GLOW_MOST : room === 0 ? 0 : (job.ceilings[k] ?? 0) * (room === 1 ? 1 : 0.6);
+    const glow = kind === KIND.diffuser ? channel(word, 16 - 8 * k) * pane : room === 0 ? 0 : (job.ceilings[k] ?? 0) * (room === 1 ? 1 : 0.6);
     own[k] = (lit[k] ?? 0) * (back[k] ?? 0) + glow * (t[k] ?? 0);
   }
   return 'surface';
@@ -226,6 +230,7 @@ function gather(slot: number, index: number): void {
       into[to + 3] = (into[to + 3] ?? 0) + e * dz;
     }
   };
+  panes.aim(x, y, z, (light, dx, dy, dz, part) => { put(light, dx, dy, dz, fixed, at, part); });
   // Sun and sky, summed over every ray sent; the rest over the first ones.
   const bright = new Float64Array(12);
   let squares = 0;
@@ -320,6 +325,7 @@ function check(from: Float32Array, points: Float32Array, rays: number): Float32A
   const out = new Float32Array((points.length / 6) * 2);
   const e = new Float32Array(3);
   const random = new Random(job.seed + 77 + job.worker);
+  panes.rest();
   for (let i = job.worker * 6; i < points.length; i += job.workers * 6) {
     const [x, y, z] = [points[i] ?? 0, points[i + 1] ?? 0, points[i + 2] ?? 0];
     const n = [points[i + 3] ?? 0, points[i + 4] ?? 0, points[i + 5] ?? 0] as const;

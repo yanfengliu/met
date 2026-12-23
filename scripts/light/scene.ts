@@ -22,7 +22,7 @@ type Kinds = Readonly<Record<keyof typeof KIND, number>>;
 /** Glass the shader draws in a way its opacity does not say (src/model/collection/vitrine.ts): what it lets through. */
 const CLEAR = new Map([['collectionVitrineGlass', 0.92]]);
 /** Water sprays, and stand-ins nobody sees. */
-const SKIPPED = new Set(['siteJet', 'collection-armour-proxy']);
+const SKIPPED = new Set(['siteJet', 'collection-armour-proxy', 'huntFlowers']);
 /** A metal has no matt colour; this share of its reflectance is spread as if it did, for the light it passes on. */
 const METAL_SPREAD = 0.6;
 /** Pictures and drawn surfaces, whose colours are in a texture the bake does not read: a middling reflectance. */
