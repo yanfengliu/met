@@ -3,7 +3,7 @@
  * model's materials intact. Only the colour and depth drawn this frame enter the two filters.
  * The final draw is into the canvas, so screenshots, picking and the controls share a viewport.
  */
-import { DepthTexture, FogExp2, HalfFloatType, Matrix3, NearestFilter, RGFormat, ShaderMaterial, Vector2, Vector4, WebGLRenderTarget } from 'three';
+import { DepthTexture, FogExp2, HalfFloatType, Matrix3, NearestFilter, RGFormat, ShaderMaterial, Vector2, Vector3, Vector4, WebGLRenderTarget } from 'three';
 import type { Object3D, PerspectiveCamera, Scene, Texture, WebGLRenderer } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { prepareTextures } from '../model/texture-uniform.js';
@@ -89,6 +89,8 @@ const composite = depth + /* glsl */ `
   uniform float exposure;
   ${squeezeShader}
   #ifndef STORE_PATCH
+    // What each colour is multiplied by, so that the light the eye is used to is drawn nearly white (./light/eye.ts).
+    uniform vec3 white;
     uniform sampler2D distantLight;
     uniform vec4 patchWeights;
     uniform vec4 limits[4];
@@ -164,7 +166,7 @@ const composite = depth + /* glsl */ `
         vec3 horizon = textureLod(clearSky, clearSkyPlace(normalize(vec3(ray.x, .045 * length(ray.xz), ray.z))), 0.).rgb;
         scene = mix(horizon, scene, exp(-extinction * extinction));
       }
-      gl_FragColor = vec4(filmCurve(scene * exposure), 1.);
+      gl_FragColor = vec4(filmCurve(scene * exposure * white), 1.);
     #include <colorspace_fragment>
       gl_FragColor.rgb += (grain(pixel) - .5) / 255.;
     #endif
@@ -195,6 +197,7 @@ export class ContactShading {
   private readonly toWorld = new Matrix3();
   /** What the scene's light is multiplied by before the display curve (./light/eye.ts). */
   readonly exposure = { value: 1 };
+  readonly white = { value: new Vector3(1, 1, 1) };
   private readonly size = new Vector2();
   private readonly estimate: FullScreenQuad;
   private readonly display: FullScreenQuad;
@@ -212,7 +215,7 @@ export class ContactShading {
     this.estimate = new FullScreenQuad(new ShaderMaterial({ ...props, uniforms, fragmentShader: occlusion }));
     const light = {
       ...uniforms, roomLight: { value: this.room.texture }, contact: { value: this.contact.texture },
-      patchBox: { value: this.mix.origin }, exposure: this.exposure,
+      patchBox: { value: this.mix.origin }, exposure: this.exposure, white: this.white,
     };
     this.save = new FullScreenQuad(new ShaderMaterial({
       ...props, fragmentShader: composite, defines: { STORE_PATCH: 1 }, uniforms: light,

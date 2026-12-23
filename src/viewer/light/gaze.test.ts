@@ -8,7 +8,9 @@ import { Gaze } from './gaze.js';
 
 const BRIGHT = 1;
 const DARK = 1 / 64;
-const rooms = { read: (_x: number, _y: number, z: number) => new Float32Array(12).map((_, i) => (i % 4 === 0 ? (z > 0 ? BRIGHT : DARK) : 0)) } as unknown as FieldReader;
+/** The bright room's light is white, and the dark one's warm and no brighter for it. */
+const WARM = [1.4, (1 - 0.2126 * 1.4 - 0.0722 * 0.5) / 0.7152, 0.5];
+const rooms = { open: [BRIGHT, 0, 0, 0, BRIGHT, 0, 0, 0, BRIGHT, 0, 0, 0], read: (_x: number, _y: number, z: number) => new Float32Array(12).map((_, i) => (i % 4 === 0 ? (z > 0 ? BRIGHT : DARK * (WARM[i / 4] ?? 1)) : 0)) } as unknown as FieldReader;
 const level = new Quaternion();
 const back = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI);
 /** Meets the dark room's far wall, or with the door shut the door. */
@@ -24,6 +26,16 @@ describe('the light the eye settles to', () => {
   it('is halfway, in stops, for an eye in the light looking into the dark, and the light\'s own before a shut door', () => {
     expect(stops(new Gaze(rooms).light(new Vector3(0, 0, 3), level, until(-20), 0, true))).toBeCloseTo(-3, 6);
     expect(new Gaze(rooms).light(new Vector3(0, 0, 3), level, until(0.01), 0, true)).toBeCloseTo(BRIGHT, 6);
+  });
+
+  it('has the colour of the lamps for an eye among them, and half of it, in stops, for one in daylight looking in', () => {
+    const inside = new Gaze(rooms);
+    inside.light(new Vector3(0, 0, -5), level, until(-20), 0, true);
+    for (const [c, warm] of WARM.entries()) expect(inside.tint[c]).toBeCloseTo(stops(warm), 1);
+    const [alone, before] = [new Gaze(rooms), new Gaze(rooms)];
+    alone.light(new Vector3(0, 0, 5), back, () => null, 0, true);
+    before.light(new Vector3(0, 0, 3), level, until(-20), 0, true);
+    for (const c of [0, 1, 2] as const) expect(before.tint[c]).toBeCloseTo((alone.tint[c] + inside.tint[c]) / 2, 6);
   });
 
   it('reads a line each sixtieth of a second of the page\'s clock, whatever the frames', () => {

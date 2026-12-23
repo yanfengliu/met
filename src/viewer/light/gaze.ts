@@ -1,5 +1,5 @@
 /**
- * The light a visitor's eye settles to: in stops, half what falls on the eye where it stands and half what it looks at. For the second, five lines of sight, one ahead
+ * The light a visitor's eye settles to, and its colour: in stops, half what falls on the eye where it stands and half what it looks at. For the second, five lines of sight, one ahead
  * and four round it, are followed to the first thing they meet, and the traced field is read there for the light coming from that way: near a surface what the surface
  * sends back, near a window what comes in at it. A line costs as much as the crosshair's own ray, so a moving eye reads one each sixtieth of a second and keeps the
  * others' last readings; a jump or a still picture reads all five at once. Everything follows from where the eye stands and looks, by the page's clock and from nothing
@@ -8,7 +8,8 @@
 import { Ray, Vector3 } from 'three';
 import type { Quaternion } from 'three';
 
-import { lightInView } from './eye.js';
+import { lightInView, meanLight, tintOf } from './eye.js';
+import type { Tint } from './eye.js';
 import type { FieldReader } from './field.js';
 
 /** A line that meets nothing nearer ends in the open, metres. */
@@ -26,7 +27,11 @@ const LINES = [[0, 0], [0.42, 0.24], [-0.42, 0.24], [0.42, -0.24], [-0.42, -0.24
 const inStops = (light: number): number => Math.log2(Math.max(1e-5, light));
 
 export class Gaze {
+  /** The colour of the light last given. */
+  readonly tint: Tint = [0, 0, 0];
   private readonly met = new Float64Array(LINES.length);
+  private readonly tints: Tint[] = LINES.map(() => [0, 0, 0]);
+  private readonly open: number;
   /** The line to read next, how many are still to read for the eye as it stands now, and the time not yet spent on reading. */
   private next = 0;
   private left = LINES.length;
@@ -37,7 +42,9 @@ export class Gaze {
   private readonly ray = new Ray();
   private readonly at = new Vector3();
 
-  constructor(private readonly field: FieldReader) {}
+  constructor(private readonly field: FieldReader) {
+    this.open = meanLight(field.open);
+  }
 
   /** The light for an eye at `from` turned as `turned`, `seconds` after the last; `all` reads every line now, `stirred` says something it looks at moved. */
   light(from: Vector3, turned: Quaternion, meets: Meets, seconds: number, all: boolean, stirred = false): number {
@@ -56,7 +63,10 @@ export class Gaze {
     if (this.left === 0) this.spare = 0;
     let ahead = 0;
     for (const stops of this.met) ahead += stops / LINES.length;
-    return 2 ** ((ahead + inStops(lightInView(this.field, from.x, from.y, from.z, this.look.x, this.look.y, this.look.z))) / 2);
+    const here = this.field.read(from.x, from.y, from.z, 0, 0, 0);
+    const own = tintOf(here, this.open);
+    for (const c of [0, 1, 2] as const) this.tint[c] = (own[c] + this.tints.reduce((sum, t) => sum + t[c] / LINES.length, 0)) / 2;
+    return 2 ** ((ahead + inStops(lightInView(here, this.look.x, this.look.y, this.look.z))) / 2);
   }
 
   private read(line: number, turned: Quaternion, meets: Meets): void {
@@ -65,6 +75,8 @@ export class Gaze {
     ray.origin.copy(this.from);
     const far = Math.min(FAR, meets(ray) ?? FAR);
     ray.at(far - Math.min(BEFORE, far / 3), at);
-    this.met[line] = inStops(lightInView(this.field, at.x, at.y, at.z, x, y, z));
+    const there = this.field.read(at.x, at.y, at.z, 0, 0, 0);
+    this.met[line] = inStops(lightInView(there, x, y, z));
+    this.tints[line] = tintOf(there, this.open);
   }
 }

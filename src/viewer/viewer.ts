@@ -82,6 +82,7 @@ export class Viewer {
   private readonly lookedFrom = new Vector3(Infinity, 0, 0);
   private lookedInCut = false;
   private drawnStops = Infinity;
+  private drawnWhite: readonly number[] = [1, 1, 1];
 
   /** The renderer can submit the sky's shader programs before the model is
    * ready. Attach its canvas and draw the environment once boot has the bounds. */
@@ -221,9 +222,13 @@ export class Viewer {
     const light = this.cut.enabled ? field.outside : this.gaze.light(camera.position, camera.quaternion, this.meets, seconds, put || this.lookedInCut, stirred);
     this.lookedFrom.copy(camera.position);
     this.lookedInCut = this.cut.enabled;
-    this.eye.look(light, seconds, put);
-    const changed = Math.abs(this.eye.stops - this.drawnStops) > 0.004;
-    if (changed) this.drawnStops = this.eye.stops;
+    this.eye.look(light, seconds, put, this.cut.enabled ? undefined : this.gaze.tint);
+    const { stops, white } = this.eye;
+    const changed = Math.abs(stops - this.drawnStops) > 0.004 || white.some((v, c) => Math.abs(v / (this.drawnWhite[c] ?? 1) - 1) > 0.002);
+    if (changed) {
+      this.drawnStops = stops;
+      this.drawnWhite = white;
+    }
     return changed;
   }
 
@@ -242,7 +247,10 @@ export class Viewer {
       this.hallFloor?.reflect(renderer, rig.camera);
     }
     renderer.toneMappingExposure = this.eye.exposure;
-    if (this.contacts) this.contacts.exposure.value = this.eye.exposure;
+    if (this.contacts) {
+      this.contacts.exposure.value = this.eye.exposure;
+      this.contacts.white.value.fromArray(this.eye.white);
+    }
     if (this.contacts && !this.cut.enabled) this.contacts.render(renderer, scene, rig.camera, blends);
     else {
       renderer.render(scene, rig.camera);

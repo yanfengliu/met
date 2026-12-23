@@ -3,8 +3,9 @@
  * `lights_fragment_begin`); this module replaces what reads it, so stone, bronze, cloth and visitors alike take the traced light with no change of their own.
  * The hook is switched on here and not by a volume in the scene: `WebGLRenderer.compile` does not look for one, so it would link every program without the
  * field, in parallel and in vain, and each again, alone, at its first draw (24 s of a cold start). ./light-field.ts gives the uniforms their values.
- * The arithmetic is ./field.ts's, corner for corner. It also turns the reflection map, which shows open air, into each place's own: the map's picture,
- * brightened or dimmed to the light that comes from that side here.
+ * The arithmetic is ./field.ts's, corner for corner. It also turns the reflection map, which shows open air, into each place's own: outdoors the map's picture,
+ * brightened or dimmed to the light that comes from that side here; in a room, which has no such horizon, that light alone, and the picture on metal only, which
+ * would look dull without one.
  */
 import { ShaderChunk } from 'three';
 
@@ -18,6 +19,7 @@ const list = (type: string, values: readonly string[]): string => `${type}[${Str
 function reader(grids: readonly Grid[], open: readonly number[]): string {
   const { at } = packed(grids);
   const count = String(grids.length);
+  const bright = (0.2126 * (open[0] ?? 0) + 0.7152 * (open[4] ?? 0) + 0.0722 * (open[8] ?? 0)).toFixed(5);
   const lean = [0, 1, 2].map((c) => vec([1, 2, 3].map((a) => (open[4 * c + a] ?? 0) * (open[4 * c] ?? 0)))).join(', ');
   return /* glsl */ `
 #ifndef USE_LIGHT_PROBES_GRID
@@ -88,15 +90,25 @@ function reader(grids: readonly Grid[], open: readonly number[]): string {
     return mean * (even + (1. - even) * (power + 1.) * pow(max(vec3(0.), .5 + .5 * cosine), power));
   }
 
-  // The radiance that comes from a direction, as finely as two orders of harmonics tell it.
+  // The radiance that comes from a direction, told from the mean and the lean: an even share, and a lobe about the side the light leans to, which together keep both.
+  // A room under a skylight is bright above and dim at its sides. A plain slope between the two would make its walls as light as the mean, and its floor milky.
+  vec3 fieldLobe(vec3 mean, vec3 size, vec3 along) {
+    vec3 lobe = min(1.5 * size / mean, vec3(.94));
+    vec3 side = .5 + .5 * along / max(size, vec3(1e-7));
+    side *= side;
+    return mean * (1. - lobe + 5. * lobe * side * side);
+  }
   vec3 fieldToward(vec3 d) {
-    return max(fieldMean * .12, fieldMean + 1.8 * (d * fieldLean));
+    return fieldLobe(max(fieldMean, vec3(1e-6)), vec3(length(fieldLean[0]), length(fieldLean[1]), length(fieldLean[2])), d * fieldLean);
   }
 
-  // The light here over the light in the reflection map, from the same side.
-  vec3 fieldOverMap(vec3 d) {
-    vec3 map = max(probesMin * .12, probesMin * (1. + 1.8 * dot(probesMax, d)));
-    return min(fieldToward(d) / max(map, vec3(1e-5)), vec3(24.));
+  // What the reflection map shows toward "d", as light here: its picture times the light from that side over the light in the map from the same side, in open air
+  // and on metal; in a room the light from that side alone.
+  vec3 fieldMirrored(vec3 picture, float intensity, vec3 d, float metal) {
+    vec3 here = fieldToward(d);
+    vec3 map = fieldLobe(max(probesMin, vec3(1e-6)), probesMin * length(probesMax), probesMin * dot(probesMax, d));
+    float open = clamp(1.25 * dot(fieldMean, vec3(.2126, .7152, .0722)) / ${bright} - .25, 0., 1.);
+    return mix(here * intensity, picture * min(here / max(map, vec3(1e-5)), vec3(24.)), max(open, metal));
   }
 
   vec3 getLightProbeGridIrradiance(vec3 p, vec3 n) {
@@ -120,7 +132,7 @@ function reader(grids: readonly Grid[], open: readonly number[]): string {
     }
     if (probesResolution.x > 0.) {
       float bright = dot(fieldMean, vec3(.2126, .7152, .0722));
-      float lift = pow(${(0.2126 * (open[0] ?? 0) + 0.7152 * (open[4] ?? 0) + 0.0722 * (open[8] ?? 0)).toFixed(5)} / clamp(bright, 1e-4, 10.), probesResolution.x);
+      float lift = pow(${bright} / clamp(bright, 1e-4, 10.), probesResolution.x);
       fieldMean *= lift;
       fieldLean *= lift;
     }
@@ -144,9 +156,9 @@ const reflections = /* glsl */ `
   #endif
   #ifdef USE_LIGHT_PROBES_GRID
     vec3 mirrored = normalize( mix( reflect( - geometryViewDir, geometryNormal ), geometryNormal, pow4( material.roughness ) ) );
-    iblRadiance *= fieldOverMap( transformNormalByInverseViewMatrix( mirrored, viewMatrix ) );
+    iblRadiance = fieldMirrored( iblRadiance, envMapIntensity, transformNormalByInverseViewMatrix( mirrored, viewMatrix ), metalnessFactor );
     #ifdef USE_CLEARCOAT
-      glazeRadiance *= fieldOverMap( transformNormalByInverseViewMatrix( reflect( - geometryViewDir, geometryClearcoatNormal ), viewMatrix ) );
+      glazeRadiance = fieldMirrored( glazeRadiance, envMapIntensity, transformNormalByInverseViewMatrix( reflect( - geometryViewDir, geometryClearcoatNormal ), viewMatrix ), 0. );
     #endif
   #endif
   radiance += iblRadiance;

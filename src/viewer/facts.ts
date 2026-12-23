@@ -79,8 +79,11 @@ export interface MetFacts {
    * mirrors its room at all, the polished-steel materials it draws by name, and how many of them mirror the court and take the room's light.
    */
   readonly steel: SteelFacts;
-  /** The visitor's eye (src/viewer/light/eye.ts): its exposure in stops, the one it is settling to, and the light in view it read that from. */
-  readonly eye: { readonly stops: number; readonly target: number; readonly light: number };
+  /**
+   * The visitor's eye (src/viewer/light/eye.ts): its exposure in stops, the one it is settling to, the light in view it read that from, what it multiplies red,
+   * green and blue by so that the light it is used to is drawn nearly white, and whether it has settled.
+   */
+  readonly eye: { readonly stops: number; readonly target: number; readonly light: number; readonly white: readonly number[]; readonly still: boolean };
   /** Whether the clouds are painted to the end (src/viewer/light/clouds.ts): a second or so after the first frame. */
   readonly sky: { readonly whole: boolean };
   readonly perf: {

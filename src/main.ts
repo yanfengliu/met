@@ -445,7 +445,7 @@ async function boot({ mount, drawn }: Boot, helpers: Helpers): Promise<void> {
     get water() { return snapshot(viewer.water?.facts ?? null); },
     get time() { return snapshot(living.facts); },
     get steel() { return snapshot(viewer.steelFacts([...timeline.materials, ...detail.materials])); },
-    get eye() { return snapshot({ stops: viewer.eye.stops, target: viewer.eye.target, light: viewer.eye.light }); },
+    get eye() { return snapshot({ stops: viewer.eye.stops, target: viewer.eye.target, light: viewer.eye.light, white: viewer.eye.white, still: viewer.eye.still }); },
     get sky() { return snapshot({ whole: viewer.env.skyWhole() }); },
     perf: Object.freeze({
       buildMs,

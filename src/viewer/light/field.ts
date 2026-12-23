@@ -146,7 +146,8 @@ export class FieldReader {
   private readonly starts: readonly number[];
   private readonly grids: readonly Grid[];
   private readonly probes: Float32Array;
-  private readonly open: readonly number[];
+  /** The light of open air, as `light` holds it, but with the lean apart from the mean. */
+  readonly open: readonly number[];
 
   constructor(grids: readonly Grid[], probes: Float32Array, open: readonly number[]) {
     this.grids = grids;

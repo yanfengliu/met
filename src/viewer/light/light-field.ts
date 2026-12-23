@@ -37,7 +37,7 @@ class SharedTexture extends Data3DTexture {
   }
 }
 
-/** Mean radiance and lean of what a reflection map shows, for `fieldOverMap`. */
+/** Mean radiance and lean of what a reflection map shows, for `fieldMirrored` (./field-shader.ts). */
 export interface MapLight { readonly mean: readonly [number, number, number]; readonly lean: readonly [number, number, number] }
 
 /** The mean and lean of open air (FIELD_OPEN), its lean the green's. */
@@ -83,7 +83,7 @@ export class LightField {
 
   constructor(private readonly uniforms: FieldUniforms, field: LoadedField) {
     this.reader = FieldReader.of(field);
-    this.outside = lightInView(this.reader, 0, 6, 1000, 0, 0, -1);
+    this.outside = lightInView(this.reader.read(0, 6, 1000, 0, 0, 0), 0, 0, -1);
     this.mapShows(OPEN_LIGHT);
     uniforms.map.image.data = field.laid ?? sideBySide(field.grids, field.texels);
     uniforms.map.needsUpdate = true;
