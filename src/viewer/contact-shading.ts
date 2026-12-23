@@ -7,6 +7,7 @@ import { DepthTexture, FogExp2, HalfFloatType, Matrix3, NearestFilter, RGFormat,
 import type { Object3D, PerspectiveCamera, Scene, Texture, WebGLRenderer } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { prepareTextures } from '../model/texture-uniform.js';
+import { MAX_PIXELS } from './pixel-ratio.js';
 import { BlendWindow, drawDistant } from './detail-blend.js';
 import type { DetailBlend } from './detail-blend.js';
 import { filmShader, squeezeShader } from './light/film.js';
@@ -185,9 +186,6 @@ export function supportsContactShading(renderer: WebGLRenderer): boolean {
 }
 
 const filtered = { type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter } as const;
-// Four colour and depth samples, their resolve and one half-size texture take about
-// 61 bytes per drawing-buffer pixel. Keep this below 512 MiB even on a Retina display.
-export const MAX_PIXELS = 3840 * 2160;
 
 export class ContactShading {
   private readonly room = new WebGLRenderTarget(1, 1, { ...filtered, samples: 4, depthTexture: new DepthTexture(1, 1) });

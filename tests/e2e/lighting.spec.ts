@@ -178,20 +178,25 @@ test('the angled label under the Lion Cub carries ink on all four lines and open
   errors.expectClean();
 });
 
-test('the workspace ground fades to the sky colour at the horizon', async ({ page }) => {
+test('the ground beyond the city fades into the sky over it, whichever way one looks', async ({ page }) => {
   const errors = watchErrors(page);
-  const f = await open(page, 'shot=1&noui=1&cam=0,900,0,0,900,-1000');
-  // Look level. At 12 km the ground still fills the width of this small patch and the haze is 99.99% opaque.
-  const offset = 900 / (12_000 * 2 * Math.tan(f.camera.fov * Math.PI / 360));
-  const ground = await page.evaluate((dy) => {
-    const gl = document.querySelector('canvas')?.getContext('webgl2');
-    if (!gl) throw new Error('Missing WebGL canvas');
-    const px = new Uint8Array(4);
-    gl.readPixels(Math.floor(gl.drawingBufferWidth / 2), Math.floor((.5 - dy) * gl.drawingBufferHeight), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-    return Array.from(px);
-  }, offset);
-  // environment.ts HORIZON is #d3dbe2 in sRGB.
-  for (const [i, expected] of [211, 219, 226].entries()) expect(Math.abs((ground[i] ?? 0) - expected), String(ground)).toBeLessThan(3);
+  for (const [side, toward] of Object.entries({ west: '0,900,-1000', north: '1000,900,0', east: '0,900,1000', south: '-1000,900,0' })) {
+    const f = await open(page, `shot=1&noui=1&cam=0,900,0,${toward}`);
+    // Looking level from 900 m up, the ground some way off lies this share of the picture under its middle, where the sky begins.
+    const under = (metres: number): number => -900 / (metres * 2 * Math.tan(f.camera.fov * Math.PI / 360));
+    const [near = [], far = [], sky = []] = await page.evaluate((heights) => {
+      const gl = document.querySelector('canvas')?.getContext('webgl2');
+      if (!gl) throw new Error('Missing WebGL canvas');
+      const px = new Uint8Array(4);
+      return heights.map((from) => {
+        gl.readPixels(Math.floor(gl.drawingBufferWidth / 2), Math.floor((.5 + from) * gl.drawingBufferHeight), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        return Array.from(px.subarray(0, 3));
+      });
+    }, [under(3000), under(24_000), .005]);
+    const apart = (one: number[]): number => Math.max(...one.map((v, i) => Math.abs(v - (sky[i] ?? 0))));
+    expect(apart(far), `${side}: the ground 24 km off, ${String(far)}, against the sky, ${String(sky)}`).toBeLessThan(4);
+    expect(apart(near), `${side}: the ground 3 km off, ${String(near)}, is still ground against ${String(sky)}`).toBeGreaterThan(5);
+  }
   errors.expectClean();
 });
 

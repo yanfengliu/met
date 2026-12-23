@@ -93,14 +93,14 @@ export async function settle(page: Page): Promise<void> {
 
 /**
  * Makes ready for comparing pictures: holds the museum's time (P), so that nothing in it moves by itself, and waits for what settles in the visitor's own time,
- * the clouds' large picture (src/viewer/light/clouds.ts) and the eye (src/viewer/light/eye.ts), which takes some seconds from sun to shade.
+ * the clouds' large picture (src/viewer/light/clouds.ts) and the eye (src/viewer/light/eye.ts), which takes some seconds from sun to shade, its white the longest.
  */
 export async function still(page: Page): Promise<void> {
   if (!(await facts(page)).time.held) await page.keyboard.press('KeyP');
   await settle(page);
   await page.waitForFunction(() => {
     const met = window.__met;
-    return met !== undefined && met.time.held && met.sky.whole && met.eye.stops === met.eye.target;
+    return met !== undefined && met.time.held && met.sky.whole && met.eye.still;
   }, undefined, { timeout: 12_000 * throttleRate() });
   await settle(page);
 }

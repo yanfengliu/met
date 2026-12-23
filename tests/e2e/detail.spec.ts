@@ -35,7 +35,7 @@
  *   canvas 360 pixels tall, in detail, and at 4.5 m on one 720 tall, in its mid form. Each reading is of the speckled pixels about the
  *   breastplate's middle (`speckles`): at 2 m their share; past it, the share speckled in the frame and not in its supersampled reference
  *   (`reference`), the page drawn from the same camera on a canvas four times as wide and tall at 2.9 m and three at 4.5 m, each within contact
- *   shading's limit (src/viewer/contact-shading.ts `MAX_PIXELS`) and so drawn as the frame is, with its bands held at their mean tone, what the
+ *   shading's limit (src/viewer/pixel-ratio.ts `MAX_PIXELS`) and so drawn as the frame is, with its bands held at their mean tone, what the
  *   design draws there; and the frame's own share, so that contrast a box filter keeps, bands darkened against the plate or a brighter court,
  *   cannot pass because the reference shares it (review 4 of the steel's landing, M2). Under polished steel's mirror the frame's own share counts
  *   edges a box filter keeps, the bands' mean tone against the plain strips between them, which mirror the court's dark floor and walls, and the
@@ -74,7 +74,7 @@ import { FIT_OUT } from '../../src/model/collection/fit-out.js';
 import { FIT_OUT_VIEWS, spawnText } from '../../src/model/collection/fit-out-testing.js';
 import { FREYBERG, LOCHNER } from '../../src/model/mmw/armor-court.js';
 import { placed } from '../../src/model/mmw/shapes.js';
-import { MAX_PIXELS } from '../../src/viewer/contact-shading.js';
+import { MAX_PIXELS } from '../../src/viewer/pixel-ratio.js';
 import { distanceTo } from '../../src/viewer/detail-near.js';
 import { budgetCheck, facts, open, settle, watchErrors } from './helpers.js';
 import type { Facts } from './helpers.js';

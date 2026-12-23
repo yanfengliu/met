@@ -13,7 +13,7 @@ import { PavingLight } from './paving-light.js';
 import { EngelhardWater } from './engelhard-water.js';
 import { CameraRig } from './camera-rig.js';
 import { CapPass } from './cap-pass.js';
-import { ContactShading, MAX_PIXELS, supportsContactShading } from './contact-shading.js';
+import { ContactShading, supportsContactShading } from './contact-shading.js';
 import { EarlyLinks } from './early-links.js';
 import type { Drawn } from './early-links.js';
 import { createEnvironment, groundMaterial } from './environment.js';
@@ -26,6 +26,8 @@ import { installFrame } from './light/frame-shader.js';
 import { FieldUniforms, LightField } from './light/light-field.js';
 import type { LoadedField } from './light/light-field.js';
 import { installSunShadows } from './light/sun-shadows.js';
+import { MAX_PIXELS, pixelRatio } from './pixel-ratio.js';
+import { ProgramCheck } from './program-check.js';
 import { RendererError, rendererFailureMessage } from './renderer-error.js';
 import { SectionCut } from './section-cut.js';
 import { withSkyPrograms } from './startup.js';
@@ -46,7 +48,6 @@ export interface ViewerModel {
   readonly capped: readonly InstancedMesh[];
 }
 
-const MAX_PIXEL_RATIO = 2;
 /** The farthest a camera travels in one frame, in metres; past it, it was put there, and the eye has had its time. */
 const CARRIED = 6;
 
@@ -90,14 +91,14 @@ export class Viewer {
     const renderer = startRenderer();
     try {
       configureStage(renderer, {
-        pixelRatio: window.devicePixelRatio, pixelRatioCap: MAX_PIXEL_RATIO,
+        // Until the canvas has its size (`resize`).
+        pixelRatio: 1, pixelRatioCap: 1,
         // Until the first frame sets the eye's: the reflection maps drawn before it hold plain light (./light/frame-shader.ts).
         toneMapping: CustomToneMapping, exposure: 0, colorSpace: SRGBColorSpace,
         shadowType: PCFShadowMap, shadowAutoUpdate: false,
       });
       renderer.localClippingEnabled = true;
-      // Reading each program's log makes the page wait for its link. A build that visitors get has been checked in development.
-      renderer.debug.checkShaderErrors = import.meta.env.DEV;
+      const programs = new ProgramCheck(renderer);
       installFrame();
       installSunShadows();
       installField(FIELD_GRIDS, FIELD_OPEN);
@@ -108,7 +109,7 @@ export class Viewer {
       const early = contacts === null ? null : new EarlyLinks(renderer, cut);
       early?.link(new Mesh(new PlaneGeometry(), groundMaterial()));
       await withSkyPrograms(renderer, () => boot({
-        mount: (container, model) => new Viewer(container, model, renderer, cut, contacts, uniforms),
+        mount: (container, model) => new Viewer(container, model, renderer, cut, contacts, uniforms, programs),
         drawn: (pieces) => { early?.take(pieces); },
       }));
       early?.close();
@@ -125,6 +126,7 @@ export class Viewer {
     readonly cut: SectionCut,
     private readonly contacts: ContactShading | null,
     uniforms: FieldUniforms,
+    private readonly programs: ProgramCheck,
   ) {
     const r = this.renderer;
     r.domElement.setAttribute('aria-label', 'The model of the building; drag to orbit, wheel or pinch to zoom, right-drag to pan');
@@ -164,6 +166,9 @@ export class Viewer {
   }
 
   resize(): void {
+    const { clientWidth, clientHeight } = this.container;
+    const ratio = pixelRatio(window.devicePixelRatio, clientWidth * clientHeight);
+    if (ratio !== this.renderer.getPixelRatio()) this.renderer.setPixelRatio(ratio);
     const { width, height } = resizeViewport(this.renderer, this.container, true);
     this.rig.resize(width, height);
   }
@@ -258,6 +263,7 @@ export class Viewer {
       renderer.render(scene, rig.camera);
       if (this.cut.enabled) this.renderCap();
     }
+    this.programs.frame();
   }
 
   /** Renders `frames` frames as a walk does, each with the moving things' shadows and a GPU sync, and returns the mean milliseconds per frame. Changes no model state. */

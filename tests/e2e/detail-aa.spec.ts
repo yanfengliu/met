@@ -3,7 +3,7 @@
  * its stacked scales between etched fields, and its peytral, the medallion in its etched field, each from an orbit camera 1, 2 and 6 m off at the
  * walker's pixel, 1.6 mm a pixel at 1 m (a canvas 518 pixels square under the orbit camera's 45 degrees, as the walker's 60 degrees on 720), drawn
  * in detail at 1 and 2 m and in its mid form at 6 m. Each frame is read against the page drawn from the same camera on a canvas four times as
- * wide and tall, its samples averaged in linear light, both within contact shading's limit (src/viewer/contact-shading.ts `MAX_PIXELS`) and so
+ * wide and tall, its samples averaged in linear light, both within contact shading's limit (src/viewer/pixel-ratio.ts `MAX_PIXELS`) and so
  * drawn alike, over a window of the armour about the canvas centre that holds no outline: the share of its pixels whose display luminance stands
  * more than 48 levels off the reference's, the speckle, at most 0.6%, and the share more than 24 apart after a 3 by 3 binomial on both, which
  * keeps stair-steps where a filter's shape within a pixel drops out, at most 1% at every distance (the coordinator, after the port's review 5),
@@ -20,7 +20,7 @@ import { Vector3 } from 'three';
 
 import { LOCHNER } from '../../src/model/mmw/armor-court.js';
 import { placed } from '../../src/model/mmw/shapes.js';
-import { MAX_PIXELS } from '../../src/viewer/contact-shading.js';
+import { MAX_PIXELS } from '../../src/viewer/pixel-ratio.js';
 import { open, settle, watchErrors } from './helpers.js';
 
 /** The canvas's side, in pixels, and the reference's scale. */
