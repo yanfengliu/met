@@ -4,7 +4,7 @@
  * the sun's shadows in three maps, the still ones drawn again only when the model or the cut changed (./light/sun-shadows.ts), and local clipping for the section cut.
  */
 import { CustomToneMapping, Mesh, PCFShadowMap, PlaneGeometry, SRGBColorSpace, Scene, Vector3, WebGLRenderer } from 'three';
-import type { Box3, InstancedMesh, Material, Object3D, Ray, Texture } from 'three';
+import type { Box3, InstancedMesh, Material, Object3D, Ray } from 'three';
 
 import { configureStage, resizeViewport } from '../simu/render.js';
 import { Avenue } from './avenue.js';
@@ -62,8 +62,6 @@ function startRenderer(): WebGLRenderer {
 /** What the page has of the renderer while it builds the model. */
 export interface Boot {
   readonly mount: (container: HTMLElement, model: ViewerModel) => Viewer;
-  /** Sends a picture to the graphics card ahead of its first use. */
-  readonly upload: (map: Texture) => void;
   /** Asks for the shader programs of one step's pieces, as soon as the step is collected (./early-links.ts). */
   readonly drawn: (pieces: Iterable<Drawn>) => void;
 }
@@ -108,10 +106,6 @@ export class Viewer {
       early?.link(new Mesh(new PlaneGeometry(), groundMaterial()));
       await withSkyPrograms(renderer, () => boot({
         mount: (container, model) => new Viewer(container, model, renderer, cut, contacts, uniforms),
-        upload: (map) => {
-          renderer.initTexture(map);
-          renderer.getContext().flush();
-        },
         drawn: (pieces) => { early?.take(pieces); },
       }));
       early?.close();

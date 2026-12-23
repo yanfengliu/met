@@ -9,6 +9,8 @@ import { mountedArmourFar } from '../model/collection/armour/mounted-form.js';
 import { carving } from '../model/collection/sculpture/form.js';
 import { pavingShade } from '../model/collection/sculpture/paving-shade.js';
 import type { FloorRect, Installation } from '../model/collection/sculpture/paving-shade.js';
+import { glassPicture } from '../model/roche-north/loggia-glass.js';
+import type { Glass, Picture } from '../model/roche-north/loggia-glass.js';
 import type { PackedField, UnpackedField } from './light/unpack.js';
 import { unpackField } from './light/unpack.js';
 
@@ -18,6 +20,8 @@ export interface Work {
   readonly carve: { readonly of: FormRecord; readonly answer: FormShape };
   /** An armour as it is seen from afar. */
   readonly armour: { readonly of: { readonly id: number; readonly kind: 'standing' | 'mounted' }; readonly answer: FormShape };
+  /** A drawing of the loggia's glass. */
+  readonly glass: { readonly of: Glass; readonly answer: Picture };
   /** The traced light (./light/light-field.ts). */
   readonly field: { readonly of: PackedField; readonly answer: UnpackedField };
   /** The shade under a room's works. */
@@ -30,6 +34,7 @@ export type Answer = Work[Kind]['answer'];
 const HELP: { readonly [K in Kind]: (of: Work[K]['of']) => Work[K]['answer'] | Promise<Work[K]['answer']> } = {
   carve: (record) => carving(record, false),
   armour: ({ id, kind }) => (kind === 'standing' ? standingArmourFar(id) : mountedArmourFar(id)),
+  glass: glassPicture,
   field: unpackField,
   floor: ({ rect, works }) => pavingShade(rect, works),
 };
@@ -42,6 +47,7 @@ export async function help(question: Question): Promise<Answer> {
 export function handedOver(answer: Answer): ArrayBuffer[] {
   const arrays = answer instanceof Uint8Array ? [answer]
     : 'texels' in answer ? [answer.texels, answer.laid]
-      : [answer.position, answer.normal, answer.index, answer.colour, answer.finish];
+      : 'pixels' in answer ? [answer.pixels]
+        : [answer.position, answer.normal, answer.index, answer.colour, answer.finish];
   return [...new Set(arrays.map((a) => a.buffer as ArrayBuffer))];
 }

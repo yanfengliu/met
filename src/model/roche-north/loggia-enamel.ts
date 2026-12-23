@@ -1,7 +1,7 @@
 /** The moulded and fractured Favrile tiles, the glass mosaic and the
  * lanterns' leaded decoration. All paths are drawn in the maker's local
  * repeat, independent of the lighting and view. */
-import { TAU, sequence } from './loggia-parts.js';
+import { TAU, sequence } from './loggia-pen.js';
 
 type Brush = CanvasRenderingContext2D;
 type Paint = string | CanvasGradient;

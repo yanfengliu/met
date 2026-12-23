@@ -10,10 +10,8 @@ import { surfaced } from '../finishes.js';
 import { MAIN_FLOOR_Y } from '../frame.js';
 import { arcade } from './loggia-arcade.js';
 import { capitals } from './loggia-capitals.js';
-import { lanternGlass, mosaic } from './loggia-enamel.js';
 import { lanterns } from './loggia-lamps.js';
 import { HALF, Inlay, enamel } from './loggia-parts.js';
-import { garden } from './loggia-garden.js';
 import { COURT, COURT_AXIS_Z } from './plan.js';
 import { boxAt, facingMatrix, memo, prismZ } from './shapes.js';
 
@@ -57,11 +55,6 @@ function window(frame: Inlay, lights: Inlay): void {
   }
 }
 
-const triptych = enamel('rn-loggia-window', garden, 1668, 878, .52);
-
-/** The drawing shared by the glass and backlight in Northrop's three windows. */
-export const northropTexture = triptych.texture;
-
 function buildLoggia() {
   const stone = new Inlay(), glass = new Inlay(), metal = new Inlay(), shades = new Inlay();
   capitals(stone, glass);
@@ -69,7 +62,7 @@ function buildLoggia() {
   lanterns(metal, shades);
   const frames = new Inlay(), lights = new Inlay();
   window(frames, lights);
-  const glaze = enamel('rn-loggia-favrile', mosaic, 2048, 1280).material();
+  const glaze = enamel('rn-loggia-favrile', 'favrile');
   // The indents on the small stone corbels share the glass drawing.
   const masonry = surfaced(new MeshStandardMaterial({ name: 'rn-loggia-stone', map: glaze.map, vertexColors: true, roughness: .61 }), 'statuary');
   const surface = masonry.onBeforeCompile.bind(masonry);
@@ -81,13 +74,13 @@ function buildLoggia() {
     ashlar: surfaced(new MeshStandardMaterial({ name: 'rn-loggia-ashlar', color: 0xddd4ca, roughness: .8 }), 'ashlar'),
     installation: [
       [frames.coloured(), surfaced(new MeshStandardMaterial({ name: 'rn-loggia-frame', vertexColors: true, roughness: .82 }), 'plaster')],
-      [lights.coloured(), triptych.material()],
+      [lights.coloured(), enamel('rn-loggia-window', 'window', .52)],
     ] as const,
     loggia: [
       [stone.coloured(), masonry],
       [glass.coloured(), glaze],
       [metal.coloured(), new MeshStandardMaterial({ name: 'rn-loggia-bronze', vertexColors: true, metalness: .49, roughness: .39 })],
-      [shades.coloured(), enamel('rn-loggia-lantern', lanternGlass, 512, 768, .94).material()],
+      [shades.coloured(), enamel('rn-loggia-lantern', 'lantern', .94)],
     ] as const,
   };
 }

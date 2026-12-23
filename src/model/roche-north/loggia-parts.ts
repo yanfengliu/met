@@ -4,11 +4,13 @@ import { BufferAttribute, Color, MeshStandardMaterial, SRGBColorSpace, Texture, 
 import type { BufferGeometry } from 'three';
 
 import { MeshBuilder, type V2 } from '../lib/index.js';
+import { glassPicture } from './loggia-glass.js';
+import type { Glass, Picture } from './loggia-glass.js';
+import { TAU } from './loggia-pen.js';
 
 export const HALF = 3.505;
 export const DEPTH = -.326;
 export const BAY = 2.28;
-export const TAU = Math.PI * 2;
 
 type Surface = (p: Vector3, normal: Vector3, colour: Color, vertex: number) => V2 | undefined;
 
@@ -64,43 +66,38 @@ export function turned(b: Inlay, x: number, n: number, points: readonly V2[], fl
   })), flat);
 }
 
-/** The viewer can start rasterising the glass before the architecture is
- * built. Compiling a material directly still gets the same drawing, once.
- * Building and checking the architecture alone needs no DOM. */
-export function enamel(name: string, draw: (c: CanvasRenderingContext2D) => void, width: number, height: number, light = 0) {
+const glazed = new Map<Glass, Texture>();
+
+/** The drawing `glass` as a texture, empty until it is drawn. */
+function glassMap(glass: Glass): Texture {
+  const known = glazed.get(glass);
+  if (known !== undefined) return known;
   const map = new Texture();
   map.flipY = false;
   map.colorSpace = SRGBColorSpace;
   map.anisotropy = 4;
-  const texture = (): Texture => {
-    if (map.version !== 0) return map;
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const c = canvas.getContext('2d');
-    if (!c) throw new Error('Cannot draw the Tiffany glass.');
-    draw(c);
-    map.image = canvas;
-    map.needsUpdate = true;
-    return map;
-  };
-  const material = (): MeshStandardMaterial => {
-    const m = new MeshStandardMaterial({
-      name, vertexColors: true, roughness: light ? .36 : .307, metalness: light ? 0 : .084, map,
-      color: light ? 0x99928d : 0xffffff,
-      ...(light && { emissive: 0xffffff, emissiveMap: map, emissiveIntensity: light }),
-    });
-    m.onBeforeCompile = texture;
-    return m;
-  };
-  return { material, texture };
+  glazed.set(glass, map);
+  return map;
 }
 
-/** Repeatable colour and contour variation within one drawing. */
-export function sequence(seed: number): () => number {
-  let value = seed;
-  return () => {
-    value = (Math.imul(value, 1664525) + 1013904223) >>> 0;
-    return value / 4294967296;
+/** Gives the drawing `glass` its picture, whoever drew it (src/viewer/first-model.ts). */
+export function glaze(glass: Glass, { pixels, width, height }: Picture): void {
+  const map = glassMap(glass);
+  map.image = new ImageData(pixels, width, height);
+  map.needsUpdate = true;
+}
+
+/** The materials of the glass `glass`, lit from behind by `light`. A drawing nobody has made by the time its first program is, is drawn then; building and
+ * checking the architecture alone needs no DOM. */
+export function enamel(name: string, glass: Glass, light = 0): MeshStandardMaterial {
+  const map = glassMap(glass);
+  const m = new MeshStandardMaterial({
+    name, vertexColors: true, roughness: light ? .36 : .307, metalness: light ? 0 : .084, map,
+    color: light ? 0x99928d : 0xffffff,
+    ...(light && { emissive: 0xffffff, emissiveMap: map, emissiveIntensity: light }),
+  });
+  m.onBeforeCompile = () => {
+    if (map.version === 0) glaze(glass, glassPicture(glass));
   };
+  return m;
 }

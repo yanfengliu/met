@@ -2,7 +2,8 @@
  * lip, eight separate glass panels and a swept crown. */
 import { Vector3 } from 'three';
 
-import { BAY, DEPTH, type Inlay, TAU, shell, turned } from './loggia-parts.js';
+import { BAY, DEPTH, type Inlay, shell, turned } from './loggia-parts.js';
+import { TAU } from './loggia-pen.js';
 
 const BASE = 2.676;
 const TOP = 3.249;

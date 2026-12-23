@@ -2,7 +2,8 @@
  * photographs in docs/research/loggia.md for the cut glass and glazed clay. */
 import { Color, Vector3 } from 'three';
 
-import { BAY, DEPTH, HALF, type Inlay, TAU, shell, turned } from './loggia-parts.js';
+import { BAY, DEPTH, HALF, type Inlay, shell, turned } from './loggia-parts.js';
+import { TAU } from './loggia-pen.js';
 
 interface Blossom {
   readonly petal: number;

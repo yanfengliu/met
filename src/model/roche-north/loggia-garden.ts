@@ -2,7 +2,7 @@
  * One landscape spans nine arched panes. The foreground planting changes
  * from foxgloves on the left to hydrangeas and hollyhocks on the right.
  * The path coordinates describe the drawing alone. No image is loaded. */
-import { TAU, sequence } from './loggia-parts.js';
+import { TAU, sequence } from './loggia-pen.js';
 
 type Ink = string | CanvasGradient;
 type Palette = readonly string[];

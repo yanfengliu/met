@@ -10,7 +10,8 @@ import { carvingMaterial } from '../model/collection/sculpture/far.js';
 import { mountField, reliefTile } from '../model/collection/sculpture/slab-light.js';
 import { typeCase } from '../model/galleries/case-labels.js';
 import { deck } from '../model/galleries/deck.js';
-import { enamel } from '../model/roche-north/loggia-parts.js';
+import { glassPicture } from '../model/roche-north/loggia-glass.js';
+import { enamel, glaze } from '../model/roche-north/loggia-parts.js';
 import { prepareTextures } from '../model/texture-uniform.js';
 import { detailMaterial } from './detail-material.js';
 import { linkContactPasses } from './startup.js';
@@ -20,30 +21,33 @@ vi.mock('../model/galleries/case-labels.js', () => ({
   typeCase: vi.fn(() => ({ letters: new DataTexture(), lines: new DataTexture() })),
 }));
 
+vi.mock('../model/roche-north/loggia-glass.js', () => ({
+  glassPicture: vi.fn(() => ({ pixels: new Uint8ClampedArray(8), width: 2, height: 1 })),
+}));
+
 function compile(material: Material) {
   const shader = { ...ShaderLib.standard, uniforms: {} } as WebGLProgramParametersWithUniforms;
   material.onBeforeCompile(shader, noRenderer);
   return shader.uniforms;
 }
 
-it.each([true, false])('draws each glass map once with early upload %s and shares it with the backlight', early => {
-  const draw = vi.fn();
-  const paint = enamel('test', draw, 128, 64, .52);
-  const canvas = { width: 0, height: 0, getContext: () => ({}) };
-  vi.stubGlobal('document', { createElement: () => canvas });
+it('takes a helper\'s picture of the glass, draws once what none has drawn, and shares it with the backlight', () => {
+  vi.stubGlobal('ImageData', class { constructor(readonly data: Uint8ClampedArray, readonly width: number, readonly height: number) {} });
   try {
-    const before = early ? paint.texture() : undefined;
-    const material = paint.material();
-    expect(draw).toHaveBeenCalledTimes(early ? 1 : 0);
-    compile(material);
-    compile(material);
-    const texture = paint.texture();
-    if (early) expect(texture).toBe(before);
-    expect(draw).toHaveBeenCalledTimes(1);
-    expect(material.map).toBe(texture);
-    expect(material.emissiveMap).toBe(texture);
-    expect(texture.image).toBe(canvas);
-    expect([canvas.width, canvas.height, texture.version]).toEqual([128, 64, 1]);
+    const pixels = new Uint8ClampedArray([1, 2, 3, 255]);
+    glaze('window', { pixels, width: 1, height: 1 });
+    const garden = enamel('garden', 'window', .52);
+    compile(garden);
+    expect(glassPicture).not.toHaveBeenCalled();
+    expect(garden.map?.image).toMatchObject({ data: pixels, width: 1, height: 1 });
+    expect(garden.emissiveMap).toBe(garden.map);
+
+    const tiles = enamel('tiles', 'favrile'), corbels = enamel('corbels', 'favrile');
+    for (const material of [tiles, corbels, tiles]) compile(material);
+    expect(glassPicture).toHaveBeenCalledTimes(1);
+    expect(glassPicture).toHaveBeenCalledWith('favrile');
+    expect(corbels.map).toBe(tiles.map);
+    expect([garden.map?.version, tiles.map?.version]).toEqual([1, 1]);
   } finally {
     vi.unstubAllGlobals();
   }

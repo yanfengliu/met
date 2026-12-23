@@ -18,7 +18,6 @@ import { doorLeavesOf } from './model/lib/window.js';
 import { firstModel } from './viewer/first-model.js';
 import { help } from './viewer/help.js';
 import { Helpers } from './viewer/helpers.js';
-import { loggia, northropTexture } from './model/roche-north/loggia.js';
 import { cardContent } from './ui/art-card.js';
 import type { ArtCardContent } from './ui/art-card.js';
 import { showError } from './ui/error-panel.js';
@@ -60,7 +59,7 @@ const MAX_FRAME_SECONDS = 0.1;
 
 const vec = (v: Vector3): [number, number, number] => [v.x, v.y, v.z];
 
-async function boot({ mount, upload, drawn }: Boot, helpers: Helpers): Promise<void> {
+async function boot({ mount, drawn }: Boot, helpers: Helpers): Promise<void> {
   const query = readQuery();
   const warnings = [...query.warnings];
   let steps = selectSteps(SEQUENCE, query.solo);
@@ -71,10 +70,6 @@ async function boot({ mount, upload, drawn }: Boot, helpers: Helpers): Promise<v
 
   // The traced light comes beside the model. It was traced for the whole museum, so chapters on their own stand in open air instead.
   const light = steps === SEQUENCE ? loadField((field) => helpers.ask('field', field)) : Promise.resolve(openAir());
-
-  // The 2D canvas can defer drawing the thousands of glass pieces until
-  // WebGL reads the pixels. Let it rasterise while the CPU builds the museum.
-  if (steps.some(step => step.build === loggia)) upload(northropTexture());
 
   // The model's build alone: modules have already loaded, with whatever geometry they build on import. The 4 s budget gate times readyMs,
   // which runs from navigation start and so includes that (tests/e2e/layout.spec.ts).

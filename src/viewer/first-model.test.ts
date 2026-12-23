@@ -1,6 +1,6 @@
 /**
  * The page's first model (./first-model.ts): the same timeline as the plain build with every distant carving and armour taken from helpers, from none, and from
- * helpers that never come or that fail; and no step outside `holdsCarving` asking for one. The helpers here answer as the page's worker does (./help.ts), each
+ * helpers that never come or that fail; and no step outside `needsHelp` asking for one. The helpers here answer as the page's worker does (./help.ts), each
  * question and answer crossing by structured clone with its buffers handed over, as the browser carries them.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -16,7 +16,7 @@ import * as paving from '../model/collection/paving.js';
 import * as far from '../model/collection/sculpture/far.js';
 import { carvingDetail } from '../model/collection/sculpture/form.js';
 import { pavingShade } from '../model/collection/sculpture/paving-shade.js';
-import { firstModel, holdsCarving } from './first-model.js';
+import { firstModel, needsHelp } from './first-model.js';
 import { help } from './help.js';
 import type { Question } from './help.js';
 import { Helpers } from './helpers.js';
@@ -27,7 +27,7 @@ afterEach(() => { vi.restoreAllMocks(); });
 describe('the first model', () => {
   it('takes no carving and no armour in a step it collects ahead', () => {
     const asked = vi.spyOn(far, 'carvingGeometry'), armours = vi.spyOn(armoury, 'armourFarGeometry');
-    for (const step of SEQUENCE) if (!holdsCarving(step)) collectStep(step);
+    for (const step of SEQUENCE) if (!needsHelp(step)) collectStep(step);
     const carved = asked.mock.calls.map(([entry]) => entry).filter((entry) => carvingDetail(entry.id, entry.size) !== undefined);
     expect(asked.mock.calls.length, 'the galleries ask about every work they hang').toBeGreaterThan(1000);
     expect(carved).toEqual([]);
