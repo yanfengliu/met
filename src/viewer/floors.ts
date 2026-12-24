@@ -72,9 +72,9 @@ export const FLOORS: readonly Floor[] = [
   // American Wing's second, the Great Hall's end vaults from 14.0 m, the Morgan wing's roofs), and one at 15.2 m leaves the Morgan wing's roof over
   // its second floor. At 12.7 m no slab is sliced and nothing covers a second floor.
   { id: 'second', label: 'Second', name: 'Second floor', level: SECOND_FLOOR_Y, cut: 12.7, area: BUILDING },
-  // 27.4 m: over the garden's tallest pieces (its potted trees, 26.9 m) and the park's tallest crown (27.3 m), so the floor view hides no landscape.
-  // Nothing stands over the garden; the cut slices only the tops of the Hunt and Vaux roofs, the Hunt attic and the Lehman pyramid's tip.
-  { id: 'roof-garden', label: 'Roof', name: 'Roof garden', level: ROOF_GARDEN_Y, cut: 27.4, area: ROOF_GARDEN },
+  // 32.2 m: over the garden's trees (29.5 m), the park's tallest crown (27.3 m) and the plant on the Kravis Wing's roof beside the garden (31.9 m), so the
+  // floor view hides no landscape and cuts nothing in sight of the garden. Nothing stands over the garden; the cut slices only the Hunt pavilion's roofs.
+  { id: 'roof-garden', label: 'Roof', name: 'Roof garden', level: ROOF_GARDEN_Y, cut: 32.2, area: ROOF_GARDEN },
 ];
 
 export function floorById(id: string): Floor | undefined {

@@ -22,6 +22,9 @@ const UNIT_PANE = (() => {
 })();
 export const vector = (p: V3): Vector3 => new Vector3(p[0], p[1], p[2]);
 
+/** A flat face's corners, turned so that it looks the way of `to`. */
+export const facing = (corners: readonly V3[], to: V3): readonly V3[] => (polygonNormal(corners.map(vector)).dot(vector(to)) > 0 ? corners : [...corners].reverse());
+
 /** The level direction along a face and the one up it, for a face that looks along `n`; on a level face, east to west and north to south. */
 function axes(n: Vector3): [Vector3, Vector3] {
   if (Math.abs(n.y) > 0.999) return [new Vector3(1, 0, 0), new Vector3(0, 0, 1)];
@@ -73,6 +76,11 @@ export class Roof {
     return this;
   }
 
+  /** A flat face that looks the way of `to`, whichever way round its corners are given. */
+  toward(cover: Cover, to: V3, corners: readonly V3[]): this {
+    return this.face(cover, facing(corners, to));
+  }
+
   /** A box from one corner to the other; `top` covers its upper face. */
   box(side: Cover, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, top: Cover = side): this {
     this.face(top, [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], x1 - x0 > z1 - z0);
@@ -91,6 +99,18 @@ export class Roof {
     corners.forEach((a, k) => {
       const [b, c, d] = [corners[(k + 1) % corners.length] ?? a, low[(k + 1) % corners.length] ?? a, low[k] ?? a];
       this.face(edge, [d, c, b, a]);
+    });
+    return this;
+  }
+
+  /** A solid under a flat face, level or sloped: `corners` are the face's, in turn, all over the level `y0`, on which its plumb sides stand. */
+  under(top: Cover, turn: readonly V3[], y0: number, side: Cover = COVER.white): this {
+    const corners = facing(turn, [0, 1, 0]);
+    const low = corners.map(([x, , z]): V3 => [x, y0, z]);
+    this.face(top, corners).face(side, [...low].reverse());
+    corners.forEach((a, k) => {
+      const next = (k + 1) % corners.length;
+      this.face(side, [low[k] ?? a, low[next] ?? a, corners[next] ?? a, a]);
     });
     return this;
   }

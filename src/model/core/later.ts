@@ -4,9 +4,13 @@
  * reopened in 2023 under renewed skylights (chapter `koch-plaza-2014`; interior.md and exterior.md [R2]: 30,000 sq ft of laminated insulated glass by
  * Beyer Blinder Belle).
  */
+import { Matrix4 } from 'three';
+
 import type { StepDef } from '../../build/types.js';
-import { coreRoofs } from '../roofscape/core-roofs.js';
+import { cached } from '../lib/cache.js';
+import { coreRoofs, oldFrontSheet } from '../roofscape/core-roofs.js';
 import { roofed } from '../roofscape/sheets.js';
+import { skyGlass } from '../roofscape/sky-glass.js';
 import { medievalGalleries } from '../medieval/index.js';
 import { choirScreen } from './choir-screen.js';
 import { europeanPaintingsRooms, laylightsGlass } from './galleries.js';
@@ -79,6 +83,7 @@ export const europeanPaintingsGlazing2023Steps: readonly StepDef[] = [
       europeanPaintingsRooms(kit);
       for (const block of ['a', 'b', 'c'] as const) laylightsGlass(kit, block);
       roofed(kit, 'core', coreRoofs);
+      kit.add(cached('old-front-glass', {}, oldFrontSheet), skyGlass, new Matrix4());
     },
   },
 ];

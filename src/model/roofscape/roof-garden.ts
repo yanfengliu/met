@@ -1,0 +1,125 @@
+/**
+ * The Iris and B. Gerald Cantor Roof Garden on the Wallace Wing (1987, closed in October 2025), as the architects' aerial photograph shows it from the park side
+ * (docs/research/exterior.md section 7; heights are ±0.7 m): pale pinkish paving, low clipped hedges in stone planters that part it in the shape of an L, small trees,
+ * some bare and some in purple flower, a round table and blue parasols, the low lift house, and under its south-west corner the lounge's dark glass wall. It stands on a
+ * solid body over the galleries' roof. Guesses: the parapets toward the Rockefeller Wing and 80th Street, and what the trees and the lift house hide.
+ */
+import { Matrix4, Vector3 } from 'three';
+
+import { ROOF_GARDEN_Y } from '../frame.js';
+import { tree, type V3 } from '../lib/index.js';
+import { COVER, type Cover } from './fabric.js';
+import type { Roof } from './sheets.js';
+
+const FLOOR = ROOF_GARDEN_Y;
+/** The body's foot, a hair over the galleries' roof (../roche-south/wallace.ts); its corners: the part toward Kravis, and past `STEP` the lower-lying south-west one. */
+const ROOF = 18.01;
+const [SOUTH, STEP, NORTH] = [-139.4, -123.7, -90];
+const [PARK, LOUNGE, EAST] = [-128.6, -119.8, -97.22];
+const PARAPET = 24.6;
+
+function body(roof: Roof): void {
+  const terrace = -108;
+  roof.box(COVER.stucco, STEP, ROOF, PARK, NORTH, FLOOR, terrace, COVER.paving).box(COVER.stucco, STEP, ROOF, terrace, NORTH, FLOOR, EAST, COVER.terrace);
+  roof.box(COVER.stucco, SOUTH, ROOF, LOUNGE + 0.3, STEP, FLOOR, EAST, COVER.terrace);
+  // Along the park a broad stone parapet over the slope of glass, with a rail where no hedge stands behind it.
+  roof.box(COVER.stone, STEP, FLOOR, PARK, NORTH, PARAPET, PARK + 0.9).rail(COVER.steel, [-105.7, PARAPET + 0.2, PARK + 0.5], [-97.8, PARAPET + 0.2, PARK + 0.5], 0.06, 0.06);
+  // The lounge's glass wall toward the park carries the garden's parapet; stone ones on the other two sides, and a solid closes the gap to the wing's tower.
+  roof.box(COVER.stucco, -141.18, ROOF, -104.74, SOUTH, PARAPET, EAST, COVER.terrace);
+  roof.box(COVER.lounge, SOUTH, 20.46, LOUNGE, STEP, PARAPET - 0.12, LOUNGE + 0.3).box(COVER.white, SOUTH, PARAPET - 0.12, LOUNGE - 0.05, STEP, PARAPET, LOUNGE + 0.34);
+  roof.box(COVER.stucco, SOUTH, FLOOR, LOUNGE + 0.34, SOUTH + 0.3, PARAPET, EAST, COVER.white).box(COVER.stucco, SOUTH + 0.3, FLOOR, EAST - 0.3, NORTH, PARAPET, EAST, COVER.white);
+  // The pale floor by the tower, with dark mats on it.
+  roof.box(COVER.pale, -137.6, FLOOR, -103.2, -118, FLOOR + 0.02, -98.7);
+  for (let k = 0; k < 6; k += 1) roof.box(COVER.dark, -136.4 + 3.05 * k, FLOOR + 0.02, k % 2 === 0 ? -102.2 : -100.6, -135.2 + 3.05 * k, FLOOR + 0.07, k % 2 === 0 ? -101 : -99.4);
+}
+
+/** The hedges' lines, each from end to end, with their widths: along the park, down to the lounge's corner, round the south-west terrace and along its far side. */
+const HEDGES: readonly (readonly [readonly [number, number], readonly [number, number], number])[] = [
+  [[-123.9, -127.1], [-105.9, -127.1], 1.15],
+  [[-97.5, -127.1], [-90.2, -127.1], 1.15],
+  [[-122, -126.4], [-122, -117.4], 1.1],
+  [[-138, -116.7], [-121.4, -116.7], 1.15],
+  [[-133.2, -108.3], [-122.8, -108.6], 1.1],
+  [[-133, -107.5], [-130.7, -104.8], 1.1],
+  [[-138, -104.1], [-130.2, -104.1], 1.1],
+  [[-138.6, -113.3], [-138.6, -103.6], 1.1],
+  [[-139, -98.1], [-125, -98.1], 1],
+];
+
+/** A clipped hedge in its planter of stone. */
+function hedge(roof: Roof, [ax, az]: readonly [number, number], [bx, bz]: readonly [number, number], width: number): void {
+  const run = Math.hypot(bx - ax, bz - az);
+  const [ux, uz] = [(bx - ax) / run, (bz - az) / run];
+  const plan = (y: number, half: number, more: number): V3[] => [[ax - ux * more - uz * half, y, az - uz * more + ux * half], [bx + ux * more - uz * half, y, bz + uz * more + ux * half], [bx + ux * more + uz * half, y, bz + uz * more - ux * half], [ax - ux * more + uz * half, y, az - uz * more - ux * half]];
+  roof.sheet(COVER.buff, plan(FLOOR + 0.55, width / 2 + 0.1, 0), 0.55, COVER.terrace).sheet(COVER.box, plan(FLOOR + 1.7, width / 2, -0.12), 1.15, COVER.hedgeSide);
+}
+
+/** A limb of three sides from one point to another, closed at both ends. */
+function limb(roof: Roof, a: Vector3, b: Vector3, from: number, to: number): void {
+  const along = b.clone().sub(a).normalize();
+  const u = new Vector3(Math.abs(along.y) > 0.9 ? 1 : 0, Math.abs(along.y) > 0.9 ? 0 : 1, 0).cross(along).normalize();
+  const v = along.clone().cross(u);
+  const ring = (p: Vector3, r: number): V3[] => [0, 1, 2].map((k) => {
+    const turn = (2 * Math.PI * k) / 3;
+    const q = p.clone().addScaledVector(u, r * Math.cos(turn)).addScaledVector(v, r * Math.sin(turn));
+    return [q.x, q.y, q.z];
+  });
+  const [low, high] = [ring(a, from), ring(b, to)];
+  roof.face(COVER.bark, high).face(COVER.bark, [...low].reverse());
+  low.forEach((p, k) => roof.face(COVER.bark, [p, low[(k + 1) % 3] ?? p, high[(k + 1) % 3] ?? p, high[k] ?? p]));
+}
+
+/** A small tree without leaves: a stem that parts three times, each part leaning farther out. */
+function bare(roof: Roof, x: number, z: number, height: number, turn: number): void {
+  const grow = (from: Vector3, lean: number, way: number, length: number, thick: number, left: number): void => {
+    const to = from.clone().add(new Vector3(Math.sin(lean) * Math.cos(way), Math.cos(lean), Math.sin(lean) * Math.sin(way)).multiplyScalar(length));
+    limb(roof, from, to, thick, thick * 0.62);
+    if (left === 0) return;
+    const parts = left === 1 ? 2 : 3;
+    for (let k = 0; k < parts; k += 1) grow(to, Math.min(1.25, lean * 0.7 + 0.42 + 0.08 * ((k * 7 + left) % 3)), way + (2 * Math.PI * k) / parts + 0.9 * left + 0.35 * k, length * (0.74 - 0.05 * k), thick * 0.55, left - 1);
+  };
+  grow(new Vector3(x, FLOOR, z), 0.06, turn, height * 0.36, 0.1, 3);
+}
+
+/** A tree in leaf or in flower, on a stem of its own. */
+function leafy(roof: Roof, cover: Cover, x: number, z: number, height: number, spread: number, seed: number): void {
+  const { trunk, foliage } = tree({ height, spread, seed, detail: 'medium' });
+  const place = new Matrix4().makeTranslation(x, FLOOR, z);
+  roof.add(COVER.bark, trunk, place).add(cover, foliage, place);
+}
+
+function planting(roof: Roof): void {
+  for (const [a, b, width] of HEDGES) hedge(roof, a, b, width);
+  leafy(roof, COVER.blossom, -99.4, -112.2, 5.2, 5.4, 21);
+  leafy(roof, COVER.blossom, -98.6, -115.4, 4.4, 4.6, 24);
+  leafy(roof, COVER.blossom, -116, -107.6, 3.4, 3.2, 22);
+  leafy(roof, COVER.leaf, -108.6, -109.4, 4.4, 5, 23);
+  bare(roof, -98.3, -123.4, 5.6, 0.4);
+  bare(roof, -109.3, -119.4, 5.3, 1.9);
+  bare(roof, -113, -122.4, 6.1, 3.4);
+  bare(roof, -120.4, -112.9, 4.4, 5.1);
+}
+
+/** The lift house, the round table and its chairs, parasols, and benches on the south-west terrace. */
+function furniture(roof: Roof): void {
+  const round = (x: number, z: number, r: number): [number, number][] => Array.from({ length: 12 }, (_, k) => [x + r * Math.cos((Math.PI * k) / 6), z + r * Math.sin((Math.PI * k) / 6)]);
+  roof.box(COVER.terrace, -114.2, FLOOR, -105.2, -92, 25.88, -101.1, COVER.shed).box(COVER.dark, -114.35, 25.88, -105.35, -91.85, 26, -100.95, COVER.shed);
+  roof.box(COVER.pane, -112.6, FLOOR, -105.26, -106.2, 25.6, -105.2).box(COVER.pane, -98.4, FLOOR, -105.26, -95.6, 25.6, -105.2);
+  roof.extrude('y', round(-111.4, -110.4, 1.6), FLOOR, FLOOR + 0.74, COVER.dark, COVER.pale);
+  for (let k = 0; k < 5; k += 1) {
+    const turn = 0.5 + (2 * Math.PI * k) / 5;
+    const [x, z] = [-111.4 + 2.3 * Math.cos(turn), -110.4 + 2.3 * Math.sin(turn)];
+    roof.box(COVER.parasol, x - 0.25, FLOOR, z - 0.25, x + 0.25, FLOOR + 0.8, z + 0.25);
+  }
+  for (const [x, z] of [[-105.6, -113.4], [-103.4, -112]] as const) {
+    roof.box(COVER.dark, x - 0.04, FLOOR, z - 0.04, x + 0.04, FLOOR + 1.75, z + 0.04);
+    roof.tent({ slope: COVER.parasol }, [x - 1.25, z - 1.25, x + 1.25, z + 1.25], FLOOR + 1.75, [x, z, x, z], FLOOR + 2.4);
+  }
+  for (let k = 0; k < 5; k += 1) roof.box(COVER.white, -133.4 + 2.05 * k, FLOOR, -110.6, -132.1 + 2.05 * k, FLOOR + 0.45, -110);
+}
+
+export function roofGarden(roof: Roof): void {
+  body(roof);
+  planting(roof);
+  furniture(roof);
+}

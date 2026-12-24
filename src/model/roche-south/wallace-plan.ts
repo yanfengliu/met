@@ -1,61 +1,44 @@
 /**
  * Plan and section of the Lila Acheson Wallace Wing (KRJDA, 1987) and the Iris and B. Gerald Cantor Roof Garden on it.
- * Plan: the Met floor map (floors G, 1, 1M, 2, 4 and 5; blocks.ts MAP_Z) and the 2018 orthophoto (exterior-images.md #9): a glazed roof
- * strip along the park face (Z −158.8 to −150.2), two long roof monitors over the second-floor galleries (Z −145.8..−143.0 and −138.2..−135.3),
- * glazed strips west and south of the roof garden, and the garden itself (map floor 5) with hedges along its west and south edges and a pergola along
- * its east edge (X −112 to −89, Z −119 to −108.3). Levels tagged E are estimates.
+ * Plan: the Met floor map (floors G, 1, 1M, 2 and 4; blocks.ts MAP_Z) and the 2018 orthophoto (exterior-images.md #9): a glazed roof
+ * strip along the park face (Z −158.8 to −150.2), two long roof monitors over the second-floor galleries and glazed strips west and south of the roof garden.
+ * What stands on the roof is read on the architects' aerial photograph (exterior.md section 7) and drawn in ../roofscape/wallace-roofs.ts and roof-garden.ts.
+ * Levels tagged E are estimates.
  */
-import { MAIN_FLOOR_Y, ROOF_GARDEN_Y } from '../frame.js';
-import { MAP_Z, ROCHE_SECOND_FLOOR_Y } from './blocks.js';
-import type { P2 } from './poly.js';
+import { MAIN_FLOOR_Y } from '../frame.js';
+import { ROCHE_SECOND_FLOOR_Y } from './blocks.js';
 import type { Room } from './rooms.js';
 
 /** E: the mezzanine (map floor 1M) over the west galleries, about 4.3 m above the main floor. */
 export const WALLACE_MEZZANINE_Y = MAIN_FLOOR_Y + 4.3;
 export const WALLACE_SECOND_Y = ROCHE_SECOND_FLOOR_Y;
-/** E: roof over the second-floor galleries (5 m galleries on the second floor); the Patrons Lounge (map floor 4) stands on it. */
+/** E: roof over the second-floor galleries (5 m galleries on the second floor); the raised deck, the Patrons Lounge (map floor 4) and the roof garden stand on it. */
 export const WALLACE_ROOF_Y = 18.0;
-/** The roof garden deck (map floor 5), one storey over the lounge: src/model/frame.ts, where the floor picker reads it too. */
-export { ROOF_GARDEN_Y };
-/** E: top of the park facade, under the glazed roof strip that rises from it to the main roof. */
-export const WALLACE_FACADE_TOP_Y = 16.0;
+/** Head of the wall toward the park, under the slope of glass that climbs from it to the roof (exterior.md section 7, ±0.7 m). */
+export const WALLACE_FACADE_TOP_Y = 12.55;
+/** The side walls climb with that glass: where they begin to and how high they are there, and the same where they reach the galleries' roof. */
+export const WALLACE_SIDE_CLIMB = { foot: [-158.8, 12.85], head: [-152.1, 18.8] } as const;
+/** Behind that climb a level strip of glass runs on along each side wall's head, to these Z; before it the wall goes on up as a course this thick. */
+export const WALLACE_STRIPS = { north: -138.15, south: -104.75, course: 0.27 } as const;
+/** Where the galleries' roof begins behind the slope. */
+export const WALLACE_ROOF_WEST_Z = -150.2;
+/** Both corners toward the park are cut off over a full stone foot: where the cut meets the side walls, and for each corner that wall's X and the X where it meets the park wall. */
+export const WALLACE_CORNER_Z = -158.8;
+export const WALLACE_CORNERS = [{ side: -88.2, park: -91.5 }, { side: -141.2, park: -138.4 }] as const;
+export const WALLACE_CORNER_FOOT_Y = 5.6;
+/** The slant walls' heads climb with the foot of the glass over them, from the park wall to the side wall; a cap as thick as `cap` lies on them. */
+export const WALLACE_CORNER_HEAD = { park: 12.47, side: 12.87, cap: 0.15 } as const;
 
-/** The glazed roof strip along the park face (orthophoto). */
-export const WEST_STRIP_Z0 = -158.9;
-export const WEST_STRIP_Z1 = -150.2;
-export const WEST_STRIP_X0 = -140.0;
-export const WEST_STRIP_X1 = -89.4;
+/** The tall gallery behind the park wall (map 1M gallery 915), open to the glass over it: the second floor's opening spans these X. */
+export const TALL_GALLERY_X: readonly [number, number] = [-135.25, -93.94];
 
-/** The tall gallery behind the park face (map 1M gallery 915, open to the glass roof on floor 2): its glass wall spans these X. */
-export const WEST_GLASS_X0 = -135.25;
-export const WEST_GLASS_X1 = -93.94;
-
-/** The two long roof monitors over the second-floor galleries (orthophoto). */
-export const MONITORS: readonly Room[] = [
+/** Openings in the roof over the second floor's laylights: under the two long monitors, and under the slopes round the roof garden (orthophoto). */
+export const ROOF_LIGHTS: readonly Room[] = [
   [-137.4, -145.8, -93.3, -143.0],
   [-137.4, -138.2, -93.3, -135.3],
+  [-129.2, -133.2, -89.8, -127.6],
+  [-129.2, -127.0, -124.8, -118.8],
 ];
-
-/** The roof garden (map floor 5 gallery 926), shifted onto the world frame, kept inside the Wallace block (its bar runs on into the Kravis block). */
-export const GARDEN: readonly P2[] = (
-  [
-    [-89.28, -123.73],
-    [-89.28, -105.12],
-    [-111.27, -105.13],
-    [-111.28, -100.79],
-    [-121.67, -100.79],
-    [-121.66, -106.13],
-    [-129.37, -106.14],
-    [-129.37, -101.67],
-    [-136.66, -101.67],
-    [-136.67, -113.67],
-    [-121.68, -113.67],
-    [-121.66, -123.74],
-  ] as const
-).map(([x, z]) => [x, z + MAP_Z] as P2);
-
-/** The pergola along the garden's east edge (orthophoto). */
-export const PERGOLA: Room = [-111.8, -118.8, -89.8, -108.6];
 
 /** Main-floor galleries 900–913 (map, rectangular rooms). */
 export const WALLACE_MAIN_ROOMS: readonly Room[] = [

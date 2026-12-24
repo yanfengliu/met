@@ -90,7 +90,7 @@ export const FOOTING_DEPTH = 1.2;
 export const END_ARCHITRAVE_Y = 16.5;
 export const END_CORNICE_Y = 19.4;
 export const END_PARAPET_Y = 21.9;
-/** Top of the south link's park wall (on SOUTH_LINK.z0) once the Kravis Wing (1990) rose against it: that wing's parapet (frame.ts KRAVIS_PARAPET_Y, shared since 2026-10-13). */
+/** Top of the south link's park wall (on SOUTH_LINK.z0), against which the Kravis Wing (1990) rose (frame.ts KRAVIS_PARAPET_Y). */
 export const KRAVIS_LINE_TOP_Y = KRAVIS_PARAPET_Y;
 /** Flat roof decks: the links' behind the coping over their cornice, the end pavilions' behind the parapet. D: each a cornice or parapet upstand below. */
 export const LINK_ROOF_Y = MMW_CORNICE_Y - 0.9;
@@ -100,8 +100,8 @@ export const END_ROOF_Y = END_PARAPET_Y - 1.0;
  * interior.md) and its clerestory windows stand on the court's cornice (P7), so the galleries' roof sits under their sills. E: second floor + 4.0 m, low-medium.
  */
 export const MORGAN_ROOF_Y = SECOND_FLOOR_Y + 4.0;
-/** South end pavilion: a hipped metal roof from the parapet up to the Roman court's skylight curb (NYC orthophoto 2018, ref-plan-ortho). E: rise from the orthophoto's hip lines, low. */
-export const SOUTH_HIP_RISE = 3.4;
+/** South end pavilion: the rim of the well over the Roman court, at the foot of the slopes that sink from the pavilion's deck (../roofscape/south-roofs.ts). D: the architects' aerial photograph, ±0.7 m. */
+export const SOUTH_WELL_Y = 23.0;
 
 // --- Fifth Avenue facade: horizontal lines (heights above sidewalk grade) ------------------------
 /** Top of the water table, the moulded band over the rusticated base. [P37] 4.4, [D12]: just above the main floor. M ±0.3. */

@@ -11,7 +11,7 @@ import { grainTile } from '../finish-grain.js';
 import { reflects } from '../reflects.js';
 
 /** What a face is made of. */
-export const KIND = { plain: 0, membrane: 1, seamed: 2, glass: 3, brick: 4, stone: 5, pane: 6, louvre: 7, curtain: 8, clean: 9 } as const;
+export const KIND = { plain: 0, membrane: 1, seamed: 2, glass: 3, brick: 4, stone: 5, pane: 6, louvre: 7, curtain: 8, clean: 9, leaf: 10 } as const;
 export type Cover = readonly [number, number, number];
 
 const pack = (hex: string, kind: number, more = 0): Cover => {
@@ -33,6 +33,11 @@ export const GLAZING = [
   { bar: 0.57, cross: 1.42, rough: 0.42, half: 0.036, paint: 0.8 },
   // The Sackler's ridges: a pale strip and a dark one by turns, which stop short of the ridge.
   { bar: 0.92, cross: 2.7, rough: 0.8, half: 0.22, paint: 0 },
+  // The wall of Kravis' upper storeys: wide panes between level bars, the upright ones hardly seen. The lounge's under the roof garden: tall ones.
+  { bar: 3.4, cross: 1.72, rough: 0.22, half: 0.012, paint: 0 },
+  { bar: 1.02, cross: 2.2, rough: 0.14, half: 0.05, paint: 1 },
+  // The strips that turn round Wallace's corners, barred across only.
+  { bar: 40, cross: 0.86, rough: 0.8, half: 0.03, paint: 0.2 },
 ] as const;
 
 /** The covers, by what they lie on. The colours are the surfaces' own, set from the photograph's by the pale decks beside them. */
@@ -64,6 +69,7 @@ export const COVER = {
   louvre: pack('#6d7073', KIND.louvre),
   stone: pack('#cfcabf', KIND.stone),
   parkStone: pack('#b9aea0', KIND.stone),
+  buffStone: pack('#b7a698', KIND.stone),
   brick: pack('#c2a47f', KIND.brick),
   stucco: pack('#d8d5cf', KIND.stone),
   pane: pack('#1c2126', KIND.pane),
@@ -85,7 +91,42 @@ export const COVER = {
   curtain: pack('#2a323f', KIND.curtain, 0),
   clerestory: pack('#46636b', KIND.curtain, 1),
   green: pack('#33433c', KIND.pane),
-  hedge: pack('#4d6832', KIND.plain),
+  hedge: pack('#4d6832', KIND.leaf),
+  /** The south wings': the brown of the pavilion's deck, the warm tan of the block over gallery 153, the dull glass let into both, paler and darker. */
+  umber: pack('#7c6a5e', KIND.membrane),
+  clayDeck: pack('#96795f', KIND.membrane),
+  dull: pack('#6d8288', KIND.glass, 2),
+  dusk: pack('#4c5453', KIND.glass, 2),
+  /** The brown metal at the foot of the pavilion's northern slope. */
+  russet: pack('#4f4039', KIND.seamed, 45),
+  /** The plant frame's blue-grey steel, its cream units, the well's green grilles; the windows high in the Roman court's well, lit from behind. */
+  girder: pack('#76828f', KIND.plain),
+  frame: pack('#c9bda9', KIND.plain),
+  louvreGreen: pack('#5f6b62', KIND.louvre),
+  ochre: pack('#ffdb94', KIND.clean, 8),
+  /** The wings of 1987 and 1990: Kravis' grey deck and Wallace's darker one, the Lehman Wing's brown-grey one; Wallace's ridge of grey metal, the glass that turns its corners and the plain panel at that glass's end; the navy, the slate and the pale gleam of Kravis' glass wall; rust along a gutter, blue-grey plant. */
+  wing: pack('#8d8c8e', KIND.membrane),
+  drab: pack('#787575', KIND.membrane),
+  gravel: pack('#544f4a', KIND.membrane),
+  zinc: pack('#7a767a', KIND.seamed, 60),
+  strip: pack('#5f7690', KIND.glass, 9),
+  slate: pack('#56626f', KIND.plain),
+  court: pack('#153a66', KIND.curtain, 7),
+  courtTop: pack('#4f7bab', KIND.curtain, 7),
+  courtStrip: pack('#9ec7ef', KIND.curtain, 7),
+  rust: pack('#7a4a35', KIND.plain),
+  blueGrey: pack('#6f8096', KIND.plain),
+  /** The roof garden's: its lounge's dark glass wall, pinkish paving and the grey one, hedges' shaded sides, purple flowers, a tree in yellow leaf, bark, blue parasols. */
+  shed: pack('#6d635c', KIND.membrane),
+  lounge: pack('#22272d', KIND.curtain, 8),
+  paving: pack('#b3aba2', KIND.stone),
+  terrace: pack('#7d7976', KIND.stone),
+  box: pack('#36430e', KIND.leaf),
+  hedgeSide: pack('#252d10', KIND.leaf),
+  blossom: pack('#80697f', KIND.leaf),
+  leaf: pack('#7c7a35', KIND.leaf),
+  bark: pack('#54463b', KIND.plain),
+  parasol: pack('#26334c', KIND.plain),
 } as const;
 
 const varyings = 'varying vec3 vRoof, vRoofN;\nvarying vec2 vRoofUv;\n';
@@ -104,6 +145,7 @@ const cover = /* glsl */ `
   vec2 ground = level > .3 ? vRoof.xz : vec2(vRoof.x + vRoof.z, vRoof.y);
   vec4 broad = texture(grain, ground * .021), tone = texture(grain, ground * .13), grit = texture(grain, ground * 1.1);
   float roofRough = .88, roofMetal = 0., roofTilt = 0., roofLean = 0.;
+  vec3 leafy = vec3(0.);
   if (kind == 1) {
     // Sheets three metres wide lapped along their length, no two quite the same grey; water stands and dries in the hollows; feet and patches wear it.
     float lane = at.x / 3.05, sheet = floor(lane);
@@ -153,11 +195,14 @@ const cover = /* glsl */ `
     }
     float bars = roofLine(abs(f.x) - bay.x * .5, bar.x, wide.x);
     if (glazed == 6) bars *= 1. - smoothstep(.76 - wide.y / bay.y, .76 + wide.y / bay.y, fract(q.y));
-    else bars = max(bars, roofLine(abs(f.y) - bay.y * .5, .028, wide.y) * .8);
+    else bars = max(bars, roofLine(abs(f.y) - bay.y * .5, glazed == 7 ? .06 : .028, wide.y) * .8);
     vec3 strip = mix(own * vec3(1.6, 1.45, 1.28), vec3(.62, .64, .65), bar.y);
-    own = mix(glass, kind == 8 ? own * 2.2 + .03 : strip, bars * (kind == 8 ? .55 : .8));
+    // A curtain wall's bars are its own dark metal, the lounge's under the roof garden white.
+    own = mix(glass, kind == 3 || glazed == 8 ? strip : own * 2.2 + .03, bars * (kind == 8 && glazed != 8 ? .55 : .8));
     roofRough = mix(glazing[glazed].z * (.8 + .4 * tone.r), .5, bars);
     roofTilt = (1. - bars) * .012;
+    // Kravis' wall is coated glass: it sends the sky back in its own colour, and the sun does not paint it.
+    if (glazed == 7) roofMetal = .85 * (1. - bars);
   } else if (kind == 4) {
     // Buff brick: courses near at hand, and from farther off the blotches of its firing, with soot under the copings.
     vec2 q = vec2(at.x / .215, at.y / .075);
@@ -184,10 +229,18 @@ const cover = /* glsl */ `
     own *= mix(1., .45, slat) * (.9 + .2 * tone.r);
     roofRough = .55;
     roofMetal = .25;
+  } else if (kind == 10) {
+    // Leaves: clumps that catch the light, each leaning its own way, and dark gaps between them.
+    float clump = texture(grain, ground * .9).r, leaf = texture(grain, ground * 4.3).r;
+    own *= .3 + 1.4 * smoothstep(.3, .72, .4 * clump + .6 * leaf);
+    leafy = vec3(leaf, clump, texture(grain, ground.yx * 4.3 + .37).r) - .5;
+    roofRough = .95;
   } else {
     own *= .86 + .2 * tone.r + .08 * (grit.b - .5) + (kind == 9 ? .04 : 0.);
     own *= mix(vec3(1.), vec3(.8, .77, .73), smoothstep(.6, .9, texture(grain, vec2(at.x * .37, at.y * .06)).r));
     roofRough = kind == 9 ? .6 : .85;
+    // A clean cover's number is how brightly it is lit from behind, in tenths of its own colour.
+    if (kind == 9) totalEmissiveRadiance += own * more.y * .1;
   }
   diffuseColor.rgb = own;
 `;
@@ -229,6 +282,7 @@ roofFabric.onBeforeCompile = (shader) => {
         vec2 lean = vec2(roofHash(floor(vRoofUv / glazing[int(more.y + .5)].xy) + 41.), roofHash(floor(vRoofUv / glazing[int(more.y + .5)].xy) + 43.)) - .5;
         normal = normalize(normal + mat3(viewMatrix) * vec3(lean.x, 0., lean.y) * roofTilt * 2.);
       }
+      if (kind == 10) normal = normalize(normal + mat3(viewMatrix) * leafy * 2.);
       vec2 roofDx = dFdx(vRoofUv), roofDy = dFdy(vRoofUv);
       vec3 across = (dFdx(vViewPosition) * roofDy.y - dFdy(vViewPosition) * roofDx.y) * -sign(roofDx.x * roofDy.y - roofDy.x * roofDx.y);
       normal = normalize(normal + across / max(length(across), 1e-9) * roofLean);`);

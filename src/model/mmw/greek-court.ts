@@ -11,12 +11,11 @@ import { Color, Matrix4, MeshStandardMaterial } from 'three';
 import type { BufferGeometry } from 'three';
 
 import type { Kit, StepDef } from '../../build/types.js';
-import { hippedSkylight } from '../lib/index.js';
 import { cached } from '../lib/cache.js';
 import { unitBox } from '../collection/kinds.js';
 import { vitrineGlass } from '../collection/vitrine.js';
-import { palette } from '../palette.js';
-import { END_ROOF_Y, LEVEL_1, SOUTH_HIP_RISE } from './dims.js';
+import { skyGlass } from '../roofscape/sky-glass.js';
+import { LEVEL_1 } from './dims.js';
 import { courtColumn } from './court-columns.js';
 import { ambulatory, CASE_BASE, CASE_DEPTH, CASE_GLASS, CASES, lenses } from './roman-ambulatory.js';
 import { romanFloor } from './roman-floor.js';
@@ -26,9 +25,9 @@ import { furniture } from './roman-furniture.js';
 import { lowerEntablature, SIDES, upperEntablature } from './roman-order.js';
 import { Painted, paintedColumn, romanSurface, TONE } from './roman-paint.js';
 import { DORIC, END_X, FLOOR_Y, FOUNTAIN, IONIC, LOWER_TOP_Y, PERISTYLE, ROW_X, ROW_Z, SHORT_Z, WALLS } from './roman-plan.js';
-import { upperWalls, vaultSteel } from './roman-upper.js';
+import { upperWalls, vaultGlass, vaultSteel } from './roman-upper.js';
 import { addBox, placed } from './shapes.js';
-import { ROMAN_COURT, ROMAN_WELL } from './wings.js';
+import { ROMAN_COURT } from './wings.js';
 
 const HERE = new Matrix4();
 /** One geometry of everything `parts` paint, built once. */
@@ -80,13 +79,9 @@ function buildUpperStorey(kit: Kit): void {
   kit.add(painted('upper', upperEntablature, upperWalls), romanSurface, HERE);
 }
 
-/** The glass barrel's steel, and over it the skylight of 2007 on the light well's curb, two storeys above the court. */
+/** The glass barrel of 2007 over the court's two storeys: its steel, and the glass on it, which stands in the pavilion's roof open to the sky (../roofscape/south-roofs.ts). */
 function buildSkylight(kit: Kit): void {
-  const [wx0, wz0, wx1, wz1] = ROMAN_WELL;
-  const glass = hippedSkylight({ width: wz1 - wz0, length: wx1 - wx0, pitch: 16, curbHeight: 0.3, bays: 10 });
-  const m = placed((wx0 + wx1) / 2, END_ROOF_Y + 0.4 + SOUTH_HIP_RISE, (wz0 + wz1) / 2, Math.PI / 2);
-  kit.add(glass.frame, palette.metalDark, m);
-  kit.add(glass.glass, palette.glass, m);
+  kit.add(cached('roman-court-vault-glass', {}, vaultGlass), skyGlass, HERE);
   kit.add(painted('vault', vaultSteel), romanSurface, HERE);
 }
 

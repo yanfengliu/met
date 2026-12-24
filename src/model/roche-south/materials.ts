@@ -1,8 +1,7 @@
 /**
  * Materials of the Roche south area that the shared palette (src/model/palette.ts) lacks, each defined once and shared by every piece.
  * Colours: the Lehman pyramid's light grey steel is read by eye from photo P9 (docs/research/interior.md, Lehman Wing: steel #cfd2d4);
- * the roof garden's weathered teak deck from the 2019 roof-garden photograph (docs/research/exterior-images.md #44);
- * flat-roof grey from the 2018 orthophoto (exterior-images.md #9).
+ * flat-roof grey from the 2018 orthophoto (docs/research/exterior-images.md #9).
  * Glass and water cast no shadows: `glassClear` is transparent and flagged like the palette's glass.
  */
 import { Color, DoubleSide, MeshPhysicalMaterial, MeshStandardMaterial } from 'three';
@@ -67,8 +66,6 @@ export const mat = Object.freeze({
   steel: standard('rocheSouthSteel', '#cfd2d4', 0.45, 0.55),
   /** Flat roof membrane and pavers, grey as in the orthophoto. */
   roof: standard('rocheSouthRoof', '#a7a49c', 0.9),
-  /** Weathered teak decking of the Cantor Roof Garden. */
-  deck: standard('rocheSouthDeck', '#958774', 0.85),
   /** Foundation concrete, below grade. */
   concrete: standard('rocheSouthConcrete', '#8b8882', 0.95),
   /** The opaque top row of the rebuilt Rockefeller glass wall (2025): white fritted spandrel panels. */

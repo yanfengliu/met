@@ -10,7 +10,8 @@ import type { BufferGeometry } from 'three';
 import { cached } from '../lib/cache.js';
 import { MeshBuilder } from '../lib/index.js';
 import { latheInto, sweepInto } from '../lib/sweep.js';
-import { END_ROOF_Y, SOUTH_HIP_RISE } from './dims.js';
+import { panes } from '../roofscape/sky-glass.js';
+import { SOUTH_WELL_Y } from './dims.js';
 import { SIDES } from './roman-order.js';
 import type { Side } from './roman-order.js';
 import type { Painted } from './roman-paint.js';
@@ -183,11 +184,22 @@ export function vaultSteel(into: Painted): void {
   for (const [z, d] of [[VAULT.z - VAULT.half, -1], [VAULT.z + VAULT.half, 1]] as const) {
     into.box(TONE.white, 'metal', x0, UPPER_TOP_Y, Math.min(z + d * 0.25, z - d * 0.1), x1, VAULT.spring - 0.09, Math.max(z + d * 0.25, z - d * 0.1));
   }
-  // Grey sheet metal on the shaft's walls, from the cornice to the skylight's curb.
-  const top = END_ROOF_Y + 0.4 + SOUTH_HIP_RISE;
+  // Grey sheet metal on the shaft's walls, from the cornice to the well's rim, and in the gutters between them and the curbs.
+  const top = SOUTH_WELL_Y;
   const out = WALL_FACE - 0.05;
   const [ax0, az0, ax1, az1] = [COLUMN_LINE[0] - out, COLUMN_LINE[1] - out, COLUMN_LINE[2] + out, COLUMN_LINE[3] + out];
   for (const [bx0, bz0, bx1, bz1] of [[ax0 - 0.04, az0 - 0.04, ax1 + 0.04, az0], [ax0 - 0.04, az1, ax1 + 0.04, az1 + 0.04], [ax0 - 0.04, az0, ax0, az1], [ax1, az0, ax1 + 0.04, az1]] as const) {
     into.box(TONE.roofMetal, 'metal', bx0, UPPER_TOP_Y, bz0, bx1, top, bz1);
   }
+  const [curb0, curb1] = [VAULT.z - VAULT.half - 0.25, VAULT.z + VAULT.half + 0.25];
+  for (const [z0, z1] of [[az0, curb0], [curb1, az1]] as const) into.box(TONE.roofMetal, 'metal', ax0, UPPER_TOP_Y + 0.25, z0, ax1, UPPER_TOP_Y + 0.29, z1);
+}
+
+/** The barrel's glass, a pane from bar to bar lying on the ribs; its own bays are drawn over them, for the view from the air (../roofscape/sky-glass.ts). */
+export function vaultGlass(): BufferGeometry {
+  const [x0, x1] = [COLUMN_LINE[0] - 0.32, COLUMN_LINE[2] + 0.32];
+  return panes(Array.from({ length: PANES }, (_, j) => {
+    const [[y0, z0], [y1, z1]] = [onArc(-1 + (2 * j) / PANES, 0.1), onArc(-1 + (2 * (j + 1)) / PANES, 0.1)];
+    return { bay: 'barrel' as const, corners: [[x0, y1, z1], [x1, y1, z1], [x1, y0, z0], [x0, y0, z0]] as const };
+  }));
 }

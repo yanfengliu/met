@@ -17,7 +17,7 @@ function floor(id: string): Floor {
   return found;
 }
 
-/** A filter that records each height it is given and counts one hidden mesh per metre under 30 m above it, so tests can see what it was told. */
+/** A filter that records each height it is given and counts one hidden mesh per metre under 40 m above it, so tests can see what it was told. */
 function recorder(): LandscapeFilter & { readonly heights: (number | null)[] } {
   const heights: (number | null)[] = [];
   let last: number | null = null;
@@ -30,7 +30,7 @@ function recorder(): LandscapeFilter & { readonly heights: (number | null)[] } {
       return changed;
     },
     get hidden() {
-      return last === null ? 0 : Math.max(0, Math.floor(30 - last));
+      return last === null ? 0 : Math.max(0, Math.floor(40 - last));
     },
   };
 }

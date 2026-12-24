@@ -5,21 +5,26 @@
  * Ridge skylights: counted on the 2018 orthophoto (exterior-images.md #9): eleven ridges along X at a 5.47 m pitch, valleys at Z −96.0
  * to −41.3. The eleventh straddles the block line Z −38.5: its north slope rises from the valley at −41.3 to its ridge at −38.6, on the line; its south
  * slope reaches about −36.8 west of X −121 and is cut by the south end pavilion's roof east of it (re-read 2026-10-13 by the integration worker). Ten are
- * built whole, and the eleventh's north slope as a lean-to against the south pavilion's raised wall on the line (mmw party-walls.ts), inside this block.
+ * built whole, and the eleventh's north slope as a lean-to against the south pavilion's raised wall on the line (mmw party-walls.ts), inside this block; their
+ * glass and gutters are drawn in ../roofscape/rockefeller-roofs.ts.
  * Walls: the wing builds its west wall on Z −97.2 (the Wallace Wing came later) and its north wall on X −88.1 west of Z −64.94 (the Kravis Wing came
  * later; frame.ts KRAVIS_EAST_Z); the McKim, Mead & White blocks build the lines Z −38.5 and X −88.1 east of it.
  */
-import { Matrix4, Vector3 } from 'three';
+import { Box3, Matrix4, Vector3 } from 'three';
 
 import type { Kit, StepDef } from '../../build/types.js';
 import { GROUND_FLOOR_Y, KRAVIS_EAST_Z, MAIN_FLOOR_Y, ROCKEFELLER_GLASS_FACE_X, ROCKEFELLER_GLASS_RISE, ROCKEFELLER_GLASS_RUN, ROCKEFELLER_GLASS_SLOPE_DEG } from '../frame.js';
-import { hippedSkylight, laylight, MeshBuilder, sheet } from '../lib/index.js';
+import { cached } from '../lib/cache.js';
+import { laylight, MeshBuilder, sheet } from '../lib/index.js';
 import { palette } from '../palette.js';
+import { rockefellerGlass, rockefellerRoofs, type Ridges } from '../roofscape/rockefeller-roofs.js';
+import { roofed } from '../roofscape/sheets.js';
+import { panes, skyGlass } from '../roofscape/sky-glass.js';
 import { OUTER_WALL, ROCHE_SECOND_FLOOR_Y } from './blocks.js';
 import { mat } from './materials.js';
 import type { P2 } from './poly.js';
 import { clipEdges, partitionBoxes, sharedEdges, type Room } from './rooms.js';
-import { at, bar, boxAt, OPEN_BAR, OPEN_PANEL, paneMatrix, prism, UNDERGROUND, UNIT_BOX, UNIT_TRIANGLE, wallAlong } from './shapes.js';
+import { at, bar, boxAt, OPEN_BAR, OPEN_PANEL, prism, UNDERGROUND, UNIT_BOX, wallAlong, wedgeWall } from './shapes.js';
 
 const CHAPTER = 'roche-south-1990' as const;
 const YEAR = '1982';
@@ -51,17 +56,14 @@ export const RIDGES = 10;
 const RIDGE_WIDTH = RIDGE_PITCH - 0.4;
 const RIDGE_X0 = RF_GLASS_TOP_X + 0.9;
 const RIDGE_X1 = -93.1;
-const RIDGE = hippedSkylight({ width: RIDGE_WIDTH, length: RIDGE_X1 - RIDGE_X0, pitch: 35, curbHeight: 0.4, bays: 24, bar: 0.07, barDepth: 0.12 });
+const ROOFS: Ridges = { first: FIRST_VALLEY, pitch: RIDGE_PITCH, count: RIDGES, width: RIDGE_PITCH - 0.8, x: [RIDGE_X0, RIDGE_X1], roof: RF_ROOF_Y, end: Z_EAST - 0.03 };
+/** The stone fascia that caps the glass wall's top edge (photo ref-park-south), which carries the white beam. */
+const FASCIA_X: readonly [number, number] = [RF_GLASS_TOP_X - 0.15, RF_GLASS_TOP_X + 0.75];
 /** The laylight ceiling under each ridge (the galleries' diffusing ceiling; interior.md, Second-floor European Paintings galleries). */
 const LAYLIGHT = laylight({ width: RIDGE_WIDTH - 0.6, length: RIDGE_X1 - RIDGE_X0 - 0.8, cols: 3, rows: 24 });
-/** The eleventh ridge's north slope: from its curb 0.2 m inside the last valley up, at the ridges' 35°, to the north wall line, under its laylight. */
-const LEAN = (() => {
-  const z0 = FIRST_VALLEY + RIDGE_PITCH * RIDGES + 0.2;
-  const z1 = Z_EAST - 0.03;
-  const curb = 0.4;
-  return { z0, z1, low: RF_ROOF_Y + curb, high: RF_ROOF_Y + curb + (z1 - z0) * Math.tan((35 * Math.PI) / 180) };
-})();
-const LEAN_LAYLIGHT = laylight({ width: LEAN.z1 - LEAN.z0 - 0.6, length: RIDGE_X1 - RIDGE_X0 - 0.8, cols: 2, rows: 24 });
+/** Where the eleventh ridge's north slope begins, 0.2 m past the last valley's middle, and its laylight. */
+const LEAN_Z0 = FIRST_VALLEY + RIDGE_PITCH * RIDGES + 0.2;
+const LEAN_LAYLIGHT = laylight({ width: ROOFS.end - LEAN_Z0 - 0.6, length: RIDGE_X1 - RIDGE_X0 - 0.8, cols: 2, rows: 24 });
 
 function ridgeCentreZ(k: number): number {
   return FIRST_VALLEY + RIDGE_PITCH * (k + 0.5);
@@ -92,7 +94,8 @@ function walls(kit: Kit): void {
   kit.add(UNIT_BOX, palette.limestone, wallAlong([X0, Z_EAST], [X0, Z_IN], GROUND_FLOOR_Y - SLAB, RF_GLASS_FOOT_Y, OUTER_WALL));
   // The west wall stops 1 m short of the south face: photo ref-park-south shows a dark reveal between the glass and the stone block west of it.
   kit.add(UNIT_BOX, palette.limestone, wallAlong([X0 + 1.0, Z_WEST], [X1, Z_WEST], GROUND_FLOOR_Y - SLAB, PARAPET_Y, OUTER_WALL));
-  kit.add(UNIT_BOX, palette.limestone, wallAlong([X1, Z_WEST], [X1, Z_KRAVIS], GROUND_FLOOR_Y - SLAB, PARAPET_Y, OUTER_WALL));
+  // The Kravis Wing's upper storeys stand on the north wall's head.
+  kit.add(UNIT_BOX, palette.limestone, wallAlong([X1, Z_WEST], [X1, Z_KRAVIS], GROUND_FLOOR_Y - SLAB, RF_ROOF_Y, OUTER_WALL));
 }
 
 function floors(kit: Kit): void {
@@ -152,8 +155,21 @@ const UPPER_ROOMS: readonly Room[] = [
 function galleries(kit: Kit): void {
   const main = { y0: MAIN_FLOOR_Y, y1: ROCHE_SECOND_FLOOR_Y - SLAB, openingHeight: 4.2 };
   const upper = { y0: ROCHE_SECOND_FLOOR_Y, y1: RF_ROOF_Y - DECK, openingHeight: 3.6 };
+  /** Where the glass wall's inner side stands over a partition's head, and how high it stands over a partition's end. */
+  const [lean, inner] = [ROCKEFELLER_GLASS_RISE / ROCKEFELLER_GLASS_RUN, ROCKEFELLER_GLASS_FACE_X + 0.25];
+  const clear = inner + (main.y1 - RF_GLASS_FOOT_Y) / lean;
   clipEdges(sharedEdges(MAIN_ROOMS), [X_IN, Z_IN, X1 - OUTER_WALL, Z_EAST]).forEach((edge) => {
-    for (const m of partitionBoxes(edge, main)) kit.add(UNIT_BOX, palette.plaster, m);
+    const [first, ...rest] = partitionBoxes(edge, main);
+    for (const m of rest) kit.add(UNIT_BOX, palette.plaster, m);
+    if (first === undefined) return;
+    const { min, max } = new Box3().setFromPoints([new Vector3(-0.5, 0, -0.5), new Vector3(0.5, 1, 0.5)].map((p) => p.applyMatrix4(first)));
+    if (min.x >= clear) {
+      kit.add(UNIT_BOX, palette.plaster, first);
+      return;
+    }
+    // The wall between the two halls along the glass ends in a slope that follows it.
+    kit.add(UNIT_BOX, palette.plaster, boxAt([clear, min.y, min.z], [max.x, max.y, max.z]));
+    kit.add(wedgeWall([min.x, min.z], [clear, min.z], min.y, RF_GLASS_FOOT_Y + (min.x - inner) * lean, max.y, max.z - min.z), palette.plaster, at(0, 0, 0));
   });
   clipEdges(sharedEdges(UPPER_ROOMS), [-144.9, Z_IN, X1 - OUTER_WALL, Z_EAST]).forEach((edge) => {
     for (const m of partitionBoxes(edge, upper)) kit.add(UNIT_BOX, palette.plaster, m);
@@ -173,58 +189,30 @@ function roof(kit: Kit): void {
   });
   // Under the lean-to; a strip of deck stays along the north wall under its high edge.
   holes.push([
-    [RIDGE_X0 + 0.2, LEAN.z0 + 0.1],
-    [RIDGE_X1 - 0.2, LEAN.z0 + 0.1],
+    [RIDGE_X0 + 0.2, LEAN_Z0 + 0.1],
+    [RIDGE_X1 - 0.2, LEAN_Z0 + 0.1],
     [RIDGE_X1 - 0.2, Z_EAST - 0.2],
     [RIDGE_X0 + 0.2, Z_EAST - 0.2],
   ]);
   const deckX0 = RF_GLASS_TOP_X - 0.6;
   kit.add(prism([[deckX0, Z_IN], [X1, Z_IN], [X1, Z_EAST], [deckX0, Z_EAST]], holes, RF_ROOF_Y - DECK, RF_ROOF_Y), mat.roof, at(0, 0, 0));
-  // The white stone fascia that caps the glass wall's top edge (photo ref-park-south).
-  kit.add(UNIT_BOX, palette.limestone, boxAt([RF_GLASS_TOP_X - 0.15, RF_ROOF_Y - DECK, Z_IN], [RF_GLASS_TOP_X + 0.75, PARAPET_Y, Z_EAST]));
+  kit.add(UNIT_BOX, palette.limestone, boxAt([FASCIA_X[0], RF_ROOF_Y - DECK, Z_IN], [FASCIA_X[1], PARAPET_Y, Z_EAST]));
+  roofed(kit, 'rockefeller', (sheets) => {
+    rockefellerRoofs(sheets, ROOFS, { x: FASCIA_X, head: PARAPET_Y });
+  });
 }
 
 function skylights(kit: Kit): void {
+  kit.add(cached('rockefeller-glass', {}, () => panes(rockefellerGlass(ROOFS))), skyGlass, at(0, 0, 0));
+  // The laylights under them: the library's ridge runs along its local Z, so each is turned a quarter to run north–south.
+  const under = (z: number): Matrix4 => at((RIDGE_X0 + RIDGE_X1) / 2, RF_ROOF_Y - DECK - 0.15, z).multiply(new Matrix4().makeRotationY(Math.PI / 2));
   for (let k = 0; k < RIDGES; k++) {
-    // The library skylight's ridge runs along its local Z: turn it a quarter so the ridge runs north–south.
-    const m = at((RIDGE_X0 + RIDGE_X1) / 2, RF_ROOF_Y, ridgeCentreZ(k)).multiply(new Matrix4().makeRotationY(Math.PI / 2));
-    kit.add(RIDGE.frame, mat.steel, m);
-    kit.add(RIDGE.glass, mat.glass, m);
-    const under = at((RIDGE_X0 + RIDGE_X1) / 2, RF_ROOF_Y - DECK - 0.15, ridgeCentreZ(k)).multiply(new Matrix4().makeRotationY(Math.PI / 2));
-    kit.add(LAYLIGHT.frame, mat.steel, under);
-    kit.add(LAYLIGHT.glass, mat.laylight, under);
+    kit.add(LAYLIGHT.frame, mat.steel, under(ridgeCentreZ(k)));
+    kit.add(LAYLIGHT.glass, mat.laylight, under(ridgeCentreZ(k)));
   }
-  leanTo(kit);
-}
-
-/** The eleventh ridge's north slope (LEAN): curbs, rafters every ridge bay, a pane, glass ends, and its laylight. */
-function leanTo(kit: Kit): void {
-  const { z0, z1, low, high } = LEAN;
-  const x0 = RIDGE_X0;
-  const x1 = RIDGE_X1;
-  kit.add(UNIT_BOX, palette.limestone, boxAt([x0, RF_ROOF_Y, z0 - 0.1], [x1, low, z0 + 0.1]));
-  for (const x of [x0, x1]) kit.add(UNIT_BOX, palette.limestone, boxAt([x - 0.1, RF_ROOF_Y, z0 - 0.1], [x + 0.1, low, z1]));
-  const a: [number, number, number] = [x0, low, z0];
-  const b: [number, number, number] = [x1, low, z0];
-  const c: [number, number, number] = [x1, high, z1];
-  const d: [number, number, number] = [x0, high, z1];
-  const up: [number, number, number] = [0, Math.cos((35 * Math.PI) / 180), -Math.sin((35 * Math.PI) / 180)];
-  kit.add(UNIT_BOX, mat.steel, bar(a, b, 0.12, 0.2, up));
-  kit.add(UNIT_BOX, mat.steel, bar(d, c, 0.12, 0.2, up));
-  const bays = 24;
-  for (let j = 0; j <= bays; j++) {
-    const x = x0 + ((x1 - x0) * j) / bays;
-    kit.add(UNIT_BOX, mat.steel, bar([x, low, z0], [x, high, z1], 0.07, 0.12, up));
-  }
-  const lift = (p: [number, number, number]): [number, number, number] => [p[0] + up[0] * 0.03, p[1] + up[1] * 0.03, p[2] + up[2] * 0.03];
-  kit.add(UNIT_TRIANGLE, mat.glass, paneMatrix(lift(a), lift(b), lift(c)));
-  kit.add(UNIT_TRIANGLE, mat.glass, paneMatrix(lift(a), lift(c), lift(d)));
-  // The ends: upright glass triangles from the curb to the high edge.
-  kit.add(UNIT_TRIANGLE, mat.glass, paneMatrix([x0, low, z0], [x0, high, z1], [x0, low, z1]));
-  kit.add(UNIT_TRIANGLE, mat.glass, paneMatrix([x1, low, z0], [x1, low, z1], [x1, high, z1]));
-  const under = at((x0 + x1) / 2, RF_ROOF_Y - DECK - 0.15, (LEAN.z0 + 0.1 + Z_EAST - 0.2) / 2).multiply(new Matrix4().makeRotationY(Math.PI / 2));
-  kit.add(LEAN_LAYLIGHT.frame, mat.steel, under);
-  kit.add(LEAN_LAYLIGHT.glass, mat.laylight, under);
+  const lean = under((LEAN_Z0 + 0.1 + Z_EAST - 0.2) / 2);
+  kit.add(LEAN_LAYLIGHT.frame, mat.steel, lean);
+  kit.add(LEAN_LAYLIGHT.glass, mat.laylight, lean);
 }
 
 /** The posts part the wall into its panes; the level bars, the glass and the opaque row at its top run its whole length between them. */

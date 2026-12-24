@@ -5,12 +5,16 @@
  * well under all this (src/model/core/), so everything here is a shell.
  * Evidence: docs/research/exterior.md section 7. Where nothing shows (undersides, feet inside the courts) it is a guess.
  */
-import { ROOF_Y } from '../core/constants.js';
+import type { BufferGeometry } from 'three';
+
+import { A_HALF, ROOF_Y } from '../core/constants.js';
 import { RAISED_600, subtractRects } from '../core/layout.js';
 import { CORE_COPING_TOP_Y } from '../frame.js';
 import type { V3 } from '../lib/index.js';
 import { COVER, type Cover } from './fabric.js';
+import { oldFrontEdges, oldFrontGlass, oldFrontValleys } from './kravis-roofs.js';
 import type { Rect, Roof } from './sheets.js';
+import { panes } from './sky-glass.js';
 
 /** A glass slope: its foot and its ridge, each a level line at `at` across the way it runs, from `from` to `to` along it. */
 interface Edge { readonly at: number; readonly y: number; readonly from: number; readonly to: number }
@@ -24,11 +28,14 @@ const TOP = { west: -127.4, south: -45.4, east: -73.4, westIn: -125.3, southIn: 
 const TURN = -15;
 /** The west slope's northern end leans over the American Wing's corner: where its foot stops, and its ridge. */
 const HIP = { foot: 51.4, x: 45.1 } as const;
+/** The Petrie Court's cross roofs run on over the old front and cut the south slope short at both ends; its height where their glass meets it there. */
+const FRONT = 19.37;
+const CUT = oldFrontValleys(FRONT);
 /** The flat box over gallery 600 (raised over the roofs beside it) that holds the gallery's own light. */
 const ANNEX: Rect = [-10, TOP.eastIn, 10.1, -66.85];
 const RIM = {
   west: { along: 'x', foot: { at: WEST, y: FOOT, from: SOUTH, to: HIP.foot }, ridge: { at: TOP.west, y: RIDGE, from: TOP.south, to: HIP.x } },
-  south: { along: 'z', foot: { at: SOUTH, y: FOOT, from: WEST, to: EAST }, ridge: { at: TOP.south, y: RIDGE, from: TOP.west, to: TOP.east } },
+  south: { along: 'z', foot: { at: SOUTH, y: FOOT, from: CUT.foot[0], to: CUT.foot[1] }, ridge: { at: TOP.south, y: RIDGE, from: CUT.ridge[0], to: CUT.ridge[1] } },
   east: { along: 'x', foot: { at: EAST, y: FOOT, from: SOUTH, to: NORTH }, ridge: { at: TOP.east, y: RIDGE, from: TOP.south, to: NORTH } },
   westIn: { along: 'x', foot: { at: -120, y: COURT, from: -37.9, to: TURN }, ridge: { at: TOP.westIn, y: RIDGE, from: TOP.southIn, to: TURN } },
   southIn: { along: 'z', foot: { at: -37.9, y: COURT, from: -120, to: -81.8 }, ridge: { at: TOP.southIn, y: RIDGE, from: TOP.westIn, to: TOP.eastIn } },
@@ -67,6 +74,7 @@ function rim(roof: Roof): void {
   // The slope's northern end runs under the American Wing's own: a white flashing between the two, a gutter of brown metal along the other's edge.
   roof.sheet(COVER.white, [[HIP.foot, FOOT + 0.06, WEST], [HIP.foot + 1.1, FOOT + 0.06, WEST - 1.3], [HIP.x + 0.35, RIDGE + 0.06, TOP.west - 0.1], [HIP.x, RIDGE + 0.06, TOP.west]], 0.26);
   pane(roof, COVER.milk, RIM.south, ...whole);
+  oldFrontEdges(roof, { x0: SOUTH, foot: FOOT, x1: TOP.south, ridge: RIDGE, west: [WEST, TOP.west], east: [EAST, TOP.east] });
   pane(roof, COVER.milk, RIM.east, whole[0], ANNEX[0]);
   pane(roof, COVER.milk, RIM.east, ANNEX[2], whole[1]);
   pane(roof, COVER.milk, RIM.westIn, ...whole);
@@ -79,6 +87,9 @@ function rim(roof: Roof): void {
   // Gutters behind the east slope's foot, and the south slope's on the old front's coping.
   for (const [x0, x1] of [[SOUTH, ANNEX[0]], [ANNEX[2], NORTH]] as const) roof.box(COVER.steel, x0, ROOF_Y, EAST, x1, FOOT - 0.25, ANNEX[3]);
   roof.box(COVER.steel, SOUTH, CORE_COPING_TOP_Y, WEST, SOUTH + 0.35, FOOT - 0.25, EAST);
+  // A white hatch and two stubs on the southern ridge.
+  roof.box(COVER.white, -46.2, 23, -106.3, -43.6, 24.8, -103.8);
+  for (const z of [-107.6, -98.8]) roof.box(COVER.stucco, -43.6, RIDGE + 0.08, z, -42.9, RIDGE + 0.75, z + 0.7);
   // Snow guards along the brown metal's lower edge.
   for (let x = joints[0] + 1.2; x < HIP.x; x += 2.05) {
     const y = FOOT + (RIDGE - FOOT) * split;
@@ -88,6 +99,8 @@ function rim(roof: Roof): void {
   roof.box(COVER.steel, SOUTH, FOOT - 0.42, WEST - 1.5, NORTH, FOOT - 0.22, WEST + 0.2);
   for (const y of [FOOT + 0.3, FOOT + 0.8]) roof.box(COVER.steel, SOUTH, y, WEST - 1.46, NORTH, y + 0.05, WEST - 1.41);
   for (let x = SOUTH + 1; x < NORTH; x += 2.05) roof.box(COVER.steel, x, FOOT - 0.22, WEST - 1.47, x + 0.05, FOOT + 0.85, WEST - 1.4);
+  // The stone front's coping runs on over the cornice of the old front of 1880, behind the Lehman Wing's lean-to.
+  roof.box(COVER.stone, -A_HALF, 18.16, WEST - 3.22, A_HALF, FOOT - 0.42, WEST - 1.5);
 }
 
 /** The northern half: three pale decks on buff brick round a court, with the lanterns on them. */
@@ -141,6 +154,9 @@ function southCourt(roof: Roof): void {
     roof.box(COVER.white, x0, top, z0, x0 + 0.3, top + 0.25, z1).box(COVER.white, x0 + 0.3, top, z0, x1, top + 0.25, z0 + 0.3);
   }
   roof.box(COVER.louvre, -13.8, 23.3, -117.3, -13.74, 25.5, -112.9);
+  // A great white duct along the south slope's foot, and two pipes that run on from it over the western well.
+  roof.box(COVER.white, -37, floor, -108.5, -34.05, 22.4, -100.6).box(COVER.louvre, -34.8, 22.4, -106.6, -34.2, 22.45, -102);
+  for (const x of [-36.1, -34.9]) roof.box(COVER.white, x, 20.9, -119.9, x + 0.75, 21.6, -108.5);
 }
 
 /** The medieval hall's roof: half its section from the ridge, shallow over the middle and steeper at its edges, with a white gutter along each. */
@@ -173,6 +189,9 @@ function nave(roof: Roof): void {
     roof.vent(x, y + 0.35, z, 1.2, 0.72);
   }
 }
+
+/** The corners of the Petrie Court's glass that lie over the old front, among the slopes. */
+export const oldFrontSheet = (): BufferGeometry => panes(oldFrontGlass({ x: TOP.south, y: RIDGE, foot: FRONT }));
 
 export function coreRoofs(roof: Roof): void {
   rim(roof);

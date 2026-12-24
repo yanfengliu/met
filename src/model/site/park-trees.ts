@@ -160,7 +160,7 @@ function scatter(): PlacedTree[] {
 /** The park's trees, placed once. */
 export const PARK_TREES: readonly PlacedTree[] = scatter();
 
-/** No tree rises over this level: the floor picker cuts the roof garden at 27.4 m, and one tree over the cut would hide every other of its shape. */
+/** No tree rises over this level: the floor picker cuts the roof garden at 32.2 m, and one tree over the cut would hide every other of its shape. */
 const CLEAR_Y = 27.3;
 
 /** The same trees as plants of src/planting/park-kinds.ts, their feet a little into the ground. */

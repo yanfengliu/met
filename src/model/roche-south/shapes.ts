@@ -148,24 +148,28 @@ function mean(loop: readonly P2[]): P2 {
   return [loop.reduce((sum, p) => sum + p[0], 0) / loop.length, loop.reduce((sum, p) => sum + p[1], 0) / loop.length];
 }
 
+/** A closed solid under a flat top, level or sloping: `corners` are that top's, counter-clockwise in plan (./poly.ts `ccw`), and its plumb sides stand on the level `y0`. */
+export function solidUnder(corners: readonly V3[], y0: number): BufferGeometry {
+  const b = new MeshBuilder();
+  const top = corners.map((p) => new Vector3(...p));
+  const foot = corners.map(([x, , z]) => new Vector3(x, y0, z));
+  b.polygon([...top].reverse());
+  b.polygon(foot);
+  top.forEach((p, i) => {
+    const next = (i + 1) % top.length;
+    b.polygon([foot[next] ?? p, foot[i] ?? p, p, top[next] ?? p]);
+  });
+  return b.build();
+}
+
 /**
  * A closed wall on plan segment a→b whose top slopes from `topA` over a to `topB` over b, from `y0` up, `thickness` to the left of a→b:
  * the gable under the end of a sloping roof.
  */
 export function wedgeWall(a: P2, b: P2, y0: number, topA: number, topB: number, thickness: number): BufferGeometry {
   const [nx, nz] = inwardNormal(a, b);
-  const a2: P2 = [a[0] + nx * thickness, a[1] + nz * thickness];
-  const b2: P2 = [b[0] + nx * thickness, b[1] + nz * thickness];
-  const v = (p: P2, y: number): Vector3 => new Vector3(p[0], y, p[1]);
-  const m = new MeshBuilder();
-  // Outer face (right of a→b), inner face, ends, top and bottom.
-  m.polygon([v(b, y0), v(a, y0), v(a, topA), v(b, topB)]);
-  m.polygon([v(a2, y0), v(b2, y0), v(b2, topB), v(a2, topA)]);
-  m.polygon([v(a, y0), v(a2, y0), v(a2, topA), v(a, topA)]);
-  m.polygon([v(b2, y0), v(b, y0), v(b, topB), v(b2, topB)]);
-  m.polygon([v(a, topA), v(a2, topA), v(b2, topB), v(b, topB)]);
-  m.polygon([v(a, y0), v(b, y0), v(b2, y0), v(a2, y0)]);
-  return m.build();
+  const [dx, dz] = [nx * thickness, nz * thickness];
+  return solidUnder([[a[0], topA, a[1]], [b[0], topB, b[1]], [b[0] + dx, topB, b[1] + dz], [a[0] + dx, topA, a[1] + dz]], y0);
 }
 
 /** A closed upright cylinder of `radius` from y0 to y1 with `segments` sides, centred on the origin in plan. */
@@ -197,22 +201,6 @@ export function libraryWallOn(a: P2, b: P2, y0: number, forward = 0): Matrix4 {
   const cx = (a[0] + b[0]) / 2 + z.x * forward;
   const cz = (a[1] + b[1]) / 2 + z.z * forward;
   return new Matrix4().makeBasis(x, UP.clone(), z).setPosition(cx, y0, cz);
-}
-
-/**
- * Unit-box matrices of a small closed room (a roof plant house, a stair house): four walls `wall` thick inside the plan rectangle and a roof slab,
- * so a section cut shows it hollow rather than as a solid block.
- */
-export function hollowBoxes(min: V3, max: V3, wall: number, roof = 0.4): Matrix4[] {
-  const [x0, y0, z0] = min;
-  const [x1, y1, z1] = max;
-  return [
-    boxAt([x0, y0, z0], [x1, y1 - roof, z0 + wall]),
-    boxAt([x0, y0, z1 - wall], [x1, y1 - roof, z1]),
-    boxAt([x0, y0, z0 + wall], [x0 + wall, y1 - roof, z1 - wall]),
-    boxAt([x1 - wall, y0, z0 + wall], [x1, y1 - roof, z1 - wall]),
-    boxAt([x0, y1 - roof, z0], [x1, y1, z1]),
-  ];
 }
 
 /** A translation matrix. */

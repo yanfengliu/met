@@ -4,23 +4,25 @@
  * (interior-images.md #33): Weston's 1888 brick-and-stone south facade, built by the core area on X −49.7, is the court's north wall; the
  * court's south wall is limestone, with the floor map's eight doors from gallery 549 into the court and windows over its arched ones from the second
  * floor (work unit 24; COURT_DOORS), and west of them the café's opening onto the court, the eighth door's mirror, a round column in the middle of it
- * and of each wide door (work unit 25; CAFE_OPENING); a long glass roof with a central ridge spans the court (orthophoto: ridge at X −56.2, hipped ends
- * near Z −128 and −85, flatter glazing beyond them). Every line of this block but the park face Z −138.2 belongs to an older block, which builds the
- * wall there.
+ * and of each wide door (work unit 25; CAFE_OPENING); a long glass roof with a central ridge spans the court. The court's roof, the wing's upper storeys and the
+ * glass toward the park are read on the architects' aerial photograph (exterior.md section 7) and drawn in ../roofscape/kravis-roofs.ts. Every line of this block
+ * but the park face Z −138.2 belongs to an older block, which builds the wall there.
  */
-import { Matrix4 } from 'three';
-
 import type { Kit, StepDef } from '../../build/types.js';
-import { CORE_COPING_TOP_Y, EAST_FACE_Z_CORE, GROUND_FLOOR_Y, KRAVIS_EAST_Z, KRAVIS_PARAPET_Y, MAIN_FLOOR_Y } from '../frame.js';
-import { column, hippedSkylight, laylight, ridgeSkylight, wall, type Opening } from '../lib/index.js';
+import { CORE_COPING_TOP_Y, EAST_FACE_Z_CORE, GROUND_FLOOR_Y, KRAVIS_EAST_Z, MAIN_FLOOR_Y } from '../frame.js';
+import { cached } from '../lib/cache.js';
+import { column, wall, type Opening } from '../lib/index.js';
 import { palette } from '../palette.js';
+import { courtRoofGlass, courtSteel, kravisGlass, kravisRoofs, PARK_STRIP } from '../roofscape/kravis-roofs.js';
+import { roofed } from '../roofscape/sheets.js';
+import { panes, skyGlass } from '../roofscape/sky-glass.js';
 import { OUTER_WALL, ROCHE_SECOND_FLOOR_Y } from './blocks.js';
 import { mat } from './materials.js';
 import { petriePaving, petrieStone } from './petrie-finishes.js';
 import { petrieWalls } from './petrie-walls.js';
 import type { P2 } from './poly.js';
 import { clipEdges, partitionBoxes, sharedEdges, type Room } from './rooms.js';
-import { at, boxAt, hollowBoxes, libraryWallOn, paneMatrix, prism, UNIT_BOX, UNIT_TRIANGLE, wallAlong } from './shapes.js';
+import { at, bar, boxAt, libraryWallOn, prism, UNIT_BOX, wallAlong } from './shapes.js';
 
 const CHAPTER = 'roche-south-1990' as const;
 const YEAR = '1990';
@@ -52,42 +54,15 @@ const OLD_FRONT_CLEAR = 0.15;
 const OLD_FRONT_FACE = -50.9;
 /** The court's floor finish, laid on the slab so its top is the main floor (MAIN_FLOOR_Y), the level of the 1888 door sill and porch. */
 const FINISH = 0.03;
-const RIDGE_Z0 = -128.0;
-const RIDGE_Z1 = -85.0;
-/** E: roof over the galleries south of the court, level with the court's eaves (18.6); the map's floor 4 (plant and offices) stands on part of it. */
+/** E: roof over the galleries south of the court, level with the court's eaves (18.6); the wing's upper storeys (map floor 4, plant and offices) stand on it. */
 export const KRAVIS_ROOF_Y = PETRIE_EAVE_Y;
-/** The parapet over the galleries (frame.ts KRAVIS_PARAPET_Y, shared with the McKim, Mead & White wall raised against it). */
-const PARAPET_Y = KRAVIS_PARAPET_Y;
-/** The map's floor 4 (plant), kept east of the glazed strips the orthophoto shows over the west end. */
-const PENTHOUSE: readonly [number, number, number, number] = [-87.9, -121.6, -62.4, -104.3];
-/** Orthophoto: two glazed strips over the west end of the galleries (Z −134.6..−128.2 and −127.4..−122.4, X −87.6..−62.6), each built 5 m wide. */
+/** The strip of roof along the park, behind the parapet, lies lower: the photograph's slope of glass starts from it. */
+const STRIP_FOOT_Y = KRAVIS_ROOF_Y - SLAB;
+/** The two long openings over the west end of the second floor's galleries, under the two flights of glass on the roof: laylights in their ceiling. */
 const WEST_LIGHTS: readonly (readonly [number, number, number, number])[] = [
-  [-87.6, -134.6, -63.0, -129.6],
+  [-87.6, -133.6, -63.0, -128.6],
   [-87.6, -127.4, -63.0, -122.4],
 ];
-/** Orthophoto: small plant units on the flat roof east of the plant floor. */
-const UNITS: readonly (readonly [number, number])[] = [
-  [-84.0, -98.0],
-  [-79.0, -98.0],
-  [-74.0, -98.0],
-  [-69.0, -98.0],
-  [-84.0, -90.0],
-  [-74.0, -90.0],
-  [-69.0, -90.0],
-  [-84.0, -82.0],
-  [-79.0, -82.0],
-  [-69.0, -82.0],
-  [-79.0, -75.0],
-  [-69.0, -75.0],
-];
-const PENTHOUSE_TOP_Y = KRAVIS_ROOF_Y + 4.2;
-
-/** The court's glass roof: a hipped ridge over its middle and flat glazing over its two ends. */
-const COURT_SPAN = X1 - 0.2 - COURT_X0;
-const COURT_RIDGE = hippedSkylight({ width: COURT_SPAN, length: RIDGE_Z1 - RIDGE_Z0, pitch: 25, curbHeight: 0.3, bays: 18, bar: 0.08, barDepth: 0.14 });
-const END_WEST = laylight({ width: COURT_SPAN, length: RIDGE_Z0 - Z_IN, cols: 6, rows: 5, frameWidth: 0.1, frameDepth: 0.14 });
-const WEST_LIGHT = ridgeSkylight({ width: 5.0, length: 24.6, pitch: 25, curbHeight: 0.4, bays: 12, bar: 0.07, barDepth: 0.12 });
-const END_EAST = laylight({ width: COURT_SPAN, length: Z_EAST - RIDGE_Z1, cols: 6, rows: Math.round((Z_EAST - RIDGE_Z1) / 2.0), frameWidth: 0.1, frameDepth: 0.14 });
 
 function structure(kit: Kit): void {
   kit.add(UNIT_BOX, mat.concrete, wallAlong([X0, Z_WEST], [X1, Z_WEST], FOOTING_Y, BASE_Y, 2.0));
@@ -99,22 +74,23 @@ function structure(kit: Kit): void {
   kit.add(UNIT_BOX, palette.parquet, boxAt([X0, ROCHE_SECOND_FLOOR_Y - SLAB, Z_IN], [COURT_X0 - COURT_WALL, ROCHE_SECOND_FLOOR_Y, Z_EAST]));
 }
 
-/** The park face: stone over the galleries with a band of windows for the café, open full height at the court's west end. */
-const PARK_FACE_WIDTH = COURT_X0 - X0;
+/**
+ * The wall behind the glass on the park: stone before the galleries with a band of windows for the café, open full height at the court's west end. It runs a hand
+ * past the line the wings share, up to the Wallace Wing's side wall.
+ */
 const PARK_FACE = wall({
-  width: PARK_FACE_WIDTH,
-  height: PARAPET_Y - BASE_Y,
+  width: COURT_X0 - PARK_STRIP.south,
+  height: STRIP_FOOT_Y - BASE_Y,
   thickness: OUTER_WALL,
-  openings: [{ x: 0, y: MAIN_FLOOR_Y + 0.6 - BASE_Y, width: PARK_FACE_WIDTH - 5.0, height: 5.4 }],
+  openings: [{ x: (PARK_STRIP.south - X0) / 2, y: MAIN_FLOOR_Y + 0.6 - BASE_Y, width: COURT_X0 - X0 - 5.0, height: 5.4 }],
 });
 
 function parkFace(kit: Kit): void {
   // Library walls run a→b with their front to the left: west of the face is the park, so run it from north to south.
-  kit.add(PARK_FACE, palette.limestone, libraryWallOn([COURT_X0, Z_WEST], [X0, Z_WEST], BASE_Y));
-  kit.add(UNIT_BOX, palette.limestone, wallAlong([X0, Z_WEST - 0.15], [COURT_X0, Z_WEST - 0.15], PARAPET_Y, PARAPET_Y + 0.3, OUTER_WALL + 0.15));
+  kit.add(PARK_FACE, palette.limestone, libraryWallOn([COURT_X0, Z_WEST], [PARK_STRIP.south, Z_WEST], BASE_Y));
   // Stone piers framing the court's glass end, and its base up to the main floor.
-  kit.add(UNIT_BOX, palette.limestone, wallAlong([COURT_X0, Z_WEST], [COURT_X0 + 1.2, Z_WEST], BASE_Y, PETRIE_EAVE_Y + 1.0, OUTER_WALL));
-  kit.add(UNIT_BOX, palette.limestone, wallAlong([X1 - 1.0, Z_WEST], [X1, Z_WEST], BASE_Y, PETRIE_EAVE_Y + 1.0, OUTER_WALL));
+  kit.add(UNIT_BOX, palette.limestone, wallAlong([COURT_X0, Z_WEST], [COURT_X0 + 1.2, Z_WEST], BASE_Y, STRIP_FOOT_Y, OUTER_WALL));
+  kit.add(UNIT_BOX, palette.limestone, wallAlong([X1 - 1.0, Z_WEST], [X1, Z_WEST], BASE_Y, STRIP_FOOT_Y, OUTER_WALL));
   kit.add(UNIT_BOX, palette.limestone, wallAlong([COURT_X0 + 1.2, Z_WEST], [X1 - 1.0, Z_WEST], BASE_Y, MAIN_FLOOR_Y, OUTER_WALL));
 }
 
@@ -224,10 +200,10 @@ export function courtOpenings(): CourtOpening[] {
 }
 /** A world Z on the court wall as the wall's own x: it runs east to west (court() below), its middle at the court's. */
 const alongWall = (z: number): number => (Z_EAST + Z_IN) / 2 - z;
-/** The court's limestone south wall: the doorways into the galleries and the café at the main floor and the windows from the second floor. */
+/** The court's limestone south wall, up to its coping: the doorways into the galleries and the café at the main floor and the windows from the second floor. */
 const COURT_SOUTH = wall({
   width: Z_EAST - Z_IN,
-  height: PETRIE_EAVE_Y - MAIN_FLOOR_Y,
+  height: STRIP_FOOT_Y - MAIN_FLOOR_Y,
   thickness: COURT_WALL,
   detail: 'high',
   openings: courtOpenings().map(({ z0, z1, sill, spring, crown }): Opening => ({ shape: crown > spring ? 'arch' : 'rect', x: alongWall((z0 + z1) / 2), y: sill, width: z1 - z0, height: crown - sill })),
@@ -243,7 +219,7 @@ function court(kit: Kit): void {
   kit.add(walls, petrieStone, at(0, 0, 0));
   // The round columns in the middle of the wide doorways, on the court's floor under the wall's head.
   for (const { x, z } of courtColumns()) kit.add(COURT_COLUMN, palette.limestone, at(x, MAIN_FLOOR_Y, z));
-  kit.add(UNIT_BOX, palette.limestone, boxAt([COURT_X0 - COURT_WALL, PETRIE_EAVE_Y - 0.6, Z_IN], [COURT_X0 + 0.25, PETRIE_EAVE_Y, Z_EAST]));
+  kit.add(UNIT_BOX, palette.limestone, boxAt([COURT_X0 - COURT_WALL, STRIP_FOOT_Y, PARK_STRIP.z1], [COURT_X0 + 0.25, PETRIE_EAVE_Y, Z_EAST]));
 }
 
 /** Main-floor galleries 549–556, the café and the second floor's galleries (map, rectangular rooms). */
@@ -273,8 +249,8 @@ function galleries(kit: Kit): void {
 
 function roof(kit: Kit): void {
   const outline: P2[] = [
-    [X0, Z_IN],
-    [COURT_X0 - COURT_WALL, Z_IN],
+    [X0, PARK_STRIP.z1],
+    [COURT_X0 - COURT_WALL, PARK_STRIP.z1],
     [COURT_X0 - COURT_WALL, Z_EAST],
     [X0, Z_EAST],
   ];
@@ -285,54 +261,41 @@ function roof(kit: Kit): void {
     [x0 + 0.2, z1 - 0.2],
   ]);
   kit.add(prism(outline, holes, KRAVIS_ROOF_Y - SLAB, KRAVIS_ROOF_Y), mat.roof, at(0, 0, 0));
-  for (const [x, z] of UNITS) kit.add(UNIT_BOX, palette.metalDark, boxAt([x - 0.8, KRAVIS_ROOF_Y, z - 0.8], [x + 0.8, KRAVIS_ROOF_Y + 1.2, z + 0.8]));
-  const [px0, pz0, px1, pz1] = PENTHOUSE;
-  for (const m of hollowBoxes([px0, KRAVIS_ROOF_Y, pz0], [px1, PENTHOUSE_TOP_Y, pz1], 0.6)) kit.add(UNIT_BOX, palette.limestone, m);
+  kit.add(UNIT_BOX, mat.roof, boxAt([X0, STRIP_FOOT_Y - 0.02, PARK_STRIP.z0], [X1, PARK_STRIP.y, PARK_STRIP.z1]));
   // The gutter laid on the old front's coping that carries the court roof's north eave, reaching 0.6 m over the court and onto the coping; past the
   // core's east face, where the old front's east block stands before the Hunt Wing's south wall and its coping stops at the front's face, up to that wall.
-  kit.add(UNIT_BOX, palette.metalDark, boxAt([X1 - 0.6, CORE_COPING_TOP_Y, Z_IN], [X1 + 0.28, PETRIE_EAVE_Y, EAST_FACE_Z_CORE]));
+  kit.add(UNIT_BOX, palette.metalDark, boxAt([X1 - 0.6, CORE_COPING_TOP_Y, PARK_STRIP.z1], [X1 + 0.28, PETRIE_EAVE_Y, EAST_FACE_Z_CORE]));
   kit.add(UNIT_BOX, palette.metalDark, boxAt([X1 - 0.6, CORE_COPING_TOP_Y, EAST_FACE_Z_CORE], [X1, PETRIE_EAVE_Y, Z_EAST]));
+  roofed(kit, 'kravis', kravisRoofs);
 }
 
+/** The bars under the court's glass: their width, their depth, and how far their middles lie under it. */
+const [RAFTER, RAFTER_DEEP, RAFTER_DROP] = [0.09, 0.2, 0.14];
+
 function courtGlass(kit: Kit): void {
-  const cx = (COURT_X0 + X1 - 0.2) / 2;
-  kit.add(COURT_RIDGE.frame, mat.steel, at(cx, PETRIE_EAVE_Y, (RIDGE_Z0 + RIDGE_Z1) / 2));
-  kit.add(COURT_RIDGE.glass, mat.glass, at(cx, PETRIE_EAVE_Y, (RIDGE_Z0 + RIDGE_Z1) / 2));
-  // Flat glazing over the two ends of the court, at the eaves.
-  const west = at(cx, PETRIE_EAVE_Y, (Z_IN + RIDGE_Z0) / 2);
-  const east = at(cx, PETRIE_EAVE_Y, (RIDGE_Z1 + Z_EAST) / 2);
-  kit.add(END_WEST.frame, mat.steel, west);
-  kit.add(END_WEST.glass, mat.glass, west);
-  kit.add(END_EAST.frame, mat.steel, east);
-  kit.add(END_EAST.glass, mat.glass, east);
-  // The court's glass end to the park, between the stone piers, and the café's window band.
+  kit.add(cached('petrie-glass', {}, () => panes(courtRoofGlass())), skyGlass, at(0, 0, 0));
+  kit.add(cached('kravis-glass', {}, () => panes(kravisGlass())), skyGlass, at(0, 0, 0));
+  for (const [a, b] of courtSteel()) kit.add(UNIT_BOX, mat.steel, bar([a[0], a[1] - RAFTER_DROP, a[2]], [b[0], b[1] - RAFTER_DROP, b[2]], RAFTER, RAFTER_DEEP));
+  // The bars behind the glass on the park: at the court's west end between the stone piers, and across the café's band of windows.
   const z = Z_WEST + 0.35;
-  const glassEnd = (x0: number, x1: number, y0: number, y1: number, cols: number): void => {
+  const barred = (x0: number, x1: number, y0: number, y1: number, cols: number): void => {
     for (let i = 0; i <= cols; i++) {
       const x = x0 + ((x1 - x0) * i) / cols;
       kit.add(UNIT_BOX, mat.steel, boxAt([x - 0.05, y0, z - 0.12], [x + 0.05, y1, z + 0.12]));
     }
     for (const y of [y0, (y0 + y1) / 2, y1]) kit.add(UNIT_BOX, mat.steel, boxAt([x0, y - 0.05, z - 0.12], [x1, y + 0.05, z + 0.12]));
-    kit.add(UNIT_TRIANGLE, mat.glass, paneMatrix([x0, y0, z], [x1, y0, z], [x1, y1, z]));
-    kit.add(UNIT_TRIANGLE, mat.glass, paneMatrix([x0, y0, z], [x1, y1, z], [x0, y1, z]));
   };
-  glassEnd(COURT_X0 + 1.2, X1 - 1.0, MAIN_FLOOR_Y, PETRIE_EAVE_Y, 6);
-  // The two glazed strips over the west end of the galleries, with diffusing laylights under them.
-  WEST_LIGHTS.forEach(([x0, z0, x1, z1]) => {
-    const m = at((x0 + x1) / 2, KRAVIS_ROOF_Y, (z0 + z1) / 2).multiply(new Matrix4().makeRotationY(Math.PI / 2));
-    kit.add(WEST_LIGHT.frame, mat.steel, m);
-    kit.add(WEST_LIGHT.glass, mat.glass, m);
-    kit.add(UNIT_BOX, mat.laylight, boxAt([x0 + 0.2, KRAVIS_ROOF_Y - SLAB - 0.08, z0 + 0.2], [x1 - 0.2, KRAVIS_ROOF_Y - SLAB, z1 - 0.2]));
-  });
-  glassEnd(X0 + 2.5, COURT_X0 - 2.5, MAIN_FLOOR_Y + 0.6, MAIN_FLOOR_Y + 6.0, 10);
+  barred(COURT_X0 + 1.2, X1 - 1.0, MAIN_FLOOR_Y, STRIP_FOOT_Y, 6);
+  barred(X0 + 2.5, COURT_X0 - 2.5, MAIN_FLOOR_Y + 0.6, MAIN_FLOOR_Y + 6.0, 10);
+  // The diffusing laylights over the west end of the second floor's galleries.
+  for (const [x0, z0, x1, z1] of WEST_LIGHTS) kit.add(UNIT_BOX, mat.laylight, boxAt([x0 + 0.2, KRAVIS_ROOF_Y - SLAB - 0.08, z0 + 0.2], [x1 - 0.2, KRAVIS_ROOF_Y - SLAB, z1 - 0.2]));
 }
-
 
 export const kravisSteps: readonly StepDef[] = [
   { id: 'kravis-structure', chapter: CHAPTER, year: YEAR, title: 'Kravis Wing floors', detail: 'Footings and floor plates of the wing that fills the corner between the Rockefeller and Wallace wings and the 1888 south wing.', build: structure },
-  { id: 'kravis-park-face', chapter: CHAPTER, year: YEAR, title: 'Kravis Wing face to the park', detail: 'The limestone face on the park, open at the café and full height at the west end of the sculpture court.', build: parkFace },
+  { id: 'kravis-park-face', chapter: CHAPTER, year: YEAR, title: 'Kravis Wing face to the park', detail: 'The wall behind the glass on the park, open at the café and full height at the west end of the sculpture court.', build: parkFace },
   { id: 'petrie-court', chapter: CHAPTER, year: YEAR, title: 'The Petrie European Sculpture Court', detail: 'A court 12 m wide and 72 m long whose north wall is Weston’s 1888 brick and stone facade, with a limestone wall opposite, eight doors through it from the galleries and one onto the café.', build: court },
   { id: 'kravis-galleries', chapter: CHAPTER, year: YEAR, title: 'European sculpture galleries', detail: 'Gallery walls of the European sculpture and decorative arts rooms and the Petrie Court Café, with exhibition galleries above.', build: galleries },
-  { id: 'kravis-roof', chapter: CHAPTER, year: YEAR, title: 'Kravis Wing roofs', detail: 'Roofs over the galleries, a plant floor on top, and the steel beam along the old facade for the court’s glass roof.', build: roof },
-  { id: 'petrie-glass', chapter: CHAPTER, year: YEAR, title: 'Glass roof over the sculpture court', detail: 'A long glass roof with a central ridge over the court, flatter glazing at its ends, and a glass wall at its west end facing the park.', build: courtGlass },
+  { id: 'kravis-roof', chapter: CHAPTER, year: YEAR, title: 'Kravis Wing upper storeys and roofs', detail: 'Two storeys behind a dark glass wall over the galleries, the air plant on their deck, and the gutter along the old facade for the court’s glass roof.', build: roof },
+  { id: 'petrie-glass', chapter: CHAPTER, year: YEAR, title: 'Glass roof over the sculpture court', detail: 'A hipped ridge of glass between two cross roofs over the court, the slopes of mirror glass beside it, and the wing’s glass wall to the park.', build: courtGlass },
 ];

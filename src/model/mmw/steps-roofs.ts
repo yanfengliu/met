@@ -19,7 +19,7 @@ export const roofSteps: readonly StepDef[] = [
     chapter: 'mckim-mead-white-1926',
     year: '1914–1926',
     title: 'Roof the south wings round the Roman court',
-    detail: 'The south link\'s skylights and penthouse, and the end pavilion\'s hipped metal roof rising to the opening over the Roman court.',
+    detail: 'The south link\'s skylights, light well and air plant under an open steel frame, and the end pavilion\'s brown deck, whose slopes fall to the glass over the Roman court.',
     build: buildSouthRoofs,
   },
 ];
