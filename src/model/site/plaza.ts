@@ -23,10 +23,10 @@ import {
 } from '../frame.js';
 import { LOW_STRETCH, STRETCH } from '../../planting/beds.js';
 import { BED_SHRUBS } from '../../planting/species.js';
-import { PLAZA_LIGHT, assemble } from '../../planting/street-pieces.js';
+import { PLAZA_LIGHT, assembleBare } from '../../planting/street-pieces.js';
 import { WEST_SIDE, coreOf } from '../../planting/street-plan.js';
 import { FRONTAGE, PAVING_GAP, walkWestY } from './ground.js';
-import { CELLS } from './grid.js';
+import { plates } from './grid.js';
 import { BENCH, CHAIR, PARASOL_CANOPY, PARASOL_MAST, POLE_LENS, TABLE } from './furniture.js';
 import { fountainParts } from './fountain.js';
 import { siteMaterials } from './materials.js';
@@ -71,14 +71,12 @@ export const pavingStep: StepDef = {
   title: 'Lay the plaza’s granite paving',
   detail: 'Grey granite replaces the 1970 plaza from the facades to the curb along the whole thousand-foot front, 80th to 84th Street.',
   build(kit) {
-    for (const cell of CELLS) {
-      if (cell.zone !== 'walkWest' || cell.cut !== null) continue;
+    const open = plates((cell, zone) => {
       const cx = (cell.x0 + cell.x1) / 2;
       const cz = (cell.z0 + cell.z1) / 2;
-      if (cx < FRONTAGE.x0 || cx > FRONTAGE.x1) continue;
-      if ([STEPS_AREA, ...FOUNTAINS, ...GROVES, ...FACADE_BEDS].some((b) => inside(b, cx, cz))) continue;
-      kit.add(UNIT_TILE, siteMaterials.plazaGranite, surfaceMatrix(cell.x0, cell.x1, cell.z0, cell.z1, plazaY));
-    }
+      return zone === 'walkWest' && cx >= FRONTAGE.x0 && cx <= FRONTAGE.x1 && ![STEPS_AREA, ...FOUNTAINS, ...GROVES, ...FACADE_BEDS].some((b) => inside(b, cx, cz));
+    });
+    for (const { x0, x1, z0, z1 } of open) kit.add(UNIT_TILE, siteMaterials.plazaGranite, surfaceMatrix(x0, x1, z0, z1, plazaY));
   },
 };
 
@@ -219,7 +217,7 @@ const POLES: readonly (readonly [number, number])[] = POLE_SPOTS.flatMap(([x, z]
 
 /** The curb's furniture, the vendors and the plaza's lights, one mesh (src/planting/street-plan.ts). */
 const CURB_THINGS = [...WEST_SIDE, ...POLES.map(([x, z]) => ({ piece: PLAZA_LIGHT, x, y: plazaY(x, z), z, turn: 0 }))];
-const CURBSIDE = assemble(CURB_THINGS).build();
+const CURBSIDE = assembleBare(CURB_THINGS);
 
 /** The groves' 30 tables, each clear of the trees, and the four chairs drawn up to each, their fronts to it. */
 export const [TABLE_SPOTS, CHAIR_SPOTS] = ((): readonly [readonly Matrix4[], readonly Matrix4[]] => {

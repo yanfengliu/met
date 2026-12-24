@@ -6,11 +6,86 @@
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
 
 import { MeshBuilder } from '../model/lib/builder.js';
-import { tubeInto } from '../model/lib/organic.js';
+import { PIXEL } from '../model/lib/thin.js';
 import { seeded } from '../model/site/random.js';
 import { limbs } from './branches.js';
 import type { Branches, Clump } from './branches.js';
 import { FRAY_PATCHES, SHADE_TILE, frayUv } from './shade-tile.js';
+
+/** The smallest tree against its shape (../model/site/park-trees.ts), and how near an eye 1.6 m over the ground comes to a limb. */
+const SMALLEST = 0.7;
+const NEAREST = 0.5;
+
+/** Facets round a limb of `whole` ones where its radius is `r` metres, `y` over the tree's foot: as few as move its outline, where a flat side comes for a corner, by no more than a pixel for a visitor right under it. */
+function facets(whole: number, r: number, y: number): number {
+  const pixel = PIXEL * Math.max(NEAREST, SMALLEST * y - 1.6);
+  return [3, 4, 5, 6, 7, 8].find((n) => n < whole && SMALLEST * r * (1 - Math.cos(Math.PI / n)) <= pixel) ?? whole;
+}
+
+/** Adds the faces between a ring and the one over it to the normals of their corners, for the ring whose normals are given: smooth ones, as the shared builder's grid has them. */
+function facesInto(low: readonly Vector3[], high: readonly Vector3[], lowNormals?: readonly Vector3[], highNormals?: readonly Vector3[]): void {
+  const [e, f, g] = [new Vector3(), new Vector3(), new Vector3()];
+  low.forEach((p, j) => {
+    const next = (j + 1) % low.length;
+    const [q, r, s] = [low[next] ?? p, high[next] ?? p, high[j] ?? p];
+    f.subVectors(r, p);
+    e.subVectors(q, p).cross(f);
+    g.subVectors(s, p);
+    f.cross(g);
+    lowNormals?.[j]?.add(e).add(f);
+    lowNormals?.[next]?.add(e);
+    highNormals?.[next]?.add(e).add(f);
+    highNormals?.[j]?.add(f);
+  });
+}
+
+/** One limb along `path`, closed at both ends, `whole` facets round where it starts and fewer from where no one can tell. */
+function limbInto(builder: MeshBuilder, path: readonly Vector3[], radii: readonly number[], whole: number): void {
+  const [d, u] = [new Vector3(), new Vector3()];
+  let sides = whole;
+  const joints = path.map((p, i) => {
+    d.copy(path[i + 1] ?? p).sub(path[i - 1] ?? p).normalize();
+    if (i === 0) u.crossVectors(Math.abs(d.y) < 0.9 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0), d).normalize();
+    else u.addScaledVector(d, -u.dot(d)).normalize();
+    const r = radii[i] ?? 0;
+    sides = Math.min(sides, facets(whole, r, p.y));
+    return { p, r, u: u.clone(), v: new Vector3().crossVectors(d, u), sides };
+  });
+  const ringAt = (i: number, many: number): Vector3[] => {
+    const joint = joints[i];
+    if (joint === undefined) return [];
+    return Array.from({ length: many }, (_, j) => {
+      const turn = (2 * Math.PI * j) / many;
+      return joint.p.clone().addScaledVector(joint.u, joint.r * Math.cos(turn)).addScaledVector(joint.v, joint.r * Math.sin(turn));
+    });
+  };
+  const rings = joints.map((joint, i) => ringAt(i, joint.sides));
+  let below: readonly number[] = [];
+  rings.forEach((ring, i) => {
+    const many = ring.length;
+    /** The ring at another joint, with as many corners as this one. */
+    const like = (k: number): readonly Vector3[] => (rings[k]?.length === many ? rings[k] : ringAt(k, many));
+    const normals = ring.map(() => new Vector3());
+    if (i > 0) facesInto(like(i - 1), ring, undefined, normals);
+    if (i < rings.length - 1) facesInto(ring, like(i + 1), normals);
+    const here = ring.map((q, j) => builder.vertexAt(q, normals[j] ?? q));
+    if (i === 0) builder.polygon([...ring].reverse());
+    if (i === rings.length - 1) builder.polygon(ring);
+    const before = below.length;
+    if (before === many) here.forEach((h, j) => { builder.quad(below[j] ?? 0, below[(j + 1) % many] ?? 0, here[(j + 1) % many] ?? 0, h); });
+    // Round both rings, each time from the one whose next corner comes first.
+    else for (let [a, b] = [0, 0]; before > 0 && (a < before || b < many); ) {
+      if (a < before && (a + 1) * many <= (b + 1) * before) {
+        builder.triangle(below[a] ?? 0, below[(a + 1) % before] ?? 0, here[b % many] ?? 0);
+        a += 1;
+      } else {
+        builder.triangle(below[a % before] ?? 0, here[(b + 1) % many] ?? 0, here[b] ?? 0);
+        b += 1;
+      }
+    }
+    below = here;
+  });
+}
 
 /** The stem and every limb down to `twig` metres of radius. */
 export function woodOf(tree: Branches, twig: number): BufferGeometry {
@@ -44,7 +119,7 @@ export function woodOf(tree: Branches, twig: number): BufferGeometry {
       radii.push(Math.max(0.008, own[i] ?? 0));
     }
     const thick = own[Math.min(1, last)] ?? 0;
-    tubeInto(builder, path, radii, thick > 0.1 ? 9 : thick > 0.055 ? 5 : 3);
+    limbInto(builder, path, radii, thick > 0.1 ? 9 : thick > 0.055 ? 5 : 3);
   });
   return builder.build();
 }

@@ -220,23 +220,25 @@ export function holeLining(outer: Hole, inner: Hole, depth: number): BufferGeome
   });
 }
 
-/** A point `t` of the way along a polyline, by arc length. */
-function along(pts: readonly V2[], t: number): V2 {
+/** Gives the point `t` of the way along a polyline, by arc length. */
+function along(pts: readonly V2[]): (t: number) => V2 {
   const lengths = [0];
   for (let k = 1; k < pts.length; k++) {
     const p = pts[k - 1] ?? [0, 0];
     const q = pts[k] ?? [0, 0];
     lengths.push((lengths[k - 1] ?? 0) + Math.hypot(q[0] - p[0], q[1] - p[1]));
   }
-  const s = t * (lengths[lengths.length - 1] ?? 0);
-  let k = 1;
-  while (k < pts.length - 1 && (lengths[k] ?? 0) < s) k++;
-  const s0 = lengths[k - 1] ?? 0;
-  const s1 = lengths[k] ?? 0;
-  const p = pts[k - 1] ?? [0, 0];
-  const q = pts[k] ?? [0, 0];
-  const f = s1 > s0 ? (s - s0) / (s1 - s0) : 0;
-  return [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f];
+  return (t) => {
+    const s = t * (lengths[lengths.length - 1] ?? 0);
+    let k = 1;
+    while (k < pts.length - 1 && (lengths[k] ?? 0) < s) k++;
+    const s0 = lengths[k - 1] ?? 0;
+    const s1 = lengths[k] ?? 0;
+    const p = pts[k - 1] ?? [0, 0];
+    const q = pts[k] ?? [0, 0];
+    const f = s1 > s0 ? (s - s0) / (s1 - s0) : 0;
+    return [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f];
+  };
 }
 
 export interface RingParams {
@@ -280,9 +282,10 @@ function ringCurves(params: RingParams): { inner: V2[]; outer: V2[] } {
 /** Each stone of a ring as its outline in the ring's frame: along its extrados, then back along its intrados; stones from the right springing. */
 export function ringStones(params: RingParams): V2[][] {
   const { inner, outer } = ringCurves(params);
+  const [onInner, onOuter] = [along(inner), along(outer)];
   return Array.from({ length: params.count }, (_, k) => {
     const ts = Array.from({ length: STONE_SUB + 1 }, (__, j) => (k + j / STONE_SUB) / params.count);
-    return [...ts.map((t) => along(outer, t)), ...[...ts].reverse().map((t) => along(inner, t))];
+    return [...ts.map(onOuter), ...[...ts].reverse().map(onInner)];
   });
 }
 
@@ -296,6 +299,7 @@ export function voussoirRing(params: RingParams): BufferGeometry {
   return memo(key, () => {
     const b = new MeshBuilder();
     const { inner, outer } = ringCurves(params);
+    const [onInner, onOuter] = [along(inner), along(outer)];
     const z = params.projection;
     const sub = STONE_SUB;
     for (let k = 0; k < params.count; k++) {
@@ -305,8 +309,8 @@ export function voussoirRing(params: RingParams): BufferGeometry {
       const o: Vector3[] = [];
       for (let j = 0; j <= sub; j++) {
         const t = (k + j / sub) / params.count;
-        const [ix, iy] = along(inner, t);
-        const [ox, oy] = along(outer, t);
+        const [ix, iy] = onInner(t);
+        const [ox, oy] = onOuter(t);
         i.push(new Vector3(ix, iy, z));
         o.push(new Vector3(ox, oy, z));
       }

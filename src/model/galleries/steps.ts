@@ -3,7 +3,7 @@
  * comes from the object's record. Its position within the room comes from npm run met-place.
  * Compare the gilt frames of interior-images.md #30 and the blue gallery wall of interior-images.md #42.
  */
-import { Color, Matrix4, MeshStandardMaterial } from 'three';
+import { Color, MeshStandardMaterial } from 'three';
 import type { Material } from 'three';
 
 import type { Kit, StepDef } from '../../build/types.js';
@@ -15,18 +15,19 @@ import type { PlaceholderEntry } from '../collection/types.js';
 import { statuary } from '../egypt/statuary.js';
 import { limestoneBlocks } from '../egypt/stone.js';
 import { drawnOn, rockOf } from '../egypt/works.js';
-import { MeshBuilder } from '../lib/index.js';
 import { cubiculum } from './cubiculum.js';
 import { amphora, MUSICIAN } from './berlin-painter.js';
 import { contact, deck } from './deck.js';
 import { GEOMETRIC_KRATERS, geometricClay } from './geometric.js';
 import { labelCode } from './case-labels.js';
+import { IN_SUN } from './in-sun.js';
 import { LION_CUB } from './lion-cub.js';
 import { quartzite } from './quartzite.js';
 import { displayOf, panelMatrix, piecesOf } from './display.js';
 import type { GalleryPlacement } from './display.js';
 import { atlasSlots, canvasMaterial, finishColour, finishMaterial, paintingAtlas, paintingGrids, slotColour } from './material.js';
 import { GALLERY_OBJECTS } from './objects.js';
+import { boxed, pedestal } from './pedestal.js';
 import { shapedIn } from './picture-window.js';
 import { PLACED } from './placed.js';
 import { SARDIS } from './sardis-plan.js';
@@ -45,22 +46,6 @@ const canvas = (): Material => (atlasCanvas ??= brushedCanvas(canvasMaterial(() 
 
 const panels = new MeshStandardMaterial({ name: 'gallery-partition', color: new Color('#64757a'), roughness: 0.92 });
 
-/** The same footprint as the catalogue's base, with a recessed toe and a narrow joint under a projecting cap. */
-function pedestal(glazed: boolean) {
-  const b = new MeshBuilder();
-  b.box([-0.44, 0, -0.44], [0.44, 0.085, glazed ? 0.37 : 0.44]);
-  b.box([-0.495, 0.085, -0.495], [0.495, 0.927, glazed ? 0.405 : 0.495]);
-  if (glazed) {
-    // Rake the plaque back into the pedestal just under the cap. Even the projecting
-    // bottom edge lies inside the footprint of the glass (docs/research/galleries.md).
-    const start = b.vertexCount;
-    b.box([-.417, .754, .476], [.417, .913, .49]);
-    b.transform(start, new Matrix4().set(1, 0, 0, 0, 0, 1, 0, 0, 0, -.5, 1, .377, 0, 0, 0, 1));
-  }
-  b.box([-0.47, 0.927, -0.47], [0.47, 0.946, 0.47]);
-  b.box([-0.5, 0.946, -0.5], [0.5, 1, 0.5]);
-  return b.build();
-}
 const openBase = pedestal(false), caseBase = pedestal(true);
 
 /** The object ID on the mount, case and four rails is also the card a visitor sees when pointing at them. */
@@ -93,7 +78,9 @@ export function buildExhibit(kit: Kit, { at, entry }: Exhibit): void {
       if (work?.role !== 'object') throw new Error('Missing object on gallery pedestal.');
       const glazed = display.entry.display === 'vitrine';
       const code = glazed ? labelCode(entry.id) : 0;
-      kit.addTagged(glazed ? caseBase : openBase, deck, matrix, tag, contact(work.geometry, work.matrix, matrix, code));
+      const footing = contact(work.geometry, work.matrix, matrix, code);
+      if (IN_SUN.has(entry.id)) kit.addTagged(glazed ? caseBase : openBase, deck, matrix, tag, footing);
+      else kit.addTagged(unitBox(), boxed, matrix, tag, footing);
     } else kit.addTagged(geometry, role === 'glass' ? vitrineGlass : giltMaterial, matrix, tag, colour);
   }
 }

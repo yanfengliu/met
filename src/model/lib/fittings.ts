@@ -195,7 +195,8 @@ function postProfile(shaftTop: number, segments: number): Profile {
 function lanternInto(post: MeshBuilder, lamp: MeshBuilder, segments: number, rings: number, around: number, matrix: THREE.Matrix4): void {
   const socket = new ProfilePen(0, -0.01).to(0.01, -0.01).to(0.01, 0.004).to(0.036, 0.008).to(0.036, 0.03).to(0, 0.03).open();
   // The globe: radius 0.03 + 0.03 sin(π s) with y following s^1.25, so the widest ring (s = ½) is sampled exactly.
-  const globe = new ProfilePen(0, 0.02).to(0.03, 0.02);
+  // It stands on the socket's floor, inside its rim.
+  const globe = new ProfilePen(0, 0.03);
   for (let k = 0; k <= rings; k++) {
     const s = k / rings;
     globe.to(0.03 + (LAMP.globeRadius - 0.03) * Math.sin(Math.PI * s), 0.03 + 0.14 * s ** 1.25);

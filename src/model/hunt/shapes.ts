@@ -8,9 +8,12 @@ import * as THREE from 'three';
 import type { Kit, Vec3 } from '../../build/types.js';
 import { ProfilePen } from '../lib/index.js';
 import { lathe } from '../lib/index.js';
+import { unsided } from '../lib/shown.js';
 
 /** A 1 m cube centred on the origin, stretched by each piece's matrix: a step's boxy pieces of one material are one mesh. Box faces stay axis-aligned, so stretched normals stay right. */
 export const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1);
+/** The same without its sides, for what lies in the ground. */
+export const UNDERGROUND = unsided(UNIT_BOX);
 
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
 

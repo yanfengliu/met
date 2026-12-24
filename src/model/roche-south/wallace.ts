@@ -13,7 +13,7 @@ import { mat } from './materials.js';
 import { segmentCoping, segmentWall, wallSegments, type WallSegment } from './outline.js';
 import { ccw, inset, type P2 } from './poly.js';
 import { clipEdges, partitionBoxes, sharedEdges } from './rooms.js';
-import { at, boxAt, libraryWallOn, prism, UNIT_BOX, wallAlong } from './shapes.js';
+import { at, boxAt, libraryWallOn, prism, UNDERGROUND, UNIT_BOX, wallAlong } from './shapes.js';
 import {
   GARDEN,
   WALLACE_FACADE_TOP_Y,
@@ -59,7 +59,7 @@ const Z_IN_WEST = -160.1 + OUTER_WALL;
 
 function structure(kit: Kit): void {
   SEGMENTS.forEach((seg) => {
-    kit.add(UNIT_BOX, mat.concrete, segmentWall(seg, FOOTING_Y, BASE_Y, 2.0, OUTER_WALL));
+    kit.add(UNDERGROUND, mat.concrete, segmentWall(seg, FOOTING_Y, BASE_Y, 2.0, OUTER_WALL));
   });
   kit.add(prism(WALLACE_INNER, [], BASE_Y, GROUND_FLOOR_Y), palette.stoneFloor, at(0, 0, 0));
   kit.add(prism(WALLACE_INNER, [], MAIN_FLOOR_Y - SLAB, MAIN_FLOOR_Y), palette.stoneFloor, at(0, 0, 0));

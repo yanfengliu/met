@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import type { Kit, StepDef } from '../../build/types.js';
 import { palette } from '../palette.js';
 import { corniceRun, MeshBuilder, moulding, type V3 } from '../lib/index.js';
+import { against, offWall } from '../lib/shown.js';
 import { atticCrown, atticCrownInto, bracketPlaces, COFFER_D, cofferRosette, corniceLamp, mainCornice, MODILLION, modillionLeaf, soffitLamp, uncarvedBlocks } from './cornice-parts.js';
 import { CarvedBuilder } from './carve.js';
 import { antefix, blockCrown, crescent, flankCrestingInto, lionHead } from './cresting.js';
@@ -111,13 +112,15 @@ function entablature(kit: Kit): void {
 }
 
 const trims = new Map<number, THREE.BufferGeometry>();
+let dentils: THREE.BufferGeometry | null = null;
 /** Each wing's swept mouldings merged into one geometry, built once per wing. */
 function wingTrim(key: number, parts: () => THREE.BufferGeometry[]): THREE.BufferGeometry {
   const hit = trims.get(key);
   if (hit !== undefined) return hit;
   const b = new MeshBuilder();
   for (const g of parts()) b.append(g);
-  const made = b.build();
+  // The backs are on the wing's wall and the inner ends on the pavilion's side.
+  const made = against(b.build(), ['-z', EXT_FACE_Z], ['+x', -PAVILION_HALF], ['-x', PAVILION_HALF]);
   trims.set(key, made);
   return made;
 }
@@ -145,7 +148,11 @@ function wings(kit: Kit): void {
       crown.moulding,
     ]);
     kit.add(trim, palette.limestone, new THREE.Matrix4());
-    if (order1.dentil !== undefined) for (const m of order1.dentils) kit.add(order1.dentil, palette.limestone, m);
+    // The dentils' backs stand on the frieze.
+    if (order1.dentil !== undefined) {
+      const dentil = (dentils ??= offWall(order1.dentil));
+      for (const m of order1.dentils) kit.add(dentil, palette.limestone, m);
+    }
     if (crown.modillion !== undefined) for (const m of crown.modillions) kit.add(crown.modillion, palette.limestone, m);
   }
 }

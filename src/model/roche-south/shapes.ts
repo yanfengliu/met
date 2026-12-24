@@ -11,13 +11,15 @@ import { Matrix4, Vector3 } from 'three';
 import type { BufferGeometry } from 'three';
 
 import { MeshBuilder, sheet, type V2 } from '../lib/index.js';
+import { unsided } from '../lib/shown.js';
 import { ccw, contains, inwardNormal, signedArea2, simpleLoops, type P2 } from './poly.js';
 
 export type V3 = readonly [number, number, number];
 
-function unitBox(): BufferGeometry {
+/** The unit box, without the faces named in `open`. */
+function unitBox(open: readonly string[] = []): BufferGeometry {
   const b = new MeshBuilder();
-  b.box([-0.5, 0, -0.5], [0.5, 1, 0.5]);
+  b.box([-0.5, 0, -0.5], [0.5, 1, 0.5], open);
   return b.build();
 }
 
@@ -29,6 +31,11 @@ function unitTriangle(): BufferGeometry {
 
 /** Shared by every box-like piece of the area (walls, slabs, piers, bars, steps of a stair landing). */
 export const UNIT_BOX = unitBox();
+/** The same without its sides, for footings. */
+export const UNDERGROUND = unsided(UNIT_BOX);
+/** For a level bar (`bar`) whose two ends are inside the uprights it joins, and for a panel whose two sides are. */
+export const OPEN_BAR = unitBox(['+y', '-y']);
+export const OPEN_PANEL = unitBox(['+x', '-x']);
 /** Shared by every glass pane of the area, a sheet (../lib/sheet.ts). */
 export const UNIT_TRIANGLE = unitTriangle();
 

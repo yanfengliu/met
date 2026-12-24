@@ -11,6 +11,7 @@ import * as THREE from 'three';
 
 import { cached } from '../lib/cache.js';
 import { ProfilePen, type V3 } from '../lib/index.js';
+import { against } from '../lib/shown.js';
 import { sweepInto } from '../lib/sweep.js';
 import { archPath, CarvedBuilder, studInto } from './carve.js';
 import {
@@ -39,6 +40,9 @@ const v3 = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3
 /** The way round three sides of a block from its back on the wall: `half` wide each side, standing out to `front`. */
 const round = (half: number, front: number, y = 0): V3[] => [[-half, y, 0], [-half, y, front], [half, y, front], [half, y, 0]];
 
+/** For a moulding let into what it runs along, with its ends against something: neither shows. Its profile ends where its back starts. */
+const LET_IN = { caps: false, omit: [-1] } as const;
+
 /** One pedestal under a pair of columns. Origin on the landing at the middle of its back, on the wall's face. */
 export function pedestal(): THREE.BufferGeometry {
   return cached('hunt-pedestal', {}, () => {
@@ -48,27 +52,28 @@ export function pedestal(): THREE.BufferGeometry {
     b.joints = 'upright';
     // The hollow slope holds the street's dirt; so do the recess under the roll and the roll's top.
     b.soot = (_x, y) => (y < 0.26 ? 0.1 : y < 0.34 ? 0.75 : y < 0.45 ? 0.22 : y < 0.57 ? 0.5 : 0.25);
-    // Its roll and hollow turn by 45 degrees a strip at most, and are shaded round.
-    sweepInto(b, base, round(half, front), { profileCreaseDeg: 50 });
+    // Its roll and hollow turn by 45 degrees a strip at most, and are shaded round. Every moulding's back is in the block it goes round, and its ends on the wall.
+    sweepInto(b, base, round(half, front), { profileCreaseDeg: 50, ...LET_IN });
     b.joints = 'all';
     b.soot = 0;
-    b.box([-half, 0.02, 0], [half, 1.39, front]);
+    b.box([-half, 0.02, 0], [half, 1.39, front], ['-z']);
     // The columns' course stands a little back, so the die's top shows as a pale ledge.
-    b.box([-half + 0.03, 1.35, 0], [half - 0.03, top, front - 0.03]);
+    b.box([-half + 0.03, 1.35, 0], [half - 0.03, top, front - 0.03], ['-z']);
     // On the wall between them the pilasters' plinths join.
     b.soot = 0.12;
-    b.box([-0.95, top - 0.02, 0], [0.95, top + PILASTER_W / 6, PILASTER_P + PILASTER_W / 4]);
+    b.box([-0.95, top - 0.02, 0], [0.95, top + PILASTER_W / 6, PILASTER_P + PILASTER_W / 4], ['-z']);
     // The little pedestal before the niche: a plinth, a die and a moulded cap, 1.15 m in all.
     b.joints = 'none';
-    b.box([-0.6, top - 0.02, 0], [0.6, top + 0.09, 1.2]);
+    b.box([-0.6, top - 0.02, 0], [0.6, top + 0.09, 1.2], ['-z']);
     b.soot = 0.04;
-    b.box([-0.43, top + 0.08, 0], [0.43, top + 0.95, 1.03]);
+    b.box([-0.43, top + 0.08, 0], [0.43, top + 0.95, 1.03], ['-z']);
     const foot = new ProfilePen(-0.05, 0).to(0.09, 0).to(0.09, 0.03).quarter(-0.06, 0.08, false, 3).to(0.03, 0.13).to(-0.05, 0.13).close();
     const cap = new ProfilePen(-0.05, 0).to(0.02, 0).half(0, 0.04, 0.012, 2).quarter(0.09, 0.09, false, 3).to(0.13, 0.13).to(0.15, 0.15).to(0.15, 0.24).to(0.1, 0.27).to(-0.05, 0.28).close();
     b.soot = (_x, y) => (y > top + 1.1 ? 0.35 : 0.06);
-    sweepInto(b, foot, round(0.43, 1.03, top + 0.09));
-    sweepInto(b, cap, round(0.43, 1.03, top + 0.87));
-    b.box([-0.45, top + 0.9, 0], [0.45, top + 1.14, 1.05]);
+    sweepInto(b, foot, round(0.43, 1.03, top + 0.09), LET_IN);
+    // The cap stands a centimetre over the die's top.
+    sweepInto(b, cap, round(0.43, 1.03, top + 0.87), { caps: false });
+    b.box([-0.45, top + 0.9, 0], [0.45, top + 1.14, 1.05], ['-z']);
     return b.build();
   });
 }
@@ -98,7 +103,8 @@ function nicheShell(b: CarvedBuilder): void {
   b.grid([inner[1] ?? [], ...wall], { flattest: true });
   b.soot = 0.1;
   b.grid([outer[0] ?? [], outer[1] ?? []], { flat: true, flip: true });
-  b.grid(outer.slice(1), { flip: true });
+  // Of its outside, which is in the wall, only the dome's, which closes it from above.
+  b.grid(outer.slice(2), { flip: true });
   // The front edge: down the left side, along the floor's lip, up the right side.
   const left = (rows: THREE.Vector3[][]): THREE.Vector3[] => rows.slice(1).map((row) => row[0] ?? v3(0, 0, 0));
   const right = (rows: THREE.Vector3[][]): THREE.Vector3[] => rows.slice(1).map((row) => row.at(-1) ?? v3(0, 0, 0));
@@ -110,7 +116,7 @@ function nicheShell(b: CarvedBuilder): void {
 /** A flat moulded border round a rectangle, from its inner edge out: a fillet, a hollow and a raised outer band. */
 function frameInto(b: CarvedBuilder, x: number, y0: number, y1: number, width: number, height: number): void {
   const section = new ProfilePen(-0.01, 0).to(width, 0).to(width, height).to(0.62 * width, height).quarter(-0.36 * width, -0.55 * height, false, 2).to(0.12 * width, 0.45 * height).to(-0.01, 0.3 * height).close();
-  sweepInto(b, section, [[x, y0, 0], [x, y1, 0], [-x, y1, 0], [-x, y0, 0]], { up: [0, 0, 1], closed: true });
+  sweepInto(b, section, [[x, y0, 0], [x, y1, 0], [-x, y1, 0], [-x, y0, 0]], { up: [0, 0, 1], closed: true, omit: [0] });
 }
 
 /** All the stone on the wall between two columns, from the niche to the roll under the capitals. Origin on the wall's face at grade, midway. */
@@ -127,12 +133,12 @@ export function pierDressing(): THREE.BufferGeometry {
     const turns = 12;
     const curve = Array.from({ length: turns + 1 }, (_, i): V3 => [-r * Math.cos((Math.PI * i) / turns), 8.72, -r * Math.sin((Math.PI * i) / turns)]);
     b.soot = (_x, y) => (y > 9.14 ? 0.55 : y > 8.9 ? 0.16 : 0.08);
-    sweepInto(b, band, [[-reach, 8.72, 0], ...curve, [reach, 8.72, 0]]);
+    sweepInto(b, band, [[-reach, 8.72, 0], ...curve, [reach, 8.72, 0]], LET_IN);
     // The arch: a flat ring with a raised edge, standing on the band.
     const ring = new ProfilePen(-0.02, 0).to(0.36, 0).to(0.36, 0.075).to(0.31, 0.1).to(0.29, 0.06).to(0, 0.055).to(-0.02, 0.04).close();
     const mark = b.vertexCount;
     b.soot = (x, y, z) => (Math.hypot(x, Math.max(0, y)) > r + 0.3 && z > 0.05 && y > 0.4 ? 0.4 : 0.07);
-    sweepInto(b, ring, archPath(r, 9.17 - spring, 20), { up: [0, 0, 1] });
+    sweepInto(b, ring, archPath(r, 9.17 - spring, 20), { up: [0, 0, 1], omit: [0] });
     b.transform(mark, new THREE.Matrix4().makeTranslation(0, spring, 0));
     // Its key: a bracket that widens upward and curls over into two volutes, a leaf down its face.
     b.soot = 0.08;
@@ -142,29 +148,28 @@ export function pierDressing(): THREE.BufferGeometry {
     // The moulding at 12.1, the eared tablet and the string course.
     b.joints = 'upright';
     const line = (y: number): V3[] => [[-reach, y, 0], [reach, y, 0]];
-    sweepInto(b, new ProfilePen(-0.02, 0).to(0.03, 0).to(0.045, 0.02).to(0.045, 0.05).to(-0.02, 0.07).close(), line(12.06));
+    sweepInto(b, new ProfilePen(-0.02, 0).to(0.03, 0).to(0.045, 0.02).to(0.045, 0.05).to(-0.02, 0.07).close(), line(12.06), { omit: [-1] });
     b.soot = (_x, y) => (y > 13.24 ? 0.7 : 0.1);
-    sweepInto(b, new ProfilePen(-0.02, 0).to(0.03, 0).to(0.03, 0.05).quarter(0.05, 0.06, true, 2).to(0.13, 0.12).to(0.13, 0.2).to(0.1, 0.22).to(-0.02, 0.23).close(), line(13.05));
+    sweepInto(b, new ProfilePen(-0.02, 0).to(0.03, 0).to(0.03, 0.05).quarter(0.05, 0.06, true, 2).to(0.13, 0.12).to(0.13, 0.2).to(0.1, 0.22).to(-0.02, 0.23).close(), line(13.05), { omit: [-1] });
     b.joints = 'none';
     b.soot = 0.07;
-    b.box([-0.9, 12.4, -0.02], [0.9, 12.85, 0.035]);
-    for (const s of [-1, 1]) b.box([s * 0.98 - 0.09, 12.5, -0.02], [s * 0.98 + 0.09, 12.75, 0.035]);
+    b.box([-0.9, 12.4, -0.02], [0.9, 12.85, 0.035], ['-z']);
+    for (const s of [-1, 1]) b.box([s * 0.98 - 0.09, 12.5, -0.02], [s * 0.98 + 0.09, 12.75, 0.035], ['-z']);
     // The panel in its frame, then the roll that carries the pilasters' necks across.
     const up = b.vertexCount;
     frameInto(b, 0.86, -1.21, 1.21, 0.2, 0.07);
     b.transform(up, new THREE.Matrix4().makeTranslation(0, 14.93, 0));
-    b.box([-0.78, 13.8, -0.02], [0.78, 16.06, 0.06]);
-    sweepInto(b, new ProfilePen(-0.02, 0).to(0.02, 0).half(0, 0.07, 0.03, 3).to(0.02, 0.1).to(-0.02, 0.11).close(), line(16.7));
+    b.box([-0.78, 13.8, -0.02], [0.78, 16.06, 0.06], ['-z']);
+    sweepInto(b, new ProfilePen(-0.02, 0).to(0.02, 0).half(0, 0.07, 0.03, 3).to(0.02, 0.1).to(-0.02, 0.11).close(), line(16.7), { omit: [-1] });
     return b.build();
   });
 }
 
-/** A flat outline (counter-clockwise from the front) carried from z0 out to z1, closed. */
+/** A flat outline (counter-clockwise from the front) carried from z0, inside what it stands on, out to z1. */
 function prismInto(b: CarvedBuilder, outline: readonly Vec2[], z0: number, z1: number): void {
   const at = (z: number): THREE.Vector3[] => outline.map(([x, y]) => v3(x, y, z));
   const [front, back] = [at(z1), at(z0)];
   b.planar(outline, [], v3(0, 0, z1), v3(1, 0, 0), v3(0, 1, 0));
-  b.planar(outline.map(([x, y]) => [-x, y] as const).reverse(), [], v3(0, 0, z0), v3(-1, 0, 0), v3(0, 1, 0));
   b.grid([front, back], { wrapU: true, flat: true, flip: true });
 }
 
@@ -195,13 +200,12 @@ export function wallEnd(foot: number): THREE.BufferGeometry {
     }
     const [low, high4] = [foot, top].map((y) => [v3(-w, y, 0), v3(0, y, 0), v3(0, y, -w), v3(-w, y, -w)]) as [THREE.Vector3[], THREE.Vector3[]];
     b.polygon([...low].reverse());
+    // Its two inner sides are in the wall.
     b.polygon(high4);
-    b.polygon([v3(0, foot, -w), v3(-w, foot, -w), v3(-w, top, -w), v3(0, top, -w)]);
-    b.polygon([v3(-w, foot, -w), v3(-w, foot, 0), v3(-w, top, 0), v3(-w, top, -w)]);
     b.joints = 'upright';
     b.soot = (_x, y) => (y > ARCHITRAVE_TOP_Y - 0.04 ? 0.6 : 0.1);
     const cap = new ProfilePen(-0.03, 0).to(0.03, 0).to(0.035, 0.02).quarter(0.12, 0.09, true, 2).to(0.215, 0.115).to(0.24, 0.13).to(0.24, 0.22).to(0.2, 0.24).to(-0.03, 0.25).close();
-    sweepInto(b, cap, [[-w, ARCHITRAVE_TOP_Y - 0.24, 0], [0, ARCHITRAVE_TOP_Y - 0.24, 0], [0, ARCHITRAVE_TOP_Y - 0.24, -w]]);
+    sweepInto(b, cap, [[-w, ARCHITRAVE_TOP_Y - 0.24, 0], [0, ARCHITRAVE_TOP_Y - 0.24, 0], [0, ARCHITRAVE_TOP_Y - 0.24, -w]], LET_IN);
     return b.build();
   });
 }
@@ -221,13 +225,14 @@ export function flankWindow(width: number, height: number): THREE.BufferGeometry
     b.soot = (_x, y) => (y > height + 0.4 ? 0.2 : 0.05);
     // Swept with the opening on its left: d runs out from the opening's edge and y out from the wall.
     const trim = new ProfilePen(0, -0.02).to(0.44, -0.02).to(0.44, 0.09).quarter(-0.07, -0.02, false, 2).to(0.14, 0.055).to(0.14, 0.03).to(0, 0.03).close();
-    sweepInto(b, trim, [[half, 0, 0], [half, height, 0], [-half, height, 0], [-half, 0, 0]], { up: [0, 0, 1] });
+    sweepInto(b, trim, [[half, 0, 0], [half, height, 0], [-half, height, 0], [-half, 0, 0]], { up: [0, 0, 1], omit: [0] });
+    // The sill's back stands a centimetre over the opening's foot, where it shows from inside.
     b.box([-half - 0.56, -0.2, -0.02], [half + 0.56, 0.01, 0.2]);
     const [foot, w] = [height + 1.17, 1.72];
     for (const s of [-1, 1]) {
       const x = s * (half + 0.72);
       b.soot = (_x, y) => (y < foot - 1.1 ? 0.3 : 0.08);
-      b.box([x - 0.15, 0, -0.02], [x + 0.15, foot - 1.2, 0.05]);
+      b.box([x - 0.15, 0, -0.02], [x + 0.15, foot - 1.2, 0.05], ['-z']);
       const rows = BRACKET.map(([z, down]) => [-0.16, -0.07, 0, 0.07, 0.16].map((dx, k) => v3(x + dx, foot - down, z + (k === 0 || k === 4 ? 0 : k === 2 ? 0.02 : -0.015))));
       const front = [...rows].reverse();
       carvedGridInto(b, front);
@@ -238,13 +243,12 @@ export function flankWindow(width: number, height: number): THREE.BufferGeometry
       const [low, high] = [front[0] ?? [], front.at(-1) ?? []];
       b.grid([inward(low), low], { flat: true });
       b.grid([high, inward(high)], { flat: true });
-      b.planar([[-(x + 0.16), foot - 1.22], [-(x - 0.16), foot - 1.22], [-(x - 0.16), foot], [-(x + 0.16), foot]], [], v3(0, 0, -0.02), v3(-1, 0, 0), v3(0, 1, 0));
       studInto(b, v3(x, foot - 1.3, 0.04), v3(1, 0, 0), v3(0, 1, 0), 0.1, 0.13, 0.09, 6, { sink: 0.05 });
     }
     // The pediment: a cornice, two raking ones over it and the sunk field behind them.
     b.soot = (_x, y) => (y > foot + 0.19 ? 0.45 : 0.12);
     const cornice = new ProfilePen(-0.03, 0).to(0.05, 0).quarter(0.1, 0.07, false, 2).to(0.3, 0.08).to(0.3, 0.17).to(0.34, 0.2).to(0.34, 0.23).to(-0.03, 0.25).close();
-    sweepInto(b, cornice, [[-w + 0.34, foot, 0], [-w + 0.34, foot, 0.12], [w - 0.34, foot, 0.12], [w - 0.34, foot, 0]]);
+    sweepInto(b, cornice, [[-w + 0.34, foot, 0], [-w + 0.34, foot, 0.12], [w - 0.34, foot, 0.12], [w - 0.34, foot, 0]], { caps: false });
     const [low, apex] = [foot + 0.24, foot + 1.13];
     b.soot = 0.3;
     prismInto(b, [[-w, low], [w, low], [0, apex - 0.12]], -0.02, 0.08);
@@ -281,29 +285,30 @@ export function flankDressing(): THREE.BufferGeometry {
       const line = (y: number): V3[] => [[x0 - cx, y, 0], [x1 - cx, y, 0]];
       b.joints = 'upright';
       b.soot = 0.1;
-      sweepInto(b, low, line(12.24));
+      sweepInto(b, low, line(12.24), { omit: [-1] });
       b.soot = (_x, y) => (y > 13.28 ? 0.75 : y > 13.02 ? 0.3 : 0.12);
-      sweepInto(b, high, line(12.95));
+      sweepInto(b, high, line(12.95), { omit: [-1] });
       b.joints = 'none';
       b.soot = 0.06;
       for (const s of [-1, 1]) {
         const x = s * FLANK_WOMAN_X;
-        b.box([x - 0.82, 13.3, -0.02], [x + 0.82, under + 0.02, 0.05]);
-        b.box([x - 0.62, 13.3, 0.05], [x + 0.62, under + 0.02, 0.1]);
-        b.box([x - 0.5, 13.3, 0], [x + 0.5, 13.72, 0.66]);
+        b.box([x - 0.82, 13.3, -0.02], [x + 0.82, under + 0.02, 0.05], ['-z']);
+        b.box([x - 0.62, 13.3, 0.05], [x + 0.62, under + 0.02, 0.1], ['-z']);
+        b.box([x - 0.5, 13.3, 0], [x + 0.5, 13.72, 0.66], ['-z']);
       }
       const edge = FLANK_WOMAN_X + 0.82;
       for (const [a, c] of [[x0 - cx, -edge], [-edge + 1.64, edge - 1.64], [edge, x1 - cx]] as const) {
         b.soot = 0.05;
-        sweepInto(b, twoLines, [[a, 16.08, 0], [c, 16.08, 0]]);
+        sweepInto(b, twoLines, [[a, 16.08, 0], [c, 16.08, 0]], { omit: [-1] });
         const [l, r] = [a + 0.32, c - 0.32];
         prismInto(b, [[l, 14.13], [r, 14.13], [r, 15.77], [l, 15.77]], -0.02, 0.03);
         prismInto(b, [[l + 0.07, 14.2], [r - 0.07, 14.2], [r - 0.07, 15.7], [l + 0.07, 15.7]], 0.03, 0.1);
         b.soot = 0.2;
-        b.box([l - 0.1, 13.9, -0.02], [r + 0.1, 13.98, 0.08]);
+        b.box([l - 0.1, 13.9, -0.02], [r + 0.1, 13.98, 0.08], ['-z']);
       }
       b.transform(mark, new THREE.Matrix4().makeTranslation(cx, 0, EXT_FACE_Z));
     }
-    return b.build();
+    // Their inner ends stand on the pavilion.
+    return against(b.build(), ['+x', -PAVILION_HALF], ['-x', PAVILION_HALF]);
   });
 }

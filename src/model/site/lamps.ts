@@ -10,14 +10,15 @@ import type { BufferGeometry } from 'three';
 import type { StepDef } from '../../build/types.js';
 import { SITE_MAX_X, SITE_MIN_X, SITE_MIN_Z } from '../frame.js';
 import { MeshBuilder, ProfilePen, bench, lampPost, lathe, sweep } from '../lib/index.js';
+import { seenAt } from '../lib/shown.js';
 import { footprintClearance } from './footprint.js';
 import type { Point } from './footprint.js';
 import { parkY, zoneAt } from './ground.js';
 import { siteMaterials } from './materials.js';
 import { EAST_DRIVE, EAST_DRIVE_WIDTH, FOOTPATHS, FOOTPATH_WIDTH, NEEDLE, TRANSVERSE, TRANSVERSE_WIDTH, polylineDistance } from './path-lines.js';
 
-/** The post's iron is plain enough at eight sides; its pale globe stands against the sky, so it is rounder. */
-const LAMP = { post: lampPost({ height: 4, detail: 'low' }).post, lamp: lampPost({ height: 4, detail: 'medium' }).lamp } as const;
+/** The post's iron is plain enough at eight sides, and seen by whoever walks past it; its pale globe stands against the sky, so it is rounder. */
+const LAMP = { post: seenAt(lampPost({ height: 4, detail: 'low' }).post, { eyes: 1.6, out: 0.4 }), lamp: lampPost({ height: 4, detail: 'medium' }).lamp } as const;
 /** The drive's lamp, its arm along +Z: a tapered pole of eight sides, a square arm that rises to it, a flat head. The parts stand a finger apart, so that each is a solid of its own. */
 const TALL_LAMP = ((): BufferGeometry => {
   const b = new MeshBuilder();

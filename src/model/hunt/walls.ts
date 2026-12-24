@@ -7,6 +7,7 @@
 import type { Kit, StepDef } from '../../build/types.js';
 import { palette } from '../palette.js';
 import { wall, type Opening } from '../lib/index.js';
+import { against } from '../lib/shown.js';
 import {
   ARCH_INNER_SPAN,
   ARCH_OUTER_SPAN,
@@ -56,6 +57,9 @@ export const STAIR_GABLE_TOP_Y = 23.2;
 const SKIN_HALF = WALL_END_X - WALL_END_W;
 const WALL_H = CORNICE_TOP_Y - LANDING;
 
+/** How deep the niches' openings go into the wall's body. */
+const NICHE_DEPTH = NICHE.width / 2 + 0.06 - ARCH_SKIN;
+
 /** The niches' openings, 2 cm clear of the linings that fill them (./pier-parts.ts), as deep as the half drum needs behind the skin. */
 const nicheOpenings = (depth?: number): Opening[] =>
   PAIR_X.map((x) => ({ shape: 'arch', x, y: NICHE.sill - 0.02 - LANDING, width: NICHE.width + 0.04, height: NICHE.top - NICHE.sill + 0.04, ...(depth === undefined ? {} : { depth }) }));
@@ -68,18 +72,19 @@ function skinOpenings(): Opening[] {
 /** The pavilion's front: skin (outer order, niches) and body (inner order), both from the landing to the cornice top, and the banded ends. The piers between are smooth ashlar with fine joints (S7, S10). */
 function pavilionFront(kit: Kit): void {
   const skin = wall({ width: 2 * SKIN_HALF, height: WALL_H, thickness: ARCH_SKIN, openings: skinOpenings(), detail: 'high' });
-  kit.add(skin, palette.limestone, at(0, LANDING, WALL_Z));
+  kit.add(against(skin, ['-z', -ARCH_SKIN]), palette.limestone, at(0, LANDING, WALL_Z));
   const body = wall({
     width: 2 * PAVILION_HALF - 0.04,
     height: WALL_H,
     thickness: -WALL_BACK_Z - ARCH_SKIN,
     openings: [
       ...BAY_X.map((x): Opening => ({ shape: 'arch', x, y: 0, width: ARCH_INNER_SPAN, height: ARCH_SPRING_Y + ARCH_INNER_SPAN / 2 - LANDING })),
-      ...nicheOpenings(NICHE.width / 2 + 0.06 - ARCH_SKIN),
+      ...nicheOpenings(NICHE_DEPTH),
     ],
     detail: 'high',
   });
-  kit.add(body, palette.limestone, at(0, LANDING, WALL_Z - ARCH_SKIN));
+  // The niches' linings hide the backs of their openings.
+  kit.add(against(body, ['+z', -NICHE_DEPTH]), palette.limestone, at(0, LANDING, WALL_Z - ARCH_SKIN));
   for (const s of [-1, 1]) kit.add(wallEnd(FOUNDATION_TOP), palette.limestone, at(s * WALL_END_X, 0, WALL_Z, s < 0 ? -Math.PI / 2 : 0));
 }
 
@@ -99,7 +104,8 @@ function extensionFront(kit: Kit, x0: number, x1: number): void {
   const depth = -FOUNDATION_TOP;
   const shifted = openings.map((o) => ({ ...o, y: (o.y ?? 0) + depth }));
   const front = wall({ width, height: EXT_PARAPET_Y + depth, thickness: EXT_WALL_T, openings: shifted, rustication: { ...RUSTICATION, start: depth + RUSTICATION.course, stop: depth + EXT_BASE_TOP_Y - 0.35 } });
-  kit.add(front, palette.limestone, at(cx, FOUNDATION_TOP, EXT_FACE_Z));
+  // Its inner end stands on the pavilion.
+  kit.add(against(front, x1 < 0 ? ['+x', width / 2] : ['-x', -width / 2]), palette.limestone, at(cx, FOUNDATION_TOP, EXT_FACE_Z));
 }
 
 /** The Great Hall's end walls (doors at both floors) and west wall (the stair's arch and the way in under it, doors), up to the wings' roofs. */
@@ -145,7 +151,7 @@ function hallWalls(kit: Kit, floor: number): void {
       { x: 16, y: lift, width: 2.0, height: 4.4 },
     ],
   });
-  kit.add(west, palette.limestone, at(0, floor, HALL_WEST_Z));
+  kit.add(against(west, ['+z', 0]), palette.limestone, at(0, floor, HALL_WEST_Z));
   box(kit, palette.limestone, [-4.55, HALL_WALL_TOP_Y - 0.02, HALL_WEST_WALL_Z], [4.55, STAIR_GABLE_TOP_Y, HALL_WEST_Z]);
   // The front wall's body rises behind the attic.
   box(kit, palette.limestone, [-PAVILION_HALF + 0.02, CORNICE_TOP_Y, WALL_BACK_Z], [PAVILION_HALF - 0.02, HALL_WALL_TOP_Y, ATTIC_BACK_Z]);

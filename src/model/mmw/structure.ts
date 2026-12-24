@@ -12,7 +12,7 @@ import { palette } from '../palette.js';
 import { FOOTING_DEPTH, LEVEL_G, OUTER_WALL, PARTITION, SLAB, SOUTH_LINK } from './dims.js';
 import { buildJaharis, jaharisWall } from './jaharis.js';
 import { MAP_WALLS } from './plan-data.js';
-import { addBox } from './shapes.js';
+import { addBox, boxMatrix, UNDERGROUND } from './shapes.js';
 import { insideAny, subtract } from './wings.js';
 import type { Rect, Storey, Wing } from './wings.js';
 
@@ -34,10 +34,7 @@ export function buildFoundations(kit: Kit, wings: readonly Wing[]): void {
       const y0 = LEVEL_G - SLAB - FOOTING_DEPTH;
       const y1 = LEVEL_G - SLAB;
       const t = OUTER_WALL + 0.8;
-      addBox(kit, palette.granite, x0, y0, z0, x1, y1, z0 + t);
-      addBox(kit, palette.granite, x0, y0, z1 - t, x1, y1, z1);
-      addBox(kit, palette.granite, x0, y0, z0 + t, x0 + t, y1, z1 - t);
-      addBox(kit, palette.granite, x1 - t, y0, z0 + t, x1, y1, z1 - t);
+      for (const [a, b, c, d] of [[x0, z0, x1, z0 + t], [x0, z1 - t, x1, z1], [x0, z0 + t, x0 + t, z1 - t], [x1 - t, z0 + t, x1, z1 - t]] as const) kit.add(UNDERGROUND, palette.granite, boxMatrix(a, y0, b, c, y1, d));
     }
     const ground = wing.storeys.find((s) => s.level === 'G');
     if (ground !== undefined) slab(kit, palette.sidewalk, ground.slab, ground.voids ?? [], ground.y, SLAB);

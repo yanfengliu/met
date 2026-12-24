@@ -29,6 +29,7 @@ import { nydia } from './nydia.js';
 import { boundsOf, shadeSurface } from './occlusion.js';
 import type { Built } from './out.js';
 import { ruth } from './ruth.js';
+import { limitsOf, thinned } from './thin.js';
 import { torso } from './torso.js';
 import { warrior } from './warrior.js';
 import { ROMAN_CARVINGS } from '../roman/index.js';
@@ -121,7 +122,10 @@ export function carving(record: FormRecord, near: boolean): FormShape {
   }
   fit(built, [dimensions.w, dimensions.h, dimensions.d]);
   shadeSurface(built, near);
-  if (!near) fit(built, [1, 1, 1]);
+  if (!near) {
+    built = thinned(built, limitsOf(id, entry.reach), id);
+    fit(built, [1, 1, 1]);
+  }
   const { position, normal, index } = built.mesh;
   // Fill the upload buffers in place. TypedArray.from with a mapper
   // materialises an intermediate list of up to 350,000 numbers per carving.

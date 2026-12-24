@@ -10,6 +10,7 @@ import { discInto, scrollInto, spiral } from '../lib/acanthus.js';
 import { cached } from '../lib/cache.js';
 import { CORINTHIAN_HEIGHT } from '../lib/capital-corinthian.js';
 import { BASE_HEIGHT } from '../lib/column.js';
+import { against, seenPlain } from '../lib/shown.js';
 import { sweepInto } from '../lib/sweep.js';
 import { GIANT_PILASTER_PROJECTION, GIANT_PILASTER_WIDTH } from './dims.js';
 
@@ -130,6 +131,9 @@ function leaf(b: MeshBuilder, x: number, yaw: number, width: number, rise: numbe
   }
 }
 
+/** How far the inner coil stands off the shaft's face, and its back from its middle. */
+const HELIX = 0.081, HELIX_BACK = 0.043;
+
 /** A pair of curled stalks on each side. The outer ribbon opens out towards the corner, the inner coil faces the street. */
 function scrolls(b: MeshBuilder, side: number): void {
   const corner = (x: number, y: number): Vector3 => new Vector3(side * x, y, FACE + 0.064 + (x - 0.22) * 0.405);
@@ -142,11 +146,11 @@ function scrolls(b: MeshBuilder, side: number): void {
 
   const inner = spiral(0.093, 0.862, 0.081, 0.022, 0, 1.12, 10, false);
   const path: V2[] = [[0.261, 0.566], [0.188, 0.758], ...inner];
-  sweepInto(b, { points: [[-0.017, -0.043], [0.017, -0.043], [0, 0.037]], closed: true },
-    path.map(([x, y]) => [x * side, y, FACE + 0.081]), { up: [0, 0, 1], pathCreaseDeg: 66 });
+  sweepInto(b, { points: [[-0.017, -HELIX_BACK], [0.017, -HELIX_BACK], [0, 0.037]], closed: true },
+    path.map(([x, y]) => [x * side, y, FACE + HELIX]), { up: [0, 0, 1], pathCreaseDeg: 66 });
 }
 
-/** Five-lobed abacus flower with a projecting centre. */
+/** Five-lobed abacus flower with a projecting centre, open at the back, which lies on the abacus. */
 function flower(b: MeshBuilder): void {
   const petals = Array.from({ length: 10 }, (_, k) => {
     const a = k * Math.PI / 5 + Math.PI / 2;
@@ -162,7 +166,6 @@ function flower(b: MeshBuilder): void {
   const boss = b.vertex(0, centre, z + 0.109, 0, 0, 1);
   const ids = crown.map((p) => b.vertexAt(p, new Vector3(p.x, p.y - centre, 0.03)));
   for (let i = 0; i < ids.length; i++) b.triangle(ids[i] ?? boss, ids[(i + 1) % ids.length] ?? boss, boss);
-  b.planar(back.map((p) => [p.x, -p.y]), [], new Vector3(0, 0, z), RIGHT, new Vector3(0, -1, 0));
 }
 
 function abacus(b: MeshBuilder): void {
@@ -195,6 +198,9 @@ export function giantPilaster(height: number): BufferGeometry {
     abacus(b);
     b.transform(start, new Matrix4().makeTranslation(0, seat, 0));
     b.transform(0, new Matrix4().makeScale(w, w, w));
-    return b.build();
+    // The inner coils' flat backs face the bell a few centimetres behind them.
+    const bare = against(b.build(), ['-z', (FACE + HELIX - HELIX_BACK) * w]);
+    // People stand by its base, on the drive or the lawn below it, and see the capital from ten metres off at the nearest.
+    return seenPlain(bare, { eyes: 1.2, out: 0.4 }, { eyes: 0.8, out: 0.4 }, { eyes: -1, out: 1 });
   });
 }

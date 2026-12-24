@@ -83,14 +83,17 @@ export function frontWall(r: Run): { readonly geometry: BufferGeometry; readonly
   return { geometry: wall({ width, height: wallHeight(r.tier), thickness: OUTER_WALL, openings, rustication: RUSTICATION, detail: 'high' }), centre };
 }
 
+/** How wide the frames of the arched and of the base windows are, metres. */
+export const ARCH_FRAME = 0.1, BASE_FRAME = 0.08;
+
 /** The bronze arched window of the main storey: three lights, a transom at the springing, glazing bars. */
 export function archWindow(): WindowParts {
-  return windowUnit({ width: ARCH_WIDTH, height: ARCH_CROWN_Y - ARCH_SILL_Y, shape: 'arch', cols: 3, rows: 4, frame: 0.1, bar: 0.05 });
+  return windowUnit({ width: ARCH_WIDTH, height: ARCH_CROWN_Y - ARCH_SILL_Y, shape: 'arch', cols: 3, rows: 4, frame: ARCH_FRAME, bar: 0.05 });
 }
 
 /** The base-storey window behind its grille. */
 export function baseWindowUnit(): WindowParts {
-  return windowUnit({ width: BASE_WINDOW_WIDTH, height: BASE_WINDOW_HEIGHT, cols: 4, rows: 5, frame: 0.08, bar: 0.04 });
+  return windowUnit({ width: BASE_WINDOW_WIDTH, height: BASE_WINDOW_HEIGHT, cols: 4, rows: 5, frame: BASE_FRAME, bar: 0.04 });
 }
 
 /** The link door: bronze, two leaves, a transom light. */

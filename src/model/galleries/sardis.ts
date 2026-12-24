@@ -5,6 +5,7 @@ import { Matrix4, Vector3 } from 'three';
 import type { BufferGeometry } from 'three';
 
 import { MeshBuilder } from '../lib/builder.js';
+import { seenAt, seenPlain } from '../lib/shown.js';
 import { sardisCapital } from './sardis-capital.js';
 import { FOOT, HEIGHT, PLATFORM } from './sardis-plan.js';
 
@@ -71,8 +72,9 @@ function base(b: MeshBuilder): void {
   // The torus carries five staggered courses of imbricated leaves.
   // The broad folds are modelled here, smaller cuts by the stone finish.
   const leaves = 102;
-  const rings = Array.from({ length: 22 }, (_, j) => {
-    const t = Math.PI * (j / 21 - .5);
+  // Its section in degrees over the level: a visitor sees its underside only from further off, and neither end, on the mouldings above and below.
+  const rings = [-80, -58, -43, -29.5, -17, -4.3, 8.4, 21.1, 33.8, 46.5, 59.2, 71.9, 84.6].map(degrees => {
+    const t = Math.PI * degrees / 180;
     const h = .536 + .116 * Math.sin(t);
     return Array.from({ length: 3 * leaves }, (_, i) => {
       const a = tau * i / (3 * leaves);
@@ -89,8 +91,8 @@ function base(b: MeshBuilder): void {
 // axis than the arris. The rounded tip runs out against the torus.
 function fluted(b: MeshBuilder, upper: boolean): void {
   const row: readonly Row[] = upper
-    ? [[1.613, 1], [1.688, 1], [2.185, 1], [2.748, 1], [2.761, .946], [2.766, .769], [2.771, .517], [2.776, .251], [2.781, 0], [2.888, 0]]
-    : [[.734, 0], [.826, 0], [.83, .298], [.835, .582], [.84, .817], [.846, .951], [.86, 1], [1.052, 1], [1.326, 1], [1.397, 1]];
+    ? [[1.613, 1], [1.688, 1], [2.748, 1], [2.761, .946], [2.766, .769], [2.771, .517], [2.776, .251], [2.781, 0], [2.888, 0]]
+    : [[.734, 0], [.826, 0], [.83, .298], [.835, .582], [.84, .817], [.846, .951], [.86, 1], [1.326, 1], [1.397, 1]];
   const n = 24, points = 10;
   closed(b, row.map(([h, fraction], j) => Array.from({ length: n * points }, (_, i) => {
     const arc = Math.PI * ((i % points) / (points - 1) - .5);
@@ -103,7 +105,7 @@ function fluted(b: MeshBuilder, upper: boolean): void {
     const chip = (edge ? .012 : .001) * Math.sin(7 * a + .7) * Math.pow(Math.cos(17 * a + h), 4);
     const d = Math.cos(arc);
     const r = (upper ? .546 - .013 * (h - 1.6) : .673 - .021 * (h - .74)) - (upper ? .058 : .071) * d * fraction;
-    const tip = upper ? j >= 4 && j <= 8 : j >= 1 && j <= 5;
+    const tip = upper ? j >= 3 && j <= 7 : j >= 1 && j <= 5;
     const end = tip ? d * (upper ? .085 : -.076) * Math.sqrt(1 - fraction * fraction) : 0;
     return new Vector3((r + chip) * Math.sin(a), h + step + chip + end, (r + chip) * Math.cos(a));
   })));
@@ -112,22 +114,30 @@ function fluted(b: MeshBuilder, upper: boolean): void {
 function drums(b: MeshBuilder): void {
   base(b);
   fluted(b, false);
-  turned(b, [[1.378, .47], [1.39, .488], [1.506, .49], [1.533, .482], [1.627, .482], [1.648, .46]]);
+  // Plain stone between the two, its ends inside them.
+  turned(b, [[1.378, .488], [1.506, .49], [1.533, .482], [1.648, .482]]);
   fluted(b, true);
+}
+
+function head(b: MeshBuilder): void {
   turned(b, [[2.879, .526], [2.883, .538], [2.887, .55], [2.895, .568], [2.907, .574],
     [2.915, .573], [2.923, .568], [2.929, .552], [2.943, .545], [2.962, .544],
     [2.977, .55], [2.99, .56], [3.023, .599], [3.129, .662], [3.201, .693], [3.261, .692]]);
+  sardisCapital(b);
 }
 
 function create(): BufferGeometry {
-  const b = new MeshBuilder();
-  polishedSupport(b);
-  const start = b.vertexCount;
-  drums(b);
-  sardisCapital(b);
-  b.transform(start, new Matrix4().makeTranslation(0, FOOT, 0));
-  b.transform(0, new Matrix4().makeScale(1 / PLATFORM, 1 / (HEIGHT + FOOT), 1 / PLATFORM));
-  const g = b.build();
+  const all = new MeshBuilder();
+  polishedSupport(all);
+  // Visitors walk right round its support. The carvings of the head are let into one another; the drums only stand on one another.
+  for (const [part, seen] of [[drums, seenPlain], [head, seenAt]] as const) {
+    const b = new MeshBuilder();
+    part(b);
+    b.transform(0, new Matrix4().makeTranslation(0, FOOT, 0));
+    all.append(seen(b.build(), { eyes: 1.6, out: 0.33 }));
+  }
+  all.transform(0, new Matrix4().makeScale(1 / PLATFORM, 1 / (HEIGHT + FOOT), 1 / PLATFORM));
+  const g = all.build();
   g.name = 'temple-of-artemis-at-sardis';
   return g;
 }

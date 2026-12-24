@@ -6,7 +6,7 @@
 import type { Kit, StepDef } from '../../build/types.js';
 import { DRIVE_NORTH, DRIVE_SOUTH, parkY, surfaceY } from './ground.js';
 import type { Rect, Zone } from './ground.js';
-import { CELLS, GRID_XS, GRID_ZS } from './grid.js';
+import { GRID_XS, GRID_ZS, plates } from './grid.js';
 import { siteMaterials } from './materials.js';
 import { UNIT_BLOCK, UNIT_TILE, beamMatrix, blockMatrix, surfaceMatrix } from './tiles.js';
 
@@ -39,10 +39,7 @@ function coping(kit: Kit, points: readonly { x: number; z: number; top: number; 
 }
 
 function pave(kit: Kit, zone: Zone): void {
-  for (const cell of CELLS) {
-    if (cell.zone !== zone || cell.cut !== null) continue;
-    kit.add(UNIT_TILE, siteMaterials.asphalt, surfaceMatrix(cell.x0, cell.x1, cell.z0, cell.z1, (x, z) => surfaceY(zone, x, z)));
-  }
+  for (const { x0, x1, z0, z1 } of plates((_, z) => z === zone)) kit.add(UNIT_TILE, siteMaterials.asphalt, surfaceMatrix(x0, x1, z0, z1, (x, z) => surfaceY(zone, x, z)));
 }
 
 export const drivesStep: StepDef = {

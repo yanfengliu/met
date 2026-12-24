@@ -14,9 +14,10 @@ import * as THREE from 'three';
 import { friezeProfile, MeshBuilder, ProfilePen, stackProfiles, type Profile, type V3 } from '../lib/index.js';
 import { cached } from '../lib/cache.js';
 import { seededRandom } from '../lib/organic.js';
+import { seenAt } from '../lib/shown.js';
 import { latheInto, sweepInto } from '../lib/sweep.js';
 import { CarvedBuilder, studInto } from './carve.js';
-import { ARCHITRAVE_TOP_Y, ATTIC_CORNICE_BOTTOM_Y, ATTIC_CORNICE_TOP_Y, BLOCK, COLUMN_TOP_Y, COLUMN_Z, CORNICE_H, CORNICE_P, CORONA_P, CREST_D, CREST_FOOT_Y, CREST_PARAPET_Y, FRIEZE_TOP_Y } from './dims.js';
+import { ARCHITRAVE_TOP_Y, ATTIC_CORNICE_BOTTOM_Y, ATTIC_CORNICE_TOP_Y, BLOCK, COLUMN_TOP_Y, COLUMN_Z, CORNICE_H, CORNICE_P, CORNICE_TOP_Y, CORONA_P, CREST_D, CREST_FOOT_Y, CREST_PARAPET_Y, FRIEZE_TOP_Y, PAIR_X, WALL_Z } from './dims.js';
 import { carvedGridInto, type Vec2 } from './relief.js';
 import { rosetteInto } from './cresting.js';
 
@@ -70,7 +71,8 @@ export function mainCornice(path: readonly V3[], whole = false): THREE.BufferGeo
     const profile = whole ? stackProfiles([architrave(), friezeProfile({ height: FRIEZE_TOP_Y - ARCHITRAVE_TOP_Y, projection: 0.02 }), mainProfile()]) : mainProfile();
     b.joints = 'upright';
     b.soot = (_x, y) => (y < below ? (y > ARCHITRAVE_TOP_Y - COLUMN_TOP_Y - 0.01 && y < ARCHITRAVE_TOP_Y - COLUMN_TOP_Y + 0.01 ? 0.4 : 0.06) : mainSoot(y - below));
-    sweepInto(b, profile, path);
+    // Its ends stand on a wall or on the next stretch, and its back on the wall or on the break's own block.
+    sweepInto(b, profile, path, { caps: false, omit: [-1] });
     b.joints = 'none';
     if (whole) {
       // The break is solid behind its moulding, from the soffit up to the level top on which the uncarved block stands: a hollow would stand dark in the traced light.
@@ -78,20 +80,21 @@ export function mainCornice(path: readonly V3[], whole = false): THREE.BufferGeo
       const front = Math.max(...path.map(([, , z]) => z));
       const top = below + CORNICE_H;
       b.soot = 0.85;
-      b.box([first[0], SOFFIT_H, Math.min(first[2], last[2])], [last[0], top, front]);
+      b.box([first[0], SOFFIT_H, Math.min(first[2], last[2])], [last[0], top, front], ['-x', '+x', '-y', '-z', '+z']);
       soffitInto(b, last[0], front);
     }
     b.soot = 0.03;
-    for (const m of runOf(path, DENTIL.pitch, DENTIL.d + DENTIL.reach, DENTIL.w)) {
+    for (const { m, corner } of runOf(path, DENTIL.pitch, DENTIL.d + DENTIL.reach, DENTIL.w)) {
       const mark = b.vertexCount;
-      b.box([-DENTIL.w / 2, below + DENTIL.y0, DENTIL.d - 0.005], [DENTIL.w / 2, below + DENTIL.y1, DENTIL.d + DENTIL.reach]);
+      // One at a corner stands clear of the block behind it on its inner side.
+      b.box([-DENTIL.w / 2, below + DENTIL.y0, DENTIL.d - 0.005], [DENTIL.w / 2, below + DENTIL.y1, DENTIL.d + DENTIL.reach], corner ? [] : ['-z']);
       b.transform(mark, m);
     }
     return b.build();
   });
 }
 
-/** Height of the beam block that holds the soffit's sunk panels. */
+/** Height of the lower part of the block, which holds the soffit's sunk panels. */
 const SOFFIT_H = 1.15;
 
 /** The soffit over a column pair, `half` wide each side of x = 0, its underside at y = 0 from the wall to `front`: a sunk panel under the beam between the two capitals, and behind it a deep coffer. */
@@ -113,10 +116,6 @@ function soffitInto(b: CarvedBuilder, half: number, front: number): void {
     const [by, y] = arrises.at(-1) ?? [0, 0];
     b.planar(loop(inset(rect, by)), [], new THREE.Vector3(0, y, 0), X, new THREE.Vector3(0, 0, 1));
   }
-  b.soot = 0.3;
-  const outer: Rect = [-half, 0, half, front];
-  b.grid([ring(outer, 0), ring(outer, SOFFIT_H)], { wrapU: true, flat: true, flip: true });
-  b.planar(loop(outer).map(([x, z]) => [x, -z] as const).reverse(), [], new THREE.Vector3(0, SOFFIT_H, 0), X, new THREE.Vector3(0, 0, -1));
 }
 
 /** A lamp that hangs on a rod from the coffer over a column pair (Schneider 2019: two in each bay, their mouths 1.1 m under the capitals' tops). Origin at the soffit, y = 0. */
@@ -142,7 +141,7 @@ export function corniceLamp(): THREE.BufferGeometry {
  * Frames along a path's straight parts for a row of pieces `width` wide, evenly spaced about `pitch`, that stand out to `reach`: +X along, +Z out. At an
  * outer corner one piece stands on the corner itself, flush both ways; at an inner corner or a free end the row stops a gap short of what crosses it there.
  */
-function runOf(path: readonly V3[], pitch: number, reach: number, width: number): THREE.Matrix4[] {
+function runOf(path: readonly V3[], pitch: number, reach: number, width: number): { readonly m: THREE.Matrix4; readonly corner: boolean }[] {
   const points = path.map((p) => new THREE.Vector3(...p));
   const ways = points.slice(1).map((p, k) => p.clone().sub(points[k] ?? p).normalize());
   /** Whether the path turns outward where part `k` starts. */
@@ -157,7 +156,7 @@ function runOf(path: readonly V3[], pitch: number, reach: number, width: number)
     const n = Math.max(1, Math.round((to - from) / pitch));
     const z = new THREE.Vector3().crossVectors(t, Y);
     // The next part's first piece stands on an outer corner.
-    return Array.from({ length: turns(k + 1) ? n : n + 1 }, (_, i) => new THREE.Matrix4().makeBasis(t, Y, z).setPosition(a.clone().addScaledVector(t, from + ((to - from) * i) / n)));
+    return Array.from({ length: turns(k + 1) ? n : n + 1 }, (_, i) => ({ m: new THREE.Matrix4().makeBasis(t, Y, z).setPosition(a.clone().addScaledVector(t, from + ((to - from) * i) / n)), corner: i === 0 && turns(k) }));
   });
 }
 
@@ -186,10 +185,11 @@ export function modillionLeaf(): THREE.BufferGeometry {
       const outline = [new THREE.Vector3((s * w) / 2, 0, 0), ...edge];
       b.planar(outline.map((p) => [s === 1 ? -p.z : p.z, p.y] as const), [], new THREE.Vector3((s * w) / 2, 0, 0), new THREE.Vector3(0, 0, -s), Y);
     }
-    const [back, top] = [rows[0] ?? [], rows.at(-1) ?? []];
-    b.planar([...back].reverse().map((p) => [-p.x, p.y] as const).concat([[w / 2, 0], [-w / 2, 0]]), [], new THREE.Vector3(), new THREE.Vector3(-1, 0, 0), Y);
+    // Its back is on the cornice's bed.
+    const top = rows.at(-1) ?? [];
     b.planar([...top.map((p) => [p.x, -p.z] as const), [w / 2, 0], [-w / 2, 0]], [], new THREE.Vector3(), X, new THREE.Vector3(0, 0, -1));
-    return b.build();
+    // Its nearest eyes are on the second floor, eight metres below.
+    return seenAt(b.build(), { eyes: -8.3, out: 9.3, wall: true });
   });
 }
 
@@ -223,6 +223,12 @@ export function bracketPlaces(origin: V3, t: V3, centres: readonly number[], cof
 }
 
 /**
+ * An egg of the attic's ovolo, half its width and height as `studInto` takes them. Nobody comes nearer than twenty metres, where it is four pixels by eight: four corners
+ * do, set so that it is as tall as the six-sided one of 0.066 by 0.125 m would be and covers as much.
+ */
+const EGG = { half: 0.07, tall: 0.153 } as const;
+
+/**
  * The attic's crown along `path`, which runs on the attic's wall face: a bed moulding, an ovolo of eggs 0.184 m apart, a corona and a gutter, 0.93 m in
  * all; then the course the cresting stands on and the low parapet behind it, with its black top.
  */
@@ -236,6 +242,9 @@ export function atticCrown(path: readonly V3[]): THREE.BufferGeometry {
 
 /** The same into a builder of its own; `eggs` off along the flanks, too far from any eye to show them. */
 export function atticCrownInto(b: CarvedBuilder, path: readonly V3[], eggs = true): void {
+  // An egg in one of the uncarved blocks, whose stones reach round it, is left out.
+  const inBlock = ({ x, y, z }: THREE.Vector3): boolean =>
+    [-0.12, 0.12].every((dy) => BLOCK.courses.some((c) => y + dy > CORNICE_TOP_Y + c.y0 && y + dy <= CORNICE_TOP_Y + c.y1 && z < WALL_Z + c.front - 0.2 && PAIR_X.some((centre) => Math.abs(x - centre) < c.half - 0.12)));
   const H = ATTIC_CORNICE_TOP_Y - ATTIC_CORNICE_BOTTOM_Y;
   const foot = path[0]?.[1] ?? 0;
   b.joints = 'upright';
@@ -248,7 +257,7 @@ export function atticCrownInto(b: CarvedBuilder, path: readonly V3[], eggs = tru
     // The ovolo is dark between its pale eggs.
     return h > 0.845 ? 0.9 : h > 0.695 ? 0.45 : h > 0.495 ? 0.22 : h > 0.2 ? 0.7 : 0.25;
   };
-  sweepInto(b, cornice, path);
+  sweepInto(b, cornice, path, { omit: [-1] });
   // The course slopes to shed water onto the cornice; the parapet's top overhangs a little.
   const [low, course, top] = [H - 0.01, CREST_FOOT_Y - ATTIC_CORNICE_BOTTOM_Y, CREST_PARAPET_Y - ATTIC_CORNICE_BOTTOM_Y];
   const crest = new ProfilePen(-0.3, low).to(0.47, low).to(CREST_D, low + 0.07).to(CREST_D, course - 0.03).to(CREST_D - 0.03, course).to(0.3, course).to(0.3, top - 0.06).to(0.33, top - 0.05).to(0.33, top).to(-0.1, top).to(-0.1, course).to(-0.3, course).close();
@@ -259,12 +268,13 @@ export function atticCrownInto(b: CarvedBuilder, path: readonly V3[], eggs = tru
   sweepInto(b, crest, path);
   b.joints = 'none';
   b.soot = 0.02;
-  if (eggs) for (const m of runOf(path, 0.184, 0.2, 0.13)) {
+  if (eggs) for (const { m } of runOf(path, 0.184, 0.2, 0.13)) {
     const o = new THREE.Vector3().setFromMatrixPosition(m);
     const [t, z] = [new THREE.Vector3().setFromMatrixColumn(m, 0), new THREE.Vector3().setFromMatrixColumn(m, 2)];
     // The eggs hang on the ovolo, so they lean out and down.
     const v = Y.clone().multiplyScalar(0.88).addScaledVector(z, 0.47);
-    studInto(b, o.addScaledVector(z, 0.18).addScaledVector(Y, 0.345), t, v, 0.066, 0.125, 0.06, 6, { sink: 0.04 });
+    o.addScaledVector(z, 0.18).addScaledVector(Y, 0.345);
+    if (!inBlock(o)) studInto(b, o, t, v, EGG.half, EGG.tall, 0.06, 4, { sink: 0.04, turn: Math.PI / 4 });
   }
 }
 
@@ -280,7 +290,7 @@ export function uncarvedBlocks(centres: readonly number[]): THREE.BufferGeometry
       const mark = b.vertexCount;
       const next = seededRandom(1902 + which);
       b.soot = 0.35;
-      b.box([-BLOCK.foot.half, 0, BLOCK.back], [BLOCK.foot.half, BLOCK.courses[0].y0, BLOCK.foot.front]);
+      b.box([-BLOCK.foot.half, 0, BLOCK.back], [BLOCK.foot.half, BLOCK.courses[0].y0, BLOCK.foot.front], ['-z']);
       for (const { half, front, y0, y1, stones, rough } of BLOCK.courses) {
         let x0 = -half;
         for (let k = 0; k < stones; k++) {
@@ -303,9 +313,11 @@ export function uncarvedBlocks(centres: readonly number[]): THREE.BufferGeometry
  * shaded round, since its few facets would show as creases; a dressed one is flat.
  */
 function stoneInto(b: CarvedBuilder, x0: number, x1: number, y0: number, y1: number, front: number, tone: number, rough: boolean, next: () => number): void {
+  // The backs lie in the attic, but for the top course's, which is over the attic's cornice.
+  const clear = y1 > ATTIC_CORNICE_TOP_Y - CORNICE_TOP_Y;
   if (!rough) {
     b.soot = (_x, y) => Math.min(1, tone + (y > y1 - 1e-6 ? 0.25 : 0));
-    b.box([x0, y0, BLOCK.back], [x1, y1, front]);
+    b.box([x0, y0, BLOCK.back], [x1, y1, front], clear ? [] : ['-z']);
     return;
   }
   const [nx, ny] = [3, 2];
@@ -328,6 +340,7 @@ function stoneInto(b: CarvedBuilder, x0: number, x1: number, y0: number, y1: num
   strip([...bottom].reverse(), tone);
   strip([...right].reverse(), tone);
   strip(left, tone);
+  if (!clear) return;
   const loop = [...bottom, ...right.slice(1), ...[...top].reverse().slice(1), ...[...left].reverse().slice(1, -1)];
   b.planar(loop.map((p) => [-p.x, p.y] as const).reverse(), [], new THREE.Vector3(0, 0, BLOCK.back), new THREE.Vector3(-1, 0, 0), Y);
 }

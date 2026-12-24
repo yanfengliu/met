@@ -177,7 +177,7 @@ export function lunetteLattice(): THREE.BufferGeometry {
           const [px, py] = [x0 + i * cell, y0 + j * cell];
           const clear = clipToConvex([px, py], [1, 0], lightOutline(l, frame + 0.05, foot + 0.05));
           if (clear === null || px < clear[0][0] || px > clear[1][0]) continue;
-          studInto(b, new THREE.Vector3(px, py, LATTICE_Z + ridge * 0.7), u, v, 0.075, 0.075, 0.035, 8, { sink: 0.012, turn: Math.PI / 8 });
+          studInto(b, new THREE.Vector3(px, py, LATTICE_Z + ridge * 0.7), u, v, 0.075, 0.075, 0.035, 8, { sink: 0.012, turn: Math.PI / 8, backShows: true });
         }
       }
     }

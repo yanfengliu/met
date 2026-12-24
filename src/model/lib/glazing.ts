@@ -267,11 +267,11 @@ export function laylight(params: LaylightParams): Glazing {
     }
     for (let j = 0; j <= full.rows; j++) {
       const z = Math.min(hz - f / 2, Math.max(-hz + f / 2, -hz + (full.length * j) / full.rows));
-      // Cross members stop 1 mm short of the long ones' faces so no two faces coincide.
+      // Cross members stop 1 mm short of the long ones' faces so no two faces coincide, and need no ends of their own there.
       for (let i = 0; i < full.cols; i++) {
         const x0 = -hx + (full.width * i) / full.cols + (i === 0 ? f : f / 2) + 0.001;
         const x1 = -hx + (full.width * (i + 1)) / full.cols - (i === full.cols - 1 ? f : f / 2) - 0.001;
-        frame.box([x0, 0.002, z - f / 2], [x1, d - 0.002, z + f / 2]);
+        frame.box([x0, 0.002, z - f / 2], [x1, d - 0.002, z + f / 2], ['-x', '+x']);
       }
     }
     const glass = new MeshBuilder();
@@ -323,7 +323,8 @@ export function curtainWall(params: CurtainWallParams): Glazing {
       for (let i = 0; i < full.cols; i++) {
         const x0 = -hw + (full.width * i) / full.cols + (i === 0 ? m : m / 2) + 0.001;
         const x1 = -hw + (full.width * (i + 1)) / full.cols - (i === full.cols - 1 ? m : m / 2) - 0.001;
-        frame.box([x0, y - m / 2, -full.mullionDepth * 0.8], [x1, y + m / 2, cap * 0.8]);
+        // No ends, as in `laylight`.
+        frame.box([x0, y - m / 2, -full.mullionDepth * 0.8], [x1, y + m / 2, cap * 0.8], ['-x', '+x']);
       }
     }
     const glass = new MeshBuilder();

@@ -185,12 +185,10 @@ export const jar = lazy(() =>
   ]),
 );
 
-/** A dish or plate: a low foot ring and a wide shallow bowl, open on top. */
-export const dish = lazy(() =>
+/** A dish or plate: a low foot and a wide shallow bowl, open on top. */
+const dished = (foot: readonly V2[]) => lazy(() =>
   turned([
-    [0, 0.12],
-    [0.24, 0.12],
-    [0.26, 0],
+    ...foot,
     [0.3, 0],
     [0.3, 0.18],
     [0.47, 0.75],
@@ -200,6 +198,10 @@ export const dish = lazy(() =>
     [0, 0.34],
   ]),
 );
+/** Lying on its deck it never shows its underside, so its foot is flat. */
+export const dish = dished([[0, 0]]);
+/** Stood on its edge it shows the ring of its foot. */
+export const ringedDish = dished([[0, 0.12], [0.24, 0.12], [0.26, 0]]);
 
 /** A relief or panel: a back slab and a raised field on its front. */
 export const slab = lazy(() => {

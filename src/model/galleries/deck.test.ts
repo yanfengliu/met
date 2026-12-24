@@ -7,6 +7,7 @@ import { vitrineGlass } from '../collection/material.js';
 import { MUSICIAN } from './berlin-profile.js';
 import { caseLines, labelled } from './case-labels.js';
 import { deck } from './deck.js';
+import { boxed } from './pedestal.js';
 import { galleryObjectSteps } from './steps.js';
 
 it('matches every glazed gallery deck to its own hood and fits the shadow to the foot of the amphora', () => {
@@ -17,7 +18,7 @@ it('matches every glazed gallery deck to its own hood and fits the shadow to the
   const m = new Matrix4();
   for (const step of timeline.steps) {
     for (const mesh of step.meshes) {
-      if (mesh.material !== deck && mesh.material !== vitrineGlass) continue;
+      if (mesh.material !== deck && mesh.material !== boxed && mesh.material !== vitrineGlass) continue;
       for (let i = 0; i < mesh.count; i++) {
         const id = timeline.tagOf(mesh, i)?.id;
         if (!id) throw new Error('Untagged support');

@@ -11,7 +11,8 @@ import type { Kit, StepDef } from '../../build/types.js';
 import { doorTag } from '../doors.js';
 import { palette } from '../palette.js';
 import { PLINTH_WIDTH } from '../lib/column.js';
-import { doorUnit, MeshBuilder, windowUnit } from '../lib/index.js';
+import { doorUnit, MeshBuilder, windowUnit, type WindowParams } from '../lib/index.js';
+import { inOpening, strip } from '../lib/shown.js';
 import { sweepInto } from '../lib/sweep.js';
 import type { DoorParts } from '../lib/window.js';
 import { archDressing, entranceDressing } from './arch-parts.js';
@@ -134,8 +135,8 @@ const WINDOW_SILL_Y = MAIN + 1.35;
 const SCREEN_D = 0.5;
 
 const merged = new Map<string, { metal: THREE.BufferGeometry; glass: THREE.BufferGeometry }>();
-/** A window unit's frame and bars as one metal geometry (they share a material, so one mesh), with its glass. */
-function glazed(params: Parameters<typeof windowUnit>[0]): { metal: THREE.BufferGeometry; glass: THREE.BufferGeometry } {
+/** A window unit's frame and bars as one metal geometry (they share a material, so one mesh), with its glass. `free` if the outer sides of its frame show. */
+function glazed(params: WindowParams & { readonly frame: number }, free = false): { metal: THREE.BufferGeometry; glass: THREE.BufferGeometry } {
   const key = JSON.stringify(params);
   const hit = merged.get(key);
   if (hit !== undefined) return hit;
@@ -143,7 +144,9 @@ function glazed(params: Parameters<typeof windowUnit>[0]): { metal: THREE.Buffer
   const b = new MeshBuilder();
   b.append(unit.frame);
   b.append(unit.bars);
-  const made = { metal: b.build(), glass: unit.glass };
+  const inner = params.width / 2 - params.frame;
+  const metal = free ? strip(b.build(), ['-x', -inner], ['+x', inner]) : inOpening(b.build(), params.width, params.frame);
+  const made = { metal, glass: unit.glass };
   merged.set(key, made);
   return made;
 }
@@ -279,7 +282,7 @@ export const archSteps: readonly StepDef[] = [
             return;
           }
           const m = at(x + (a + b) / 2, bottom, SCREEN_Z + 0.07);
-          const unit = glazed({ width, height: SCREEN_HEAD_Y - bottom, cols: 2, rows: 4, frame: 0.09, bar: 0.05, depth: 0.14 });
+          const unit = glazed({ width, height: SCREEN_HEAD_Y - bottom, cols: 2, rows: 4, frame: 0.09, bar: 0.05, depth: 0.14 }, true);
           kit.add(unit.metal, hunt.latticeBronze, m);
           kit.add(unit.glass, palette.glassDark, m);
         });

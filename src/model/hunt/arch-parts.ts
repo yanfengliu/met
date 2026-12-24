@@ -10,6 +10,7 @@ import * as THREE from 'three';
 
 import { along, ProfilePen, type V3 } from '../lib/index.js';
 import { cached } from '../lib/cache.js';
+import { against } from '../lib/shown.js';
 import { sweepInto } from '../lib/sweep.js';
 import { archPath, CarvedBuilder, studInto } from './carve.js';
 import { ARCH_CLEAR_X, ARCH_INNER_SPAN, ARCH_OUTER_SPAN, ARCH_SKIN, ARCH_SPRING_Y, IMPOST_H, IMPOST_REACH_X, LANDING, MAIN, SCREEN_ENTABLATURE_TOP_Y, SCREEN_HEAD_Y, SCREEN_PILASTER } from './dims.js';
@@ -19,10 +20,11 @@ const HALF = ARCH_INNER_SPAN / 2;
 const OUTER = ARCH_OUTER_SPAN / 2;
 const Z = new THREE.Vector3(0, 0, 1);
 
-/** Studs round an arch: `count` of them at radius `r` and depth `z`, `rt` by `rr` in half-size round and across the ring. */
-function ringOfStuds(b: CarvedBuilder, r: number, z: number, count: number, rt: number, rr: number, h: number, sides: number, turn: number): void {
+/** Studs round an arch: `count` of them at radius `r` and depth `z`, `rt` by `rr` in half-size round and across the ring, but none within `key` metres of the crown, where the keystone lies over them. */
+function ringOfStuds(b: CarvedBuilder, r: number, z: number, count: number, rt: number, rr: number, h: number, sides: number, turn: number, key: number): void {
   for (let k = 0; k < count; k++) {
     const a = (Math.PI * (k + 0.5)) / count;
+    if (Math.abs(r * Math.cos(a)) < key) continue;
     const radial = new THREE.Vector3(Math.cos(a), Math.sin(a), 0);
     // Round the ring first, then across it inward: their cross product is +Z.
     const round = new THREE.Vector3().crossVectors(radial, Z);
@@ -47,13 +49,14 @@ function outerRing(b: CarvedBuilder): void {
     return d > 0.27 && d < 0.39 && z < 0.14 ? 0.45 : 0.05;
   };
   b.joints = 'upright';
-  sweepInto(b, profile, archPath(OUTER, 0, 40), { up: [0, 0, 1] });
+  // Its back is on the wall.
+  sweepInto(b, profile, archPath(OUTER, 0, 40), { up: [0, 0, 1], omit: [0] });
   b.joints = 'none';
   // Eggs 0.12 m apart, beads 0.13 m apart (front-axis: eight or nine eggs a metre round the outer edge).
   b.soot = 0.1;
-  ringOfStuds(b, OUTER + 0.63, 0.15, 152, 0.043, 0.075, 0.06, 6, 0);
+  ringOfStuds(b, OUTER + 0.63, 0.15, 152, 0.043, 0.075, 0.06, 6, 0, 0.46);
   b.soot = 0.02;
-  ringOfStuds(b, OUTER + 0.33, 0.115, 128, 0.048, 0.042, 0.05, 4, Math.PI / 4);
+  ringOfStuds(b, OUTER + 0.33, 0.115, 128, 0.048, 0.042, 0.05, 4, Math.PI / 4, 0.37);
 }
 
 /**
@@ -70,7 +73,8 @@ function innerRing(b: CarvedBuilder): void {
   const mark = b.vertexCount;
   b.joints = 'all';
   b.soot = (x, y, z) => (z < 0.055 && Math.hypot(x, Math.max(0, y)) - r > 0.2 ? 0.4 : 0.03);
-  sweepInto(b, profile, archPath(r, LANDING - ARCH_SPRING_Y, 40), { up: [0, 0, 1] });
+  // Its inner end stands on the screen, and the back of the ring on the wall.
+  sweepInto(b, profile, archPath(r, LANDING - ARCH_SPRING_Y, 40), { up: [0, 0, 1], omit: [0, 2] });
   b.transform(mark, new THREE.Matrix4().makeTranslation(0, 0, -ARCH_SKIN));
 }
 
@@ -94,12 +98,12 @@ function impost(b: CarvedBuilder, side: 1 | -1): void {
     return pz < -0.02 ? level + 0.08 : level;
   };
   b.joints = 'upright';
-  sweepInto(b, profile, path);
+  sweepInto(b, profile, path, { omit: [-1] });
   b.joints = 'none';
   b.soot = 0.12;
   for (const m of along(path, 0.145, { margin: 0.1, outward: 0.15 })) {
     const mark = b.vertexCount;
-    b.box([-0.045, 0.735, -0.004], [0.045, 0.865, 0.075]);
+    b.box([-0.045, 0.735, -0.004], [0.045, 0.865, 0.075], ['-z']);
     b.transform(mark, m);
   }
   const wash = [[near, 0], [near - 0.38, 0], [near, 0.62]] as const;
@@ -108,7 +112,6 @@ function impost(b: CarvedBuilder, side: 1 | -1): void {
   b.soot = 0.45;
   const faces = [
     [corner(0, z1), corner(2, z1), corner(1, z1)],
-    [corner(1, z0), corner(2, z0), corner(0, z0)],
     [corner(1, z1), corner(2, z1), corner(2, z0), corner(1, z0)],
     [corner(2, z1), corner(0, z1), corner(0, z0), corner(2, z0)],
     [corner(0, z1), corner(1, z1), corner(1, z0), corner(0, z0)],
@@ -126,7 +129,8 @@ export function archDressing(): THREE.BufferGeometry {
     impost(b, 1);
     impost(b, -1);
     b.include(tympanum(), new THREE.Matrix4().makeTranslation(0, 0, LUNETTE_FACE_Z));
-    return b.build();
+    // The imposts' inner ends are on the inner order, the lunette's sill's in the jambs.
+    return against(b.build(), ['-z', -ARCH_SKIN, undefined, [-IMPOST_H, 0]], ['-x', -ARCH_CLEAR_X], ['+x', ARCH_CLEAR_X]);
   });
 }
 
@@ -163,7 +167,7 @@ function doorEntablature(b: CarvedBuilder): void {
   const n = 63;
   for (let k = 0; k < n; k++) {
     const x = -HALF + (ARCH_INNER_SPAN * (k + 0.5)) / n;
-    b.box([x - 0.043, y0 + 1.03, FACE + 0.045], [x + 0.043, y0 + 1.165, FACE + 0.115]);
+    b.box([x - 0.043, y0 + 1.03, FACE + 0.045], [x + 0.043, y0 + 1.165, FACE + 0.115], ['-z']);
   }
   // Seven bosses hang on the lower fascia's edge (front-axis: at 0, ±1.25, ±2.5 and ±3.75 m).
   b.soot = 0.1;
@@ -180,9 +184,9 @@ function doorPilasters(b: CarvedBuilder): void {
     const [near, far] = [s * (HALF - SCREEN_PILASTER), s * HALF];
     const turn = (y: number): V3[] => (s === 1 ? [[near, y, FACE - 0.5], [near, y, FACE], [far, y, FACE]] : [[far, y, FACE], [near, y, FACE], [near, y, FACE - 0.5]]);
     b.soot = (_x, y) => (y > y1 - 0.02 ? 0.4 : y > y1 - 0.38 ? 0.16 : 0.08);
-    sweepInto(b, cap, turn(y1 - 0.42));
+    sweepInto(b, cap, turn(y1 - 0.42), { omit: [-1] });
     b.soot = (_x, y) => (y < y0 + 0.12 ? 0.25 : 0.12);
-    sweepInto(b, base, turn(y0), { profileCreaseDeg: 50 });
+    sweepInto(b, base, turn(y0), { profileCreaseDeg: 50, omit: [-1] });
   }
 }
 
@@ -192,6 +196,7 @@ export function entranceDressing(): THREE.BufferGeometry {
     const b = new CarvedBuilder();
     doorEntablature(b);
     doorPilasters(b);
-    return b.build();
+    // Their ends are in the jambs.
+    return against(b.build(), ['-x', -HALF], ['+x', HALF]);
   });
 }

@@ -14,6 +14,7 @@ import { cached } from '../lib/cache.js';
 import { CORINTHIAN_HEIGHT } from '../lib/capital-corinthian.js';
 import { columnParts, pilasterParts, ProfilePen } from '../lib/index.js';
 import { shaftEnds, shaftRadius, type ShaftSpec } from '../lib/shaft.js';
+import { against, seenAt } from '../lib/shown.js';
 import { latheInto } from '../lib/sweep.js';
 import { CarvedBuilder, studInto } from './carve.js';
 import { carvedGridInto, stemInto, STRANDS, voluteInto, type Vec2 } from './relief.js';
@@ -29,6 +30,8 @@ interface Cut {
   readonly ends: readonly number[];
   readonly rings: number;
   readonly ribs: 1 | 2;
+  /** Steps over the astragal's half round. */
+  readonly roll: number;
   /** Which flutes are cut, numbered from +Z toward +X; all of them if not given. Where none is, the shaft stays round, in facets two flutes wide. */
   readonly fluted?: (k: number) => boolean;
   /** What widens over the shaft's head, up from its top, in one surface with it. */
@@ -137,12 +140,12 @@ function shaftInto(b: CarvedBuilder, spec: ShaftSpec, y0: number, cut: Cut): voi
   if (cut.crown !== undefined) {
     const over = cut.crown.map(([r, y, out, up]): Ring => [r, y0 + H + y, out, up]);
     const [r = r1, y = y0 + H] = over.at(-1) ?? [];
-    ringsInto(b, turns, [[shaftRadius(spec, stop), y0 + stop, 1, 0], [r1, y0 + neck + ends.neck, 1, 0], ...rollRings(r1, y0 + neck + ends.neck, y0 + H, bold, 3), ...over]);
+    ringsInto(b, turns, [[shaftRadius(spec, stop), y0 + stop, 1, 0], [r1, y0 + neck + ends.neck, 1, 0], ...rollRings(r1, y0 + neck + ends.neck, y0 + H, bold, cut.roll), ...over]);
     discInto(b, turns, r, y, true);
     return;
   }
-  const roll = Array.from({ length: 5 }, (_, k): Ring => {
-    const a = ((k - 2) * Math.PI) / 4;
+  const roll = Array.from({ length: cut.roll + 1 }, (_, k): Ring => {
+    const a = (k / cut.roll - 0.5) * Math.PI;
     return [r1 + bold * Math.cos(a), y0 + middle + (ends.astragal / 2) * Math.sin(a), Math.cos(a) / bold, Math.sin(a) / (ends.astragal / 2)];
   });
   b.soot = (_x, y) => (y > y0 + middle + 0.3 * ends.astragal ? 0.4 : 0.08);
@@ -223,13 +226,13 @@ function greatCapitalInto(b: CarvedBuilder): void {
       // A stem leaves the leaves, leans out and winds into the corner's volute; a smaller one winds inward.
       stemInto(b, [v3(s * 0.17, 0.72, 0.7), v3(s * 0.23, 0.9, 0.73), v3(s * 0.36, 1.08, 0.75), v3(s * 0.52, 1.225, 0.76), v3(s * 0.67, 1.24, 0.77)], (k) => [0.05, 0.06, 0.055, 0.05, 0.045][k] ?? 0.05, STRANDS);
       const turned = b.vertexCount;
-      voluteInto(b, 0, 0, 0, 0.165, 0.1, s === 1 ? 1 : -1, { spokes: 10, start: Math.PI / 2 });
+      voluteInto(b, 0, 0, 0, 0.165, 0.1, s === 1 ? 1 : -1, { spokes: 10, start: Math.PI / 2, backShows: true });
       b.transform(turned, new THREE.Matrix4().makeRotationY((s * Math.PI) / 7).setPosition(s * 0.66, 1.115, 0.7));
-      voluteInto(b, s * 0.115, 1.12, 0.74, 0.085, 0.1, s === 1 ? -1 : 1, { spokes: 8, start: Math.PI / 2 });
+      voluteInto(b, s * 0.115, 1.12, 0.74, 0.085, 0.1, s === 1 ? -1 : 1, { spokes: 8, start: Math.PI / 2, backShows: true });
     }
     // Between the inner volutes a palmette climbs to the flower on the abacus.
     b.soot = 0.12;
-    studInto(b, v3(0, 0.92, 0.74), v3(1, 0, 0), Y, 0.1, 0.2, 0.11, 6, { sink: 0.06 });
+    studInto(b, v3(0, 0.92, 0.74), v3(1, 0, 0), Y, 0.1, 0.2, 0.11, 6, { sink: 0.06, backShows: true });
     b.soot = 0.18;
     studInto(b, v3(0, 1.38, 0.76), v3(1, 0, 0), Y, 0.14, 0.15, 0.13, 8, { sink: 0.06, lean: 0.5 });
     studInto(b, v3(0, 1.22, 0.77), v3(1, 0, 0), Y, 0.055, 0.11, 0.09, 6, { sink: 0.06 });
@@ -263,10 +266,11 @@ export function greatColumn(D: number, upper: number, height: number): THREE.Buf
     b.joints = 'none';
     atticInto(b, D, 48);
     const shaft = height - D / 2 - CAPITAL_H;
-    shaftInto(b, { diameter: D, height: shaft, taper: upper / D, fluted: true, flutes: FLUTES, detail: 'medium' }, D / 2, { across: 3, ends: [0, 0.2, 0.55, 1], rings: 2, ribs: 1 });
+    shaftInto(b, { diameter: D, height: shaft, taper: upper / D, fluted: true, flutes: FLUTES, detail: 'medium' }, D / 2, { across: 3, ends: [0, 0.2, 0.55, 1], rings: 2, ribs: 1, roll: 2 });
     const mark = b.vertexCount;
     greatCapitalInto(b);
     b.transform(mark, new THREE.Matrix4().makeTranslation(0, height - CAPITAL_H, 0));
+    // Whole: leaving out what no one sees of it takes 16 ms at the start and spares 2,368 triangles in all.
     return b.build();
   });
 }
@@ -295,9 +299,9 @@ function flatCapitalInto(b: CarvedBuilder, half: number, front: number): void {
   for (const s of [1, -1] as const) {
     stemInto(b, [v3(s * 0.2, 0.72, front + 0.08), v3(s * 0.27, 0.9, front + 0.12), v3(s * 0.42, 1.08, front + 0.16), v3(s * 0.6, 1.225, front + 0.19), v3(s * 0.76, 1.24, front + 0.2)], (k) => [0.05, 0.06, 0.055, 0.05, 0.045][k] ?? 0.05, STRANDS);
     const turned = b.vertexCount;
-    voluteInto(b, 0, 0, 0, 0.165, 0.1, s === 1 ? 1 : -1, { spokes: 10, start: Math.PI / 2 });
+    voluteInto(b, 0, 0, 0, 0.165, 0.1, s === 1 ? 1 : -1, { spokes: 10, start: Math.PI / 2, backShows: true });
     b.transform(turned, new THREE.Matrix4().makeRotationY((s * Math.PI) / 7).setPosition(s * 0.78, 1.115, front + 0.14));
-    voluteInto(b, s * 0.13, 1.12, front + 0.15, 0.085, 0.1, s === 1 ? -1 : 1, { spokes: 8, start: Math.PI / 2 });
+    voluteInto(b, s * 0.13, 1.12, front + 0.15, 0.085, 0.1, s === 1 ? -1 : 1, { spokes: 8, start: Math.PI / 2, backShows: true });
   }
   b.soot = (_x, y) => (y > 1.52 ? 0.8 : y > 1.38 ? 0.12 : 0.2);
   const cover = (y: number, s: number): THREE.Vector3[] => [v3(-0.95 * s, y, 0), ...[-0.95, -0.55, 0, 0.55, 0.95].map((x) => v3(x * s, y, front + s * (0.19 + 0.17 * (x / 0.95) ** 2))), v3(0.95 * s, y, 0)];
@@ -328,7 +332,7 @@ export function greatPilaster(width: number, height: number, projection: number)
     const mark = b.vertexCount;
     flatCapitalInto(b, width / 2, projection);
     b.transform(mark, new THREE.Matrix4().makeTranslation(0, height - CAPITAL_H, 0));
-    return b.build();
+    return against(b.build(), ['-z', 0]);
   });
 }
 
@@ -342,10 +346,14 @@ export function doorColumn(D: number, height: number): THREE.BufferGeometry {
     const lib = columnParts({ order: 'ionic', diameter: D, height, detail: 'medium' });
     atticInto(b, D, 56);
     const fluted = (k: number): boolean => Math.abs(k - FLUTES / 2) > 1;
-    shaftInto(b, { diameter: D, height: height - 0.86 * D, taper: 5 / 6, fluted: true, flutes: FLUTES, detail: 'medium' }, D / 2, { across: 4, ends: [0, 0.12, 0.4, 1], rings: 2, ribs: 2, fluted });
+    shaftInto(b, { diameter: D, height: height - 0.86 * D, taper: 5 / 6, fluted: true, flutes: FLUTES, detail: 'medium' }, D / 2, { across: 4, ends: [0, 0.12, 0.4, 1], rings: 2, ribs: 2, roll: 4, fluted });
     b.soot = (x, y, z) => (y < height - 0.1 * D && Math.hypot(x, z) < 0.47 * D ? 0.3 : 0.08);
     b.append(lib.capital);
-    return b.build();
+    // The scrolls' and their eyes' flat backs lie in the rolls between them, up to where they rise over the rolls' tops; the abacus's back is on the pier.
+    const rolls = [0, height - 0.25 * D] as const;
+    const bare = against(b.build(), ['-z', 0.297 * D, undefined, rolls], ['+z', -0.297 * D, undefined, rolls], ['-z', 0.291 * D], ['+z', -0.291 * D], ['-z', -0.56 * D]);
+    // Visitors walk right past it, on the floor or a step or two lower outside, and look across at its head from the balcony over the hall.
+    return seenAt(bare, { eyes: 1.6, out: 0.3 }, { eyes: 1.1, out: 0.3 }, { eyes: 8.4, out: 6 });
   });
 }
 
@@ -378,11 +386,11 @@ export function hallColumn(D: number, height: number): THREE.BufferGeometry {
       return [neck + 0.1 * D * q, 0.14 * D * (1 - c), q / 0.1, -c / 0.14];
     });
     const fluted = (k: number): boolean => k <= 6 || k >= FLUTES - 6;
-    shaftInto(b, { diameter: D, height: foot - D / 2, taper: 5 / 6, fluted: true, flutes: FLUTES, detail: 'medium' }, D / 2, { across: 3, ends: [0, 0.4, 1], rings: 1, ribs: 1, fluted, crown });
+    shaftInto(b, { diameter: D, height: foot - D / 2, taper: 5 / 6, fluted: true, flutes: FLUTES, detail: 'medium' }, D / 2, { across: 3, ends: [0, 0.4, 1], rings: 1, ribs: 1, roll: 3, fluted, crown });
     const mark = b.vertexCount;
     for (const a of [-0.5, 0, 0.5]) {
       const out = v3(Math.sin(a), 0, Math.cos(a));
-      studInto(b, out.clone().multiplyScalar(0.49 * D).setY(0.075 * D), v3(Math.cos(a), 0, -Math.sin(a)), Y, 0.075 * D, 0.07 * D, 0.035 * D, 6, { sink: 0.02 * D });
+      studInto(b, out.clone().multiplyScalar(0.49 * D).setY(0.075 * D), v3(Math.cos(a), 0, -Math.sin(a)), Y, 0.075 * D, 0.07 * D, 0.035 * D, 6, { sink: 0.02 * D, backShows: true });
     }
     b.box([-0.43 * D, 0.12 * D, -0.28 * D], [0.43 * D, 0.27 * D, 0.28 * D]);
     for (const s of [-1, 1] as const) {
@@ -397,6 +405,8 @@ export function hallColumn(D: number, height: number): THREE.BufferGeometry {
     b.box([-0.54 * D, 0.27 * D, -0.54 * D], [0.54 * D, 0.31 * D, 0.54 * D]);
     b.box([-0.56 * D, 0.31 * D, -0.56 * D], [0.56 * D, 0.36 * D, 0.56 * D]);
     b.transform(mark, new THREE.Matrix4().makeTranslation(0, foot, 0));
-    return b.build();
+    // The banner's cloth is close behind the scrolls' plain ends, and the eyes' backs are in the rolls.
+    const scrolls = [foot, height] as const;
+    return against(b.build(), ['-z', -0.3 * D, undefined, scrolls], ['-z', 0.297 * D, undefined, scrolls]);
   });
 }

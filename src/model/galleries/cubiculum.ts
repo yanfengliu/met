@@ -165,16 +165,20 @@ class Fresco {
 
   /** Speckle and broader patches of faded pigment, fixed across builds. */
   finish(): DataTexture {
-    const data = new Uint8Array(this.colours.length * 4);
-    const wash = new Float32Array(this.width * 4);
+    const { colours, width } = this;
+    const data = new Uint8Array(colours.length * 4);
+    const wash = new Float32Array(width * 4);
     for (let x = 0; x < wash.length; x++) wash[x] = 8 * Math.sin(x * 0.07) + 5 * Math.sin(x * 0.29);
-    this.colours.forEach((c, i) => {
-      const x = i % this.width;
-      const y = Math.floor(i / this.width);
-      const patina = (wash[x + y] ?? 0) + (wash[x + 2 * y] ?? 0) + 35 * (this.random() - 0.5);
-      for (let k = 0; k < 3; k++) data[4 * i + k] = Math.max(0, Math.min(255, ((c >> (8 * (2 - k))) & 255) + patina));
-      data[4 * i + 3] = 255;
-    });
+    for (let i = 0, y = 0; i < colours.length; y++) {
+      for (let x = 0; x < width; x++, i++) {
+        const c = colours[i] ?? 0;
+        const patina = (wash[x + y] ?? 0) + (wash[x + 2 * y] ?? 0) + 35 * (this.random() - 0.5);
+        data[4 * i] = Math.max(0, Math.min(255, ((c >> 16) & 255) + patina));
+        data[4 * i + 1] = Math.max(0, Math.min(255, ((c >> 8) & 255) + patina));
+        data[4 * i + 2] = Math.max(0, Math.min(255, (c & 255) + patina));
+        data[4 * i + 3] = 255;
+      }
+    }
     const map = new DataTexture(data, this.width, 360);
     map.colorSpace = SRGBColorSpace;
     map.generateMipmaps = true;

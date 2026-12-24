@@ -32,18 +32,23 @@ export function curved(line: Line, every = 3): Point[] {
   return out;
 }
 
-/** How far a point lies from the stretch a to b, and from a whole line, metres. */
-export function segmentDistance(p: Point, a: Point, b: Point): number {
+/** The square of the distance from a point to the stretch a to b. */
+function segmentSquare(p: Point, a: Point, b: Point): number {
   const ex = b[0] - a[0];
   const ez = b[1] - a[1];
   const t = Math.min(1, Math.max(0, ((p[0] - a[0]) * ex + (p[1] - a[1]) * ez) / (ex * ex + ez * ez || 1)));
-  return Math.hypot(p[0] - (a[0] + t * ex), p[1] - (a[1] + t * ez));
+  const dx = p[0] - (a[0] + t * ex);
+  const dz = p[1] - (a[1] + t * ez);
+  return dx * dx + dz * dz;
 }
+
+/** How far a point lies from the stretch a to b, and from a whole line, metres. */
+export const segmentDistance = (p: Point, a: Point, b: Point): number => Math.sqrt(segmentSquare(p, a, b));
 
 export function polylineDistance(p: Point, line: readonly Point[]): number {
   let best = Number.POSITIVE_INFINITY;
-  for (let k = 1; k < line.length; k += 1) best = Math.min(best, segmentDistance(p, line[k - 1] ?? p, line[k] ?? p));
-  return best;
+  for (let k = 1; k < line.length; k += 1) best = Math.min(best, segmentSquare(p, line[k - 1] ?? p, line[k] ?? p));
+  return Math.sqrt(best);
 }
 
 /**

@@ -9,17 +9,17 @@
  * Walls: the wing builds its west wall on Z −97.2 (the Wallace Wing came later) and its north wall on X −88.1 west of Z −64.94 (the Kravis Wing came
  * later; frame.ts KRAVIS_EAST_Z); the McKim, Mead & White blocks build the lines Z −38.5 and X −88.1 east of it.
  */
-import { Matrix4 } from 'three';
+import { Matrix4, Vector3 } from 'three';
 
 import type { Kit, StepDef } from '../../build/types.js';
 import { GROUND_FLOOR_Y, KRAVIS_EAST_Z, MAIN_FLOOR_Y, ROCKEFELLER_GLASS_FACE_X, ROCKEFELLER_GLASS_RISE, ROCKEFELLER_GLASS_RUN, ROCKEFELLER_GLASS_SLOPE_DEG } from '../frame.js';
-import { hippedSkylight, laylight } from '../lib/index.js';
+import { hippedSkylight, laylight, MeshBuilder, sheet } from '../lib/index.js';
 import { palette } from '../palette.js';
 import { OUTER_WALL, ROCHE_SECOND_FLOOR_Y } from './blocks.js';
 import { mat } from './materials.js';
 import type { P2 } from './poly.js';
 import { clipEdges, partitionBoxes, sharedEdges, type Room } from './rooms.js';
-import { at, bar, boxAt, paneMatrix, prism, UNIT_BOX, UNIT_TRIANGLE, wallAlong } from './shapes.js';
+import { at, bar, boxAt, OPEN_BAR, OPEN_PANEL, paneMatrix, prism, UNDERGROUND, UNIT_BOX, UNIT_TRIANGLE, wallAlong } from './shapes.js';
 
 const CHAPTER = 'roche-south-1990' as const;
 const YEAR = '1982';
@@ -79,7 +79,7 @@ function glassPoint(s: number, z: number): [number, number, number] {
 
 function foundations(kit: Kit): void {
   const footing = (a: P2, b: P2): void => {
-    kit.add(UNIT_BOX, mat.concrete, wallAlong(a, b, FOOTING_Y, GROUND_FLOOR_Y - SLAB, 2.0));
+    kit.add(UNDERGROUND, mat.concrete, wallAlong(a, b, FOOTING_Y, GROUND_FLOOR_Y - SLAB, 2.0));
   };
   footing([X0, Z_EAST], [X0, Z_WEST]);
   footing([X0, Z_WEST], [X1, Z_WEST]);
@@ -227,34 +227,29 @@ function leanTo(kit: Kit): void {
   kit.add(LEAN_LAYLIGHT.glass, mat.laylight, under);
 }
 
+/** The posts part the wall into its panes; the level bars, the glass and the opaque row at its top run its whole length between them. */
 function glassWall(kit: Kit): void {
-  const zs = Array.from({ length: GLASS_COLS + 1 }, (_, j) => Z_IN + ((Z_EAST - Z_IN) * j) / GLASS_COLS);
-  const lift = 0.02;
-  const lifted = (p: [number, number, number]): [number, number, number] => [p[0] + OUT[0] * lift, p[1] + OUT[1] * lift, p[2]];
   for (let j = 0; j <= GLASS_COLS; j++) {
-    const z = zs[j] ?? Z_IN;
+    const z = Z_IN + ((Z_EAST - Z_IN) * j) / GLASS_COLS;
     kit.add(UNIT_BOX, mat.steel, bar(glassPoint(0, z), glassPoint(1, z), 0.06, 0.16, OUT));
-    if (j === GLASS_COLS) break;
-    const z1 = zs[j + 1] ?? z;
-    for (let i = 0; i <= GLASS_ROWS; i++) {
-      const s = i / GLASS_ROWS;
-      kit.add(UNIT_BOX, mat.steel, bar(glassPoint(s, z), glassPoint(s, z1), 0.06, 0.16, OUT));
-      if (i === GLASS_ROWS) break;
-      const s1 = (i + 1) / GLASS_ROWS;
-      if (i === GLASS_ROWS - 1) {
-        // The opaque top row of the 2025 wall: a fritted spandrel panel.
-        const mid = (z + z1) / 2;
-        kit.add(UNIT_BOX, mat.spandrel, bar(glassPoint(s, mid), glassPoint(s1, mid), z1 - z, 0.03, OUT));
-        continue;
-      }
-      const a = lifted(glassPoint(s, z));
-      const b = lifted(glassPoint(s, z1));
-      const c = lifted(glassPoint(s1, z1));
-      const d = lifted(glassPoint(s1, z));
-      kit.add(UNIT_TRIANGLE, mat.glassFritted, paneMatrix(a, b, c));
-      kit.add(UNIT_TRIANGLE, mat.glassFritted, paneMatrix(a, c, d));
-    }
   }
+  for (let i = 0; i <= GLASS_ROWS; i++) {
+    const s = i / GLASS_ROWS;
+    kit.add(OPEN_BAR, mat.steel, bar(glassPoint(s, Z_IN), glassPoint(s, Z_EAST), 0.06, 0.16, OUT));
+  }
+  const top = (GLASS_ROWS - 1) / GLASS_ROWS;
+  // The opaque top row of the 2025 wall: fritted spandrel panels.
+  const mid = (Z_IN + Z_EAST) / 2;
+  kit.add(OPEN_PANEL, mat.spandrel, bar(glassPoint(top, mid), glassPoint(1, mid), Z_EAST - Z_IN, 0.03, OUT));
+  const lift = 0.02;
+  const lifted = (s: number, z: number): [number, number, number] => {
+    const p = glassPoint(s, z);
+    return [p[0] + OUT[0] * lift, p[1] + OUT[1] * lift, p[2]];
+  };
+  // The glass is a shape of its own, not two unit triangles: a piece's box is its shape's box turned into place, and half of a slanted unit square would reach far above the roof.
+  const glass = new MeshBuilder();
+  glass.polygon([lifted(0, Z_IN), lifted(0, Z_EAST), lifted(top, Z_EAST), lifted(top, Z_IN)].map((p) => new Vector3(...p)));
+  kit.add(sheet(glass.build()), mat.glassFritted, new Matrix4());
 }
 
 

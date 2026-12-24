@@ -7,6 +7,7 @@ import type { Kit } from '../../build/types.js';
 import { carvingMaterial } from '../collection/sculpture/far.js';
 import { MAIN_FLOOR_Y } from '../frame.js';
 import { MeshBuilder } from '../lib/index.js';
+import { seenAt } from '../lib/shown.js';
 import { areaMaterials } from './materials.js';
 import { COURT_AXIS_Z } from './plan.js';
 import { memo } from './shapes.js';
@@ -171,7 +172,8 @@ function build(): readonly BufferGeometry[] {
   lanterns(metal, glass, light);
   const bronzePart = metal.build().scale(.001, .001, .001);
   patina(bronzePart);
-  return [bronzePart, glass.build().scale(.001, .001, .001), light.build().scale(.001, .001, .001)];
+  // A visitor walks up to the foot and under the arms, and looks across at the lanterns from the court's balconies.
+  return [seenAt(bronzePart, { eyes: 1.6, out: 0.25 }, { eyes: 6.5, out: 4 }), glass.build().scale(.001, .001, .001), light.build().scale(.001, .001, .001)];
 }
 
 export function courtStandards(kit: Kit): void {

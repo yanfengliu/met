@@ -11,6 +11,7 @@ import type { BufferGeometry } from 'three';
 
 import type { Kit, StepDef } from '../../build/types.js';
 import { hippedSkylight, MeshBuilder, sheet } from '../lib/index.js';
+import { against } from '../lib/shown.js';
 import { palette } from '../palette.js';
 import { skyGlass } from '../roofscape/sky-glass.js';
 import { END_ROOF_Y, LEVEL_2_NORTH, SLAB } from './dims.js';
@@ -145,7 +146,8 @@ function latticeWindow(): BufferGeometry {
     const v = f + ((s - 2 * f) * k) / 6;
     b.box([-s / 2 + f, v - 0.015, 0.02], [s / 2 - f, v + 0.015, 0.06]);
   }
-  latticeCache = b.build();
+  // Its back is on the wall, and the bars' ends are in the frame.
+  latticeCache = against(b.build(), ['-z', 0], ['-z', 0.02], ['-x', f - s / 2], ['+x', s / 2 - f]);
   return latticeCache;
 }
 

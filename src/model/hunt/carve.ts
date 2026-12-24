@@ -100,9 +100,10 @@ export function archPath(radius: number, foot: number, segments: number): V3[] {
 
 /**
  * A stud: a low dome over a polygon of `sides` corners, `ru` by `rv` in half-size along `u` and `v`, rising `h` along u × v from `centre`. Its rim stands
- * `sink` below, so it can sit in the surface under it. `lean` is how far the rim's normals lie over, 0 upright to 1 flat out.
+ * `sink` below, so it can sit in the surface under it, which hides its floor; `backShows` says that it does not. `lean` is how far the rim's normals lie over,
+ * 0 upright to 1 flat out.
  */
-export function studInto(b: MeshBuilder, centre: THREE.Vector3, u: THREE.Vector3, v: THREE.Vector3, ru: number, rv: number, h: number, sides: number, options: { sink?: number; turn?: number; lean?: number } = {}): void {
+export function studInto(b: MeshBuilder, centre: THREE.Vector3, u: THREE.Vector3, v: THREE.Vector3, ru: number, rv: number, h: number, sides: number, options: { sink?: number; turn?: number; lean?: number; backShows?: boolean } = {}): void {
   const n = new THREE.Vector3().crossVectors(u, v);
   const sink = options.sink ?? 0.01;
   const lean = options.lean ?? 0.75;
@@ -122,7 +123,11 @@ export function studInto(b: MeshBuilder, centre: THREE.Vector3, u: THREE.Vector3
   p.copy(centre).addScaledVector(n, h);
   const top = b.vertexAt(p, n);
   for (let k = 0; k < sides; k++) b.triangle(rim[k] ?? 0, rim[(k + 1) % sides] ?? 0, top);
-  for (let k = 1; k < sides - 1; k++) b.triangle(floor[0] ?? 0, floor[k + 1] ?? 0, floor[k] ?? 0);
+  const back = (): void => {
+    for (let k = 1; k < sides - 1; k++) b.triangle(floor[0] ?? 0, floor[k + 1] ?? 0, floor[k] ?? 0);
+  };
+  if (options.backShows === true) back();
+  else b.back(back);
 }
 
 /** A bar from `a` to `c`, both in one plane of constant z, `width` wide with a ridge `h` proud of that plane toward +Z: three flanks and two ends. */

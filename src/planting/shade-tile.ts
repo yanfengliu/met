@@ -7,6 +7,8 @@ import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } f
 import { seeded } from '../model/site/random.js';
 
 const SIDE = 128;
+/** How far a cluster's scallops reach out of its oval and into it, as a share of it. */
+const LOBE = 0.22;
 /** Metres one tile covers. */
 export const SHADE_TILE = 3.2;
 
@@ -27,12 +29,15 @@ class Clusters {
     const s = Math.sin(turn);
     const reach = Math.ceil(long * 1.4);
     for (let j = -reach; j <= reach; j += 1) {
+      const row = ((Math.floor(y) + j + 4 * side) % side) * side;
       for (let i = -reach; i <= reach; i += 1) {
         const u = (i * c + j * s) / long;
         const v = (j * c - i * s) / (long * thin);
-        const edge = 1 + 0.22 * Math.sin(lobes * Math.atan2(v, u) + phase);
-        const at = ((Math.floor(y) + j + 4 * side) % side) * side + ((Math.floor(x) + i + 4 * side) % side);
-        inside[at] = Math.max(inside[at] ?? -1, edge - Math.hypot(u, v));
+        const at = row + ((Math.floor(x) + i + 4 * side) % side);
+        const out = Math.sqrt(u * u + v * v);
+        const known = inside[at] ?? -1;
+        // Most texels lie beyond the furthest scallop, or deeper in another cluster.
+        if (1 + LOBE - out > known) inside[at] = Math.max(known, 1 + LOBE * Math.sin(lobes * Math.atan2(v, u) + phase) - out);
       }
     }
   }

@@ -5,7 +5,9 @@
  * The two signal posts before the steps follow Schneider 2019 (docs/research/exterior-images.md); the rest follow the city's standard patterns by eye.
  */
 import { Matrix4 } from 'three';
+import type { BufferGeometry } from 'three';
 
+import { geometryOf } from './arrays.js';
 import { CoatBuilder, FINISH, coat } from './coat.js';
 import type { Coat, P3 } from './coat.js';
 import { write } from './letters.js';
@@ -36,6 +38,21 @@ export interface Placed {
 export function assemble(list: readonly Placed[], b = new CoatBuilder()): CoatBuilder {
   for (const { piece, x, y, z, turn } of list) placed(b, x, y, z, turn, () => { piece(b); });
   return b;
+}
+
+/** The same without the faces that no one can see (`CoatBuilder.bare`): each piece is made once and copied to its places. */
+export function assembleBare(list: readonly Placed[]): BufferGeometry {
+  const made = new Map<Piece, CoatBuilder>();
+  return geometryOf(CoatBuilder.copies(list.map(({ piece, x, y, z, turn }) => {
+    let one = made.get(piece);
+    if (one === undefined) {
+      one = new CoatBuilder();
+      piece(one);
+      one.bare();
+      made.set(piece, one);
+    }
+    return [one, new Matrix4().makeRotationY(turn).setPosition(x, y, z)];
+  })));
 }
 
 /** What a signal's lamp says: the three lenses from the top down, and the walker's hand and figure. */

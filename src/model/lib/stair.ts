@@ -23,6 +23,8 @@ export interface StairFlightParams {
   tread?: number;
   /** How far each tread's front edge overhangs the riser below, metres. Default 0.02. */
   nosing?: number;
+  /** Whether the ends of all steps are drawn: false for a flight between parapets, which hide them but for the first step's and leave the slope under them open to sight. Default true. */
+  ends?: boolean;
   /** A cheek wall at each side, or none. Default none. */
   cheeks?: { width?: number; height?: number } | false;
 }
@@ -36,13 +38,14 @@ export interface StairFlight {
 
 /**
  * Extrudes a side profile in (z, y), counter-clockwise seen from +X, across x ∈ [x0, x1], as a closed solid: both sides and every edge's face, the
- * underside on y = 0 too, so a line through the solid crosses it an even number of times (the walk's check for a walker built into it reads that).
+ * underside on y = 0 too, so a line through the solid crosses it an even number of times (the walk's check for a walker built into it reads that). `side` is
+ * what is drawn of the two sides, all of the profile unless given.
  */
-function extrudeX(b: MeshBuilder, profile: readonly V2[], x0: number, x1: number): void {
+function extrudeX(b: MeshBuilder, profile: readonly V2[], x0: number, x1: number, side = profile): void {
   // (z, y) on axes (+Z, +Y) faces Z × Y = −X: the x0 side as is; the x1 side mirrors y onto −Y to face +X.
-  b.planar(profile, [], new THREE.Vector3(x0, 0, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0));
+  b.planar(side, [], new THREE.Vector3(x0, 0, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0));
   b.planar(
-    profile.map(([z, y]) => [z, -y] as const),
+    side.map(([z, y]) => [z, -y] as const),
     [],
     new THREE.Vector3(x1, 0, 0),
     new THREE.Vector3(0, 0, 1),
@@ -66,6 +69,7 @@ export function stairFlight(params: StairFlightParams): StairFlight {
     riser: positive(part, 'riser', params.riser ?? 0.15),
     tread: positive(part, 'tread', params.tread ?? 0.4),
     nosing: params.nosing ?? 0.02,
+    ends: params.ends ?? true,
     cheeks: c,
   };
   require(part, full.nosing >= 0 && full.nosing < full.tread / 3, `nosing ${String(full.nosing)} must be from 0 to a third of the tread (${(full.tread / 3).toFixed(3)}).`);
@@ -84,7 +88,8 @@ export function stairFlight(params: StairFlightParams): StairFlight {
     }
     profile.push([-steps * t, steps * r]);
     const b = new MeshBuilder();
-    extrudeX(b, profile, -full.width / 2, full.width / 2);
+    // Without the others' ends a side ends in the line through the steps' inner corners, from the first step to the top's back edge.
+    extrudeX(b, profile, -full.width / 2, full.width / 2, full.ends ? profile : [...profile.slice(0, nosing > 0 ? 6 : 4), [-steps * t, steps * r]]);
     const out: { steps: THREE.BufferGeometry; cheeks?: THREE.BufferGeometry } = { steps: b.build() };
     if (full.cheeks !== null) {
       const front = 0.3;

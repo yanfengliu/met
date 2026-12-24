@@ -6,12 +6,24 @@
  */
 import * as THREE from 'three';
 
+import { bounded } from './bounds.js';
+
 export type V2 = readonly [number, number];
 export type V3 = readonly [number, number, number];
 
 const scratchA = new THREE.Vector3();
 const scratchB = new THREE.Vector3();
 const scratchC = new THREE.Vector3();
+
+/** The numbers of an attribute, one vertex after the other. */
+function numbers(of: THREE.BufferAttribute | THREE.InterleavedBufferAttribute): ArrayLike<number> {
+  if (of instanceof THREE.BufferAttribute && !of.normalized) return of.array;
+  return Float64Array.from({ length: of.count * of.itemSize }, (_, k) => of.getComponent(Math.floor(k / of.itemSize), k % of.itemSize));
+}
+
+/** Whether two corners are one point: nearer than a nanometre, less than a turn about an axis leaves of a radius of nothing. */
+const alike = (p: THREE.Vector3 | undefined, q: THREE.Vector3 | undefined): boolean =>
+  p !== undefined && q !== undefined && Math.abs(p.x - q.x) < 1e-9 && Math.abs(p.y - q.y) < 1e-9 && Math.abs(p.z - q.z) < 1e-9;
 
 /** Newell's normal of a polygon given counter-clockwise from its front; zero for a degenerate polygon. */
 export function polygonNormal(points: readonly THREE.Vector3[], target = new THREE.Vector3()): THREE.Vector3 {
@@ -39,15 +51,25 @@ export interface GridOptions {
   flattest?: boolean;
 }
 
+/** Numbers that a vertex takes: its position, its normal and its uv. */
+const EACH = 8;
+/** Rooms that builders have outgrown, by their size, for the next ones: taking new memory costs more than writing the vertices. */
+const outgrown = new Map<number, Float64Array[]>();
+
+/** Room for `size` numbers, which may hold old ones. */
+const roomFor = (size: number): Float64Array => outgrown.get(size)?.pop() ?? new Float64Array(size);
+
 export class MeshBuilder {
-  private readonly positions: number[] = [];
-  private readonly normals: number[] = [];
-  private readonly uvs: number[] = [];
+  /** The vertices, EACH numbers for every one, and room for more: it doubles when it is full. */
+  private data = roomFor(96 * EACH);
+  private used = 0;
   private readonly indices: number[] = [];
+  /** Runs of `indices` that `back` added. */
+  private readonly backs: [number, number][] = [];
 
   /** Vertices added so far; use it as a mark for `transform`. */
   get vertexCount(): number {
-    return this.positions.length / 3;
+    return this.used;
   }
 
   get triangleCount(): number {
@@ -56,12 +78,27 @@ export class MeshBuilder {
 
   /** Adds one vertex. The normal is normalised here; a zero normal falls back to +Y so no vertex ever carries NaN. */
   vertex(x: number, y: number, z: number, nx: number, ny: number, nz: number, u = 0, v = 0): number {
-    const length = Math.hypot(nx, ny, nz);
-    if (length > 1e-12) this.normals.push(nx / length, ny / length, nz / length);
-    else this.normals.push(0, 1, 0);
-    this.positions.push(x, y, z);
-    this.uvs.push(u, v);
-    return this.vertexCount - 1;
+    const k = EACH * this.used;
+    if (k === this.data.length) {
+      const [full, more] = [this.data, roomFor(2 * k)];
+      more.set(full);
+      this.data = more;
+      const others = outgrown.get(k);
+      if (others === undefined) outgrown.set(k, [full]);
+      else others.push(full);
+    }
+    const d = this.data;
+    const length = Math.sqrt(nx * nx + ny * ny + nz * nz);
+    const some = length > 1e-12;
+    d[k] = x;
+    d[k + 1] = y;
+    d[k + 2] = z;
+    d[k + 3] = some ? nx / length : 0;
+    d[k + 4] = some ? ny / length : 1;
+    d[k + 5] = some ? nz / length : 0;
+    d[k + 6] = u;
+    d[k + 7] = v;
+    return this.used++;
   }
 
   vertexAt(p: THREE.Vector3, n: THREE.Vector3, u = 0, v = 0): number {
@@ -77,6 +114,16 @@ export class MeshBuilder {
     this.indices.push(a, b, c, a, c, d);
   }
 
+  /**
+   * Adds with `add` the back of a part that is let into whatever stands behind it, where no one sees it. Those of its triangles that stand upright in the finished
+   * shape are left out: without them it is still closed along vertical lines, as a cut through the building needs (src/model/closure.test.ts). The others stay.
+   */
+  back(add: () => void): void {
+    const from = this.indices.length;
+    add();
+    this.backs.push([from, this.indices.length]);
+  }
+
   /** A flat convex polygon, counter-clockwise seen from the front, fan-triangulated with one shared normal. */
   polygon(points: readonly THREE.Vector3[], uvScale = 1): void {
     if (points.length < 3) return;
@@ -85,7 +132,11 @@ export class MeshBuilder {
     const { u: axisU, v: axisV } = planeAxes(n);
     const ids = points.map((p) => this.vertex(p.x, p.y, p.z, n.x, n.y, n.z, p.dot(axisU) * uvScale, p.dot(axisV) * uvScale));
     const first = ids[0] ?? 0;
-    for (let i = 1; i < ids.length - 1; i++) this.triangle(first, ids[i] ?? 0, ids[i + 1] ?? 0);
+    for (let i = 1; i < ids.length - 1; i++) {
+      // A pinched quad of a flat grid repeats a corner: its triangle there has no area.
+      if (points.length === 4 && (alike(points[0], points[i]) || alike(points[i], points[i + 1]) || alike(points[i + 1], points[0]))) continue;
+      this.triangle(first, ids[i] ?? 0, ids[i + 1] ?? 0);
+    }
   }
 
   /**
@@ -160,66 +211,72 @@ export class MeshBuilder {
       }
       return;
     }
-    const sums = new Float64Array(nu * nv * 3);
-    const addFace = (ids: readonly (readonly [number, number])[]): void => {
-      const [i0, j0] = ids[0] ?? [0, 0];
-      const [i1, j1] = ids[1] ?? [0, 0];
-      const [i2, j2] = ids[2] ?? [0, 0];
-      scratchB.subVectors(at(i1, j1), at(i0, j0));
-      scratchC.subVectors(at(i2, j2), at(i0, j0));
-      scratchA.crossVectors(scratchB, scratchC);
-      if (flip) scratchA.negate();
-      for (const [i, j] of ids) {
-        const k = (j * nu + (((i % nu) + nu) % nu)) * 3;
-        sums[k] = (sums[k] ?? 0) + scratchA.x;
-        sums[k + 1] = (sums[k + 1] ?? 0) + scratchA.y;
-        sums[k + 2] = (sums[k + 2] ?? 0) + scratchA.z;
+    // The points as plain numbers, row by row, and for each the sum of its faces' normals.
+    const [xyz, sums] = [new Float64Array(nu * nv * 3), new Float64Array(nu * nv * 3)];
+    for (let j = 0, k = 0; j < nv; j++) {
+      for (let i = 0; i < nu; i++, k += 3) {
+        const p = at(i, j);
+        xyz[k] = p.x;
+        xyz[k + 1] = p.y;
+        xyz[k + 2] = p.z;
       }
+    }
+    const way = flip ? -1 : 1;
+    const add = (k: number, x: number, y: number, z: number): void => {
+      sums[k] = (sums[k] ?? 0) + x;
+      sums[k + 1] = (sums[k + 1] ?? 0) + y;
+      sums[k + 2] = (sums[k + 2] ?? 0) + z;
     };
-    const splits: boolean[] = [];
+    const addFace = (a: number, b: number, c: number): void => {
+      const x = xyz[a] ?? 0, y = xyz[a + 1] ?? 0, z = xyz[a + 2] ?? 0;
+      const ex = (xyz[b] ?? 0) - x, ey = (xyz[b + 1] ?? 0) - y, ez = (xyz[b + 2] ?? 0) - z;
+      const fx = (xyz[c] ?? 0) - x, fy = (xyz[c + 1] ?? 0) - y, fz = (xyz[c + 2] ?? 0) - z;
+      const nx = way * (ey * fz - ez * fy), ny = way * (ez * fx - ex * fz), nz = way * (ex * fy - ey * fx);
+      add(a, nx, ny, nz);
+      add(b, nx, ny, nz);
+      add(c, nx, ny, nz);
+    };
+    const splits = new Uint8Array(cells * (nv - 1));
     for (let j = 0; j < nv - 1; j++) {
       for (let i = 0; i < cells; i++) {
-        const bd = across(i, j);
-        splits.push(bd);
-        const corners: [number, number][] = [
-          [i, j],
-          [i + 1, j],
-          [i + 1, j + 1],
-          [i, j + 1],
-        ];
-        const [p, q, r, t] = corners as [[number, number], [number, number], [number, number], [number, number]];
-        if (bd) {
-          addFace([p, q, t]);
-          addFace([q, r, t]);
+        const [a, b] = [3 * (j * nu + i), 3 * (j * nu + ((i + 1) % nu))];
+        const [c, d] = [b + 3 * nu, a + 3 * nu];
+        if (across(i, j)) {
+          splits[j * cells + i] = 1;
+          addFace(a, b, d);
+          addFace(b, c, d);
         } else {
-          addFace([p, q, r]);
-          addFace([p, r, t]);
+          addFace(a, b, c);
+          addFace(a, c, d);
         }
       }
     }
     const base = this.vertexCount;
-    for (let j = 0; j < nv; j++) {
-      for (let i = 0; i < nu; i++) {
-        const p = at(i, j);
-        const k = (j * nu + i) * 3;
-        let nx = sums[k] ?? 0;
-        let ny = sums[k + 1] ?? 0;
-        let nz = sums[k + 2] ?? 0;
-        if (Math.hypot(nx, ny, nz) < 1e-14) [nx, ny, nz] = this.fallbackNormal(rows, i, j, flip);
-        this.vertex(p.x, p.y, p.z, nx, ny, nz, i / (nu - 1), j / (nv - 1));
+    for (let j = 0, k = 0; j < nv; j++) {
+      for (let i = 0; i < nu; i++, k += 3) {
+        let nx = sums[k] ?? 0, ny = sums[k + 1] ?? 0, nz = sums[k + 2] ?? 0;
+        if (Math.sqrt(nx * nx + ny * ny + nz * nz) < 1e-14) [nx, ny, nz] = this.fallbackNormal(rows, i, j, flip);
+        this.vertex(xyz[k] ?? 0, xyz[k + 1] ?? 0, xyz[k + 2] ?? 0, nx, ny, nz, i / (nu - 1), j / (nv - 1));
       }
     }
+    const one = (a: number, b: number): boolean => Math.abs((xyz[a] ?? 0) - (xyz[b] ?? 0)) < 1e-9 && Math.abs((xyz[a + 1] ?? 0) - (xyz[b + 1] ?? 0)) < 1e-9 && Math.abs((xyz[a + 2] ?? 0) - (xyz[b + 2] ?? 0)) < 1e-9;
     for (let j = 0; j < nv - 1; j++) {
       for (let i = 0; i < cells; i++) {
-        const i1 = (i + 1) % nu;
-        const a = base + j * nu + i;
-        const b = base + j * nu + i1;
-        const c = base + (j + 1) * nu + i1;
-        const d = base + (j + 1) * nu + i;
+        const [p, q] = [j * nu + i, j * nu + ((i + 1) % nu)];
+        const [a, b, c, d] = [base + p, base + q, base + q + nu, base + p + nu];
+        // Where a row or a column is pinched to a point, two corners of a triangle are one: it has no area and is left out.
+        const low = !one(3 * p, 3 * q), right = !one(3 * q, 3 * (q + nu)), high = !one(3 * (q + nu), 3 * (p + nu)), left = !one(3 * (p + nu), 3 * p);
         // Split from b to d: (a, b, d) and (b, c, d), wound the other way when flipped.
-        if (splits[j * cells + i] === true) this.indices.push(...(flip ? [a, d, b, d, c, b] : [a, b, d, b, c, d]));
-        else if (flip) this.quad(a, d, c, b);
-        else this.quad(a, b, c, d);
+        if (splits[j * cells + i] === 1) {
+          if (low && left) this.triangle(a, flip ? d : b, flip ? b : d);
+          if (right && high) this.triangle(flip ? d : b, c, flip ? b : d);
+        } else if (flip) {
+          if (high && left) this.triangle(a, d, c);
+          if (low && right) this.triangle(a, c, b);
+        } else {
+          if (low && right) this.triangle(a, b, c);
+          if (high && left) this.triangle(a, c, d);
+        }
       }
     }
   }
@@ -266,9 +323,19 @@ export class MeshBuilder {
   /** Transforms the vertices added since `fromVertex` (a `vertexCount` mark). A mirroring matrix flips their triangles so fronts stay in front. */
   transform(fromVertex: number, matrix: THREE.Matrix4, fromIndex?: number): void {
     const normalMatrix = new THREE.Matrix3().getNormalMatrix(matrix);
-    for (let k = fromVertex; k < this.vertexCount; k++) {
-      scratchA.fromArray(this.positions, k * 3).applyMatrix4(matrix).toArray(this.positions, k * 3);
-      scratchA.fromArray(this.normals, k * 3).applyMatrix3(normalMatrix).normalize().toArray(this.normals, k * 3);
+    const d = this.data;
+    const [e, f] = [matrix.elements, normalMatrix.elements];
+    for (let k = EACH * fromVertex; k < EACH * this.used; k += EACH) {
+      const x = d[k] ?? 0, y = d[k + 1] ?? 0, z = d[k + 2] ?? 0, u = d[k + 3] ?? 0, v = d[k + 4] ?? 0, w = d[k + 5] ?? 0;
+      const share = 1 / (e[3] * x + e[7] * y + e[11] * z + e[15]);
+      d[k] = (e[0] * x + e[4] * y + e[8] * z + e[12]) * share;
+      d[k + 1] = (e[1] * x + e[5] * y + e[9] * z + e[13]) * share;
+      d[k + 2] = (e[2] * x + e[6] * y + e[10] * z + e[14]) * share;
+      const nx = f[0] * u + f[3] * v + f[6] * w, ny = f[1] * u + f[4] * v + f[7] * w, nz = f[2] * u + f[5] * v + f[8] * w;
+      const unit = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+      d[k + 3] = nx * unit;
+      d[k + 4] = ny * unit;
+      d[k + 5] = nz * unit;
     }
     if (matrix.determinant() < 0) {
       const start = fromIndex ?? this.indices.findIndex((index) => index >= fromVertex);
@@ -289,25 +356,74 @@ export class MeshBuilder {
     const uv = geometry.getAttribute('uv') as THREE.BufferAttribute | THREE.InterleavedBufferAttribute | undefined;
     const fromVertex = this.vertexCount;
     const fromIndex = this.indices.length;
+    const [p, n, t] = [numbers(position), numbers(normal), uv === undefined ? [] : numbers(uv)];
     for (let k = 0; k < position.count; k++) {
-      this.vertex(position.getX(k), position.getY(k), position.getZ(k), normal.getX(k), normal.getY(k), normal.getZ(k), uv?.getX(k) ?? 0, uv?.getY(k) ?? 0);
+      const [i, j] = [3 * k, 2 * k];
+      this.vertex(p[i] ?? 0, p[i + 1] ?? 0, p[i + 2] ?? 0, n[i] ?? 0, n[i + 1] ?? 0, n[i + 2] ?? 0, t[j] ?? 0, t[j + 1] ?? 0);
     }
-    const index = geometry.getIndex();
-    if (index !== null) for (let k = 0; k < index.count; k++) this.indices.push(fromVertex + index.getX(k));
+    const index = geometry.getIndex()?.array;
+    if (index !== undefined) for (let k = 0; k < index.length; k++) this.indices.push(fromVertex + (index[k] ?? 0));
     else for (let k = 0; k < position.count; k++) this.indices.push(fromVertex + k);
     if (matrix !== undefined) this.transform(fromVertex, matrix, fromIndex);
   }
 
+  /** Leaves out the upright triangles that `back` added, and the vertices that only they had. */
+  private dropBacks(): void {
+    const { data: p, indices } = this;
+    const gone = new Set<number>();
+    for (const [from, to] of this.backs.splice(0)) {
+      for (let t = from; t < to; t += 3) {
+        const [a, b, c] = [EACH * (indices[t] ?? 0), EACH * (indices[t + 1] ?? 0), EACH * (indices[t + 2] ?? 0)];
+        const [ex, ez] = [(p[b] ?? 0) - (p[a] ?? 0), (p[b + 2] ?? 0) - (p[a + 2] ?? 0)];
+        const [fx, fz] = [(p[c] ?? 0) - (p[a] ?? 0), (p[c + 2] ?? 0) - (p[a + 2] ?? 0)];
+        // Seen from above it is a line: no wider than a thousandth of a millimetre.
+        if (Math.abs(ez * fx - ex * fz) <= 1e-6 * Math.max(Math.hypot(ex, ez), Math.hypot(fx, fz))) gone.add(t);
+      }
+    }
+    if (gone.size === 0) return;
+    const name = new Int32Array(this.vertexCount).fill(-1);
+    let n = 0;
+    for (let t = 0; t < indices.length; t += 3) {
+      if (gone.has(t)) continue;
+      for (let k = t; k < t + 3; k++) {
+        const v = indices[k] ?? 0;
+        name[v] = 0;
+        indices[n++] = v;
+      }
+    }
+    indices.length = n;
+    let used = 0;
+    name.forEach((mark, v) => {
+      if (mark < 0) return;
+      p.copyWithin(EACH * used, EACH * v, EACH * (v + 1));
+      name[v] = used++;
+    });
+    this.used = used;
+    for (let k = 0; k < n; k++) indices[k] = name[indices[k] ?? 0] ?? 0;
+  }
+
   /** The finished geometry: indexed, with position, unit normal and uv attributes and bounds computed. */
   build(): THREE.BufferGeometry {
+    this.dropBacks();
+    const { data: d, used: n } = this;
+    const position = new Float32Array(3 * n), normal = new Float32Array(3 * n), uv = new Float32Array(2 * n);
+    for (let v = 0; v < n; v++) {
+      const [k, i] = [EACH * v, 3 * v];
+      position[i] = d[k] ?? 0;
+      position[i + 1] = d[k + 1] ?? 0;
+      position[i + 2] = d[k + 2] ?? 0;
+      normal[i] = d[k + 3] ?? 0;
+      normal[i + 1] = d[k + 4] ?? 0;
+      normal[i + 2] = d[k + 5] ?? 0;
+      uv[2 * v] = d[k + 6] ?? 0;
+      uv[2 * v + 1] = d[k + 7] ?? 0;
+    }
     const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3));
-    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(this.normals, 3));
-    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(this.uvs, 2));
+    geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
+    geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
+    geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     geometry.setIndex(this.vertexCount > 65535 ? new THREE.Uint32BufferAttribute(this.indices, 1) : new THREE.Uint16BufferAttribute(this.indices, 1));
-    geometry.computeBoundingBox();
-    geometry.computeBoundingSphere();
-    return geometry;
+    return bounded(geometry);
   }
 }
 

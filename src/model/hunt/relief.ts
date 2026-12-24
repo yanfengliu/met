@@ -20,6 +20,18 @@ export interface CarveOptions {
   soot?: number;
   /** How strongly a hollow gathers more. */
   gain?: number;
+  /** The flat back of a lens or a slab shows, from behind or past its edge. Otherwise it lies in the stone, and is left out where it stands upright (src/model/lib/builder.ts `back`). */
+  backShows?: boolean;
+}
+
+/** The flat back at z = `back` of a piece whose rim there is `behind`, counter-clockwise from the front. */
+function flatBackInto(b: CarvedBuilder, behind: readonly THREE.Vector3[], back: number, shows: boolean): void {
+  const held = b.soot;
+  b.soot = 0.1;
+  const add = (): void => { b.planar(behind.map((p) => [-p.x, p.y] as const).reverse(), [], new THREE.Vector3(0, 0, back), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 1, 0)); };
+  if (shows) add();
+  else b.back(add);
+  b.soot = held;
 }
 
 /** A smooth grid patch (src/model/lib/builder.ts `grid`), sooted by its own hollows. */
@@ -71,10 +83,7 @@ export function lensInto(b: CarvedBuilder, spokes: number, rings: readonly numbe
   const behind = typeof back === 'number' ? rim.map((p) => p.clone().setZ(back)) : Array.from({ length: spokes }, (_, k) => back.at(k, 1));
   carvedGridInto(b, [rim, behind], { ...options, wrapU: true, flip: true, gain: 0 });
   if (typeof back === 'number') {
-    const held = b.soot;
-    b.soot = 0.1;
-    b.planar(behind.map((p) => [-p.x, p.y] as const).reverse(), [], new THREE.Vector3(0, 0, back), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 1, 0));
-    b.soot = held;
+    flatBackInto(b, behind, back, options.backShows === true);
     return;
   }
   carvedGridInto(b, [behind, ...[...back.rings, 0].map((t) => Array.from({ length: spokes }, (_, k) => back.at(k, t)))], { ...options, wrapU: true, flip: true });
@@ -88,10 +97,7 @@ export function slabInto(b: CarvedBuilder, rows: Rows, back: number, options: Ca
   const loop = [...first, ...side(-1), ...[...last].reverse(), ...side(0).reverse()];
   const behind = loop.map((p) => p.clone().setZ(back));
   carvedGridInto(b, [loop, behind], { ...options, wrapU: true, flip: true, gain: 0 });
-  const held = b.soot;
-  b.soot = 0.1;
-  b.planar(behind.map((p) => [-p.x, p.y] as const).reverse(), [], new THREE.Vector3(0, 0, back), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 1, 0));
-  b.soot = held;
+  flatBackInto(b, behind, back, options.backShows === true);
 }
 
 /** A volute's section from its eye out: radius and height as shares. The eye, the groove about it, the last turn's roll, and its edge. */
@@ -101,14 +107,14 @@ const VOLUTE: readonly Vec2[] = [[0, 0.68], [0.4, 0.36], [0.72, 0.92], [1, 0.4]]
  * The end of a scroll seen from the front: a round boss of `radius` about (x, y) standing from `z0`, with an eye, a groove and one roll whose radius grows
  * by a fifth round the turn, so it reads as wound. `hand` is +1 when it opens counter-clockwise; `start` is the angle where the turn begins.
  */
-export function voluteInto(b: CarvedBuilder, x: number, y: number, z0: number, radius: number, height: number, hand: 1 | -1, options: { spokes?: number; start?: number } = {}): void {
+export function voluteInto(b: CarvedBuilder, x: number, y: number, z0: number, radius: number, height: number, hand: 1 | -1, options: { spokes?: number; start?: number; backShows?: boolean } = {}): void {
   const spokes = options.spokes ?? 8;
   const start = options.start ?? 0;
   lensInto(b, spokes, VOLUTE.slice(1).map(([t]) => t), (k, t) => {
     const a = start + (2 * Math.PI * k) / spokes;
     const r = radius * t * (1 + hand * (0.2 * (k / spokes) - 0.1));
     return new THREE.Vector3(x + r * Math.cos(a), y + r * Math.sin(a), z0 + height * table(VOLUTE, t));
-  }, z0 - 0.02);
+  }, z0 - 0.02, { backShows: options.backShows === true });
 }
 
 /** Sections for stems, counter-clockwise from the side to the front to the other side, in shares of the radius: a round, and a flat-backed strap of three strands. */

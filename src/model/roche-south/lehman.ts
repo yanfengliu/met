@@ -46,7 +46,7 @@ import { ringFitOut, ringShades } from './lehman-ring.js';
 import { roomsFitOut } from './lehman-rooms.js';
 import { mat } from './materials.js';
 import { inwardNormal, type P2 } from './poly.js';
-import { at, prism, UNIT_BOX, wallAlong, wedgeWall } from './shapes.js';
+import { at, prism, UNDERGROUND, UNIT_BOX, wallAlong, wedgeWall } from './shapes.js';
 
 const CHAPTER = 'roche-steps-lehman-1975' as const;
 const YEAR = '1975';
@@ -106,7 +106,7 @@ function foundations(kit: Kit): void {
   SEGMENTS.forEach((seg) => {
     // A footing under each outer wall, spread inward only: nothing of the wing crosses the block line.
     if (seg.mitred) kit.add(mitredWall(seg, LEHMAN_FOOTING_BOTTOM_Y, LEHMAN_SLAB_BOTTOM_Y), mat.concrete, at(0, 0, 0));
-    else kit.add(UNIT_BOX, mat.concrete, wallAlong(seg.a, seg.b, LEHMAN_FOOTING_BOTTOM_Y, LEHMAN_SLAB_BOTTOM_Y, FOOTING_WIDTH, seg.extendStart * (FOOTING_WIDTH / OUTER_WALL), seg.extendEnd * (FOOTING_WIDTH / OUTER_WALL)));
+    else kit.add(UNDERGROUND, mat.concrete, wallAlong(seg.a, seg.b, LEHMAN_FOOTING_BOTTOM_Y, LEHMAN_SLAB_BOTTOM_Y, FOOTING_WIDTH, seg.extendStart * (FOOTING_WIDTH / OUTER_WALL), seg.extendEnd * (FOOTING_WIDTH / OUTER_WALL)));
   });
   // The ground-floor plate: the court and the exhibition galleries round it, up to the 1880 front.
   kit.add(prism(LEHMAN_INNER, [], LEHMAN_SLAB_BOTTOM_Y, G), palette.stoneFloor, at(0, 0, 0));
@@ -144,7 +144,7 @@ function courtFloor(kit: Kit): void {
   kit.add(courtFitOut(), fitOut, at(0, 0, 0));
 }
 
-const FLIGHT = stairFlight({ width: FLIGHT_WIDTH, steps: FLIGHT_RISERS, riser: FLIGHT_RISER, tread: FLIGHT_TREAD, nosing: 0.02 });
+const FLIGHT = stairFlight({ width: FLIGHT_WIDTH, steps: FLIGHT_RISERS, riser: FLIGHT_RISER, tread: FLIGHT_TREAD, nosing: 0.02, ends: false });
 
 function courtStairs(kit: Kit): void {
   FLIGHTS.forEach((f) => {

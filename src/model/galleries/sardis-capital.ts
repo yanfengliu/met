@@ -9,15 +9,26 @@ const cx = .637, cy = 3.069;
 const { abs, sin, cos } = Math;
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 const circle = (n: number) => range(n).map(i => tau * i / n);
+/** Points round a bolster in degrees from its outer side: close together below and toward the ribbon beside it, where visitors look up at it, further
+ * apart over its top. The broken one has more along its break. */
+const above = [0, 11.25, 22.5, 33.75, 45, 57, 72, 90, 108, 123, 135, 146.25, 157.5, 168.75] as const;
+const whole = [...above, ...range(16).map(i => 180 + 11.25 * i)], worn = [...above, 180, 191, 202, 213, 225, 236, ...range(15).map(i => 247.5 + 7.5 * i)];
+/** An egg's section without the point that lies deepest in the stone behind it. */
+const egg = circle(8).filter((_, i) => i !== 6);
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
 
-/** Every carving is a solid. Keep the end faces sharp where a rib breaks. */
-function skin(b: MeshBuilder, rows: Vector3[][], flat = false, lip = false): void {
+/** Every carving is a solid. Keep the end faces sharp where a rib breaks. `round` sections close
+ * across their corners, the others from their middle. */
+function skin(b: MeshBuilder, rows: Vector3[][], { flat = false, lip = false, round = false } = {}): void {
   b.grid(rows, { wrapU: true, flat, flattest: true });
   for (const front of [false, true]) {
     const edge = rows[front ? rows.length - 1 : 0];
     if (!edge) throw Error('Missing section of the Ionic order.');
     const ring = front ? edge : [...edge].reverse();
+    if (round) {
+      b.polygon(ring);
+      continue;
+    }
     const centre = ring.reduce((p, q) => p.add(q), new Vector3()).divideScalar(ring.length);
     // The winding scroll has a re-entrant lip. Its section is visible
     // in full from just inside the heel, below the deep outer groove.
@@ -45,8 +56,8 @@ function bolster(b: MeshBuilder, broken: boolean): void {
     [.473, .294], [.489, .314], [.513, .318], [.532, .325], [.535, .31],
     [.606, .303], [.644, .315], [.694, .32], [.725, .317]] as const;
   const rows = [-1, 1].flatMap(side => (side > 0 ? profile.slice(1) : [...profile].reverse()).map(([d, radius]) =>
-    circle(48).map(a => {
-      const ca = cos(a), sa = sin(a);
+    (broken ? worn : whole).map(degrees => {
+      const a = tau * degrees / 360, ca = cos(a), sa = sin(a);
       const tip = d < .55 ? 0 : (d - .55) / .175;
       let r = radius + tip * (.011 + sa * .043 + ca * .033 + .016 * sa * sa);
       r += .0042 * sin(a * 5 - d * 12) * sin(a * 3 + d);
@@ -63,11 +74,19 @@ function scroll(b: MeshBuilder, broken: boolean): void {
   const half = [[.23, -.007], [.34, .015], [.32, .035], [.25, .054],
     [.1, .066], [-.12, .065], [-.23, .054], [-.25, .044], [-.34, .043],
     [-.36, .036], [-.41, .023], [-.53, .012], [-.73, .002], [-.72, -.009]] as const;
+  const radius = (t: number) => .383 - .031 * t + .00061 * t * t;
   const sweep = (from: number, to: number) => {
-    const count = Math.ceil((to - from) * 8);
-    const sections = range(count + 1).map(i => {
-      const t = from + (to - from) * i / count;
-      const scale = 1 - t * .042, r = .383 - .031 * t + .00061 * t * t;
+    // An eighth of a radian apart round the worn outer turn. From there in, as far apart as
+    // leaves the rim within 1.2 mm of its curve, less than a pixel from below.
+    const step = (to - from) / Math.ceil((to - from) * 8);
+    const turns = [from];
+    for (let t = from; t < to - .001;) {
+      t += t < 4.2 ? step : Math.min(.32, Math.sqrt(.0096 / (radius(t) + .034)));
+      turns.push(to - t < .06 ? t = to : t);
+    }
+    const count = turns.length - 1;
+    const sections = turns.map((t, i) => {
+      const scale = 1 - t * .042, r = radius(t);
       const cut = broken && t < 5.5;
       const wear = cut ? Math.min(1, i * .44, (count - i) * .5) : 1;
       return half.map(([s, h]) => {
@@ -78,7 +97,7 @@ function scroll(b: MeshBuilder, broken: boolean): void {
         return v(cx + rad * sin(t), cy + rad * cos(t), depth);
       });
     });
-    skin(b, sections, false, true);
+    skin(b, sections, { lip: true });
   };
   if (broken) {
     sweep(0, 1.78);
@@ -86,19 +105,19 @@ function scroll(b: MeshBuilder, broken: boolean): void {
   } else sweep(0, 15.76);
   const eye = [[.711, .062], [.721, .057], [.742, .05], [.747, .046],
     [.756, .046], [.758, .043]] as const;
-  skin(b, eye.map(([d, r]) => circle(24).map(a => v(cx + r * cos(a), cy + r * sin(a), d))));
+  skin(b, eye.map(([d, r]) => circle(16).map(a => v(cx + r * cos(a), cy + r * sin(a), d))), { round: true });
 }
 
 /** A leaf, dart or round bead. In this frame U travels around the
  * axis of the rib, at right angles to its rise. */
-function rib(b: MeshBuilder, path: Vector3[], radii: number[], forward: Vector3, depth: number, n = 6): void {
+function rib(b: MeshBuilder, path: Vector3[], radii: number[], forward: Vector3, depth: number, n = 6, round = circle(n)): void {
   skin(b, path.map((p, i) => {
     const t = (path[i + 1] ?? p).clone().sub(path[i - 1] ?? p).normalize();
     const x = new Vector3().crossVectors(forward, t).normalize();
     const z = new Vector3().crossVectors(t, x);
     const r = radii[i] ?? .005;
-    return circle(n).map(a => p.clone().addScaledVector(x, r * cos(a)).addScaledVector(z, depth * r * sin(a)));
-  }));
+    return round.map(a => p.clone().addScaledVector(x, r * cos(a)).addScaledVector(z, depth * r * sin(a)));
+  }), { round: true });
 }
 
 /** The two rolls meet above this concave central ribbon. */
@@ -107,8 +126,8 @@ function pulvinus(b: MeshBuilder): void {
     [.726, 3.217], [.711, 3.263], [.706, 3.305], [.717, 3.363], [.736, 3.394],
     [.752, 3.4], [.754, 3.409], [.775, 3.421], [.784, 3.438], [.78, 3.458],
     [.762, 3.473], [.71, 3.486]] as const;
-  skin(b, range(17).map(i => {
-    const x = (i - 8) * cx / 8;
+  skin(b, range(13).map(i => {
+    const x = (i - 6) * cx / 6;
     return [-1, 1].flatMap(sign => (sign > 0 ? edge : [...edge].reverse().slice(0, -1)).map(([z, h]) =>
       v(x, h + (.045 - .045 * cos(Math.PI * x / cx)) * Math.max(0, (3.42 - h) / .259), -sign * z)));
   }));
@@ -146,7 +165,7 @@ function blossom(b: MeshBuilder): void {
 function crown(b: MeshBuilder): void {
   const profile = [[3.452, .696], [3.465, .705], [3.476, .714],
     [3.49, .714], [3.497, .699], [3.604, .733]] as const;
-  skin(b, profile.map(([y, w]) => [v(-w, y, w), v(w, y, w), v(w, y, -w), v(-w, y, -w)]), true);
+  skin(b, profile.map(([y, w]) => [v(-w, y, w), v(w, y, w), v(w, y, -w), v(-w, y, -w)]), { flat: true, round: true });
   for (const theta of circle(4)) {
     const front = v(sin(theta), 0, cos(theta));
     const at = (x: number, h: number, z: number) => v(z * sin(theta) + x * cos(theta), h, z * cos(theta) - x * sin(theta));
@@ -154,7 +173,7 @@ function crown(b: MeshBuilder): void {
       const x = .111 * (i - 6);
       const chip = i === 2 && theta === 0 ? .021 : .002 * (1 - sin(i * 5 + theta * 3));
       rib(b, [at(x, 3.506, .71), at(x, 3.539, .729), at(x, 3.576 - chip / 2, .736), at(x, 3.598 - chip, .735), at(x, 3.61 - chip, .735)],
-        [.004, .023, .034, .032, .021], front, .99, 8);
+        [.004, .023, .034, .032, .021], front, .99, 8, egg);
       for (const sign of [-1, 1]) {
         rib(b, [at(x, 3.499, .714), at(x + sign * .027, 3.516, .726), at(x + sign * .044, 3.554, .744),
           at(x + sign * .05, 3.605, .756)], [.005, .007, .008, .008], front, 1.65, 5);
@@ -167,8 +186,10 @@ function crown(b: MeshBuilder): void {
   for (const a of circle(42)) {
     const axis = v(sin(a), 0, cos(a));
     const p = (s: number) => v(.557 * sin(a) + s * cos(a), 2.948, .557 * cos(a) - s * sin(a));
-    rib(b, [p(-.023), p(-.014), p(.008), p(.021)], [.008, .018, .019, .009], axis, .94);
-    for (const s of [.031, .051]) rib(b, [p(s - .007), p(s), p(s + .007)], [.011, .021, .012], axis, 1, 5);
+    // The string runs on under the bolsters, out of sight.
+    const shown = (s: number) => abs(p(s).x) < .4;
+    if (shown(0)) rib(b, [p(-.023), p(-.014), p(.008), p(.021)], [.008, .018, .019, .009], axis, .94);
+    for (const s of [.031, .051]) if (shown(s)) rib(b, [p(s - .007), p(s), p(s + .007)], [.011, .021, .012], axis, 1, 5);
   }
 }
 
@@ -177,8 +198,8 @@ function crown(b: MeshBuilder): void {
 function hearts(b: MeshBuilder): void {
   for (const a of circle(18)) {
     const axis = v(sin(a), 0, cos(a));
-    // Under each end much of the ornament disappears into the bolster.
-    if (abs(cos(a)) < .48) continue;
+    // Only the middle three on each front show: the bolsters cover the rest.
+    if (abs(cos(a)) < .9) continue;
     const at = (x: number, h: number, r: number) => v(r * sin(a) + x * cos(a), h, r * cos(a) - x * sin(a));
     rib(b, [at(0, 2.98, .574), at(0, 3.024, .612), at(0, 3.107, .65), at(0, 3.158, .674), at(0, 3.182, .678)],
       [.012, .05, .082, .076, .052], axis, .32, 10);

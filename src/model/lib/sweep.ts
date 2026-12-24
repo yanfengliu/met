@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 
 import { MeshBuilder, type V2, type V3 } from './builder.js';
-import { DEFAULT_CREASE_DEG, ringOf, type Profile } from './profile.js';
+import { DEFAULT_CREASE_DEG, ringOf, without, type Profile } from './profile.js';
 
 export interface SweepOptions {
   /** The path is a loop: its last point joins its first. Default false. */
@@ -23,6 +23,11 @@ export interface SweepOptions {
   caps?: boolean;
   /** Largest mitre stretch, so a near-reversal does not spike. Default 6. */
   maxMitre?: number;
+  /**
+   * Sides of the profile to leave out, since something stands against them: side k runs from its point k to the next, −1 is the closing one.
+   * They must be upright all along the path, or the shape no longer closes along vertical lines (src/model/closure.test.ts).
+   */
+  omit?: readonly number[];
 }
 
 interface Station {
@@ -99,7 +104,7 @@ export function sweepInto(builder: MeshBuilder, profile: Profile, path: readonly
   const up = toVector(options.up ?? [0, 1, 0]).normalize();
   const points = cleanPath(path, closed);
   if (points.length < 2) throw new Error(`sweep: the path has ${String(points.length)} distinct point(s); it needs at least 2.`);
-  const ring = ringOf(profile, options.profileCreaseDeg ?? DEFAULT_CREASE_DEG);
+  const ring = without(ringOf(profile, options.profileCreaseDeg ?? DEFAULT_CREASE_DEG), options.omit ?? []);
   const st = stations(points, closed, up, options.pathCreaseDeg ?? 30, options.maxMitre ?? 6);
   const segCount = closed ? st.length : st.length - 1;
   const position = new THREE.Vector3();
@@ -191,7 +196,8 @@ export function latheInto(builder: MeshBuilder, profile: Profile, options: Lathe
       const d = col0[i1] ?? 0;
       const r0 = ring.verts[i0]?.d ?? 0;
       const r1 = ring.verts[i1]?.d ?? 0;
-      // Skip the zero-area half of a quad that touches the axis.
+      // Skip the zero-area half of a quad that touches the axis, and all of one that lies along it.
+      if (r0 < 1e-12 && r1 < 1e-12) continue;
       if (r0 < 1e-12) builder.triangle(a, cc, d);
       else if (r1 < 1e-12) builder.triangle(a, b, cc);
       else builder.quad(a, b, cc, d);

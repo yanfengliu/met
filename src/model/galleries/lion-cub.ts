@@ -3,6 +3,7 @@
 import type { BufferGeometry } from 'three';
 
 import { MeshBuilder } from '../lib/builder.js';
+import { thinnedTo } from '../lib/shown.js';
 
 export const LION_CUB = 544077;
 
@@ -53,23 +54,34 @@ function stone(x: number, y: number, z: number): number {
   return -blend(-d, y, 3);
 }
 
+/** What no one misses of it from the glass, 0.75 m off, where a pixel is 0.7 mm: the mesh has to be fine for the brows, but for them only. */
+const UNMISSED = { move: .0005, turn: .15, tint: 1, size: .0035, under: 0 } as const;
+/** A block of three points a side whose middle is further than this from the stone's surface, in mm, has no point beside it: twice across a cell, and a little to spare. */
+const CLEAR = 13;
+
 /** Surface nets. One shared vertex per cut cell, pulled part way from its edge crossings to the centre to avoid needle tips.
  * Join the four neighbouring cells around each pierced grid edge with outward winding. */
 function sculpt(): BufferGeometry {
-  // The grid's lines pass through the eyes, which a wider mesh would else miss.
-  const pitch = 6.2;
-  const nx = 25, ny = 23, nz = 45;
+  const pitch = 3.5;
+  const nx = 42, ny = 40, nz = 74;
   const stride = nx * ny;
   const samples = new Float32Array(stride * nz);
   const vertices = new Int32Array(samples.length).fill(-1);
   const builder = new MeshBuilder();
   const axes = [1, nx, stride] as const;
-  const X = (x: number): number => x * pitch - 73.4;
-  const Y = (y: number): number => y * pitch - 7.5;
-  const Z = (z: number): number => z * pitch - 141.3;
-  for (let z = 0; z < nz; z++) {
-    for (let y = 0; y < ny; y++) {
-      for (let x = 0; x < nx; x++) samples[x + y * nx + z * stride] = stone(X(x), Y(y), Z(z));
+  const X = (x: number): number => x * pitch - 71;
+  const Y = (y: number): number => y * pitch - 8;
+  const Z = (z: number): number => z * pitch - 128;
+  for (let k = 1; k <= nz; k += 3) {
+    for (let j = 1; j <= ny; j += 3) {
+      for (let i = 1; i <= nx; i += 3) {
+        const middle = stone(X(i), Y(j), Z(k)), clear = Math.abs(middle) > CLEAR;
+        for (let z = k - 1; z <= k + 1 && z < nz; z++) {
+          for (let y = j - 1; y <= j + 1 && y < ny; y++) {
+            for (let x = i - 1; x <= i + 1 && x < nx; x++) samples[x + y * nx + z * stride] = clear ? middle : stone(X(x), Y(y), Z(z));
+          }
+        }
+      }
     }
   }
 
@@ -117,7 +129,8 @@ function sculpt(): BufferGeometry {
           dy += j & 2 ? sample : -sample;
           dz += j & 4 ? sample : -sample;
         }
-        vertices[i] = builder.vertex(px, py, pz, dx, dy, dz);
+        // Its thinning counts in metres.
+        vertices[i] = builder.vertex(px / 1000, py / 1000, pz / 1000, dx, dy, dz);
         const inside = (mask & 1) !== 0;
         if (((mask & 2) !== 0) !== inside) face(i, axes[1], axes[2], inside);
         if (((mask & 4) !== 0) !== inside) face(i, axes[2], axes[0], inside);
@@ -125,12 +138,12 @@ function sculpt(): BufferGeometry {
       }
     }
   }
-  const geometry = builder.build();
-  const box = geometry.boundingBox;
+  const whole = builder.build();
+  const box = whole.boundingBox;
   if (!box) throw new Error('Missing cub bounds');
   const { min, max } = box;
   const sx = 1 / (max.x - min.x), sy = 1 / (max.y - min.y), sz = 1 / (max.z - min.z);
-  return geometry.translate(-(max.x + min.x) / 2, -min.y, -(max.z + min.z) / 2).scale(sx, sy, sz);
+  return thinnedTo(whole, UNMISSED).translate(-(max.x + min.x) / 2, -min.y, -(max.z + min.z) / 2).scale(sx, sy, sz);
 }
 
 let cub: BufferGeometry | undefined;

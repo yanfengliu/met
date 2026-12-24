@@ -6,7 +6,7 @@
  */
 import type { BufferGeometry } from 'three';
 
-import { dish } from '../collection/kinds.js';
+import { ringedDish } from '../collection/kinds.js';
 import type { PlaceholderEntry } from '../collection/types.js';
 import { MeshBuilder, lathe, sweep } from '../lib/index.js';
 import type { V2 } from '../lib/index.js';
@@ -67,12 +67,13 @@ const shapes = {
     [0, 0], [0.29, 0], [0.29, 0.04], [0.41, 0.11], [0.49, 0.22], [0.5, 0.32], [0.45, 0.42], [0.27, 0.54],
     [0.155, 0.66], [0.135, 0.92], [0.18, 0.95], [0.18, 1], [0.105, 1], [0.09, 0.91], [0, 0.88],
   ]),
+  // Its foot is a ring in life. Nobody sees under it, so here it is closed flat.
   bowl: () => vessel([
-    [0, 0.06], [0.16, 0.06], [0.16, 0], [0.205, 0], [0.205, 0.13], [0.33, 0.26], [0.43, 0.48], [0.49, 0.79],
+    [0, 0], [0.205, 0], [0.205, 0.13], [0.33, 0.26], [0.43, 0.48], [0.49, 0.79],
     [0.5, 1], [0.47, 1], [0.45, 0.8], [0.4, 0.55], [0.31, 0.35], [0.2, 0.24], [0, 0.21],
   ]),
   // The record can give a dish's diameter as both height and width, with its thickness as depth (e.g. object 258423).
-  plate: () => dish().clone().rotateX(Math.PI / 2).translate(0, 0.5, -0.5),
+  plate: () => ringedDish().clone().rotateX(Math.PI / 2).translate(0, 0.5, -0.5),
 };
 
 type Shape = keyof typeof shapes;

@@ -1,7 +1,7 @@
 /**
  * Shared unit shapes and placement for the site's paved surfaces, so every slab, tile, curb and marking of a step batches into one instanced mesh
- * (docs/design/spec.md, Batching). A piece is a unit shape scaled to its cell and turned to the surface's slope there; the surfaces are planar within each
- * grid cell (grid.ts puts the profile's breakpoints and the road's crown on grid lines), so neighbouring tiles meet edge to edge.
+ * (docs/design/spec.md, Batching). A piece is a unit shape scaled to its rectangle and turned to the surface's slope there; the surfaces are planar within
+ * each grid cell (grid.ts puts the profile's breakpoints and the road's crown on grid lines) and over each of its plates, so neighbours meet edge to edge.
  */
 import { Matrix4, Vector3 } from 'three';
 import type { BufferGeometry } from 'three';

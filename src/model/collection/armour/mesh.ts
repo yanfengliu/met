@@ -18,6 +18,9 @@ const scratchA = new Vector3();
 const scratchB = new Vector3();
 const scratchC = new Vector3();
 
+/** Whether two corners are one point, as the model's builder tells it. */
+const alike = (p: Vector3, q: Vector3): boolean => Math.abs(p.x - q.x) < 1e-9 && Math.abs(p.y - q.y) < 1e-9 && Math.abs(p.z - q.z) < 1e-9;
+
 /** Newell's normal of a polygon given counter-clockwise from its front; zero for a degenerate polygon. */
 export function polygonNormal(points: readonly Vector3[], target = new Vector3()): Vector3 {
   target.set(0, 0, 0);
@@ -49,7 +52,7 @@ export class MeshBuilder {
 
   /** Adds one vertex. The normal is normalised here; a zero normal falls back to +Y so no vertex ever carries NaN. */
   vertex(x: number, y: number, z: number, nx: number, ny: number, nz: number): number {
-    const length = Math.hypot(nx, ny, nz);
+    const length = Math.sqrt(nx * nx + ny * ny + nz * nz);
     if (length > 1e-12) this.normals.push(nx / length, ny / length, nz / length);
     else this.normals.push(0, 1, 0);
     this.positions.push(x, y, z);
@@ -120,7 +123,11 @@ export class MeshBuilder {
     for (let j = 0; j < nv - 1; j++) {
       for (let i = 0; i < cells; i++) {
         const i1 = (i + 1) % nu;
-        this.quad(base + j * nu + i, base + j * nu + i1, base + (j + 1) * nu + i1, base + (j + 1) * nu + i);
+        const [a, b, c, d] = [base + j * nu + i, base + j * nu + i1, base + (j + 1) * nu + i1, base + (j + 1) * nu + i];
+        const [pa, pb, pc, pd] = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
+        // Where a row or a column is pinched to a point, two corners of a triangle are one: it has no area and is left out.
+        if (!alike(pa, pb) && !alike(pb, pc)) this.triangle(a, b, c);
+        if (!alike(pc, pd) && !alike(pd, pa)) this.triangle(a, c, d);
       }
     }
   }

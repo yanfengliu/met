@@ -8,6 +8,7 @@ import { Matrix4 } from 'three';
 
 import type { Kit, StepDef } from '../../build/types.js';
 import { hedge, ridgeSkylight, tree } from '../lib/index.js';
+import { seenAt } from '../lib/shown.js';
 import { palette } from '../palette.js';
 import { mat } from './materials.js';
 import { ccw, inset, type P2 } from './poly.js';
@@ -30,7 +31,8 @@ import {
 
 const CHAPTER = 'roche-south-1990' as const;
 
-const HEDGE = hedge({ length: 2.9, height: 0.8, width: 0.75, detail: 'low' });
+// No visitor of the model walks here: the garden is looked at from over it, or from the windows across the roofs.
+const HEDGE = seenAt(hedge({ length: 2.9, height: 0.8, width: 0.75, detail: 'low' }), { eyes: 1, out: 8 });
 const POT_TREE = tree({ height: 4.5, spread: 3.2, seed: 11, detail: 'low' });
 
 /** Planter runs along the garden's park edges: [start, end] on the planter's centre line. */

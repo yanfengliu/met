@@ -4,7 +4,7 @@
  */
 import type * as THREE from 'three';
 
-import type { StepDef } from '../../build/types.js';
+import type { StepDef, Vec3 } from '../../build/types.js';
 import { palette } from '../palette.js';
 import { cached } from '../lib/cache.js';
 import { ProfilePen, stairFlight, wall } from '../lib/index.js';
@@ -43,7 +43,7 @@ import {
   BAY_X,
 } from './dims.js';
 import { hunt } from './materials.js';
-import { at, box } from './shapes.js';
+import { at, box, boxMatrix, UNDERGROUND } from './shapes.js';
 
 /** Wall lines whose walls start on their footings in the walls step (the wings' fronts, a finished face from the excavation up): no basement wall here. */
 const WING_FRONTS = 2;
@@ -125,17 +125,15 @@ export const podiumSteps: readonly StepDef[] = [
     title: 'Dig and pour the Fifth Avenue foundations',
     detail: "Excavation began in 1897: concrete footings under every wall line of Hunt's wing, pads under the Great Hall's piers and the column pedestals, and the ground-floor slab.",
     build(kit) {
-      WALL_LINES.forEach((line) => {
-        const [min, max] = footing(line, GROUND - SLAB, FOOTING_Y);
-        box(kit, hunt.concrete, min, max);
-      });
+      const pour = (min: Vec3, max: Vec3): void => { kit.add(UNDERGROUND, hunt.concrete, boxMatrix(min, max)); };
+      WALL_LINES.forEach((line) => { pour(...footing(line, GROUND - SLAB, FOOTING_Y)); });
       // Pads under the hall's piers (both long walls) and under the four pedestals.
       for (const x of PIER_X) {
-        for (const z of [NAVE_EAST_Z, NAVE_WEST_Z]) box(kit, hunt.concrete, [x - PIER_W, FOOTING_Y - 0.6, z - 2.4], [x + PIER_W, GROUND - SLAB, z + 2.4]);
+        for (const z of [NAVE_EAST_Z, NAVE_WEST_Z]) pour([x - PIER_W, FOOTING_Y - 0.6, z - 2.4], [x + PIER_W, GROUND - SLAB, z + 2.4]);
       }
-      for (const x of [-26.4, -8.8, 8.8, 26.4]) box(kit, hunt.concrete, [x - 4.2, FOOTING_Y - 0.6, WALL_Z - 1], [x + 4.2, GROUND - SLAB, FRONT_LIMIT_Z]);
+      for (const x of [-26.4, -8.8, 8.8, 26.4]) pour([x - 4.2, FOOTING_Y - 0.6, WALL_Z - 1], [x + 4.2, GROUND - SLAB, FRONT_LIMIT_Z]);
       // Ground-floor slab over the whole block behind the front walls.
-      box(kit, hunt.concrete, [EXT_SOUTH_X, GROUND - SLAB, BACK_Z], [EXT_NORTH_X, GROUND, WALL_BACK_Z]);
+      pour([EXT_SOUTH_X, GROUND - SLAB, BACK_Z], [EXT_NORTH_X, GROUND, WALL_BACK_Z]);
     },
   },
   {

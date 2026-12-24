@@ -134,7 +134,7 @@ function picture(b: CoatBuilder, wide: number, high: number, k: number): void {
   }
 }
 
-/** A cloth over a table `x` × `z` metres and `y` high, down to the ground in soft folds. */
+/** A cloth over a table `x` × `z` metres and `y` high, down to the ground in soft folds and open there. */
 function draped(b: CoatBuilder, x: number, y: number, z: number, seed: number, c: Coat): void {
   const corner = 0.05;
   const [hx, hz] = [x / 2 - corner, z / 2 - corner];
@@ -161,7 +161,6 @@ function draped(b: CoatBuilder, x: number, y: number, z: number, seed: number, c
   const top = ring(y, 0);
   b.skin([ring(0.005, 0.034), ring(y * 0.55, 0.02), ring(y - 0.03, 0.004), top], () => c);
   b.face(top.slice(0, -1), c);
-  b.face(ring(0.005, 0.034).slice(0, -1).reverse(), c);
 }
 
 /** An artist's stand: a folding table under a cloth with prints leaning in two rows, and a wire screen behind hung with larger ones. */

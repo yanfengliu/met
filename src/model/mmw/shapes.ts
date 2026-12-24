@@ -7,9 +7,12 @@ import { BoxGeometry, CylinderGeometry, Matrix4, Quaternion, Vector3 } from 'thr
 import type { BufferGeometry, Material } from 'three';
 
 import type { Kit } from '../../build/types.js';
+import { unsided } from '../lib/shown.js';
 
 /** 1 m cube centred on the origin. */
 export const UNIT_BOX: BufferGeometry = new BoxGeometry(1, 1, 1);
+/** The same without its sides, for footings. */
+export const UNDERGROUND = unsided(UNIT_BOX);
 /** Cylinder of diameter 1 and height 1, centred on the origin, 16 sides. */
 export const UNIT_CYLINDER: BufferGeometry = new CylinderGeometry(0.5, 0.5, 1, 16);
 

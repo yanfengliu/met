@@ -24,6 +24,10 @@ export { EAST_DRIVE, FOOTPATHS, TRANSVERSE };
 const LIFT = { path: 0.045, drive: DRIVE_LIFT } as const;
 /** Strips are cut at most this fine along and across, metres, so they follow the terrain. */
 const SAMPLE = 2;
+/** A row across a way is left out where all of it lies this near the straight strip between the rows beside it, metres, up and down and in plan: under a pixel for whoever walks there. */
+const NEAR = 0.002;
+/** At most this many rows are left out in turn. */
+const MOST = 7;
 /** Past its edge a way dips under the ground within this far, metres, so that no step shows there. */
 const DIP = { out: 0.4, down: 0.03 } as const;
 
@@ -65,9 +69,32 @@ function strips(builder: MeshBuilder, lines: readonly Line[], width: number, lif
       const points = free.map(within);
       const [x, z] = within(p);
       // Any of the row on the site keeps it, so the way reaches the site's edge at both its sides, however it meets it.
-      const inside = points.some(([u, v], i) => u === free[i]?.[0] && v === free[i][1]);
-      return { points, off: points.map((q) => (p[0] - q[0]) * n[0] + (p[1] - q[1]) * n[1]), inside, ok: points.every((q) => onPark(q[0], q[1])) && onPark(x, z) };
+      const own = points.filter(([u, v], i) => u === free[i]?.[0] && v === free[i][1]).length;
+      const ok = points.every((q) => onPark(q[0], q[1])) && onPark(x, z);
+      return { points, levels: ok ? points.map(([u, v], i) => height(u, v, i)) : [], off: points.map((q) => (p[0] - q[0]) * n[0] + (p[1] - q[1]) * n[1]), inside: own > 0, ok, plain: ok && own === points.length };
     });
+    type Row = (typeof rows)[number];
+    /** Whether `row` lies on the straight strip from `a` to `b`, near enough. */
+    const between = (row: Row, a: Row, b: Row): boolean =>
+      row.points.every(([x, z], n) => {
+        const [[ax, az], [bx, bz]] = [a.points[n] ?? [0, 0], b.points[n] ?? [0, 0]];
+        const [dx, dz] = [bx - ax, bz - az];
+        const t = ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1);
+        const [low = 0, high = 0, own = 0] = [a.levels[n], b.levels[n], row.levels[n]];
+        return Math.abs(own - low - (high - low) * t) < NEAR && Math.abs((x - ax) * dz - (z - az) * dx) < NEAR * Math.hypot(dx, dz);
+      });
+    /** The row that follows the k-th: the last one so far on that all between can be left out. */
+    const after = (k: number): number => {
+      const from = rows[k];
+      let next = k + 1;
+      if (from?.plain !== true) return next;
+      for (let m = k + 2; m <= k + 1 + MOST; m += 1) {
+        const to = rows[m];
+        if (to?.plain !== true || rows[m - 1]?.plain !== true) break;
+        if (rows.slice(k + 1, m).every((row) => between(row, from, to))) next = m;
+      }
+      return next;
+    };
     let gone = 0;
     const along = pts.map((p, k) => (gone += Math.hypot(p[0] - (pts[k - 1] ?? p)[0], p[1] - (pts[k - 1] ?? p)[1])));
     const ids = new Map<number, readonly number[]>();
@@ -75,15 +102,15 @@ function strips(builder: MeshBuilder, lines: readonly Line[], width: number, lif
       let v = ids.get(k);
       if (v === undefined) {
         const row = rows[k];
-        v = (row?.points ?? []).map(([x, z], n) => builder.vertex(x, height(x, z, n), z, 0, 1, 0, row?.off[n] ?? 0, kind + (kind === 1 ? (along[k] ?? 0) / DRIVE_ALONG : 0)));
+        v = (row?.points ?? []).map(([x, z], n) => builder.vertex(x, row?.levels[n] ?? 0, z, 0, 1, 0, row?.off[n] ?? 0, kind + (kind === 1 ? (along[k] ?? 0) / DRIVE_ALONG : 0)));
         ids.set(k, v);
       }
       return v;
     };
-    for (let k = 1; k < rows.length; k += 1) {
-      const [last, next] = [rows[k - 1], rows[k]];
+    for (let from = 0, k = after(0); k < rows.length; from = k, k = after(k)) {
+      const [last, next] = [rows[from], rows[k]];
       if (last === undefined || next === undefined || !last.ok || !next.ok || !(last.inside || next.inside)) continue;
-      const [before, here] = [vertices(k - 1), vertices(k)];
+      const [before, here] = [vertices(from), vertices(k)];
       // Quads from the previous row of points to this one, facing up; none where the site's edge has pressed one flat.
       for (let n = 0; n < across; n += 1) {
         const [a, b, c, d] = [last.points[n] ?? [0, 0], next.points[n] ?? [0, 0], next.points[n + 1] ?? [0, 0], last.points[n + 1] ?? [0, 0]];

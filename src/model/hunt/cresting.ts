@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 
 import { cached } from '../lib/cache.js';
+import { seenAt } from '../lib/shown.js';
 import { ProfilePen } from '../lib/index.js';
 import { latheInto } from '../lib/sweep.js';
 import { CarvedBuilder, studInto } from './carve.js';
@@ -76,14 +77,14 @@ function lockInto(b: CarvedBuilder, lock: Lock, s: 1 | -1): void {
 const FLOWER: readonly (readonly [t: number, petal: number, groove: number])[] = [[0, 0.8, 0.8], [0.36, 0.32, 0.28], [0.72, 1, 0.55], [1, 0.45, 0.2]];
 
 /** A flower of `petals` round an eye, seen from +Z, `r` in radius about (x, y), standing `h` from `z0`. */
-export function rosetteInto(b: CarvedBuilder, x: number, y: number, z0: number, r: number, h: number, petals: number): void {
+export function rosetteInto(b: CarvedBuilder, x: number, y: number, z0: number, r: number, h: number, petals: number, backShows = false): void {
   lensInto(b, 2 * petals, FLOWER.slice(1).map(([t]) => t), (k, t) => {
     const a = (Math.PI * k) / petals + Math.PI / 2;
     const groove = k % 2 === 1;
     const level = FLOWER.find(([u]) => u === t);
     const q = r * t * (groove && t === 1 ? 0.86 : 1);
     return v3(x + q * Math.cos(a), y + q * Math.sin(a), z0 + h * (level?.[groove ? 2 : 1] ?? 0));
-  }, z0 - 0.02);
+  }, z0 - 0.02, { backShows });
 }
 
 /** One antefix: a head under its shell. */
@@ -104,15 +105,16 @@ export function antefix(): THREE.BufferGeometry {
       lockInto(b, BAND, s);
       lockInto(b, STRAP, s);
       // A curl by the cheek, the shoulder's scroll, and a larger one at the foot.
-      voluteInto(b, s * 0.41, 0.46, 0.15, 0.1, 0.1, s, { spokes: 8, start: Math.PI / 2 });
-      voluteInto(b, s * 0.34, 0.19, 0.15, 0.125, 0.1, s, { spokes: 8, start: Math.PI / 2 });
-      voluteInto(b, s * 0.6, 0.14, 0.04, 0.145, 0.11, s === 1 ? -1 : 1, { spokes: 8, start: Math.PI / 2 });
+      voluteInto(b, s * 0.41, 0.46, 0.15, 0.1, 0.1, s, { spokes: 8, start: Math.PI / 2, backShows: true });
+      voluteInto(b, s * 0.34, 0.19, 0.15, 0.125, 0.1, s, { spokes: 8, start: Math.PI / 2, backShows: true });
+      voluteInto(b, s * 0.6, 0.14, 0.04, 0.145, 0.11, s === 1 ? -1 : 1, { spokes: 8, start: Math.PI / 2, backShows: true });
     }
     b.soot = 0.05;
     // The jewel on the band, and the rosette that hangs over the course below.
-    studInto(b, v3(0, 1.1, 0.34), X, Y, 0.085, 0.1, 0.13, 8, { sink: 0.06, lean: 0.8 });
-    rosetteInto(b, 0, -0.06, 0.09, 0.175, 0.13, 6);
-    return b.build();
+    studInto(b, v3(0, 1.1, 0.34), X, Y, 0.085, 0.1, 0.13, 8, { sink: 0.06, lean: 0.8, backShows: true });
+    rosetteInto(b, 0, -0.06, 0.09, 0.175, 0.13, 6, true);
+    // Seen from the top of the front steps, twenty metres below, like all that follows.
+    return seenAt(b.build(), { eyes: -20.5, out: 5.6, wall: true });
   });
 }
 
@@ -170,9 +172,9 @@ export function crescent(): THREE.BufferGeometry {
     moonInto(b, [[0, 0.02], [0.17, 0.02], [0.2, 0.09], [0.27, 0.1], [0.3, 0.03], [0.39, 0.03], [0.42, 0.12], [0.5, 0.15], [half, 0.08]], 10);
     b.soot = 0.1;
     for (const s of [-1, 1] as const) {
-      voluteInto(b, s * 0.37, h - 0.19, 0.08, 0.11, 0.1, s, { start: Math.PI / 2 });
+      voluteInto(b, s * 0.37, h - 0.19, 0.08, 0.11, 0.1, s, { start: Math.PI / 2, backShows: true });
     }
-    return b.build();
+    return seenAt(b.build(), { eyes: -20.5, out: 6, wall: true });
   });
 }
 
@@ -238,7 +240,7 @@ function palmetteInto(b: CarvedBuilder): void {
   carvedGridInto(b, [ring(0.05, 0, 0), ...rows, ring(0.6, 0, 0)], { wrapU: true, gain: 1.6 });
   for (const s of [-1, 1] as const) {
     stemInto(b, [v3(s * 0.3, 0.3, 0.05), v3(s * 0.41, 0.37, 0.06), v3(s * 0.52, 0.39, 0.06), v3(s * 0.58, 0.34, 0.06)], (k) => [0.085, 0.075, 0.07, 0.06][k] ?? 0.06, ROUND);
-    voluteInto(b, s * 0.56, 0.35, 0.02, 0.1, 0.13, s, { start: 0 });
+    voluteInto(b, s * 0.56, 0.35, 0.02, 0.1, 0.13, s, { start: 0, backShows: true });
   }
 }
 
@@ -271,7 +273,7 @@ function wingInto(b: CarvedBuilder, s: 1 | -1): void {
   latheInto(b, new ProfilePen(0, -0.19).half(0, 0.38, 0.19, 4).close(), { segments: 8, profileCreaseDeg: 50 });
   b.transform(ball, new THREE.Matrix4().makeTranslation(s * 0.77, 0.88, 0.02));
   // A second volute stands behind the corner head's cheek.
-  voluteInto(b, s * 2.24, 0.74, 0.0, 0.24, 0.17, s === 1 ? -1 : 1, { spokes: 10, start: 0 });
+  voluteInto(b, s * 2.24, 0.74, 0.0, 0.24, 0.17, s === 1 ? -1 : 1, { spokes: 10, start: 0, backShows: true });
   // A palm of seven leaves stands on the scroll's shoulder.
   frondInto(b, [s * 1.2, 0.74], Math.PI / 2, 0.53, 7, 0.06, 0.68);
 }
@@ -309,7 +311,7 @@ export function blockCrown(foot: Vec2): THREE.BufferGeometry {
     b.transform(0, new THREE.Matrix4().makeTranslation(0, foot[0], foot[1]));
     wingInto(b, 1);
     wingInto(b, -1);
-    return b.build();
+    return seenAt(b.build(), { eyes: -20.5, out: 4.5, wall: true });
   });
 }
 
@@ -325,11 +327,12 @@ export function lionHead(): THREE.BufferGeometry {
       const tuft = (k % 2 === 0 ? 1 : -1) * (t === 0.82 ? -1 : 1);
       const r = t * (t < 0.7 ? 1 : 1 + 0.05 * tuft);
       return v3(0.3 * r * Math.cos(a), 0.02 + 0.36 * r * Math.sin(a), t === 0 ? 0.1 : (t < 0.7 ? 0.24 : t < 1 ? 0.18 : 0.02) + 0.035 * tuft);
-    }, -0.12);
+    }, -0.12, { backShows: true });
     maskInto(b, LION, 0.19, 0.24, 0.31, new THREE.Matrix4().makeTranslation(0, -0.02, 0.12));
     b.soot = 0.05;
     // Round ears in the mane.
-    for (const s of [-1, 1]) studInto(b, v3(s * 0.17, 0.22, 0.24), v3(0.94, 0, -s * 0.34), Y, 0.055, 0.06, 0.05, 6, { sink: 0.06 });
-    return b.build();
+    for (const s of [-1, 1]) studInto(b, v3(s * 0.17, 0.22, 0.24), v3(0.94, 0, -s * 0.34), Y, 0.055, 0.06, 0.05, 6, { sink: 0.06, backShows: true });
+    // Twelve metres over the same eyes.
+    return seenAt(b.build(), { eyes: -12, out: 4, wall: true });
   });
 }

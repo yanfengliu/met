@@ -13,6 +13,8 @@ import type { BufferGeometry, Material } from 'three';
 
 import type { Kit } from '../../build/types.js';
 import { MeshBuilder, ridgeSkylight } from '../lib/index.js';
+import { against } from '../lib/shown.js';
+import type { Against } from '../lib/shown.js';
 import { laylight as laylightGlass, palette } from '../palette.js';
 import { northRoofs } from '../roofscape/north-roofs.js';
 import { roofed } from '../roofscape/sheets.js';
@@ -57,8 +59,8 @@ interface Ridge {
   readonly pitch: number;
 }
 
-/** A step's glazed ridges as one frame geometry and one glass geometry (one instanced mesh each), placed in world coordinates. */
-function ridges(kit: Kit, key: string, list: readonly Ridge[]): void {
+/** A step's glazed ridges as one frame geometry and one glass geometry (one instanced mesh each), placed in world coordinates; `hidden` are the frames' ends against walls. */
+function ridges(kit: Kit, key: string, list: readonly Ridge[], hidden: readonly Against[] = []): void {
   const frames: [BufferGeometry, Matrix4][] = [];
   const panes: [BufferGeometry, Matrix4][] = [];
   for (const { rect: [x0, z0, x1, z1], y, alongX, pitch } of list) {
@@ -71,7 +73,7 @@ function ridges(kit: Kit, key: string, list: readonly Ridge[]): void {
     panes.push([g.glass, m]);
   }
   const identity = new Matrix4();
-  kit.add(merged(key + '-frames', frames), palette.metalDark, identity);
+  kit.add(merged(key + '-frames', frames, (whole) => against(whole, ...hidden)), palette.metalDark, identity);
   kit.add(merged(key + '-glass', panes), palette.glass, identity);
 }
 

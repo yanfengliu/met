@@ -10,6 +10,7 @@ import { displayOf } from '../galleries/display.js';
 import { GALLERY_OBJECTS } from '../galleries/objects.js';
 import { PLACED } from '../galleries/placed.js';
 import { galleryObjectSteps } from '../galleries/steps.js';
+import { isSheet } from '../lib/index.js';
 import { MOULDINGS } from './frames-relief.js';
 import { frameRelief, gilt, mouldingOf, railColour, shapedColour } from './frames.js';
 import { unitBox } from './kinds.js';
@@ -48,7 +49,7 @@ describe('the mounts of the works on the walls', () => {
     const shaped = new Set<number>();
     const sides = ['top', 'bottom', 'left', 'right'] as const;
     for (const step of model.steps) {
-      const meshes = step.meshes.filter((m) => m.material === gilt);
+      const meshes = step.meshes.filter((m) => m.material === gilt && !isSheet(m.geometry));
       expect(meshes.filter((m) => m.geometry === unitBox()).length).toBeLessThanOrEqual(1);
       expect(new Set(meshes.map((m) => m.geometry)).size).toBe(meshes.length);
       for (const mesh of meshes) {

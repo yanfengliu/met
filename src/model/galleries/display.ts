@@ -15,6 +15,7 @@ import { CHAPEL, RAEMKAI } from './raemkai.js';
 import { wallWork } from './wall-work.js';
 import { ceramicOf } from './ceramics.js';
 import { furnitureOf } from './furniture.js';
+import { hung } from './hung.js';
 import { lehmanShown } from './lehman.js';
 import { LION_CUB, lionCub } from './lion-cub.js';
 import { sardis } from './sardis.js';
@@ -74,7 +75,7 @@ export function displayOf(entry: PlaceholderEntry): Display {
 export function piecesOf({ entry, form, parts, bare }: Display, at: Placement): ArtPiece[] {
   const [work, ...stand] = artworkPieces(entry, at, form);
   if (!work) return stand;
-  return [...(parts?.map((part) => ({ ...work, matrix: work.matrix.clone().multiply(part) })) ?? [work]), ...(bare ? [] : stand)];
+  return hung([...(parts?.map((part) => ({ ...work, matrix: work.matrix.clone().multiply(part) })) ?? [work]), ...(bare ? [] : stand)]);
 }
 
 /** An optional floor-supported hanging partition, on a mapped edge where the building has no suitable wall.

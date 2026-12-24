@@ -13,6 +13,7 @@ import * as THREE from 'three';
 
 import { cached } from '../lib/cache.js';
 import { ProfilePen } from '../lib/index.js';
+import { against, seenAt } from '../lib/shown.js';
 import { sweepInto } from '../lib/sweep.js';
 import { CarvedBuilder, studInto } from './carve.js';
 import { rosetteInto } from './cresting.js';
@@ -68,7 +69,7 @@ function bracketInto(b: CarvedBuilder, x: (y: number) => number): void {
   const rows = BRACKET.map(([z, y]) => columns.map(([dx, out]) => v3(x(y) + dx, y, z + out)));
   carvedGridInto(b, [...rows].reverse());
   b.soot = 0.08;
-  // Its flanks lean with it, so they are strips from the front edge to the wall.
+  // Its flanks lean with it, so they are strips from the front edge to the wall, on which its back is.
   for (const s of [1, -1]) {
     const front = rows.map((row) => row[s === 1 ? row.length - 1 : 0] ?? v3(0, 0, 0));
     const back = front.map((p) => p.clone().setZ(0));
@@ -77,8 +78,6 @@ function bracketInto(b: CarvedBuilder, x: (y: number) => number): void {
   const [top, foot] = [rows[0] ?? [], rows.at(-1) ?? []];
   b.grid([top, top.map((p) => p.clone().setZ(0))], { flat: true });
   b.grid([foot.map((p) => p.clone().setZ(0)), foot], { flat: true });
-  const behind = [...rows.map((row) => row[0] ?? v3(0, 0, 0)), ...rows.map((row) => row.at(-1) ?? v3(0, 0, 0)).reverse()];
-  b.planar(behind.map((p) => [-p.x, p.y] as const).reverse(), [], v3(0, 0, 0), v3(-1, 0, 0), Y);
   for (const side of [1, -1] as const) {
     for (const [y, z, r] of [[1.33, 0.39, 0.13], [0.36, 0.3, 0.075]] as const) {
       const mark = b.vertexCount;
@@ -116,7 +115,8 @@ export function athenaKey(): THREE.BufferGeometry {
     sweepInto(b, roll, [[-0.3, 0.02, 0], [-0.3, 0.02, 0.3], [0.3, 0.02, 0.3], [0.3, 0.02, 0]]);
     b.box([-0.3, 0.03, -0.02], [0.3, 0.26, 0.3]);
     rosetteInto(b, 0, 0.13, 0.36, 0.1, 0.09, 5);
-    return b.build();
+    // Seen from the top of the front steps, ten metres below.
+    return seenAt(b.build(), { eyes: -10, out: 5, wall: true });
   });
 }
 
@@ -226,7 +226,7 @@ function portraitInto(b: CarvedBuilder, { facing, broad, masses }: Portrait): vo
   b.transform(mark, new THREE.Matrix4().makeTranslation(0, 0.13, FIELD));
 }
 
-/** All six medallions, each at its place (x along the wall, y up): one geometry, so one mesh. */
+/** All six medallions, each at its place (x along the wall, y up), their backs on it: one geometry, so one mesh. */
 export function medallions(places: readonly Vec2[]): THREE.BufferGeometry {
   return cached('hunt-medallions', { places }, () => {
     const b = new CarvedBuilder();
@@ -245,11 +245,11 @@ export function medallions(places: readonly Vec2[]): THREE.BufferGeometry {
         const round = new THREE.Vector3().crossVectors(radial, v3(0, 0, 1));
         studInto(b, radial.clone().multiplyScalar(0.783).setZ(0.05), round, radial, 0.04, 0.066, 0.05, 4, { sink: 0.02 });
       }
-      b.planar(ring(0.955, 0).map((p) => [-p.x, p.y] as const).reverse(), [], v3(0, 0, 0), v3(-1, 0, 0), Y);
       portraitInto(b, PORTRAITS[i % PORTRAITS.length] ?? { facing: 0, masses: [] });
       b.transform(mark, new THREE.Matrix4().makeTranslation(x, y, 0));
     });
-    return b.build();
+    // Seen from the top of the front steps, right before the wall.
+    return seenAt(b.build(), { eyes: 8.4, out: 3, wall: true });
   });
 }
 
@@ -293,7 +293,7 @@ export function caryatid(hand: 1 | -1): THREE.BufferGeometry {
     for (const s of [1, -1] as const) runInto(b, [[0, 0.21, 0.06, 0.05], [0.1, 0.185, 0.07, 0.07], [0.16, 0.07, 0.03, 0.075], [0.15, -0.05, -0.02, 0.055], [0.08, -0.12, -0.08, 0.04]], STRANDS, s);
     b.soot = 0.12;
     studInto(b, v3(0, 0.05, -0.05), X, v3(0, 0.6, 0.8), 0.19, 0.2, 0.24, 8, { sink: 0.1 });
-    studInto(b, v3(0, 0.05, -0.05), v3(-1, 0, 0), Y, 0.18, 0.2, 0.16, 8, { sink: 0.08 });
+    studInto(b, v3(0, 0.05, -0.05), v3(-1, 0, 0), Y, 0.18, 0.2, 0.16, 8, { sink: 0.08, backShows: true });
     b.transform(mark, head);
     b.box([-0.2, 2.98, 0.02], [0.18, 3.08, 0.46]);
     b.box([-0.3, 3.07, 0], [0.3, CARYATID_H, 0.52]);
@@ -305,6 +305,7 @@ export function caryatid(hand: 1 | -1): THREE.BufferGeometry {
     // A fold of the mantle crosses from the shoulder to the hip.
     runInto(b, [[0.2, 2.3, 0.5, 0.03], [0.08, 2.12, 0.57, 0.05], [-0.1, 1.86, 0.54, 0.05], [-0.26, 1.68, 0.52, 0.04]], STRANDS, hand);
     for (const s of [-1, 1] as const) runInto(b, [[0.13, 0.17, 0.4, 0.06], [0.135, 0.17, 0.53, 0.06], [0.14, 0.15, 0.61, 0.035]], ROUND, s);
-    return b.build();
+    // Seen from the top of the front steps, seven metres below; it is placed a tenth larger (./sculpture.ts).
+    return against(seenAt(b.build(), { eyes: -7.3, out: 8.6, wall: true }), ['-z', 0]);
   });
 }

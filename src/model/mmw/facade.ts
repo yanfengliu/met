@@ -11,6 +11,8 @@ import type { BufferGeometry } from 'three';
 import type { Kit } from '../../build/types.js';
 import { architraveProfile, corniceProfile, corniceRun, friezeProfile, moulding, pilaster, stackProfiles } from '../lib/index.js';
 import type { Profile } from '../lib/index.js';
+import { against, inOpening, offWall } from '../lib/shown.js';
+import type { Against } from '../lib/shown.js';
 import { doorTag } from '../doors.js';
 import { palette } from '../palette.js';
 import {
@@ -18,6 +20,7 @@ import {
   ARCH_SILL_Y,
   ARCH_WIDTH,
   BASE_WINDOW_SILL_Y,
+  BASE_WINDOW_WIDTH,
   END_TIER,
   ENTABLATURE_TOP_Y,
   ENTABLATURE_Y,
@@ -30,7 +33,7 @@ import {
   PILASTER_WIDTH,
   WATER_TABLE_Y,
 } from './dims.js';
-import { archWindow, baseWindowUnit, crownKeystone, frontWall, linkDoor, nicheArchivolt, pavilionScroll, WALL_FOOT_Y, windowArchivolt } from './facade-parts.js';
+import { ARCH_FRAME, archWindow, BASE_FRAME, baseWindowUnit, crownKeystone, frontWall, linkDoor, nicheArchivolt, pavilionScroll, WALL_FOOT_Y, windowArchivolt } from './facade-parts.js';
 import { frontPath, linesPath, pilasterStations, placedBays, tierGroups } from './facade-layout.js';
 import type { Front, Run } from './facade-layout.js';
 import { giantPilaster } from './facade-pilaster.js';
@@ -44,6 +47,10 @@ const WINDOW_REVEAL = 0.42;
 const BASE_REVEAL = 0.32;
 /** The copings and parapet pedestals: a geometry of their own, so the moulding check in mmw.test.ts (which lets mouldings overhang) covers them and no wall box. */
 const TRIM_BOX: BufferGeometry = new BoxGeometry(1, 1, 1);
+/** The same box for a dentil, whose back stands on the frieze. */
+const DENTIL_BOX: BufferGeometry = offWall(TRIM_BOX, -0.5);
+/** A piece without its back, which stands on the wall. */
+const onWall = (whole: BufferGeometry): BufferGeometry => offWall(whole);
 
 /** A box of TRIM_BOX on a facade: `a0..a1` along the line, `y0..y1` up, `o0..o1` out from the face. */
 function addTrim(kit: Kit, line: FacadeLine, a0: number, a1: number, y0: number, y1: number, o0: number, o1: number): void {
@@ -71,9 +78,9 @@ export function buildFrontWalls(kit: Kit, front: Front): void {
 /** Windows and doors: the bronze arched windows, the grilled base windows and the links' doors; each window's metal is one merged geometry, and a door's leaves are its own piece. */
 export function buildFrontWindows(kit: Kit, front: Front): void {
   const arch = archWindow();
-  const archMetal = merged('front-arch-window-metal', [[arch.frame], [arch.bars]]);
+  const archMetal = merged('front-arch-window-metal', [[arch.frame], [arch.bars]], (g) => inOpening(g, ARCH_WIDTH, ARCH_FRAME));
   const base = baseWindowUnit();
-  const baseMetal = merged('front-base-window-metal', [[base.frame], [base.bars]]);
+  const baseMetal = merged('front-base-window-metal', [[base.frame], [base.bars]], (g) => inOpening(g, BASE_WINDOW_WIDTH, BASE_FRAME));
   const door = linkDoor();
   for (const { run: r, bay, centre } of placedBays(front)) {
     if (bay.kind === 'pier') continue;
@@ -108,7 +115,7 @@ function pilasterOf(r: Run): { readonly width: number; readonly geometry: Buffer
   }
   const shaft = pilaster({ order: 'doric', width: PILASTER_WIDTH, projection: PILASTER_PROJECTION, height: ENTABLATURE_Y - WATER_TABLE_Y, fluted: false });
   const pierBox = boxMatrix(-PILASTER_WIDTH / 2, ENTABLATURE_TOP_Y - WATER_TABLE_Y, 0, PILASTER_WIDTH / 2, r.tier.corniceY - WATER_TABLE_Y, 0.12);
-  return { width: PILASTER_WIDTH, geometry: merged(`front-pilaster-tuscan-${r.tier.name}`, [[shaft], [UNIT_BOX, pierBox]]) };
+  return { width: PILASTER_WIDTH, geometry: merged(`front-pilaster-tuscan-${r.tier.name}`, [[shaft], [UNIT_BOX, pierBox]], onWall) };
 }
 
 /** The orders: pilasters (with the Tuscan strips' attic piers), and each arch's archivolt and keystone (one geometry each). */
@@ -127,14 +134,24 @@ export function buildFrontOrders(kit: Kit, front: Front): void {
   }
   const key = crownKeystone();
   const lift = (y: number): Matrix4 => new Matrix4().makeTranslation(0, y, 0);
-  const archTrim = merged('front-arch-trim', [[windowArchivolt()], [key, lift(ARCH_WIDTH / 2)]]);
-  const nicheTrim = merged('front-niche-trim', [[nicheArchivolt()], [key, lift(NICHE_WIDTH / 2)]]);
+  const archTrim = merged('front-arch-trim', [[windowArchivolt()], [key, lift(ARCH_WIDTH / 2)]], onWall);
+  const nicheTrim = merged('front-niche-trim', [[nicheArchivolt()], [key, lift(NICHE_WIDTH / 2)]], onWall);
   for (const { run: r, bay, centre } of placedBays(front)) {
     if (bay.kind === 'pier') continue;
     if (bay.kind === 'end') trim.push([nicheTrim, onFacade(r.line, centre, NICHE_CROWN_Y - NICHE_WIDTH / 2)]);
     else trim.push([archTrim, onFacade(r.line, centre, ARCH_CROWN_Y - ARCH_WIDTH / 2)]);
   }
   kit.add(merged('front-secondary-trim-' + front.name, trim), palette.limestone, new Matrix4());
+}
+
+/** The backs of the mouldings on a face, for `against`. */
+function backOn(line: FacadeLine): Against {
+  switch (line.facing) {
+    case '+z': return ['-z', line.z];
+    case '-z': return ['+z', line.z];
+    case '+x': return ['-x', line.x];
+    case '-x': return ['+x', line.x];
+  }
 }
 
 /** The links' main entablature ([E43]): architrave 0.3, frieze 0.3 and a cornice of 0.55. */
@@ -170,20 +187,20 @@ export function buildFrontCornices(kit: Kit, front: Front): void {
       const frieze = moulding({ profile: friezeProfileOf(g.tier.corniceY - architraveY), path: linesPath(g.runs.map((r) => r.line), architraveY) });
       return [[frieze], [g.crown.moulding]];
     }),
-  ]);
+  ], (whole) => against(whole, ...front.runs.map((r) => backOn(r.line))));
   kit.add(lines, palette.limestone, new Matrix4());
   groups.forEach(({ tier, lines: faces, crown }) => {
     if (crown.modillion !== undefined) {
       const scroll = pavilionScroll(tier);
       for (const m of crown.modillions) kit.add(scroll, palette.limestone, m);
     }
-    // Both sizes of dentils are rectangular. Scale one trim box at each of the original stations.
+    // Both sizes of dentils are rectangular. Scale one box at each of the original stations.
     if (crown.dentil !== undefined) {
       const bounds = crown.dentil.boundingBox;
       if (bounds === null) throw new Error('Dentil without bounds');
       const { min, max } = bounds;
       const block = boxMatrix(min.x, min.y, min.z, max.x, max.y, max.z);
-      for (const m of crown.dentils) kit.add(TRIM_BOX, palette.limestone, m.clone().multiply(block));
+      for (const m of crown.dentils) kit.add(DENTIL_BOX, palette.limestone, m.clone().multiply(block));
     }
     faces.forEach((line) => {
       const r = front.runs.find((x) => x.line === line);

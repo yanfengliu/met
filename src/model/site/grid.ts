@@ -28,6 +28,7 @@ import { BLOCKS, FOOTPRINT_XS, FOOTPRINT_ZS, SLANTED_EDGES, insideOutline, side 
 import type { Point, SlantedEdge } from './footprint.js';
 import { GROUND_MAX_Z, ZONE_XS, ZONE_ZS, isGrass, terrainY, zoneAt } from './ground.js';
 import type { Zone } from './ground.js';
+import { lawnStrips } from './lawns.js';
 
 /** The building pad's top: just under the lowest floor of every block (the ground floor, frame.ts GROUND_FLOOR_Y), so later floors cover it. */
 export const PAD_Y = GROUND_FLOOR_Y - 0.1;
@@ -104,12 +105,13 @@ function area(polygon: readonly Point[]): number {
 function classify(): Cell[] {
   const cells: Cell[] = [];
   for (let j = 0; j + 1 < GRID_ZS.length; j += 1) {
+    const z0 = GRID_ZS[j] ?? 0;
+    const z1 = GRID_ZS[j + 1] ?? 0;
+    const near = SLANTED_EDGES.filter(({ a, b }) => Math.max(a[1], b[1]) > z0 && Math.min(a[1], b[1]) < z1);
     for (let i = 0; i + 1 < GRID_XS.length; i += 1) {
       const x0 = GRID_XS[i] ?? 0;
       const x1 = GRID_XS[i + 1] ?? 0;
-      const z0 = GRID_ZS[j] ?? 0;
-      const z1 = GRID_ZS[j + 1] ?? 0;
-      const edge = SLANTED_EDGES.find((e) => crossing(e, x0, x1, z0, z1));
+      const edge = near.length === 0 ? undefined : near.find((e) => crossing(e, x0, x1, z0, z1));
       if (edge === undefined) {
         const cx = (x0 + x1) / 2;
         const cz = (z0 + z1) / 2;
@@ -135,6 +137,70 @@ export const CELLS: readonly Cell[] = classify();
 export function cellAt(i: number, j: number): Cell | undefined {
   if (i < 0 || j < 0 || i + 1 >= GRID_XS.length || j + 1 >= GRID_ZS.length) return undefined;
   return CELLS[j * (GRID_XS.length - 1) + i];
+}
+
+/** A rectangle of the ground in plan, of one zone. */
+export interface Plate {
+  readonly zone: Zone;
+  readonly x0: number;
+  readonly x1: number;
+  readonly z0: number;
+  readonly z1: number;
+}
+
+/** Two cells go on in one plane when their slopes differ by less than this: a tenth of a millimetre over a hundred metres. */
+const ONE_PLANE = 1e-6;
+/** No plate is deeper, metres: a floor's plan takes a piece 30 m across both ways for the ground itself, and leaves it (src/viewer/floor-view.ts). */
+const DEEPEST = 29;
+
+/**
+ * The whole cells that `takes` holds for, joined into rectangles as far as their surface goes on in one plane. A street bends only where its levels were
+ * measured, at its crown and at its edges (./ground.ts), so a few plates lie exactly where its cells do.
+ */
+export function plates(takes: (cell: Cell, zone: Zone) => boolean): Plate[] {
+  slopes ??= slopesOf();
+  const slope = slopes;
+  const columns = GRID_XS.length - 1;
+  const free = new Uint8Array(CELLS.length);
+  for (let k = 0; k < free.length; k += 1) {
+    const cell = CELLS[k];
+    if (cell !== undefined && cell.zone !== null && cell.cut === null && takes(cell, cell.zone)) free[k] = 1;
+  }
+  const out: Plate[] = [];
+  /** Whether the m-th cell goes on in the k-th one's plane. */
+  const on = (k: number, m: number): boolean =>
+    free[m] === 1 && CELLS[m]?.zone === CELLS[k]?.zone && Math.abs((slope[2 * k] ?? NaN) - (slope[2 * m] ?? NaN)) < ONE_PLANE && Math.abs((slope[2 * k + 1] ?? NaN) - (slope[2 * m + 1] ?? NaN)) < ONE_PLANE;
+  for (let k = 0; k < free.length; k += 1) {
+    const cell = CELLS[k];
+    if (free[k] !== 1 || cell === undefined || cell.zone === null) continue;
+    const { i, j, x0, z0, zone } = cell;
+    let [wide, deep] = [1, 1];
+    while (i + wide < columns && on(k, k + wide)) wide += 1;
+    const row = (m: number): boolean => {
+      for (let n = 0; n < wide; n += 1) if (!on(k, m + n)) return false;
+      return true;
+    };
+    while ((GRID_ZS[j + deep + 1] ?? Infinity) - z0 < DEEPEST && row(k + deep * columns)) deep += 1;
+    for (let d = 0; d < deep; d += 1) free.fill(0, k + d * columns, k + d * columns + wide);
+    out.push({ zone, x0, z0, x1: GRID_XS[i + wide] ?? x0, z1: GRID_ZS[j + deep] ?? z0 });
+  }
+  return out;
+}
+
+let slopes: Float64Array | undefined;
+
+/** Each cell's slopes along X and Z, or NaN where its corners lie in no plane. */
+function slopesOf(): Float64Array {
+  const slope = new Float64Array(2 * CELLS.length).fill(NaN);
+  for (let k = 0; k < CELLS.length; k += 1) {
+    const { x0, x1, z0, z1, zone } = CELLS[k] ?? { x0: 0, x1: 0, z0: 0, z1: 0, zone: null };
+    if (zone === null || isGrass(zone)) continue;
+    const a = h(zone, x0, z0), b = h(zone, x1, z0), c = h(zone, x0, z1);
+    if (Math.abs(b + c - a - h(zone, x1, z1)) >= 1e-6) continue;
+    slope[2 * k] = (b - a) / (x1 - x0);
+    slope[2 * k + 1] = (c - a) / (z1 - z0);
+  }
+  return slope;
 }
 
 // ---------------------------------------------------------------- surfaces
@@ -171,14 +237,15 @@ class Surface {
     return id;
   }
 
-  /** A convex polygon given counter-clockwise in (x, z) with z up; emitted facing +Y. */
-  fan(ids: readonly number[]): void {
+  /** A convex polygon given counter-clockwise in (x, z) with z up; emitted facing +Y, as a fan about its first point. */
+  lay(zone: Zone, outline: readonly Point[]): void {
+    const ids = outline.map(([x, z]) => this.vertex(zone, x, z));
     const first = ids[0];
     if (first === undefined) return;
     for (let k = ids.length - 1; k > 1; k -= 1) this.indices.push(first, ids[k] ?? first, ids[k - 1] ?? first);
   }
 
-  build(): BufferGeometry {
+  normals(): Float32Array {
     const normals = new Float32Array(this.positions.length);
     const a = new Vector3();
     const b = new Vector3();
@@ -205,14 +272,19 @@ class Surface {
         normals[v + 2] = (normals[v + 2] ?? 0) / len;
       } else normals[v + 1] = 1;
     }
-    const geometry = new BufferGeometry();
-    geometry.setAttribute('position', new Float32BufferAttribute(this.positions, 3));
-    geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3));
-    geometry.setIndex(new Uint32BufferAttribute(this.indices, 1));
-    geometry.computeBoundingBox();
-    geometry.computeBoundingSphere();
-    return geometry;
+    return normals;
   }
+}
+
+/** Points, their normals and triangles, as the mesh they are; the ground is a sheet, a surface with no inside (../lib/sheet.ts). */
+function drawn(position: ArrayLike<number>, normal: Float32Array, index: ArrayLike<number>): BufferGeometry {
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(Float32Array.from(position), 3));
+  geometry.setAttribute('normal', new Float32BufferAttribute(normal, 3));
+  geometry.setIndex(new Uint32BufferAttribute(Uint32Array.from(index), 1));
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+  return sheet(geometry);
 }
 
 /** A vertical quad from `bottom` to `top` heights over the segment p → q, turned to face the horizontal direction `toward`. */
@@ -224,6 +296,50 @@ function wallQuad(builder: MeshBuilder, p: Point, q: Point, bottomP: number, top
   const ez = q[1] - p[1];
   if (-ez * toward[0] + ex * toward[1] < 0) quad.reverse();
   builder.polygon(quad);
+}
+
+interface Run {
+  readonly from: Point;
+  to: Point;
+  readonly foot: [number, number];
+  readonly top: [number, number];
+  readonly toward: Point;
+}
+
+/** Upright faces along the grid's lines, each joined to the last as long as its top and its foot go straight on. */
+class Faces {
+  readonly builder = new MeshBuilder();
+  private readonly runs: Run[] = [];
+  /** The runs by where they end and the way they face. */
+  private readonly ends = new Map<string, Run>();
+
+  /** The face over the edge p to q, from `foot` to `top` at its two ends. */
+  add(p: Point, q: Point, foot: readonly [number, number], top: readonly [number, number], toward: Point): void {
+    if (q[0] < p[0] || q[1] < p[1]) {
+      this.add(q, p, [foot[1], foot[0]], [top[1], top[0]], toward);
+      return;
+    }
+    const last = this.ends.get([p, toward].join());
+    if (last !== undefined) {
+      const t = (p[0] + p[1] - last.from[0] - last.from[1]) / (q[0] + q[1] - last.from[0] - last.from[1]);
+      const straight = ([a, b]: readonly [number, number], [c, d]: readonly [number, number]): boolean => Math.abs(b - c) < 1e-6 && Math.abs(a + (d - a) * t - c) < 1e-6;
+      if (straight(last.foot, foot) && straight(last.top, top)) {
+        last.to = q;
+        last.foot[1] = foot[1];
+        last.top[1] = top[1];
+        this.ends.set([q, toward].join(), last);
+        return;
+      }
+    }
+    const run: Run = { from: p, to: q, foot: [...foot], top: [...top], toward };
+    this.runs.push(run);
+    this.ends.set([q, toward].join(), run);
+  }
+
+  build(): BufferGeometry {
+    for (const { from, to, foot, top, toward } of this.runs) wallQuad(this.builder, from, to, foot[0], top[0], foot[1], top[1], toward);
+    return sheet(this.builder.build());
+  }
 }
 
 export interface GroundGeometry {
@@ -259,27 +375,46 @@ function buildPad(): BufferGeometry {
   return builder.build();
 }
 
-/** The terrain over the cells of the zones that `lies` holds for. */
-function terrain(lies: (zone: Zone) => boolean): Surface {
+/** The terrain over `pieces`, cells or plates, and over the outside parts of the cells that a slanted edge cuts. */
+function terrain(lies: (zone: Zone) => boolean, pieces: readonly Plate[]): Surface {
   const surface = new Surface();
-  for (const { x0, x1, z0, z1, zone, cut } of CELLS) {
-    if (zone === null || !lies(zone)) continue;
-    const outline: readonly Point[] = cut?.outside ?? [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
-    surface.fan(outline.map(([x, z]) => surface.vertex(zone, x, z)));
-  }
+  for (const { zone, x0, x1, z0, z1 } of pieces) surface.lay(zone, [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]);
+  for (const { zone, cut } of CELLS) if (zone !== null && cut !== null && lies(zone)) surface.lay(zone, cut.outside);
   return surface;
 }
 
+/** The street band under its paving. */
+function bareGround(): BufferGeometry {
+  const lies = (zone: Zone): boolean => !isGrass(zone);
+  const surface = terrain(lies, plates((_, zone) => lies(zone)));
+  return drawn(surface.positions, surface.normals(), surface.indices);
+}
+
+let lawns: Surface | undefined;
+
+/** The grass: the lawns in strips (./lawns.ts), and the outside parts of the cells that a slanted edge cuts. */
+function grass(): Surface {
+  if (lawns === undefined) {
+    const zones = Object.keys(ZONE_IDS) as Zone[];
+    const own = (n: number): Zone => zones[n - 1] ?? 'park';
+    const surface = terrain(isGrass, []);
+    const lawn = Uint8Array.from(CELLS, ({ zone, cut }) => (zone !== null && cut === null && isGrass(zone) ? zones.indexOf(zone) + 1 : 0));
+    lawnStrips({ xs: GRID_XS, zs: GRID_ZS, lawn, level: (n, x, z) => h(own(n), x, z) }, (n, outline) => { surface.lay(own(n), outline); });
+    lawns = surface;
+  }
+  return lawns;
+}
+
 /** The grass alone as bare points and triangles, for what reads the lawn's level without a mesh (src/planting/lawn-levels.ts). */
-export function grassFaces(): { readonly position: readonly number[]; readonly index: readonly number[] } {
-  const { positions, indices } = terrain(isGrass);
+export function grassFaces(): { readonly position: ArrayLike<number>; readonly index: ArrayLike<number> } {
+  const { positions, indices } = grass();
   return { position: positions, index: indices };
 }
 
 function buildGround(): GroundGeometry {
-  const curbs = new MeshBuilder();
-  const walls = new MeshBuilder();
-  const cuts = new MeshBuilder();
+  const curbs = new Faces();
+  const walls = new Faces();
+  const cuts = new Faces();
   for (const cell of CELLS) {
     const { x0, x1, z0, z1, zone } = cell;
     if (zone === null) continue;
@@ -292,7 +427,7 @@ function buildGround(): GroundGeometry {
       if (p !== undefined && q !== undefined && inside.length > 0) {
         const cx = inside.reduce((sum, v) => sum + v[0], 0) / inside.length;
         const cz = inside.reduce((sum, v) => sum + v[1], 0) / inside.length;
-        wallQuad(cuts, p, q, PAD_Y, h(zone, p[0], p[1]), PAD_Y, h(zone, q[0], q[1]), [cx - (p[0] + q[0]) / 2, cz - (p[1] + q[1]) / 2]);
+        wallQuad(cuts.builder, p, q, PAD_Y, h(zone, p[0], p[1]), PAD_Y, h(zone, q[0], q[1]), [cx - (p[0] + q[0]) / 2, cz - (p[1] + q[1]) / 2]);
       }
       continue;
     }
@@ -310,7 +445,7 @@ function buildGround(): GroundGeometry {
       const toward: Point = [di, dj];
       if (other === undefined || (other.zone === null && other.cut === null)) {
         // Earth down to the pad's level, facing out of the site or into the footprint.
-        wallQuad(cuts, p, q, PAD_Y, h(zone, p[0], p[1]), PAD_Y, h(zone, q[0], q[1]), toward);
+        cuts.add(p, q, [PAD_Y, PAD_Y], [h(zone, p[0], p[1]), h(zone, q[0], q[1])], toward);
         continue;
       }
       if (other.cut !== null || other.zone === null || di < 0 || dj < 0) continue;
@@ -323,11 +458,12 @@ function buildGround(): GroundGeometry {
       // The park standing above a paved zone is held by a retaining wall; a paved zone or the island stepping down has a curb.
       const target = (otherHigher ? other.zone : zone) === 'park' ? walls : curbs;
       const facing: Point = otherHigher ? [-di, -dj] : toward;
-      wallQuad(target, p, q, Math.min(a0, b0), Math.max(a0, b0), Math.min(a1, b1), Math.max(a1, b1), facing);
+      target.add(p, q, [Math.min(a0, b0), Math.min(a1, b1)], [Math.max(a0, b0), Math.max(a1, b1)], facing);
     }
   }
-  // The terrain and the pad are sheets, surfaces with no inside (../lib/sheet.ts); the curbs, walls and cuts are faces along vertical lines.
-  return { grass: sheet(terrain(isGrass).build()), bare: sheet(terrain((zone) => !isGrass(zone)).build()), curbs: sheet(curbs.build()), walls: sheet(walls.build()), cuts: sheet(cuts.build()), pad: sheet(buildPad()) };
+  // All of it is sheets (../lib/sheet.ts): the terrain and the pad surfaces with no inside, the curbs, walls and cuts faces along vertical lines.
+  const { positions, indices } = grass();
+  return { grass: drawn(positions, grass().normals(), indices), bare: bareGround(), curbs: curbs.build(), walls: walls.build(), cuts: cuts.build(), pad: sheet(buildPad()) };
 }
 
 let ground: GroundGeometry | null = null;

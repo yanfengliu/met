@@ -97,6 +97,15 @@ export function ringOf(profile: Profile, creaseDeg = DEFAULT_CREASE_DEG): Ring {
   return { verts, edges };
 }
 
+/** A ring without some of its sides, numbered as they are drawn (from the end if below 0), and without the vertices that only those use. */
+export function without(ring: Ring, sides: readonly number[]): Ring {
+  if (sides.length === 0) return ring;
+  const edges = ring.edges.filter((_, e) => !sides.includes(e) && !sides.includes(e - ring.edges.length));
+  const used = [...new Set(edges.flat())].sort((a, b) => a - b);
+  const place = new Map(used.map((v, i) => [v, i]));
+  return { verts: used.flatMap((v) => ring.verts[v] ?? []), edges: edges.map(([a, b]) => [place.get(a) ?? 0, place.get(b) ?? 0]) };
+}
+
 /**
  * Pen for drawing profiles from the current point, each call adding one feature.
  * Curves bulge right of travel when `convex` (an ovolo, a torus), left when concave (a cavetto, a scotia).

@@ -5,9 +5,9 @@
  */
 import type { Kit, StepDef } from '../../build/types.js';
 import { CURB_EAST_Z, CURB_WEST_Z, SITE_MAX_X, SITE_MIN_X } from '../frame.js';
-import { CROSS_STREETS_X, CROSS_STREET_HALF_WIDTH, EAST_LINE_Z, PARK_EDGE_Z, TRANSVERSE_MOUTH, parkY, roadY, surfaceY, walkEastY, walkWestY } from './ground.js';
+import { CROSS_STREETS_X, CROSS_STREET_HALF_WIDTH, EAST_LINE_Z, PARK_EDGE_Z, STREET_PROFILE, TRANSVERSE_MOUTH, parkY, roadY, surfaceY, walkEastY, walkWestY } from './ground.js';
 import type { Zone } from './ground.js';
-import { CELLS, GRID_XS } from './grid.js';
+import { GRID_XS, plates } from './grid.js';
 import { siteMaterials } from './materials.js';
 import { UNIT_BLOCK, UNIT_SLAB, UNIT_TILE, blockMatrix, surfaceMatrix } from './tiles.js';
 
@@ -34,12 +34,8 @@ const EDGE_INSET = 0.05;
 const GUTTER = 0.4;
 
 function tileZones(kit: Kit, zones: readonly Zone[], material: Parameters<Kit['add']>[1]): void {
-  for (const cell of CELLS) {
-    if (cell.zone === null || cell.cut !== null || !zones.includes(cell.zone)) continue;
-    const zone = cell.zone;
-    const x0 = Math.max(cell.x0, SITE_MIN_X + EDGE_INSET);
-    const x1 = Math.min(cell.x1, SITE_MAX_X - EDGE_INSET);
-    kit.add(UNIT_TILE, material, surfaceMatrix(x0, x1, cell.z0, cell.z1, (x, z) => surfaceY(zone, x, z)));
+  for (const { zone, x0, x1, z0, z1 } of plates((_, z) => zones.includes(z))) {
+    kit.add(UNIT_TILE, material, surfaceMatrix(Math.max(x0, SITE_MIN_X + EDGE_INSET), Math.min(x1, SITE_MAX_X - EDGE_INSET), z0, z1, (x, z) => surfaceY(zone, x, z)));
   }
 }
 
@@ -52,17 +48,16 @@ function spans(from: number, to: number): [number, number][] {
   return all.slice(1).map((x, k): [number, number] => [all[k] ?? a, x]);
 }
 
+const inTransverse = (x0: number, x1: number): boolean => x0 >= TRANSVERSE_MOUTH.x0 - 1e-6 && x1 <= TRANSVERSE_MOUTH.x1 + 1e-6;
 const onCrossStreet = (x0: number, x1: number): boolean => CROSS_STREETS_X.some((c) => x1 > c - CROSS_STREET_HALF_WIDTH + 1e-6 && x0 < c + CROSS_STREET_HALF_WIDTH - 1e-6);
 
 function curbs(kit: Kit): void {
   const west = (x: number): number => walkWestY(x, CURB_WEST_Z) + 0.01;
-  for (const [x0, x1] of spans(SITE_MIN_X, SITE_MAX_X)) {
-    if (x0 >= TRANSVERSE_MOUTH.x0 - 1e-6 && x1 <= TRANSVERSE_MOUTH.x1 + 1e-6) continue;
+  for (const [x0, x1] of stretches(inTransverse)) {
     kit.add(UNIT_SLAB, siteMaterials.granite, surfaceMatrix(x0, x1, CURB_WEST_Z - CURB_WIDTH, CURB_WEST_Z, (x) => west(x), 0, CURB_DEPTH));
   }
   const east = (x: number): number => walkEastY(x, CURB_EAST_Z) + 0.01;
-  for (const [x0, x1] of spans(SITE_MIN_X, SITE_MAX_X)) {
-    if (onCrossStreet(x0, x1)) continue;
+  for (const [x0, x1] of stretches(onCrossStreet)) {
     kit.add(UNIT_SLAB, siteMaterials.granite, surfaceMatrix(x0, x1, CURB_EAST_Z, CURB_EAST_Z + CURB_WIDTH, (x) => east(x), 0, CURB_DEPTH));
   }
   // The corners of the cross streets: curbs turning east along each side of the street.
@@ -76,12 +71,24 @@ function curbs(kit: Kit): void {
   }
 }
 
+/** The whole avenue's length but for what `skips`, in pieces that end where it bends. */
+function stretches(skips: (x0: number, x1: number) => boolean): [number, number][] {
+  return spans(SITE_MIN_X, SITE_MAX_X).reduce<[number, number][]>((out, [x0, x1]) => {
+    if (skips(x0, x1)) return out;
+    const last = out[out.length - 1];
+    if (last?.[1] === x0 && !STREET_PROFILE.some(([x]) => Math.abs(x - x0) < 1e-6)) last[1] = x1;
+    else out.push([x0, x1]);
+    return out;
+  }, []);
+}
+
 function gutters(kit: Kit): void {
   const road = (x: number, z: number): number => roadY(x, z);
-  for (const [x0, x1] of spans(SITE_MIN_X, SITE_MAX_X)) {
-    if (!(x0 >= TRANSVERSE_MOUTH.x0 - 1e-6 && x1 <= TRANSVERSE_MOUTH.x1 + 1e-6)) kit.add(UNIT_TILE, siteMaterials.gutter, surfaceMatrix(x0, x1, CURB_WEST_Z, CURB_WEST_Z + GUTTER, road, 0.004));
-    if (!onCrossStreet(x0, x1)) kit.add(UNIT_TILE, siteMaterials.gutter, surfaceMatrix(x0, x1, CURB_EAST_Z - GUTTER, CURB_EAST_Z, road, 0.004));
-  }
+  const lay = (skips: (x0: number, x1: number) => boolean, z: number): void => {
+    for (const [x0, x1] of stretches(skips)) kit.add(UNIT_TILE, siteMaterials.gutter, surfaceMatrix(x0, x1, z, z + GUTTER, road, 0.004));
+  };
+  lay(inTransverse, CURB_WEST_Z);
+  lay(onCrossStreet, CURB_EAST_Z - GUTTER);
 }
 
 function markings(kit: Kit): void {
