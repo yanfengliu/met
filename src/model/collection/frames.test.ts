@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { Timeline } from '../../build/timeline.js';
 import { displayOf } from '../galleries/display.js';
 import { GALLERY_OBJECTS } from '../galleries/objects.js';
-import { GALLERY_PLACEMENTS } from '../galleries/placements.js';
+import { PLACED } from '../galleries/placed.js';
 import { galleryObjectSteps } from '../galleries/steps.js';
 import { MOULDINGS } from './frames-relief.js';
 import { frameRelief, gilt, mouldingOf, railColour, shapedColour } from './frames.js';
@@ -34,8 +34,12 @@ describe('the mounts of the works on the walls', () => {
 
   it('binds one correctly oriented set of four mouldings, or one shaped frame, to each actual framed work', () => {
     const expected = new Map<number, PlaceholderEntry>();
-    for (const at of [...GALLERY_PLACEMENTS, ...spaces.flatMap((d) => d.placements)]) {
-      const entry = objects.has(at.id) ? displayOf(record(at.id)).entry : record(at.id);
+    // The Lehman Wing's rooms build their pictures' frames themselves (../roche-south/lehman-frames.ts).
+    const framed = new Set(spaces.filter((d) => d.framed).flatMap((d) => d.placements.map((p) => p.id)));
+    for (const at of [...PLACED, ...spaces.flatMap((d) => d.placements)]) {
+      const display = objects.has(at.id) ? displayOf(record(at.id)) : undefined;
+      if (display?.bare || framed.has(at.id)) continue;
+      const entry = display?.entry ?? record(at.id);
       if (entry.kind === 'frame' && entry.display === 'wall') expected.set(entry.id, entry);
     }
     expect(expected.size).toBeGreaterThan(1200);

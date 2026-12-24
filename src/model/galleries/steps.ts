@@ -28,7 +28,7 @@ import type { GalleryPlacement } from './display.js';
 import { atlasSlots, canvasMaterial, finishColour, finishMaterial, paintingAtlas, paintingGrids, slotColour } from './material.js';
 import { GALLERY_OBJECTS } from './objects.js';
 import { shapedIn } from './picture-window.js';
-import { GALLERY_PLACEMENTS } from './placements.js';
+import { PLACED } from './placed.js';
 import { SARDIS } from './sardis-plan.js';
 import { sardisStone } from './sardis-stone.js';
 import { PERNEB } from './perneb.js';
@@ -84,6 +84,7 @@ export function buildExhibit(kit: Kit, { at, entry }: Exhibit): void {
       else if (entry.id === RAEMKAI) kit.addTagged(geometry, canvas(), matrix, tag, RELIEFS);
       else if (entry.id === PERNEB) kit.addTagged(geometry, limestoneBlocks, matrix, tag);
       else if (rockOf(entry)) kit.addTagged(geometry, statuary, matrix, tag, rockOf(entry));
+      else if (display.finish) kit.addTagged(geometry, display.finish, matrix, tag, display.tint);
       else if (slot !== undefined) kit.addTagged(geometry, canvas(), matrix, tag, pictureMarks(slotColour(slot, entry), display.entry));
       else if (drawnOn(entry)) kit.addTagged(geometry, canvas(), matrix, tag, drawnOn(entry));
       else kit.addTagged(geometry, finishMaterial, matrix, tag, finishColour(entry.colour, entry.medium, display.entry.kind));
@@ -106,7 +107,7 @@ export const galleryObjectSteps: readonly StepDef[] = [{
   detail: 'Works on view from The Met’s Open Access records, arranged by gallery on all four mapped levels.',
   build(kit: Kit) {
     cubiculum(kit);
-    for (const at of GALLERY_PLACEMENTS) {
+    for (const at of PLACED) {
       const entry = ENTRIES.get(at.id);
       if (!entry) throw new Error(`Missing record for object ${String(at.id)}. Run npm run met-place again.`);
       buildExhibit(kit, { at, entry });

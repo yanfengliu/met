@@ -196,8 +196,8 @@ export interface Flight {
   readonly foot: P2;
   readonly top: P2;
 }
-const FLIGHT_START = 1.66;
-const FLIGHT_LENGTH = 10.0;
+export const FLIGHT_START = 1.66;
+export const FLIGHT_LENGTH = 10.0;
 export const FLIGHT_WIDTH = 2.42;
 export const FLIGHT_RISERS = 36;
 export const FLIGHT_RISER = (MAIN_FLOOR_Y - GROUND_FLOOR_Y) / FLIGHT_RISERS;

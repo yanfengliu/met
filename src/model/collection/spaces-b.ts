@@ -11,7 +11,7 @@ import { NAVE_HALF, PIER } from '../hunt/hall-dims.js';
 import { MAP_WALLS } from '../mmw/plan-data.js';
 import { PARTITION as MMW_PARTITION } from '../mmw/dims.js';
 import { COURT_DOORS, COURT_X0 } from '../roche-south/kravis.js';
-import { ROOM_WALL, ROOM_WALLS } from '../roche-south/lehman.js';
+import { hungAt } from '../roche-south/lehman-hang.js';
 import { brushedArt } from './brushwork.js';
 import { pedestal, pedestalStone } from './pedestal.js';
 import { collectionStep } from './place.js';
@@ -59,47 +59,14 @@ export const petrieSpace: CollectionStepDef = {
 };
 export const petrieCollectionStep = collectionStep(petrieSpace);
 
-// --- The Robert Lehman Wing (galleries 952 to 958; roche-south/lehman.ts) ----------------------------------------------------------------------
-// Each painting in its own room, on one of the two walls between that room and the next (ROOM_WALLS), on the room's side, either side of the door in
-// the middle; `inner` is the stretch nearer the gallery ring, else the one nearer the outer wall.
-
-/** A point on the face of room wall `k` toward the room that lies on the side of `toward`: `inner` picks the stretch before the door. */
-function onRoomWall(id: number, k: number, toward: number, inner: boolean): Placement {
-  const [a, b] = ROOM_WALLS[k] ?? [
-    [0, 0],
-    [0, 0],
-  ];
-  const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  const u = [(b[0] - a[0]) / length, (b[1] - a[1]) / length] as const;
-  const [c, d] = ROOM_WALLS[toward] ?? [a, b];
-  const other = [(c[0] + d[0]) / 2 - (a[0] + b[0]) / 2, (c[1] + d[1]) / 2 - (a[1] + b[1]) / 2] as const;
-  const sign = Math.sign(-u[1] * other[0] + u[0] * other[1]) || 1;
-  const n = [-u[1] * sign, u[0] * sign] as const;
-  const door = ROOM_WALL.door / 2;
-  const s = inner ? (0.5 + length / 2 - door - 0.1) / 2 : (length / 2 + door + 0.1 + length - 0.8) / 2;
-  const half = ROOM_WALL.thickness / 2;
-  return { id, x: a[0] + u[0] * s + n[0] * half, z: a[1] + u[1] * s + n[1] * half, floor: MAIN_FLOOR_Y, facing: Math.atan2(n[0], n[1]) };
-}
-
+// --- The Robert Lehman Wing (galleries 952 to 958; roche-south/lehman-hang.ts) -----------------------------------------------------------------
+// Each painting in the room its record names, on the wall the wing's own hang gives it, which also shapes the light round its frame.
 const LEHMAN: readonly Placement[] = [
-  // 958, between walls 6 and 7: Rembrandt, Goya and the two El Grecos.
-  onRoomWall(459082, 6, 7, true),
-  onRoomWall(459090, 7, 6, true),
-  onRoomWall(459087, 6, 7, false),
-  onRoomWall(459088, 7, 6, false),
-  // 957, between walls 5 and 6: Corot and Ingres.
-  onRoomWall(459093, 5, 6, true),
-  onRoomWall(459106, 6, 5, true),
-  // 953, between walls 1 and 2: Petrus Christus, Memling and Holbein.
-  onRoomWall(459052, 1, 2, true),
-  onRoomWall(459055, 2, 1, true),
-  onRoomWall(459080, 2, 1, false),
-  // 952, between walls 0 and 1: Daddi and Botticelli.
-  onRoomWall(458998, 0, 1, true),
-  onRoomWall(459016, 1, 0, false),
-  // 956, between walls 4 and 5: Giovanni di Paolo.
-  onRoomWall(458978, 5, 4, true),
-];
+  // 958: Rembrandt, Goya and the two El Grecos. 957: Corot and Ingres. 956: Giovanni di Paolo.
+  459082, 459090, 459087, 459088, 459093, 459106, 458978,
+  // 953: Petrus Christus, Memling and Holbein. 952: Daddi and Botticelli.
+  459052, 459055, 459080, 458998, 459016,
+].map(hungAt);
 
 export const lehmanSpace: CollectionStepDef = {
   id: 'collection-lehman-wing',
@@ -110,6 +77,7 @@ export const lehmanSpace: CollectionStepDef = {
   preset: 'int-lehman-galleries',
   space: 'lehman-wing',
   placements: LEHMAN,
+  framed: true,
 };
 export const lehmanCollectionStep = collectionStep(lehmanSpace);
 

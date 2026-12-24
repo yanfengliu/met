@@ -2,7 +2,7 @@
 import { CUBICULUM_VIEW } from '../model/galleries/cubiculum.js';
 import type { GalleryView } from '../model/galleries/display.js';
 import { GALLERY_OBJECTS } from '../model/galleries/objects.js';
-import { GALLERY_VIEWS } from '../model/galleries/placements.js';
+import { VIEWS } from '../model/galleries/placed.js';
 import type { Spawn } from '../walk/spawns.js';
 import { BODY } from '../walk/walker.js';
 
@@ -13,7 +13,7 @@ const sculpture: readonly GalleryView[] = [
   { number: '153', title: 'Greek Art · Wounded Amazon', id: 253373, eye: [-59.67, 5.71, -16.16], target: [-60.16, 5.909, -19.50] },
   { number: '700', title: 'Charles Engelhard Court · Ruth Gleaning', id: 11952, eye: [86.23, 5.11, -118.69], target: [88.15, 4.786, -118.31] },
 ];
-export const visits: readonly GalleryView[] = [...GALLERY_VIEWS, CUBICULUM_VIEW, ...sculpture].sort((a, b) => a.number.localeCompare(b.number, 'en'));
+export const visits: readonly GalleryView[] = [...VIEWS, CUBICULUM_VIEW, ...sculpture].sort((a, b) => a.number.localeCompare(b.number, 'en'));
 export const galleryById = new Map(visits.map((v) => ['gallery-' + v.number, v]));
 export const galleryOptions = [...galleryById].map(([id, v]) => ({
   id, label: v.number + ' · ' + (v.title || byId.get(v.id)?.department || 'Gallery'),

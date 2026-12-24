@@ -9,7 +9,7 @@ import { attributeProblems, invertedFraction, openAlong, triangles } from '../li
 import { inwardAlong, partVolumes } from '../lib/facing.js';
 import { displayOf, piecesOf } from './display.js';
 import { GALLERY_OBJECTS } from './objects.js';
-import { GALLERY_PLACEMENTS, GALLERY_VIEWS } from './placements.js';
+import { PLACED, VIEWS } from './placed.js';
 import { sardis } from './sardis.js';
 import { CENTRE, FOOT, HEIGHT, PLATFORM, SARDIS } from './sardis-plan.js';
 
@@ -27,7 +27,7 @@ describe('26.59.1, from the Temple of Artemis at Sardis', () => {
   };
 
   it('keeps the recorded height above the clipped support and the face along the central aisle', () => {
-    const entry = GALLERY_OBJECTS.find(e => e.id === 252453), at = GALLERY_PLACEMENTS.find(p => p.id === SARDIS);
+    const entry = GALLERY_OBJECTS.find(e => e.id === 252453), at = PLACED.find(p => p.id === SARDIS);
     if (!entry || !at) throw Error('The Sardis column left the gallery');
     expect(entry.size.h).toBe(3.61);
     const shown = piecesOf(displayOf(entry), at);
@@ -40,7 +40,7 @@ describe('26.59.1, from the Temple of Artemis at Sardis', () => {
     expect(bounds.min.y).toBeCloseTo(MAIN_FLOOR_Y, 5);
     expect(bounds.max.y).toBeCloseTo(MAIN_FLOOR_Y + .365 + 3.61, 5);
     expect(bounds.getCenter(new Vector3())).toMatchObject(CENTRE);
-    expect(GALLERY_VIEWS.find(v => v.number === '160')?.id).toBe(SARDIS);
+    expect(VIEWS.find(v => v.number === '160')?.id).toBe(SARDIS);
   });
 
   it('separates the two fluted fragments by a plain band with a step down on the left', () => {

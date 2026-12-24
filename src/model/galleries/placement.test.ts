@@ -30,14 +30,15 @@ import { galleries } from './index.js';
 import type { Gallery } from './index.js';
 import { FINISH, LEVELS } from './levels.js';
 import { GALLERY_OBJECTS } from './objects.js';
-import { GALLERY_LEFT, GALLERY_PLACEMENTS } from './placements.js';
+import { inLehman } from './lehman.js';
+import { LEFT, PLACED } from './placed.js';
 import { contains, inside, Site } from './site.js';
 import { galleryObjectSteps } from './steps.js';
 
 const built = new Timeline(SEQUENCE);
 const rooms = new Map(galleries().map((g) => [g.number, g]));
 const records = new Map(GALLERY_OBJECTS.map((e) => [e.id, e]));
-const placed = [...GALLERY_PLACEMENTS.map((p) => p.id), CUBICULUM_VIEW.id, NORTHROP];
+const placed = [...PLACED.map((p) => p.id), CUBICULUM_VIEW.id, NORTHROP];
 const pieces = new Map<number, Box3[]>();
 const partitions = new Map<string, Box3>();
 for (const step of built.steps.filter((s) => galleryObjectSteps.includes(s.def) || s.def.id === 'engelhard-loggia')) {
@@ -76,17 +77,17 @@ function anchored(walls: readonly Box3[], at: GalleryPlacement, b: Box3): boolea
 describe('the hang in numbered galleries', () => {
   it('accounts for every source object exactly once, without duplicating the existing collection', () => {
     expect(placed.length).toBeGreaterThanOrEqual(4000);
-    expect([...placed, ...GALLERY_LEFT].sort((a, b) => a - b)).toEqual([...records.keys()].sort((a, b) => a - b));
+    expect([...placed, ...LEFT].sort((a, b) => a - b)).toEqual([...records.keys()].sort((a, b) => a - b));
     expect(new Set(pieces.keys())).toEqual(new Set(placed));
     expect(pieces.get(NORTHROP)).toHaveLength(1);
-    expect(GALLERY_PLACEMENTS.some(p => p.id === NORTHROP)).toBe(false);
+    expect(PLACED.some(p => p.id === NORTHROP)).toBe(false);
     expect(CATALOGUE.filter((e) => records.has(e.id))).toEqual([]);
     const required = new Set(GALLERY_OBJECTS.map((e) => e.gallery));
     const populated = new Set(placed.map((id) => records.get(id)?.gallery));
     // 302 is filled under the staircase. 705 has no upper floor in the current model.
     expect([...required].filter((g) => !populated.has(g)).sort()).toEqual(['302', '705']);
     expect(visits.map((v) => v.number)).toEqual([...populated, '153', '700'].sort());
-    expect(partitions.size).toBe(GALLERY_PLACEMENTS.filter((p) => p.panel).length);
+    expect(partitions.size).toBe(PLACED.filter((p) => p.panel).length);
     const stats = new Timeline(galleryObjectSteps).stats();
     expect(stats.meshes).toBeLessThanOrEqual(155);
     expect(stats.triangles).toBeLessThanOrEqual(1000000);
@@ -97,9 +98,11 @@ describe('the hang in numbered galleries', () => {
     const boxes: { id: number; box: Box3 }[] = [];
     const failures: string[] = [];
     const byRoom = new Map<string, GalleryPlacement[]>();
-    for (const p of GALLERY_PLACEMENTS) {
+    for (const p of PLACED) {
       const number = records.get(p.id)?.gallery;
       if (!number || !rooms.has(number)) throw new Error('No floor map for object ' + String(p.id));
+      // The Lehman Wing's walls run at 45°: lehman.test.ts reads its works.
+      if (inLehman(number)) continue;
       byRoom.set(number, [...(byRoom.get(number) ?? []), p]);
     }
     for (const [number, placements] of byRoom) {

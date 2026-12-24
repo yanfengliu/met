@@ -1,7 +1,8 @@
 /** The supports of the numbered galleries. The card keeps the record's measurements, including its estimated axes. */
 import { Box3, Matrix4, Vector3 } from 'three';
-import type { BufferGeometry } from 'three';
+import type { BufferGeometry, Material } from 'three';
 
+import type { InstanceColour } from '../../build/types.js';
 import { canvas } from '../collection/kinds.js';
 import { artworkPieces } from '../collection/place.js';
 import type { ArtPiece, Placement } from '../collection/place.js';
@@ -14,6 +15,7 @@ import { CHAPEL, RAEMKAI } from './raemkai.js';
 import { wallWork } from './wall-work.js';
 import { ceramicOf } from './ceramics.js';
 import { furnitureOf } from './furniture.js';
+import { lehmanShown } from './lehman.js';
 import { LION_CUB, lionCub } from './lion-cub.js';
 import { sardis } from './sardis.js';
 import { FOOT, PLATFORM, SARDIS } from './sardis-plan.js';
@@ -32,6 +34,11 @@ export interface Display {
   readonly form?: BufferGeometry;
   /** Where the form's pieces stand in its unit box, when it does not fill that box itself. */
   readonly parts?: readonly Matrix4[];
+  /** A finish of its own, and the tint it takes there. */
+  readonly finish?: Material;
+  readonly tint?: InstanceColour;
+  /** The work alone: its frame, case or stand is part of its room. */
+  readonly bare?: boolean;
 }
 
 /** The deepest a painting hangs off its wall, metres: some records give the depth of a case, or a third number that is none (437010: 0.69 m). */
@@ -48,7 +55,7 @@ export function displayOf(entry: PlaceholderEntry): Display {
   if (entry.id === LION_CUB) return { entry, form: lionCub() };
   if (entry.id === RAEMKAI) return { entry, form: canvas(), parts: CHAPEL };
   if (entry.id === PERNEB) return { entry: { ...entry, display: 'floor', size: TOMB }, form: facade() };
-  const own = egyptianWork(entry) ?? medievalWork(entry);
+  const own = egyptianWork(entry) ?? medievalWork(entry) ?? lehmanShown(entry);
   if (own) return own;
   const furniture = furnitureOf(entry);
   if (furniture) return { entry: entry.display === 'vitrine' ? entry : { ...entry, display: 'floor' }, form: furniture };
@@ -64,10 +71,10 @@ export function displayOf(entry: PlaceholderEntry): Display {
   return { entry };
 }
 
-export function piecesOf({ entry, form, parts }: Display, at: Placement): ArtPiece[] {
+export function piecesOf({ entry, form, parts, bare }: Display, at: Placement): ArtPiece[] {
   const [work, ...stand] = artworkPieces(entry, at, form);
   if (!work) return stand;
-  return [...(parts?.map((part) => ({ ...work, matrix: work.matrix.clone().multiply(part) })) ?? [work]), ...stand];
+  return [...(parts?.map((part) => ({ ...work, matrix: work.matrix.clone().multiply(part) })) ?? [work]), ...(bare ? [] : stand)];
 }
 
 /** An optional floor-supported hanging partition, on a mapped edge where the building has no suitable wall.

@@ -187,6 +187,9 @@ const within = (r: typeof WELL, x: number, z: number): boolean => x > r.minX && 
 /** The Egyptian galleries, whose lamps are all listed (src/model/egypt/lamps.ts, tracks.ts; the Temple of Dendur's: src/model/roche-north/dendur-lamps.ts). */
 const listed = (name: string | null): boolean => name !== null && /^1[0-3]\d$/.test(name);
 
+/** Galleries lit by listed lamps of their own instead of an even glow of their ceilings: the Lehman Wing's (src/model/roche-south/lehman-lamps.ts). */
+const LAMP_LIT = [{ minX: -30, maxX: 30, minZ: -181, maxZ: -138 }];
+
 /** Even-odd fill of the rooms' outlines, row by row. */
 function roomCells(): LightScene['rooms'] {
   const cell = 0.5;
@@ -219,7 +222,7 @@ function roomCells(): LightScene['rooms'] {
             const to = Math.min(width - 1, Math.floor(((cuts[c + 1] ?? 0) - minX) / cell - 0.5));
             for (let i = from; i <= to; i += 1) {
               const x = minX + (i + 0.5) * cell;
-              if (within(HALL, x, z) || within(WELL, x, z) || DAYLIT.some((d) => (d.gallery ? id === '1' : value === 2) && within(d, x, z))) continue;
+              if (within(HALL, x, z) || within(WELL, x, z) || LAMP_LIT.some((d) => within(d, x, z)) || DAYLIT.some((d) => (d.gallery ? id === '1' : value === 2) && within(d, x, z))) continue;
               if (cells[i + width * j] !== 1) cells[i + width * j] = value;
             }
           }

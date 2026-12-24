@@ -244,6 +244,8 @@ export interface CollectionStepDef {
   readonly paint?: typeof artMaterial;
   /** And their form, in the unit box (default: the plain box). */
   readonly support?: BufferGeometry;
+  /** The space builds its pictures' frames itself: the collection hangs the canvases alone. */
+  readonly framed?: boolean;
 }
 
 /** Every artwork of a step as pieces, with the surfaces its shared material draws (the same order). */
@@ -251,8 +253,8 @@ export function stepArtworks(def: CollectionStepDef): { readonly pieces: readonl
   const pieces = def.placements.map((at) => {
     const entry = entryOf(at.id);
     if (entry.space !== def.space) throw new Error(`Step "${def.id}" places object ${String(at.id)}, which picks.ts puts in ${entry.space}, not ${def.space}.`);
-    const { support } = def;
-    return artworkPieces(entry, at).map((piece) => (support && piece.role === 'plinth' && !piece.material ? { ...piece, geometry: support } : piece));
+    const { support } = def, pieces = artworkPieces(entry, at);
+    return (def.framed ? pieces.filter((p) => p.role !== 'gilt') : pieces).map((piece) => (support && piece.role === 'plinth' && !piece.material ? { ...piece, geometry: support } : piece));
   });
   const surfaces = def.placements.map((at, i) => {
     const entry = entryOf(at.id);

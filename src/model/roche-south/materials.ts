@@ -50,6 +50,16 @@ const glassFritted = new MeshPhysicalMaterial({
 });
 glassFritted.userData['sunThrough'] = 0.5;
 
+/**
+ * The cloth shades under the Lehman ring's glass: between the lit boards #30 shows them nearly black, brown over the picture wall and a little grey higher up. A
+ * dense dark cloth that lets a trace of the day through, far less than a laylight's white glass, and has no gloss.
+ */
+function ringShades(): MeshPhysicalMaterial {
+  const material = new MeshPhysicalMaterial({ name: 'lehmanShades', color: new Color('#17130f'), roughness: 1, specularIntensity: 0, side: DoubleSide, emissive: new Color('#e6e0d6'), emissiveIntensity: 0.0055 });
+  material.userData['diffuses'] = true;
+  return material;
+}
+
 export const mat = Object.freeze({
   glass: glassClear,
   glassFritted,
@@ -65,4 +75,5 @@ export const mat = Object.freeze({
   spandrel: standard('rocheSouthSpandrel', '#d9dcda', 0.35, 0.05),
   /** The panels under the gallery skylights. */
   laylight: laylight('rocheSouthLaylight'),
+  shades: ringShades(),
 });
