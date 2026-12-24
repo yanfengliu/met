@@ -4,10 +4,9 @@
  * Brussels work of about 1500, a dish one of a few patterns its record's colour picks. A canvas without an image has only what its title says, broadly: a
  * harbour, a beach in dots, a soldier, a woman, a mountain, a room with a mantel; the two called after their sitter show an empty room.
  */
-import { FINISH } from './lehman-codes.js';
-import { lettered, letterFunctions } from './lehman-letters.js';
+import { lettered } from './lehman-letters.js';
 
-export const paintedFunctions = letterFunctions + /* glsl */ `
+export const wovenFunctions = /* glsl */ `
   // The yarns of a tapestry, by a number from 0 to 1: madder, gold, indigo, green and cream.
   vec3 fitYarn(float h) {
     return h < .32 ? vec3(.29, .05, .035) : h < .5 ? vec3(.42, .27, .09) : h < .74 ? vec3(.055, .1, .19) : h < .86 ? vec3(.09, .15, .065) : vec3(.52, .43, .28);
@@ -45,13 +44,17 @@ export const paintedFunctions = letterFunctions + /* glsl */ `
   vec4 fitCrowd(vec2 q, float tall, float apart, float seed, float pitch) {
     vec4 crowd = vec4(0.);
     float cell = floor(q.x / apart), soft = max(.006, .7 * pitch / tall), near = 1. - smoothstep(.006, .03, pitch);
-    for (float i = -1.; i < 2.; i++) {
+    for (int ii = -1; ii < 2; ii++) {
+      float i = float(ii);
       float k = cell + i, h = fitSeed(vec2(k + 40., seed)), o = fitSeed(vec2(seed + 3., k + 40.));
       vec4 one = fitRobed(vec2(q.x - (k + .5 + .3 * (o - .5)) * apart, q.y - .1 * (h - .5)) / (tall * (.95 + .1 * o)), h, o, soft, near);
       crowd = vec4(mix(crowd.rgb, one.rgb, one.a), max(crowd.a, one.a));
     }
     return crowd;
   }
+`;
+
+export const pictureFunctions = /* glsl */ `
   // A shore under a light sky, p from the canvas's middle, .5 its half height: a harbour with boats, or a beach before a small town.
   vec3 fitShore(vec2 p, bool beach, vec2 cloud) {
     float rise = .1 + .05 * sin(p.x * 6. + 1.) + .025 * sin(p.x * 15.);
@@ -67,7 +70,8 @@ export const paintedFunctions = letterFunctions + /* glsl */ `
     float swell = sin(p.y * 80. + 4. * sin(p.x * 9.) + 3. * cloud.y);
     vec3 water = beach ? mix(vec3(.05, .17, .34), vec3(.12, .32, .38), .5 + .5 * swell) : mix(vec3(.17, .27, .28), vec3(.42, .46, .38), .5 + .5 * swell);
     c = mix(c, water, step(p.y, 0.));
-    for (float i = 0.; i < 4.; i++) {
+    for (int ii = 0; ii < 4; ii++) {
+      float i = float(ii);
       vec2 q = p - vec2(-.38 + .25 * i + .06 * sin(i * 2.4), -.05 - .1 * fract(i * .62));
       q /= .75 + .5 * fract(i * .37);
       float hull = step(abs(q.x + .3 * q.y), .07 + .4 * q.y) * step(abs(q.y), .018);
@@ -141,7 +145,8 @@ export const paintedFunctions = letterFunctions + /* glsl */ `
     vec3 c = mix(vec3(.5, .56, .52), vec3(.16, .3, .46), smoothstep(.05, .5, p.y + .3 * (cloud.x - .5)));
     c = mix(c, vec3(.62, .61, .55), .7 * smoothstep(.42, .8, cloud.y + .3 * p.y));
     c = mix(c, vec3(.21, .29, .38), smoothstep(.006, -.006, p.y - .15 - .05 * sin(p.x * 7. + 2.) - .025 * sin(p.x * 17.)));
-    for (float i = 0.; i < 5.; i++) {
+    for (int ii = 0; ii < 5; ii++) {
+      float i = float(ii);
       float x = p.x + .62 - .33 * i - .07 * sin(i * 3.3), tall = .33 - .11 * abs(sin(i * 1.9 + .5));
       float edge = tall - abs(x) * (x > 0. ? 1.25 : .85) + .02 * sin(p.x * 37. + i) + .012 * sin(p.x * 83.);
       float dark = smoothstep(-.012, .012, x + .035 * sin(p.y * 23. + i) + .05 * (cloud.x - .5));
@@ -198,7 +203,7 @@ export const paintedFunctions = letterFunctions + /* glsl */ `
   }
 `;
 
-const tapestry = /* glsl */ `
+export const tapestry = /* glsl */ `
     // Yarn by yarn: what is drawn moves in steps of one warp, 4 mm.
     vec2 in2 = vLampA.zw - abs(vLampA.xy);
     float e = min(in2.x, in2.y);
@@ -266,7 +271,7 @@ const tapestry = /* glsl */ `
     fitRough = .95;
 `;
 
-const maiolica = /* glsl */ `
+export const maiolica = /* glsl */ `
     const vec3 tin = vec3(.66, .63, .54), blue = vec3(.045, .095, .27), ochre = vec3(.6, .33, .05), green = vec3(.13, .24, .1), rust = vec3(.46, .15, .035);
     float pick = fitSeed(own.rg * 91. + 3.), other = fitSeed(own.gb * 57. + 9.);
     vec4 g = fitGrainAt(1.9, vec2(pick, other));
@@ -289,7 +294,8 @@ const maiolica = /* glsl */ `
       scene = mix(scene, green * .75, smoothstep(1. + 9. * soft, 1. - 9. * soft, length((post - vec2(0., .1)) / vec2(.095, .085))) * step(pick, .5));
       float slope = w.y + .03 - .045 * sin(w.x * 8. + 9. * other);
       scene = mix(scene, mix(green * 1.5, ochre * .85, smoothstep(.0, -.2, slope + .12 * (g.r - .5))) * (.85 + .3 * fine.r), smoothstep(soft, -soft, slope));
-      for (float k = 0.; k < 3.; k++) {
+      for (int ki = 0; ki < 3; ki++) {
+        float k = float(ki);
         float h = fitSeed(vec2(k + 3., 90. * pick)), o = fitSeed(vec2(90. * other, k + 5.));
         if (k > 1.5 && other < .4) continue;
         vec4 one = fitRobed((w - vec2((k - 1.) * .19 + .06 * (h - .5), -.27 + .05 * o)) / .4, h, o, max(.015, pitch * 2.5), .7 * near);
@@ -316,7 +322,7 @@ const maiolica = /* glsl */ `
     fitRough = .2;
 `;
 
-const card = /* glsl */ `
+export const card = /* glsl */ `
     if (seed > 2.5) {
       // The sign over the court: the wing's name in grey capitals, the second line smaller. Where a stroke is thinner than a pixel it takes its share of it.
       bool small = w.y < -.07;
@@ -346,7 +352,7 @@ const card = /* glsl */ `
     fitRough = .8;
 `;
 
-const canvas = /* glsl */ `
+export const canvas = /* glsl */ `
     float pick = fitSeed(own.rg * 71. + 2.), other = fitSeed(own.gb * 43. + 5.);
     // The form is a middle grey, so own is half the instance's tint.
     if (own.r > .47) {
@@ -359,7 +365,8 @@ const canvas = /* glsl */ `
       if (shore && !first) {
         // Three layers of dots, each of one colour near the picture's own there.
         float close = 1. - smoothstep(.25, .8, pitch * 88.);
-        for (float k = 0.; k < 3.; k++) {
+        for (int ki = 0; ki < 3; ki++) {
+          float k = float(ki);
           float a = .4 + 1.1 * k, ca = cos(a), sa = sin(a);
           vec2 m = w * vec2(1.25, 1.) * 88., u = vec2(ca * m.x - sa * m.y, sa * m.x + ca * m.y) + 17.3 * k, id = floor(u);
           float n = fitSeed(id + 3. + k), o = fitSeed(id + 19. + k);
@@ -382,8 +389,3 @@ const canvas = /* glsl */ `
     }
     fitRough = .6;
 `;
-
-const branch = (code: number, body: string): string => `  } else if (code == ${String(code)}) {${body}`;
-
-/** The shader's branches for these finishes, in lehman-surface.ts's chain. */
-export const painted = [branch(FINISH.tapestry, tapestry), branch(FINISH.maiolica, maiolica), branch(FINISH.card, card), branch(FINISH.canvas, canvas)].join('');

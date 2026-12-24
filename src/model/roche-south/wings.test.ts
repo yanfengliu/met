@@ -1,7 +1,7 @@
 /**
  * Facts the Roche south wings must keep, checked headless on the pieces their steps add (src/build/kit.ts collectStep).
- * Bounds: the Lehman pyramid's apex and eave, the Lehman Wing's junction with the 1880 front (the skylight strip clear of the inner ring wall and the
- * brick face, the flat roof open over the court, sampled at fixed points), the Rockefeller glass wall's foot line, slope and rows, wall thickness on every limestone unit-box wall
+ * Bounds: the Lehman pyramid's apex, foot and pane count, the Lehman Wing's junction with the 1880 front (the lean-to of glass over the terraces and short of
+ * the brick face, the flat roof open over the court, sampled at fixed points), the Rockefeller glass wall's foot line, slope and rows, wall thickness on every limestone unit-box wall
  * taller than 3 m, and the wings' date order. Each check reads the geometry the steps place, not the constants they were built from, except where a
  * test names the constant it compares against.
  */
@@ -10,14 +10,18 @@ import { describe, expect, it } from 'vitest';
 
 import { collectStep } from '../../build/kit.js';
 import type { StepDef } from '../../build/types.js';
-import { GROUND_FLOOR_Y, LEHMAN_PYRAMID_APEX_Y, ROCKEFELLER_GLASS_FACE_X, ROCKEFELLER_GLASS_RISE, ROCKEFELLER_GLASS_SLOPE_DEG, WEST_FACE_Z_CORE } from '../frame.js';
+import { VAUX_WEST_Z } from '../core/constants.js';
+import { GROUND_FLOOR_Y, LEHMAN_PYRAMID_APEX_Y, ROCKEFELLER_GLASS_FACE_X, ROCKEFELLER_GLASS_RISE, ROCKEFELLER_GLASS_SLOPE_DEG } from '../frame.js';
 import { palette } from '../palette.js';
+import { skyGlass } from '../roofscape/sky-glass.js';
 import { lehmanSteps, rocheSouthSteps } from './index.js';
-import { COURT_OCTAGON, COURT_OCTAGON_OUT, LEHMAN_EAVE_Y, LEHMAN_ROOF_Y } from './lehman-plan.js';
+import { fitOut } from './lehman-finish.js';
+import { BROAD_BAYS, NARROW_BAYS, ROWS } from './lehman-glass.js';
+import { COURT_OCTAGON, LEHMAN_EAVE_Y, LEHMAN_ROOF_Y, PYRAMID_FOOT, PYRAMID_FOOT_Y } from './lehman-plan.js';
 import { mat } from './materials.js';
 import { contains } from './poly.js';
 import { GLASS_ROWS, RF_GLASS_FOOT_Y } from './rockefeller.js';
-import { UNIT_BOX, UNIT_TRIANGLE } from './shapes.js';
+import { UNIT_BOX } from './shapes.js';
 
 function step(steps: readonly StepDef[], id: string): StepDef {
   const found = steps.find((s) => s.id === id);
@@ -37,11 +41,9 @@ function vertices(def: StepDef, material: unknown): Vector3[] {
 }
 
 describe('the Lehman pyramid', () => {
-  const glass = vertices(step(lehmanSteps, 'lehman-pyramid'), mat.glass);
+  const glass = vertices(step(lehmanSteps, 'lehman-pyramid'), skyGlass);
 
-  it('has eight panes meeting at one apex at LEHMAN_PYRAMID_APEX_Y over the court centre', () => {
-    const panes = collectStep(step(lehmanSteps, 'lehman-pyramid')).pieces.filter((p) => p.geometry === UNIT_TRIANGLE);
-    expect(panes.length).toBe(8);
+  it('has one apex, at LEHMAN_PYRAMID_APEX_Y over the court centre', () => {
     const top = glass.reduce((a, v) => (v.y > a.y ? v : a), new Vector3(0, -Infinity, 0));
     expect(top.y).toBeCloseTo(LEHMAN_PYRAMID_APEX_Y, 1);
     const xs = COURT_OCTAGON.map((p) => p[0]);
@@ -50,20 +52,30 @@ describe('the Lehman pyramid', () => {
     expect(top.z).toBeCloseTo((Math.min(...zs) + Math.max(...zs)) / 2, 1);
   });
 
-  it('rises from the court octagon at the eave', () => {
-    const low = glass.filter((v) => v.y < LEHMAN_EAVE_Y + 0.2);
-    for (const [x, z] of COURT_OCTAGON) {
-      expect(low.some((v) => Math.hypot(v.x - x, v.z - z) < 0.2), `a pane corner at the octagon vertex (${String(x)}, ${String(z)})`).toBe(true);
+  it('rises from a foot inside the court walls and under their rim, as P9 shows, in eight rows of panes, sixteen bays on a broad face and four on a narrow', () => {
+    const lowest = Math.min(...glass.map((v) => v.y));
+    expect(lowest).toBeCloseTo(PYRAMID_FOOT_Y, 6);
+    expect(PYRAMID_FOOT_Y).toBeLessThan(LEHMAN_EAVE_Y);
+    for (const [x, z] of PYRAMID_FOOT) {
+      expect(contains(COURT_OCTAGON, [x, z]), `the foot's corner (${String(x)}, ${String(z)}) inside the court`).toBe(true);
+      expect(glass.some((v) => v.y === lowest && Math.hypot(v.x - x, v.z - z) < 1e-3), `a pane corner at the foot's corner (${String(x)}, ${String(z)})`).toBe(true);
     }
+    // A face with n bays along its foot has, up its eight equal rows, a pane between each two of its lines: n shortens by n/8 a row.
+    const face = (n: number): number => Array.from({ length: ROWS }, (_, row) => 2 * Math.ceil((n / 2) * (1 - row / ROWS) - 1e-6)).reduce((a, b) => a + b, 0);
+    const sheetOf = collectStep(step(lehmanSteps, 'lehman-pyramid')).pieces.filter((p) => p.material === skyGlass);
+    expect(sheetOf.length).toBe(1);
+    // Panes in the glass's own lists: each starts a fan of its own, so a pane is a run of corners none of which another pane shares.
+    const index = sheetOf[0]?.geometry.index;
+    const starts = new Set(Array.from({ length: (index?.count ?? 0) / 3 }, (_, t) => index?.getX(3 * t)));
+    expect(starts.size).toBe(4 * (face(BROAD_BAYS) + face(NARROW_BAYS)));
   });
 });
 
 describe('the Lehman Wing against the 1880 front', () => {
-  it('keeps the skylight strip along the old front out of the inner ring wall and short of the brick face', () => {
-    // The court's east tip comes within 0.2 m of the front; the strip once ran through the ring wall that carries the pyramid's east eave.
-    const bad = vertices(step(lehmanSteps, 'lehman-gallery-glass'), mat.steel)
-      .concat(vertices(step(lehmanSteps, 'lehman-gallery-glass'), mat.glass))
-      .filter((v) => v.z > -141 && (v.z > WEST_FACE_Z_CORE + 1e-6 || contains(COURT_OCTAGON_OUT, [v.x, v.z])));
+  it('keeps the lean-to of glass over the terraces and short of the brick face', () => {
+    const lean = [fitOut, skyGlass].flatMap((material) => vertices(step(lehmanSteps, 'lehman-gallery-glass'), material)).filter((v) => v.z > -141);
+    expect(lean.length).toBeGreaterThan(400);
+    const bad = lean.filter((v) => v.z > VAUX_WEST_Z + 1e-6 || v.y < LEHMAN_EAVE_Y);
     expect(bad.map((v) => v.toArray().map((c) => c.toFixed(2)).join(', '))).toEqual([]);
   });
 
@@ -71,7 +83,7 @@ describe('the Lehman Wing against the 1880 front', () => {
     // The roof's opening for the court, a hole stopped 0.1 m short of the roof's edge, once left the slab's top face over the whole court (seen from
     // above through the pyramid) and a sliver across the top of the court's east opening (seen from the court).
     const court: [number, number][] = [[0, -139.4], [-1.9, -139.45], [1.9, -139.45], [0, -139.65], [0, -145], [6, -146], [-6, -146], [0, -150.8], [0, -158]];
-    const rooms: [number, number][] = [[22, -160], [-22, -160], [0, -176], [10, -142]];
+    const rooms: [number, number][] = [[22, -160], [-22, -160], [0, -176]];
     const faces = { top: [] as [number, number][][], bottom: [] as [number, number][][] };
     for (const piece of collectStep(step(lehmanSteps, 'lehman-roof')).pieces) {
       if (piece.material !== mat.roof) continue;

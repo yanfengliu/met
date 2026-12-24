@@ -16,7 +16,7 @@ import { MeshBuilder } from '../lib/index.js';
 import { openWall, type Hole } from './arches.js';
 import { A_HALF, HALL_PIER_Z, L1, L2, LG, PARTY_WALL, ROOF_Y, VAUX_ARCH_SPAN, VAUX_INNER_ORDER } from './constants.js';
 import { GALLERY_DOORS } from './gallery-plan.js';
-import { INNER_EAST_Z, INNER_WEST_Z } from './layout.js';
+import { INNER_EAST_Z, VAUX_INNER_WEST_Z } from './layout.js';
 import { core } from './materials.js';
 import { FACING, addBox, memo, placed, runsBetween } from './shapes.js';
 import { CLEAR, COURSE, JOINT, LINTEL_Y, ORDER_PROUD, RUST_Y0, RUST_Y1, SILL_Y, SPRING_Y, archHoles } from './vaux-arch.js';
@@ -103,7 +103,7 @@ function sideStretch(side: Side, [from, to]: readonly [number, number], z0: numb
 function sideRun(side: Side): { readonly geometry: BufferGeometry; readonly z0: number } {
   const first = SIDE_LINES[0] ?? 0;
   // The west end's plain stretch belongs to the first bays' piece where a door crosses the line between them.
-  const z0 = secondDoors(side).some((d) => d.z0 < first && d.z1 > first) ? INNER_WEST_Z : first;
+  const z0 = secondDoors(side).some((d) => d.z0 < first && d.z1 > first) ? VAUX_INNER_WEST_Z : first;
   const sign = side === 'south' ? 1 : -1;
   const geometry = memo(`vaux-side:${side}`, () => {
     const b = new MeshBuilder();
@@ -125,7 +125,7 @@ export function vauxSideWalls(kit: Kit): void {
     const inner = side === 'south' ? x + PARTY_WALL : x - PARTY_WALL;
     const { geometry, z0 } = sideRun(side);
     kit.add(geometry, core.vauxBrick, placed(x, WALL_BASE_Y, z0, facing));
-    if (z0 > INNER_WEST_Z) addBox(kit, core.vauxBrick, x, WALL_BASE_Y, INNER_WEST_Z, inner, WALL_BASE_Y + height, z0);
+    if (z0 > VAUX_INNER_WEST_Z) addBox(kit, core.vauxBrick, x, WALL_BASE_Y, VAUX_INNER_WEST_Z, inner, WALL_BASE_Y + height, z0);
     // Beyond the last bay, the second-floor door in the corner of the east wall, into gallery 603 or 633: open to that wall's inner face.
     const corner = secondDoors(side).find((d) => d.z0 > last);
     if (corner === undefined) throw new Error(`The ${side} side wall has no door at its east end.`);

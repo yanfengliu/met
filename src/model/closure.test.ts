@@ -89,8 +89,8 @@ const SHEETS: Readonly<Record<string, number>> = {
   'engelhard-glass-roof/rn-mirrorGlass': 8,
   'great-hall-domes/huntOculusGlass': 3,
   'greek-court-skylight/sky-glass': 1,
-  'lehman-gallery-glass/rocheSouthGlass': 24,
-  'lehman-pyramid/rocheSouthGlass': 8,
+  'lehman-gallery-glass/sky-glass': 1,
+  'lehman-pyramid/sky-glass': 1,
   'mmw-south-roofs/sky-glass': 1,
   'petrie-glass/sky-glass': 2,
   'plaza-furniture/siteGlass': 8,
@@ -129,7 +129,7 @@ const SHEETS: Readonly<Record<string, number>> = {
   'site-terrain/siteExcavation': 1,
   'site-terrain/siteGranite': 1,
   'site-terrain/siteWallStone': 1,
-  'vaux-openings/glassDark': 6,
+  'vaux-openings/core.windowGlass': 2,
   'wings-openings/glassDark': 53,
   // Open plates: the far form of each armour the kit builds (collection/armour/far.ts), its back uncapped as a hollow armour's: the court's five
   // standing armours and the two for man and horse in its parade (mmw/armor-court.ts), with its horses, cannon, chandeliers, cases' arms and organ.

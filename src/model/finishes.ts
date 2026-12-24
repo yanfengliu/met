@@ -8,6 +8,7 @@ import type { MeshStandardMaterial } from 'three';
 
 import { grainTile, terrazzoTile } from './finish-grain.js';
 import { weatheredAshlar, weatheredGranite, weatherFunctions } from './finish-weather.js';
+import { pressedBrick } from './pressed-brick.js';
 import { textureUniform } from './texture-uniform.js';
 
 /**
@@ -212,6 +213,8 @@ const finish = {
     diffuseColor.rgb *= 1. + .1 * cloud + fade * (tone * vec3(.84, 1., 1.12) - .52 * seam);
     polish = fade * (.13 * tone + .25 * seam);
   `,
+  // The first building's smooth face brick, on upright faces (pressed-brick.ts).
+  pressed: `if (axis.y < .65) diffuseColor.rgb *= pressedBrick(uv, dFdx(uv), dFdy(uv));`,
 } as const;
 
 export type Finish = keyof typeof finish;
@@ -223,7 +226,7 @@ const kinds = Object.keys(finish) as Finish[];
 const WEATHERED: readonly Finish[] = ['ashlar', 'granite'];
 const chooseAmong = (names: readonly Finish[]): string => names.map((name) => `if (finishKind == ${String(kinds.indexOf(name))}) {\n${finish[name]}\n}`).join(' else ');
 const weathered = { key: 'met-surface-weathered', functions: functions + weatherFunctions, choose: chooseAmong(WEATHERED) };
-const plain = { key: 'met-surface', functions, choose: chooseAmong(kinds.filter((name) => !WEATHERED.includes(name))) };
+const plain = { key: 'met-surface', functions: functions + pressedBrick('finishGrain'), choose: chooseAmong(kinds.filter((name) => !WEATHERED.includes(name))) };
 
 /** Attach only at creation. The finishes share two programs and one mipmapped tile; terrazzo has a tile of its own in its place. */
 export function surfaced<T extends MeshStandardMaterial>(material: T, kind: Finish): T {

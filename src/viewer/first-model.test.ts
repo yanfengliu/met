@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { collectStep } from '../build/kit.js';
 import type { CollectedStep } from '../build/kit.js';
+import type { StepDef } from '../build/types.js';
 import { SEQUENCE } from '../build/sequence.js';
 import { firstDifference, snapshot } from '../build/testing.js';
 import { Timeline } from '../build/timeline.js';
@@ -36,6 +37,7 @@ import { help } from './help.js';
 import type { Question } from './help.js';
 import { Helpers } from './helpers.js';
 import { LocalHelper } from './helpers.testing.js';
+import { opensStep } from './opening.js';
 
 afterEach(() => { vi.restoreAllMocks(); });
 
@@ -63,8 +65,12 @@ describe('the first model', () => {
     expect(pictures.size, 'the stands of twenty carvings but those on the walls').toBeGreaterThan(19);
     const laid = vi.spyOn(paving, 'shadeFloor'), hung = vi.spyOn(prepared, 'prepare');
     let heard = 0;
-    const hear = ({ pieces }: CollectedStep): void => { heard += pieces.length; };
-    for (const mode of ['works', 'absent', 'fails', 'none'] as const) {
+    const order: StepDef[] = [];
+    const hear = ({ pieces }: CollectedStep, step: StepDef): void => {
+      heard += pieces.length;
+      order.push(step);
+    };
+    for (const [mode, first] of [['works', opensStep], ['absent', null], ['fails', opensStep], ['none', null]] as const) {
       const byPage: string[] = [];
       const started: LocalHelper[] = [];
       const start = (): LocalHelper => {
@@ -74,10 +80,14 @@ describe('the first model', () => {
         return helper;
       };
       const helpers = new Helpers(3, start, (question: Question) => { byPage.push(question.ask); return help(question); });
-      const model = await firstModel(SEQUENCE, helpers, hear);
+      const model = await firstModel(SEQUENCE, helpers, hear, first === null ? undefined : ({ id }) => first(id));
       expect(firstDifference(plain, snapshot(model)), mode).toBeNull();
       expect(heard, `${mode}: every piece is heard of once`).toBe(model.steps.reduce((n, s) => n + s.pieceCount, 0));
       heard = 0;
+      const opening = SEQUENCE.filter((step) => first?.(step.id) === true && !needsHelp(step));
+      expect(order.slice(0, opening.length).map(({ id }) => id), `${mode}: the opening view's steps come first`).toEqual(opening.map(({ id }) => id));
+      expect(new Set(order).size, `${mode}: each step once`).toBe(SEQUENCE.length);
+      order.length = 0;
       await helpers.finish();
       expect(laid.mock.calls.length, `${mode}: each floor's shade is there`).toBe(FLOOR_ROOMS.length);
       for (const [room, shade] of laid.mock.calls) expect(Buffer.compare(shade, shades[FLOOR_ROOMS.indexOf(room)] ?? new Uint8Array()), `${mode} ${room}`).toBe(0);

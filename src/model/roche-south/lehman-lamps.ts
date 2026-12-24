@@ -9,18 +9,18 @@ import { GROUND_FLOOR_Y, MAIN_FLOOR_Y } from '../frame.js';
 import type { Lamp } from '../lamps.js';
 import { CASE_LIGHTS, CASE_WALLS } from './lehman-cases.js';
 import { FACE, type Fit } from './lehman-fit.js';
-import { skin } from './lehman-finish.js';
 import { HUNG, WALLS, WASH, WASHES } from './lehman-hang.js';
-import { COURT_X, COURT_Z, LEHMAN_ROOF_Y, MAIN_SLAB } from './lehman-plan.js';
-import { CEILING_HIGH, CEILING_HIGH_Y, CEILING_Y, HEAD_Y, RING_SIDES, STAIR_BEAMS } from './lehman-ring-plan.js';
+import { WEST_LAMPS } from '../core/vaux-west-lights.js';
+import { LOBBY_LAMPS } from './lehman-lobby-lights.js';
+import { COURT_X, COURT_Z, LEHMAN_INNER, LOBBY_CEILING_Y, MAIN_SLAB } from './lehman-plan.js';
+import { CEILING_HIGH, CEILING_HIGH_Y, CEILING_LOW, CEILING_Y, HEAD_Y, RING_SIDES, STAIR_BEAMS } from './lehman-ring-plan.js';
 import { middleOf, ROOM_CEILING_Y, type RoomId } from './lehman-room-plan.js';
 import type { Run, V3 } from './lehman-run.js';
+import { drawSpot, lampOf, LENS, METAL, RING, spot, WARM, type Spot } from './lehman-spots.js';
+import type { P2 } from './poly.js';
 
 const M = MAIN_FLOOR_Y;
-/** A museum's picture light, near 3000 K; in the ring it is paler beside the day, where #30's lit wall is a pale gold. */
-const WARM = '#ffe0b4';
-const RING = '#ffeace';
-/** Paler still: the ground floor's lights, seen from the daylit court, the cases, the corridors and the rooms with pale walls, which #170 and #171 show nearly white. */
+/** Paler than the picture lights: the ground floor's lights, seen from the daylit court, the cases, the corridors and the rooms with pale walls, which #170 and #171 show nearly white. */
 const PALE = '#fff5e8';
 const paleRoom = (wall: string): boolean => /^(?:9(?:5[0457]|60)\/|corridor)/.test(wall);
 const colourIn = (wall: string): string => (paleRoom(wall) ? PALE : WARM);
@@ -28,19 +28,15 @@ const colourIn = (wall: string): string => (paleRoom(wall) ? PALE : WARM);
 /** Half the width of the cluster a room's spot stands for: the tracer's probes a hand's breadth under it must not take it for a point. */
 const ROOM_RADIUS = 0.35;
 
-export interface Spot extends Lamp {
-  readonly aim: V3;
-  readonly angle: number;
-  /** Height of the ceiling or beam it hangs from. */
-  readonly hung: number;
-}
-
-const spot = (at: V3, aim: V3, lumens: number, angle: number, hung: number, colour = WARM, radius = 0.045): Spot => ({ x: at[0], y: at[1], z: at[2], colour, lumens, radius, aim, angle, hung });
-
 const ringDepth = RING_SIDES.southwest.locate(CEILING_HIGH[3] ?? [0, 0]).d;
 /** Height of the ring's boards this far off its picture wall. */
 const boardsAt = (d: number): number => CEILING_Y + ((CEILING_HIGH_Y - CEILING_Y) * d) / ringDepth;
-const LINK_CEILING = LEHMAN_ROOF_Y - MAIN_SLAB - 0.05;
+/** Height of the boards over a place before one of the link's slanting walls, where they turn from the ring's end to the lobby's ceiling (lehman-ring.ts). */
+const turnAt = (north: boolean, p: P2): number => {
+  const [toe = p, high = p, corner = p] = north ? [CEILING_LOW[0], CEILING_HIGH[0], LEHMAN_INNER[11]] : [CEILING_LOW[5], CEILING_HIGH[5], LEHMAN_INNER[2]];
+  const across = (q: P2): number => (q[0] - toe[0]) * (corner[1] - high[1]) - (q[1] - toe[1]) * (corner[0] - high[0]);
+  return CEILING_Y + ((CEILING_HIGH_Y - CEILING_Y) * across(p)) / across(high);
+};
 
 /** The spots that light what hangs, each square before its picture. */
 const pictures: readonly { readonly wall: string; readonly spot: Spot }[] = HUNG.flatMap((h) => {
@@ -51,7 +47,9 @@ const pictures: readonly { readonly wall: string; readonly spot: Spot }[] = HUNG
   const put = (ds: number, off: number, ceiling: number, lumens: number, angle: number, colour = colourIn(h.wall)): { wall: string; spot: Spot } => ({ wall: h.wall, spot: spot(run.at(s + ds, ceiling - 0.24, off), aim(ds), lumens, angle, ceiling, colour, h.wall.startsWith('9') ? ROOM_RADIUS : undefined) });
   // In the ring the beams are broad: they run together, reach nearly to the band over the cloth and light the carpet along the wall (#30).
   if (h.wall.startsWith('ring/')) return h.id === 459117 ? [] : [put(0, 2.5, boardsAt(2.5), 4400, 0.4, RING)];
-  if (h.wall.startsWith('link/')) return [put(0, 2.4, LINK_CEILING, 2800, 0.38, RING)];
+  // The lobby's ceiling is high: its beams are narrow.
+  if (h.wall.endsWith('-slant')) return [put(0, 2.4, turnAt(h.wall.includes('north'), run.plan(s, 2.4)), 3600, 0.22, RING)];
+  if (h.wall.startsWith('link/')) return [put(0, 3.6, LOBBY_CEILING_Y, 4200, 0.19, RING)];
   // A tapestry or a wide canvas takes two.
   const off = 1.75;
   if (h.w > 2) return [-0.27, 0.27].map((k) => put(k * h.w, 2.05, ROOM_CEILING_Y, 1800, 0.55));
@@ -123,42 +121,11 @@ const roomLights = [...pictures.filter((p) => !inRing(p.wall)), ...cases, ...was
 export const ROOM_SPOTS: readonly Spot[] = roomLights.map((p) => p.spot);
 
 export const LEHMAN_LAMPS: readonly Lamp[] = [
-  ...[...RING_SPOTS, ...GROUND_LIGHTS.map((g) => g.spot), ...ROOM_SPOTS].map(({ x, y, z, colour, lumens, radius, aim, angle }) => ({ x, y, z, colour, lumens, radius, aim, angle })),
+  ...[...RING_SPOTS, ...GROUND_LIGHTS.map((g) => g.spot), ...ROOM_SPOTS].map(lampOf),
   ...CASE_LIGHTS.map(([x, y, z]) => ({ x, y, z, colour: PALE, lumens: 320, radius: 0.04 })),
+  ...LOBBY_LAMPS,
+  ...WEST_LAMPS,
 ];
-
-const METAL = skin('paint', '#26241f');
-const LENS = skin('glow', '#fff0d8', 2.4);
-
-/** A spot's five corners round its beam, 48 mm off. */
-const FIVE = Array.from({ length: 5 }, (_, k): readonly [number, number] => [0.048 * Math.cos((k * Math.PI * 2) / 5), 0.048 * Math.sin((k * Math.PI * 2) / 5)]);
-
-/** A small five-sided spot on a stem, its lit face toward what it lights. */
-export function drawSpot(fit: Fit, { x, y, z, aim, hung }: Spot): void {
-  const [dx, dy, dz] = [aim[0] - x, aim[1] - y, aim[2] - z];
-  const l = Math.hypot(dx, dy, dz);
-  const f: V3 = [dx / l, dy / l, dz / l];
-  // Two directions across the beam.
-  const flat = Math.hypot(f[0], f[2]);
-  const u: V3 = flat < 1e-3 ? [1, 0, 0] : [-f[2] / flat, 0, f[0] / flat];
-  const v: V3 = [u[1] * f[2] - u[2] * f[1], u[2] * f[0] - u[0] * f[2], u[0] * f[1] - u[1] * f[0]];
-  const ring = (along: number): V3[] => FIVE.map(([c, s]) => [x + f[0] * along + u[0] * c + v[0] * s, y + f[1] * along + u[1] * c + v[1] * s, z + f[2] * along + u[2] * c + v[2] * s]);
-  const [near, far] = [ring(0.07), ring(-0.1)];
-  const none: readonly [number, number] = [0, 0];
-  near.forEach((p, k) => {
-    const next = (k + 1) % 5;
-    fit.quad(p, near[next] ?? p, far[next] ?? p, far[k] ?? p, METAL, none, none, none, none);
-  });
-  for (const [rim, skinOf, way] of [[near, LENS, 1], [far, METAL, -1]] as const) {
-    const ids = rim.map((p) => fit.vertex(p, f[0] * way, f[1] * way, f[2] * way, skinOf, 0, 0));
-    for (let k = 1; k < 4; k++) {
-      const [a, b, c] = [ids[0] ?? 0, ids[k] ?? 0, ids[k + 1] ?? 0];
-      if (way > 0) fit.triangle(a, c, b);
-      else fit.triangle(a, b, c);
-    }
-  }
-  fit.plate([0, 1, 2].map((k): readonly [number, number] => [x + 0.011 * Math.sin(k * 2.0944), z + 0.011 * Math.cos(k * 2.0944)]), [], y + 0.02, hung, METAL, METAL, METAL);
-}
 
 /** A light panel 0.6 m square under the ground floor's ceiling. */
 export function drawPanel(fit: Fit, { run, spot: { x, z, hung } }: GroundLight): void {

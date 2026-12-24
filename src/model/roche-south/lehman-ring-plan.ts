@@ -10,14 +10,14 @@
  * 8.9 m. The border of pale stone is 0.84 m wide along the wall and 1.47 m deep before a flat; the rest of the floor is grey-green carpet.
  * The floor map (Floor G and Floor 1, stairs and walls) has the same two walls: the flights' inner lines run 2.44 m inside the court's octagon and stop
  * 1.6 m each side of the axes, and no door pierces the long sides, inner or outer.
- * Photo P9 looks up inside the second wall: one unbroken band on all eight sides carries the visible edge of the glass, its openings' heads at one level.
- * If that wall were the outer octagon, the band would be 4.4 m deep and #30's beam would hang in the openings; on the inner one it is 3.3 m deep and ends
- * at the beam's underside, 13.0 m, with its top at 16.3 m, the height lehman-plan.ts gives the pyramid's eave. So the inner wall is built up to the
- * eave's level and the pyramid stays on the outer octagon, where the orthophoto has it (exterior-images.md #9).
+ * Photo P9 looks up inside the second wall: one unbroken band on all eight sides, its openings' heads at one level, and over it the glass. The band is this
+ * wall from #30's beam's underside, 13.0 m, to its top; the glass stands behind it, on the roof between the two walls (lehman-plan.ts).
+ * exterior-images.md #60, #61 and #62 show the east side, open to the old front's lobby: the long walls end square 1.2 m short of the court's tip, a beam joins those
+ * ends with the openings' heads beside it at its level, and the ceiling over the flights and the landing ends behind it, lower than the one over the link.
  * Left as it was: #30 puts the court floor 4.1 m under the main floor, the storey heights 6.45 m; the storeys are the building's (frame.ts).
  */
 import { GROUND_FLOOR_Y, MAIN_FLOOR_Y } from '../frame.js';
-import { BAND_LOW, COURT_CLIP, COURT_OCTAGON, COURT_R, COURT_X, COURT_Z, LEHMAN_EAVE_Y, LEHMAN_INNER, OUTER_RING_THICKNESS, STRIP_WEST_Z } from './lehman-plan.js';
+import { COURT_CLIP, COURT_OCTAGON, COURT_R, COURT_X, COURT_Z, LEHMAN_EAVE_Y, LEHMAN_INNER, LOBBY_CEILING_Y, OUTER_RING_THICKNESS, ringMoved, withRecess } from './lehman-plan.js';
 import { Run } from './lehman-run.js';
 import { inset, type P2 } from './poly.js';
 
@@ -34,12 +34,15 @@ export const CEILING_Y = M + 5.76;
 export const RING_WALL = 0.45;
 export const PROUD = 0.012;
 export const SILL_Y = M + 0.86;
-/** Heads of the openings: under #30's beam, and on the east sides just under the flat roof's slab. */
+/** M (#60): the wall inside the flights is open down to the main floor's level (4.0 to 4.13 at four places), 1.25 m over the steps where the opening begins. */
+export const STAIR_SILL_Y = M;
+/** Heads of the openings: under #30's beam. */
 export const HEAD_Y = 13.0;
-export const EAST_HEAD_Y = 11.1;
-/** The wall widens to the pyramid's kerb over the shades, out of sight from the ring; on the east sides it does so at the flat roof. */
-export const KERB_Y = 14.6;
-export const EAST_KERB_Y = 11.3;
+/** The wall widens to the court's rim over the shades and the lobby's ceiling, out of sight. */
+export const KERB_Y = LOBBY_CEILING_Y + 0.05;
+/** M (#62): the two long walls by the lobby stop this far short of the court's tip. M: the beam between their square ends hangs this low, and the heads beside it (#62 reads 13.25, #60 13.41 to 13.47). */
+export const EAST_END = 1.2;
+export const TIP_BEAM_Y = 13.35;
 /** The one opening of a long side, from its corner by a north or south flat. */
 export const OPENING: readonly [number, number] = [3.3, 9.25];
 /** The door from the ground floor's galleries onto the court floor, in the north and south flats (map: 3.24 m). */
@@ -65,9 +68,7 @@ export const STAIR_BEAMS: readonly Run[] = STAIR_WALLS.map((run, i) => new Run(S
 export const BEAM_DEPTH = STAIR_WALL.thickness * Math.SQRT2;
 
 /** The ring's outer wall: inner faces from its north-east end round the west to its south-east end, fronts toward the court. */
-const half = OUTER_RING_THICKNESS / 2;
-/** BAND_LOW closed across its open east side, which stays where it is while the walls' lines move in to their faces. */
-export const RING_OUTER: readonly P2[] = inset([...BAND_LOW].reverse(), BAND_LOW.map((_, i) => (i === BAND_LOW.length - 1 ? 0 : half))).reverse();
+export const RING_OUTER: readonly P2[] = ringMoved(-OUTER_RING_THICKNESS / 2);
 /** Its sides: north, north-west, west, south-west, south, each running so that its front looks into the ring. */
 export const RING_SIDES = Object.freeze({
   north: new Run(RING_OUTER[1] ?? [0, 0], RING_OUTER[0] ?? [0, 0]),
@@ -81,8 +82,8 @@ export const RING_SIDES = Object.freeze({
 export const CEILING_LOW: readonly P2[] = RING_OUTER;
 const ringFace = inset(COURT_OCTAGON, COURT_OCTAGON.map(() => -RING_WALL));
 export const CEILING_HIGH: readonly P2[] = [1, 0, 7, 6, 5, 4].map((i) => ringFace[i] ?? [0, 0]);
-/** It rises with the glass over it, whose slope over the long sides is 0.81. */
-export const CEILING_HIGH_Y = 14.42;
+/** It rises with the glass over it, to the level of the lobby's ceiling. */
+export const CEILING_HIGH_Y = LOBBY_CEILING_Y;
 /** Boards: how many a side, and how much of the ceiling's depth each takes (0.16 m in plan of 0.47, #30). */
 export const BOARDS = 12;
 export const BOARD_SHARE = 0.34;
@@ -96,10 +97,12 @@ export const PASSAGE = { side: [-153.13, -148.83] as readonly [number, number], 
 const BORDER = 0.84;
 const BORDER_FLAT = 1.47;
 const wide = inset(COURT_OCTAGON, COURT_OCTAGON.map((_, i) => -(i === 0 || i === 4 ? BORDER_FLAT : RING_WALL + BORDER)));
-/** Where the border's long east sides meet the skylight strip's edge, either side of the axis. */
+/** M (#62): the pale stone along the old front is 2.95 m deep; the carpet begins there. */
+const CARPET_Z = -139.3;
+/** Where the border's long east sides meet that line, either side of the axis. */
 const eastEnd = (i: number): P2 => {
   const [a, b] = [wide[i] ?? [0, 0], wide[(i + 1) % 8] ?? [0, 0]];
-  return [a[0] + ((b[0] - a[0]) * (STRIP_WEST_Z - a[1])) / (b[1] - a[1]), STRIP_WEST_Z];
+  return [a[0] + ((b[0] - a[0]) * (CARPET_Z - a[1])) / (b[1] - a[1]), CARPET_Z];
 };
 const inner = (i: number): P2 => LEHMAN_INNER[i] ?? [0, 0];
 /** Carpet's edge toward the court, from the south-east end round the west to the north-east end. */
@@ -111,16 +114,16 @@ const turn = (i: number, x: number): P2 => {
 };
 export const CARPET: readonly P2[] = [
   ...carpetEdge,
-  [inner(11)[0], STRIP_WEST_Z],
+  [inner(11)[0], CARPET_Z],
   inner(11),
   turn(10, RING_OUTER[0]?.[0] ?? 0),
   ...RING_OUTER.slice(1, 5),
   turn(2, RING_OUTER[5]?.[0] ?? 0),
   inner(2),
-  [inner(2)[0], STRIP_WEST_Z],
+  [inner(2)[0], CARPET_Z],
 ];
-/** The stone floor: the border, the two landings and the strip under the skylight along the 1880 front. */
-export const BORDER_OUTLINE: readonly P2[] = [...carpetEdge, [inner(11)[0], STRIP_WEST_Z], inner(12), inner(13), inner(0), inner(1), [inner(2)[0], STRIP_WEST_Z]];
+/** The stone floor: the border, the two landings and the strip along the 1880 front. */
+export const BORDER_OUTLINE: readonly P2[] = withRecess([...carpetEdge, [inner(11)[0], CARPET_Z], inner(12), inner(13), inner(0), inner(1), [inner(2)[0], CARPET_Z]]);
 const R = COURT_R;
 const c = COURT_CLIP;
 export const COURT_VOID: readonly P2[] = [
@@ -133,5 +136,6 @@ export const LANDING_FRONTS: readonly Run[] = [new Run(w(1.6, 8.67), w(-1.6, 8.6
 /** The rail at an open edge (#30): its top over the floor. */
 export const RAIL_H = 0.87;
 
+/** The rim round the court. */
 export const RING_TOP_Y = LEHMAN_EAVE_Y;
 export const COURT_FLOOR_Y = G + 0.04;

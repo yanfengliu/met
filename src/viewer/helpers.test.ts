@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { FormRecord } from '../build/types.js';
+import { helpersOn } from './head-start.js';
 import { help } from './help.js';
 import type { Answer, Question } from './help.js';
 import { Helpers } from './helpers.js';
@@ -36,6 +37,10 @@ function team(count: number) {
 }
 
 describe('the helpers', () => {
+  it('are none where the page would want for a thread, four on most machines and never over eight', () => {
+    expect([1, 2, 4, 6, 8, 16, 20, 24, 32, 128].map(helpersOn)).toEqual([0, 0, 0, 4, 4, 4, 5, 6, 8, 8]);
+  });
+
   it('give each one that is there one question at a time, in the order asked, and none to one that has not come', async () => {
     const { helpers, hand, page, got, ask } = team(2);
     for (const name of ['a', 'b', 'c']) ask(name);

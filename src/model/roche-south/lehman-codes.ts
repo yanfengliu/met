@@ -34,8 +34,14 @@ export const FINISH = {
   maiolica: 20,
   /** Leaves: seed 0 to 1 one leaf's tone, `along` across it from the midrib, `up` from its stalk; seed 2 a bed of ivy. */
   leaf: 21,
-  /** A printed card, placed from its middle: seed 0 a label 0.31 m wide, 1 a panel 0.62 x 0.86 m, 2 one 0.8 x 1 m, 3 the sign over the court. */
+  /** A printed card, placed from its middle: seed 0 a label 0.31 m wide, 1 a panel 0.62 x 0.86 m, 2 one 0.8 x 1 m, 3 the sign over the court, 4 a lit exit sign (lehman-front-surface.ts). */
   card: 22,
   /** A canvas whose record has no picture, placed from its middle in shares of its size: broad dim tones that show nothing, picked by each instance's tint. */
   canvas: 23,
+  /** The old west front's pressed red brick (../pressed-brick.ts). Seed 1: a striped head, a course of stone after each of brick, `up` from its foot. */
+  brick: 24,
+  /** Rock-faced grey granite: `up` runs from the edge of the arch, along which a smooth margin is dressed. */
+  rock: 25,
+  /** Smooth-cut stone, its joints where the builder wants them: a level one where `up` is 0, upright ones at multiples of the seed, none when that is 0. */
+  dressed: 26,
 } as const;

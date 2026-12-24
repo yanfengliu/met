@@ -1,16 +1,19 @@
 /**
- * One material for the Lehman Wing's fit-out: coursed limestone, stained band stone, paving, cloth, velvet, carpet, carved wood, oak planks, gilding, bronze
+ * The materials of the Lehman Wing's fit-out: coursed limestone, stained band stone, paving, cloth, velvet, carpet, carved wood, oak planks, gilding, bronze
  * and lit glass. The geometry (lehman-fit.ts) says which each face is, what colour it has and where on it a point lies, in metres along and up, so a
  * pattern follows a wall at any angle. A wall also knows the two pictures or wall-washing spots beside a point: the listed lamps (lehman-lamps.ts) carry the
  * light into the traced field, whose probes stand further apart than the pictures, and the shader shares it out into the pool each picture hangs in, the
  * soft shadow under its frame (interior-images.md #30) and the scallop a spot draws on a bare wall.
  */
 import { Color, MeshStandardMaterial } from 'three';
+import type { BufferGeometry } from 'three';
 
 import { grainTile } from '../finish-grain.js';
 import { FINISH } from './lehman-codes.js';
+import { frontFunctions, frontSurface } from './lehman-front-surface.js';
 import type { Skin } from './lehman-run.js';
-import { functions, surface } from './lehman-surface.js';
+import { pictureFunctions, wovenFunctions } from './lehman-painted.js';
+import { functions, helpers, pictureSurface, surface, wovenSurface } from './lehman-surface.js';
 
 /** The same wood with its grain running up. */
 export const standing = (own: Skin): Skin => (own.code === FINISH.wood ? { ...own, seed: (own.seed ?? 0) + 20 } : own);
@@ -40,11 +43,7 @@ const around = /* glsl */ `
   vec3 fitAround(vec3 p, vec3 n) {
     vec3 q = p + ${OUT.toFixed(2)} * n;
     q.xz += vInward;
-    // The link's flat ceiling, and the wall over its edge up to the ring's slope, have the day close over them: up there the light is asked for lower down,
-    // where the room's own probes are.
-    float past = q.z + 147.1 - .2145 * (abs(q.x) - 18.32);
-    if (q.y > 9.5 && abs(q.x) + abs(q.z + 150.785) > 14.4 && (past > -.12 && q.y < 11.8 || past > -.7 && abs(n.y) < .3)) q.y = 9.5;
-    return getLightProbeGridIrradiance(q, n);
+    return getLightProbeGridIrradiance(q, n) * fitSky;
   }
   #define getLightProbeGridIrradiance fitAround
 #endif
@@ -57,27 +56,58 @@ const attributes = /* glsl */ `
   attribute vec2 inward;
 `;
 
-/** The fit-out's one material: white, with each vertex's own colour. */
-export const fitOut = new MeshStandardMaterial({ name: 'lehmanFitOut', color: new Color(1, 1, 1), roughness: 0.85, metalness: 0, vertexColors: true });
-fitOut.customProgramCacheKey = () => 'met-lehman-fit-out';
-fitOut.onBeforeCompile = (shader) => {
-  shader.uniforms['fitGrain'] = { value: grainTile() };
-  shader.vertexShader = attributes + varying + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+/** A white material that draws a fit-out's geometry, each vertex in its own colour, with the finishes of `drawn` after the helpers they need. */
+function fitted(name: string, needs: string, drawn: string): MeshStandardMaterial {
+  const material = new MeshStandardMaterial({ name, color: new Color(1, 1, 1), roughness: 0.85, metalness: 0, vertexColors: true });
+  material.customProgramCacheKey = () => `met-${name}`;
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms['fitGrain'] = { value: grainTile() };
+    shader.vertexShader = attributes + varying + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
   vFinish = make.xw;
   vPlace = make.yz;
   vLampA = lampA;
   vLampB = lampB;
   vInward = inward;
 `);
-  shader.fragmentShader = varying + functions + shader.fragmentShader
-    .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + around)
-    .replace('#include <color_fragment>', '#include <color_fragment>\n' + surface)
-    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(fitRough, .12, 1.);')
-    .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = clamp(fitMetal, 0., 1.);')
-    .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal - fitTilt);')
-    .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= fitShine;\nmaterial.specularColorBlended *= fitShine;\nmaterial.specularF90 *= fitShine;')
-    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += fitGlow * diffuseColor.rgb;');
-};
+    shader.fragmentShader = varying + needs + shader.fragmentShader
+      .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + around)
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + drawn)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(fitRough, .12, 1.);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = clamp(fitMetal, 0., 1.);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal - fitTilt);')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= fitShine;\nmaterial.specularColorBlended *= fitShine;\nmaterial.specularF90 *= fitShine;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += fitGlow * diffuseColor.rgb;');
+  };
+  return material;
+}
+
+/**
+ * The rooms' material; the tapestries' and the painted ware's; the canvases' whose records hold no image; and the old west front's, whose stones and brick are
+ * its own. They are one kind of surface and could be one material, but Direct3D's compiler takes far longer over a long program than over its parts: 12 to 15 s
+ * of a processor for all the finishes in one, 1 to 3 s for each of these (2026-12-24).
+ */
+export const fitOut = fitted('lehmanFitOut', functions, surface);
+const woven = fitted('lehmanWoven', helpers + wovenFunctions, wovenSurface);
+const pictured = fitted('lehmanPictured', helpers + pictureFunctions, pictureSurface);
+export const frontFitOut = fitted('vauxWestFront', frontFunctions, frontSurface);
+
+/** What each of the two smaller materials draws. */
+const DRAWN: readonly (readonly [MeshStandardMaterial, ReadonlySet<number>])[] = [
+  [woven, new Set([FINISH.tapestry, FINISH.maiolica, FINISH.cloth])],
+  [pictured, new Set([FINISH.canvas, FINISH.paint])],
+];
+/** The material that draws a work's form: the first that has every finish on it, and has one that the rooms' material lacks. */
+export function finishOf(form: BufferGeometry): MeshStandardMaterial {
+  const make = form.getAttribute('make');
+  const codes = new Set(Array.from({ length: make.count }, (_, i) => make.getX(i)));
+  if (![FINISH.tapestry, FINISH.maiolica, FINISH.canvas].some((code) => codes.has(code))) return fitOut;
+  const own = DRAWN.find(([, finishes]) => [...codes].every((code) => finishes.has(code)));
+  if (!own) throw new Error(`Lehman Wing: no one material draws a form with the finishes ${[...codes].join(', ')} (lehman-codes.ts).`);
+  return own[0];
+}
+
+/** Every piece in these materials carries a colour of its own, white where it has none to add: a batch with colours and one without take a program each. */
+export const PLAIN = [1, 1, 1] as const;
 
 /** The pale blue of the sign over the court in #30. */
 export const SIGN_BLUE = '#b6cdd3';
@@ -85,13 +115,14 @@ export const SIGN_BLUE = '#b6cdd3';
 /** The wing's stones, woods and cloths (true reflectances). Read by eye from interior-images.md #30 and #170 unless marked a choice. */
 export const SKIN = Object.freeze({
   /** Warm grey limestone of the two ring walls (#30), a little warmer than the palette's facade stone. */
-  stone: skin('ashlar', '#c1b6ac'),
+  stone: skin('ashlar', '#c0b9a9'),
   /** The paler stone at the head and the foot of the picture wall, stained brown in places (#30). */
   band: skin('band', '#c4b79e'),
   line: skin('wood', '#85694a'),
   /** Cream cloth of the ring's picture wall (#30). */
   cream: skin('cloth', '#f0dcb4', 1),
-  border: skin('paving', '#d3cdbf'),
+  /** Neutral under the lobby's blue daylight (exterior-images.md #62). */
+  border: skin('paving', '#cdc4b1'),
   carpet: skin('carpet', '#8d8672'),
   board: skin('paint', '#8f7350'),
   /** The dark behind the boards' ends. */

@@ -29,6 +29,9 @@ const sorted = (values: readonly number[]): number[] => {
  */
 const INWARD = 0.3;
 
+/** The share of the day's light that a face looking this way misses at a place. */
+export type Shade = (at: V3, nx: number, ny: number, nz: number) => number;
+
 /** How much a fit-out held at some moment, so that what was built between two of them can be built again (`Fit.again`). */
 export interface Mark {
   readonly vertices: number;
@@ -52,7 +55,8 @@ function doubled(data: Float32Array<ArrayBuffer>): Float32Array<ArrayBuffer> {
 
 export class Fit {
   private room: number;
-  private position: Float32Array<ArrayBuffer>;
+  /** In double precision, so that a copy's corners fall on the very points its neighbours are drawn to, and no hairline opens between them. */
+  private position: Float64Array<ArrayBuffer>;
   private normal: Float32Array<ArrayBuffer>;
   private color: Float32Array<ArrayBuffer>;
   private make: Float32Array<ArrayBuffer>;
@@ -62,11 +66,12 @@ export class Fit {
   private readonly index: number[] = [];
   private count = 0;
   private middle: P2 | null = null;
+  private shade: Shade | null = null;
 
   /** `room` is how many vertices to make room for: the lists double when it is used up, so a large fit-out saves time by saying what it needs. */
   constructor(room = 256) {
     this.room = room;
-    this.position = new Float32Array(3 * room);
+    this.position = new Float64Array(3 * room);
     this.normal = new Float32Array(3 * room);
     this.color = new Float32Array(3 * room);
     this.make = new Float32Array(4 * room);
@@ -84,8 +89,15 @@ export class Fit {
     this.middle = middle;
   }
 
+  /** What is built from here on, and no picture lights, misses this much of the day (`shaded`), or with null nothing. */
+  under(shade: Shade | null): void {
+    this.shade = shade;
+  }
+
   private grow(): void {
-    this.position = doubled(this.position);
+    const places = new Float64Array(2 * this.position.length);
+    places.set(this.position);
+    this.position = places;
     this.normal = doubled(this.normal);
     this.color = doubled(this.color);
     this.make = doubled(this.make);
@@ -122,39 +134,65 @@ export class Fit {
       inward[2 * n + 1] = INWARD * (middle[1] - p[2]);
     }
     if (a) lampAt(this.lampA, four, a, s, p[1]);
+    else if (this.shade) this.shaded(n, this.shade(p, nx, ny, nz));
     if (b) lampAt(this.lampB, four, b, s, p[1]);
     return n;
+  }
+
+  /** The share of the day's light a vertex misses under an arch or a ledge near it, which the field's probes stand too far apart to know; for faces no picture hangs on. */
+  private shaded(vertex: number, missed: number): void {
+    this.lampA[4 * vertex] = missed;
+    this.lampA[4 * vertex + 2] = -1;
   }
 
   get mark(): Mark {
     return { vertices: this.count, indices: this.index.length };
   }
 
-  /**
-   * Repeats what was built between two marks, turned by `turn` about the upright through `at` and moved so that this stands on `to`, in the room `within`
-   * names now: far quicker than building its like anew.
-   */
-  again(from: Mark, until: Mark, at: P2, to: P2, turn: number): void {
+  /** Writes the vertices built between two marks once more, just as they are, and gives the first of the new ones. */
+  private copied(from: Mark, until: Mark): number {
     const first = this.count;
-    const n = until.vertices - from.vertices;
-    while (first + n > this.room) this.grow();
-    for (const [data, size] of [[this.color, 3], [this.make, 4], [this.lampA, 4], [this.lampB, 4]] as const) {
-      data.copyWithin(first * size, from.vertices * size, until.vertices * size);
-    }
-    const { position, normal, inward, middle } = this;
+    this.count = first + until.vertices - from.vertices;
+    while (this.count > this.room) this.grow();
+    for (const [data, size] of [
+      [this.position, 3], [this.normal, 3], [this.color, 3], [this.make, 4], [this.lampA, 4], [this.lampB, 4], [this.inward, 2],
+    ] as const) data.copyWithin(first * size, from.vertices * size, until.vertices * size);
+    return first;
+  }
+
+  /**
+   * Repeats what was built between two marks, turned by `turn` about the upright through `at` and moved so that this stands on `to` and `rise` higher, in the
+   * room `within` names now, or if none is named with its own room moved along: far quicker than building its like anew. `slide` is how far its finish runs on.
+   */
+  again(from: Mark, until: Mark, at: P2, to: P2, turn: number, slide = 0, rise = 0): void {
+    const first = this.copied(from, until);
+    const { position, normal, make, inward, middle, count } = this;
     // three's own loops, which the rest of the model has long warmed up.
-    const moved = new Matrix4().makeRotationY(turn).setPosition(to[0], 0, to[1]).multiply(new Matrix4().makeTranslation(-at[0], 0, -at[1]));
-    const stretch = [3 * first, 3 * (first + n)] as const;
-    new BufferAttribute(position.copyWithin(stretch[0], 3 * from.vertices, 3 * until.vertices).subarray(...stretch), 3).applyMatrix4(moved);
-    new BufferAttribute(normal.copyWithin(stretch[0], 3 * from.vertices, 3 * until.vertices).subarray(...stretch), 3).transformDirection(moved);
-    if (middle) {
-      for (let i = first; i < first + n; i++) {
-        inward[2 * i] = INWARD * (middle[0] - (position[3 * i] ?? 0));
-        inward[2 * i + 1] = INWARD * (middle[1] - (position[3 * i + 2] ?? 0));
-      }
+    const moved = new Matrix4().makeRotationY(turn).setPosition(to[0], rise, to[1]).multiply(new Matrix4().makeTranslation(-at[0], 0, -at[1]));
+    new BufferAttribute(position.subarray(3 * first, 3 * count), 3).applyMatrix4(moved);
+    if (turn !== 0) new BufferAttribute(normal.subarray(3 * first, 3 * count), 3).transformDirection(moved);
+    const [c, s] = [Math.cos(turn), Math.sin(turn)];
+    for (let i = first; i < count; i++) {
+      make[4 * i + 1] = (make[4 * i + 1] ?? 0) + slide;
+      const [x, z] = [inward[2 * i] ?? 0, inward[2 * i + 1] ?? 0];
+      inward[2 * i] = middle ? INWARD * (middle[0] - (position[3 * i] ?? 0)) : c * x + s * z;
+      inward[2 * i + 1] = middle ? INWARD * (middle[1] - (position[3 * i + 2] ?? 0)) : c * z - s * x;
     }
     for (let i = from.indices; i < until.indices; i++) this.index.push((this.index[i] ?? 0) - from.vertices + first);
-    this.count = first + n;
+  }
+
+  /** Repeats what was built between two marks, its room with it, as a mirror across X at `x` shows it; `along` is the mirror's place on a finish that runs on through it. */
+  mirrored(from: Mark, until: Mark, x = 0, along = 0): void {
+    const first = this.copied(from, until);
+    const { position, normal, make, inward, count } = this;
+    for (let i = first; i < count; i++) {
+      position[3 * i] = 2 * x - (position[3 * i] ?? 0);
+      normal[3 * i] = -(normal[3 * i] ?? 0);
+      make[4 * i + 1] = 2 * along - (make[4 * i + 1] ?? 0);
+      inward[2 * i] = -(inward[2 * i] ?? 0);
+    }
+    const at = (i: number): number => (this.index[i] ?? 0) - from.vertices + first;
+    for (let i = from.indices; i < until.indices; i += 3) this.index.push(at(i), at(i + 2), at(i + 1));
   }
 
   triangle(a: number, b: number, c: number): void {
@@ -185,6 +223,37 @@ export class Fit {
     this.index.push(i, i + 1, i + 2, i, i + 2, i + 3);
   }
 
+  /**
+   * A flat face with these corners, counter-clockwise from its front, the first of which sees every other, and their places on the finish; `missed` is the
+   * share of the day's light each corner misses (`shaded`).
+   */
+  face(corners: readonly V3[], places: readonly P2[], skin: Skin, missed?: readonly number[]): void {
+    // Newell's sum points out of the front however many corners lie in one line.
+    let [nx, ny, nz] = [0, 0, 0];
+    let p = corners.at(-1) ?? [0, 0, 0];
+    for (const q of corners) {
+      nx += (p[1] - q[1]) * (p[2] + q[2]);
+      ny += (p[2] - q[2]) * (p[0] + q[0]);
+      nz += (p[0] - q[0]) * (p[1] + q[1]);
+      p = q;
+    }
+    const l = Math.sqrt(nx * nx + ny * ny + nz * nz);
+    if (l < 1e-12) return;
+    const first = this.count;
+    corners.forEach((q, i) => {
+      const n = this.vertex(q, nx / l, ny / l, nz / l, skin, places[i]?.[0] ?? 0, places[i]?.[1] ?? 0);
+      if (missed) this.shaded(n, missed[i] ?? 0);
+    });
+    for (let i = 1; i + 1 < corners.length; i++) this.index.push(first, first + i, first + i + 1);
+  }
+
+  /** A face bent between corners, counter-clockwise from its front, each with the way the surface faces there, its place on the finish and the light it misses. */
+  bent(corners: readonly (readonly [at: V3, way: V3, place: P2, missed: number])[], skin: Skin): void {
+    const first = this.count;
+    for (const [at, way, place, missed] of corners) this.shaded(this.vertex(at, way[0], way[1], way[2], skin, place[0], place[1]), missed);
+    for (let i = 1; i + 1 < corners.length; i++) this.index.push(first, first + i, first + i + 1);
+  }
+
   /** A wall with its openings: see WallSpec. */
   wall(w: WallSpec): void {
     const { run, y0, y1, depth, front, back } = w;
@@ -195,7 +264,7 @@ export class Fit {
     const rear = [...(w.rearPools ?? NO_POOLS)].sort((p, q) => p.s - q.s);
     const inside = (v: number, lo: number, hi: number): boolean => v > lo + 1e-6 && v < hi - 1e-6;
     const xs = sorted([s0, s1, ...[...holes.flatMap((h) => [h.s0, h.s1]), ...pools.map((p) => p.s), ...rear.map((p) => p.s)].filter((v) => inside(v, s0, s1))]);
-    const ys = sorted([y0, y1, ...[...holes.flatMap((h) => [h.y0, h.y1]), ...front.map((b) => b.to), ...(back ?? []).map((b) => b.to)].filter((v) => inside(v, y0, y1))]);
+    const ys = sorted([y0, y1, ...[...holes.flatMap((h) => [h.y0, h.y1]), ...front.map((b) => b.to), ...(back ?? []).map((b) => b.to), ...(w.levels ?? [])].filter((v) => inside(v, y0, y1))]);
     const reveal = w.reveal ?? front[0]?.skin;
     if (!reveal) throw new Error('Fit.wall: a wall needs at least one band on its front.');
     const jamb = w.jamb ?? reveal;
@@ -390,9 +459,9 @@ export class Fit {
   build(): BufferGeometry {
     const n = this.count;
     const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array(this.position.subarray(0, 3 * n)), 3));
     for (const [name, data, size] of [
-      ['position', this.position, 3], ['normal', this.normal, 3], ['color', this.color, 3], ['make', this.make, 4], ['lampA', this.lampA, 4], ['lampB', this.lampB, 4],
-      ['inward', this.inward, 2],
+      ['normal', this.normal, 3], ['color', this.color, 3], ['make', this.make, 4], ['lampA', this.lampA, 4], ['lampB', this.lampB, 4], ['inward', this.inward, 2],
     ] as const) {
       // Where little room is left over the list stays in place; copying it takes longer than the rest is worth.
       g.setAttribute(name, new BufferAttribute(n > 0.8 * this.room ? data.subarray(0, n * size) : data.slice(0, n * size), size));

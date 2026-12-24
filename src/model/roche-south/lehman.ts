@@ -1,8 +1,8 @@
 /**
  * The Robert Lehman Wing (Kevin Roche John Dinkeloo and Associates, 1975), chapter `roche-steps-lehman-1975`: the structure, walls and court.
- * Its glass (the gallery ring's sloped ceiling, the skylight along the 1880 front and the pyramid) is in lehman-glass.ts and comes last.
+ * Its glass (the gallery ring's sloped ceiling, the light along the 1880 front and the pyramid) is in lehman-glass.ts and comes last.
  * Sources: docs/research/history.md section 6 (steps), interior.md (the court, the two ring walls, the four flights), exterior.md [K2] (plan);
- * plan and section numbers are in lehman-plan.ts. The 1880 west front on Z −138.3 is the core area's: nothing here stands on that line.
+ * plan and section numbers are in lehman-plan.ts. The 1880 west front is the core area's (../core/vaux-front.ts): the floors run up to its face.
  */
 import { Matrix4 } from 'three';
 
@@ -14,9 +14,6 @@ import { unitBox } from '../collection/kinds.js';
 import { vitrineGlass } from '../collection/material.js';
 import { OUTER_WALL } from './blocks.js';
 import {
-  BAND_HIGH,
-  BAND_HIGH_Y,
-  BAND_LOW,
   COURT_OCTAGON,
   COURT_X,
   COURT_Z,
@@ -27,7 +24,7 @@ import {
   FLIGHTS,
   FRONT_EDGE,
   LANDING,
-  LEHMAN_BAND_LOW_Y,
+  LEHMAN_FLOOR,
   LEHMAN_FOOTING_BOTTOM_Y,
   LEHMAN_INNER,
   LEHMAN_OUTLINE,
@@ -36,17 +33,17 @@ import {
   LEHMAN_SLAB_BOTTOM_Y,
   MAIN_SLAB,
   ROOF_OUTLINE,
-  STRIP_FLAT,
-  STRIP_HEAD_Y,
 } from './lehman-plan.js';
 import { PANES } from './lehman-cases.js';
 import { courtFitOut } from './lehman-court.js';
-import { fitOut } from './lehman-finish.js';
+import { fitOut, PLAIN, skin } from './lehman-finish.js';
+import { Fit } from './lehman-fit.js';
 import { ringFitOut, ringShades } from './lehman-ring.js';
 import { roomsFitOut } from './lehman-rooms.js';
 import { mat } from './materials.js';
-import { inwardNormal, type P2 } from './poly.js';
-import { at, prism, UNDERGROUND, UNIT_BOX, wallAlong, wedgeWall } from './shapes.js';
+import { inset } from './poly.js';
+import type { P2 } from './poly.js';
+import { at, prism, UNDERGROUND, wallAlong } from './shapes.js';
 
 const CHAPTER = 'roche-steps-lehman-1975' as const;
 const YEAR = '1975';
@@ -58,7 +55,7 @@ interface Segment {
   readonly b: P2;
   readonly extendStart: number;
   readonly extendEnd: number;
-  /** A wall at the 1880 front: its end is mitred on the front line, so it is a prism rather than a box. */
+  /** A wall beside the 1880 front: its end is mitred on the line of the wings there, so it is a prism rather than a box. */
   readonly mitred: boolean;
 }
 
@@ -93,45 +90,61 @@ function outerSegments(): Segment[] {
 const SEGMENTS = outerSegments();
 const FOOTING_WIDTH = 2.0;
 
-/** The prism under a front-end wall: the strip between the outline edge and its inset, mitred on the 1880 front. */
-function mitredWall(seg: Segment, y0: number, y1: number): ReturnType<typeof prism> {
+/** The plan of a front-end wall: the strip between the outline edge and its inset, mitred on the line of the wings beside the 1880 front. */
+function mitredPlan(seg: Segment): readonly P2[] {
   const n = LEHMAN_OUTLINE.length;
   const i = LEHMAN_OUTLINE.indexOf(seg.a);
   const a2 = LEHMAN_INNER[i] ?? seg.a;
   const b2 = LEHMAN_INNER[(i + 1) % n] ?? seg.b;
-  return prism([seg.a, seg.b, b2, a2], [], y0, y1);
+  return [seg.a, seg.b, b2, a2];
 }
 
 function foundations(kit: Kit): void {
   SEGMENTS.forEach((seg) => {
     // A footing under each outer wall, spread inward only: nothing of the wing crosses the block line.
-    if (seg.mitred) kit.add(mitredWall(seg, LEHMAN_FOOTING_BOTTOM_Y, LEHMAN_SLAB_BOTTOM_Y), mat.concrete, at(0, 0, 0));
+    if (seg.mitred) kit.add(prism(mitredPlan(seg), [], LEHMAN_FOOTING_BOTTOM_Y, LEHMAN_SLAB_BOTTOM_Y), mat.concrete, at(0, 0, 0));
     else kit.add(UNDERGROUND, mat.concrete, wallAlong(seg.a, seg.b, LEHMAN_FOOTING_BOTTOM_Y, LEHMAN_SLAB_BOTTOM_Y, FOOTING_WIDTH, seg.extendStart * (FOOTING_WIDTH / OUTER_WALL), seg.extendEnd * (FOOTING_WIDTH / OUTER_WALL)));
   });
   // The ground-floor plate: the court and the exhibition galleries round it, up to the 1880 front.
-  kit.add(prism(LEHMAN_INNER, [], LEHMAN_SLAB_BOTTOM_Y, G), palette.stoneFloor, at(0, 0, 0));
+  kit.add(prism(LEHMAN_FLOOR, [], LEHMAN_SLAB_BOTTOM_Y, G), palette.stoneFloor, at(0, 0, 0));
+}
+
+/** The colour of the building's limestone in the wing's own finish, which lays its courses along a wall at any angle; the building's lays them square to the avenue only. */
+const OUTER_STONE = skin('ashlar', '#c2bbad');
+
+/**
+ * The plans of the outer walls: strips from the block's edges, moved out by `proud`, to `deep` inside them, mitred where two meet. The two short walls beside
+ * the 1880 front keep to the wall's own lines, for the building stands against them; so do the lobby's outer walls on their inner side, for that room rises
+ * past the coping on them.
+ */
+function strips(proud: number, deep: number): readonly (readonly P2[])[] {
+  const n = LEHMAN_OUTLINE.length;
+  /** The outline with each edge moved by `by`, the edges nearest the front by figures of their own: the front, then those next to it on either side, and so on. */
+  const moved = (by: number, near: readonly number[]): readonly P2[] =>
+    inset(LEHMAN_OUTLINE, LEHMAN_OUTLINE.map((_, i) => near[Math.min((i - FRONT_EDGE + n) % n, (FRONT_EDGE - i + n) % n)] ?? by));
+  const [out, inner] = [moved(-proud, [0, 0]), moved(deep, [0, OUTER_WALL, OUTER_WALL, OUTER_WALL])];
+  return LEHMAN_OUTLINE.map((p, i) => [out[i] ?? p, out[(i + 1) % n] ?? p, inner[(i + 1) % n] ?? p, inner[i] ?? p]).filter((_, i) => i !== FRONT_EDGE);
 }
 
 function walls(kit: Kit): void {
-  SEGMENTS.forEach((seg) => {
-    if (seg.mitred) {
-      kit.add(mitredWall(seg, LEHMAN_SLAB_BOTTOM_Y, LEHMAN_PARAPET_Y + 0.3), palette.limestone, at(0, 0, 0));
-      return;
-    }
-    kit.add(UNIT_BOX, palette.limestone, wallAlong(seg.a, seg.b, LEHMAN_SLAB_BOTTOM_Y, LEHMAN_PARAPET_Y, OUTER_WALL, seg.extendStart, seg.extendEnd));
-    // Coping: 0.3 m deep, 0.15 m proud of the face (a moulding may overstep the outline, docs/design/spec.md, World frame).
-    const [nx, nz] = inwardNormal(seg.a, seg.b);
-    const a: P2 = [seg.a[0] - nx * 0.15, seg.a[1] - nz * 0.15];
-    const b: P2 = [seg.b[0] - nx * 0.15, seg.b[1] - nz * 0.15];
-    kit.add(UNIT_BOX, palette.limestone, wallAlong(a, b, LEHMAN_PARAPET_Y, LEHMAN_PARAPET_Y + 0.3, OUTER_WALL + 0.25, seg.extendStart + 0.15, seg.extendEnd + 0.15));
-  });
+  const fit = new Fit(700);
+  const raise = (plans: readonly (readonly P2[])[], y0: number, y1: number): void => {
+    plans.forEach((plan, i) => {
+      const own = { ...OUTER_STONE, seed: i };
+      fit.plate(plan, [], y0, y1, own, own, own);
+    });
+  };
+  raise(strips(0, OUTER_WALL), LEHMAN_SLAB_BOTTOM_Y, LEHMAN_PARAPET_Y);
+  // Coping: 0.3 m deep, 0.15 m proud of the face (a moulding may overstep the outline, docs/design/spec.md, World frame).
+  raise(strips(0.15, OUTER_WALL + 0.1), LEHMAN_PARAPET_Y, LEHMAN_PARAPET_Y + 0.3);
+  kit.add(fit.build(), fitOut, at(0, 0, 0), PLAIN);
 }
 
 /** The landing at the east tip; the west one is the same shape turned 180° about the court centre. */
 const LANDING_GEOMETRY = prism(LANDING, [], M - MAIN_SLAB, M);
 
 function mainFloor(kit: Kit): void {
-  kit.add(prism(LEHMAN_INNER, [COURT_OCTAGON], M - MAIN_SLAB, M), palette.stoneFloor, at(0, 0, 0));
+  kit.add(prism(LEHMAN_FLOOR, [COURT_OCTAGON], M - MAIN_SLAB, M), palette.stoneFloor, at(0, 0, 0));
   kit.add(LANDING_GEOMETRY, palette.stoneFloor, at(COURT_X, 0, COURT_Z));
   kit.add(LANDING_GEOMETRY, palette.stoneFloor, at(COURT_X, 0, COURT_Z).multiply(rotY(Math.PI)));
 }
@@ -141,7 +154,7 @@ function rotY(angle: number): Matrix4 {
 }
 
 function courtFloor(kit: Kit): void {
-  kit.add(courtFitOut(), fitOut, at(0, 0, 0));
+  kit.add(courtFitOut(), fitOut, at(0, 0, 0), PLAIN);
 }
 
 const FLIGHT = stairFlight({ width: FLIGHT_WIDTH, steps: FLIGHT_RISERS, riser: FLIGHT_RISER, tread: FLIGHT_TREAD, nosing: 0.02, ends: false });
@@ -160,14 +173,14 @@ function courtStairs(kit: Kit): void {
 // --- Ring walls -----------------------------------------------------------------------------------------------------------------------
 
 function ringWalls(kit: Kit): void {
-  kit.add(ringFitOut(), fitOut, at(0, 0, 0));
+  kit.add(ringFitOut(), fitOut, at(0, 0, 0), PLAIN);
   kit.add(ringShades(), mat.shades, at(0, 0, 0));
 }
 
 // --- Period rooms ---------------------------------------------------------------------------------------------------------------------
 
 function galleries(kit: Kit): void {
-  kit.add(roomsFitOut(), fitOut, at(0, 0, 0));
+  kit.add(roomsFitOut(), fitOut, at(0, 0, 0), PLAIN);
   // The cases' panes: untagged, so a visitor points at what stands behind them.
   for (const pane of PANES) kit.add(unitBox(), vitrineGlass, pane);
 }
@@ -176,15 +189,7 @@ function galleries(kit: Kit): void {
 
 function roof(kit: Kit): void {
   kit.add(prism(ROOF_OUTLINE, [], LEHMAN_ROOF_Y - 0.6, LEHMAN_ROOF_Y), mat.roof, at(0, 0, 0));
-  // The lead flat at the skylight strip's head over the court's east tip, between the inner ring wall and the 1880 front.
-  kit.add(prism(STRIP_FLAT, [], STRIP_HEAD_Y, STRIP_HEAD_Y + 0.06), mat.roof, at(0, 0, 0));
-  // Gables under the two east ends of the gallery ring's sloped glass, standing on the flat roof, thin enough to stay out of the ring's ceiling.
-  const north: [P2, P2] = [BAND_HIGH[0] ?? [0, 0], BAND_LOW[0] ?? [0, 0]];
-  const south: [P2, P2] = [BAND_LOW[5] ?? [0, 0], BAND_HIGH[5] ?? [0, 0]];
-  kit.add(wedgeWall(north[0], north[1], LEHMAN_ROOF_Y - 0.6, BAND_HIGH_Y, LEHMAN_BAND_LOW_Y, 0.12), palette.limestone, at(0, 0, 0));
-  kit.add(wedgeWall(south[0], south[1], LEHMAN_ROOF_Y - 0.6, LEHMAN_BAND_LOW_Y, BAND_HIGH_Y, 0.12), palette.limestone, at(0, 0, 0));
 }
-
 
 export const lehmanStructureSteps: readonly StepDef[] = [
   { id: 'lehman-foundations', chapter: CHAPTER, year: YEAR, title: 'Lehman Wing foundations', detail: 'Footings and the ground-floor plate on the axis, against the 1880 west front of Vaux and Mould, which forms the wing’s east wall.', build: foundations },
@@ -194,5 +199,5 @@ export const lehmanStructureSteps: readonly StepDef[] = [
   { id: 'lehman-court-stairs', chapter: CHAPTER, year: YEAR, title: 'Four flights down into the court', detail: 'One flight on each long side of the court, from the main-floor landings at its east and west tips down to the court floor.', build: courtStairs },
   { id: 'lehman-ring-walls', chapter: CHAPTER, year: YEAR, title: 'Two concentric ring walls', detail: 'Two walls with large openings separate the court from the galleries; through them the court looks east to the old brick front.', build: ringWalls },
   { id: 'lehman-galleries', chapter: CHAPTER, year: YEAR, title: 'Galleries and period rooms', detail: 'Walls of the rooms round the court that house the Robert Lehman Collection, among them rooms from the Lehman house.', build: galleries },
-  { id: 'lehman-roof', chapter: CHAPTER, year: YEAR, title: 'Flat roofs over the outer rooms', detail: 'Flat roofs over the period rooms and the link to the old building, left open over the court and its gallery ring.', build: roof },
+  { id: 'lehman-roof', chapter: CHAPTER, year: YEAR, title: 'Flat roofs over the outer rooms', detail: 'A flat roof over the period rooms, left open over the court and its gallery ring.', build: roof },
 ];

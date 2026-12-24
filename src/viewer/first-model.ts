@@ -2,7 +2,7 @@
  * The page's finished model, its longest carvings and drawings made by helpers while the page collects everything else (docs/design/spec.md, First load).
  * The distant forms of the 43 carved works and the three kit armours take over half of the time that the steps take to collect, and each is a pure
  * function of its record (./help.ts), so a helper's bytes are the page's own.
- * - The page collects each step that needs none of them at once, works through what no helper has begun, then batches every step in the sequence's order: the
+ * - The page collects each step that needs none of them at once, those that the opening view shows before the others (./opening.ts), works through what no helper has begun, then batches every step in the sequence's order: the
  *   timeline is the one `new Timeline(steps)` builds, piece for piece (./first-model.test.ts).
  * - The shade that the works throw on their rooms' paving takes the finished forms. It is asked for last, and is there before the first frame (src/main.ts).
  */
@@ -78,20 +78,21 @@ export function askForPictures(helpers: Helpers): void {
   for (const [name, footing] of standShadows()) void helpers.ask('stand', footing).then((texels) => { prepare(name, texels); });
 }
 
-/** Builds `steps`. `collected` hears of each step's pieces as soon as they are there, those with a helper's work last (./early-links.ts). */
-export async function firstModel(steps: readonly StepDef[], helpers: Helpers, collected: (step: CollectedStep) => void): Promise<Timeline> {
+/** Builds `steps`. `collected` hears of each step's pieces as soon as they are there: those that come `first`, if any do, then the others, and those with a helper's work last (./early-links.ts). */
+export async function firstModel(steps: readonly StepDef[], helpers: Helpers, collected: (step: CollectedStep, def: StepDef) => void, first: (step: StepDef) => boolean = () => false): Promise<Timeline> {
   const made = [askForGlass(helpers), askForDendur(helpers), askForMedieval(helpers), askForCarvings(helpers)];
   const prepared = new Map<StepDef, CollectedStep>();
   let heard = performance.now();
   const collect = async (step: StepDef): Promise<void> => {
     const pieces = collectStep(step);
     prepared.set(step, pieces);
-    collected(pieces);
+    collected(pieces, step);
     if (performance.now() - heard < HEARS) return;
     await turn();
     heard = performance.now();
   };
-  for (const step of steps) if (!needsHelp(step)) await collect(step);
+  const alone = steps.filter((step) => !needsHelp(step));
+  for (const step of [...alone.filter(first), ...alone.filter((other) => !first(other))]) await collect(step);
   await helpers.finish();
   await Promise.all(made);
   for (const step of steps) if (needsHelp(step)) await collect(step);

@@ -7,6 +7,7 @@ import { CustomToneMapping, Mesh, PCFShadowMap, PlaneGeometry, SRGBColorSpace, S
 import type { Box3, InstancedMesh, Material, Object3D, Ray } from 'three';
 
 import { configureStage, resizeViewport } from '../simu/render.js';
+import type { BuiltStep } from '../build/timeline.js';
 import type { Grown } from '../planting/grow.js';
 import { SEEDLING } from '../planting/seedling.js';
 import { Avenue } from './avenue.js';
@@ -17,6 +18,7 @@ import { PavingLight } from './paving-light.js';
 import { PlazaRound } from './plaza-round.js';
 import { EngelhardWater } from './engelhard-water.js';
 import { CameraRig } from './camera-rig.js';
+import { Arrivals, atOnce } from './arrivals.js';
 import { CapPass } from './cap-pass.js';
 import { ContactShading, supportsContactShading } from './contact-shading.js';
 import { EarlyLinks } from './early-links.js';
@@ -72,10 +74,14 @@ function startRenderer(): WebGLRenderer {
 /** What the page has of the renderer while it builds the model. */
 export interface Boot {
   readonly mount: (container: HTMLElement, model: ViewerModel) => Viewer;
-  /** Asks for the shader programs of one step's pieces, as soon as the step is collected (./early-links.ts). */
-  readonly drawn: (pieces: Iterable<Drawn>) => void;
+  /** Asks for the shader programs of one step's pieces, as soon as the step is collected, but for those that `waits` keeps for after the first picture (./early-links.ts). */
+  readonly drawn: (pieces: Iterable<Drawn>, waits?: (piece: Drawn) => boolean) => void;
   /** Asks for the programs of all that stands round the museum (./avenue.ts). */
   readonly surrounded: () => void;
+  /** Resolves when the driver has every program asked for by now, and tells how large a share it has meanwhile. */
+  readonly linked: (tell: (share: number) => void) => Promise<void>;
+  /** What was kept for after the first picture (./arrivals.ts). */
+  readonly later: (steps: readonly BuiltStep[]) => Arrivals | null;
 }
 
 export class Viewer {
@@ -123,8 +129,10 @@ export class Viewer {
       early?.link(new Mesh(new PlaneGeometry(), groundMaterial()));
       await withSkyPrograms(renderer, () => boot({
         mount: (container, model) => new Viewer(container, model, renderer, cut, contacts, uniforms, programs),
-        drawn: (pieces) => { early?.take(pieces); },
+        drawn: (pieces, waits) => { early?.take(pieces, waits); },
         surrounded: () => { early?.link(new Avenue(SEEDLING)); },
+        linked: (tell) => early?.linked(tell) ?? Promise.resolve(),
+        later: (steps) => (early === null ? null : new Arrivals(steps, early, atOnce(navigator.hardwareConcurrency))),
       }));
       early?.close();
     } catch (error) {

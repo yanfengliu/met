@@ -26,8 +26,8 @@ export interface UiInfo {
   readonly cutMax: number;
   /** The floor picker's entries from the top of its column down: All, then the floors from the highest. */
   readonly floors: readonly FloorEntry[];
-  /** The title block (src/ui/intro.ts): whether it greets this load, and whether it is drawn still, without its fade (`shot=1`). */
-  readonly intro: { readonly show: boolean; readonly still: boolean };
+  /** Whether the title block (src/ui/intro.ts) greets this load. */
+  readonly greets: boolean;
 }
 
 export interface UiActions extends ViewActions {
@@ -86,7 +86,7 @@ const TIME_NOTE = 'Time is held. P lets it go on, the full stop moves it one ste
  */
 export function createUi(root: HTMLElement, info: UiInfo, given: UiActions, initial: UiState, walking: () => boolean): Ui {
   installStyles();
-  const intro = new Intro(info.intro.show, info.intro.still);
+  const intro = new Intro(info.greets);
   // The title block leaves at the user's first choice: a preset or a gallery, the cut, a floor, a walk (docs/design/spec.md, First load: Title block).
   const actions: UiActions = {
     applyPreset: (id) => { intro.leave(); given.applyPreset(id); },

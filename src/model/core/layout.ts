@@ -16,6 +16,8 @@ import {
   OUTER_WALL,
   PARTY_WALL,
   ROOF_Y,
+  VAUX_WEST_WALL,
+  VAUX_WEST_Z,
   WEST_WALL,
   WEST_Z,
 } from './constants.js';
@@ -26,9 +28,11 @@ export type BlockId = 'a' | 'b' | 'c';
 
 /** Inside faces of the outer walls: west walls WEST_WALL thick, east, south and north walls OUTER_WALL, block A's side walls PARTY_WALL. */
 export const INNER_WEST_Z = WEST_Z + WEST_WALL;
+/** Block A's own west front stands further back (constants.ts, VAUX_WEST_Z). */
+export const VAUX_INNER_WEST_Z = VAUX_WEST_Z + VAUX_WEST_WALL;
 export const INNER_EAST_Z = EAST_Z - OUTER_WALL;
 export const INTERIOR: Readonly<Record<BlockId, Rect>> = {
-  a: [-A_HALF + PARTY_WALL, INNER_WEST_Z, A_HALF - PARTY_WALL, INNER_EAST_Z],
+  a: [-A_HALF + PARTY_WALL, VAUX_INNER_WEST_Z, A_HALF - PARTY_WALL, INNER_EAST_Z],
   b: [B_SOUTH_X + OUTER_WALL, INNER_WEST_Z, -A_HALF, INNER_EAST_Z],
   c: [A_HALF, INNER_WEST_Z, C_NORTH_X - OUTER_WALL, INNER_EAST_Z],
 };

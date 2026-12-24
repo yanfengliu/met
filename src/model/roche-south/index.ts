@@ -12,9 +12,10 @@ import { lehmanGlassSteps } from './lehman-glass.js';
 import { rockefellerSteps } from './rockefeller.js';
 import { wallaceSteps } from './wallace.js';
 import { roofGardenSteps } from './wallace-garden.js';
+import { lehmanRoofStep } from '../roofscape/lehman-roof.js';
 
 /** Chapter `roche-steps-lehman-1975`: the Robert Lehman Wing (1975), the collection's paintings in its rooms once they are roofed (src/model/collection/), then its glass. */
 export const lehmanSteps: readonly StepDef[] = [...lehmanStructureSteps, lehmanCollectionStep, ...lehmanGlassSteps];
 
-/** Chapter `roche-south-1990`: the Rockefeller, Wallace and Kravis wings and the roof garden, then the collection's sculpture in the Petrie Court. */
-export const rocheSouthSteps: readonly StepDef[] = [...rockefellerSteps, ...wallaceSteps, ...roofGardenSteps, ...kravisSteps, petrieCollectionStep];
+/** Chapter `roche-south-1990`: the Rockefeller, Wallace and Kravis wings and the roof garden, what lies on the Lehman Wing's roofs today, then the collection's sculpture in the Petrie Court. */
+export const rocheSouthSteps: readonly StepDef[] = [...rockefellerSteps, ...wallaceSteps, ...roofGardenSteps, ...kravisSteps, lehmanRoofStep, petrieCollectionStep];

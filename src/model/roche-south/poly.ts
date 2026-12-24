@@ -58,23 +58,6 @@ export function inset(points: readonly P2[], offsets: readonly number[]): P2[] {
   });
 }
 
-/** Keeps the part of a polygon where `side(point) <= 0` (Sutherland–Hodgman against one straight line given by a linear function). */
-export function clipHalfPlane(points: readonly P2[], side: (p: P2) => number): P2[] {
-  const out: P2[] = [];
-  for (let i = 0; i < points.length; i++) {
-    const a = points[i] ?? [0, 0];
-    const b = points[(i + 1) % points.length] ?? [0, 0];
-    const sa = side(a);
-    const sb = side(b);
-    if (sa <= 0) out.push(a);
-    if ((sa < 0 && sb > 0) || (sa > 0 && sb < 0)) {
-      const t = sa / (sa - sb);
-      out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
-    }
-  }
-  return out;
-}
-
 /** Whether a point lies inside a polygon (even-odd rule). */
 export function contains(points: readonly P2[], p: P2): boolean {
   let inside = false;
@@ -87,7 +70,7 @@ export function contains(points: readonly P2[], p: P2): boolean {
 }
 
 /** Distance from a point to the polygon's boundary. */
-export function distanceToEdges(points: readonly P2[], p: P2): number {
+function distanceToEdges(points: readonly P2[], p: P2): number {
   let best = Infinity;
   for (let i = 0; i < points.length; i++) {
     const a = points[i] ?? [0, 0];

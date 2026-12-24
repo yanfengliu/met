@@ -6,7 +6,7 @@ import type { Kit } from '../../build/types.js';
 import { palette } from '../palette.js';
 import { A_HALF, GALLERY_CEILING_Y, PARAPET_Y, PARTY_WALL, ROOF_Y, VAUX_HALL_EAST_Z, VAUX_HALL_WALL, VAUX_HALL_WEST_Z } from './constants.js';
 import { galleryRoof } from './galleries.js';
-import { INNER_EAST_Z, INNER_WEST_Z, INTERIOR, NAVE_OUTER_X, RAISED_600, galleriesIn, subtractRects, type Gallery, type Rect } from './layout.js';
+import { INNER_EAST_Z, INTERIOR, NAVE_OUTER_X, RAISED_600, VAUX_INNER_WEST_Z, galleriesIn, subtractRects, type Gallery, type Rect } from './layout.js';
 import { core } from './materials.js';
 import { addBox } from './shapes.js';
 
@@ -47,7 +47,7 @@ export function vauxRoof(kit: Kit): void {
   const { opening, ceilingY, roofY } = gallery600();
   for (const r of subtractRects(raised, [opening])) addBox(kit, palette.roofLead, r[0], ceilingY, r[1], r[2], roofY, r[3]);
   // Lead over the tops of the side walls, which the wings' roofs meet, and over the end walls beside the nave.
-  for (const x of [-A_HALF, A_HALF - PARTY_WALL]) addBox(kit, palette.roofLead, x, ROOF_Y, INNER_WEST_Z, x + PARTY_WALL, ROOF_Y + 0.05, INNER_EAST_Z);
+  for (const x of [-A_HALF, A_HALF - PARTY_WALL]) addBox(kit, palette.roofLead, x, ROOF_Y, VAUX_INNER_WEST_Z, x + PARTY_WALL, ROOF_Y + 0.05, INNER_EAST_Z);
   for (const [z0, z1] of [
     [HALL_WEST_FACE, VAUX_HALL_WEST_Z],
     [VAUX_HALL_EAST_Z, HALL_EAST_FACE],

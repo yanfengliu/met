@@ -18,8 +18,8 @@
  * 2026-11-04: R8 between the Lehman Wing's main floor and gallery 521 through the west front's doorways beside the entrance, R9 between the Hunt Wing's
  * galleries 300 and 301 and gallery 304 through the corridors in the east front's inner arches.
  */
-import { EAST_Z, VAUX_BAY, VAUX_WEST_PAVILION_WALL_Z, WEST_Z } from '../core/constants.js';
-import { INNER_EAST_Z, INNER_WEST_Z } from '../core/layout.js';
+import { EAST_Z, VAUX_BAY, VAUX_WEST_Z } from '../core/constants.js';
+import { INNER_EAST_Z, VAUX_INNER_WEST_Z } from '../core/layout.js';
 import { eastCorridor } from '../core/vaux-east.js';
 import { WESTON_DOOR } from '../core/weston-facade.js';
 import { FLOOR as LONG_ROOMS_Y } from '../medieval/tones.js';
@@ -153,15 +153,14 @@ export const ROUTE_R7: Route = {
   endY: MAIN,
 };
 
-/** R8's ends on the Lehman Wing's main floor, 2.7 m out from the 1880 front, either side of its court's east tip; its crossing midway through gallery 521. */
-const LEHMAN_FRONT_Z = WEST_Z - 2.7;
-const GALLERY_521_MID_Z = (INNER_WEST_Z + VAUX_WEST_PAVILION_WALL_Z) / 2;
+/** R8's ends on the Lehman Wing's main floor, 4.65 m out from the 1880 front, either side of its court's east tip; its crossing of gallery 521, between the works at its windows and those on its axis. */
+const LEHMAN_FRONT_Z = VAUX_WEST_Z - 4.65;
+const GALLERY_521_MID_Z = VAUX_INNER_WEST_Z + 3.25;
 
 /**
  * R8 (work unit 15, the owner's call of 2026-11-04): from the Lehman Wing's main floor south of its court's east tip, east through the 1880 west front's
  * doorway at X −5.8 into gallery 521, north across it and west out through the doorway at +5.8 onto the wing's main floor north of the tip
- * (src/model/core/vaux-front.ts WEST_DOORWAY_X). The court's ring wall comes within 0.2 m of the front at the tip, so the wing's two sides of it meet
- * only round its galleries, and the route crosses between them in gallery 521.
+ * (src/model/core/vaux-front.ts WEST_DOORWAY_X). The wing's two sides also meet along the front, before the court's tip; the route crosses in gallery 521.
  */
 export const ROUTE_R8: Route = {
   id: 'R8',

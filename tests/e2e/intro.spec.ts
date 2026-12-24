@@ -1,7 +1,7 @@
 /**
  * The title block and the page's name (docs/design/spec.md, First load: Title block), through real input at 1280x720 and 390x844, and by touch at
  * 390x844. On a load that names no place, the block shows the page's name, a sentence saying the page is an unofficial procedural 3D model made
- * independently of the museum, and a line on what to do, faded in, or drawn still under shot=1, inside the viewport and over no control; noui=1 draws
+ * independently of the museum, and a line on what to do, inside the viewport and over no control, under shot=1 too; noui=1 draws
  * neither it nor the name. A load with view=, cam=, floor= or walk=1 shows the name alone. The block goes for good at a real mouse drag that starts on
  * it, which turns the view, as a finger's drag does; at a preset chosen in the View menu, a floor chosen in the picker, the Walk toggle and Esc; it steps
  * aside while the View panel is open and comes back when it closes with nothing chosen. The name then stands at the top left, clear of every control,
@@ -68,11 +68,6 @@ async function blockLeft(page: Page): Promise<boolean> {
   return page.getByTestId('intro').evaluate((e) => e instanceof HTMLElement && e.hidden === true);
 }
 
-/** The block once its fade has ended. */
-async function faded(page: Page): Promise<void> {
-  await expect.poll(() => page.getByTestId('intro').evaluate((e) => getComputedStyle(e).opacity), { message: 'the block faded in' }).toBe('1');
-}
-
 /** Waits until walk mode is on and prepared. */
 async function walking(page: Page): Promise<void> {
   await page.waitForFunction(() => window.__met?.walk.mode === 'walk' && !window.__met.walk.preparing && window.__met.walk.eye !== null, undefined, { timeout: 15_000 });
@@ -100,7 +95,7 @@ for (const viewport of VIEWPORTS) {
       errors.expectClean();
     });
 
-    test('shows on a plain load, faded in: the name, what the page is and that it is unofficial, what to do; inside the viewport, over no control', async ({ page }) => {
+    test('shows on a plain load: the name, what the page is and that it is unofficial, what to do; inside the viewport, over no control', async ({ page }) => {
       await open(page);
       const block = page.getByTestId('intro');
       await expect(block).toBeVisible();
@@ -110,16 +105,13 @@ for (const viewport of VIEWPORTS) {
         expect(words, `the block says ${String(said)}`).toMatch(said);
       }
       expect(words, 'no words for one kind of pointer alone').not.toMatch(/click|tap|mouse|finger|scroll|wheel/i);
-      expect(await block.evaluate((e) => getComputedStyle(e).animationName), 'faded in').toBe('met-intro-in');
-      await faded(page);
       await expect(page.getByTestId('page-name'), 'the small name, while the block shows its own').toBeHidden();
       await expectClear(page, 'intro', 'a plain load');
     });
 
-    test('is drawn still under shot=1, and noui=1 draws neither it nor the name', async ({ page }) => {
+    test('is drawn under shot=1, and noui=1 draws neither it nor the name', async ({ page }) => {
       await open(page, 'shot=1');
       await expect(page.getByTestId('intro')).toBeVisible();
-      expect(await page.getByTestId('intro').evaluate((e) => [getComputedStyle(e).animationName, getComputedStyle(e).opacity]), 'shot=1: no fade').toEqual(['none', '1']);
       await expectClear(page, 'intro', 'shot=1');
       await open(page, 'shot=1&noui=1');
       await expect(page.getByTestId('intro'), 'noui=1: the block').toBeHidden();
@@ -142,7 +134,6 @@ for (const viewport of VIEWPORTS) {
 
     test('a real mouse drag that starts on the block turns the view and dismisses it; the name stands in its place, clear of every control', async ({ page }) => {
       await open(page);
-      await faded(page);
       const before = await settledCamera(page);
       const block = await shownBox(page, 'intro');
       if (block === null) throw new Error('The block does not show.');
@@ -218,7 +209,6 @@ test.describe('the title block by touch at 390x844', () => {
     const errors = watchErrors(page);
     await noPointerLock(page);
     await open(page);
-    await faded(page);
     await expectClear(page, 'intro', 'by touch');
     const block = await shownBox(page, 'intro');
     if (block === null) throw new Error('The block does not show.');

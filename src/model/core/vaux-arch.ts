@@ -2,8 +2,9 @@
  * The 1880 arch of Vaux and Mould's fronts (exterior.md section 9; constants.ts): an opening from its sill (or the floor, as a doorway) up to a
  * granite impost band, which runs across the front as its lintel, and over the band a pointed head: a ring of voussoirs alternating light and dark
  * granite, deeper at the crown than at the springing, meeting the brick with no hood, and inside it a smooth light granite order that runs on down the
- * jambs (exterior-images.md #53, #60, #61, #63, #64). The west front fills the head with a striped tympanum; the east front's heads hold a roundel inside
- * a moulded light arch and a ring of dark granite blocks round the voussoirs (#67); the side walls' heads, glazed in 1880 (#49), are bricked up.
+ * jambs (exterior-images.md #53, #60, #61, #63, #64). The east front's heads hold a roundel inside a moulded light arch and a ring of dark granite blocks
+ * round the voussoirs (#67); the side walls' heads, glazed in 1880 (#49), are bricked up. The west front, which one stands before, has heads of its own
+ * (vaux-front-head.ts).
  * Frames: an arch's parts are placed at the centre of its springing line on the wall face, as arches.ts's rings and tympana are. Each head is two
  * pieces, its light granite and its dark, built in that frame and placed per arch; both are in the `vaux-openings` step at one matrix, so they stand as
  * one (vaux.ts; core/vaux-fronts.test.ts).
@@ -13,7 +14,7 @@ import type { BufferGeometry } from 'three';
 
 import { MeshBuilder } from '../lib/index.js';
 import type { V2 } from '../lib/index.js';
-import { ringStones, tympanum, voussoirRing, type Hole, type RingParams } from './arches.js';
+import { ringStones, voussoirRing, type Hole, type RingParams } from './arches.js';
 import { L1, LG, VAUX_ARCH_RISE, VAUX_ARCH_SILL, VAUX_ARCH_SPAN, VAUX_ARCH_SPRING, VAUX_IMPOST, VAUX_INNER_ORDER, VAUX_VOUSSOIR, VAUX_VOUSSOIR_CROWN } from './constants.js';
 import { keyOf, memo } from './shapes.js';
 
@@ -45,7 +46,7 @@ export const ORDER_PROUD = 0.03;
 /** The head's blind niche behind the tympanum. */
 export const HEAD_DEPTH = 0.25;
 
-/** The voussoirs of the west front and the side arcade, 15 stones, a dark one at the crown (#60, #64). */
+/** The voussoirs of the side arcade, 15 stones, a dark one at the crown, as the west front's (vaux-front-head.ts; #60, #64). */
 export const VOUSSOIRS: RingParams = {
   head: 'pointed',
   span: VAUX_ARCH_SPAN,
@@ -101,12 +102,12 @@ export function ringCut(ring: RingParams, cut?: Cut): BufferGeometry {
   return voussoirRing(cut === undefined ? ring : { ...ring, omit: stonesIn(ring, cut) });
 }
 
-/** The 1880 heads, by front: the west front's with its striped tympanum, the side arcade's, and the east front's with their outer blocks, moulded orders and roundel. */
-export type HeadKind = 'west' | 'side' | 'east';
+/** The 1880 heads, by front: the side arcade's, and the east front's with their outer blocks, moulded orders and roundel; the west front draws its own (vaux-front-head.ts). */
+export type HeadKind = 'side' | 'east';
 
 /**
- * One head's two pieces in the arch's frame. The light: its light voussoirs and inner order or orders, on the west front its striped tympanum on the back
- * of the head's niche (#60, #61), on an uncut east head the roundel's moulding there (#67). The dark: its dark voussoirs and, on the east front, the ring of
+ * One head's two pieces in the arch's frame. The light: its light voussoirs and inner order or orders, and on an uncut east head the roundel's moulding on
+ * the back of its niche (#67). The dark: its dark voussoirs and, on the east front, the ring of
  * dark blocks round them. Each keeps its own bounds: the section cut's cap pass reads them as the piece's (src/viewer/cap-pass.ts).
  */
 function headPair(kind: HeadKind, cut?: Cut): { readonly light: BufferGeometry; readonly dark: BufferGeometry } {
@@ -123,7 +124,6 @@ function headPair(kind: HeadKind, cut?: Cut): { readonly light: BufferGeometry; 
     } else {
       lit.append(ringCut(VOUSSOIRS, cut));
       lit.append(ringCut(INNER_ORDER, cut));
-      if (kind === 'west') lit.append(tympanum({ head: 'pointed', span: CLEAR, rise: TYMPANUM_RISE, stripe: 0.27, part: 'stripes' }), new Matrix4().makeTranslation(0, 0, -HEAD_DEPTH));
       dim.append(ringCut({ ...VOUSSOIRS, parity: 1 }, cut));
     }
     const light = lit.build();

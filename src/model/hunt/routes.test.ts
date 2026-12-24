@@ -29,8 +29,8 @@ import type { DoorWorld } from '../../walk/door-world.js';
 import { DOORS } from '../doors.js';
 import { doorLeavesOf } from '../lib/window.js';
 import { BODY, NO_INPUT, Walker } from '../../walk/walker.js';
-import { EAST_Z, VAUX_BAY, WEST_Z } from '../core/constants.js';
-import { INNER_EAST_Z, INNER_WEST_Z } from '../core/layout.js';
+import { EAST_Z, VAUX_BAY, VAUX_WEST_Z } from '../core/constants.js';
+import { INNER_EAST_Z, VAUX_INNER_WEST_Z } from '../core/layout.js';
 import { CLEAR } from '../core/vaux-arch.js';
 import { eastCorridor } from '../core/vaux-east.js';
 import { MORGAN, PARTY_WALL, SOUTH_LINK } from '../mmw/dims.js';
@@ -228,8 +228,8 @@ describe('the walk routes, walked by the walk mode’s walker', () => {
     for (const route of [ROUTE_R8, reversed(ROUTE_R8)]) {
       const { samples } = walked(route);
       for (const x of [-VAUX_BAY, VAUX_BAY]) {
-        // Through the 1.5 m wall and a metre either side of it, between the doorway's jambs.
-        const doorway = samples.filter((s) => s.z > WEST_Z - 1 && s.z < INNER_WEST_Z + 1 && Math.abs(s.x - x) < CLEAR / 2);
+        // Through the 1.2 m wall and a metre either side of it, between the doorway's jambs.
+        const doorway = samples.filter((s) => s.z > VAUX_WEST_Z - 1 && s.z < VAUX_INNER_WEST_Z + 1 && Math.abs(s.x - x) < CLEAR / 2);
         expect(doorway.length, `${route.id}: samples in the doorway at X ${x.toFixed(1)}`).toBeGreaterThan(5);
         expect(heightsOff(doorway, MAIN), `${route.id}: feet off the main floor in the doorway at X ${x.toFixed(1)}`).toEqual([]);
       }

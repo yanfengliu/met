@@ -1,0 +1,117 @@
+/**
+ * Which batches the first picture waits for (./opening.ts; docs/design/spec.md, First load: Starting up). Rays go from the opening view's camera, at windows from
+ * the widest to a phone's, through every pane to the first thing that is not one: nothing they meet may be left for later. The same from sixty places all over the
+ * plaza, where an early drag may take the eye: there a window or a doorway may show a room that is still on its way, but hardly any ray may find one.
+ * Bound: a ray in every eighth pixel of a 1080 lines high picture. tests/e2e/opening.spec.ts compares the page's own pictures.
+ */
+import { BufferAttribute, BufferGeometry, DoubleSide, Matrix4, Ray, Vector3 } from 'three';
+import type { InstancedMesh, Material } from 'three';
+import { MeshBVH } from 'three-mesh-bvh';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+import { SEQUENCE } from '../build/sequence.js';
+import { random } from '../build/testing.js';
+import { Timeline } from '../build/timeline.js';
+import { opens, opensStep } from './opening.js';
+import { DEFAULT_PRESET, presetById, resolvePreset } from './presets.js';
+
+interface Batch { readonly step: string; readonly mesh: InstancedMesh; readonly material: Material }
+
+let timeline: Timeline;
+let batches: Batch[];
+let tree: MeshBVH;
+/** The batch of each triangle in the tree. */
+let owner: Uint16Array;
+
+beforeAll(() => {
+  timeline = new Timeline(SEQUENCE);
+  batches = timeline.steps.flatMap(({ def, meshes }) => meshes.map((mesh) => ({ step: def.id, mesh, material: mesh.material as Material })));
+  const corners = ({ mesh: { geometry } }: Batch): number => geometry.index?.count ?? geometry.getAttribute('position').count;
+  const total = batches.reduce((sum, batch) => sum + corners(batch) * batch.mesh.count, 0);
+  const at = new Float32Array(3 * total);
+  owner = new Uint16Array(total / 3);
+  const place = new Matrix4();
+  const point = new Vector3();
+  let next = 0;
+  batches.forEach((batch, k) => {
+    const { mesh } = batch;
+    const position = mesh.geometry.getAttribute('position');
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, place);
+      for (let corner = 0; corner < corners(batch); corner++) {
+        point.fromBufferAttribute(position, mesh.geometry.index?.getX(corner) ?? corner).applyMatrix4(place).toArray(at, 3 * next);
+        owner[Math.floor(next / 3)] = k;
+        next += 1;
+      }
+    }
+  });
+  tree = new MeshBVH(new BufferGeometry().setAttribute('position', new BufferAttribute(at, 3)), { targetLeafSize: 8, indirect: true });
+}, 120_000);
+
+/** What each ray of a picture from `eye` toward `target` meets, panes and all; `fov` is the picture's height in degrees, and it has `rows` lines. */
+function met(eye: Vector3, target: Vector3, fov: number, aspect: number, rows: number): Batch[][] {
+  const forward = target.clone().sub(eye).normalize();
+  const right = new Vector3().crossVectors(forward, new Vector3(0, 1, 0)).normalize();
+  const up = new Vector3().crossVectors(right, forward);
+  const step = (2 * Math.tan((fov * Math.PI) / 360)) / rows;
+  const columns = Math.round(rows * aspect);
+  const found: Batch[][] = [];
+  for (let y = 0.5; y < rows; y++) {
+    for (let x = 0.5; x < columns; x++) {
+      const way = forward.clone().addScaledVector(right, (x - columns / 2) * step).addScaledVector(up, (rows / 2 - y) * step).normalize();
+      const along: Batch[] = [];
+      let near = 0;
+      for (let panes = 0; panes < 24; panes++) {
+        const hit = tree.raycastFirst(new Ray(eye.clone().addScaledVector(way, near), way), DoubleSide);
+        const batch = batches[owner[hit?.faceIndex ?? -1] ?? -1];
+        if (hit === null || batch === undefined) break;
+        along.push(batch);
+        near += hit.distance + 1e-3;
+        if (!batch.material.transparent) break;
+      }
+      found.push(along);
+    }
+  }
+  return found;
+}
+const late = ({ step, material }: Batch): boolean => !opens(step, material);
+const told = ({ step, material }: Batch): string => `${material.name} of ${step}`;
+
+describe('the opening view', () => {
+  it('has all it shows in the first picture, through the glass too, in a window of any shape', () => {
+    const missing = new Set<string>();
+    const seen = new Set<string>();
+    const preset = presetById(DEFAULT_PRESET);
+    if (preset === undefined) throw new Error('No preset is the default one.');
+    for (const aspect of [21 / 9, 16 / 9, 4 / 3, 1, 9 / 19.5]) {
+      const { position, target, fov } = resolvePreset(preset, timeline.bounds, aspect);
+      for (const batch of met(position, target, fov, aspect, 135).flat()) {
+        seen.add(told(batch));
+        if (late(batch)) missing.add(`${told(batch)} at ${aspect.toFixed(2)}`);
+      }
+    }
+    expect(seen.size, 'the rays meet a good part of the front').toBeGreaterThan(80);
+    expect([...missing]).toEqual([]);
+  });
+
+  it('may be left at once: from anywhere on the plaza hardly a ray finds a room that is still on its way', () => {
+    const chance = random(24);
+    const between = (from: number, to: number): number => from + (to - from) * chance();
+    let rays = 0;
+    let missing = 0;
+    for (let i = 0; i < 60; i++) {
+      const found = met(new Vector3(between(-90, 90), between(1.7, 25), between(8, 58)), new Vector3(between(-20, 20), between(2, 18), -2), 45, 16 / 9, 54);
+      rays += found.length;
+      missing += found.filter((along) => along.some(late)).length;
+    }
+    expect(rays).toBeGreaterThan(300_000);
+    expect(missing / rays).toBeLessThan(1e-3);
+  });
+
+  it('leaves most of the driver\'s work for later', () => {
+    const kinds = new Map(batches.map((batch) => [`${batch.material.uuid} ${String(batch.mesh.instanceColor !== null)}`, batch]));
+    const waiting = [...kinds.values()].filter(late).length;
+    expect(waiting).toBeGreaterThan(kinds.size / 2);
+    expect(SEQUENCE.filter(({ id }) => opensStep(id)).length).toBeGreaterThan(30);
+  });
+});

@@ -5,8 +5,8 @@
  */
 import { BODY } from '../../walk/walker.js';
 import { GATE_CLEAR } from '../core/choir-screen.js';
-import { B_SOUTH_X, EAST_Z, OUTER_WALL, SCREEN_Z, VAUX_BAY, WEST_Z } from '../core/constants.js';
-import { INNER_EAST_Z, INNER_WEST_Z } from '../core/layout.js';
+import { B_SOUTH_X, EAST_Z, OUTER_WALL, SCREEN_Z, VAUX_BAY, VAUX_WEST_Z } from '../core/constants.js';
+import { INNER_EAST_Z, VAUX_INNER_WEST_Z } from '../core/layout.js';
 import { CLEAR } from '../core/vaux-arch.js';
 import { eastCorridor } from '../core/vaux-east.js';
 import { WESTON_DOOR } from '../core/weston-facade.js';
@@ -57,8 +57,9 @@ export const ZONES: readonly Zone[] = [
   ...COURT_DOORWAYS.map((d): Zone => ({ name: `Petrie Court ${d.name}`, y: MAIN_FLOOR_Y, min: [COURT_X0 - COURT_WALL - 1, d.z0], max: [COURT_X0 + 1, d.z1], margin: CLEARANCE + BODY.radius })),
   // The Valladolid choir screen's open gate, between its jambs (core/choir-screen.ts), 6 m out each side, as Weston's.
   { name: 'choir screen gate', y: MAIN_FLOOR_Y, min: [-GATE_CLEAR, SCREEN_Z - 6], max: [GATE_CLEAR, SCREEN_Z + 6], margin: CLEARANCE + BODY.radius },
-  // The 1880 west front's doorways beside the entrance, between their jambs, and the corridors in its east front's inner arches, 6 m out each side.
-  ...[-1, 1].map((s): Zone => ({ name: `west front doorway at X ${(s * VAUX_BAY).toFixed(1)}`, y: MAIN_FLOOR_Y, min: [s * VAUX_BAY - CLEAR / 2, WEST_Z - 6], max: [s * VAUX_BAY + CLEAR / 2, INNER_WEST_Z + 6], margin: CLEARANCE + BODY.radius })),
+  // The 1880 west front's doorways beside the entrance, between their jambs, 6 m out to the west and 4.35 m in, where gallery 521's cases begin; and the
+  // corridors in its east front's inner arches, 6 m out each side.
+  ...[-1, 1].map((s): Zone => ({ name: `west front doorway at X ${(s * VAUX_BAY).toFixed(1)}`, y: MAIN_FLOOR_Y, min: [s * VAUX_BAY - CLEAR / 2, VAUX_WEST_Z - 6], max: [s * VAUX_BAY + CLEAR / 2, VAUX_INNER_WEST_Z + 4.35], margin: CLEARANCE + BODY.radius })),
   ...[-1, 1].map((s): Zone => {
     const [x0, x1] = eastCorridor(s);
     return { name: `east front corridor at X ${x0.toFixed(2)}..${x1.toFixed(2)}`, y: MAIN_FLOOR_Y, min: [x0, INNER_EAST_Z - 6], max: [x1, EAST_Z + 6], margin: CLEARANCE + BODY.radius };

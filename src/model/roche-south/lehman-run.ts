@@ -100,6 +100,8 @@ export interface WallSpec {
   /** The jambs, where they differ. */
   readonly jamb?: Skin;
   readonly pools?: readonly Pool[];
+  /** Heights at which its faces break, for light that changes there. */
+  readonly levels?: readonly number[];
   readonly rearPools?: readonly Pool[];
   /** End faces; null where the end stands against something. */
   readonly ends?: readonly [Skin | null, Skin | null];

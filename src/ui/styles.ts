@@ -200,10 +200,9 @@ const CSS = /* css */ `
 .met-intro {
   position: absolute; top: 12px; left: 12px; z-index: 1; box-sizing: border-box; width: min(420px, calc(100vw - 96px));
   padding: 12px 16px 13px; border-radius: 10px; border: 1px solid var(--met-line); background: var(--met-panel); backdrop-filter: blur(8px);
-  pointer-events: none; animation: met-intro-in 0.6s ease-out 0.2s both;
+  pointer-events: none;
 }
 .met-intro[hidden], .met-page-name[hidden] { display: none; }
-.met-intro[data-still] { animation: none; }
 .met-menus:has(.met-panel:not([hidden])) ~ .met-intro { visibility: hidden; }
 .met-intro-title { margin: 0 0 4px; font-size: 22px; font-weight: 600; line-height: 1.2; letter-spacing: 0.01em; }
 .met-intro-line { margin: 0; font-size: 14px; line-height: 1.4; }
@@ -213,10 +212,6 @@ const CSS = /* css */ `
   background: rgba(20, 21, 24, 0.62); font-size: 13px; font-weight: 600; line-height: 1.35; letter-spacing: 0.02em; pointer-events: none;
 }
 .met-walk-status:not([hidden]) ~ .met-page-name { visibility: hidden; }
-@keyframes met-intro-in { from { opacity: 0; transform: translateY(-6px); } }
-@media (prefers-reduced-motion: reduce) {
-  .met-intro { animation: none; }
-}
 @media (max-height: 540px) {
   .met-intro { left: calc(var(--met-floors-w) + 24px); width: min(420px, calc(100vw - var(--met-floors-w) - 100px)); }
 }

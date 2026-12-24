@@ -12,8 +12,8 @@ import type { P2 } from './poly.js';
 const terracotta = skin('paint', '#a9623f');
 const soil = skin('paint', '#33261d');
 const bark = skin('wood', '#6d5a45', 24);
-const shade = skin('leaf', '#4b6132', 2);
-const [broad, small] = [skin('leaf', '#3d6a30'), skin('leaf', '#4c6630')];
+const shade = skin('leaf', '#557335', 2);
+const [broad, small] = [skin('leaf', '#3d6a30'), skin('leaf', '#567534')];
 const green = (tone: number): Skin => ({ ...broad, seed: tone });
 /** Seeds from 1 to 1.4 are ivy leaves. */
 const ivy = (tone: number): Skin => ({ ...small, seed: 1 + 0.4 * tone });
@@ -144,7 +144,7 @@ export function ivyBed(fit: Fit, run: Run, s0: number, s1: number, y: number, d0
   const [m, half] = [(d0 + d1) / 2, (d1 - d0) / 2];
   const phase = next() * 6.28;
   /** How high the bed stands here, over the sill's middle. */
-  const swell = (s: number): number => 0.125 + 0.04 * Math.sin(s * 2.3 + phase) + 0.028 * Math.sin(s * 5.1 + 2 * phase);
+  const swell = (s: number): number => 0.17 + 0.05 * Math.sin(s * 2.3 + phase) + 0.035 * Math.sin(s * 5.1 + 2 * phase);
   const rings = Array.from({ length: n + 1 }, (_, i): V3[] => {
     const end = i === 0 || i === n;
     const s = s0 + ((s1 - s0) * i) / n;

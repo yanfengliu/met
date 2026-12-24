@@ -7,7 +7,7 @@
 import { CORE_COPING_TOP_Y, CORE_PARAPET_Y, EAST_FACE_Z_CORE, GROUND_FLOOR_Y, MAIN_FLOOR_Y, SECOND_FLOOR_Y, WEST_FACE_Z_CORE } from '../frame.js';
 
 // --- Blocks (exterior.md section 2, block table; outer faces of the walls lie on these lines) -------------------------
-export const WEST_Z = WEST_FACE_Z_CORE; // -138.3, the park-side face; the Vaux west front
+export const WEST_Z = WEST_FACE_Z_CORE; // -138.3, the park-side face of blocks B and C
 export const EAST_Z = EAST_FACE_Z_CORE; // -66.79, the line with the Hunt block (hunt-d), on the floor map's (exterior.md [B2])
 export const A_HALF = 14.5; // core-1880-a spans X ±14.5
 export const B_SOUTH_X = -49.7; // core-1888-b's south face: Weston's facade in the Petrie Court
@@ -26,10 +26,14 @@ export const COPING_TOP_Y = CORE_COPING_TOP_Y; // D (frame.ts): top of the stone
 export const CORNICE_Y = 16.9; // E: main cornice at the roof line
 
 // --- Walls (E: load-bearing brick, 0.9-1.5 m; the map's room edges sit 1.2-3.2 m inside the block lines) ----------------
-export const WEST_WALL = 1.5; // the west walls; the map's rooms stop at Z -135.14, 3.2 m inside the line
+export const WEST_WALL = 1.5; // blocks B and C's west walls; the map's rooms stop at Z -135.14, 3.2 m inside the line
 export const OUTER_WALL = 1.0; // east, south and north outer walls
 export const PARTY_WALL = 0.9; // core-1880-a's side walls at X ±14.5 (exterior in 1880, party walls since 1888)
 export const PARTITION = 0.4; // interior walls on the map's lines
+// Block A's old west front stands back from the wings' park face: its brick lies 2.0 m east of WEST_Z in exterior-images.md #61 and #62, whose cameras are solved on the map's
+// bays and the Lehman Wing's walls; so does the front of its cornice, by the architects' aerial photograph (exterior.md section 7), and the map's room behind it stops at Z -135.14.
+export const VAUX_WEST_Z = -136.35; // M: the brick face, within about 0.1 m
+export const VAUX_WEST_WALL = 1.2; // D: from that face to the map's room
 
 // --- Vaux and Mould building (history.md section 2; photos exterior-images.md #49 and #60: Original_Met.jpg about 1880, the Lehman-court view 2026) -------
 export const VAUX_HALL_WEST_Z = -117.63; // map gallery 305, west edge (the hall's west end wall stands between it and 520)
@@ -52,9 +56,6 @@ export const VAUX_INNER_ORDER = 0.3; // M: the smooth light order inside the vou
 export const VAUX_ARCH_SILL = 0.7; // M, rounded: window sills above L1, the apron's top in exterior-images.md #53 (0.63 m, read at the 6.3 m springing); doorways start at L1
 export const VAUX_ARCH_SPRING = 6.3; // M: springing above L1, the impost band's top, 6.17 to 6.34 m through #60's solved camera: the doorway rises 153 px from the landing to the band
 export const VAUX_IMPOST = 0.5; // M: the impost band across the front at the springing, 12 px of #60 (0.52 m), which runs over the openings as their lintel
-export const VAUX_GROUND_SILL = 2.225; // D: the ground storey's square-headed windows, set on the joints of its courses: #53 puts their sills 3.9 m and heads 1.7 m under the main floor, these 4.2 and 1.9 m
-export const VAUX_GROUND_HEIGHT = 2.3; // M: those windows' height in #53, four of the ten courses (vaux-front.ts)
-export const VAUX_BAND = 0.32; // E: the lesser granite bands (exterior.md [C7]: grey-white granite bands)
 
 // --- Medieval Sculpture Hall (interior.md; map gallery 305 and its 14 columns; photo P8) -----------------------------------
 export const HALL_PIER_X = 7.02; // map: pier rows at X -7.01 and +7.03

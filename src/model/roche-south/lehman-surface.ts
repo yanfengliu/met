@@ -4,7 +4,8 @@
  */
 import { FINISH } from './lehman-codes.js';
 import { HUNG, WALLS, WASH } from './lehman-hang.js';
-import { painted, paintedFunctions } from './lehman-painted.js';
+import { letterFunctions } from './lehman-letters.js';
+import { canvas, card, maiolica, tapestry } from './lehman-painted.js';
 
 /** The foot of the ring's wall under each picture, in plan, and half its frame's width: the spots light the carpet there as well (#30). */
 const feet = HUNG.flatMap((h) => {
@@ -20,8 +21,11 @@ const REACH = Math.hypot(WASH.up, WASH.out);
 const RIM = Math.cos(WASH.angle);
 const glsl = (v: number): string => v.toFixed(4);
 
-export const functions = /* glsl */ `
+/** What every finish starts from: a joint's line, a seed, the slope of a relief. */
+export const helpers = /* glsl */ `
   uniform sampler2D fitGrain;
+  // The share of the day's light that reaches a point under an arch or a ledge (shaded, in lehman-fit.ts).
+  float fitSky = 1.;
 
   float fitSeed(vec2 cell) {
     vec3 q = fract(cell.xyx * vec3(.1031, .103, .0973));
@@ -33,6 +37,15 @@ export const functions = /* glsl */ `
     float aa = max(foot * .6, .0001);
     return (1. - smoothstep(max(0., w - aa), w + aa, d)) * min(1., w / aa);
   }
+  // How a relief tilts a face whose normal is n, in view space: rise is its height's change to the next pixel across and up, px and py the steps there.
+  vec3 fitSlope(vec2 rise, vec3 n, vec3 px, vec3 py) {
+    vec3 a = cross(py, n), b = cross(n, px);
+    float det = dot(px, a);
+    return sign(det) * (rise.x * a + rise.y * b) / max(abs(det), 1e-9);
+  }
+`;
+
+export const functions = /* glsl */ `${helpers}
   // A picture's pool on the wall: the beam falls from above and in front, so it reaches further under the picture than over it. Beams from the ring's high
   // ceiling are broad: they run together below the pictures' heads, reach the floor, and end in scallops at unlike heights over the pictures (#30).
   float fitPool(vec4 lamp, bool broad) {
@@ -74,7 +87,8 @@ export const functions = /* glsl */ `
   vec3 fitIvy(vec2 q, out vec2 lean) {
     vec3 bed = vec3(.12, .5, 0.);
     lean = vec2(0.);
-    for (float k = 0.; k < 2.; k++) {
+    for (int ki = 0; ki < 2; ki++) {
+      float k = float(ki);
       vec2 u = q + k * vec2(.43, .61);
       vec2 cell = floor(u);
       vec3 one = bed;
@@ -100,12 +114,6 @@ export const functions = /* glsl */ `
     }
     return bed;
   }
-  // How a relief tilts a face whose normal is n, in view space: rise is its height's change to the next pixel across and up, px and py the steps there.
-  vec3 fitSlope(vec2 rise, vec3 n, vec3 px, vec3 py) {
-    vec3 a = cross(py, n), b = cross(n, px);
-    float det = dot(px, a);
-    return sign(det) * (rise.x * a + rise.y * b) / max(abs(det), 1e-9);
-  }
   // Leaves that lap one another along a strip, each with a rib and a turned-up tip: x a point's place along in leaves, y across the strip from -.5 to .5.
   float fitLaurel(vec2 q) {
     float bend = abs(q.y);
@@ -121,9 +129,10 @@ export const functions = /* glsl */ `
     vec2 d = vec2(abs(lamp.x) - lamp.z + .012, abs(lamp.y + fall) - lamp.w - fall);
     return 1. - smoothstep(-.012, .034, length(max(d, 0.)) + min(max(d.x, d.y), 0.));
   }
-${paintedFunctions}`;
+${letterFunctions}`;
 
-export const surface = /* glsl */ `
+/** How every finish's code begins, and how it ends: a finish sets `tone` and what it needs of the rest. */
+export const opening = /* glsl */ `
   int code = int(vFinish.x + .5);
   float seed = vFinish.y;
   vec2 w = vPlace;
@@ -141,9 +150,18 @@ export const surface = /* glsl */ `
   vec2 lean = vec2(0.);
   vec3 tone = vec3(1.);
   vec3 own = max(diffuseColor.rgb, vec3(.001));
-  const vec3 leaf = vec3(.66, .4, .13);
+  if (vLampA.z < -.5) fitSky = 1. - vLampA.x;
   #define fitGrainAt(k, o) textureGrad(fitGrain, w * (k) + (o), wdx * (k), wdy * (k))
-  if (code == ${String(FINISH.ashlar)} || code == ${String(FINISH.paving)}) {
+`;
+export const closing = /* glsl */ `
+  diffuseColor.rgb *= tone;
+  fitShine *= fitSky;
+  // No steeper than a pixel can show: at the edge of a leaf or a cut the height jumps.
+  vec2 fitRise = clamp(vec2(dFdx(relief), dFdy(relief)), -pitch, pitch) + vec2(dot(wdx, lean), dot(wdy, lean));
+  vec3 fitTilt = fitSlope(fitRise, normalize(vNormal), -dFdx(vViewPosition), -dFdy(vViewPosition));
+`;
+/** Coursed stone and paving in squares, and the plain coat of paint. */
+export const coursed = /* glsl */ `
     // Blocks in half bond, their joints 4 mm wide (#30: fine joints, courses about 0.6 m high). Paving in squares.
     bool floored = code == ${String(FINISH.paving)};
     vec2 size = floored ? vec2(.84) : vec2(1.24, .62);
@@ -155,23 +173,20 @@ export const surface = /* glsl */ `
     float near = 1. - smoothstep(.12, .6, pitch / size.y);
     vec4 g = fitGrainAt(.54, vec2(0.));
     vec4 broad = fitGrainAt(.093, vec2(.31));
-    float block = fitSeed(id + seed) - .5;
+    // Each block has its own tone, some warmer and some greyer (exterior-images.md #60 and #62); the squares of a floor differ less.
+    float block = (fitSeed(id + seed) - .5) * (floored ? .55 : 1.), warm = (fitSeed(id + seed + 7.3) - .5) * (floored ? .4 : 1.);
     tone = vec3(1.) + (.17 * (g.r - .5) + .15 * (g.b - .5) + .2 * (broad.r - .5)) * vec3(1., 1.04, 1.1)
-      + near * (block * vec3(.09, .1, .125) - line * .42);
+      + near * (block * vec3(.16, .18, .22) + warm * vec3(.03, 0., -.08) - line * .42);
     fitRough = .84 + .1 * line;
     fitShine = .5;
-  } else if (code == ${String(FINISH.band)}) {
-    // The band of pale stone at the wall's head and foot: upright joints only, and the brown bloom of the stone run downward (#30).
-    vec2 e = abs(fract(vec2(w.x / 1.24, .5) - .5) - .5) * vec2(1.24, 1.);
-    float line = fitLine(e.x, .0024, foot.x);
-    vec4 g = fitGrainAt(vec2(.54), vec2(0.));
-    vec4 run = fitGrainAt(vec2(.72, .14), vec2(.17, .4));
-    float bloom = smoothstep(.42, .78, run.r);
-    float block = fitSeed(vec2(floor(w.x / 1.24), seed)) - .5;
-    tone = (1. + .2 * (g.r - .5) + .14 * (g.b - .5) + .12 * block - .4 * line) * mix(vec3(1.04), vec3(.8, .73, .63), bloom);
-    fitRough = .86;
-    fitShine = .5;
-  } else if (code == ${String(FINISH.cloth)}) {
+`;
+export const paint = /* glsl */ `
+    vec4 g = fitGrainAt(.54, vec2(0.));
+    tone = vec3(1. + .05 * (g.r - .5) + .06 * (g.b - .5));
+`;
+
+/** Cloth. */
+export const cloth = /* glsl */ `
     // Stretched cloth: threads both ways and the faint cloud of a dyed piece.
     vec4 warp = fitGrainAt(vec2(9.7, .8), vec2(0.));
     vec4 weft = fitGrainAt(vec2(.8, 9.7), vec2(.4, .1));
@@ -186,7 +201,22 @@ export const surface = /* glsl */ `
       tone *= .94 + .1 * cos(a) + .035 * soft * cos(b);
       lean.x = .3 * sin(a) + .13 * soft * sin(b);
     }
-  } else if (code == ${String(FINISH.velvet)} || code == ${String(FINISH.curtain)}) {
+`;
+
+export const surface = /* glsl */ `${opening}
+  const vec3 leaf = vec3(.66, .4, .13);
+  if (code == ${String(FINISH.ashlar)} || code == ${String(FINISH.paving)}) {${coursed}  } else if (code == ${String(FINISH.band)}) {
+    // The band of pale stone at the wall's head and foot: upright joints only, and the brown bloom of the stone run downward (#30).
+    vec2 e = abs(fract(vec2(w.x / 1.24, .5) - .5) - .5) * vec2(1.24, 1.);
+    float line = fitLine(e.x, .0024, foot.x);
+    vec4 g = fitGrainAt(vec2(.54), vec2(0.));
+    vec4 run = fitGrainAt(vec2(.72, .14), vec2(.17, .4));
+    float bloom = smoothstep(.42, .78, run.r);
+    float block = fitSeed(vec2(floor(w.x / 1.24), seed)) - .5;
+    tone = (1. + .2 * (g.r - .5) + .14 * (g.b - .5) + .12 * block - .4 * line) * mix(vec3(1.04), vec3(.8, .73, .63), bloom);
+    fitRough = .86;
+    fitShine = .5;
+  } else if (code == ${String(FINISH.cloth)}) {${cloth}  } else if (code == ${String(FINISH.velvet)} || code == ${String(FINISH.curtain)}) {
     // Velvet turns dark face on and lights up along its edges. Each width hangs a little differently, and a seam runs between two widths; a cushion's
     // (seed 9) is one piece.
     float width = 1.24;
@@ -375,13 +405,10 @@ export const surface = /* glsl */ `
     }
     fitRough = seed > .99 ? .7 : .55;
     if (seed <= 1.5) fitShine = .6;
-${painted}  } else if (code == ${String(FINISH.glow)}) {
+  } else if (code == ${String(FINISH.card)}) {${card}  } else if (code == ${String(FINISH.glow)}) {
     fitGlow = seed;
-  } else {
-    vec4 g = fitGrainAt(.54, vec2(0.));
-    tone = vec3(1. + .05 * (g.r - .5) + .06 * (g.b - .5));
-  }
-  if (code != ${String(FINISH.panel)} && code != ${String(FINISH.tapestry)} && (vLampA.z > 0. || vLampB.z > 0.)) {
+  } else {${paint}  }
+  if (code != ${String(FINISH.panel)} && (vLampA.z > 0. || vLampB.z > 0.)) {
     // Broad: the ring's stretched cloth (seed 1), the band over it and the base under it. A room hung with light cloth throws the light about; velvet keeps it.
     bool broad = code == ${String(FINISH.band)} || (code == ${String(FINISH.cloth)} && seed > .5);
     vec3 off = broad ? vec3(.7, .69, .68) : code == ${String(FINISH.cloth)} ? vec3(.93, .93, .94) : vec3(.45, .45, .46);
@@ -396,8 +423,13 @@ ${painted}  } else if (code == ${String(FINISH.glow)}) {
     off = mix(off, vec3(1.), bare ? 1. : .6 * min(wash, 1.));
     tone *= mix(off, lit, pool) * (1. - .52 * shade) * (1. + .6 * wash);
   }
-  diffuseColor.rgb *= tone;
-  // No steeper than a pixel can show: at the edge of a leaf or a cut the height jumps.
-  vec2 fitRise = clamp(vec2(dFdx(relief), dFdy(relief)), -pitch, pitch) + vec2(dot(wdx, lean), dot(wdy, lean));
-  vec3 fitTilt = fitSlope(fitRise, normalize(vNormal), -dFdx(vViewPosition), -dFdy(vViewPosition));
-`;
+${closing}`;
+
+/** The tapestries on their cloth backs, and the painted ware, which share their robed figures. */
+export const wovenSurface = /* glsl */ `${opening}
+  if (code == ${String(FINISH.tapestry)}) {${tapestry}  } else if (code == ${String(FINISH.maiolica)}) {${maiolica}  } else {${cloth}  }
+${closing}`;
+/** The canvases without an image, in painted frames. */
+export const pictureSurface = /* glsl */ `${opening}
+  if (code == ${String(FINISH.canvas)}) {${canvas}  } else {${paint}  }
+${closing}`;

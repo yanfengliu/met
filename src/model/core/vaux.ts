@@ -1,10 +1,10 @@
 /**
  * Chapter `vaux-mould-1880`: Calvert Vaux and Jacob Wrey Mould's building, ground broken 1874, opened 30 March 1880 (history.md section 2),
- * block core-1880-a (X ±14.5, Z −138.3..−66.79). Steps follow history.md's proposal in constructional order: foundations, walls, the west front,
+ * block core-1880-a (X ±14.5, Z −138.3..−66.79; its own west front stands at Z −136.35, constants.ts). Steps follow history.md's proposal in constructional order: foundations, walls, the west front,
  * the iron frame and floors, openings and trim, the central hall, the skylit upper galleries, and the roofs last.
  */
 import type { StepDef } from '../../build/types.js';
-import { westFrontHeads, westFrontTrim, westFrontWall, westFrontWindows } from './vaux-front.js';
+import { westFront, westFrontWindows } from './vaux-front.js';
 import { vauxGalleries, vauxRoof } from './vaux-roof.js';
 import { vauxFoundations, vauxHall, vauxIronFrame, vauxSideTrim, vauxWalls } from './vaux-shell.js';
 
@@ -30,27 +30,23 @@ export const vauxSteps: readonly StepDef[] = [
     id: 'vaux-west-front',
     chapter: CHAPTER,
     title: 'Build the west front and its entrance',
-    detail: 'The park front: five tall arched openings over a rusticated ground storey, the entrance on the axis, with granite bands and a cornice. It survives inside the Lehman Wing.',
-    build(kit) {
-      westFrontWall(kit);
-      westFrontTrim(kit);
-    },
+    detail: 'The park front: red brick on pale granite, five tall pointed arches of light and dark stone and a broad cornice, with a stair behind each outer arch. It survives inside the Lehman Wing.',
+    build: westFront,
   },
   {
     id: 'vaux-iron-frame',
     chapter: CHAPTER,
     title: "Set Radford's iron frame and the floors",
-    detail: 'Cast-iron columns carry the main and second floors; the iron staircases at the west end climb to the upper galleries.',
+    detail: 'Cast-iron columns carry the main and second floors.',
     build: vauxIronFrame,
   },
   {
     id: 'vaux-openings',
     chapter: CHAPTER,
     title: 'Glaze the windows and set the granite trim',
-    detail: 'Windows fill the west front’s outer arches and the ground storey; granite heads and bands finish the fronts and side walls; brick fills the east arches round their corridors.',
+    detail: 'Windows fill the west front’s outer arches; granite heads and bands finish the east front and side walls; brick fills the east arches round their corridors.',
     build(kit) {
       westFrontWindows(kit);
-      westFrontHeads(kit);
       vauxSideTrim(kit);
     },
   },

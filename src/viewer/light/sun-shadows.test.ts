@@ -1,7 +1,8 @@
-import { Box3, DirectionalLight, DoubleSide, Mesh, MeshStandardMaterial, PlaneGeometry, Scene, Vector3 } from 'three';
-import type { Light, WebGLRenderer } from 'three';
+import { Box3, DirectionalLight, DoubleSide, Layers, Mesh, MeshStandardMaterial, PlaneGeometry, Scene, Vector3 } from 'three';
+import type { Camera, Light, WebGLRenderer } from 'three';
 import { describe, expect, it } from 'vitest';
 
+import { WAITING_LAYER } from '../arrivals.js';
 import { SUN_AZIMUTH_DEG, SUN_ELEVATION_DEG, sunDirection } from '../sun.js';
 import { castShadows } from './glazing.js';
 import { SunShadows } from './sun-shadows.js';
@@ -12,7 +13,8 @@ const museum = new Box3(new Vector3(-160, 0, -190), new Vector3(160, 33, 10));
 /** The maps on a renderer that only writes down which lights' maps were drawn, frame by frame. */
 function maps() {
   const drawn: string[] = [];
-  const shadowMap = { needsUpdate: false, render: (lights: Light[]): void => { drawn.push(...lights.map((l) => l.name)); } };
+  const seen: Layers[] = [];
+  const shadowMap = { needsUpdate: false, render: (lights: Light[], _scene?: Scene, camera?: Camera): void => { drawn.push(...lights.map((l) => l.name)); if (camera !== undefined) seen.push(camera.layers); } };
   const renderer = { capabilities: { maxTextureSize: 16384 }, shadowMap } as unknown as WebGLRenderer;
   const scene = new Scene();
   const sun = new DirectionalLight();
@@ -26,7 +28,7 @@ function maps() {
     shadowMap.render([sun]);
     return [...drawn].sort();
   };
-  return { shadows, visitor, frame };
+  return { shadows, visitor, frame, seen };
 }
 
 describe('which shadow maps a frame draws', () => {
@@ -43,6 +45,16 @@ describe('which shadow maps a frame draws', () => {
     expect(frame()).toEqual(['sun-visitor']);
     shadows.changed();
     expect(frame()).toHaveLength(6);
+  });
+
+  it('draws the shadow of what waits for its own program too', () => {
+    const { frame, seen } = maps();
+    frame();
+    expect(seen.length).toBeGreaterThan(0);
+    const [drawn, waiting, hidden] = [new Layers(), new Layers(), new Layers()];
+    waiting.set(WAITING_LAYER);
+    hidden.disableAll();
+    for (const layers of seen) expect([drawn, waiting, hidden].map((of) => of.test(layers))).toEqual([true, true, false]);
   });
 
   it('moves the visitor\'s map by whole pairs of texels, so that still shadows stay where they are', () => {

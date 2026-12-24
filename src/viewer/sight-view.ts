@@ -27,6 +27,7 @@ import { castsShadow } from '../build/batch.js';
 import { materialName, sightOf } from '../build/sight.js';
 import type { BuiltStep } from '../build/timeline.js';
 import { isSolid } from '../walk/collision.js';
+import { WAITING_MASK } from './arrivals.js';
 import { cutBySection } from './section-cut.js';
 
 /** The layer mask three.js gives every object: the one the timeline's meshes are built with and the page's camera draws. */
@@ -166,7 +167,8 @@ export class SightView {
     for (const { mesh, bounds, sight } of this.owned) {
       const hide = eye !== null && !withinSight(bounds, sight, eye);
       const mask = hide ? 0 : DEFAULT_MASK;
-      if (mesh.layers.mask !== mask) {
+      // One that waits for its program is not the filter's yet (./arrivals.ts).
+      if (mesh.layers.mask !== mask && mesh.layers.mask !== WAITING_MASK) {
         mesh.layers.mask = mask;
         changed = true;
       }

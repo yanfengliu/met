@@ -6,9 +6,10 @@
  * a swinging door costs two small maps and not the building.
  * three.js gives each shadow map to a light of its own, so five dark lights carry the others, and the shader below reads them all for the one sun.
  */
-import { Box3, DirectionalLight, Group, ShaderChunk, Vector3 } from 'three';
-import type { Camera, Light, Scene, WebGLRenderer } from 'three';
+import { Box3, Camera, DirectionalLight, Group, ShaderChunk, Vector3 } from 'three';
+import type { Light, Scene, WebGLRenderer } from 'three';
 
+import { WAITING_LAYER } from '../arrivals.js';
 import { fitRegion } from '../sun.js';
 
 interface Region {
@@ -211,7 +212,10 @@ export class SunShadows {
     const { shadowMap } = renderer;
     const draw = shadowMap.render.bind(shadowMap);
     const around = [visitor.light];
-    shadowMap.render = (lights: Light[], rendered: Scene, camera: Camera): void => {
+    // The layers whose shadows fall, which three.js asks the picture's camera for: what waits for its own program throws one already (../arrivals.ts).
+    const seen = new Camera();
+    seen.layers.enable(WAITING_LAYER);
+    shadowMap.render = (lights: Light[], rendered: Scene): void => {
       // A picture without the sun in it (the clouds, a reflection map) leaves the maps for the next that has it.
       if (lights.length === 0 || !(this.stillDirty || this.visitorDirty || this.moversDirty)) return;
       if (rendered !== scene) scene.updateMatrixWorld();
@@ -219,12 +223,12 @@ export class SunShadows {
       if (this.stillDirty || this.visitorDirty) {
         this.movers.visible = false;
         shadowMap.needsUpdate = true;
-        draw(this.stillDirty ? [...still, ...around] : around, scene, camera);
+        draw(this.stillDirty ? [...still, ...around] : around, scene, seen);
         this.movers.visible = visible;
       }
       if (this.stillDirty || this.moversDirty) {
         shadowMap.needsUpdate = true;
-        draw(moving, this.movers as unknown as Scene, camera);
+        draw(moving, this.movers as unknown as Scene, seen);
       }
       shadowMap.needsUpdate = false;
       this.stillDirty = false;

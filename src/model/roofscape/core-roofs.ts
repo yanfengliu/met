@@ -7,7 +7,7 @@
  */
 import type { BufferGeometry } from 'three';
 
-import { A_HALF, ROOF_Y } from '../core/constants.js';
+import { A_HALF, COPING_TOP_Y, ROOF_Y, VAUX_WEST_Z } from '../core/constants.js';
 import { RAISED_600, subtractRects } from '../core/layout.js';
 import { CORE_COPING_TOP_Y } from '../frame.js';
 import type { V3 } from '../lib/index.js';
@@ -99,8 +99,8 @@ function rim(roof: Roof): void {
   roof.box(COVER.steel, SOUTH, FOOT - 0.42, WEST - 1.5, NORTH, FOOT - 0.22, WEST + 0.2);
   for (const y of [FOOT + 0.3, FOOT + 0.8]) roof.box(COVER.steel, SOUTH, y, WEST - 1.46, NORTH, y + 0.05, WEST - 1.41);
   for (let x = SOUTH + 1; x < NORTH; x += 2.05) roof.box(COVER.steel, x, FOOT - 0.22, WEST - 1.47, x + 0.05, FOOT + 0.85, WEST - 1.4);
-  // The stone front's coping runs on over the cornice of the old front of 1880, behind the Lehman Wing's lean-to.
-  roof.box(COVER.stone, -A_HALF, 18.16, WEST - 3.22, A_HALF, FOOT - 0.42, WEST - 1.5);
+  // A stone face over the cornice of the old front of 1880, from the head of the Lehman Wing's lean-to up to the gutter.
+  roof.box(COVER.stone, -A_HALF, COPING_TOP_Y + 0.01, VAUX_WEST_Z - 0.4, A_HALF, FOOT - 0.42, WEST - 0.4);
 }
 
 /** The northern half: three pale decks on buff brick round a court, with the lanterns on them. */

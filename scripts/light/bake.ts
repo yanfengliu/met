@@ -4,7 +4,7 @@
  * result, and packs the probes. No browser, no graphics card, no network; the same model and seed give the same bytes.
  * Options: --rays=256 --extra=1024 --seed=1 --threads=16 --out=<folder> --draft (a coarser field for a quick look), --check (afterwards, holds the field
  * against rays at places on the surfaces; ./check.ts) and --check=only (nothing written), --grid=1,2 (traces only these of GRIDS, counted from 0, and keeps
- * the light the field already has for the others: to try one room's lamps in a minute or two; end with a whole one). For ./reference/run.ts: --lamp-gain, --glass-gain and --glow (of ceilings),
+ * the light the field already has for the others, whose shape must be what it was: to try one room's lamps in a minute or two; end with a whole one). For ./reference/run.ts: --lamp-gain, --glass-gain and --glow (of ceilings),
  * --alone (without the houses across the avenue), --dump.
  */
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -77,7 +77,7 @@ const GRIDS: readonly Grid[] = [
   { origin: [-34.5, 0.4, -34.6], spacing: [1.5, 1.45, 1.5], size: [47, 23, 32], below: 0.75 },
   { origin: [-6.6, 15.1, -116.6], spacing: [1.65, 1.55, 1.65], size: [9, 7, 21], below: 0.7 },
   { origin: [58.4, 14.9, -85.4], spacing: [1.9, 1.6, 1.9], size: [18, 7, 7], below: 0.7 },
-  { origin: [-31, -1.71, -181.93], spacing: [1.25, 1.4, 1.25], size: [51, 13, 37], below: 0.79 },
+  { origin: [-31, -1.71, -181.93], spacing: [1.25, 1.4, 1.25], size: [51, 21, 39], below: 0.79 },
   { origin: [-151.575, 4.9, -183.275], spacing: [2.2, 2.2, 2.2], size: [138, 8, 83], below: 1.1 },
   { origin: [-160, -3.6, -185], spacing: [4, 2.9, 4], size: [81, 13, 57], below: 0 },
 ];
@@ -124,8 +124,20 @@ const probes = GRIDS.reduce((n, g) => n + probesOf(g), 0);
 const buffer = (): Float32Array => new Float32Array(new SharedArrayBuffer(probes * PROBE_FLOATS * 4));
 const buffers = [buffer(), buffer()] as const;
 if (old !== null) {
-  if (JSON.stringify(old.grids) !== JSON.stringify(GRIDS)) throw new Error('light: the grids have changed since the last field, so --grid cannot keep any of it.');
-  for (let i = 0; i < probes; i += 1) for (const b of buffers) decodeProbe(old.texels, i * WORDS, b, i * PROBE_FLOATS);
+  // A grid whose shape has changed since the last field has no light to keep, so it must be one of those traced now.
+  const starts = new Map<string, number>();
+  let from = 0;
+  for (const grid of old.grids) {
+    starts.set(JSON.stringify(grid), from);
+    from += probesOf(grid);
+  }
+  let to = 0;
+  GRIDS.forEach((grid, g) => {
+    const start = starts.get(JSON.stringify(grid));
+    if (start === undefined && only?.includes(g) !== true) throw new Error(`light: grid ${String(g)} has changed since the last field, so --grid must name it.`);
+    if (start !== undefined) for (let i = 0; i < probesOf(grid); i += 1) for (const b of buffers) decodeProbe(old.texels, (start + i) * WORDS, b, (to + i) * PROBE_FLOATS);
+    to += probesOf(grid);
+  });
 }
 const doubt = new Float32Array(new SharedArrayBuffer(probes * 4));
 const struck = new Uint8Array(new SharedArrayBuffer(probes));

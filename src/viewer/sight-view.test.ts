@@ -24,6 +24,7 @@ import { describe, expect, it } from 'vitest';
 import { firstDifference, random, snapshot } from '../build/testing.js';
 import { Timeline } from '../build/timeline.js';
 import type { PieceTag } from '../build/types.js';
+import { WAITING_MASK } from './arrivals.js';
 import { allMeshes, box, court, detailed, EYES, GILT_SIGHT, label, masked, STEEL_SIGHT, step } from './sight-testing.js';
 import { SightView } from './sight-view.js';
 import type { WalkState } from './sight-view.js';
@@ -49,6 +50,19 @@ describe('the sight filter', () => {
     expect(masked(timeline), 'in the orbit view').toEqual([]);
     expect(allMeshes(timeline).map((m) => m.layers.mask)).toEqual([1, 1, 1, 1, 1, 1, 1, 1]);
     expect(view.hidden).toBe(0);
+  });
+
+  it('leaves alone a mesh that waits for its program, and takes it once it is there', () => {
+    const { timeline, view } = court();
+    const waits = view.meshes[1];
+    if (waits === undefined) throw new Error('The fixture has five meshes with a sight distance.');
+    waits.layers.mask = WAITING_MASK;
+    view.apply(new Vector3(500, 1, 500));
+    view.apply(null);
+    expect(waits.layers.mask).toBe(WAITING_MASK);
+    waits.layers.set(0);
+    view.apply(new Vector3(500, 1, 500));
+    expect(masked(timeline)).toEqual(['rider/steel', 'stander/steel', 'pair/steel', 'cameo/gilt', 'helm/steel']);
   });
 
   it('walking, hides each mesh farther from the eye than its sight distance, measured to its bounds and zero inside them, and draws the rest', () => {

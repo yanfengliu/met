@@ -5,13 +5,14 @@
  * MAP_Z (docs/design/spec.md, World frame: the map sits 3.1 m +Z).
  * Levels tagged E are estimates; each names the photograph or reasoning it rests on.
  */
+import { A_HALF, VAUX_WEST_Z } from '../core/constants.js';
 import { KRAVIS_EAST_Z, MAIN_FLOOR_Y } from '../frame.js';
 import type { P2 } from './poly.js';
 
 /** Floor-map Z to world Z (docs/design/spec.md, World frame, correction of 2026-10-11). */
 export const MAP_Z = -3.1;
 
-/** Robert Lehman Wing, 1975 (exterior.md section 2, `lehman`). Its edge on Z −138.3 is the 1880 west front, which the core area builds. */
+/** Robert Lehman Wing, 1975 (exterior.md section 2, `lehman`). Its edge on Z −138.3 is the line of the wings' west walls; the 1880 west front, which the core area builds, stands 1.95 m behind it (LEHMAN_RECESS). */
 export const LEHMAN_BLOCK: readonly P2[] = [
   [-17.5, -138.3],
   [-16.3, -139.4],
@@ -27,6 +28,14 @@ export const LEHMAN_BLOCK: readonly P2[] = [
   [16.2, -143.1],
   [16.2, -139.4],
   [17.5, -138.3],
+];
+
+/** The recess between the west walls of the wings of 1888 and 1894 in which the 1880 west front stands: the Lehman Wing's lobby reaches through it. */
+export const LEHMAN_RECESS: readonly P2[] = [
+  [-A_HALF, -138.3],
+  [A_HALF, -138.3],
+  [A_HALF, VAUX_WEST_Z],
+  [-A_HALF, VAUX_WEST_Z],
 ];
 
 /** Michael C. Rockefeller Wing, 1982 (`rockefeller`): X −151.6..−88.1, Z −97.2..−38.5. */
@@ -56,7 +65,7 @@ export const KRAVIS_BLOCK: readonly P2[] = [
 ];
 
 /** Every block of the area, by name, for the containment tests. */
-export const BLOCKS = { lehman: LEHMAN_BLOCK, rockefeller: ROCKEFELLER_BLOCK, wallace: WALLACE_BLOCK, kravis: KRAVIS_BLOCK } as const;
+export const BLOCKS = { lehman: LEHMAN_BLOCK, lehmanRecess: LEHMAN_RECESS, rockefeller: ROCKEFELLER_BLOCK, wallace: WALLACE_BLOCK, kravis: KRAVIS_BLOCK } as const;
 
 /** A piece's world box may overstep its block by this much (the area brief). */
 export const BLOCK_TOLERANCE = 0.3;

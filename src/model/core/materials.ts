@@ -51,11 +51,8 @@ export const core = Object.freeze({
    * renders at about 0.62 of the light granite seen from the Lehman court, as five photographs read the dark stones against the light, 0.63 on average.
    */
   graniteDark: surfaced(standard('core.graniteDark', '#85827a', 0.85), 'granite'),
-  /**
-   * The 1880 building's red brick, duller than the palette's (the 1888 and 1894 wings keep that): calibrated so its render from the Lehman court reads
-   * against the light granite as the west front's photographs read it, a mean of (0.75, 0.55, 0.55) a channel (exterior.md [C7]).
-   */
-  vauxBrick: surfaced(standard('core.vauxBrick', '#9a7971', 0.9), 'brick'),
+  /** The 1880 building's pressed red brick, as the old west front has it (vaux-front-head.ts, exterior.md [C7]); the 1888 and 1894 wings keep the palette's. */
+  vauxBrick: surfaced(standard('core.vauxBrick', '#95533f', 0.85), 'pressed'),
   /** Weston's light grey stone base, piers, arches and cornice (Petrie Court photo). */
   westonStone: surfaced(standard('core.westonStone', '#c4c0b7', 0.78), 'ashlar'),
   /**
@@ -81,6 +78,16 @@ export const core = Object.freeze({
    */
   westonDoorWood: named(palette.wood, 'core.westonDoorWood'),
 });
+
+/** The clear panes of the old west front's windows: one looks through them into the lit stair halls (exterior-images.md #60 and #61), so they add no grey of their own. */
+export const windowGlass = (() => {
+  const material = palette.glass.clone();
+  material.name = 'core.windowGlass';
+  material.color.set('#262c2e');
+  material.opacity = 0.1;
+  material.userData['castShadow'] = false;
+  return material;
+})();
 
 /** Glass that must read from both sides (the skylights' panes face one way). */
 export const glassBoth = (() => {

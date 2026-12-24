@@ -1,6 +1,6 @@
 /**
- * Plain capitals for the sign over the Lehman court, as distances its finish measures (lehman-painted.ts): each letter one tall, its feet at the origin, told
- * by its strokes. Only the letters the wing's name needs.
+ * Plain capitals for the sign over the Lehman court and for the exit signs in the old west front, as distances their finishes measure (lehman-painted.ts,
+ * lehman-front-surface.ts): each letter one tall, its feet at the origin, told by its strokes. Only the letters those words need.
  */
 
 /** What the letters are made of: a straight stroke from a to b, a half round from the stem between two heights out to `reach`, and an oval, open at the right for a C. */
@@ -40,6 +40,7 @@ const LETTERS: Readonly<Record<string, readonly [width: number, distance: string
   O: [0.8, 'fitOval(q, false)'],
   R: [0.56, least(STEM, 'fitBowl(q, .47, 1., .52)', limb(0.27, 0.47, 0.58, 0))],
   T: [0.62, least(limb(0, 1, 0.62, 1), limb(0.31, 0, 0.31, 1))],
+  X: [0.6, least(limb(0, 0, 0.6, 1), limb(0, 1, 0.6, 0))],
 };
 
 /** Statements that lower `d` to the distance, in letter heights, from `at` to the strokes of `words`: one line, centred on x = 0, `apart` between its letters. */

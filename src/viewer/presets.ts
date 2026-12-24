@@ -119,7 +119,7 @@ export const PRESETS: readonly ViewPreset[] = [
   { id: 'int-greek-roman-court', label: 'Greek and Roman court', group: 'interior', camera: look([-101.97, 5.763, -21.77], [-117.59, 5.643, -25.22], 45) },
   { id: 'int-arms-armor-court', label: 'Arms and Armor court', group: 'interior', camera: look([61.1, L1 + 1.7, -82.64], [70.04, L1 + 3.2, -80.16], 48) },
   { id: 'int-medieval-hall-east', label: 'Medieval Sculpture Hall, looking east', group: 'interior', camera: look([0, L1 + 1.59, -118.8], [0, L1 + 15.92, -83.32], 53) },
-  { id: 'int-lehman-pyramid-up', label: 'Lehman Wing court, looking up', group: 'interior', camera: look([-7.6, LG + 1.5, -150.8], [3.5, 20, -150.8], 55.5) },
+  { id: 'int-lehman-pyramid-up', label: 'Lehman Wing court, looking up', group: 'interior', camera: look([-9.51, LG + 1.74, -150.83], [-4.94, 8.3, -150.87], 45) },
   // The collection's spaces that had no view of their own (src/model/collection/spaces-b.ts), each with its artworks in view.
   // The Petrie Court's camera stands 1.34 m clear of the east end block's podium (src/model/core/weston-ends.ts), whose cap reaches 1.76 m out from the 1888 front.
   { id: 'int-petrie-court', label: 'Petrie Court, looking west', group: 'interior', camera: look([-52.8, L1 + EYE, -70.4], [-57.8, L1 + 1.2, -112], 52) },

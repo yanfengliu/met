@@ -1,15 +1,13 @@
 /**
  * Work unit 15's gates on the 1880 fronts (exterior.md section 9). From the court-floor camera of [C7]'s renders, the Lehman Wing's court shows the west
- * front's central arch's head as exterior-images.md #60 shows it: each face of its voussoirs and inner order that looks out of the wall is the first thing
- * a ray from the camera meets, at its centroid and at each of its corners drawn 2 cm in, among every opaque piece of the wing's structure and glass and of
- * the west front itself. And each 1880 head stands as one in the finished model: its light and dark pieces stand at one matrix.
+ * front's central arch's head as exterior-images.md #60 shows it: each face of its stones, of the brick round them and of the smooth order within that looks
+ * out of the wall is the first thing a ray from the camera meets, at its centroid and at each of its corners drawn 2 cm in, among every opaque piece of the
+ * wing's structure and glass and of the west front itself. And each of the east front's heads stands as one in the finished model: its light and dark pieces
+ * stand at one matrix.
  * Bound: geometry is built in Node without WebGL, so these read ray hits on the built pieces and the timeline's instance matrices, not rendered pixels.
- * The sightline samples points, not whole faces. The court's ring walls stand 0.29 m into its east opening, so from this camera they hide the head's faces
- * beyond 2.01 m of the axis, the outer halves of its lowest stones, which #60 shows (section 9); the samples stop at 1.95 m. They start 0.1 m over the
- * springing, where the impost band's top, 5 cm prouder than the inner order, hides the faces' lowest centimetres from below. The wing's flat roof hides
- * the other four heads from this camera, so it reads the central one.
- * Red proofs (2026-11-04): the sightline went red with the court's east lintel back on the flat roof (12.0 m; 398 points hidden), with the strip's head
- * back at 12.9 m (110) and with it at 13.8 m, where the lead flat cuts the crown (27), and with the central head's light piece left out of its step; the
+ * The sightline samples points, not whole faces: within the court's opening as this camera sees it, and from 0.1 m over the springing.
+ * Red proofs (2026-11-04, on the front as it stood 1.95 m further west under a lower roof): the sightline went red with the court's east lintel back on the
+ * flat roof (12.0 m; 398 points hidden), with the strip's head back at 12.9 m (110) and with it at 13.8 m, where the lead flat cuts the crown (27); the
  * heads' check, when it read their motion at five moments of the build replay and the drawn check with it (review 4), went red with `vaux-openings`
  * popping its pieces about their own centres (25 problems), staggered by Z (17: 15 of matrices, 2 of drawing), and dropping each piece by its own height
  * (25), and its drawn check alone only with the engine's state changed under it, a light head's mesh hidden or its count zeroed (Codex, review 4): reds no
@@ -39,16 +37,18 @@ import type { StepDef } from '../../build/types.js';
 import { huntSteps } from '../hunt/index.js';
 import { lehmanStructureSteps } from '../roche-south/lehman.js';
 import { lehmanGlassSteps } from '../roche-south/lehman-glass.js';
-import { EAST_Z, WEST_Z } from './constants.js';
+import { EAST_Z, VAUX_WEST_Z } from './constants.js';
 import { medievalHallSteps } from './index.js';
-import { INNER_EAST_Z, INNER_WEST_Z } from './layout.js';
+import { INNER_EAST_Z, VAUX_INNER_WEST_Z } from './layout.js';
 import { vauxSteps } from './vaux.js';
-import { SPRING_Y } from './vaux-arch.js';
+import { FRONT_SPRING_Y, ORDER_T } from './vaux-front-head.js';
 
 /** The court-floor camera of exterior.md [C7]'s renders, 1.5 m over the court's floor on the axis, under the pyramid. */
 const COURT_CAMERA = new Vector3(0, -0.84, -158);
-/** How far from the axis the court's east opening lets this camera see the front's face: 2.01 m, less a margin. */
+/** How far from the axis the court's east opening, 1.62 m either side of it at 8.04 m from the court's centre, lets this camera see the front's face: 2.3 m, less a margin. */
 const SEEN_HALF_WIDTH = 1.95;
+/** The head's crown, over the springing. */
+const HEAD_RISE = 3.33;
 /** A sample corner is drawn this far toward its face's centroid. */
 const INSET = 0.02;
 
@@ -89,14 +89,13 @@ function matrixAt(mesh: InstancedMesh, slot: number): Matrix4 {
 describe('the 1880 west front from the Lehman court', () => {
   it("shows its central arch's head as #60 does: within 1.95 m of the axis, each of its faces that looks out is met first by the rays to its points", () => {
     const lehman = [...lehmanStructureSteps, ...lehmanGlassSteps].flatMap((step) => collectStep(step).pieces.filter((p) => !p.material.transparent).map((p) => meshOf(step, p)));
-    const steps = vauxSteps.filter((s) => s.id === 'vaux-west-front' || s.id === 'vaux-openings');
-    expect(steps.length, 'the west front and openings steps').toBe(2);
-    const front = steps.flatMap((step) => collectStep(step).pieces.filter((p) => !p.material.transparent).map((p) => ({ mesh: meshOf(step, p), piece: p })));
-    const heads = front.filter(({ piece }) => piece.geometry.name.includes(':west:') && Math.abs(piece.matrix.elements[12]) < 1e-6).map(({ mesh }) => mesh);
-    expect(heads.length, "the central head's light and dark pieces").toBe(2);
-    const targets = heads.flatMap((mesh) => frontSamples(mesh).filter((p) => Math.abs(p.x) <= SEEN_HALF_WIDTH && p.y >= SPRING_Y + 0.1 && p.z <= WEST_Z + 1e-3).map((point) => ({ mesh, point })));
+    const steps = vauxSteps.filter((s) => s.id === 'vaux-west-front');
+    expect(steps.length, 'the west front step').toBe(1);
+    const front = steps.flatMap((step) => collectStep(step).pieces.map((p) => meshOf(step, p)));
+    const inHead = (p: Vector3): boolean => Math.abs(p.x) <= SEEN_HALF_WIDTH && p.y >= FRONT_SPRING_Y + 0.1 && p.y <= FRONT_SPRING_Y + HEAD_RISE && p.z <= VAUX_WEST_Z + ORDER_T + 1e-3;
+    const targets = front.flatMap((mesh) => frontSamples(mesh).filter(inHead).map((point) => ({ mesh, point })));
     expect(targets.length, 'points sampled').toBeGreaterThan(400);
-    const scene = [...lehman, ...front.map(({ mesh }) => mesh)];
+    const scene = [...lehman, ...front];
     const hidden = targets.flatMap(({ mesh, point }) => {
       const along = point.clone().sub(COURT_CAMERA);
       const ray = new Raycaster(COURT_CAMERA, along.clone().normalize(), 0, along.length() + 0.05);
@@ -124,8 +123,8 @@ describe('the 1880 heads in the finished model', () => {
       pairs += here.length;
     });
     expect(problems).toEqual([]);
-    // Five on the west front and four on the east front; the side walls' stood behind today's picture galleries' walls (vaux-sides.ts).
-    expect(pairs).toBe(9);
+    // Four on the east front: the west front is one piece (vaux-front.ts), and the side walls' stood behind today's picture galleries' walls (vaux-sides.ts).
+    expect(pairs).toBe(4);
   });
 });
 
@@ -202,7 +201,7 @@ describe('the openings the owner chose on 2026-11-04', () => {
     }
     const eastZ = [INNER_EAST_Z - 0.3, EAST_Z + 0.3] as const;
     const clear = [
-      ...WEST_DOORWAYS.map(([x0, x1]) => ({ name: `west doorway X ${String(x0)}..${String(x1)}`, x0, x1, y1: WEST_DOORWAY_HEAD, z0: WEST_Z - 0.3, z1: INNER_WEST_Z + 0.3 })),
+      ...WEST_DOORWAYS.map(([x0, x1]) => ({ name: `west doorway X ${String(x0)}..${String(x1)}`, x0, x1, y1: WEST_DOORWAY_HEAD, z0: VAUX_WEST_Z - 0.3, z1: VAUX_INNER_WEST_Z + 0.3 })),
       ...EAST_CORRIDORS.map(([x0, x1]) => ({ name: `east corridor X ${String(x0)}..${String(x1)}`, x0, x1, y1: EAST_CORRIDOR_HEAD, z0: eastZ[0], z1: eastZ[1] })),
     ];
     // Each corridor held on lines 8 cm outside the map's door: brick or wall on every ray there, up to the corridor's head.

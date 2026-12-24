@@ -12,7 +12,7 @@ import type { PlaceholderEntry } from '../collection/types.js';
 import { MAIN_FLOOR_Y } from '../frame.js';
 import { inCase, type CaseName } from '../roche-south/lehman-cases.js';
 import { FOUNTAIN_AT, FOUNTAIN_BASE_Y, COURT_PAVING_Y, FIGURES_AT } from '../roche-south/lehman-court-plan.js';
-import { fitOut } from '../roche-south/lehman-finish.js';
+import { finishOf, PLAIN } from '../roche-south/lehman-finish.js';
 import { HUNG, hungAt, RING_CHESTS, WALLS } from '../roche-south/lehman-hang.js';
 import { ROOM_FLOOR_Y } from '../roche-south/lehman-room-plan.js';
 import type { GalleryPlacement, GalleryView } from './display.js';
@@ -105,11 +105,10 @@ export interface Shown {
 type Way = 'floor' | 'wall' | 'plinth';
 interface Own {
   readonly way: Way;
+  /** Without one a work keeps the galleries' own form and finish. */
   readonly form?: () => BufferGeometry;
   /** Width and depth where the record gives a long piece's length as its depth, or an estimate for its depth. */
   readonly plan?: readonly [w: number, d: number];
-  /** Keeps the galleries' own finish. */
-  readonly plain?: boolean;
   /** Colours the form, or picks its pattern (../roche-south/lehman-painted.ts). */
   readonly tint?: InstanceColour;
 }
@@ -126,7 +125,7 @@ const fromRecord = (hex: string): InstanceColour => {
 const OWN = new Map<number, Own>([
   ...[459245, 460192, 460164, 460221, 460172, 460158, 459244, 460204, 459198, 460253, 460189, 460195].map((id): [number, Own] => [id, { way: 'floor', form: dishForm }]),
   ...[460745, 460746].map((id): [number, Own] => [id, { way: 'floor', form: dishForm, tint: CLEAR }]),
-  ...[459197, 460129, 461567].map((id): [number, Own] => [id, { way: 'floor', plain: true }]),
+  ...[459197, 460129, 461567].map((id): [number, Own] => [id, { way: 'floor' }]),
   [459248, { way: 'floor', form: coveredGoblet, tint: SILVER_GILT }],
   [459249, { way: 'floor', form: tabernacleForm }],
   [460232, { way: 'floor', form: cistern }],
@@ -175,11 +174,10 @@ export function lehmanShown(entry: PlaceholderEntry): Shown | undefined {
   if (own) {
     const tint = own.tint ?? (own.form === dishForm ? fromRecord(entry.colour) : undefined);
     const size = own.plan ? { h: entry.size.h, w: own.plan[0], d: own.plan[1] } : own.form === dishForm ? { ...entry.size, d: 0.14 * entry.size.w } : entry.size;
+    const form = own.form?.();
     return {
       entry: { ...entry, kind: own.way === 'wall' ? 'slab' : entry.kind, display: own.way, size },
-      ...(own.form ? { form: own.form() } : {}),
-      ...(own.plain ? {} : { finish: fitOut }),
-      ...(tint ? { tint } : {}),
+      ...(form ? { form, finish: finishOf(form), tint: tint ?? PLAIN } : {}),
       bare: own.way !== 'plinth',
     };
   }

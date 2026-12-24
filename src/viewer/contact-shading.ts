@@ -12,6 +12,7 @@ import { BlendWindow, drawDistant } from './detail-blend.js';
 import type { DetailBlend } from './detail-blend.js';
 import { filmShader, squeezeShader } from './light/film.js';
 import { skyPlace } from './light/sky-dome.js';
+import { withoutWaiting } from './arrivals.js';
 import { linkContactPasses } from './startup.js';
 
 const vertexShader = /* glsl */ `
@@ -288,7 +289,7 @@ export class ContactShading {
       // whether an individual link has finished. Use the actual scene,
       // lights, fog state and linear target, including a first cropped view.
       if (!this.linked) {
-        const materials = renderer.compile(scene, camera);
+        const materials = renderer.compile(withoutWaiting(scene), camera, scene);
         renderer.getContext().flush();
         prepareTextures(materials);
         this.linked = true;

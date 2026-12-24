@@ -1,7 +1,7 @@
 /**
  * Boot (docs/design/spec.md, Modules): query, sequence, the finished model, viewer, walk mode, UI, frame loop and the read-only `window.__met`.
  * Frames render on demand: when the camera, the cut, the doors, the sight filter's masks, the detail layer's forms or the size changed, and for the
- * first 5 frames, after which `window.__shotReady` is set once every detailed form the eye wants is drawn.
+ * first 5 frames, after which `window.__shotReady` is set once every detailed form the eye wants is drawn, and all that came after the first picture is there.
  */
 import { grown, helper, helpersHere } from './viewer/head-start.js';
 
@@ -9,19 +9,18 @@ import { Ray, Vector3 } from 'three';
 
 import { chapterRanges, selectSteps } from './build/select.js';
 import { SEQUENCE } from './build/sequence.js';
-import { Timeline } from './build/timeline.js';
 import { ON_VIEW } from './model/collection/on-view.js';
 import { displayOf } from './model/galleries/display.js';
 import { GALLERY_OBJECTS } from './model/galleries/objects.js';
 import { DOORS } from './model/doors.js';
 import { doorLeavesOf } from './model/lib/window.js';
-import { firstModel } from './viewer/first-model.js';
 import { help } from './viewer/help.js';
 import { Helpers } from './viewer/helpers.js';
 import { cardContent } from './ui/art-card.js';
 import type { ArtCardContent } from './ui/art-card.js';
 import { Visitors, order } from './life/visitors.js';
 import { showError } from './ui/error-panel.js';
+import { Loading } from './ui/loading.js';
 import { installStyles } from './ui/styles.js';
 import { createUi } from './ui/ui.js';
 import type { UiState, WalkStatus } from './ui/ui.js';
@@ -41,6 +40,7 @@ import { FloorMode } from './viewer/floor-mode.js';
 import { FloorView } from './viewer/floor-view.js';
 import { Living, courtWater } from './viewer/living.js';
 import { ALL_FLOORS, FLOORS, floorById, floorPose, floorStep, startFloor } from './viewer/floors.js';
+import { pageModel } from './viewer/page-model.js';
 import { galleryById, galleryOptions, gallerySpawn } from './viewer/gallery-views.js';
 import { orbitKeyMove, orbitKeys } from './viewer/orbit-keys.js';
 import { ModelPicker } from './viewer/pick.js';
@@ -60,8 +60,9 @@ const MAX_FRAME_SECONDS = 0.1;
 
 const vec = (v: Vector3): [number, number, number] => [v.x, v.y, v.z];
 
-async function boot({ mount, drawn, surrounded }: Boot, helpers: Helpers): Promise<void> {
+async function boot({ mount, drawn, surrounded, linked, later }: Boot, helpers: Helpers, loading: Loading): Promise<void> {
   const query = readQuery();
+  if (query.noui) loading.done();
   const warnings = [...query.warnings];
   let steps = selectSteps(SEQUENCE, query.solo);
   if (steps === null) {
@@ -78,12 +79,7 @@ async function boot({ mount, drawn, surrounded }: Boot, helpers: Helpers): Promi
   // The traced light comes beside the model. It was traced for the whole museum, so chapters on their own stand in open air instead.
   const light = steps === SEQUENCE ? loadField((field) => helpers.ask('field', field)) : Promise.resolve(openAir());
 
-  // The model's build alone: modules have already loaded, with whatever geometry they build on import. The 4 s budget gate times readyMs,
-  // which runs from navigation start and so includes that (tests/e2e/layout.spec.ts).
-  performance.mark('met:build-start');
-  const timeline = steps === SEQUENCE ? await firstModel(steps, helpers, (step) => { drawn(step.pieces); }) : new Timeline(steps);
-  performance.mark('met:build-end');
-  const buildMs = performance.measure('met:build', 'met:build-start', 'met:build-end').duration;
+  const { timeline, buildMs, opening } = await pageModel(steps, query, helpers, drawn, loading);
 
   installStyles();
   const app = document.createElement('div');
@@ -91,6 +87,8 @@ async function boot({ mount, drawn, surrounded }: Boot, helpers: Helpers): Promi
   const viewport = document.createElement('div');
   viewport.className = 'met-viewport';
   app.appendChild(viewport);
+  // Until the first picture there is nothing to steer.
+  app.style.visibility = 'hidden';
   document.body.appendChild(app);
 
   // The section cut's cap pass leaves out transparent meshes, those whose material the cut does not clip and sheets (src/viewer/section-cut.ts
@@ -109,6 +107,7 @@ async function boot({ mount, drawn, surrounded }: Boot, helpers: Helpers): Promi
     materials: timeline.materials, capped, showAvenue: available, grown: available ? await grown : undefined });
   viewer.env.shadows.movers.add(doors.root);
   castShadows([...meshes, ...doors.meshes]);
+  const arrivals = opening ? later(timeline.steps) : null;
   // The detail layer (src/viewer/detail-layer.ts): near the eye, an object with a detailed form is drawn in it, built in a worker, its cheap form
   // folded out of the frame. With no object declaring one it starts no worker and draws nothing. Its programs are linked when its first form arrives,
   // for each way a frame draws, and no form enters before: a program linked in a walking frame stalled it 167 to 183 ms (work unit 35).
@@ -277,7 +276,7 @@ async function boot({ mount, drawn, surrounded }: Boot, helpers: Helpers): Promi
       spawns: SPAWNS.map((spawn) => ({ id: spawn.id, label: spawn.label })),
       cutMax,
       floors: [{ id: ALL_FLOORS, label: 'All', name: 'All floors' }, ...[...FLOORS].reverse().map((f) => ({ id: f.id, label: f.label, name: f.name }))],
-      intro: { show: greet, still: query.shot },
+      greets: greet,
     },
     {
       applyPreset: (id: string) => {
@@ -403,6 +402,7 @@ async function boot({ mount, drawn, surrounded }: Boot, helpers: Helpers): Promi
       needsRender = true;
     }
     if (rig.update()) needsRender = true;
+    if (readyMs !== null && arrivals?.frame(rig.camera.position, now) === true) needsRender = true;
     // The camera stands where this frame is drawn from, the walker's eye while walking: the sight filter's masks are set for it before the card's
     // check and the render read them, so walk mode entered or left, a spawn and each step show in the frame that draws them.
     if (sight.frame(walk, rig.camera.position)) needsRender = true;
@@ -421,6 +421,10 @@ async function boot({ mount, drawn, surrounded }: Boot, helpers: Helpers): Promi
     if (needsRender || frames < READY_FRAMES) {
       needsRender = viewer.render(detail.blends);
       frames += 1;
+      if (frames === 1) {
+        loading.done();
+        app.style.visibility = '';
+      }
       drawnFrom.copy(rig.camera.position);
       drawnDoors = doors.drawn();
     }
@@ -429,6 +433,9 @@ async function boot({ mount, drawn, surrounded }: Boot, helpers: Helpers): Promi
       performance.mark('met:ready');
       readyMs = performance.now();
       viewer.eye.held = query.eye === 'held';
+    }
+    if (readyMs !== null && window.__shotReady !== true && (arrivals?.left ?? 0) === 0) {
+      performance.mark('met:whole');
       window.__shotReady = true;
     }
     requestAnimationFrame(frame);
@@ -477,9 +484,14 @@ async function boot({ mount, drawn, surrounded }: Boot, helpers: Helpers): Promi
   // Everything is asked for by now, and the pictures the first frame needs are among it.
   await helpers.finish();
   helpers.dismiss();
+  await linked((share) => { loading.linked(share); });
   requestAnimationFrame(frame);
 }
 
 // The workers are loading already, and take their first questions while WebGL starts.
 const helpers = new Helpers(helpersHere, helper, help);
-Viewer.start((stage) => boot(stage, helpers)).catch(showError);
+const loading = new Loading();
+Viewer.start((stage) => boot(stage, helpers, loading)).catch((error: unknown) => {
+  loading.done();
+  showError(error);
+});

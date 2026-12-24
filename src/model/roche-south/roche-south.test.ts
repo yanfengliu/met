@@ -2,7 +2,8 @@
  * The Roche south area, headless (src/build/kit.ts collectStep, src/build/timeline.ts Timeline): its step ids, titles and chapters, that every
  * vertex of every piece lies in the area's blocks, its budget, and no NaN.
  * Bounds of what green proves: containment is checked on every vertex of every placed geometry against the union of the four block polygons of
- * docs/research/exterior.md section 2 (src/model/roche-south/blocks.ts), with the brief's 0.3 m tolerance, so a piece may cross between two of
+ * docs/research/exterior.md section 2 (src/model/roche-south/blocks.ts) and the recess in which the 1880 west front stands behind the Lehman Wing's
+ * edge, which the wing's lobby fills, with the brief's 0.3 m tolerance, so a piece may cross between two of
  * this area's own blocks but not into another area's; it says nothing about which of the area's blocks a piece belongs to. Budgets are the brief's
  * (450,000 triangles counting instances, 150 instanced meshes, 1 step light), counted by Timeline.stats() on this area's steps alone. A prism over an
  * outline that touches itself covers its top and bottom once each, by the summed areas of their faces: a notch pinched off at a point, and the Lehman

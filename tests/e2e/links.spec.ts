@@ -1,7 +1,8 @@
 /**
  * When the page asks the driver for its shader programs (docs/design/spec.md, Page: First load). The model's are asked for as its steps are built
  * (src/viewer/early-links.ts), on stand-ins that must match what three.js will draw: where one does not, nothing looks wrong, and the first frame quietly
- * waits for the driver again. So this counts them. A program is known by its two sources.
+ * waits for the driver again. So this counts them. A page that opens on its own view asks for what that does not show after its first picture
+ * (src/viewer/arrivals.ts). A program is known by its two sources.
  */
 import { expect, test } from '@playwright/test';
 
@@ -35,13 +36,15 @@ test('the first frame finds its programs asked for while the model was built, ea
     });
   });
   await open(page);
-  const { linked, built } = await page.evaluate(() => ({
-    linked: (window as Watched).__linked ?? [], built: performance.getEntriesByName('met:build-end')[0]?.startTime ?? Number.NaN,
-  }));
+  const { linked, built, ready } = await page.evaluate(() => {
+    const at = (mark: string): number => performance.getEntriesByName(mark)[0]?.startTime ?? Number.NaN;
+    return { linked: (window as Watched).__linked ?? [], built: at('met:build-end'), ready: at('met:ready') };
+  });
   expect(linked.length, 'the programs the page linked').toBeGreaterThan(40);
   const twice = linked.filter(({ key }, i) => linked.findIndex((other) => other.key === key) < i).map(({ name }) => name);
   expect(twice, 'programs linked again though they were there').toEqual([]);
-  const late = linked.filter(({ at }) => at > built).map(({ name }) => name);
-  expect(late.length, `programs asked for after the build: ${late.join(', ')}`).toBeLessThanOrEqual(LATE);
+  const late = linked.filter(({ at }) => at > built && at < ready).map(({ name }) => name);
+  expect(late.length, `programs asked for between the build and the first picture: ${late.join(', ')}`).toBeLessThanOrEqual(LATE);
+  expect(linked.filter(({ at }) => at >= ready).length, 'programs asked for once the first picture was there').toBeGreaterThan(30);
   errors.expectClean();
 });
