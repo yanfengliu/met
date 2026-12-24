@@ -28,7 +28,7 @@ export const SEEDLING: Planted = {
   round: {
     ground: { land: SPECK, asphalt: SPECK, sidewalk: SPECK, granite: SPECK, wall: SPECK, paint: SPECK },
     trees: NOTHING,
-    town: { houses: NOTHING, tanks: NOTHING, shade: new Uint8Array(0) },
+    town: { houses: NOTHING, tanks: NOTHING, shade: new Uint8Array(0), cuts: [] },
   },
   // One tree of each shape, for the stems that stand outside the model.
   ring: PARK_KINDS.map((_, shape) => ({ x: 0, y: 0, z: 0, scale: 1, yaw: 0, shape, tint: [1, 1, 1] })),

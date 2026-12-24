@@ -11,6 +11,7 @@ import { grainTile } from '../model/finish-grain.js';
 import { PARK_EDGE_Z } from '../model/site/ground.js';
 import { BLADE_TILE } from './blade-tile.js';
 import { CELL, COLUMNS, ROWS, TALLEST, WIDEST } from './crowns-far.js';
+import { CITY_ROAD, roadUniforms } from './city-road.js';
 import { CITY_SUN } from './city-sun.js';
 import { LAWNS, MAP, PARK, RIVER } from './land.js';
 import { REACH } from './land-map.js';
@@ -257,7 +258,7 @@ interface Patched {
 function hook(shader: Patched, colour: string, shade: DataTexture | null = null): void {
   Object.assign(shader.uniforms, landUniforms());
   if (shade !== null) {
-    shader.uniforms['cityShade'] = { value: shade };
+    Object.assign(shader.uniforms, roadUniforms(), { cityShade: { value: shade } });
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float lay;\nvarying float vLay;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLay = lay;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${RIPPLES}`);
   }
@@ -265,11 +266,11 @@ function hook(shader: Patched, colour: string, shade: DataTexture | null = null)
   shader.uniforms['landBlades'] = { value: PICTURES.blades.texture };
   shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLand;').replace('#include <begin_vertex>', `#include <begin_vertex>${PLACE}`);
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', `#include <common>\n${LAND_PARS}${PAVED_PARS}${SHADE}${shade === null ? '' : `varying float vLay;\n${CITY_SUN}`}`)
+    .replace('#include <common>', `#include <common>\n${LAND_PARS}${PAVED_PARS}${SHADE}${shade === null ? '' : `varying float vLay;\n${CITY_SUN}${CITY_ROAD}\nfloat landOpen = 1.;`}`)
     .replace('#include <map_fragment>', colour)
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = landRough;')
     .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 1. - .7 * landDull;\nmaterial.specularColorBlended *= 1. - .7 * landDull;\nmaterial.specularF90 = 1. - .85 * landDull;')
-    .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.directDiffuse *= landLit;\nreflectedLight.directSpecular *= landLit;\n${MIRROR}`);
+    .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.directDiffuse *= landLit;\nreflectedLight.directSpecular *= landLit;\n${shade === null ? '' : 'reflectedLight.indirectDiffuse *= landOpen;\n'}${MIRROR}`);
 }
 
 /** Turns `material` into the site's lawn. Its own colour stays what the traced light bounces off. */
@@ -389,6 +390,7 @@ float away = distance(cameraPosition, vLand);
 vec4 grit = texture2D(landGrain, vLand.xz * .37);
 vec4 patches = texture2D(landGrain, vLand.xz * .021);
 float soft = max(.06, .7 * fwidth(here.r));
+vec2 wide_ = fwidth(vLand.xz);
 float paved = smoothstep(-soft, soft, here.r + .35 * (grit.r - .5));
 vec3 tar = landTar(vLand.xz, away);
 if (vLand.z < ${PARK_EDGE_Z.toFixed(1)} && vLand.z > ${PARK.z0.toFixed(1)} && vLand.x > ${PARK.x0.toFixed(1)} && vLand.x < ${PARK.x1.toFixed(1)}) {
@@ -419,13 +421,16 @@ if (vLand.z < ${PARK_EDGE_Z.toFixed(1)} && vLand.z > ${PARK.z0.toFixed(1)} && vL
   bool built = landSun.y > 0.;
   if (!built) back = vec3(.135, .13, .122);
   if (vLay > .5) { yard = 1.; paved = vLay < 1.5 ? 1. : 0.; }
+  if (built && paved > 0.) tar = cityRoad(.86 * tar, vLand, away, wide_);
   diffuseColor.rgb = mix(mix(back, walk, yard), tar, paved);
   landDull = .6;
   landRough = .95;
-  if (built) landLit = citySun(vLand + vec3(0., .3, 0.), vec3(0.), 0.);
+  if (built) { landLit = citySun(vLand + vec3(0., .3, 0.), vec3(0.), 0.); landOpen = mix(1., citySky(vLand, vec3(0.), 0.), smoothstep(50., 80., vLand.z)); }
 } else {
   float wet = vLand.z < 0. ? step(-3300., vLand.z) : 1. - step(${RIVER.far.toFixed(1)}, vLand.z) - step(${RIVER.island[0].toFixed(1)}, vLand.z) * step(vLand.z, ${RIVER.island[1].toFixed(1)});
-  diffuseColor.rgb = mix(mix(vec3(.1, .11, .085), vec3(.16, .155, .145), patches.r), vec3(.035, .048, .048), wet);
+  // Low houses among their trees: dark from afar, paler where yards and sheds lie.
+  float lots_ = .4 * patches.r + .6 * landLoose(vLand.xz * vec2(.0043, .0017)).r;
+  diffuseColor.rgb = mix(mix(vec3(.04, .054, .032), vec3(.105, .1, .092), smoothstep(.3, .75, lots_)), vec3(.035, .048, .048), wet);
   landRough = mix(1., .18, wet);
   landWet = wet;
 }

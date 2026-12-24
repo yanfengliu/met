@@ -98,8 +98,8 @@ export const COVERS: readonly Placed[] = CORNERS.flatMap((c) => [[c - 3.2, 34.6]
 export const STREET_TREES: readonly PlantedShape[] = ((): PlantedShape[] => {
   const random = seeded(1907);
   const out: PlantedShape[] = [];
-  const plant = (x: number, y: number, z: number, scale: number): void => {
-    const light = 0.88 + 0.24 * random();
+  const plant = (x: number, y: number, z: number, scale: number, open = 1): void => {
+    const light = open * (0.88 + 0.24 * random());
     const warm = 0.12 * (random() - 0.5);
     out.push({ x, y, z, scale, yaw: random() * Math.PI * 2, shape: out.length % 3, tint: [light * (1 + warm), light, light * (1 - warm)] });
   };
@@ -112,9 +112,10 @@ export const STREET_TREES: readonly PlantedShape[] = ((): PlantedShape[] => {
     for (const side of [-1, 1]) {
       for (let z = 58.5; z < 178; z += 9.3) {
         const [jitter, gap] = [random(), random()];
-        if (gap < 0.12) continue;
+        if (gap < 0.06) continue;
         const x = c + side * (CROSS_STREET_HALF_WIDTH + 1);
-        plant(x, cityY(x, z), z + 1.4 * (jitter - 0.5), 0.72 + 0.26 * random());
+        // Leaves know no houses (./leaf-material.ts), so the street's shade is in their colour: deep along the south side, half the sky gone along the north.
+        plant(x, cityY(x, z), z + 1.4 * (jitter - 0.5), 0.86 + 0.24 * random(), side < 0 ? 0.5 : 0.78);
       }
     }
   }

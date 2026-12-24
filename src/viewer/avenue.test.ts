@@ -70,13 +70,21 @@ const names = (list: readonly Mesh[]): string[] => list.map((m) => m.name);
 describe('Fifth Avenue seen from the entrance', () => {
   it('keeps the measured row: 82nd Street open between its corners, 1009 at 27.4 m and 1010 at 51 m', () => {
     const { houses } = cityPlan();
-    const row = FRONTS.map((f) => ({ front: f, house: houses.find((h) => h.open > 0 && Math.abs(h.x0 - f[1]) < 1e-6 && Math.abs(h.x1 - f[2]) < 1e-6) }));
-    for (const { front, house } of row) {
-      expect(house, String(front[0])).toBeDefined();
-      expect((house?.y ?? 0) + (house?.h ?? 0), `${String(front[0])}'s roof`).toBeCloseTo(front[4], 6);
-      expect(house?.z0 ?? 0).toBeGreaterThan(EAST_LINE_Z);
-      expect(house?.z1).toBe(front[3]);
+    const wrong: string[] = [];
+    for (const [address, x0, x1, back, roof, , , , cornice] of FRONTS) {
+      // A house is many boxes, which all name the plot they stand on.
+      const parts = houses.filter(({ host: [x, z, top] }) => top === roof && x > x0 && x < x1 && z > EAST_LINE_Z && z < back);
+      const walls = parts.filter((h) => h.open > 0 && h.y < 12);
+      const reaches = (y: number, off: number): boolean => parts.some((h) => Math.abs(h.y + h.h - y) <= off);
+      const say = (what: string, right: boolean): void => { if (!right) wrong.push(`${String(address)}: ${what}`); };
+      say('its walls run from one side of its plot to the other', Math.abs(Math.min(...walls.map((h) => h.x0)) - x0) < 0.6 && Math.max(...walls.map((h) => h.x1)) > x1 - 1e-6);
+      say('it is as deep as its plot', Math.max(...parts.map((h) => h.z1)) > back - 1e-6);
+      say('no wall stands on the sidewalk', walls.every((h) => h.z0 > EAST_LINE_Z));
+      say('its front ends at the cornice', reaches(cornice, 1e-6));
+      // The footprint file's height is that of the highest roof: a penthouse's, a lift's or a chimney's.
+      say('something on it stands at the measured height', reaches(roof, 0.65));
     }
+    expect(wrong).toEqual([]);
     const roof = (address: number): number | undefined => FRONTS.find(([a]) => a === address)?.[4];
     expect([roof(1009), roof(1010)]).toEqual([27.4, 51]);
     // Nothing of the city stands in any of the five streets the museum faces.

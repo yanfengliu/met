@@ -49,7 +49,7 @@ export class Tiles {
     this.drawn = count;
   }
 
-  update(sight: Sight): void {
+  update(sight: Pick<Sight, 'sees'>): void {
     const shown: number[] = [];
     this.tiles.forEach(({ ball }, k) => {
       if (sight.sees(ball)) shown.push(k);

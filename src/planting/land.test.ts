@@ -15,7 +15,7 @@ import { seeded } from '../model/site/random.js';
 import { cityPlan } from './city-plan.js';
 import { farCrowns } from './crowns-far.js';
 import type { FarCrowns } from './crowns-far.js';
-import { AVENUES, DRIVES, GAPS, LAWNS, MAP, PARK, PATHS, STREETS, WATERS, crossings, rounded, wildY } from './land.js';
+import { AVENUES, DRIVES, GAPS, LAWNS, MAP, PARK, PATHS, RIVER, STREETS, WATERS, crossings, rounded, wildY } from './land.js';
 import type { Point } from './land.js';
 import { outerGround } from './land-ground.js';
 import type { OuterGround } from './land-ground.js';
@@ -189,14 +189,14 @@ describe('the city', () => {
     for (const h of houses) {
       const name = at((h.x0 + h.x1) / 2, (h.z0 + h.z1) / 2);
       if (!(h.x1 > h.x0 && h.z1 > h.z0 && h.h > 0)) wrong.push(`no house at all: ${name}`);
-      // South of the park the great towers stand on a grid of their own, far out in the haze.
-      if (h.z0 < EAST_LINE_Z - 4 || Math.abs(h.x0) > 1000) continue;
+      // South of the park the great towers stand on a grid of their own, far out in the haze, and over the river the streets are others.
+      if (h.z0 < EAST_LINE_Z - 4 || h.z0 > RIVER.shore || Math.abs(h.x0) > 1000) continue;
       // Cornices and canopies hang over the sidewalk; what stands in a roadway does not.
       if (STREETS.some((s) => h.x1 > s.at - s.road / 2 && h.x0 < s.at + s.road / 2)) wrong.push(`in a street: ${name}`);
       if (AVENUES.some((a) => h.z1 > a.at - a.road / 2 && h.z0 < a.at + a.road / 2)) wrong.push(`in an avenue: ${name}`);
     }
-    // Everything on a roof stands on the roof it belongs to.
-    for (const t of tanks) if (!houses.some((h) => t.host[0] > h.x0 && t.host[0] < h.x1 && Math.abs(h.y + h.h - t.host[2]) < 1e-6 && t.x > h.x0 - 3 && t.x < h.x1 + 3 && t.z > h.z0 - 3 && t.z < h.z1 + 3)) wrong.push(`a tank on no roof: ${at(t.x, t.z)}`);
+    // Every tank stands over a roof, on its lift's head or on a frame no taller than that.
+    for (const t of tanks) if (!houses.some((h) => t.x > h.x0 && t.x < h.x1 && t.z > h.z0 && t.z < h.z1 && t.y - h.y - h.h > -1.1 && t.y - h.y - h.h < 4.6)) wrong.push(`a tank on no roof: ${at(t.x, t.z)}`);
     expect(wrong.slice(0, 12)).toEqual([]);
   });
 });

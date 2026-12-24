@@ -13,7 +13,7 @@ import { STREET_PLANE } from './far-lumps.js';
 import { MAP, PARK, RING, wildY } from './land.js';
 import { TEXELS } from './land-map.js';
 import { ELM, MAPLE, OAK, OPEN, PARK_ACROSS, PARK_KINDS, PINE, SHRUB } from './park-kinds.js';
-import { TONES, shaded, tintOf, toneFor, toneOf } from './park-tones.js';
+import { TONES, shaded, streetTone, tintOf, toneFor, toneOf } from './park-tones.js';
 import type { Plant, PlantedShape } from './plants.js';
 
 /** One cell of the grid, metres: a crown to about 90 m² of wood. */
@@ -73,8 +73,7 @@ export function parkBody({ x, y, z, scale, wide = 1, shape, tint }: PlantedShape
 
 /** A plane tree of the avenue as a body: its crown's radius is a little under its boughs' reach, so its own leaves stand out of it. */
 export function streetBody({ x, y, z, scale, tint: [r, , b] = [1, 1, 1] }: Plant, turn: number): FarTree {
-  const [hue, light] = [Math.min(1, Math.max(0, 0.45 + 1.2 * (r - b))), 0.74 + 0.52 * Math.min(1, Math.max(0, 0.5 + 1.4 * (r - 1)))];
-  const tone: Rgb = [0.067 * (0.72 + 0.7 * hue) * light, 0.122 * (0.86 + 0.27 * hue) * light, 0.029 * (0.92 - 0.1 * hue) * light];
+  const tone = streetTone(Math.min(1, Math.max(0, 0.45 + 1.2 * (r - b))), Math.min(1, Math.max(0, 0.5 + 1.4 * (r - 1))));
   return { x, y, z, height: 10.4 * scale, radius: 2.7 * scale, from: STREET_FROM, kind: STREET_PLANE, turn, own: (turn * 7.31) % 1, tone };
 }
 

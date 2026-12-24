@@ -36,6 +36,15 @@ export function toneFor(kind: number, pick: number, a: number, b: number): Rgb {
   return shaded(TONES[worn[Math.min(worn.length - 1, Math.floor(pick * worn.length))] ?? 'middle'], a, b);
 }
 
+/**
+ * The tone of a tree beside the avenue or in the city's streets, `hue` from blue-green, 0, to yellow-green, 1, and `light` likewise from dark to pale. Set so
+ * that the street trees of the same photograph stand in the same share to the same deck: .17 of it, taking the middling pixel of those beyond 82nd Street.
+ */
+export function streetTone(hue: number, light: number): Rgb {
+  const own = 0.74 + 0.52 * light;
+  return [0.127 * (0.72 + 0.7 * hue) * own, 0.232 * (0.86 + 0.27 * hue) * own, 0.055 * (0.92 - 0.1 * hue) * own];
+}
+
 /** A tone as the tint of a plant of ./park-kinds.ts, whose leaves are grown in PARK_TONE; and back. */
 export const tintOf = (tone: Rgb): Rgb => [tone[0] / PARK_TONE[0], tone[1] / PARK_TONE[1], tone[2] / PARK_TONE[2]];
 export const toneOf = (tint: Rgb = [1, 1, 1]): Rgb => [tint[0] * PARK_TONE[0], tint[1] * PARK_TONE[1], tint[2] * PARK_TONE[2]];

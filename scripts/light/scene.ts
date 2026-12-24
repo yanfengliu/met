@@ -72,7 +72,7 @@ const HOUSES = { minX: -480, maxX: 480, maxZ: 170, least: 10, wall: 0.7 } as con
 function houses(kinds: Kinds): { corners: number[]; words: number[] } {
   const corners: number[] = [];
   const words: number[] = [];
-  for (const { x0, x1, z0, z1, y, h, tint } of cityPlan().houses) {
+  for (const { x0, x1, z0, z1, y, h, look: { tint } } of cityPlan().houses) {
     if (z0 < 0 || z0 > HOUSES.maxZ || x1 < HOUSES.minX || x0 > HOUSES.maxX || h < HOUSES.least) continue;
     const own = word(kinds.far, tint[0] * HOUSES.wall, tint[1] * HOUSES.wall, tint[2] * HOUSES.wall);
     const [low, top] = [y - 2, y + h];

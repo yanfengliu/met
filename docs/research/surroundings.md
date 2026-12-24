@@ -21,7 +21,7 @@ Research run 2026-11-11 by a research worker. Every query asked a service for co
 - [U11] Central Park Conservancy, Central Park Fall Foliage Map (2022): https://assets.centralparknyc.org/media/documents/CPCWeb_Downloadablemaps_2022_CPFallFoliageMap_Final.pdf.
 - [U12] Terms: NYC Administrative Code § 23-502(d) (https://nyc-laws.readthedocs.io/en/latest/nycadmincode/t23/c05/); NYC.gov terms of use (https://www.nyc.gov/main/terms-of-use); OpenStreetMap copyright (https://www.openstreetmap.org/copyright); USGS, Copyrights and Credits (https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits).
 - [U13] Severud Associates, 270 Park Avenue (https://www.severud.com/office-buildings/270-park-avenue/), for that tower's published height; read in a search extract, not opened.
-- Photographs: `exterior-images.md` #33, #34, #46 and #68 to #71 (section 7).
+- Photographs: `exterior-images.md` #33, #34, #46, #68 to #71, #74 and #76 to #83 (section 7).
 
 ## 1. Data and licences
 
@@ -163,9 +163,46 @@ The README's Credits already name OpenStreetMap (ODbL), Building Footprints 5zhs
 
 ### The entrance backdrop
 
-For the view back from the Great Hall, `src/viewer/avenue.ts` takes 21 fronts from 980 to 1035 Fifth Avenue from [V2]. The model rounds the lots to rectangles, divides overlapping extents at a common edge (notably 980 and 1025), moves most fronts to about Z +52 to clear the edge of the model and trees, and keeps the upper elevations and storey counts. The East 82nd Street opening uses the two lot lines [V3]. Its sidewalks and all five carriageways meet the site's grades at Z +50.
+For the view back from the Great Hall, from the steps, from the roof garden and from the air, `src/planting/city-front.ts` takes the 28 fronts from 972 to 1050 Fifth Avenue from [V2]. The model rounds the lots to rectangles, divides overlapping extents at a common edge (notably 980 and 1025), moves most fronts to about Z +52 to clear the edge of the model and trees, and keeps the roofs and storey counts. The East 82nd Street opening uses the two lot lines [V3]. Its sidewalks and all five carriageways meet the site's grades at Z +50.
 
-The light masonry, sash windows, dark horizontal courses and oxidised green roof trim follow the appearance of the row in [exterior photographs 33 and 34](exterior-images.md). The window rhythms, street trees, side-street houses and hazy shapes beyond the first block are estimates. Only the fronts use the recorded height and floor data. There is no traffic or walkable city outside the site.
+Each house has its own portrait, in `src/planting/city-portraits.ts` from 82nd Street up and in `city-portraits-south.ts` below it: where its cornice is, its stuff, belts and bays, its roof and what stands on that, all from [A2]. Past 78th Street the row goes on as #74 shows it (`city-past.ts`), without a footprint measured. Of the houses behind the row, those that [A2] reads stand where they are seen; every other house is filler, right in kind, height and density only ([N10]). There is no walkable city outside the site.
+
+### The city from the air (added 2026-12-23)
+
+- [A1] The skylight architects' photograph (`exterior-images.md` #74) is the only one found that shows the row's roofs and the city behind them from the museum's side. Its camera is solved from the museum's own corners, so each of its pixels is a ray. A level is read where the ray meets a plane that the footprints or the grid give, such as the row's west face or a street's line; a place is read where it meets a level already known (all E). A check against [V2]: along the row, places read this way come out 1 to 5 m too far south as far as 973 Fifth, about 20 m at the corners of 78th and 77th Street and about 24 m at 76th. So levels are taken as read; places come from [V2] and the grid [V3], and past 78th Street the houses of a block share its true length in the order and the proportions seen. How far off a tower beyond Madison Avenue stands the photograph does not say: each is put on the avenue front that gives it a likely height.
+- [A2] What is read from #74, with the street photographs #76 to #83 for the bays, belts and stuff (E, metres in the world frame). [V2] has each house's highest roof; this is where its walls end, and what stands over them:
+
+| Fifth Avenue | Cornice Y | Over it |
+|---|---|---|
+| 1035 | 48.4 | a white penthouse along the avenue |
+| 1033 | 17.2 | a mansard |
+| 1030 | 46.35 | white penthouses, and the tank's tower with an arch; a white band at 43.1 |
+| 1028 | 17.6 | slate to 24 |
+| 1027, 1026 | 17.4, 17.2 | one verdigris mansard, its ridge at 22.3 and 22.5 |
+| 1025, behind them | 28.5 | tiers to 34.5 and 38.6 |
+| 1020 | 46.65 | terraces; belts at 15.2 and 41.3 |
+| 1016 | 46.6 | a metal screen to 51.3, a white tower to 62.5 with a glass box to 65.3, a water tank to 61; belts at 13.4, 36.2 and 43.1 |
+| 1014 | 18.5 | a verdigris mansard, ridge 24.1 |
+| 1010 | 46.0 | the tank's house to 57.5 under a copper pyramid to 60; eleven bays, the second, sixth and tenth narrow; belts at 7.4, 10.9, 35.3 and 42.2 |
+| 1009 | 18.7 | two pavilions of tile and copper |
+| 1001 | 65.7 | a blank false gable from 64.5 to 75.2, its sides leaning in by 2.5 m at the north and 3.1 m at the south; belts at 13.7, 17.9, 26.1, 28.6, 40.7, 44 to 45 and 62.3 to 63.3; from its north edge the window strips are 2.8 to 6.6, 8.6 to 10.3, 12.1 to 13.9 and 15.8 to 19.6 m, the panels under their windows pale between two dark lights |
+| 998 | 46.2 | a low metal roof to 49.7; belts at 13.6, 16.6, 26.6 and 29.1 |
+| 995 | 45.3 | a garden: trees in a band some 6 to 9 m wide along 81st Street, a hedge on the avenue; fifteen floors under the cornice |
+| 993 | 41.9 | tiers to 48.5 and 57.2, a tower to 70.7 and its red roof to 72.5; thirteen floors under the cornice |
+| 991 | 13.7 | a green mansard to 17.0 with three dormers |
+| 990 | 44.6 | a box to 49.6 |
+| 988 | 44.8 | dark glass; belts at 12.7, 33.7 and 41.1 |
+| 985 | 68.7 | a tan box to 77.4 |
+| 980 | 73.0 | an open floor under a slab at 77.1, a maroon box to 88.7 |
+| 974 | 12.4 | roofs to 22 |
+| 973, 972 | 20.1 | |
+| the Duke mansion at 78th Street | 12.6 | a verdigris roof to 17.6 |
+
+  - Past 78th Street the cornices stand, from the north, at 44 (brown brick), 39.4 (tan, with tiers to 48), 43.7 (limestone), 44 (dark red), 46 to 47 (cream, under a gable), 40.8 (narrow and white), 21.5 (low and white), 44 (slender) and 40.5 (with a rail round its roof).
+  - Behind the row: the orange tower of balconies at 85th Street, 72.6, 98 and 104 to the tops of its three parts; the long tan house on Madison Avenue from 82nd to 83rd Street, 39.8; the tan one that looks over 1009, 71.8, its front at about Z 81; the white slab on Madison south of 79th Street, X −394 to −353, 41 to 45. `src/planting/city-towers.ts` and `city-seen.ts` list them and those beyond, 105 towers and 51 houses, each with its walls and its top on the rays it is seen on.
+  - Colours, linear, as shares of the Hunt block's roof deck in the same sun (0.28, 0.24, 0.23): limestone in sun 0.96 to 1.1; the buff brick of 1010 1.10, 1.07, 0.86 and of 1016 0.96, 0.93, 0.80; 988 and 990 0.85; 980 0.53; 995's shaded north wall 0.39, 0.38, 0.32; the maroon box 0.30, 0.26, 0.25; the verdigris of 1014 0.96, 1.70, 1.58; 1028's slate 0.47, 0.62, 0.67. Roofs run from 0.4 (998, 1016) to 1.1 (1010, 1030). As plain linear colours, the roofs' mean falls from 0.24, 0.22, 0.21 in the middle distance to 0.135, 0.12, 0.11 far off, the side streets are clefts of 0.006 to 0.017, and Queens and the horizon are blue with haze: 0.20, 0.27, 0.40 and 0.28, 0.37, 0.51.
+  - The street trees beyond 82nd Street: dark green, their middling pixel 0.17 of the deck, their crowns nearly meeting over the road; one near the avenue stands in the sun, the rest in the houses' shade.
+  - Estimated, for the photograph ends south of them: 1040 to 1050 Fifth and all to the north, from their floors.
 
 ### From the aerial presets
 
@@ -277,6 +314,20 @@ The light masonry, sash windows, dark horizontal courses and oxidised green roof
   - Shadows: `environment.ts` fits the sun's shadow camera to the model's casters, so the surroundings must not cast into it, or the map would stretch over kilometres. One consequence for the lighting work: under the present sun (azimuth 140°, elevation 46°) the row's 50 m roofs would throw shadows 48 m long toward true 320°, reaching from Z 50 to about Z 5, across the avenue and the plaza (D: 50 / tan 46°). Drawing that needs the row alone among the shadow casters.
   - What it was measured from: counts and vertex totals from [U1]'s polygons fetched 2026-11-11 and transformed by section 2; simplification and box fits from the 2,315 footprints within 1 km; triangles and bytes by [N7]'s formulas, not from a built mesh or an encoded file.
 
+- [N10] What is built (2026-12-23) is neither of [N8]'s ways: no footprint beyond the row is committed. `src/planting/city-plan.ts` grows 33,614 boxes of six triangles, 199 water tanks of 33 and 5,778 street trees and bushes from the measured row, the houses read from #74 and one seed. By distance as in [N1], it has 628 houses within 500 m (133 over 30 m, 18 over 60 m), 2,207 within 1 km (533, 110 and 29 over 100 m) and 6,148 within 2 km (1,853, 435 and 151): as many as are there within 1 km, and beyond it two thirds, for the far blocks are drawn as rows. Walls and roofs get their windows, belts, tiles and litter in the shader (`city-walls.ts`), and houses hidden behind the row's are not drawn (`city-screen.ts`).
+
+| Seen from | Triangles of the city | Triangles of the whole surroundings | Draw calls |
+|---|---|---|---|
+| #74's camera | 86,820 | 287,926 | 25 |
+| `aerial-ne` | 47,412 | 287,242 | 25 |
+| `aerial-sw` | 78,252 | 306,084 | 25 |
+| the roof garden | 61,833 | 183,483 | 33 |
+| the steps, looking north-east | 27,516 | 173,194 | 29 |
+| the plaza, facing the museum | 1,134 | 45,354 | 11 |
+| the walk that costs most | 31,701 | 484,691 | 51 |
+
+  Counted with the page's own culling at the start of the clock, the last at 28 s. The surroundings' budget is 500,000 triangles and 60 calls.
+
 ## 5. The park's trees
 
 - [K1] Sources and licences:
@@ -342,7 +393,9 @@ Entered in `exterior-images.md`, viewed on 2026-11-11 at up to 2,000 px wide (no
 - #70: from the roof garden, looking west at the San Remo (2017, CC BY-SA 4.0). Checks: the nearest crowns at the eye's height, and what shows of Central Park West over them; the San Remo's twin towers on their block.
 - #71: a stitched panorama of about 180° from the Carlyle to the Eldorado (2007, CC BY 2.0). Checks: the whole sweep's layout; too small and distorted to measure.
 - #46: from the roof garden, looking true 183°, about 49° across (2017). Checks: the Carlyle's tower, the row of the 70s, and Midtown with 432 Park Avenue complete.
-- #33 and #34: from high on the landing and from the steps, looking north along the avenue (2008 and 2011). Check: the east side from 82nd Street north, its town houses and apartment houses, and the corner of East 82nd Street (#34). No photograph found shows the row south of the axis from the steps.
+- #74: from the air over the park north-west of the American Wing, looking 22° down to the south-east (after 2018, ©). Checks, by the same camera in the page: the row's cornices, roofs and colours, the towers behind it, the tone of roofs, streets and haze. Read in [A1] and [A2].
+- #76 to #83: the row's houses one by one from the street (2009 to 2026, CC). Checks: their bays, belts, stuff and ornament, up close from the steps and the plaza.
+- #33 and #34: from high on the landing and from the steps, looking north along the avenue (2008 and 2011). Check: the east side from 82nd Street north, its town houses and apartment houses, and the corner of East 82nd Street (#34). No photograph found shows the row south of the axis from the steps; #74, #76 to #79 and #82 show its houses.
 
 ## 8. What could not be found
 
@@ -350,7 +403,6 @@ Entered in `exterior-images.md`, viewed on 2026-11-11 at up to 2,000 px wide (no
 - The base heights of the twin-towered Central Park West buildings: neither the city's footprints nor OSM holds their parts [D5]; the city's 3-D building model (2014) was not looked at.
 - Canopy heights: no source that can be queried by place gives them; [V10]'s 16 to 19 m is an estimate from photographs.
 - New Jersey's buildings and the Palisades, west of the Hudson, are outside the city's data [D1]; OSM covers them but was not counted.
-- How much the recommended surroundings cost in frame time: not measured, as nothing was built.
 - The aerial presets' camera positions assume the site box from Y −3 to +34 ([V7]); the model's real bounds were not read from a running page.
 - The current wording of NYC Open Data's own terms of use: the link in the dataset's metadata now redirects to a general page; [D3] rests on the Administrative Code.
-- Photographs of the view east from the steps toward the row south of 82nd Street, and of the roof garden's view since the 57th Street towers were finished (the roof garden closed in October 2025, `exterior.md` [K6]).
+- A photograph of the view east from the steps toward the row south of 82nd Street (its houses are known one by one, [A2]), and one of the roof garden's view since the 57th Street towers were finished (the roof garden closed in October 2025, `exterior.md` [K6]).

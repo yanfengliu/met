@@ -8,7 +8,10 @@ import { SUN_AZIMUTH_DEG, SUN_ELEVATION_DEG, sunDirection } from '../viewer/sun.
 import { STRETCHES, stretchLeaves } from './beds.js';
 import { bladeTexels } from './blade-tile.js';
 import { cityPlan } from './city-plan.js';
-import { shadeTexels } from './city-sun.js';
+import type { City as CityPlan } from './city-plan.js';
+import { skylines } from './city-screen.js';
+import { castShade } from './city-sun.js';
+import { inShade } from './city-trees.js';
 import type { Town } from './city.js';
 import { crown } from './crown.js';
 import type { CrownMesh } from './crown.js';
@@ -52,15 +55,16 @@ export interface Grown extends Planted {
 
 const leavesOf = ({ tree, foliage, habit }: Kind): CrownMesh => crown(tree(), foliage, habit.seed);
 
-function town(): Town {
-  const { houses, tanks } = cityPlan();
-  return { houses: houseField(houses), tanks: tankField(tanks), shade: shadeTexels(houses, sunDirection(SUN_AZIMUTH_DEG, SUN_ELEVATION_DEG)) };
-}
+const turn = (k: number): number => (k * 0.618034) % 1;
 
-/** Every tree drawn as a body: the plants with leaves of their own, whose crowns it fills from afar, and the park's farther ones. */
-function bodies(ring: readonly PlantedShape[], far: readonly FarTree[]): FarTree[] {
-  const turn = (k: number): number => (k * 0.618034) % 1;
-  return [...[...PARK_PLANTS, ...ring].map((p, k) => parkBody(p, turn(k))), ...STREET_TREES.map((p, k) => streetBody(p, turn(k))), ...far];
+/** Past this line the sun's own shadow maps end, and the shade is the city's. */
+const CITY_Z = 64;
+
+/** The city's houses, and all the trees that stand among them in their shade: its own, and the side streets' `planes` with leaves. */
+function town({ houses, tanks, green }: CityPlan, planes: readonly FarTree[]): { readonly town: Town; readonly trees: readonly FarTree[] } {
+  const [field, trees] = [houseField(houses), [...green, ...planes]];
+  const { texels, sunOn } = castShade(houses, trees, sunDirection(SUN_AZIMUTH_DEG, SUN_ELEVATION_DEG));
+  return { town: { houses: field, tanks: tankField(tanks), shade: texels, cuts: skylines(field) }, trees: inShade(trees, sunOn) };
 }
 
 /** The growing in three parts of about the same length (./shares.ts). */
@@ -69,7 +73,11 @@ export const SHARES = {
   park: () => {
     const land = landTexels();
     const { table, ring, far } = farCrowns(land);
-    return { land, crowns: table, foliage: foliageTexels(), ring, trees: treeField(bodies(ring, far)), town: town() };
+    // Every tree has a body: the plants with leaves of their own, whose crowns it fills from afar, and the farther ones of the park and the city.
+    const planes = STREET_TREES.map((p, k) => streetBody(p, turn(k)));
+    const city = town(cityPlan(), planes.filter((t) => t.z > CITY_Z));
+    const bodies = [...[...PARK_PLANTS, ...ring].map((p, k) => parkBody(p, turn(k))), ...planes.filter((t) => t.z <= CITY_Z), ...far, ...city.trees];
+    return { land, crowns: table, foliage: foliageTexels(), ring, trees: treeField(bodies), town: city.town };
   },
   plants: () => {
     const ground = outerGround();
