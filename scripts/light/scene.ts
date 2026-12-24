@@ -10,7 +10,7 @@ import { Timeline } from '../../src/build/timeline.js';
 import { FLOOR_MAPS } from '../../src/model/galleries/index.js';
 import { LAMPS } from '../../src/model/lamps.js';
 import type { Lamp } from '../../src/model/lamps.js';
-import { reflectsOf } from '../../src/model/reflects.js';
+import { isRooted, reflectsOf } from '../../src/model/reflects.js';
 import { SUN_AZIMUTH_DEG, SUN_ELEVATION_DEG, sunDirection } from '../../src/viewer/sun.js';
 import { sunThrough } from '../../src/viewer/light/glazing.js';
 import { cityPlan } from '../../src/planting/city-plan.js';
@@ -122,6 +122,7 @@ export function lightScene(kinds: Kinds, opening: ReadonlySet<string>, alone = f
     const n = Math.floor(trianglesOf(mesh));
     const surface = surfaceOf(material, kinds);
     const stated = reflectsOf(material);
+    const power = isRooted(material) ? 2 : 1;
     const leafy = LEAFY.get(material.name);
     for (let i = 0; i < mesh.instanceMatrix.count; i += 1) {
       matrix.fromArray(mesh.instanceMatrix.array, i * 16);
@@ -151,9 +152,9 @@ export function lightScene(kinds: Kinds, opening: ReadonlySet<string>, alone = f
           corners[o + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
           corners[o + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
           if (paint) {
-            pr += paint.getX(v) / 3;
-            pg += paint.getY(v) / 3;
-            pb += paint.getZ(v) / 3;
+            pr += paint.getX(v) ** power / 3;
+            pg += paint.getY(v) ** power / 3;
+            pb += paint.getZ(v) ** power / 3;
           }
         }
         colours[at] = paint && stated === null ? word(kind, cr * pr, cg * pg, cb * pb) : even;

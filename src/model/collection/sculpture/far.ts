@@ -3,6 +3,7 @@
 import { BufferAttribute, BufferGeometry, MeshStandardMaterial } from 'three';
 
 import type { FormShape } from '../../../build/forms.js';
+import { rooted } from '../../reflects.js';
 import { exhibitLight } from '../exhibit-light.js';
 import type { CatalogueEntry } from '../types.js';
 import { carving, carvingDetail } from './form.js';
@@ -35,7 +36,7 @@ export function carvingGeometry(entry: Pick<CatalogueEntry, 'id' | 'size'>, prep
 }
 
 export function carvingMaterial(name: string): MeshStandardMaterial {
-  const material = new MeshStandardMaterial({ name, vertexColors: true, color: 0xffffff });
+  const material = rooted(new MeshStandardMaterial({ name, vertexColors: true, color: 0xffffff }));
   plainAddress(material);
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = 'attribute vec2 detailFinish;\nvarying vec2 vDetailFinish;\n' + shader.vertexShader

@@ -5,7 +5,10 @@
  * own surface (hair, folds, a break). Masses are kept in flat arrays; `cull` picks those that can matter in a region, and the hot loop reads only them.
  */
 import { clamp, I3 } from './vec.js';
+import { loftAt, sheetAt, STATION } from './loft.js';
 import type { M3, V3 } from './vec.js';
+
+export { STATION };
 
 export const UNION = 0;
 export const CARVE = 1;
@@ -20,8 +23,7 @@ const CONE = 1;
 const BOX = 2;
 const HALF = 3;
 const LOFT = 4;
-/** A loft's station: centre, tangent, side axis, front axis, half width, front depth, back depth, front exponent, back exponent. */
-export const STATION = 17;
+const SHEET = 5;
 /** The frame of a mass that hangs: its y axis straight down. */
 const DOWN: M3 = [
   [1, 0, 0],
@@ -174,6 +176,15 @@ export class Field {
    * along the section's radius, exact on the surface.
    */
   loft(stations: Float64Array, grow = 0, o: MassOptions = {}): number {
+    return this.along(LOFT, stations, grow, o);
+  }
+
+  /** A loft whose sections are wide and flat, or widen fast, or whose ends show: measured to its very surface (./loft.ts `sheetAt`). */
+  sheet(stations: Float64Array, o: MassOptions = {}): number {
+    return this.along(SHEET, stations, 0, o);
+  }
+
+  private along(kind: number, stations: Float64Array, grow: number, o: MassOptions): number {
     const n = Math.floor(stations.length / STATION);
     const e = (n - 1) * STATION;
     const c: V3 = [((stations[0] ?? 0) + (stations[e] ?? 0)) / 2, ((stations[1] ?? 0) + (stations[e + 1] ?? 0)) / 2, ((stations[2] ?? 0) + (stations[e + 2] ?? 0)) / 2];
@@ -184,55 +195,7 @@ export class Field {
       bound = Math.max(bound, Math.hypot((stations[a] ?? 0) - c[0], (stations[a + 1] ?? 0) - c[1], (stations[a + 2] ?? 0) - c[2]) + r);
     }
     this.lofts.push(stations);
-    return this.push(LOFT, c, I3, [this.lofts.length - 1, n, grow], bound, o);
-  }
-
-  private loftAt(s: Float64Array, n: number, grow: number, x: number, y: number, z: number): number {
-    const last = n - 1;
-    const e = last * STATION;
-    const ax = s[0] ?? 0;
-    const ay = s[1] ?? 0;
-    const az = s[2] ?? 0;
-    const bx = (s[e] ?? 0) - ax;
-    const by = (s[e + 1] ?? 0) - ay;
-    const bz = (s[e + 2] ?? 0) - az;
-    // The station whose plane holds the point: from the chord, then two steps along the spine itself.
-    let u = (((x - ax) * bx + (y - ay) * by + (z - az) * bz) / (bx * bx + by * by + bz * bz)) * last;
-    let a = 0;
-    let f = 0;
-    let px = 0;
-    let py = 0;
-    let pz = 0;
-    let along = 0;
-    for (let it = 0; it < 3; it++) {
-      if (u < 0) u = 0;
-      else if (u > last) u = last;
-      const i = u >= last ? last - 1 : Math.floor(u);
-      f = u - i;
-      a = i * STATION;
-      const b = a + STATION;
-      const sx = (s[b] ?? 0) - (s[a] ?? 0);
-      const sy = (s[b + 1] ?? 0) - (s[a + 1] ?? 0);
-      const sz = (s[b + 2] ?? 0) - (s[a + 2] ?? 0);
-      px = x - ((s[a] ?? 0) + sx * f);
-      py = y - ((s[a + 1] ?? 0) + sy * f);
-      pz = z - ((s[a + 2] ?? 0) + sz * f);
-      along = px * ((s[a + 3] ?? 0) + ((s[b + 3] ?? 0) - (s[a + 3] ?? 0)) * f) + py * ((s[a + 4] ?? 0) + ((s[b + 4] ?? 0) - (s[a + 4] ?? 0)) * f) + pz * ((s[a + 5] ?? 0) + ((s[b + 5] ?? 0) - (s[a + 5] ?? 0)) * f);
-      if (it < 2) u += along / Math.sqrt(sx * sx + sy * sy + sz * sz);
-    }
-    const b = a + STATION;
-    const at = (k: number): number => (s[a + k] ?? 0) + ((s[b + k] ?? 0) - (s[a + k] ?? 0)) * f;
-    const qx = px * at(6) + py * at(7) + pz * at(8);
-    const qz = px * at(9) + py * at(10) + pz * at(11);
-    const front = qz >= 0;
-    const w = at(12) + grow;
-    const depth = (front ? at(13) : at(14)) + grow;
-    const nn = front ? at(15) : at(16);
-    const rho = (Math.abs(qx / w) ** nn + Math.abs(qz / depth) ** nn) ** (1 / nn);
-    const dr = rho > 1e-6 ? Math.sqrt(qx * qx + qz * qz) * (1 - 1 / rho) : -Math.min(w, depth);
-    // Past either end the loft is closed flat.
-    const over = u <= 0 ? -along : u >= last ? along : 0;
-    return over > 0 ? (dr > 0 ? Math.sqrt(dr * dr + over * over) : over) : dr;
+    return this.push(kind, c, I3, [this.lofts.length - 1, n, grow], bound, o);
   }
 
   /**
@@ -245,7 +208,7 @@ export class Field {
     const par = this.par;
     for (let i = 0; i < this.count; i++) {
       const kind = this.kind[i];
-      if (this.op[i] !== UNION || (this.tp[i * 6 + 4] ?? 0) > 0 || kind === HALF || kind === LOFT) continue;
+      if (this.op[i] !== UNION || (this.tp[i * 6 + 4] ?? 0) > 0 || kind === HALF || kind === LOFT || kind === SHEET) continue;
       if (!keep([this.bs[i * 4] ?? 0, this.bs[i * 4 + 1] ?? 0, this.bs[i * 4 + 2] ?? 0], this.bs[i * 4 + 3] ?? 0)) continue;
       const b = i * STRIDE_M;
       const p = i * STRIDE_P;
@@ -396,7 +359,10 @@ export class Field {
         break;
       }
       case LOFT:
-        d = this.loftAt(this.lofts[par[p] ?? 0] ?? new Float64Array(STATION * 2), par[p + 1] ?? 2, par[p + 2] ?? 0, x, y, z);
+        d = loftAt(this.lofts[par[p] ?? 0] ?? new Float64Array(STATION * 2), par[p + 1] ?? 2, par[p + 2] ?? 0, x, y, z);
+        break;
+      case SHEET:
+        d = sheetAt(this.lofts[par[p] ?? 0] ?? new Float64Array(STATION * 2), par[p + 1] ?? 2, x, y, z);
         break;
       default: {
         d = qy;

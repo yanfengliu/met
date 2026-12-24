@@ -14,6 +14,8 @@ export interface Work {
   /** Where the finest grain lies when it is not to go over the whole head, whose hair is thick. */
   readonly face?: { readonly c: V3; readonly r: number };
   readonly hands?: readonly V3[];
+  /** How far round each of `hands` that grain goes, when it is not a man's hand. */
+  readonly fist?: number;
   /** How much finer than a whole figure it is cut: a bust, whose rope and folds are as small as a statue's fingers. Head and hands keep their own grain. */
   readonly grain?: number;
   /** Hems or the turned edge of an oval base make its field steeper (./nets.ts). */
@@ -38,12 +40,12 @@ const CELLS: Readonly<Record<Tier, readonly [cell: number, head: number, hand: n
 const LONGEST = 0.06;
 
 /** The figure's skin at one tier, with at most `most` triangles. `coarser` widens the cells: a far form that only shows from farther off wants less. */
-export function cut({ field, extent, head, face, hands = [], grain = 1, steep = false }: Work, tier: Tier, most: number, coarser = 1): Shell {
+export function cut({ field, extent, head, face, hands = [], fist = 0.12, grain = 1, steep = false }: Work, tier: Tier, most: number, coarser = 1): Shell {
   const [whole, forHead, forHand, worth, seam, grid] = CELLS[tier];
   const cell = whole * grain * coarser;
   const foci: Focus[] = [];
   if (head) foci.push({ c: face?.c ?? head.p(0, 0.02, 0), r: face?.r ?? 0.185, fine: forHead * grain, under: head.p(0, -0.145, -0.02), up: head.d(0, 1, 0.12) });
-  for (const c of hands) foci.push({ c, r: 0.12, fine: forHand * grain });
+  for (const c of hands) foci.push({ c, r: fist, fine: forHand * grain });
   const coarse = tier === 'far';
   const shell = net(field, extent, cell, foci, steep ? 2.1 : 1.4, coarse);
   const [c, near] = face ? [face.c, 0.55 * face.r * face.r] : [head?.o ?? [0, 0, 0], head ? 0.036 : 0];

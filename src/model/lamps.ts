@@ -26,6 +26,8 @@ export interface Lamp {
   readonly radius: number;
   readonly aim?: readonly [number, number, number];
   readonly angle?: number;
+  /** Its beam fades evenly from the middle to nothing at `angle`; any other keeps its strength nearly to the edge. */
+  readonly fades?: true;
   /** The page draws what this lamp gives a surface itself: the light field holds only what that surface sends on. */
   readonly live?: true;
 }

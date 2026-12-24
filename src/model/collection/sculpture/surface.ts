@@ -3,6 +3,8 @@
 import { ShaderChunk } from 'three';
 import type { MeshStandardMaterial } from 'three';
 import { grainTile } from '../../finish-grain.js';
+import { kingFunctions } from '../../hunt/hall-king-lamps.js';
+import { kingGrain, kingLight, kingStone } from '../../hunt/hall-king-surface.js';
 import { textureUniform } from '../../texture-uniform.js';
 import { eleusisRelief } from './eleusis-texture.js';
 import { reliefTile } from './slab-light.js';
@@ -56,6 +58,8 @@ const COLOUR = /* glsl */ `
   bool reliefFront = carvingPanel.x > .2;
   bool goldLeaf = carvingPanel.x > .025 && carvingPanel.x < .074;
   bool caseBronze = carvingPanel.x > .09 && carvingPanel.x < .16;
+  bool hallStone = carvingPanel.x > .16 && carvingPanel.x < .2;
+  ${kingStone}
   vec4 reliefPoint;
   if (reliefFront) {
     reliefPoint = eleusisSample(vec2((carvingPanel.x - .25) / .75, carvingPanel.y));
@@ -68,7 +72,7 @@ const COLOUR = /* glsl */ `
   vec3 grit = grainAt(q * 13.16, w) - vec3(.5, .16, .5);
   // Roughly finished ancient stone keeps more mineral stain than a polished marble.
   float stoneAge = smoothstep(.415, .57, vDetailFinish.x);
-  float bronze = smoothstep(.36, .61, vDetailFinish.y);
+  float bronze = hallStone ? 0. : smoothstep(.36, .61, vDetailFinish.y);
   float weather = mix(.25 + .86 * stoneAge, .77, bronze);
   if (reliefFront) weather *= .34;
   // Use the same footprints for height, colour and normal, including
@@ -119,7 +123,7 @@ const COLOUR = /* glsl */ `
 
 const NORMAL = /* glsl */ `
   if (reliefFront) normal = normalize(sculptureFrame * reliefPoint.xyz);
-  vec3 localSlope = sculptureFrame * slope * weather;
+  vec3 localSlope = sculptureFrame * (slope * weather + pleat);
   normal = normalize(normal - (localSlope - normal * dot(normal, localSlope)));
 `;
 
@@ -175,7 +179,7 @@ const covered = (chunk: 'color_pars_vertex' | 'color_pars_fragment'): string => 
 /** The colour and the finish have already been read in the material's vertex shader. */
 export function surface(shader: Shader, material: MeshStandardMaterial, scale: 'far' | 'near' = 'near'): void {
   sculptureShadow(shader);
-  const lamp = exhibitLamp(`sculptureFrame * normalize(vec3(${KEY.join(', ')}))`, 'vec3(3.05, 2.94, 2.73)');
+  const lamp = exhibitLamp(`sculptureFrame * normalize(vec3(${KEY.join(', ')}))`, 'hallStone ? vec3(0.) : vec3(3.05, 2.94, 2.73)');
   shader.uniforms['mineral'] = { value: grainTile() };
   // The distant forms share the coarse relief forever. A near material needs
   // its live slot, which follows uploads and evictions in slab-light.ts.
@@ -184,7 +188,9 @@ export function surface(shader: Shader, material: MeshStandardMaterial, scale: '
   shader.vertexShader = HEAD + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERTEX)
     .replace('#include <color_pars_vertex>', covered('color_pars_vertex'));
   shader.fragmentShader = HEAD + GRAIN + eleusisRelief + shader.fragmentShader
-    .replace(exhibitLight, `${lamp}\n${COURT}`)
+    .replace('void main() {', `${kingFunctions}${kingGrain}\nvoid main() {`)
+    .replace(exhibitLight, `${lamp}\n${COURT}\n${kingLight}`)
+    .replace('metalnessFactor = vDetailFinish.y;', 'metalnessFactor = hallStone ? 0. : vDetailFinish.y;')
     .replace('#include <color_pars_fragment>', covered('color_pars_fragment'))
     .replace('#include <color_fragment>', '#include <color_fragment>\n' + COLOUR)
     .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + NORMAL)

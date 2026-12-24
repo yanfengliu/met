@@ -14,7 +14,7 @@ import { pruned } from './hall-build.js';
 import { gleaming } from './hall-gleam.js';
 import { pictures, type Cell } from './hall-pictures.js';
 import { dishes } from './stair-dishes.js';
-import { signs } from './hall-signs.js';
+import { CUT, signs } from './hall-signs.js';
 
 const SHEET = { width: 2048, height: 2048 } as const;
 const cell = (x: number, y: number, w: number, h: number): Cell => ({ x, y, w, h });
@@ -365,7 +365,7 @@ print.onBeforeCompile = (shader) => {
           vec2 plain = (vMapUv - ${uv(PLAIN.x, PLAIN.y + PLAIN.h)}) / vec2(${(PLAIN.w / SHEET.width).toFixed(6)}, ${(PLAIN.h / SHEET.height).toFixed(6)});
           roughnessFactor = plain.x;
           metalnessFactor = .5 * step(.5, plain.y);
-        }
+        } else if (${CUT.map(inside).join(' || ')}) roughnessFactor = .44;
       #endif`)
     .replace('#include <emissivemap_fragment>', /* glsl */ `
       #include <emissivemap_fragment>
@@ -388,43 +388,25 @@ export interface Stuff {
   readonly metal?: boolean;
 }
 
-/** The share of its colour that a point keeps, by its place in its part's own frame. */
-export type Shade = (x: number, y: number, z: number) => number;
-
 /** Builds geometry for `print` part by part: plain parts in a colour and a stuff, glowing ones, and panels with a cell of the sheet on their face. */
 export class Fittings {
   private readonly builder = new MeshBuilder();
   private readonly colours: number[] = [];
   private readonly uvs: number[] = [];
 
-  private fill(colour: ColorRepresentation, place: (k: number) => readonly [number, number], share?: (k: number) => number): void {
+  private fill(colour: ColorRepresentation, place: (k: number) => readonly [number, number]): void {
     const c = new Color(colour);
     for (let k = this.uvs.length / 2; k < this.builder.vertexCount; k++) {
       const spot = place(k);
-      const s = share?.(k) ?? 1;
-      this.colours.push(c.r * s, c.g * s, c.b * s);
+      this.colours.push(c.r, c.g, c.b);
       this.uvs.push(spot[0] / SHEET.width, 1 - spot[1] / SHEET.height);
     }
   }
 
-  /** Adds what `draw` builds; with a `shade`, says each new point's. */
-  private drawn(draw: (b: MeshBuilder) => void, shade?: Shade): ((k: number) => number) | undefined {
-    if (shade === undefined) {
-      draw(this.builder);
-      return undefined;
-    }
-    const own = new MeshBuilder();
-    draw(own);
-    const [from, part] = [this.builder.vertexCount, own.build()];
-    this.builder.append(part);
-    const p = part.getAttribute('position');
-    return (k) => shade(p.getX(k - from), p.getY(k - from), p.getZ(k - from));
-  }
-
-  plain(colour: ColorRepresentation, stuff: Stuff, draw: (b: MeshBuilder) => void, shade?: Shade): this {
-    const share = this.drawn(draw, shade);
+  plain(colour: ColorRepresentation, stuff: Stuff, draw: (b: MeshBuilder) => void): this {
+    draw(this.builder);
     const spot = [PLAIN.x + PLAIN.w * Math.min(0.97, Math.max(0.03, stuff.rough)), PLAIN.y + PLAIN.h * (stuff.metal === true ? 0.25 : 0.75)] as const;
-    this.fill(colour, () => spot, share);
+    this.fill(colour, () => spot);
     return this;
   }
 
@@ -450,17 +432,6 @@ export class Fittings {
       const [x, y] = corners[k - start] ?? [0, 0];
       return [from.x + 1 + (from.w - 2) * x, from.y + 1 + (from.h - 2) * y];
     });
-    return this;
-  }
-
-  /** Parts that wear a cell all over: `at` gives the place in it of the k-th point that `draw` adds, in the cell's pixels. */
-  worn(from: Cell, tint: ColorRepresentation, at: (k: number) => readonly [number, number], draw: (b: MeshBuilder) => void, shade?: Shade): this {
-    const start = this.uvs.length / 2;
-    const share = this.drawn(draw, shade);
-    this.fill(tint, (k) => {
-      const [x, y] = at(k - start);
-      return [from.x + x, from.y + y];
-    }, share);
     return this;
   }
 

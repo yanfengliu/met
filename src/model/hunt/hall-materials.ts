@@ -9,6 +9,7 @@ import { polished } from '../floor-gloss.js';
 import { palette } from '../palette.js';
 import { underColumns } from './colonnade.js';
 import { archStone, eyeGlass, fineJoints, hallTerrazzo, lightType, matRibs } from './hall-finish.js';
+import { poolLit } from './hall-gleam.js';
 import { sheet, withSheet } from './hall-print.js';
 import { hunt } from './materials.js';
 import { uplit } from './uplights.js';
@@ -68,5 +69,5 @@ export const hall = Object.freeze({
   /** Floor mats, each in a colour of its own; a walker steps over them as over the floor. */
   mat: matRibs(surfaced(flat(Object.assign(matt('huntHallMat', '#ffffff', 1), { vertexColors: true })), 'plaster')),
   /** The floor. */
-  floor: polished(underColumns(hallTerrazzo(surfaced(floor, 'terrazzo')))),
+  floor: poolLit(polished(underColumns(hallTerrazzo(surfaced(floor, 'terrazzo'))))),
 });

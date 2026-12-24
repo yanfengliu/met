@@ -3,7 +3,7 @@ import type { Lamp } from '../../src/model/lamps.js';
 import type { Random } from './random.js';
 import type { Tracer } from './tracer.js';
 
-interface Source { readonly x: number; readonly y: number; readonly z: number; readonly power: readonly [number, number, number]; readonly ax: number; readonly ay: number; readonly az: number; readonly cone: number; readonly near: number; readonly live: boolean }
+interface Source { readonly x: number; readonly y: number; readonly z: number; readonly power: readonly [number, number, number]; readonly ax: number; readonly ay: number; readonly az: number; readonly cone: number; readonly near: number; readonly fades: boolean; readonly live: boolean }
 
 const linear = (v: number): number => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 
@@ -27,7 +27,7 @@ export class LampLight {
       const d = Math.hypot(to[0] - lamp.x, to[1] - lamp.y, to[2] - lamp.z) || 1;
       return {
         x: lamp.x, y: lamp.y, z: lamp.z, power: [candela * r, candela * g, candela * b],
-        ax: (to[0] - lamp.x) / d, ay: (to[1] - lamp.y) / d, az: (to[2] - lamp.z) / d, cone, near: Math.max(0.3, lamp.radius * 2), live: lamp.live === true,
+        ax: (to[0] - lamp.x) / d, ay: (to[1] - lamp.y) / d, az: (to[2] - lamp.z) / d, cone, near: Math.max(0.3, lamp.radius * 2), fades: lamp.fades === true, live: lamp.live === true,
       };
     });
   }
@@ -96,8 +96,11 @@ function reach(s: Source, x: number, y: number, z: number): { d: number; dx: num
   let at = 1 / Math.max(d * d, s.near * s.near);
   if (s.cone > -1) {
     const c = -(dx * s.ax + dy * s.ay + dz * s.az) * u;
-    const t = Math.min(1, Math.max(0, (c - s.cone) / Math.max(0.02, (1 - s.cone) * 0.35)));
-    at *= t * t * (3 - 2 * t);
+    if (s.fades) at *= 2.5 * Math.min(1, Math.max(0, (c - s.cone) / (1 - s.cone))) ** 1.5;
+    else {
+      const t = Math.min(1, Math.max(0, (c - s.cone) / Math.max(0.02, (1 - s.cone) * 0.35)));
+      at *= t * t * (3 - 2 * t);
+    }
   }
   return { d, dx: dx * u, dy: dy * u, dz: dz * u, at };
 }

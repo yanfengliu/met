@@ -13,6 +13,14 @@ export function reflects<T extends Material>(material: T, what: Reflects): T {
   return material;
 }
 
+/** Says of a material that its vertices keep their colours as square roots, which its shader squares: a carving's do (./collection/sculpture/far.ts). */
+export function rooted<T extends Material>(material: T): T {
+  material.userData['rooted'] = true;
+  return material;
+}
+
+export const isRooted = (material: Material): boolean => material.userData['rooted'] === true;
+
 export function reflectsOf(material: Material): Reflects | null {
   return (material.userData['reflects'] as Reflects | undefined) ?? null;
 }

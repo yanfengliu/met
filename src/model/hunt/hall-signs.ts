@@ -1,6 +1,6 @@
 /**
  * What is cut in the stone of the seated king (./hall-pharaoh.ts), drawn on the hall's sheet (./hall-print.ts): columns of signs between ruled lines, as P1 shows
- * them on his pillar and the back of his seat, the pleats of his headcloth, and the label beside him. The signs are common ones in no order; they say nothing.
+ * them on his pillar and the back of his seat and P2 beside his legs, and the label beside him. The signs are common ones in no order; they say nothing.
  */
 import { seededRandom } from '../lib/organic.js';
 import type { Cell, On } from './hall-pictures.js';
@@ -9,12 +9,12 @@ type Ink = CanvasRenderingContext2D;
 const part = (x: number, y: number, w: number, h: number): Cell => ({ x: 1728 + x, y: 1024 + y, w, h });
 
 /** The grounds' brightness: a face that wears one is tinted lighter by as much. */
-export const GROUND = 0.8;
+export const GROUND = 0.64;
 /** Panels of columns, 320 pixels to a metre: the seat's lower back, its upper back either side of the pillar, the pillar, and a strip for the seat's front. */
 export const SIGNS = { seat: part(0, 0, 320, 208), left: part(0, 208, 107, 96), pillar: part(107, 208, 106, 304), right: part(213, 208, 107, 96), front: part(0, 304, 48, 208) } as const;
+/** The parts of the sheet they fill between them, for the polish of the stone round them. */
+export const CUT = [part(0, 0, 320, 304), part(0, 304, 213, 208)] as const;
 export const LABEL = part(214, 306, 106, 60);
-/** Upright grooves, `every` pixels apart. The sheet under them, from y 1427 down, holds the dishes of the cases beside the Grand Staircase. */
-export const PLEATS = { x: 324, y: 1344, w: 620, h: 80, every: 8 } as const;
 
 /** Signs in a box one unit wide and high, y down. */
 const DRAWN: readonly ((ctx: Ink) => void)[] = [
@@ -36,7 +36,7 @@ const DRAWN: readonly ((ctx: Ink) => void)[] = [
 
 /** Cuts lines into the ground: their dark, and the light on their lower lips. */
 function cut(ctx: Ink, wide: number, path: (ctx: Ink) => void): void {
-  for (const [by, tone] of [[wide * 0.75, 'rgba(255, 255, 255, 0.24)'], [0, 'rgba(0, 0, 0, 0.36)']] as const) {
+  for (const [by, tone] of [[wide * 0.8, 'rgba(255, 246, 224, 0.42)'], [0, 'rgba(0, 0, 0, 0.55)']] as const) {
     ctx.save();
     ctx.translate(by, by);
     ctx.strokeStyle = tone;
@@ -60,13 +60,13 @@ function panel(ctx: Ink, on: On, place: Cell, columns: number, random: () => num
       while (y < h - 22) {
         // Two low signs one over the other, two tall ones side by side, or a single one.
         const pair = random() < 0.4;
-        const size = Math.min(step * (pair ? 0.46 : 0.72), h - 8 - y);
+        const size = Math.min(step * (pair ? 0.47 : 0.8), h - 8 - y);
         for (let i = 0; i < (pair ? 2 : 1); i++) {
           const sign = DRAWN[Math.floor(random() * DRAWN.length)];
           if (sign === undefined) continue;
           ctx.save();
-          ctx.translate(3 + step * (k + (pair ? 0.03 + 0.48 * i : 0.14)), y);
-          cut(ctx, 1.9, (c) => { c.scale(size, size); sign(c); c.scale(1 / size, 1 / size); });
+          ctx.translate(3 + step * (k + (pair ? 0.02 + 0.49 * i : 0.1)), y);
+          cut(ctx, 2.5, (c) => { c.scale(size, size); sign(c); c.scale(1 / size, 1 / size); });
           ctx.restore();
         }
         y += size * 0.94 + 2;
@@ -77,7 +77,7 @@ function panel(ctx: Ink, on: On, place: Cell, columns: number, random: () => num
 
 export function signs(ctx: Ink, on: On): void {
   const random = seededRandom(1853);
-  panel(ctx, on, SIGNS.seat, 5, random);
+  panel(ctx, on, SIGNS.seat, 6, random);
   panel(ctx, on, SIGNS.left, 2, random);
   panel(ctx, on, SIGNS.right, 2, random);
   panel(ctx, on, SIGNS.pillar, 2, random);
@@ -88,14 +88,5 @@ export function signs(ctx: Ink, on: On): void {
     ctx.fillText('Seated King', 8, 15);
     ctx.fillStyle = 'rgba(60, 54, 46, 0.5)';
     for (let k = 0; k < 6; k++) ctx.fillRect(8, 22 + 5.6 * k, (w - 16) * (k === 5 ? 0.55 : 0.88 + 0.1 * random()), 1.6);
-  });
-  const grey = Math.round(255 * GROUND);
-  on(ctx, PLEATS, `rgb(${String(grey)}, ${String(grey)}, ${String(grey)})`, (w, h) => {
-    for (let x = 0; x < w; x += PLEATS.every) {
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.26)';
-      ctx.fillRect(x, 0, 2, h);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
-      ctx.fillRect(x + 2, 0, 2, h);
-    }
   });
 }

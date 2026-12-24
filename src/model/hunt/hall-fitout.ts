@@ -1,19 +1,25 @@
 /**
  * The Great Hall's fit-out: the flowers in the four pedimented pier niches, the lamps (./hall-lamps.ts) and the lobby's furniture and signs (./hall-lobby.ts),
- * and, from Kevin Roche's 1970 renovation, the round information desk with the tall arrangement in the vase at its middle (./information-desk.ts).
+ * the seated king (./hall-king.ts), and, from Kevin Roche's 1970 renovation, the round information desk with the tall arrangement in the vase at its middle (./information-desk.ts).
  * Evidence: P1 (Daderot 2020) for the desk, on the axis of the nave, and the flowers; P2 (TheCatalyst31 2025) for the lamps. No step here gives light:
  * ./lamps.ts lists what the light tracer reads.
  */
+import { Matrix4, Vector3 } from 'three';
+
 import type { StepDef } from '../../build/types.js';
+import { carvingGeometry, sculptureMaterial } from '../collection/sculpture/far.js';
+import { carvingDetail } from '../collection/sculpture/form.js';
 import { ProfilePen } from '../lib/index.js';
 import { latheInto } from '../lib/sweep.js';
 import { MAIN, NAVE_MID_Z } from './dims.js';
 import { deskBouquet, nicheBouquet } from './flowers.js';
 import { lazy, pruned } from './hall-build.js';
 import { PIER, SIDES } from './hall-dims.js';
+import { KING_FIGURE } from './hall-king.js';
 import { lamps } from './hall-lamps.js';
 import { lobby } from './hall-lobby.js';
 import { HALL_NICHE } from './hall-niche.js';
+import { kingPlace } from './hall-pharaoh.js';
 import { Fittings, print } from './hall-print.js';
 import { counterStone, DESK, deskContents, deskStone } from './information-desk.js';
 import { hunt } from './materials.js';
@@ -53,6 +59,19 @@ export const fitoutSteps: readonly StepDef[] = [
       }
       lamps(kit);
       lobby(kit);
+    },
+  },
+  {
+    id: 'great-hall-king',
+    chapter: 'hunt-1902',
+    year: '1902',
+    title: 'Seat the granite king in the nave',
+    detail: "A king of dark granite, twice a man's size, sits on the nave's axis facing the desk, under two lamps on the rims of the domes' eyes.",
+    build(kit) {
+      const { id, size, foot, middle } = KING_FIGURE;
+      const [geometry, detail] = [carvingGeometry(KING_FIGURE), carvingDetail(id, size)];
+      if (!geometry || !detail) throw new Error('The seated king has no carving.');
+      kit.addDetailed(geometry, sculptureMaterial, kingPlace().multiply(new Matrix4().makeTranslation(0, foot, middle)).scale(new Vector3(size.w, size.h, size.d)), null, detail);
     },
   },
 ];

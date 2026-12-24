@@ -25,7 +25,7 @@ describe('detail on a relief', () => {
     }
   });
 
-  it('reserves front addresses for the slab and separate codes for the two metal finishes at either scale', () => {
+  it('reserves front addresses for the slab and separate codes for the two metal finishes and the king’s stone at either scale', () => {
     const g = new BufferGeometry();
     const record = { kind: 'sculpture', id: 248899, w: 2, h: 3 };
     expect(reliefAddress(g, { ...record, id: 10909 })).toBe(0);
@@ -50,11 +50,15 @@ describe('detail on a relief', () => {
       const bronze = g.getAttribute('uv');
       expect(reliefAddress(g, { ...record, id: 11998 }, unit)).toBe(10);
       const gilding = g.getAttribute('uv');
+      expect(reliefAddress(g, { ...record, id: 1_000_003 }, unit)).toBe(10);
+      const granite = g.getAttribute('uv');
       for (let j = 0; j < bronze.count; j++) {
         expect(bronze.getX(j)).toBeCloseTo(32 / 255, 5);
         expect(bronze.getY(j)).toBe(0);
         expect(gilding.getX(j)).toBeCloseTo(12 / 255, 5);
         expect(gilding.getY(j)).toBe(0);
+        expect(granite.getX(j)).toBeCloseTo(46 / 255, 5);
+        expect(granite.getY(j)).toBe(0);
       }
     }
   });

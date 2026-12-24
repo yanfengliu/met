@@ -131,10 +131,15 @@ const globes: Lamp[] = BAYS.flatMap((bay) => Array.from({ length: GLOBES.ribs },
 }));
 
 /**
- * The beam on the seated king (./hall-pharaoh.ts), from the north dome's ring of globes: P2 shows his shoulders, his lap and his headcloth's edges bright and his breast dark, so it
- * comes down steeply, and over his right side. The page draws what it gives him itself (./hall-gleam.ts), and the traced light keeps what he and his platform send on.
+ * The two lamps on the seated king (./hall-pharaoh.ts), on the rims of two domes' eyes: on the middle dome's south side, which lights him from in front, and on the north
+ * dome's north side, from behind. P1 gives their places and their strengths: the shadows of his rails and of his platform's edge, on the platform and on the floor, run back
+ * to these rims within three pixels; where he keeps the first lamp off, the floor has a third of the light beside it; and their pool reaches nearly five metres round him,
+ * fading all the way. The page draws what they give him, his platform and the floor itself (./hall-king-lamps.ts); the traced light keeps what those send on.
  */
-export const KING_BEAM: Lamp = { x: 15.6, y: SPRING + GLOBES.y, z: NAVE_MID_Z - 1.9, colour: GOLDEN, lumens: 5200, radius: 0.08, aim: [KING.back - 0.85, MAIN + 1.7, NAVE_MID_Z], angle: 0.08, live: true };
+export const KING_LAMPS: readonly [Lamp, Lamp] = [
+  { x: (BAYS[1]?.x ?? 0) - GLOBES.r, y: SPRING + GLOBES.y - 0.12, z: NAVE_MID_Z, colour: GOLDEN, lumens: 5100, radius: 0.45, aim: [KING.back - 0.9, MAIN + 1, NAVE_MID_Z], angle: 0.18, fades: true, live: true },
+  { x: (BAYS[2]?.x ?? 0) + GLOBES.r, y: SPRING + GLOBES.y - 0.12, z: NAVE_MID_Z, colour: GOLDEN, lumens: 1750, radius: 0.45, aim: [KING.back - 0.9, MAIN + 1, NAVE_MID_Z], angle: 0.205, fades: true, live: true },
+];
 
 /** Every electric light of the Great Hall. */
 export const HALL_LAMPS: readonly Lamp[] = [
@@ -144,7 +149,7 @@ export const HALL_LAMPS: readonly Lamp[] = [
   ...floods,
   ...rows,
   ...spots,
-  KING_BEAM,
+  ...KING_LAMPS,
   ...globes,
 ];
 

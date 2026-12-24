@@ -31,6 +31,7 @@ const FACES: Readonly<Record<number, readonly (readonly [number, number, number,
   247967: [[-.01, .213, 0, .022]],
   11998: [[-.145, 1.855, .16, .145]],
   856959: [[.01, 1.72, .21, .16]],
+  1000003: [[0, 2.45, -.28, .24]],
 };
 /** The part of the limits that holds there. */
 const FACE = .4;

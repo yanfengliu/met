@@ -1,9 +1,10 @@
-/** Detailed sculpture in the American Wing, Gallery 153 and the Roman court. Worker-safe. The two
+/** Detailed sculpture in the American Wing, Gallery 153, the Roman court and the Great Hall. Worker-safe. The two
  * resolutions come from the same poses. Only their sampling density and the finest
  * marks change. Both have exactly the installed extents, with the origin under the work. */
 import type { FormBuilder, FormShape } from '../../../build/forms.js';
 import type { DetailForm, FormRecord } from '../../../build/types.js';
 import { GALLERY_BUSTS } from '../../core/gallery-busts.js';
+import { KING_FIGURE } from '../../hunt/hall-king.js';
 import type { Size } from '../types.js';
 import { bacchante } from './bacchante.js';
 import { amazon } from './amazon.js';
@@ -68,9 +69,10 @@ export const CARVINGS: Readonly<Record<number, Carving>> = Object.freeze({
   ...ROMAN_CARVINGS,
 });
 
-/** Carvings that stand for no catalogued object: the two busts before Tiepolo's Triumph. */
-const UNLISTED: Readonly<Record<number, Carving>> = Object.fromEntries(GALLERY_BUSTS.map(({ id, triangles, reach, build }) => [id, { build, triangles, reach }]));
-const carvingOf = (id: number): Carving | undefined => CARVINGS[id] ?? UNLISTED[id];
+/** Carvings that stand for no catalogued object: the two busts before Tiepolo's Triumph and the seated king of the Great Hall. */
+export const UNLISTED = [...GALLERY_BUSTS, KING_FIGURE] as const;
+const OTHERS: Readonly<Record<number, Carving>> = Object.fromEntries(UNLISTED.map(({ id, triangles, reach, build }) => [id, { build, triangles, reach }]));
+const carvingOf = (id: number): Carving | undefined => CARVINGS[id] ?? OTHERS[id];
 
 /** The worker drops the placement scale and works directly in metres. */
 export function carvingDetail(id: number, { w, h, d }: Size): DetailForm | undefined {

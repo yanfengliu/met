@@ -1,20 +1,23 @@
-/** The Eleusinian relief's front and two metal finishes. Most other carvings use zero
- * addresses. The first quarter of the horizontal address range is reserved for that
- * sentinel and the two finish codes. Quantization is below 0.01 texel in the 449 × 673 field. */
+/** The Eleusinian relief's front, two metal finishes and the seated king of the Great Hall. Most other
+ * carvings use zero addresses. The first quarter of the horizontal address range is reserved for that
+ * sentinel and the three codes. Quantization is below 0.01 texel in the 449 × 673 field. */
 import { BufferAttribute, DataTexture, LinearFilter, LinearMipmapLinearFilter } from 'three';
 import type { BufferGeometry, MeshStandardMaterial } from 'three';
 
 import type { ReliefField } from '../../../build/forms.js';
 import type { FormRecord } from '../../../build/types.js';
+import { KING_FIGURE } from '../../hunt/hall-king.js';
 import { texelsOf } from '../../prepared.js';
 import { ELEUSIS_HEIGHT, ELEUSIS_WIDTH, eleusisTile } from './eleusis-texture.js';
 
+/** The gilding, the patinated cast in its case, and the king's stone, which has lamps of its own. */
+const CODES: Readonly<Record<number, number>> = { 247967: 32, 11998: 12, [KING_FIGURE.id]: 46 };
+
 export function reliefAddress(g: BufferGeometry, record: FormRecord, unit = false): number {
-  if (record.id === 247967 || record.id === 11998) {
-    // Distinguish the gilding from the patinated cast in its case. Keep
-    // the two-byte address on the same material at both resolutions.
+  const code = CODES[Number(record.id)];
+  if (code !== undefined) {
+    // Keep the two-byte address on the same material at both resolutions.
     const codes = new Uint8Array(g.getAttribute('position').count * 2);
-    const code = record.id === 247967 ? 32 : 12;
     for (let i = 0; i < codes.length; i += 2) codes[i] = code;
     g.setAttribute('uv', new BufferAttribute(codes, 2, true));
     return codes.byteLength;

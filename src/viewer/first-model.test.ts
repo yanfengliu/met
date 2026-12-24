@@ -39,7 +39,7 @@ import { LocalHelper } from './helpers.testing.js';
 afterEach(() => { vi.restoreAllMocks(); });
 
 /** The carved works whose far forms the page asks for: `CARVINGS` (../model/collection/sculpture/form.ts). */
-const CARVED = 42;
+const CARVED = 43;
 
 describe('the first model', () => {
   it('takes no carving and no armour in a step it collects ahead', () => {

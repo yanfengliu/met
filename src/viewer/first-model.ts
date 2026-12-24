@@ -15,9 +15,8 @@ import { BOUNDS, FLOOR_ROOMS, installations } from '../model/collection/floor-ca
 import { ON_VIEW } from '../model/collection/on-view.js';
 import { shadeFloor } from '../model/collection/paving.js';
 import { carvingGeometry, PAIRED } from '../model/collection/sculpture/far.js';
-import { carvingDetail } from '../model/collection/sculpture/form.js';
+import { carvingDetail, UNLISTED } from '../model/collection/sculpture/form.js';
 import { standShadows } from '../model/collection/sculpture/stand.js';
-import { GALLERY_BUSTS } from '../model/core/gallery-busts.js';
 import { galleryCasters } from '../model/core/gallery-hang.js';
 import { cardTexts } from '../model/core/gallery-labels.js';
 import { SHADE } from '../model/core/gallery-shade.js';
@@ -36,7 +35,7 @@ import type { Helpers } from './helpers.js';
 /** Milliseconds the page builds before it hears what its helpers say, so that none waits long for its next piece of work. */
 const HEARS = 12;
 
-const HELPED = new Set(['skylights-2023', 'engelhard-sculpture', 'armor-court-parade', 'engelhard-loggia', 'dendur-platform', 'dendur-gate', 'dendur-temple', 'medieval-galleries']);
+const HELPED = new Set(['skylights-2023', 'engelhard-sculpture', 'armor-court-parade', 'engelhard-loggia', 'dendur-platform', 'dendur-gate', 'dendur-temple', 'medieval-galleries', 'great-hall-king']);
 /** Whether a step holds what helpers make: a carved work, as the hand-picked collection's steps and the American Wing court do, the parade's armours, the loggia's glass, the Temple of Dendur's stones, or the medieval galleries. */
 export const needsHelp = (step: StepDef): boolean => step.id.startsWith('collection-') || HELPED.has(step.id);
 
@@ -54,7 +53,7 @@ export const askForMedieval = (helpers: Helpers): Promise<unknown> =>
 
 /** Asks the helpers for every carved work and armour, the longest first by the triangles their detailed forms declare. The second of a pair is drawn with the first one's form, so nobody is asked for it. */
 export function askForCarvings(helpers: Helpers): Promise<unknown> {
-  const works = [...ON_VIEW, ...GALLERY_BUSTS].flatMap((entry) => {
+  const works = [...ON_VIEW, ...UNLISTED].flatMap((entry) => {
     if (PAIRED[entry.id] !== undefined) return [];
     const detail = carvingDetail(entry.id, entry.size);
     return detail === undefined ? [] : [{ weight: detail.triangles, ask: () => helpers.ask('carve', detail.record).then((form) => carvingGeometry(entry, form)) }];
