@@ -22,14 +22,14 @@ import { LIVE, RODS, ROW } from './draw/material.js';
 import { Cloths, People } from './draw/people.js';
 import { girthsOf, writeShade } from './draw/shade.js';
 import type { Girths } from './draw/shade.js';
-import { HALL, OUTSIDE, museumPlan } from './plan.js';
+import { Meeting } from './meeting.js';
+import { HALL, museumPlan } from './plan.js';
 import { Poser } from './rig/pose.js';
 import type { Shoe } from './rig/gait.js';
 import { B, RIGHT_LEG } from './rig/skeleton.js';
 import { Rig } from './rig/skin.js';
 import { F } from './sim/person.js';
 import type { Person } from './sim/person.js';
-import type { Visitor } from './sim/steer.js';
 import { figureOf } from './wear/figures.js';
 
 /** What the page tells the visitors in each frame. */
@@ -40,8 +40,6 @@ export interface Moment {
   /** Steps of 1/60 s to take now, and how far the picture stands past the last of them toward the next, from 0 to 1. No steps and the same share hold everyone still. */
   readonly steps: number;
   readonly share: number;
-  /** Seconds since the last picture. */
-  readonly seconds: number;
   /** Height of the section cut, or null without one. */
   readonly cut: number | null;
 }
@@ -75,8 +73,8 @@ const COMING = 0.9, APART = 0.6;
 const BODY = 1.05, SHADED = 2.7;
 /** Farther away than this people are too small to matter, and the marks under them sooner. */
 const FARTHEST = 420, MARKED = 45;
-/** The eye is somebody's if it is this high over a floor; nearer than this to someone's body it does not see them. */
-const EYES = [0.7, 2.3] as const, TOUCH = [0.3, 0.55] as const;
+/** Nearer than this to someone's body the eye does not see them. */
+const TOUCH = [0.3, 0.55] as const;
 
 const smooth = (a: number, b: number, v: number): number => {
   const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
@@ -138,6 +136,7 @@ export class Visitors {
   private readonly members: readonly Member[];
   private readonly crowd: Crowd;
   private readonly plan = museumPlan();
+  private readonly meeting = new Meeting(this.plan);
   private readonly cloths = new Cloths();
   private readonly ground: Ground;
   private readonly rigs = { man: new Rig(figureOf('man').body.figure), woman: new Rig(figureOf('woman').body.figure) };
@@ -174,8 +173,6 @@ export class Visitors {
   private lastShare = -1;
   private readonly last = new Float64Array(34);
   private readonly eye = new Vector3();
-  private readonly cameFrom = new Vector3(Infinity, 0, 0);
-  private readonly going = { x: 0, z: 0, vx: 0, vz: 0, floor: OUTSIDE };
   private readonly on: Spread = { flat: [0, 0, 0, 0], tilt: [0, 0] };
   private readonly legs: readonly [Leg, Leg] = [leg(), leg()];
   private readonly girths: readonly Girths[];
@@ -225,16 +222,16 @@ export class Visitors {
       this.birth = this.crowd.begin(this.seed);
       this.owed = 0;
     }
-    this.cameFrom.set(Infinity, 0, 0);
-    this.going.vx = this.going.vz = 0;
+    this.meeting.restart();
     this.lastShare = -1;
   }
 
   /** Brings the crowd up to this frame. Says whether the picture has to be drawn again, and whether the moving things' shadows have to. */
   frame(m: Moment): 'none' | 'seen' | 'shadows' {
-    const from = performance.now(), { crowd, people } = this, { steps, share } = m, visitor = this.still === null ? this.visitor(m) : undefined;
-    if (people === undefined || !this.sent) return this.prepare(steps, visitor, from);
-    for (let i = 0; i < steps; i++) crowd.step(visitor);
+    const from = performance.now(), { crowd, people } = this, { steps, share } = m;
+    if (people === undefined || !this.sent) return this.prepare(steps, from);
+    for (let i = 0; i < steps; i++) crowd.step(this.meeting.who);
+    if (this.still === null) this.meeting.look(crowd.ticks, m.camera.position);
     const coming = this.still === null && this.age < COMING + APART;
     if (coming) this.age += Math.min(0.05, Math.max(0, from - this.lastFrame) / 1000);
     this.lastFrame = from;
@@ -264,7 +261,7 @@ export class Visitors {
   }
 
   /** Gets everyone there, a little with each frame; a still picture waits for them and needs no such care. */
-  private prepare(steps: number, visitor: Visitor | undefined, from: number): 'none' | 'seen' {
+  private prepare(steps: number, from: number): 'none' | 'seen' {
     const { crowd, people, root } = this, still = this.still !== null, time = (): boolean => still || performance.now() - from < SLICE;
     // They live from the page's first frame on, whether or not there is anything yet to draw them with: what the page has stepped they catch up with.
     this.owed += steps;
@@ -275,7 +272,7 @@ export class Visitors {
     }
     while (this.birth !== null && time()) if (this.birth.next().done === true) this.birth = null;
     if (this.birth !== null) return 'none';
-    for (; this.owed > 0 && time(); this.owed--) crowd.step(visitor);
+    for (; this.owed > 0 && time(); this.owed--) crowd.step();
     if (people === undefined) {
       if (this.stock === undefined || !this.linked || this.owed > 0) return 'none';
       this.enter(this.stock);
@@ -339,22 +336,6 @@ export class Visitors {
     people.body.before = (sun) => { this.turn(people, sun, true); };
     people.hair.before = (sun) => { this.turn(people, sun, false); };
     this.root.add(people.body);
-  }
-
-  /** The one who looks, if the eye is as high over a floor as somebody's. People make way for them. */
-  private visitor({ camera, seconds }: Moment): Visitor | undefined {
-    const { x, y, z } = camera.position, { going, cameFrom } = this, floor = z < SCREEN_Z ? HALL : OUTSIDE;
-    if (seconds > 0) {
-      const dx = (x - cameFrom.x) / seconds, dz = (z - cameFrom.z) / seconds, put = !(Math.hypot(dx, dz) < 12), k = Math.min(1, seconds * 10);
-      going.vx = put ? 0 : going.vx + (dx - going.vx) * k;
-      going.vz = put ? 0 : going.vz + (dz - going.vz) * k;
-    }
-    cameFrom.copy(camera.position);
-    going.x = x;
-    going.z = z;
-    going.floor = floor;
-    const inside = floor === HALL ? Math.abs(x) < 36 && z > -38 : Math.abs(x) < 110 && z < 32, over = y - (this.plan.floors[floor]?.height(x, z) ?? 0);
-    return inside && over > EYES[0] && over < EYES[1] ? going : undefined;
   }
 
   /** Finds out who is in view, and how large. */

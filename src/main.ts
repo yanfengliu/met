@@ -198,7 +198,7 @@ async function boot({ mount, drawn, surrounded }: Boot, helpers: Helpers): Promi
     (m) => viewer.animate(m.seconds),
     (m) => {
       if (m.again) life?.restart();
-      return life?.frame({ ...m, height: viewer.renderer.domElement.height, seconds: m.since }) ?? 'none';
+      return life?.frame({ ...m, height: viewer.renderer.domElement.height }) ?? 'none';
     },
   ]);
   // The setting is read once and then heard, never asked again each frame: Chrome sends no change for one that a script has already read.

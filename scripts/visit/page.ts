@@ -15,7 +15,7 @@ interface Control {
 }
 type Host = Window & typeof globalThis & { visit: Control };
 /** The crowd's facts, as a page with visitors gives them. */
-type Life = { life?: { count: number; digest: string } | null };
+type Life = { life?: { count: number; digest: string; ready: boolean } | null };
 
 /** Call before the page is opened. */
 export async function takeClock(page: Page, door: string): Promise<void> {
@@ -74,8 +74,10 @@ export async function takeClock(page: Page, door: string): Promise<void> {
       return native((now) => {
         // Exact sixtieths from the first frame on, so that no run starts its walk with an odd remainder of a step.
         time = time === 0 ? now : time + 1000 / 60;
-        const walk = window.__met?.walk;
-        if (window.__shotReady && walk?.mode === 'walk' && !walk.preparing) visit.frozen = true;
+        const met = window.__met;
+        // The crowd is made over the page's first seconds and then catches up with the clock: only once it has does each run start from the same people.
+        const people = (met as Life | undefined)?.life?.ready ?? true;
+        if (window.__shotReady && met?.walk.mode === 'walk' && !met.walk.preparing && people) visit.frozen = true;
         job(time);
       });
     };

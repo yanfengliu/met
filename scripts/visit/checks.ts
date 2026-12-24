@@ -103,6 +103,16 @@ export function reaches(shares: Shares, wanted: number): number | null {
   return null;
 }
 
+/** How far the exposure falls back from the highest it has had, at most, in stops, over `samples`: what a visitor would see as the room dimming again. */
+export function fallsBack(samples: readonly { readonly stops: number }[]): number {
+  let highest = -Infinity, most = 0;
+  for (const { stops } of samples) {
+    highest = Math.max(highest, stops);
+    most = Math.max(most, highest - stops);
+  }
+  return most;
+}
+
 /** The least share from the first that is `wanted` on; null when none is. */
 export function leastAfter(shares: Shares, wanted: number): number | null {
   const from = shares.findIndex((s) => s.share >= wanted);

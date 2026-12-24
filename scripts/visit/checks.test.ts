@@ -1,7 +1,7 @@
 /** The visit's own arithmetic (./checks.ts, ./route.ts): each measure against a case worked by hand, and each check able to fail. */
 import { describe, expect, it } from 'vitest';
 
-import { apart, crossed, crowdAgrees, leastAfter, median, percentile, reaches, shownShare, stopsApart, within } from './checks.js';
+import { apart, crossed, crowdAgrees, fallsBack, leastAfter, median, percentile, reaches, shownShare, stopsApart, within } from './checks.js';
 import type { Sample } from './checks.js';
 import { DRAGS, KEYS, SECONDS, dragAt } from './route.js';
 
@@ -38,6 +38,11 @@ describe('an eye that settles', () => {
     expect(reaches(shares.slice(0, 2), 0.9)).toBeNull();
     expect(leastAfter(shares.slice(0, 2), 0.9)).toBeNull();
     expect(reaches([{ after: 0.25, share: 0.95 }], 0.9)).toBe(0.25);
+  });
+
+  it('is caught dimming a room it has opened to', () => {
+    expect(fallsBack([1, 1.5, 2, 2, 3].map((stops) => ({ stops })))).toBe(0);
+    expect(fallsBack([1, 2, 1.7, 2.5, 2.4].map((stops) => ({ stops })))).toBeCloseTo(0.3, 9);
   });
 });
 

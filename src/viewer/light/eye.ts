@@ -9,7 +9,7 @@ import { SUN_LIGHT } from './daylight.js';
 
 /** Time for about two thirds of a change, in seconds: into light, and into the dark. Real eyes and cameras take longer in the dark; this is what a visitor waits for. */
 export const TO_LIGHT = 0.28;
-export const TO_DARK = 0.5;
+export const TO_DARK = 0.55;
 /** How much of a change of light the eye makes up for: all of it would hide that the hall is dimmer than the street. */
 const FOLLOWS = 0.87;
 /** The light (./gaze.ts) that a settled eye draws as `KEY`: across the avenue, facing the sunlit front. */

@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { Crowd } from './crowd.js';
 import type { Habit, Party } from './crowd.js';
+import { Meeting } from './meeting.js';
 import { FRONT, HALL, OUTSIDE, museumPlan } from './plan.js';
 import type { Frame, Person } from './sim/person.js';
 import type { Visitor } from './sim/steer.js';
@@ -66,6 +67,27 @@ describe('the crowd', () => {
       return crowd.digest();
     });
     expect(new Set(ends).size).toBe(1);
+  });
+
+  it('meets one who walks through it the same at 30 and at 60 frames a second, whatever the last digits of their place', () => {
+    // Up to the desk, round it and on, at 1.4 m a second, as the walk brings the eye there.
+    const eye = (seconds: number): { x: number; y: number; z: number } => ({ x: 0.4 + 2.6 * Math.min(1, seconds / 4), y: 5.71, z: -4 - 1.4 * seconds });
+    const ends = [60, 30, 60].map((rate, n) => {
+      const crowd = new Crowd(plan, company(), 3), clock = new MuseumClock(), meeting = new Meeting(plan);
+      for (let i = 1; i <= 8 * rate; i++) {
+        for (let k = clock.frame(1 / rate).steps; k > 0; k--) crowd.step(meeting.who);
+        const { x, y, z } = eye(i / rate);
+        meeting.look(crowd.ticks, { x: x + n * 3e-13, y, z: z - n * 2e-13 });
+      }
+      expect(meeting.who?.floor).toBe(HALL);
+      expect(meeting.who?.vz).toBeCloseTo(-1.4, 3);
+      return crowd.digest();
+    });
+    expect(new Set(ends).size).toBe(1);
+    // And they do take notice: without anybody there the same steps bring them elsewhere.
+    const alone = new Crowd(plan, company(), 3);
+    run(alone, 8);
+    expect(alone.digest()).not.toBe(ends[0]);
   });
 
   it('keeps apart, keeps moving and keeps the lanes open, over twenty seeds', () => {

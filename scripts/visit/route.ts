@@ -50,7 +50,7 @@ export interface Still {
 export const STILLS: readonly Still[] = [
   { name: 'front', query: 'view=ref-front-axis', patches: { attic: [720, 240, 880, 285], frieze: [700, 325, 790, 332], lunette: [780, 410, 820, 460], doorGlass: [740, 575, 760, 600], niche: [590, 480, 615, 500] } },
   { name: 'landing', query: 'cam=2.2,5.6,8,0,6.2,-1.2' },
-  { name: 'hall-north', query: 'view=int-great-hall-floor-north', patches: { wallTop: [100, 330, 200, 420], endLunette: [700, 240, 900, 350], litArch: [1190, 60, 1230, 250], behindScreen: [520, 600, 560, 720] } },
+  { name: 'hall-north', query: 'view=int-great-hall-floor-north', patches: { wallTop: [380, 455, 520, 490], endLunette: [879, 253, 1090, 358], litArch: [1380, 42, 1446, 187], behindScreen: [714, 582, 747, 661] } },
   { name: 'doors-shut', query: 'cam=1.4,5.71,-9.5,0,5.1,-1.7&doors=closed' },
   { name: 'doors-open', query: 'cam=1.4,5.71,-9.5,0,5.1,-1.7&doors=open' },
   { name: 'under-the-dome', query: 'cam=3.5,5.71,-12.2,-3,9.5,-24' },
@@ -65,6 +65,7 @@ export const PHOTOGRAPHS: Readonly<Record<string, { readonly photo: number; read
   'front doorGlass': { photo: 0.09, most: 0.3 },
   'front niche': { photo: 0.53, least: 0.4, most: 0.7 },
   'hall-north endLunette': { photo: 0.44, least: 0.25, most: 0.6 },
-  'hall-north litArch': { photo: 2.2, least: 1.4 },
+  // On the photograph's October day the windows gave 2.25 times this day's light (the plan's round 13).
+  'hall-north litArch': { photo: 2.2, least: 0.9 },
   'hall-north behindScreen': { photo: 0.09, most: 0.45 },
 };

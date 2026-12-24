@@ -5,7 +5,7 @@ import { Worker } from 'node:worker_threads';
 
 import { describe, expect, it } from 'vitest';
 
-import { ClearSky } from '../../src/viewer/light/daylight.js';
+import { ClearSky, SUN_LIGHT } from '../../src/viewer/light/daylight.js';
 import { FIELD_OPEN } from '../../src/viewer/light/field-shape.js';
 import { FieldReader, PROBE_FLOATS, probesOf } from '../../src/viewer/light/field.js';
 import type { Grid } from '../../src/viewer/light/field.js';
@@ -67,12 +67,12 @@ function windowed(max: Triple, low: readonly [number, number], high: readonly [n
 }
 
 /** Bakes the light of `walls`, and reads it as the page does. */
-async function bake(walls: Walls, grid: Grid, bounces: number, glassGain = 1): Promise<{ reader: FieldReader; probes: Float32Array }> {
+async function bake(walls: Walls, grid: Grid, bounces: number, glassGain = 1, toSun: Triple = [0, 1, 0]): Promise<{ reader: FieldReader; probes: Float32Array }> {
   const count = probesOf(grid);
   const shared = (length: number): Float32Array => new Float32Array(new SharedArrayBuffer(length * 4));
   const buffers = [shared(count * PROBE_FLOATS), shared(count * PROBE_FLOATS)] as const;
   const job: Job = {
-    set: treeOf(Float32Array.from(walls.corners), Uint32Array.from(walls.words)), toSun: [0, 1, 0], lamps: [], rooms: { minX: 0, minZ: 0, width: 0, depth: 0, cell: 1, floors: [] },
+    set: treeOf(Float32Array.from(walls.corners), Uint32Array.from(walls.words)), toSun, lamps: [], rooms: { minX: 0, minZ: 0, width: 0, depth: 0, cell: 1, floors: [] },
     grids: [grid], open: FIELD_OPEN, rays: 192, extra: 0, seed: 1, lampGain: 1, ceilings: [0, 0, 0], fit: true, only: null, glassGain,
     doubt: shared(count), struck: new Uint8Array(new SharedArrayBuffer(count)), buffers, worker: 0, workers: 1,
   };
@@ -200,6 +200,42 @@ describe('the light bake in a room whose answer is known', () => {
     const seen = at(out, 9) - at(plain, 9);
     expect(seen).toBeGreaterThan(0.02);
     expect(seen / (at(less, 9) - at(more, 9))).toBeCloseTo(4, 1);
+  });
+
+  it('raises what the sun\'s patch behind a window sends on with the rest of the daylight, but not a patch under a roof of glass', async () => {
+    const at = (made: { probes: Float32Array }): number => made.probes[probeOf(3, 2, 2) + 4] ?? 0;
+    const roofed: Walls = { corners: [], words: [] };
+    box(roofed, [0, 0, 0], [8, 4, 6], true, KIND.sheet, 0);
+    roofed.words[6] = roofed.words[7] = ((KIND.glass << 24) | PAINT) >>> 0;
+    for (const [room, toSun, gain] of [[windowed([8, 4, 6], [0.5, 1], [3.5, 5], KIND.glass), [Math.SQRT1_2, Math.SQRT1_2, 0], 4], [roofed, [0, 1, 0], 1]] as const) {
+      const floor: Walls = { corners: [...room.corners, 1, 0.05, 1, 1, 0.05, 5, 7, 0.05, 5, 1, 0.05, 1, 7, 0.05, 5, 7, 0.05, 1], words: [...room.words, (KIND.sheet << 24) | PAINT, (KIND.sheet << 24) | PAINT] };
+      const [bare, more, pale, raised] = await Promise.all([bake(room, grid, 0, 1, toSun), bake(room, grid, 0, 4, toSun), bake(floor, grid, 0, 1, toSun), bake(floor, grid, 0, 4, toSun)]);
+      expect(at(pale) - at(bare)).toBeGreaterThan(0.01);
+      expect((at(raised) - at(more)) / (at(pale) - at(bare))).toBeCloseTo(gain, 2);
+    }
+  });
+
+  it('lights a room by the sun\'s patch on its floor, small as it is, to every probe what a sum over the patch gives', async () => {
+    const toSun = [Math.SQRT1_2, Math.SQRT1_2, 0] as const;
+    const room = windowed([8, 4, 6], [1.6, 2.5], [2.6, 3.5], KIND.glass);
+    // The window stands in the wall where x is 8, so the beam at 45 degrees lands on the pale floor, 5 cm up, from x 5.45 to 6.45.
+    const pale: Walls = { corners: [...room.corners, 1, 0.05, 1, 1, 0.05, 5, 7, 0.05, 5, 1, 0.05, 1, 7, 0.05, 5, 7, 0.05, 1], words: [...room.words, (KIND.sheet << 24) | PAINT, (KIND.sheet << 24) | PAINT] };
+    const night = windowed([8, 4, 6], [1.6, 2.5], [2.6, 3.5], KIND.glass);
+    const [lit, bare] = await Promise.all([bake(pale, grid, 0, 1, toSun), bake(night, grid, 0, 1, toSun)]);
+    const sent = (SUN_LIGHT[1] * Math.SQRT1_2 * channel(PAINT, 0) ** 2) / Math.PI;
+    for (const [x, y, z] of [[2, 1, 1], [3, 2, 2], [4, 3, 3], [6, 2, 4], [5, 1, 3], [1, 3, 5]] as const) {
+      let sum = 0;
+      for (let i = 0; i < 40; i += 1) for (let j = 0; j < 40; j += 1) {
+        // A probe stands in the middle of its metre.
+        const [dx, dy, dz] = [4.95 + (i + 0.5) / 40 - x, -0.45 - y, 2 + (j + 0.5) / 40 - z];
+        const square = dx * dx + dy * dy + dz * dz;
+        sum += (sent * -dy) / Math.sqrt(square) / square / 1600 / (4 * Math.PI);
+      }
+      // The floor also sends on the little sky that it sees; the net across the beam is a tenth of a metre wide.
+      const at = probeOf(x, y, z) + 4;
+      expect(((lit.probes[at] ?? 0) - (bare.probes[at] ?? 0)) / sum, `at ${String([x, y, z])}`).toBeGreaterThan(0.93);
+      expect(((lit.probes[at] ?? 0) - (bare.probes[at] ?? 0)) / sum, `at ${String([x, y, z])}`).toBeLessThan(1.07);
+    }
   });
 
   it('a house across the avenue hides the sky behind it and throws no shadow, as on the page', () => {

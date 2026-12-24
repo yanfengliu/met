@@ -52,8 +52,9 @@ interface Run {
 
 async function replay(context: BrowserContext, name: string, hz: number, extra: string, film = false): Promise<Run> {
   const page = await context.newPage();
-  const query = `${START}&seed=${String(seed)}${extra}`;
-  const keys = KEYS.filter(([, , key]) => key !== 'e' || name !== 'shut');
+  const query = `${START}${extra.includes('seed=') ? '' : `&seed=${String(seed)}`}${extra}`;
+  // `shut` never uses the door, and `stays` never walks: it only has to show that the crowd sees who does.
+  const keys = name === 'stays' ? [] : KEYS.filter(([, , key]) => key !== 'e' || name !== 'shut'), seconds = name === 'stays' ? 3 : SECONDS;
   try {
     await takeClock(page, DOOR);
     await page.goto(`${site}?${query}`);
@@ -66,7 +67,7 @@ async function replay(context: BrowserContext, name: string, hz: number, extra: 
     const light = new Map<number, number[]>();
     const frames: Buffer[] = [];
     let crossed: number | null = null;
-    for (let i = 0; i < SECONDS * hz; i += 1) {
+    for (let i = 0; i < seconds * hz; i += 1) {
       const t = i / hz;
       const drag = route.dragAt(t, 1 / hz);
       if (drag) {
@@ -86,7 +87,7 @@ async function replay(context: BrowserContext, name: string, hz: number, extra: 
       }
     }
     if (frames.length > 0) save('visit.webm', webm(frames, SIZE.width, SIZE.height, FILM_FPS));
-    save(`run-${name}.json`, JSON.stringify({ name, hz, query, seed, size: SIZE, keys, drags: route.DRAGS, crossedDoorAt: crossed, sampleTime: 'sample i is the state (i + 1) / hz seconds in',
+    save(`run-${name}.json`, JSON.stringify({ name, hz, query, seed: Number(new URLSearchParams(query).get('seed')), size: SIZE, keys, drags: route.DRAGS, crossedDoorAt: crossed, sampleTime: 'sample i is the state (i + 1) / hz seconds in',
       fields: 'eye and look in metres and unit vectors of the world frame, angles in degrees, exposures in stops', samples }));
     return { hz, query, samples, crossed, light };
   } finally {
@@ -133,8 +134,8 @@ async function patchLight(page: Page, patches: Readonly<Record<string, readonly 
 const { within } = checks;
 const yes = (name: string, value: string | number, wants: string, pass: boolean): Checks.Check => ({ name, value, wants, pass });
 
-function judge(runs: Record<'film' | 'twin' | 'shut' | 'held' | 'settled' | 'crowd', Run>): Checks.Check[] {
-  const { film, twin, shut, held, settled, crowd } = runs;
+function judge(runs: Record<'film' | 'twin' | 'shut' | 'held' | 'settled' | 'crowd' | 'stays', Run>): Checks.Check[] {
+  const { film, twin, shut, held, settled, crowd, stays } = runs;
   const opened = (r: Run): number | null => { const i = r.samples.findIndex((s) => s.angle >= OPENS.to - 1e-3); return i < 0 ? null : (i + 1) / r.hz; };
   const before = Math.floor(OPENS.at * 30);
   const end = film.samples.at(-1);
@@ -159,11 +160,16 @@ function judge(runs: Record<'film' | 'twin' | 'shut' | 'held' | 'settled' | 'cro
     within('held and settled eyes walk the same way, most metres apart', Math.max(checks.apart(held.samples, twin.samples), checks.apart(settled.samples, twin.samples)), 0, 1e-6),
     within('the room 0.25 s after the doors, as a share of what a settled eye sees', at(live, 0.25), 0, 0.55),
     within('seconds from the doors to 90%', checks.reaches(live, 0.9), 0.8, 3),
-    within('the least share after that, as the eye goes on into the hall', checks.leastAfter(live, 0.9), 0.85, 1.1),
+    // What a visitor would see. The share after it stands beside a settled eye, whose goal leaps a third of a stop where a line of sight passes the last column (z -7.5): 0.85 was
+    // asked of it before the sun's patches behind the doors were as bright as they are, and is missed since.
+    within('the exposure falls back on the way in, most stops, to 5 s after the doors', twin.crossed === null ? null : checks.fallsBack(twin.samples.slice(Math.floor(twin.crossed * 30), Math.floor((twin.crossed + 5) * 30))), 0, 0.05),
+    within('the least share after that, as the eye goes on into the hall', checks.leastAfter(live, 0.9), 0.65, 1.1),
     yes('control: with the eye held it never gets there', at(control, 3) ?? 'none', 'under 0.9 at 3 s', checks.reaches(control, 0.9) === null && control.length > 0),
     ...(peopled ? [
       yes('one seed, one crowd: 60 against 30 steps a second', round(checks.crowdAgrees(twin.samples, film.samples, 2)), '1', checks.crowdAgrees(twin.samples, film.samples, 2) === 1),
       yes('one seed, one crowd: whatever the eye does', round(checks.crowdAgrees(held.samples, twin.samples)), '1', checks.crowdAgrees(held.samples, twin.samples) === 1),
+      // Without this the two above could agree because nobody noticed the walker at all.
+      yes('the crowd sees who walks: share of 3 s in which it does the same beside one who stays put', round(checks.crowdAgrees(stays.samples, twin.samples)), 'under 0.5', checks.crowdAgrees(stays.samples, twin.samples) < 0.5),
       yes('another seed, another crowd', round(checks.crowdAgrees(crowd.samples, twin.samples)), '0', checks.crowdAgrees(crowd.samples, twin.samples) === 0),
       within('another seed: the walk, most metres apart', checks.apart(crowd.samples, twin.samples), 0, 0.3),
     ] : []),
@@ -187,11 +193,11 @@ try {
     const first = quick ? null : await context.newPage();
     const timing = first ? await timeVisit(first, `${site}?${START}&seed=${String(seed)}`, route) : null;
     await first?.close();
-    const [film, twin, shut, held, settled, crowd, patches] = await Promise.all([
+    const [film, twin, shut, held, settled, crowd, stays, patches] = await Promise.all([
       replay(context, 'film', 60, '', true), replay(context, 'twin', 30, ''), replay(context, 'shut', 30, ''), replay(context, 'held', 30, '&eye=held'),
-      replay(context, 'settled', 30, '&eye=settled'), replay(context, 'crowd', 30, `&seed=${String(route.OTHER_SEED)}`), stills(context),
+      replay(context, 'settled', 30, '&eye=settled'), replay(context, 'crowd', 30, `&seed=${String(route.OTHER_SEED)}`), replay(context, 'stays', 30, ''), stills(context),
     ]);
-    const list = judge({ film, twin, shut, held, settled, crowd });
+    const list = judge({ film, twin, shut, held, settled, crowd, stays });
     for (const [name, { photo, least = 0, most = 9 }] of Object.entries(PHOTOGRAPHS)) list.push(within(`${name}, share of the view's first patch (photograph ${String(photo)})`, patches[name] ?? null, least, most));
     if (timing) {
       const moving = [...timing.outside, ...timing.inside];

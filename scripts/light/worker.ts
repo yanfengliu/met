@@ -14,6 +14,7 @@ import type * as PanesModule from './pane-light.js';
 import type * as RandomModule from './random.js';
 import type * as SightModule from './sight.js';
 import type * as StandModule from './stand.js';
+import type * as PatchesModule from './sun-patches.js';
 import type * as TracerModule from './tracer.js';
 import type { TriangleSet } from './tracer.js';
 import type { LightScene } from './scene.js';
@@ -28,6 +29,7 @@ const { WindowLight } = await load<typeof WindowsModule>('./window-light.ts');
 const { Outdoors } = await load<typeof OutdoorsModule>('./outdoors.ts');
 const { Views, fitBox } = await load<typeof SightModule>('./sight.ts');
 const { Stands } = await load<typeof StandModule>('./stand.ts');
+const { SunPatches } = await load<typeof PatchesModule>('./sun-patches.ts');
 const { ClearSky, GROUND_ALBEDO, SUN_LIGHT } = await load<typeof Daylight>('../../src/viewer/light/daylight.ts');
 const { FieldReader, LIFT, PROBE_FLOATS, REACH } = await load<typeof FieldModule>('../../src/viewer/light/field.ts');
 
@@ -168,6 +170,9 @@ const AXES = [[-1, 0, 0], [1, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1
 
 const stands = new Stands(tracer, job.set, LIFT, evenly(120, job.seed + 2), evenly(24, job.seed + 3));
 const views = new Views(2 * 8 * 120 + 27);
+// The beam is raised as the rest of the daylight behind a window is, though the page draws it as it falls: what it lights there sends on by daylight's measure.
+const raised = [SUN_LIGHT[0] * job.glassGain, SUN_LIGHT[1] * job.glassGain, SUN_LIGHT[2] * job.glassGain] as const;
+const patches = new SunPatches(tracer, job.set, open, KIND, job.toSun, (i) => stands.normal(i), raised, (word, c) => channel(word, 16 - 8 * c));
 
 /**
  * How far a probe that stands on `stand` sees along each axis, in grid steps from its grid point `at`: the middle one of five rays side by side, so that a thin post
@@ -236,8 +241,8 @@ function send(x: number, y: number, z: number, dx: number, dy: number, dz: numbe
   struck[2] = pz;
   const cosine = nx * job.toSun[0] + ny * job.toSun[1] + nz * job.toSun[2];
   if (cosine > 0 && tracer.clear(px, py, pz, job.toSun[0], job.toSun[1], job.toSun[2], FAR)) {
-    // The beam that falls into a room gains nothing (the page draws it as it is), so it has nothing to lose.
-    const beam = outside && !there ? job.glassGain : 1;
+    // The page draws the beam as it is, so on its way out it has no gain to lose. What its patches behind the windows send into the room, ./sun-patches.ts has counted.
+    const beam = there ? 1 : outside ? job.glassGain : patches.byWindow() ? 0 : 1;
     for (let k = 0; k < 3; k += 1) day[k] = ((SUN_LIGHT[k] ?? 0) * cosine * (tracer.tint[k] ?? 0) * (back[k] ?? 0) * beam) / Math.PI;
   }
   if (ray === 'again') return 'surface';
@@ -308,6 +313,7 @@ function gather(slot: number, index: number): void {
       sum[2] += ((day[1] ?? 0) * share) ** 2;
     });
     for (const [n, once, squares] of sums.values()) aimedDoubt += Math.max(0, squares - (once * once) / n);
+    aimedDoubt += patches.aim(x, y, z, random, (light, dx, dy, dz) => { put(light, dx, dy, dz, fixed, at, 1); });
   }
   // Sun and sky, summed over every ray sent; the rest over the first ones.
   const base = slot * 14;
@@ -452,6 +458,7 @@ function check(from: Float32Array, points: Float32Array, rays: number): Float32A
       }
       sum += (day[1] ?? 0) + (own[1] ?? 0);
     }
+    if (!outside) patches.aim(x, y, z, random, (light, dx, dy, dz) => { sum += 4 * rays * light[1] * Math.max(0, n[0] * dx + n[1] * dy + n[2] * dz); });
     reader.irradiance(x, y, z, n[0], n[1], n[2], e);
     out[i / 3] = e[1] ?? 0;
     // Inside a solid, or in a gap between two walls, nobody sees it.
