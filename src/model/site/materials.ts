@@ -72,8 +72,8 @@ export const siteMaterials = Object.freeze({
   lampGlobe: uncut(surface('siteLampGlobe', '#f1eee4', 0.35, true)),
   /** Park paths: the light asphalt of the orthophoto. */
   pathAsphalt: trodden(uncut(surface('sitePathAsphalt', '#7b7974', 0.95, false))),
-  /** The 2014 plaza's granite paving, a mid grey (src/planting/pave-material.ts). */
-  plazaGranite: slabbed(uncut(surface('sitePlazaGranite', '#686664', 0.84, false))),
+  /** The 2014 plaza's granite paving, a cool grey (src/planting/pave-material.ts): 0.28 of the light of the attic's sunlit wall (Schneider 2019). */
+  plazaGranite: slabbed(uncut(surface('sitePlazaGranite', '#5d5e5f', 0.84, false))),
   /** The fountains' dark granite squares, wet: brown-grey where the water leaves them bare (Hałun 2023). */
   darkGranite: surfaced(uncut(surface('siteDarkGranite', '#443f3a', 0.55, false)), 'granite'),
   /** Fountain jets as plain streams of clear water. Transparent, so it never casts shadows. */

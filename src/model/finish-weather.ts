@@ -6,8 +6,9 @@
  * holds still at a distance; carved stone brings its own soot (src/model/hunt/carve.ts), because only its maker knows where its hollows are.
  * Evidence: Schneider 2019 (front-axis, zoomed): courses 0.47 m high with fine joints, some dark and some pale; stones of the pedestals from pale to
  * brown, streaked under their edges; the uncarved blocks and the gutters grey to black in the same light that leaves the attic's wall pale; granite steps
- * with dark joints about 2 m apart, a quarter as light as the attic's wall. The reflectances are estimates: sound limestone 0.45 to 0.5, blackened stone
- * 0.05, treads 0.18, their edges 0.2 and the risers under them 0.11.
+ * with dark joints about 2 m apart. Against the attic's sunlit wall, the film curve taken back out of both pictures, it shows the shafts and the wall by the
+ * doors at 0.59, the links at 0.56, the rough blocks and the pedestals at 0.46, the podium at 0.43, the steps at 0.31, the plaza at 0.28 and the gutters at
+ * 0.15. The reflectances that give that are estimates: sound limestone 0.45 to 0.5, blackened stone 0.03, treads 0.17, their edges 0.19 and the risers 0.1.
  * All limestone and granite in the museum links this code, indoors too, and the page cannot start before it is linked (./finishes.ts), so it is written
  * short: straight ramps where a curve would not show, choices instead of products of steps, and one sum for each ledge.
  */
@@ -144,9 +145,6 @@ export const weatheredAshlar = /* glsl */ `
   float seed = stoneSeed(ring ? vec2(floor(fan) + 31., 7.) : floor(q));
   vec2 stone = whole * (vec2(seed, fract(seed * 61.7)) - .5);
 
-  // Indoors: the plain course, as it was laid.
-  vec3 plain = diffuseColor.rgb * (1. + cloud * .15 + fleck * .16 + stone.x * .094 - .38 * seam);
-
   // On the front: the strands are read along whatever runs level there, a wall or a moulding, and round a shaft along both its directions. A rough stone
   // leans a little everywhere, so its face is read along the way it mostly runs.
   vec2 turning = axis.xz + fwidth(vBuildingNormal.xz);
@@ -160,27 +158,33 @@ export const weatheredAshlar = /* glsl */ `
   float top = ramp(.45, .75, vBuildingNormal.y);
   float patches = texture(finishGrain, (top > .5 ? p.xz : vec2(along, p.y)) * .061 + .2).r - .5;
   float grit = texture(finishGrain, uv * 4.3).b - .5;
-  float uneven = 1.2 * patches + .3 * cloud;
+  float uneven = 1.2 * patches + .3 * cloud + split * (.6 * fleck + .7 * grit);
+
+  // Indoors: the plain course, as it was laid. Its joints are filled here and open there (#160).
+  vec3 plain = diffuseColor.rgb * (1. + cloud * .17 + fleck * .16 + stone.x * .11 - seam * clamp(.3 + 1.6 * patches, .08, .55));
+
   // The pedestals' stones are the most unlike: replaced ones pale, old ones brown.
   bool pavilion = abs(p.x) < 32.;
-  stone *= pavilion && p.z > .4 && amid(p.y, vec2(${span(LANDING_Y - 0.02, 5.32)})) ? vec2(.34, .2) : vec2(.15, .09);
-  float tone = stone.x + .07 * vBlock + dot(vec4(patches, cloud, fleck, grit), vec4(.2, .12, .14, .1));
+  stone *= pavilion && p.z > .4 && amid(p.y, vec2(${span(LANDING_Y - 0.02, 5.32)})) ? vec2(.34, .2) : vec2(.2, .12);
+  float tone = stone.x + .07 * vBlock + dot(vec4(patches, cloud, fleck, grit), vec4(.24, .16, .2, .18));
   float hue = stone.y + .1 * patches;
-  float mortar = -.42 + .52 * ramp(.43, .59, grain.r + patches);
+  float mortar = -.55 + .6 * ramp(.43, .59, grain.r + patches);
   vec3 worn = diffuseColor.rgb * PATINA * (1. + tone + seam * mortar) * (1. + hue * vec3(.5, 0., -1.));
 
-  // A film of city dust over everything, thickest at the street; the attic, open to the rain, is the cleanest. The entablature's breaks stand out into the
-  // traffic's air, and shelter themselves.
-  vec3 height = clamp((p.y - vec3(5., 17.8, 21.6)) * vec3(.5, 2.5, 5.), 0., 1.);
-  worn = mix(worn, CRUST * 2., (1. - height.z) * (.58 - .41 * height.x + (p.z > .3 ? .18 * height.y : 0.)));
+  // A film of city dust over everything, thickest at the street; some stones hold more of it than others, and the rain thins it in strands. The attic, open to it, is the cleanest.
+  // The pavilion's shafts stand in more rain than the walls behind them, and its entablature's breaks stand out into the traffic's air and shelter themselves.
+  vec3 height = clamp((p.y - vec3(5.3, 17.8, 21.6)) * vec3(.6, 2.5, 5.), 0., 1.);
+  float film = (p.y < ${f(LANDING_Y - 0.02)} ? .73 : .66) + (p.z > .5 ? .15 * height.y - .44 * height.x : pavilion ? -.24 * height.x - .23 * height.y : -.46 * height.x);
+  worn = mix(worn, CRUST * 2., clamp((1. - height.z) * film * (.9 - 1.1 * stone.x + .5 * patches + .3 * run + .4 * grit), 0., .95));
 
   float soot = vCarving.x;
   // Heavy soot closes to a crust; where it is thin the strands wash it into streaks.
-  float dirt = max(0., soot * (.95 + .35 * soot + uneven * (1.25 - soot) + 1.9 * (1. - soot) * (run - .3)));
-  dirt = min(dirt, .98 - .0324 / max(.18, dirt - .62));
-  // Where a crust stands upright, as on the gutters, showers rinse threads of it pale again.
-  float rinsed = ramp(.53, .67, .45 * texture(finishGrain, vec2(along * .17 + .7, p.y * .03)).r + .55 * texture(finishGrain, vec2(along * 2.3, p.y * .06)).r);
-  dirt *= 1. - .32 * rinsed * ramp(.42, .73, soot) * (1. - top) * (1. - split);
+  float dirt = max(0., soot * (.95 - .14 * split + .35 * soot + uneven * (1.25 - soot) + 1.9 * (1. - soot) * (run - .3)));
+  dirt = min(dirt, .985 - .018 / max(.1, dirt - .62));
+  // Where a crust stands upright, as on the gutters, showers rinse it a little paler, in threads of every width that lose themselves on their way down.
+  float rinsed = ramp(.45, .8, .55 * texture(finishGrain, vec2(along * .23 + .7, p.y * .21)).r + .45 * texture(finishGrain, vec2(along * .83, p.y * .34)).r);
+  rinsed *= ramp(.42, .73, soot) * (1. - top) * (1. - split);
+  dirt *= 1. - .07 * rinsed;
   // Plain ledges, which no maker marked, grow dark on top; under them the rain draws its strands.
   float clean = 1. - max(dirt, soot < .001 ? top * (p.y > 4.3 ? .62 + uneven : .2) : 0.);
   clean *= 1. - clamp(1.35 * run * ledges(p, abs(spoke.x)) * (1. - top), 0., .8);
@@ -188,7 +192,7 @@ export const weatheredAshlar = /* glsl */ `
   float splash = p.y < 5. ? exp(-max(0., pavilion && p.y > ${f(LANDING_Y - 0.02)} ? (p.y - ${f(LANDING_Y)}) * 4.55 : 2. * p.y)) : 0.;
   clean *= 1. - splash * (.34 + uneven);
   // The crust is uneven itself: dense where it is old, thin where it has scaled or the rain has worn it.
-  worn = mix(CRUST * max(.4, .69 + uneven + .5 * grit + .9 * run), worn, clamp(clean, .02, 1.));
+  worn = mix(CRUST * max(.25, .3 + .39 * split + uneven + .5 * grit + .7 * mix(run, 1., rinsed)), worn, clamp(clean, .012, 1.));
 
   diffuseColor.rgb = mix(plain, worn, front);
   polish = front * .08 * (1. - clean);
@@ -229,7 +233,7 @@ export const weatheredGranite = /* glsl */ `
   float upright = -.06 - .2 * run + .25 * ramp(.035, .02, ${f(RISER)} - drop) - .3 * ramp(.05, 0., drop);
   float worn = 1. + .17 * cut + .5 * patches + .1 * nosing - .2 * corner - .5 * seam + (tread ? 0. : upright);
   if (flight || paving || inner) {
-    diffuseColor.rgb *= worn * (tread && inner ? vec3(.86, .88, .915) : vec3(.53, .543, .563));
+    diffuseColor.rgb *= worn * (tread && inner ? vec3(.86, .88, .915) : vec3(.49, .503, .522));
     polish = .05 * corner - .08 * nosing + .1 * seam;
   }
 `;

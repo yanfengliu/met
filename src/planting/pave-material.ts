@@ -65,7 +65,7 @@ const KINDS = {
     vec3 own = paveHash(slab + 71.);
     vec2 edge = vec2(.3 - abs(p.x - .6 * (row + .5)), .6 - abs(along - 1.2 * (slab.y + .5)));
     // Three quarries' greys, and every slab a little its own.
-    vec3 tone = vec3(.149, .145, .138) * (.88 + .24 * own.x) * (1. + (own.y - .5) * vec3(.026, 0., -.03));
+    vec3 tone = vec3(.121, .124, .127) * (.88 + .24 * own.x) * (1. + (own.y - .5) * vec3(.026, 0., -.03));
     vec2 q = p + own.xy * 7.;
     vec4 speck = texture2D(paveGrain, q * 1.27);
     tone *= 1. + .5 * (speck.b - .5) + .2 * (texture2D(paveGrain, q * 3.9).b - .5) + .14 * (broad.r - .5) + .1 * (middle.r - .5);
