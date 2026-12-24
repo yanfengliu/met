@@ -22,3 +22,14 @@ export function givesWay<T extends Material>(material: T): T {
 
 /** The fountains' moment, seconds on the page's clock: 0 is the still picture. */
 export const FOUNTAINS_AT = { value: 0 };
+
+/**
+ * The same clock run round every BEAT seconds, for whatever moves fast in the water: a shader's numbers have some seven digits, and hours into a visit a drop at
+ * eight metres a second would jump by centimetres. Everything that reads it comes round in BEAT seconds too, so the turn does not show.
+ */
+export const BEAT = 64;
+export const FOUNTAINS_BEAT = {
+  get value(): number {
+    return FOUNTAINS_AT.value % BEAT;
+  },
+};

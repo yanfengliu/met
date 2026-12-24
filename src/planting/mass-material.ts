@@ -6,6 +6,7 @@
 import { Color, DoubleSide, FrontSide, MeshStandardMaterial } from 'three';
 
 import { grainTile } from '../model/finish-grain.js';
+import { CORNER_SHARE } from './corner-share.js';
 import { CROWN_LIGHT, CROWN_REACH } from './crown-light.js';
 import type { Rgb } from './crown.js';
 import { LEAVES } from './presence.js';
@@ -22,11 +23,10 @@ const DENSE_AT = 130;
 
 /**
  * `near` is the share of its size a mass keeps close by: 0 for open crowns, more for dense evergreens, whose dark insides it then is; `far` its share from
- * afar; `dark` what is left of its colour under the leaves near by.
+ * afar; `dark` what is left of its colour under the leaves near by. `loose` for a mass whose faces stand apart (`frayed` in ./wood.ts): they throw their
+ * shade whichever way they lean.
  */
-export function massMaterial(name: string, colour: Rgb, near = 0, far = 0.72, dark = near > 0 ? 0.08 : 0.58): MeshStandardMaterial {
-  // An open crown's faces stand loose (./wood.ts) and throw their shade whichever way they lean.
-  const loose = near === 0;
+export function massMaterial(name: string, colour: Rgb, near = 0, far = 0.72, dark = near > 0 ? 0.08 : 0.58, loose = near === 0): MeshStandardMaterial {
   const material = new MeshStandardMaterial({ name, color: new Color(colour[0], colour[1], colour[2]), roughness: 0.95, metalness: 0, alphaMap: loose ? frayedTile() : shadeTile(), alphaTest: 0.5, side: loose ? DoubleSide : FrontSide });
   // Landscape: the section cut leaves it whole, and a walker passes through leaves.
   material.userData['sectionCut'] = false;
@@ -37,6 +37,7 @@ export function massMaterial(name: string, colour: Rgb, near = 0, far = 0.72, da
     shader.uniforms['massNear'] = { value: near };
     shader.uniforms['massFar'] = { value: far };
     shader.uniforms['massDark'] = { value: dark };
+    shader.uniforms['massLoose'] = { value: loose ? 1 : 0 };
     shader.uniforms['massGrain'] = { value: grainTile() };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 anchor;\nuniform float leavesShown;\nuniform float massNear;\nuniform float massFar;\nvarying vec3 vMass;\nvarying vec3 vMassOut;\nvarying vec3 vMassReach;\nvarying float vMassDark;')
@@ -59,7 +60,7 @@ export function massMaterial(name: string, colour: Rgb, near = 0, far = 0.72, da
         vMassOut = normalMatrix * vMassOut;
         vMassReach = mat3(modelMatrix) * vMassReach;`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float massNear;\nuniform float massDark;\nuniform sampler2D massGrain;\nvarying vec3 vMass;\nvarying vec3 vMassOut;\nvarying vec3 vMassReach;\nvarying float vMassDark;\n' + CROWN_REACH)
+      .replace('#include <common>', '#include <common>\nuniform float massNear;\nuniform float massDark;\nuniform float massLoose;\nuniform sampler2D massGrain;\nvarying vec3 vMass;\nvarying vec3 vMassOut;\nvarying vec3 vMassReach;\nvarying float vMassDark;\n' + CROWN_REACH)
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${CROWN_LIGHT}`)
       .replace('#include <map_fragment>', /* glsl */ `
         crownReach = vMassReach + .5 * normalize(vMassReach + vec3(0., 1e-3, 0.));
@@ -74,10 +75,12 @@ export function massMaterial(name: string, colour: Rgb, near = 0, far = 0.72, da
       // The holes are the shadows' alone; an evergreen's inside is frayed with them, finer, where a lump turns from the eye. An open crown's lumps have holes as large as sprays, which
       // blur shut with distance.
       .replace('#include <alphamap_fragment>', /* glsl */ `
-        if (massNear * vMassDark > 0. && texture2D(alphaMap, vAlphaMapUv * 2.7).g < 1.02 * smoothstep(.85, .3, dot(normalize(vMassOut), normalize(vViewPosition)))) discard;
-        if (massNear == 0. && vMassDark == 0. && texture2D(alphaMap, vAlphaMapUv).g < .5) discard;
+        if (massNear * vMassDark > 0. && massLoose == 0. && texture2D(alphaMap, vAlphaMapUv * 2.7).g < 1.02 * smoothstep(.85, .3, dot(normalize(vMassOut), normalize(vViewPosition)))) discard;
+        if (massLoose == 1. && (massNear > 0. || vMassDark == 0.) && texture2D(alphaMap, vAlphaMapUv).g < .5) discard;
         if (massNear == 0. && vMassDark > 0. && .5 * (texture2D(massGrain, vMass.xy * .47 + vMass.z * .31).r + texture2D(massGrain, vMass.zy * .43 - vMass.x * .37).r) < .44) discard;`)
       .replace('#include <alphatest_fragment>', '')
+      // The crown's own dark is drawn above, so of the page's corners it takes the share its leaves do (./corner-share.ts).
+      .replace('#include <opaque_fragment>', `#include <opaque_fragment>\ngl_FragColor.a *= mix(1., ${CORNER_SHARE.toFixed(2)}, vMassDark);`)
       // Either side of a loose face is lit as the crown is there.
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.;\nvec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;')
       // Leaves in the shade of leaves show no gloss.

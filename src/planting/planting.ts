@@ -14,6 +14,7 @@ import type { CrownMesh } from './crown.js';
 import { LeafLayer, SHARES, StemLayer } from './leaf-layer.js';
 import type { Tint } from './leaf-layer.js';
 import { PARK_LEAVES, STEMS_TO, leafMaterial } from './leaf-material.js';
+import type { Thinning } from './leaf-material.js';
 import type { LeafClock } from './leaf-material.js';
 import type { PlantedShape } from './plants.js';
 import { LEAVES } from './presence.js';
@@ -36,6 +37,8 @@ const STIRS_TO = 42;
 
 /** The beds' leaves are a third of a tree's sprays, and thin out so much nearer. */
 const SMALL = 2.4;
+/** The two magnolias stand beside the steps, where the eye rests: they keep all their leaves to 39 m, and lose them faster beyond. */
+const LASTING: Thinning = { nearer: 2.2, power: 2 };
 
 /** The leaves of each shape of each kind. */
 export interface Leaves {
@@ -70,11 +73,11 @@ export class Planting extends LOD {
     this.name = 'planting';
     this.sight = sight;
     const broad = leafMaterial({ name: 'leaves', rough: 0.52 }, this.clock);
-    const evergreen = leafMaterial({ name: 'leaves-evergreen', rough: 0.36, under: [0.062, 0.042, 0.026], thin: 0.12 }, this.clock);
+    const evergreen = leafMaterial({ name: 'leaves-evergreen', rough: 0.33, under: [0.062, 0.042, 0.026], thin: 0.12, gloss: 1.6, crowned: 0.2, thins: LASTING }, this.clock);
     this.plant('grove-planes', leaves.planes, masses(GROVE_PLANES), 'plaza-grove-trees', GROVE_PLANTS, street, broad, SHARES.street);
     this.plant('allee-lindens', leaves.lindens, masses(ALLEE_LINDENS), 'plaza-allees', ALLEE_PLANTS, [], broad, SHARES.close);
     this.plant('park-trees', leaves.park, masses(PARK_WOOD), 'site-trees-park', PARK_PLANTS, ring, leafMaterial({ name: 'leaves-park', rough: 0.56, ends: PARK_LEAVES, own: true }, this.clock), SHARES.wide, 1, PARK_LEAVES.to);
-    this.plant('front-magnolias', leaves.magnolias, masses(FRONT_MAGNOLIAS), 'plaza-grove-trees', MAGNOLIA_PLANTS, [], evergreen, SHARES.close);
+    this.plant('front-magnolias', leaves.magnolias, masses(FRONT_MAGNOLIAS), 'plaza-grove-trees', MAGNOLIA_PLANTS, [], evergreen, SHARES.street, 1, Infinity, LASTING);
     this.plant('beds', leaves.beds, BED_SHRUBS, 'plaza-groves', BED_PLANTS, [], leafMaterial({ name: 'leaves-low', rough: 0.52, small: SMALL }, this.clock), SHARES.low, SMALL);
     this.stand('ring-stems', PARK_WOOD, ring, siteMaterials.bark, shadedBark);
     this.stand('street-stems', GROVE_PLANES, street, siteMaterials.barkPlane);
@@ -82,11 +85,11 @@ export class Planting extends LOD {
   }
 
   /** One layer for each shape of a kind, whose masses in the model are `masses`: the model's own trees, then those outside it. */
-  private plant(name: string, leaves: readonly CrownMesh[], masses: readonly BufferGeometry[], step: string, model: readonly PlantedShape[], outside: readonly PlantedShape[], material: Material, shares: readonly number[], small = 1, end = Infinity): void {
+  private plant(name: string, leaves: readonly CrownMesh[], masses: readonly BufferGeometry[], step: string, model: readonly PlantedShape[], outside: readonly PlantedShape[], material: Material, shares: readonly number[], small = 1, end = Infinity, thins?: Thinning): void {
     masses.forEach((mass, k) => {
       const [own, mesh] = [model.filter((p) => p.shape === k), leaves[k]];
       if (mesh === undefined) return;
-      const layer = new LeafLayer(`${name}-${String(k)}`, mesh, material, [...own, ...outside.filter((p) => p.shape === k)], shares, small, end);
+      const layer = new LeafLayer(`${name}-${String(k)}`, mesh, material, [...own, ...outside.filter((p) => p.shape === k)], shares, small, end, thins);
       this.kinds.push({ layer, own: own.length, step, mass, model: null });
       this.add(layer);
     });

@@ -91,6 +91,8 @@ export const siteMaterials = Object.freeze({
   foliage: surfaced(landscapeCopy(palette.foliage, 'siteFoliage'), 'foliage'),
   /** The site's tree trunks: the ridged grey-brown of lindens, elms and oaks. */
   bark: barkMaterial('siteBark', 'ridged'),
+  /** The magnolias' stems, which stand near black in the shade of their own leaves (Hałun 2023). */
+  barkMagnolia: barkMaterial('siteBarkMagnolia', 'ridged', [0.42, 0.34, 0.27]),
   /** The London planes' flaking bark: cream and olive among grey. */
   barkPlane: barkMaterial('siteBarkPlane', 'plane'),
   /** Curbs, plaza kerbs and benches: grey granite, a shade lighter than the paving. */
@@ -122,7 +124,7 @@ export const siteMaterials = Object.freeze({
   /** The park trees' masses. Where the page draws leaves they only throw shade: the bodies of src/planting/far-trees.ts stand for them from afar. */
   crownPark: massMaterial('siteFoliagePark', [0.058, 0.09, 0.016], 0, 0),
   /** The magnolias' masses, which stay near by too: the dark inside of a dense evergreen. */
-  crownMagnolia: massMaterial('siteFoliageMagnolia', [0.02, 0.036, 0.013], 0.72),
+  crownMagnolia: massMaterial('siteFoliageMagnolia', [0.02, 0.036, 0.013], 0.56, 0.72, 0.7, true),
   /** The beds' shrubs, dark inside in the same way. */
   crownShrub: massMaterial('siteFoliageShrub', [0.034, 0.06, 0.02], 0.8, 0.86, 0.5),
 });

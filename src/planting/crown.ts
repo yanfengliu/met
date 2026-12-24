@@ -10,7 +10,7 @@ import { ballOf, indexOf } from './arrays.js';
 import type { Arrays } from './arrays.js';
 import { limbs } from './branches.js';
 import type { Branches, Clump } from './branches.js';
-import { cellUv } from './leaf-atlas.js';
+import { cellUv, leafSpaces } from './leaf-atlas.js';
 import type { CellName, CellUv } from './leaf-atlas.js';
 import { twig } from './twigs.js';
 
@@ -35,8 +35,8 @@ export interface Foliage {
   readonly depth: number;
   /** Twigs thinner than this are drawn with the leaves; the rest stand in the model. */
   readonly twig: number;
-  /** Whorls of stiff leaves at the shoots' ends, as a magnolia's: three fans of leaves round each shoot and one seen from above, `length` across, all over clumps `flat` times as high as they are wide. */
-  readonly whorls?: { readonly flat: number };
+  /** Whorls of `leaves` single stiff leaves at the shoots' ends, as a magnolia's, all over clumps `flat` times as high as they are wide; two leaves then count as one card. */
+  readonly whorls?: { readonly flat: number; readonly leaves: number };
   /** A clipped crown: no spray reaches past this box, its middle over the stem. */
   readonly box?: { readonly x: number; readonly z: number; readonly low: number; readonly high: number };
 }
@@ -124,6 +124,23 @@ export class CardWriter {
     this.triangle(first, first + 4, first + 3);
     this.triangle(first + 1, first + 2, first + 5);
     this.triangle(first + 1, first + 5, first + 4);
+  }
+
+  /** One flat leaf from `base` along `d`, `l` long and `w` to either side, its front toward `face`: half a card's triangles. `foot` is what is left of its light at its stalk. */
+  leaf(base: Vector3, d: Vector3, side: Vector3, l: number, w: number, shell: Vector3, cell: CellUv, rank: number, sky: number, phase: number, tint: Rgb, foot: number): void {
+    const first = this.v;
+    for (let row = 0; row < 2; row += 1) {
+      const light = row === 0 ? foot : 1;
+      const own: Rgb = [tint[0] * light, tint[1] * light, tint[2] * light];
+      for (let end = -1; end <= 1; end += 2) {
+        this.vertex(
+          base.x + d.x * l * row + side.x * w * end, base.y + d.y * l * row + side.y * w * end, base.z + d.z * l * row + side.z * w * end,
+          base.x, base.y, base.z, shell.x, shell.y, shell.z, cell.u + cell.w * (0.5 + 0.5 * end), cell.v + cell.h * row, rank, sky * light, phase, 0, own,
+        );
+      }
+    }
+    this.triangle(first, first + 1, first + 3);
+    this.triangle(first, first + 3, first + 2);
   }
 
   build(cards: number): CrownMesh {
@@ -228,9 +245,6 @@ function shoots(tree: Branches, depth: number): Shoot[] {
   return out;
 }
 
-/** Cards in a whorl. */
-const WHORL_CARDS = 4;
-
 /**
  * A clipped crown: no spray reaches past its box, but for a few shoots grown out since the last cut. Half of them crowd the box's faces, where the shears
  * make a tree thicken, and lie along them.
@@ -269,18 +283,20 @@ function clip(place: Float32Array, way: Float32Array, count: number, length: num
   }
 }
 
-/** How shoots stand on the outsides of the clumps: their depth in one, from and to, as shares of its radius; its height against its width; how much each strays from straight out. */
+/** How shoots stand on the outsides of the clumps: their depth in one, from and to, as shares of its radius; its height against its width; how much each strays from straight out; the share of those turned in to the crown's middle that are left out. */
 interface Coat {
   readonly deep: readonly [number, number];
   readonly flat: number;
   readonly stray: number;
+  readonly bare?: number;
 }
 
 /** An open crown's outer shoots. */
 const OPEN_COAT: Coat = { deep: [0.42, 0.86], flat: 0.74, stray: 1.3 };
 
 /** Puts the chosen shoots on the clumps' outsides, where the light is, leaving none inside a neighbour. */
-function cover(place: Float32Array, way: Float32Array, chosen: readonly number[], clumps: readonly Clump[], { deep, flat, stray }: Coat, random: () => number): void {
+function cover(place: Float32Array, way: Float32Array, chosen: readonly number[], clumps: readonly Clump[], { deep, flat, stray, bare = 0 }: Coat, random: () => number): void {
+  const middle = [clumps.reduce((sum, c) => sum + c.x, 0) / clumps.length, clumps.reduce((sum, c) => sum + c.z, 0) / clumps.length] as const;
   const total = clumps.reduce((sum, c) => sum + c.r * c.r, 0);
   const share = clumps.map((c) => (c.r * c.r) / total);
   for (const k of chosen) {
@@ -296,6 +312,7 @@ function cover(place: Float32Array, way: Float32Array, chosen: readonly number[]
       const x = c.x + side * Math.cos(turn) * r;
       const y = c.y + up * r * flat;
       const z = c.z + side * Math.sin(turn) * r;
+      if (tries < 11 && bare > 0 && (x - middle[0]) * Math.cos(turn) + (z - middle[1]) * Math.sin(turn) < 0 && random() < bare) continue;
       if (tries < 11 && clumps.some((o, i) => i !== at && Math.hypot(o.x - x, (o.y - y) / flat, o.z - z) < o.r * 0.82)) continue;
       place[3 * k] = x;
       place[3 * k + 1] = y;
@@ -327,8 +344,14 @@ function alone(place: Float32Array, way: Float32Array, count: number, length: nu
   return [...near.keys()].filter((k) => (near[k] ?? 0) < usual / 3);
 }
 
-/** A whorl at a shoot's end: three fans of leaves leaning out round it, and the star they make seen from above. */
-function whorl(writer: CardWriter, f: Foliage, base: Vector3, way: Vector3, heart: Vector3, shade: Shade, rank: number, random: () => number): void {
+/** The angle from one leaf of a shoot to the next, round it: a shoot sets each where it shades those before it least. */
+const NEXT = 2.39996;
+
+/**
+ * A whorl at a shoot's end: `leaves` single blades in a spiral down its last hand's breadth, the youngest at its tip, small and nearly along it, the oldest spread
+ * wide and hanging a little. Each turns its upper face in along the shoot and up to the light, and is dark at its foot, among the others.
+ */
+function whorl(writer: CardWriter, f: Foliage, leaves: number, base: Vector3, way: Vector3, heart: Vector3, shade: Shade, rank: number, random: () => number): void {
   const lean = new Vector3();
   const sky = shade.at(base.x, base.y, base.z, lean);
   // Shoots turn a little to the light.
@@ -336,32 +359,34 @@ function whorl(writer: CardWriter, f: Foliage, base: Vector3, way: Vector3, hear
   const shell = base.clone().sub(heart);
   shell.y *= 0.6;
   shell.normalize().multiplyScalar(0.6).addScaledVector(lean, 0.7).addScaledVector(axis, 0.4).normalize();
-  const [fan, top] = f.cells.map(cellUv);
-  if (fan === undefined || top === undefined) return;
+  const spaces = f.cells.flatMap(leafSpaces);
   const u = new Vector3().crossVectors(axis, Math.abs(axis.y) < 0.9 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0)).normalize();
   const v = new Vector3().crossVectors(axis, u);
-  const size = f.length * (0.82 + 0.36 * random());
   const turn = random() * Math.PI * 2;
-  const fresh = Math.min(1, Math.max(0, (sky - 0.3) * 1.6 + (random() - 0.5) * 0.6));
-  const tint = mix(f.inner, f.outer, fresh, 0.8 + 0.4 * random());
-  const out = new Vector3();
-  const along = new Vector3();
-  const side = new Vector3();
-  const face = new Vector3();
-  for (let k = 0; k < 3; k += 1) {
-    const a = turn + (k * 2 * Math.PI) / 3 + (random() - 0.5) * 0.4;
+  const size = 0.84 + 0.32 * random();
+  const lit = (sky - 0.3) * 1.5 + (random() - 0.5) * 0.4;
+  const [out, along, side, face, foot] = [new Vector3(), new Vector3(), new Vector3(), new Vector3(), new Vector3()];
+  for (let k = 0; k < leaves; k += 1) {
+    const old = (k + random()) / leaves;
+    const a = turn + k * NEXT + (random() - 0.5) * 0.5;
     out.copy(u).multiplyScalar(Math.cos(a)).addScaledVector(v, Math.sin(a));
-    const tilt = 0.55 + 0.35 * random();
+    const tilt = 0.45 + 1.15 * old + (random() - 0.5) * 0.4;
     along.copy(axis).multiplyScalar(Math.cos(tilt)).addScaledVector(out, Math.sin(tilt));
-    // The leaves' upper faces look in and up along the shoot.
+    along.y -= 0.08 + 0.3 * old * random();
+    along.normalize();
     face.copy(axis).multiplyScalar(Math.sin(tilt)).addScaledVector(out, -Math.cos(tilt));
+    face.y += 0.3;
+    face.addScaledVector(along, -face.dot(along)).normalize();
     side.crossVectors(along, face);
-    writer.card(base, along, side, face, size * 0.95, size * 0.5, 0.2 * size, -0.1 * size, -0.12 * size, shell, fan, random() < 0.5, rank, sky, random(), tint);
+    foot.copy(base).addScaledVector(axis, -0.09 * old).addScaledVector(out, 0.006);
+    const long = f.length * size * (0.6 + 0.4 * Math.sqrt(old)) * (0.84 + 0.26 * random());
+    // New leaves are the lighter ones.
+    const fresh = Math.min(1, Math.max(0, lit + 0.35 * (0.5 - old) + (random() - 0.5) * 0.3));
+    const space = spaces[Math.floor(random() * spaces.length)];
+    if (space === undefined) continue;
+    const wide = (0.5 * long * f.width) / f.length;
+    writer.leaf(foot, along, side, long, wide * (0.88 + 0.24 * random()), shell, space, rank, sky, random(), mix(f.inner, f.outer, fresh, 0.76 + 0.48 * random()), 0.45);
   }
-  // The star lies across the shoot, its middle on it.
-  const middle = base.clone().addScaledVector(axis, 0.1 * size);
-  side.crossVectors(u, axis);
-  writer.card(middle, u, side, axis, size, size * 0.5, 0.06 * size, 0, -0.5 * size, shell, top, random() < 0.5, rank, sky, random(), tint);
 }
 
 const mix = (a: Rgb, b: Rgb, t: number, gain: number): Rgb => [(a[0] + (b[0] - a[0]) * t) * gain, (a[1] + (b[1] - a[1]) * t) * gain, (a[2] + (b[2] - a[2]) * t) * gain];
@@ -405,14 +430,15 @@ export function crown(tree: Branches, f: Foliage, seed: number): CrownMesh {
     d.normalize().toArray(way, 3 * k);
   }
   const all = Array.from({ length: f.sprays }, (_, k) => k);
-  if (f.whorls) cover(place, way, all, tree.clumps, { deep: [0.7, 1.12], flat: f.whorls.flat, stray: 0.7 }, random);
+  if (f.whorls) cover(place, way, all, tree.clumps, { deep: [0.72, 1.14], flat: f.whorls.flat, stray: 0.7, bare: 0.75 }, random);
   else if (f.box) clip(place, way, f.sprays, f.length, f.box, random);
   else {
     // A third crowd the clumps' outsides, and no sprig is left hanging by itself against the sky.
     cover(place, way, all.filter(() => random() < 0.34), tree.clumps, OPEN_COAT, random);
     cover(place, way, alone(place, way, f.sprays, f.length), tree.clumps, OPEN_COAT, random);
   }
-  const shade = new Shade(place, f.sprays, f.length * f.width * (f.whorls ? 1.1 : 0.62));
+  // A leaf covers half of its card, and the mean one is a fifth shorter than the longest.
+  const shade = new Shade(place, f.sprays, f.length * f.width * (f.whorls ? 0.32 * f.whorls.leaves : 0.62));
   const leafy = (n: number): boolean => {
     const [x, y, z] = [at[3 * n] ?? 0, at[3 * n + 1] ?? 0, at[3 * n + 2] ?? 0];
     return all.some((k) => ((place[3 * k] ?? 0) - x) ** 2 + ((place[3 * k + 1] ?? 0) - y) ** 2 + ((place[3 * k + 2] ?? 0) - z) ** 2 < (f.length * 0.6) ** 2);
@@ -420,8 +446,8 @@ export function crown(tree: Branches, f: Foliage, seed: number): CrownMesh {
   // A shoot of one joint, or a short one deep in a clipped crown, shows only as the stalk drawn on its sprays; one left bare is not drawn.
   const wood = limbs(tree).filter((limb) => limb.joints.length > (f.box ? 4 : 2) && (tree.radius[limb.joints[1] ?? 0] ?? 0) < f.twig * 1.6 && leafy(limb.joints[limb.joints.length - 1] ?? 0));
   const pieces = wood.reduce((sum, limb) => sum + limb.joints.length, 0);
-  const each = f.whorls ? WHORL_CARDS : 1;
-  const writer = new CardWriter(f.sprays * each * CARD_VERTICES + pieces * 3, f.sprays * each * CARD_INDICES + (pieces - wood.length) * 18);
+  const each = (f.whorls?.leaves ?? 2) / 2;
+  const writer = new CardWriter(f.sprays * each * (f.whorls ? 8 : CARD_VERTICES) + pieces * 3, f.sprays * each * CARD_INDICES + (pieces - wood.length) * 18);
   const cells = f.cells.map(cellUv);
   const face = new Vector3();
   const side = new Vector3();
@@ -432,7 +458,7 @@ export function crown(tree: Branches, f: Foliage, seed: number): CrownMesh {
     base.fromArray(place, 3 * k);
     d.fromArray(way, 3 * k);
     if (f.whorls) {
-      whorl(writer, f, base, d, heart, shade, (k + 0.5) / f.sprays, random);
+      whorl(writer, f, f.whorls.leaves, base, d, heart, shade, (k + 0.5) / f.sprays, random);
       continue;
     }
     const sky = shade.at(base.x + d.x * f.length * 0.5, base.y + d.y * f.length * 0.5, base.z + d.z * f.length * 0.5, lean);

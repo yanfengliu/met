@@ -8,6 +8,7 @@
 import { Color, DoubleSide, MeshStandardMaterial, Vector2, Vector4 } from 'three';
 import type { IUniform } from 'three';
 
+import { cornered } from './corner-share.js';
 import { CROWN_LIGHT, CROWN_REACH } from './crown-light.js';
 import { FAR_CELL } from './leaf-atlas.js';
 import { PICTURES } from './pictures.js';
@@ -15,8 +16,14 @@ import { PICTURES } from './pictures.js';
 /** Cards thin out past `full` metres, their number falling with distance to this power, and grow to at most `most` times their size. */
 export const KEEP = { full: 17.9, power: 1.15, least: 0.07, most: 2.6 } as const;
 
+/** How a plant's cards thin out where not as `KEEP` says: as if it stood `nearer` times nearer, and their number to a power of its own. */
+export interface Thinning {
+  readonly nearer: number;
+  readonly power: number;
+}
+
 /** The share of a tree's cards drawn from `away` metres. */
-export const keepAt = (away: number): number => Math.max(KEEP.least, Math.min(1, (KEEP.full / Math.max(1, away)) ** KEEP.power));
+export const keepAt = (away: number, power: number = KEEP.power): number => Math.max(KEEP.least, Math.min(1, (KEEP.full / Math.max(1, away)) ** power));
 
 /** The park's crowns lose their cards between these distances, metres: farther off a leaf is about a pixel and the bodies of ./far-trees.ts stand alone. */
 export const PARK_LEAVES = { from: 72, to: 112 } as const;
@@ -36,7 +43,8 @@ attribute vec3 anchor;
 attribute vec4 tone;
 attribute vec4 tint;
 uniform float leafTime;
-uniform float leafSmall;
+uniform vec2 leafThins;
+uniform float leafThin;
 uniform vec2 leafEnds;
 varying vec2 vLeafUv;
 varying vec3 vLeafTint;
@@ -56,16 +64,16 @@ vec3 transformed = vec3(position);
   vec3 leafRoot = modelMatrix[3].xyz;
 #endif
 float leafAway = distance(cameraPosition, leafRoot);
-float leafKeep = clamp(pow(${KEEP.full.toFixed(1)} / max(1., leafAway * leafSmall), ${KEEP.power.toFixed(2)}), ${KEEP.least.toFixed(3)}, 1.);
+float leafKeep = clamp(pow(${KEEP.full.toFixed(1)} / max(1., leafAway * leafThins.x), leafThins.y), ${KEEP.least.toFixed(3)}, 1.);
 float leafGrow = min(${KEEP.most.toFixed(2)}, inversesqrt(leafKeep)) * (1. - smoothstep(leafKeep * .86, leafKeep * 1.0001, tone.x));
 if (leafKeep > .999) leafGrow = 1.;
 leafGrow *= 1. - smoothstep(leafEnds.x, leafEnds.y, leafAway + 12. * tone.z);
 leafGrow = mix(leafGrow, step(leafAway, ${TWIGS_TO.toFixed(1)}), step(.5, tone.w));
 transformed = anchor + (transformed - anchor) * leafGrow;
-// A light breeze: whole boughs lean a little, each spray flutters on its own.
+// A light breeze: whole boughs lean a little, each spray flutters on its own, a stiff thick leaf hardly.
 vec3 leafGust = sin(leafTime * vec3(.9, 1.3, 1.1) + leafRoot.xzx * .13 + anchor.yxz * .35);
-transformed += (leafGust * .012 * anchor.y * .12 + .02 * sin(leafTime * 4.1 + tone.z * 40.) * normal * (1. - tone.w)) * min(1., leafTime);
-vLeafUv = leafAway * leafSmall > mix(${CLUMP_FROM.toFixed(1)}, ${CLUMP_AT.toFixed(1)}, tone.z) && tone.w < .5 ? farCell(uv) : uv;
+transformed += (leafGust * .012 * anchor.y * .12 + .02 * (.25 + .75 * leafThin) * sin(leafTime * 4.1 + tone.z * 40.) * normal * (1. - tone.w)) * min(1., leafTime);
+vLeafUv = leafAway * leafThins.x > mix(${CLUMP_FROM.toFixed(1)}, ${CLUMP_AT.toFixed(1)}, tone.z) && tone.w < .5 ? farCell(uv) : uv;
 vLeafTint = tint.rgb * tint.rgb;
 vLeafTone = vec4(tone.y, tone.w, leafAway, tone.z);
 `;
@@ -77,6 +85,8 @@ uniform vec4 leafDown;
 uniform float leafThin;
 uniform float leafSmall;
 uniform float leafOwn;
+/** How much of the sun's glint the blades' skin sends back, and how far a blade near by is lit as its crown is and not as it lies itself, 0 to 1. */
+uniform vec2 leafSkin;
 varying vec2 vLeafUv;
 varying vec3 vLeafTint;
 varying vec4 vLeafTone;
@@ -128,7 +138,7 @@ float leafArea = leafS0.x * leafS1.y - leafS1.x * leafS0.y;
 float leafSpan = inversesqrt(max(max(dot(leafT, leafT), dot(leafB, leafB)), 1e-20)) * (leafArea < 0. ? -1. : 1.);
 vec2 leafTilt = (leafTexel.rg * 2. - 1.) * 1.15;
 // Far off, a card stands for many sprays that face every way: the crown shades it, and only its own leaves' tilts are left of it.
-vec3 leafLies = mix(leafFlat, leafCrown, .42 + .48 * smoothstep(20., 90., vLeafTone.z));
+vec3 leafLies = mix(leafFlat, leafCrown, mix(leafSkin.y, .9, smoothstep(20., 90., vLeafTone.z)));
 vec3 normal = normalize(leafLies + (leafT * leafTilt.x + leafB * leafTilt.y) * leafSpan * .6);
 if (vLeafTone.y > .5) normal = leafCrown;
 vec3 nonPerturbedNormal = normal;
@@ -164,7 +174,7 @@ reflectedLight.indirectDiffuse *= mix(vec3(.2 + .8 * vLeafTone.x), vec3(.42, .5,
 #endif
 reflectedLight.indirectSpecular *= vLeafTone.x * vLeafTone.x * (1. - .8 * leafUnder);
 // Veins and dust break the sun's glint up, and a blade's underside has none.
-reflectedLight.directSpecular *= .38 * vLeafTone.x * (1. - .9 * leafUnder);
+reflectedLight.directSpecular *= leafSkin.x * vLeafTone.x * (1. - .9 * leafUnder);
 `;
 
 export interface LeafSurface {
@@ -178,8 +188,14 @@ export interface LeafSurface {
   readonly thin?: number;
   /** Whether a plant's tint is the whole of its colour, as the park's are, so that the light through its leaves takes it on too. */
   readonly own?: boolean;
+  /** How much of the sun's glint comes off a blade: .38 where nothing is said, all but all of it off a waxed one. */
+  readonly gloss?: number;
+  /** How far a blade near by is lit as its crown is and not as it lies itself, 0 to 1: for cards of many leaves about .42, less for single ones. */
+  readonly crowned?: number;
   /** How many times nearer than a tree's these leaves thin out: more than 1 for small sprays. */
   readonly small?: number;
+  /** How the cards thin out, where not as every tree's do. */
+  readonly thins?: Thinning;
   /** Between which distances from the eye the cards go, metres; they stay where nothing is said. */
   readonly ends?: { readonly from: number; readonly to: number };
 }
@@ -187,7 +203,7 @@ export interface LeafSurface {
 /** A material for the crown meshes of ./crown.ts. */
 export function leafMaterial(surface: LeafSurface, clock: LeafClock): MeshStandardMaterial {
   const material = new MeshStandardMaterial({ name: surface.name, color: new Color(1, 1, 1), roughness: surface.rough, metalness: 0, side: DoubleSide, alphaTest: 0.46 });
-  material.alphaToCoverage = true;
+  cornered(material);
   material.userData['castShadow'] = false;
   material.customProgramCacheKey = () => 'met-leaf';
   material.onBeforeCompile = (shader) => {
@@ -196,7 +212,9 @@ export function leafMaterial(surface: LeafSurface, clock: LeafClock): MeshStanda
     shader.uniforms['leafDown'] = { value: new Vector4(...(surface.under ?? [0, 0, 0]), surface.under ? 1 : 0) };
     shader.uniforms['leafThin'] = { value: surface.thin ?? 1 };
     shader.uniforms['leafOwn'] = { value: surface.own === true ? 1 : 0 };
+    shader.uniforms['leafSkin'] = { value: new Vector2(surface.gloss ?? 0.38, surface.crowned ?? 0.42) };
     shader.uniforms['leafSmall'] = { value: surface.small ?? 1 };
+    shader.uniforms['leafThins'] = { value: new Vector2((surface.small ?? 1) / (surface.thins?.nearer ?? 1), surface.thins?.power ?? KEEP.power) };
     shader.uniforms['leafEnds'] = { value: new Vector2(surface.ends?.from ?? 1e6, surface.ends?.to ?? 2e6) };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${VERTEX_PARS}`)

@@ -8,6 +8,7 @@ import { BufferAttribute, DataTexture, DoubleSide, FloatType, InstancedBufferAtt
 import type { Camera, IUniform } from 'three';
 
 import { grainTile } from '../model/finish-grain.js';
+import { cornered } from './corner-share.js';
 import { LAND_PARS, LAND_SHADE, landUniforms } from './land-material.js';
 import { DEEP, FROM_X, FROM_Z, NONE, WIDE } from './lawn-levels.js';
 import { ATLAS_SIZE, cellUv } from './leaf-atlas.js';
@@ -113,7 +114,7 @@ function blocks(most: number): InstancedBufferGeometry {
 
 function bladeMaterial(levels: DataTexture, clock: LeafClock): MeshStandardMaterial {
   const material = new MeshStandardMaterial({ name: 'lawn-blades', color: 0xffffff, roughness: 0.75, metalness: 0, side: DoubleSide, alphaTest: 0.42 });
-  material.alphaToCoverage = true;
+  cornered(material);
   material.customProgramCacheKey = () => 'met-lawn-blades';
   material.onBeforeCompile = (shader) => {
     const uniforms: Record<string, IUniform> = shader.uniforms;

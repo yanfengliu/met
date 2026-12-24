@@ -28,7 +28,7 @@ import { WEST_SIDE, coreOf } from '../../planting/street-plan.js';
 import { FRONTAGE, PAVING_GAP, walkWestY } from './ground.js';
 import { plates } from './grid.js';
 import { BENCH, CHAIR, PARASOL_CANOPY, PARASOL_MAST, POLE_LENS, TABLE } from './furniture.js';
-import { fountainParts } from './fountain.js';
+import { FOUNTAIN_RISE, fountainParts } from './fountain.js';
 import { siteMaterials } from './materials.js';
 import { seeded } from './random.js';
 import { STEPS_BACK_Z } from './steps.js';
@@ -55,8 +55,8 @@ const both = (x0: number, x1: number, z0: number, z1: number): Box2[] => [
 export const FOUNTAINS: readonly Box2[] = both(FOUNTAIN_CENTRE_X - FOUNTAIN_SIZE / 2, FOUNTAIN_CENTRE_X + FOUNTAIN_SIZE / 2, FOUNTAIN_CENTRE_Z - FOUNTAIN_SIZE / 2, FOUNTAIN_CENTRE_Z + FOUNTAIN_SIZE / 2);
 /** The four groves, GROVE_SIZE_X × GROVE_SIZE_Z at X ±GROVE_CENTRE_X_INNER and ±GROVE_CENTRE_X_OUTER. */
 export const GROVES: readonly Box2[] = [GROVE_CENTRE_X_INNER, GROVE_CENTRE_X_OUTER].flatMap((cx) => both(cx - GROVE_SIZE_X / 2, cx + GROVE_SIZE_X / 2, GROVE_CENTRE_Z - GROVE_SIZE_Z / 2, GROVE_CENTRE_Z + GROVE_SIZE_Z / 2));
-/** Planting beds along the Hunt extensions and the links (orthophoto 2018: green strips at X ±31..±59 and ±75..±87.5 from the facades; E). */
-export const FACADE_BEDS: readonly Box2[] = [...both(31.2, 58.6, -1.7, 1.7), ...both(75.2, 87.4, -1.7, 1.7)];
+/** Planting beds along the Hunt extensions and the links (orthophoto 2018: green strips at X ±31..±59 and ±75..±87.5 from the facades; E). The first two reach out past the magnolias' stems. */
+export const FACADE_BEDS: readonly Box2[] = [...both(31.2, 58.6, -1.7, 2.9), ...both(75.2, 87.4, -1.7, 1.7)];
 /** The steps' stepped mass covers the paving from the podium's face to their foot. */
 const STEPS_AREA: Box2 = { x0: -STEPS_HALF_WIDTH, x1: STEPS_HALF_WIDTH, z0: STEPS_BACK_Z, z1: STEPS_BOTTOM_Z };
 
@@ -87,15 +87,18 @@ function frameOf(b: Box2): Matrix4 {
   return planeMatrix((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, plazaY, Math.max(b.x1 - b.x0, b.z1 - b.z0));
 }
 
-/** Where each fountain stands: its square's middle on the paving. */
-export const FOUNTAIN_FRAMES: readonly Matrix4[] = FOUNTAINS.map(frameOf);
+/** Where each fountain stands: over its square's middle, and level, since water lies in it; the paving round it falls toward the curb. */
+export const FOUNTAIN_FRAMES: readonly Matrix4[] = FOUNTAINS.map(({ x0, x1, z0, z1 }) => {
+  const [x, z] = [(x0 + x1) / 2, (z0 + z1) / 2];
+  return new Matrix4().makeTranslation(x, plazaY(x, z) + FOUNTAIN_RISE, z);
+});
 
 export const fountainsStep: StepDef = {
   id: 'plaza-fountains',
   chapter: 'koch-plaza-2014',
   year: '2014',
   title: 'Set the two granite fountains',
-  detail: 'Two squares of dark granite, 13.8 m across, flank the steps; each holds a round basin over a shallow stone dome, ringed by 48 nozzles.',
+  detail: 'Two level blocks of dark granite, 13.8 m across and as high as a seat, flank the steps; each holds a round basin over a shallow stone dome, ringed by 48 nozzles.',
   build(kit) {
     const f = fountainParts();
     FOUNTAIN_FRAMES.forEach((m) => {
@@ -160,8 +163,9 @@ export function groveTrees(b: Box2): [number, number][] {
   return out;
 }
 
-/** The magnolias stand in the inner ends of the facade beds. */
-export const MAGNOLIA_X = 34.0;
+/** The magnolias stand in the inner ends of the facade beds: where the ways to the north one's stem from the eyes of Hałun 2023 and Schneider 2019 cross, ±0.4 m. */
+export const MAGNOLIA_X = 31.7;
+export const MAGNOLIA_Z = 2.2;
 
 /** The facade beds' height above the paving, and the soil in them. */
 const BED = { width: 0.3, height: 0.4 } as const;
@@ -170,7 +174,7 @@ const SOIL = BED.height - 0.04;
 /** The shrubs of the facade beds: stretches of one length end to end (src/planting/beds.ts), the low one where a magnolia stands, its foot in the bed. */
 export const BED_PLANTS: readonly PlantedShape[] = FACADE_BEDS.flatMap((b, n) => {
   const count = Math.floor((b.x1 - b.x0 - 2 * BED.width + 0.6) / STRETCH);
-  const [mid, z] = [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2];
+  const [mid, z] = [(b.x0 + b.x1) / 2, b.z1 - 1.7];
   return Array.from({ length: count }, (_, k): PlantedShape => {
     const x = mid + (k - (count - 1) / 2) * STRETCH;
     const low = Math.abs(Math.abs(x) - MAGNOLIA_X) < STRETCH / 2;

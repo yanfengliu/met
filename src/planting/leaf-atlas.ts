@@ -20,7 +20,7 @@ const SOFT = 8;
 
 /** The cells, left to right and bottom to top. The first six are near sprays, whose clumps stand in the row `CLUMPS`; in the top row each clump stands beside its spray (`FAR_CELL`). */
 const CELL_NAMES = [
-  'planeA', 'planeB', 'lindenA', 'lindenB', 'parkA', 'parkB', 'magnoliaFan', 'magnoliaTop', 'box', 'flowers', 'grass', 'leaves', 'planeFar', 'lindenFar', 'parkFarA', 'parkFarB',
+  'planeA', 'planeB', 'lindenA', 'lindenB', 'parkA', 'parkB', 'magnoliaA', 'magnoliaB', 'box', 'flowers', 'grass', 'leaves', 'planeFar', 'lindenFar', 'parkFarA', 'parkFarB',
   'pine', 'pineFar', 'sprig', 'sprigFar',
 ] as const;
 const CLUMPS = 3;
@@ -41,6 +41,16 @@ export function cellUv(name: CellName): CellUv {
   return { u: ((at % COLUMNS) + pad) / COLUMNS, v: (Math.floor(at / COLUMNS) + pad) / ROWS, w: (1 - 2 * pad) / COLUMNS, h: (1 - 2 * pad) / ROWS };
 }
 
+/** A magnolia's leaves stand one by one in their cell, in two rows of four. */
+const SPACES = { across: 4, up: 2 } as const;
+
+/** Where each single leaf of a magnolia's cell lies: a space twice as long as it is wide, the stalk's end at the middle of its foot. */
+export function leafSpaces(name: CellName): readonly CellUv[] {
+  const { u, v, w, h } = cellUv(name);
+  const [wide, high] = [w / SPACES.across, h / SPACES.up];
+  return Array.from({ length: SPACES.across * SPACES.up }, (_, k) => ({ u: u + (k % SPACES.across) * wide, v: v + Math.floor(k / SPACES.across) * high, w: wide, h: high }));
+}
+
 /** GLSL: takes a point of a near spray's cell to the same point of its kind's clump, whose leaves are drawn at two fifths the size, for cards that have grown. */
 export const FAR_CELL = /* glsl */ `
 vec2 farCell(vec2 at) {
@@ -56,8 +66,8 @@ vec2 farCell(vec2 at) {
 /** A point of the texture that is all wood: twigs drawn as geometry read it. */
 export const WOOD_UV: readonly [number, number] = [(2 + 0.03) / COLUMNS, (2 + 0.97) / ROWS];
 
-/** A magnolia's leaf: a stiff plain oval on a strong midrib. */
-const MAGNOLIA_LEAF = ribLeaf([0, 0.075, 0.125, 0.155, 0.17, 0.17, 0.155, 0.12, 0.065, 0], 0, 0, 11, 0.34);
+/** A magnolia's leaf: a stiff plain oval on a strong midrib, two fifths as wide as it is long. */
+const MAGNOLIA_LEAF = ribLeaf([0, 0.094, 0.156, 0.194, 0.212, 0.212, 0.194, 0.15, 0.081, 0], 0, 0, 11, 0.34);
 /** A pine's needle, drawn four times as thick as it is, so that a shoot's brush stays whole where a texel holds many. */
 const NEEDLE = ribLeaf([0, 0.03, 0.036, 0.037, 0.036, 0.034, 0.03, 0.024, 0.014, 0], 0, 0, 0.1, 0.2);
 const BLADE = ribLeaf([0.03, 0.03, 0.029, 0.027, 0.025, 0.022, 0.018, 0.013, 0.007, 0], 0, 0, 0.1, 0.3);
@@ -359,25 +369,13 @@ const clump = (cell: (p: Painter, random: Random) => void) => (p: Painter, rando
   });
 };
 
-/** Seven stiff leaves fanned out from a shoot's end, seen from the side: a cell 0.36 m across, each leaf about 16 cm long, each tilted and lit its own way. */
-function magnoliaFan(p: Painter, random: Random): void {
-  p.twig(0.5, 0, 0.5, 0.24, 0.013, 0.011);
-  const angles = [-1.5, 1.35, -0.98, 0.86, -0.52, 0.38, -0.06];
-  angles.forEach((a, k) => {
-    const x = 0.5 + 0.04 * Math.sin(a);
-    p.leaf(MAGNOLIA_LEAF, x, 0.12 + 0.03 * k, a + between(random, -0.16, 0.16), between(random, 0.36, 0.5) * (1 - (0.1 * Math.abs(a)) / 1.4), 0.34 + 0.05 * k + between(random, -0.16, 0.16), Math.sin(a) * 0.4 + between(random, -0.5, 0.5), 0.15 + between(random, -0.5, 0.5));
-  });
-}
-
-/** The same shoot from above: leaves of unequal length round a pale bud, dark gaps between them to the middle. */
-function magnoliaTop(p: Painter, random: Random): void {
-  const count = 10;
-  for (let k = 0; k < count; k += 1) {
-    const inner = k >= 7;
-    const a = (inner ? ((k - 7) * 2 * Math.PI) / 3 + 0.4 : ((k * 3) % 7) * ((2 * Math.PI) / 7)) + between(random, -0.2, 0.2);
-    p.leaf(MAGNOLIA_LEAF, 0.5 + 0.03 * Math.sin(a), 0.5 + 0.03 * Math.cos(a), a, inner ? between(random, 0.24, 0.32) : between(random, 0.34, 0.46), (inner ? 0.62 : 0.46) + between(random, -0.17, 0.17), Math.sin(a) * 0.4 + between(random, -0.5, 0.5), Math.cos(a) * 0.4 + between(random, -0.5, 0.5));
+/** Eight single leaves (`leafSpaces`), each about four fifths as long as its space, none quite like the next. */
+function magnoliaCell(p: Painter, random: Random): void {
+  for (let k = 0; k < SPACES.across * SPACES.up; k += 1) {
+    const [x, y] = [((k % SPACES.across) + 0.5) / SPACES.across, Math.floor(k / SPACES.across) / SPACES.up];
+    p.twig(x, y + 0.004, x, y + 0.06, 0.0052, 0.004);
+    p.leaf(MAGNOLIA_LEAF, x, y + 0.05, between(random, -0.05, 0.05), between(random, 0.39, 0.43), between(random, 0.42, 0.62), between(random, -0.12, 0.12), between(random, -0.14, 0.14));
   }
-  p.leaf(MAGNOLIA_LEAF, 0.5, 0.46, 0.2, 0.09, 0.9);
 }
 
 /** A tight clump of small leaves with gaps at its edge: box, the shrubs and hedges; a cell 0.45 m across. */
@@ -435,7 +433,7 @@ export function leafTexels(): Uint8Array<ArrayBuffer> {
   }
   const cells: Readonly<Record<CellName, (p: Painter, random: Random) => void>> = {
     planeA: planeCell, planeB: planeCell, lindenA: lindenCell, lindenB: lindenCell, parkA: parkCell, parkB: parkCell,
-    magnoliaFan, magnoliaTop, box: boxCell, flowers: flowerCell, grass: grassCell, leaves: looseCell,
+    magnoliaA: magnoliaCell, magnoliaB: magnoliaCell, box: boxCell, flowers: flowerCell, grass: grassCell, leaves: looseCell,
     planeFar: clump(planeCell), lindenFar: clump(lindenCell), parkFarA: clump(parkCell), parkFarB: clump(parkCell),
     pine: pineCell, pineFar: clump(pineCell), sprig: sprigCell, sprigFar: clump(sprigCell),
   };

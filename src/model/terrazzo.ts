@@ -8,7 +8,7 @@
  * - alpha, the tone of the larger pieces, veined, and darkest in their joints.
  * A helper draws it as the page starts (src/viewer/help.ts), so nothing here imports three.js.
  */
-import { seededRandom } from './lib/organic.js';
+import { seededRandom } from './lib/random.js';
 
 export const TERRAZZO_SIDE = 1024;
 /** Chips and larger pieces along one side of the tile, which the finish lays over 1.85 m: whole numbers of texels to a cell. */

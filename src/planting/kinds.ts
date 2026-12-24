@@ -5,7 +5,7 @@
  * Nothing here is a mesh, so a worker can read it (./grow.ts); the meshes in the model: ./species.ts.
  */
 import { grow } from './branches.js';
-import type { Branches, Clump, Habit } from './branches.js';
+import type { Branches, Habit } from './branches.js';
 import type { Foliage } from './crown.js';
 import { massArrays } from './wood.js';
 import type { MassShape } from './wood.js';
@@ -61,13 +61,18 @@ export const LINDENS: readonly Kind[] = [9, 31].map((seed) => kind({
   box: { x: LINDEN.along - 0.5, z: LINDEN.deep - 0.5 },
 }, LINDEN_LEAVES, { fill: 0.94, flat: 0.8, paired: true, frayed: true }));
 
-/** Broad at the foot, drawn up to a blunt point. */
-const cone = (t: number): number => Math.min(1, 0.78 + 1.4 * t) * Math.max(0, 1 - t ** 1.6) ** 0.75;
+/** Broad from its foot to the middle, then ever faster to a point. */
+const spire = (t: number): number => Math.min(1, 0.8 + 1.4 * t) * Math.max(0, 1 - t ** 2.6) ** 0.75;
 
-/** The front's southern magnolias: dense evergreen cones about two storeys tall, their boughs in tiers, their leaves glossy above and brown with down below (Hałun 2023; Schneider 2019). */
-export const MAGNOLIAS: readonly Kind[] = [51, 64].map((seed) => kind({
-  seed, height: 8.7, clear: 0.6, spread: 4.9, outline: cone, clumps: 44, points: 420, step: 0.34, leader: 0.94, lift: 0.25, girth: 0.16, plump: 0.84, tiers: 7,
+/**
+ * The front's southern magnolias, the south one first: evergreens in tiers of boughs with the wall to be seen between them, their leaves glossy above and brown
+ * with down below, set in whorls. Hałun 2023 has the north one 10.3 to 11 m tall and 5.6 m across at its widest, half that at four fifths of its height;
+ * its stem stands beside the steps' block, and the crown leans out from that and from the wall.
+ */
+export const MAGNOLIAS: readonly Kind[] = ([[837, 1], [2893, -1]] as const).map(([seed, way]) => kind({
+  seed, height: 10.7, clear: 0.2, spread: 5, outline: spire, clumps: 84, points: 760, step: 0.36, leader: 0.95, lift: 0.22, girth: 0.17, plump: 0.8, tiers: 8, loose: 0.7, taper: 0.35,
+  off: [-0.15 * way, 0.8], beside: { way, at: 1.25, front: 1.2, top: 3.3, walk: 2.5 },
 }, {
-  cells: ['magnoliaFan', 'magnoliaTop'], sprays: 2300, length: 0.37, width: 0.37, fold: 0, droop: 0, level: 0.4,
-  inner: [0.012, 0.022, 0.009], outer: [0.03, 0.052, 0.018], depth: 3, twig: 0.02, whorls: { flat: 0.62 },
-}, { fill: 0.98, flat: 0.62, fine: true, heart: Array.from({ length: 6 }, (_, k): Clump => ({ x: 0, y: 2.4 + 1.15 * k, z: 0, r: 1.05 - 0.11 * k })) }));
+  cells: ['magnoliaA', 'magnoliaB'], sprays: 3000, length: 0.27, width: 0.135, fold: 0, droop: 0, level: 0.4,
+  inner: [0.008, 0.016, 0.007], outer: [0.019, 0.045, 0.013], depth: 3, twig: 0.02, whorls: { flat: 0.62, leaves: 8 },
+}, { fill: 0.86, flat: 0.62, frayed: true }));

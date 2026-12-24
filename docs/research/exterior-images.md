@@ -135,8 +135,8 @@ Measured at 1:1 by the `mmw` worker, each photograph viewed on the date its entr
 
 ### Steps, plaza, fountains, Fifth Avenue
 
-28. https://commons.wikimedia.org/wiki/File:Fountain_at_The_Met.jpg — G. Scott Segler, 2017-06-10, CC BY-SA 4.0; camera (51, 12) by the north grove. North fountain; informs P6.
-29. https://commons.wikimedia.org/wiki/File:The_Museum_(224697871).jpeg — Emily Serven, 2017-06-25, CC BY 3.0. A fountain outside the Met.
+28. https://commons.wikimedia.org/wiki/File:Fountain_at_The_Met.jpg — G. Scott Segler, 2017-06-10, CC BY-SA 4.0; camera (51, 12) by the north grove. Viewed (2026-12-23). The north fountain by night; informs P6.
+29. https://commons.wikimedia.org/wiki/File:The_Museum_(224697871).jpeg — Emily Serven, 2017-06-25, CC BY 3.0. Viewed (2026-12-23). A fountain in full sun, seen from close over the water, with a magnolia against the wall. Informs: the jets; how light the magnolia is in the sun: its mean about 0.07 of the sunlit wall, half of it under 0.004, the brightest hundredth part over 0.4.
 30. https://commons.wikimedia.org/wiki/File:Metropolitan_Museum_of_Art_Fountains_(6279251093).jpg — Erik Drost, 2011-08-04, CC BY 2.0. The 1970 fountains before 2014 (history only).
 31. https://commons.wikimedia.org/wiki/File:Outside_the_Metropolitan_Museum_Of_Art_(5893442271).jpg — Alex Proimos, 2011-07-02, CC BY 2.0. The pre-2014 plaza.
 32. https://commons.wikimedia.org/wiki/File:Outside_the_2026_Met_Gala_1.jpg — SWinxy, 2026-05-04, CC BY 4.0. The front from across Fifth Avenue in 2026; latest view of the present state.
@@ -229,6 +229,11 @@ For the row of `surroundings.md` [V2] as `src/planting/` builds it. All were loo
 81. https://commons.wikimedia.org/wiki/File:1030_Fifth_Avenue_(51333721980).jpg — Eden, Janine and Jim, 2021-07-24, CC BY 2.0, 3024×4032; with https://commons.wikimedia.org/wiki/File:1040_5th_Ave.jpg — Godsfriendchuck, 2018-06-26, CC BY-SA 4.0, 2848×4184. Viewed (2026-12-23). 1030 Fifth from 84th Street: limestone, broad windows at the ends of each floor and narrow ones between, three thin belts, a heavier one under the last floor. 1040 Fifth from 85th Street: limestone, one belt over its foot and another some four floors up, the top floors stepping back under gables. Informs: 1030 and 1040, the second of which #74 does not show.
 82. https://commons.wikimedia.org/wiki/File:79th_St_5th_Av_td_(2019-07-29)_01_-_980_Fifth_Avenue,_985_Fifth_Avenue.jpg — Tdorante10, 2019-07-29, CC BY-SA 4.0, 3648×5472; with https://commons.wikimedia.org/wiki/File:79th_St_5th_Av_td_(2019-07-29)_10_-_980_Fifth_Avenue.jpg — the same; and https://commons.wikimedia.org/wiki/File:985_Fifth_Avenue.jpg — Danifel, 2024-08-04, CC0, 3024×4032. Viewed (2026-12-23). The two slabs by 79th Street: 980 in dark brown brick with broad square windows framed in white and one white strip up each front; 985 with thin tan piers from the ground to its top, glass and grey panels between them, and two stacks of balconies. Informs: 980 and 985.
 83. https://commons.wikimedia.org/wiki/File:1014_5th_Avenue_001.JPG — Gryffindor, 2010, CC BY-SA 3.0, 2736×3648. Viewed (2026-12-23). 1014 Fifth between 1016 and 1010: a limestone front two windows wide, those of its first floor arched behind an iron balcony, a verdigris mansard with three dormers; its neighbours in limestone below and buff brick above, small windows between their large ones. Informs: 1014, 1016 and 1010.
+
+### The fountains and the magnolias (added 2026-12-23)
+
+106. https://commons.wikimedia.org/wiki/File:Metropolitan_Museum_of_Art_-_Manhattan_-_New_York_City_-_USA_(41147015265).jpg — Adam Jones, 2018-05-11, CC BY-SA 2.0, 3648×2736. Viewed at full size (2026-12-23). The south fountain in the sun. Informs: the jets, strings of glassy beads with white sparkles and dark lines at their edges; the pool, dark olive-brown, mirroring wall, stair and sky in facets 5 to 20 cm long; the film over the slabs, a near-perfect mirror crossed by thin arcs; the pale arris and the pale blue-green lids of the nozzles.
+107. https://commons.wikimedia.org/wiki/File:Metropolitan_Museum_of_Art_MET.jpg — DestinationFearFan, 2022-06-12, CC BY-SA 4.0, 3120×3581. Viewed at full size (2026-12-23). The south fountain from the avenue's side under an overcast sky. Informs: the block's height beside the people round it, the thick white foam where the jets land, seen level; the south magnolia, in tiers with gaps between them, a dozen cream flowers and a bronze tint toward its top.
 
 ## Gaps
 

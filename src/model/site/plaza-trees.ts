@@ -11,7 +11,7 @@ import { plantMatrix } from '../../planting/plants.js';
 import type { PlantedShape } from '../../planting/plants.js';
 import { ALLEE_NORTH_MIN_X, ALLEE_ROW_Z_INNER, ALLEE_ROW_Z_OUTER, ALLEE_SOUTH_MAX_X, ALLEE_SPACING, ALLEE_TREES_PER_ROW } from '../frame.js';
 import { siteMaterials } from './materials.js';
-import { BORDER_HEIGHT, GROVES, MAGNOLIA_X, groveTrees, plazaY } from './plaza.js';
+import { BORDER_HEIGHT, GROVES, MAGNOLIA_X, MAGNOLIA_Z, groveTrees, plazaY } from './plaza.js';
 import { seeded } from './random.js';
 import { UNIT_BLOCK, blockMatrix, planeMatrix } from './tiles.js';
 
@@ -45,10 +45,8 @@ export const GROVE_PLANTS: readonly PlantedShape[] = ((): PlantedShape[] => {
   });
 })();
 
-const MAGNOLIA_Z = 1.2;
-
-/** A magnolia at each end of the steps, standing in the facade bed's earth. */
-export const MAGNOLIA_PLANTS: readonly PlantedShape[] = [-1, 1].map((s, k) => ({ x: s * MAGNOLIA_X, y: plazaY(s * MAGNOLIA_X, MAGNOLIA_Z) + 0.33, z: MAGNOLIA_Z, scale: 1 - 0.05 * k, yaw: 0.4 + 1.7 * k, shape: k }));
+/** A magnolia at each end of the steps, standing in the facade bed's earth, the south one a little lower. Neither is turned: each has grown away from the block beside it (src/planting/kinds.ts). */
+export const MAGNOLIA_PLANTS: readonly PlantedShape[] = [-1, 1].map((s, k) => ({ x: s * MAGNOLIA_X, y: plazaY(s * MAGNOLIA_X, MAGNOLIA_Z) + 0.33, z: MAGNOLIA_Z, scale: 0.96 + 0.04 * k, yaw: 0, shape: k }));
 
 export const groveTreesStep: StepDef = {
   id: 'plaza-grove-trees',
@@ -58,7 +56,7 @@ export const groveTreesStep: StepDef = {
   detail: 'Fifty-two London planes, thirteen to a grove on a grid turned 45° to the avenue, and a magnolia at each end of the steps.',
   build(kit) {
     plant(kit, GROVE_PLANES, GROVE_PLANTS, siteMaterials.barkPlane, siteMaterials.crownPlane);
-    plant(kit, FRONT_MAGNOLIAS, MAGNOLIA_PLANTS, siteMaterials.bark, siteMaterials.crownMagnolia);
+    plant(kit, FRONT_MAGNOLIAS, MAGNOLIA_PLANTS, siteMaterials.barkMagnolia, siteMaterials.crownMagnolia);
   },
 };
 

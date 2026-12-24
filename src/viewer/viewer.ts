@@ -14,6 +14,7 @@ import { flatFromFirstCorner } from './flat-corner.js';
 import { AvenueMirror } from './avenue-mirror.js';
 import { FloorMirror } from './floor-mirror.js';
 import { PavingLight } from './paving-light.js';
+import { PlazaRound } from './plaza-round.js';
 import { EngelhardWater } from './engelhard-water.js';
 import { CameraRig } from './camera-rig.js';
 import { CapPass } from './cap-pass.js';
@@ -82,6 +83,7 @@ export class Viewer {
   private readonly paving: PavingLight | null;
   private readonly floors: FloorMirror | null;
   private readonly across: AvenueMirror | null;
+  private readonly plaza: PlazaRound | null;
   private readonly street: Avenue | null;
   readonly scene = new Scene();
   readonly rig: CameraRig;
@@ -154,6 +156,7 @@ export class Viewer {
     this.paving = this.contacts && model.fountains ? new PavingLight(this.scene) : null;
     this.floors = this.contacts && model.fountains ? new FloorMirror(this.scene, this.env.field.reader) : null;
     this.across = this.contacts && this.street ? new AvenueMirror(this.scene) : null;
+    this.plaza = this.contacts && model.showAvenue ? new PlazaRound(this.scene) : null;
     this.water = model.fountains ? new EngelhardWater(this.scene, this.contacts !== null) : null;
     this.attach(model.materials);
     this.capPass = new CapPass(model.capped, this.cut.capMaterial);
@@ -271,6 +274,7 @@ export class Viewer {
     if (!this.cut.enabled) {
       this.paving?.reflect(renderer, rig.camera);
       this.floors?.reflect(renderer, rig.camera);
+      this.plaza?.take(renderer, rig.camera);
     }
     renderer.toneMappingExposure = this.eye.exposure;
     if (this.contacts) {

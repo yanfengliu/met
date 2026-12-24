@@ -9,6 +9,7 @@ import { BufferAttribute, BufferGeometry, Color, Mesh, MeshStandardMaterial } fr
 import type { InstancedBufferGeometry, Vector3 } from 'three';
 
 import { grainTile } from '../model/finish-grain.js';
+import { cornered } from './corner-share.js';
 import { CROWN_LIGHT, CROWN_REACH } from './crown-light.js';
 import { FORM_COUNT, LUMPS, formNumbers, lumps } from './far-lumps.js';
 import type { Field } from './fields.js';
@@ -222,7 +223,7 @@ function card(): BufferGeometry {
 
 function bodies(toSun: Vector3): MeshStandardMaterial {
   const material = new MeshStandardMaterial({ name: 'far-trees', color: new Color(1, 1, 1), roughness: 1, metalness: 0, alphaTest: 0.02 });
-  material.alphaToCoverage = true;
+  cornered(material);
   material.customProgramCacheKey = () => 'met-far-trees';
   material.onBeforeCompile = (shader) => {
     shader.uniforms['crownLumps'] = { value: lumps() };

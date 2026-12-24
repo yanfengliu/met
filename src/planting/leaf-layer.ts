@@ -10,6 +10,7 @@ import { geometryOf } from './arrays.js';
 import { CARD_INDICES } from './crown.js';
 import type { CrownMesh, Rgb } from './crown.js';
 import { KEEP, TWIGS_TO, keepAt } from './leaf-material.js';
+import type { Thinning } from './leaf-material.js';
 import { plantMatrix } from './plants.js';
 import type { Plant } from './plants.js';
 import type { Sight } from './sight.js';
@@ -117,13 +118,15 @@ export class LeafLayer extends Group {
   private readonly cards: readonly number[];
   private readonly held: readonly number[][];
   private readonly small: number;
+  private readonly power: number;
   private readonly end: number;
 
-  /** `small` and `end`, past which no plant has a leaf left, are the material's own (./leaf-material.ts, LeafSurface). */
-  constructor(name: string, mesh: CrownMesh, material: Material, plants: readonly Plant[], shares: readonly number[], small = 1, end = Infinity) {
+  /** `small`, `end`, past which no plant has a leaf left, and `thins` are the material's own (./leaf-material.ts, LeafSurface). */
+  constructor(name: string, mesh: CrownMesh, material: Material, plants: readonly Plant[], shares: readonly number[], small = 1, end = Infinity, thins?: Thinning) {
     super();
     this.name = name;
-    this.small = small;
+    this.small = small / (thins?.nearer ?? 1);
+    this.power = thins?.power ?? KEEP.power;
     this.end = end;
     this.shares = shares;
     this.cards = shares.map((share) => Math.ceil(mesh.cards * share));
@@ -151,7 +154,7 @@ export class LeafLayer extends Group {
       const away = Math.hypot(plant.x - sight.eye.x, plant.y - sight.eye.y, plant.z - sight.eye.z);
       if (away > this.end) return;
       this.nearest = Math.min(this.nearest, away);
-      const keep = this.small === 1 && away < TWIGS_TO ? 1 : keepAt(away * this.small);
+      const keep = this.small === 1 && away < TWIGS_TO ? 1 : keepAt(away * this.small, this.power);
       let to = 0;
       while (to + 1 < this.calls.length && keep <= (this.shares[to + 1] ?? 0) + 1e-6) to += 1;
       this.held[to]?.push(k);

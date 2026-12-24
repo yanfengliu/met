@@ -27,8 +27,18 @@ export interface Habit {
   readonly lift: number;
   /** The stem's radius at its foot. */
   readonly girth: number;
-  /** Levels the clumps gather at, as a conifer's or a magnolia's boughs do; none for a crown without tiers. */
+  /** Levels the clumps gather at, as a conifer's or a magnolia's boughs do, and the share of a level's height they stray over, 0.3 where nothing is said; none for a crown without tiers. */
   readonly tiers?: number;
+  readonly loose?: number;
+  /** How much smaller the clumps at the crown's top are than those at its foot, as a share of these; all of one kind of size where nothing is said. */
+  readonly taper?: number;
+  /** How far the crown's middle stands off the stem's foot along x and z, metres, the stem leaning after it: a tree at a wall's foot grows out to the light. */
+  readonly off?: readonly [number, number];
+  /**
+   * A block of stone beside the stem, along the tree's own x: up to `top` no clump grows into it, past `at` metres toward `way` and behind `front` along z.
+   * People go by farther out: under their heads' height none reaches past `walk` along z.
+   */
+  readonly beside?: { readonly way: 1 | -1; readonly at: number; readonly front: number; readonly top: number; readonly walk: number };
   /** Clumps kept inside a box instead of a round crown: pruned hedges on stems. */
   readonly box?: { readonly x: number; readonly z: number };
 }
@@ -68,7 +78,8 @@ function placeClumps(h: Habit, random: () => number): Clump[] {
   for (let tries = 0; out.length < h.clumps && tries < 4000; tries += 1) {
     if (tries % 200 === 199) apart *= 0.92;
     let t = 0.05 + 0.93 * random();
-    if (h.tiers) t = (Math.floor(t * h.tiers) + 0.5 + 0.3 * (random() - 0.5)) / h.tiers;
+    if (h.tiers) t = (Math.floor(t * h.tiers) + 0.5 + (h.loose ?? 0.3) * (random() - 0.5)) / h.tiers;
+    const own = size * (1 - (h.taper ?? 0) * t);
     const turn = random() * Math.PI * 2;
     // More of them out near the edge, where the light is.
     const share = Math.sqrt(0.12 + 0.88 * random());
@@ -78,13 +89,15 @@ function placeClumps(h: Habit, random: () => number): Clump[] {
       x = (random() - 0.5) * h.box.x;
       z = (random() - 0.5) * h.box.z;
     } else {
-      const reach = Math.max(0, half * h.outline(t) - size * 0.55);
-      x = Math.cos(turn) * reach * share;
-      z = Math.sin(turn) * reach * share;
+      const reach = Math.max(0, half * h.outline(t) - own * 0.55);
+      x = Math.cos(turn) * reach * share + (h.off?.[0] ?? 0);
+      z = Math.sin(turn) * reach * share + (h.off?.[1] ?? 0);
     }
     const y = h.clear + Math.min(depth - size * 0.6, Math.max(size * 0.45, depth * t));
+    if (h.beside && y < h.beside.top && x * h.beside.way + 0.6 * own > h.beside.at && z - 0.6 * own < h.beside.front) continue;
+    if (h.beside && y - 0.7 * own < 2.1 && z + 1.25 * own > h.beside.walk) continue;
     if (out.some((c) => Math.hypot(c.x - x, (c.y - y) * (h.tiers ? 1.6 : 1.25), c.z - z) < apart)) continue;
-    out.push({ x, y, z, r: size * (0.8 + 0.45 * random()) });
+    out.push({ x, y, z, r: own * (0.8 + 0.45 * random()) });
   }
   return out;
 }
@@ -127,7 +140,7 @@ export function grow(h: Habit): Branches {
   for (let k = 0; k <= stemSteps; k += 1) {
     const t = k / stemSteps;
     const bow = 0.012 * h.height * Math.sin(t * 5.2 + (lean[2] ?? 0)) * t;
-    add((lean[0] ?? 0) * t * t + bow, top * t, (lean[1] ?? 0) * t * t - bow * 0.7, k - 1);
+    add((lean[0] ?? 0) * t * t + bow + (h.off?.[0] ?? 0) * t, top * t, (lean[1] ?? 0) * t * t - bow * 0.7 + (h.off?.[1] ?? 0) * t, k - 1);
   }
   const reach2 = (h.spread * 0.9) ** 2;
   const kill2 = (h.step * 1.15) ** 2;

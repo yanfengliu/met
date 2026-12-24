@@ -115,7 +115,7 @@ describe('the trees', () => {
         const tint = Math.max(...[0, 1, 2].map((c) => Math.abs((p.tint?.[c] ?? 1) - (near.tint?.[c] ?? 1))));
         if (p.shape === near.shape && turned < 0.3 && Math.abs(p.scale - near.scale) < 0.03 && tint < 0.03) twins.push(`${name}: ${p.x.toFixed(1)}, ${p.z.toFixed(1)} and ${near.x.toFixed(1)}, ${near.z.toFixed(1)}`);
         if (away < 1.2) twins.push(`${name}: two stems ${away.toFixed(2)} m apart at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`);
-        // The magnolias stand in the bed at the wall's foot, 1.2 m off it.
+        // The magnolias stand in the bed's inner end, 1.3 m off the steps' block.
         for (let a = 0; a < 8; a += 1) {
           const [x, z] = [p.x + 1.1 * Math.cos((a * Math.PI) / 4), p.z + 1.1 * Math.sin((a * Math.PI) / 4)];
           if (insideFootprint(x, z)) twins.push(`${name}: a stem within 1.1 m of the museum at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`);
