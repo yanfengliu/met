@@ -118,6 +118,9 @@ const HEM = 4;
 /** The park's level, and west of it a fall to the river. */
 const floodY = (x: number, z: number): number => (z < PARK.z0 ? wildY(x, PARK.z0) - Math.max(0, -1000 - z) * 0.018 : wildY(x, z));
 
+/** Twice the earth's radius, metres, a sixth longer for the way the air bends light. */
+const EARTH = 14.86e6;
+
 /** The Hudson's shores, by Z: filler. */
 const HUDSON = [-2080, -3300] as const;
 
@@ -166,25 +169,27 @@ function landSheet(granite: Faces): Arrays {
       f.skirt(p[2], p[3]);
     }
   }
-  // West of the park, and the land past its two ends, out to the rivers and beyond.
-  const wide = rising([-9000, -5200, -3600, ...lines(-2400, 2700, 90, 9999, 1, 90), 4200, 6500, 9000]);
+  // West of the park, and the land past its two ends, out to the rivers and beyond, as far as the page draws: from the air the horizon then stands where the earth's
+  // curve puts it, not where the ground ends.
+  const wide = rising([-22000, -14000, -9000, -5200, -3600, ...lines(-2400, 2700, 90, 9999, 1, 90), 4200, 6500, 9000, 14000, 22000]);
+  const curved = (y: (x: number, z: number) => number) => (x: number, z: number): number => y(x, z) - Math.max(0, Math.hypot(x, z) - 4200) ** 2 / EARTH;
   const west = (x: number, z: number): number => (z < HUDSON[0] ? RIVER.y : Math.max(RIVER.y + 1, floodY(Math.min(PARK.x1, Math.max(PARK.x0, x)), z)));
-  f.sheet(wide, [-9000, -5000, HUDSON[1], HUDSON[0] - 2, HUDSON[0], -1700, -1350, -1080, -960, -880, PARK.z0], west);
+  f.sheet(wide, [-22000, -14000, -9000, -5000, HUDSON[1], HUDSON[0] - 2, HUDSON[0], -1700, -1350, -1080, -960, -880, PARK.z0], curved(west));
   const ends = (x: number, z: number): number => floodY(Math.min(PARK.x1, Math.max(PARK.x0, x)), z);
-  f.sheet([-9000, -5200, -3600, -2400], [PARK.z0, -500, -200, PARK_EDGE_Z], ends);
-  f.sheet([2700, 4200, 6500, 9000], [PARK.z0, -500, -200, PARK_EDGE_Z], ends);
+  f.sheet([-22000, -14000, -9000, -5200, -3600, -2400], [PARK.z0, -500, -200, PARK_EDGE_Z], curved(ends));
+  f.sheet([2700, 4200, 6500, 9000, 14000, 22000], [PARK.z0, -500, -200, PARK_EDGE_Z], curved(ends));
   // The city east of Madison, and of the near blocks' two ends.
   const far = (AVENUES[0]?.at ?? 190) + 12.2;
-  f.sheet(wide, [far, 262, 330, 420, 520, 640, 800, 1000, 1200, 1450, RIVER.shore], cityY);
-  f.sheet(rising(wide.filter((x) => x < NEAR[0]).concat(NEAR[0])), [EAST_LINE_Z, 120, far], cityY);
-  f.sheet(rising(wide.filter((x) => x > NEAR[1]).concat(NEAR[1])), [EAST_LINE_Z, 120, far], cityY);
+  f.sheet(wide, [far, 262, 330, 420, 520, 640, 800, 1000, 1200, 1450, RIVER.shore], curved(cityY));
+  f.sheet(rising(wide.filter((x) => x < NEAR[0]).concat(NEAR[0])), [EAST_LINE_Z, 120, far], curved(cityY));
+  f.sheet(rising(wide.filter((x) => x > NEAR[1]).concat(NEAR[1])), [EAST_LINE_Z, 120, far], curved(cityY));
   const [island0, island1] = RIVER.island;
   const shoreY = RIVER.y + 3.2;
   const over = (_: number, z: number): number => (z > RIVER.shore + 1 && z < island0) || (z > island1 && z < RIVER.far) ? RIVER.y : shoreY;
-  f.sheet(wide, [RIVER.shore, RIVER.shore + 2, island0 - 1, island0 + 1, island1 - 1, island1 + 1, RIVER.far - 1, RIVER.far + 1, 4200, 9000], (x, z) => (z <= RIVER.shore ? cityY(x, z) : over(x, z)));
+  f.sheet(wide, [RIVER.shore, RIVER.shore + 2, island0 - 1, island0 + 1, island1 - 1, island1 + 1, RIVER.far - 1, RIVER.far + 1, 4200, 9000, 14000, 22000], curved((x, z) => (z <= RIVER.shore ? cityY(x, z) : over(x, z))));
   // The avenue's blocks past the corridor's two ends lie at the far sheets' level.
-  f.sheet([-9000, -5200, CORRIDOR[0]], [PARK_EDGE_Z, EAST_LINE_Z], (x, z) => avenueWalkEastY(x, z) - 0.05);
-  f.sheet([CORRIDOR[1], 6500, 9000], [PARK_EDGE_Z, EAST_LINE_Z], (x, z) => avenueWalkEastY(x, z) - 0.05);
+  f.sheet([-22000, -14000, -9000, -5200, CORRIDOR[0]], [PARK_EDGE_Z, EAST_LINE_Z], curved((x, z) => avenueWalkEastY(x, z) - 0.05));
+  f.sheet([CORRIDOR[1], 6500, 9000, 14000, 22000], [PARK_EDGE_Z, EAST_LINE_Z], curved((x, z) => avenueWalkEastY(x, z) - 0.05));
   nearBlocks(f, granite, streetEdges());
   return f.build(true);
 }

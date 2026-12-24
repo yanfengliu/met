@@ -1,8 +1,10 @@
 /**
  * The day: how much light the sun and the sky send, and from where. One unit of light is 10,000 lux (of radiance, 10,000 candela a square metre), so a
  * white wall square to the sun sends about 3 units. The page's sun, its sky, the traced field and the visitor's eye all read these numbers.
- * Figures for a clear late morning in spring with the sun 46 degrees up, after the CIE's clear sky (general sky type 12) and usual daylight tables: about 90,000 lux
- * square to the sun, 15,000 from the blue sky on level ground, and fair-weather clouds over about a quarter of the sky, near white where the sun is on them.
+ * Figures for a bright late morning in spring with the sun 46 degrees up, after the CIE's clear sky (general sky type 12) and usual daylight tables: about 90,000 lux
+ * square to the sun and 21,000 from the blue sky on level ground: air with some moisture in it, as over a city by the sea (the clearest gives 15,000, a sky with
+ * broken cloud over 30,000). With it, against the sunlit wall, the blue over the front is as bright as in a photograph of a June noon (exterior-images.md #18).
+ * Fair-weather clouds and a high veil hide an eighth of the light the sky sends down: read off the sky as it is drawn (./clouds.ts).
  * This module imports nothing, so the bake's workers can load it as it is.
  */
 
@@ -11,15 +13,15 @@ export type Colour = readonly [number, number, number];
 /** The sun's light on a surface square to it, linear RGB: warm against the sky's blue, the two together near white on level ground. */
 export const SUN_LIGHT: Colour = [9.55, 8.86, 7.75];
 /** The blue sky's light on level ground. */
-const SKY_ON_GROUND = 1.55;
-/** How much of the sky the clouds cover, and the mean light they send. */
-export const CLOUD_COVER = 0.24;
-export const CLOUD_LIGHT: Colour = [1.62, 1.68, 1.78];
+const SKY_ON_GROUND = 2.1;
+/** How much of the sky the clouds cover, weighed as level ground sees it, and the mean light they send: both summed over the picture ./clouds.ts paints. */
+export const CLOUD_COVER = 0.12;
+export const CLOUD_LIGHT: Colour = [1.66, 1.63, 1.61];
 /** What the ground past the model sends back of the light on it: streets, roofs and trees together. */
 export const GROUND_ALBEDO: Colour = [0.2, 0.2, 0.17];
 
-const ZENITH: Colour = [0.19, 0.46, 1];
-const HORIZON: Colour = [0.74, 0.9, 1];
+const ZENITH: Colour = [0.12, 0.465, 1];
+const HORIZON: Colour = [0.66, 0.845, 1];
 
 const luminance = (c: Colour): number => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 
@@ -60,9 +62,10 @@ export class ClearSky {
     // A direction can come a rounding step over unit length; a power of a negative number has no value.
     const up = Math.min(1, Math.max(y, 0));
     const toSun = Math.min(1, x * this.sun[0] + y * this.sun[1] + z * this.sun[2]);
-    const light = this.zenith * relativeLuminance(up, toSun, this.sun[1]);
+    // The lowest few degrees look through the city's own haze, which dims them.
+    const light = this.zenith * relativeLuminance(up, toSun, this.sun[1]) * (1 - 0.3 * Math.exp(-up / 0.09));
     // Paler toward the horizon and round the sun.
-    const pale = Math.min(1, (1 - up) ** 2.6 + 0.55 * Math.max(0, toSun) ** 9);
+    const pale = Math.min(1, (1 - up) ** 3.1 + 0.55 * Math.max(0, toSun) ** 9);
     const colour: Colour = [ZENITH[0] + (HORIZON[0] - ZENITH[0]) * pale, ZENITH[1] + (HORIZON[1] - ZENITH[1]) * pale, ZENITH[2] + (HORIZON[2] - ZENITH[2]) * pale];
     const scale = light / luminance(colour);
     return [colour[0] * scale, colour[1] * scale, colour[2] * scale];

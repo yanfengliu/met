@@ -17,8 +17,11 @@ import { MIRRORED, STEEL_ENVIRONMENT, steelEnvironment } from './steel-environme
 import type { SteelLight } from './steel-environment.js';
 import { SUN_AZIMUTH_DEG, SUN_ELEVATION_DEG, fitShadow, sunDirection } from './sun.js';
 
-/** Haze (exponential squared): under 1% at 300 m, about 6% at 1 km, 60% at 4 km and all horizon colour by 10 km, so the ground fades into the sky. */
-export const FOG_DENSITY = 0.00025;
+/**
+ * Haze (exponential squared): under 1% at 300 m, 2% at 1 km, a quarter at 4 km and nine tenths by 12 km, so the ground fades into the sky. Blue light; less
+ * of the green and of the red (./contact-shading.ts). Set against the city's far side in the architects' aerial photograph (exterior-images.md #74).
+ */
+export const FOG_DENSITY = 0.00013;
 const GROUND_SIZE = 30_000;
 /** One grid cell of the workspace ground, in metres. */
 const GRID_CELL = 10;

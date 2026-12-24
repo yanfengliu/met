@@ -160,11 +160,12 @@ const composite = depth + /* glsl */ `
           }
         }
       }
-      // Haze is light too: the horizon's, from the side the eye looks to. The sky writes no depth and already holds its own.
+      // Haze is light too: the horizon's, from the side the eye looks to. The air scatters blue light more than red, so what is far turns blue before it pales.
+      // The sky writes no depth and already holds its own.
       if (texture(roomDepth, uv).r < 1.) {
         vec3 ray = toWorld * vec3((uv * 2. - 1.) * lens.xy, -1.);
-        float extinction = z * haze * length(ray);
-        vec3 horizon = textureLod(clearSky, clearSkyPlace(normalize(vec3(ray.x, .045 * length(ray.xz), ray.z))), 0.).rgb;
+        vec3 extinction = z * haze * length(ray) * vec3(.62, .85, 1.);
+        vec3 horizon = textureLod(clearSky, clearSkyPlace(normalize(vec3(ray.x, .008 * length(ray.xz), ray.z))), 0.).rgb;
         scene = mix(horizon, scene, exp(-extinction * extinction));
       }
       gl_FragColor = vec4(filmCurve(scene * exposure * white), 1.);

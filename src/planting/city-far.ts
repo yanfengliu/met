@@ -173,14 +173,14 @@ export function overTheRiver(kit: Kit): void {
       const at = z + kit.between(-0.3, 0.3) * wide;
       const r = random();
       if (r < 0.05) postwar(new Plot(kit, [x, x + kit.between(18, 52), at, at + 18], y, 'park'), Math.round(kit.between(6, 17)), true, true, 0);
-      else if (r < 0.2) kit.box([x, x + wide * kit.between(0.4, 0.9), at, at + wide * kit.between(0.3, 0.6)], y, kit.between(7, 14), plain(dim([0.42, 0.4, 0.37], kit.between(0.25, 1.1))), 0, [x, at, y]);
+      else if (r < 0.2) kit.box([x, x + wide * kit.between(0.4, 0.9), at, at + wide * kit.between(0.3, 0.6)], y, kit.between(7, 14), plain(dim([0.42, 0.4, 0.37], kit.between(0.14, 0.62))), 0, [x, at, y]);
       else if (r < 0.8) {
         for (let k = 0; k < 2; k += 1) {
           const [u, v] = [x + wide * kit.between(0, 0.7), at + wide * kit.between(0, 0.6)];
-          kit.box([u, u + kit.between(12, 34), v, v + kit.between(9, 26)], y, kit.between(6, 13), plain(dim(random() < 0.5 ? [0.3, 0.2, 0.155] : [0.4, 0.37, 0.32], kit.between(0.4, 1.1))), 0, [x, at, y]);
+          kit.box([u, u + kit.between(12, 34), v, v + kit.between(9, 26)], y, kit.between(6, 13), plain(dim(random() < 0.5 ? [0.3, 0.2, 0.155] : [0.4, 0.37, 0.32], kit.between(0.22, 0.62))), 0, [x, at, y]);
         }
       }
-      for (let k = r < 0.8 ? 1 : 3; k > 0; k -= 1) kit.bush(x + wide * random(), y - 0.5, at + wide * random(), kit.between(9, 16), kit.between(6, 13), kit.between(0.1, 0.45));
+      for (let k = r < 0.8 ? 1 : 3; k > 0; k -= 1) kit.bush(x + wide * random(), y - 0.5, at + wide * random(), kit.between(9, 16), kit.between(6, 13), kit.between(0.05, 0.25));
     }
   }
   // The power station's stacks at the river, red over a white ring, and a brick chimney on this side.
