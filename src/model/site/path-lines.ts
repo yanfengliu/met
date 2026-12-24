@@ -46,12 +46,16 @@ export function polylineDistance(p: Point, line: readonly Point[]): number {
   return best;
 }
 
-/** East Drive (OSM 46613691, 1081021577, 1081021576), about 9 m wide in the orthophoto. */
-export const EAST_DRIVE: Line = curved([
+/**
+ * East Drive (OSM 46613691, 1081021577, 1081021576). In the photograph from the air (exterior-images.md #74) it is 12 m from edge to edge, and OSM's line runs
+ * along the white line between its two dark lanes, 2.8 m on the museum's side of its middle.
+ */
+export const DRIVE_WEST = 2.8;
+export const EAST_DRIVE: Line = beside(curved([
   [-255, -228], [-212, -229], [-194, -227], [-174, -224], [-152, -218], [-126, -210], [-109, -206], [-92, -203], [-71, -200], [-51, -199], [-30, -199], [-8, -200], [4, -202],
   [36, -207], [56, -208], [89, -208], [114, -207], [133, -205], [151, -201], [167, -195], [180, -187], [194, -178], [210, -166], [225, -152],
-]);
-export const EAST_DRIVE_WIDTH = 9;
+]), DRIVE_WEST);
+export const EAST_DRIVE_WIDTH = 12;
 
 /**
  * The 86th Street transverse road from 84th Street (OSM 489090277), from the sidewalk's park edge north-west, about 12 m wide (orthophoto).
@@ -64,7 +68,7 @@ export const TRANSVERSE_WIDTH = 12;
 export const FOOTPATH_WIDTH = 4;
 
 /** The line `by` metres to the left of someone who walks along `line`. */
-function beside(line: Line, by: number): Point[] {
+export function beside(line: Line, by: number): Point[] {
   return line.map((p, k): Point => {
     const [a, b] = [line[Math.max(0, k - 1)] ?? p, line[Math.min(line.length - 1, k + 1)] ?? p];
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
@@ -105,8 +109,12 @@ export const FOOTPATHS: readonly Line[] = ([
   [[190, -302], [172, -276], [163, -251], [173, -243], [182, -235], [187, -225], [187, -215], [186, -207], [184, -198], [180, -187], [177, -180], [169, -174]],
   [[177, -180], [183, -179], [194, -171], [200, -165], [210, -161], [222, -154]],
 ] satisfies Point[][]).map((line) => curved(line));
-/** Cleopatra's Needle (surroundings.md, OSM way 179685272) and the radius of the paved ground round it, which the paths above run up to (E). */
-export const NEEDLE = { x: -60.49, z: -229.33, terrace: 11.5 } as const;
+/**
+ * Cleopatra's Needle (surroundings.md, OSM way 179685272) and the court round it, which the paths above run up to: a regular octagon in the photograph from the
+ * air (exterior-images.md #74), its corners 14 m from the middle, the first of them `turn` radians from +X toward +Z; within a border 2.9 m wide its field is
+ * brick, cut in four by pale bands from the corners of the monument's steps.
+ */
+export const NEEDLE = { x: -60.49, z: -229.33, terrace: 14, border: 2.9, turn: 0.15 } as const;
 
 /** Outcrops: centre, plan size (x, z), height and yaw. The big sheet north of the American Wing and a few smaller ones beside it, two on the Needle's knoll ([S5], E): ./rocks.ts. */
 export const OUTCROPS: readonly { x: number; z: number; sx: number; sz: number; h: number; yaw: number }[] = [

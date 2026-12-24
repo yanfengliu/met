@@ -14,8 +14,9 @@ import { ALLEE_PLANTS, GROVE_PLANTS, MAGNOLIA_PLANTS, alleesStep, groveTreesStep
 import { BED_PLANTS, grovesStep } from '../model/site/plaza.js';
 import { limbs } from './branches.js';
 import { crown } from './crown.js';
-import { LINDENS, MAGNOLIAS, PARK_KINDS, PLANES, topOf } from './kinds.js';
+import { LINDENS, MAGNOLIAS, PLANES, topOf } from './kinds.js';
 import type { Kind } from './kinds.js';
+import { PARK_KINDS, PARK_TOPS } from './park-kinds.js';
 import { plantMatrix } from './plants.js';
 import type { PlantedShape } from './plants.js';
 import { ALLEE_LINDENS, BED_SHRUBS, FRONT_MAGNOLIAS, GROVE_PLANES, PARK_WOOD } from './species.js';
@@ -62,6 +63,7 @@ describe('the trees', () => {
         expect(topOf(kind), `${name} ${String(k)}`).toBeLessThan(top + 0.4);
       });
     }
+    PARK_KINDS.forEach((kind, k) => { expect(PARK_TOPS[k], `park kind ${String(k)}`).toBeCloseTo(topOf(kind) + 0.005, 1); });
   });
 
   it('carry their leaves round the wood and the mass that stand in the model', () => {

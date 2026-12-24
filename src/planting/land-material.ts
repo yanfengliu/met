@@ -12,9 +12,13 @@ import { PARK_EDGE_Z } from '../model/site/ground.js';
 import { BLADE_TILE } from './blade-tile.js';
 import { CELL, COLUMNS, ROWS, TALLEST, WIDEST } from './crowns-far.js';
 import { CITY_SUN } from './city-sun.js';
-import { MAP, PARK, RIVER } from './land.js';
+import { LAWNS, MAP, PARK, RIVER } from './land.js';
 import { REACH } from './land-map.js';
 import { PICTURES } from './pictures.js';
+import { TRAIL_MARKS, WAY_MARKS } from './way-marks.js';
+
+/** How far along East Drive its strip counts from 1 toward 2 in `uv.y`, metres (src/model/site/paths.ts). */
+export const DRIVE_ALONG = 2000;
 
 /** The avenue's five lanes (src/model/site/avenue.ts), each this wide, metres. */
 const AVENUE_LANES = 5;
@@ -38,31 +42,47 @@ vec4 landAt(vec2 at) {
   vec4 m = texture2D(landMap, (at - vec2(${MAP.x0.toFixed(1)}, ${MAP.z0.toFixed(1)})) / ${MAP.side.toFixed(1)});
   return vec4((m.rg - .5) * ${(2 * REACH).toFixed(1)}, m.ba);
 }
+/** How far inside one of the park's great mown lawns a point lies: 1 well within it, 0 outside. */
+float landMown(vec2 p) {
+  float r = 9.;
+${LAWNS.slice(0, 3).map(({ at, half }) => `  r = min(r, length((p - vec2(${at[0].toFixed(1)}, ${at[1].toFixed(1)})) / vec2(${half[0].toFixed(1)}, ${half[1].toFixed(1)})));`).join('\n')}
+  return 1. - smoothstep(.86, 1.02, r);
+}
+${TRAIL_MARKS}
 /** Grass under trees and by paths: how lush, how worn, and what lies on it. */
 vec3 landGrass(vec3 p, vec4 here, float away) {
   vec4 broad = landLoose(p.xz * .0097);
   vec4 middle = landLoose(p.zx * .061 + broad.r * .1);
-  vec4 tuft = mix(landLoose(p.xz * .67), vec4(.5), smoothstep(30., 140., away));
+  vec4 tuft = mix(landLoose(p.xz * .67), vec4(.5), smoothstep(60., 320., away));
   vec4 grit = mix(texture2D(landGrain, p.xz * vec2(3.1, 2.7) + tuft.r * .06), vec4(.45, .5, .35, .5), smoothstep(8., 40., away));
-  float lush = clamp(.5 + 1.3 * (broad.r - .5) + .9 * (middle.r - .5), 0., 1.);
-  vec3 grass = mix(vec3(.082, .108, .027), vec3(.041, .09, .017), lush);
+  // North of the museum the lawns are walked on and light; those by East Drive and past it are fenced, long and dark (exterior-images.md #74).
+  float kept = 1. - smoothstep(-192., -174., p.z);
+  float mown = p.z < -200. ? landMown(p.xz) : 0.;
+  float lush = clamp(mix(mix(.32, .96, kept), .64, mown) + (1.5 - 1.1 * mown - .4 * kept) * (broad.r - .5) + (.9 - .5 * mown) * (middle.r - .5), 0., 1.);
+  // The mower's stripes, 2.4 m wide, up one and down the next, until a pixel is about as deep as one. Read from the eye's height, since the blades' own shader has no fwidth.
+  if (mown > 0.) lush += .13 * mown * (1. - smoothstep(800., 2200., away * away / max(1., cameraPosition.y - p.y))) * (smoothstep(-.35, .35, sin((p.x + .45 * p.z) * 1.194)) - .5);
+  vec3 grass = mix(vec3(.07, .097, .0145), vec3(.0195, .04, .0041), lush);
   grass *= (.73 + .5 * tuft.r) * (.18 + 1.64 * landBlade.r);
   grass = mix(grass, grass * vec3(1.35, 1.08, .8), .8 * (landBlade.g - .5));
   grass = mix(grass, vec3(.17, .15, .07) * (.35 + 1.1 * landBlade.r), landBlade.a);
   // Clover and dry blades.
   grass = mix(grass, vec3(.115, .13, .05), .35 * smoothstep(.66, .8, middle.b) * smoothstep(.5, .7, tuft.b));
   // Feet wear the edges of a path, and the shade of a crown thins what grows under it.
-  float feet = smoothstep(-2.6, .15, here.r + 2.6 * (middle.r - .5) + 1.2 * (tuft.r - .5));
+  float feet = smoothstep(-2.6, .15, here.r + 2.6 * (middle.r - .5) + 1.2 * (tuft.r - .5)) * (.4 + .6 * smoothstep(.42, .62, broad.r));
   // The woods beyond the site begin raggedly a little past its edge.
   float past = max(max(${SITE_MIN_X.toFixed(1)} - p.x, p.x - ${SITE_MAX_X.toFixed(1)}), ${SITE_MIN_Z.toFixed(1)} - p.z);
   float wood = here.b * (1. - smoothstep(.5, .8, here.a)) * (past > 0. ? smoothstep(1., 9., past + 7. * (middle.r - .5)) : 1.);
-  float shade = wood * smoothstep(.36, .62, tuft.r * .5 + middle.r * .5 + .08);
+  // Ivy and low plants hold part of the ground under the crowns, away from the paths, darker than any grass.
+  float ivy = wood > .02 ? wood * smoothstep(.5, .58, landLoose(p.zx * .037 + .63).r + .12 * (tuft.r - .5)) * smoothstep(.3, 1.6, -here.r) : 0.;
+  grass = mix(grass, vec3(.03, .054, .011) * (.55 + .9 * tuft.r) * (.4 + 1.2 * grit.r), .75 * ivy);
+  float shade = wood * (1. - ivy) * smoothstep(.36, .62, tuft.r * .5 + middle.r * .5 + .08);
   float worn = clamp(1. - 2. * here.a, 0., 1.);
-  float bare = clamp(max(feet * .85, max(shade * .72, smoothstep(.22, .7, worn + .5 * (middle.r - .5)))), 0., 1.);
+  float bare = clamp(max(feet * .85, max(shade * .72, smoothstep(.34, .6, worn + .8 * (middle.r - .5) + 1.1 * (tuft.r - .5) + .3 * (tuft.b - .5)))), 0., 1.);
   bare = smoothstep(.2, .8, bare + (grit.r - .5) * .5 + (tuft.b - .5) * .3 - .5 * (landBlade.b - .5));
+  bare = max(bare, 1. - smoothstep(-.1, .2, landTrail(p.xz) + .55 * (tuft.r - .5) + .4 * (middle.r - .5)));
   landBare = bare;
   landLush = lush;
-  vec3 earth = mix(vec3(.1, .075, .051), vec3(.165, .128, .088), middle.r) * (.72 + .55 * grit.r);
+  vec3 earth = mix(vec3(.14, .105, .062), vec3(.235, .178, .112), middle.r) * (.72 + .55 * grit.r);
   // Last year's leaves, where trees stand.
   float litter = wood * smoothstep(.6, .72, grit.b * .55 + tuft.b * .45);
   earth = mix(earth, vec3(.16, .105, .05) * (.6 + .8 * tuft.g), litter * .7);
@@ -107,11 +127,21 @@ vec3 landTar(vec2 p, float away) {
   tar *= 1. - .18 * step(.78, pick) * (1. - smoothstep(.02, .02 + soft, abs(edge))) * (1. - smoothstep(20., 60., away));
   return tar;
 }
-/** A footpath's asphalt: rolled in one breadth and greyed by weather. */
+/** A footpath's asphalt: rolled in one breadth and greyed by weather, its stones laid bare, damp in places, cracked, a fallen leaf here and there. */
 vec3 landPath(vec2 p, float away) {
   vec4 broad = landLoose(p * .041);
   vec4 grit = mix(texture2D(landGrain, p * 1.7), vec4(.5), smoothstep(8., 40., away));
-  return vec3(.17, .165, .155) * (.72 + .34 * broad.r + .24 * grit.b);
+  vec3 path = vec3(.19, .163, .135) * (.7 + .4 * broad.r + .22 * grit.b);
+  if (away > 45.) return path;
+  float near_ = 1. - smoothstep(12., 45., away);
+  vec4 cloud = landLoose(p * .31);
+  path *= 1. - .2 * near_ * smoothstep(.52, .68, cloud.r);
+  path *= 1. + .55 * (texture2D(landGrain, p * 4.7).b - .5) * (1. - smoothstep(2., 12., away));
+  // A crack follows one level of the smooth part of the grain, drawn out so that few close on themselves.
+  float crack = abs(textureLod(landGrain, vec2(p.x + .4 * p.y, p.y - .4 * p.x) * vec2(.031, .13) + 3., 1.5).r - .5);
+  path *= 1. - .3 * near_ * (1. - smoothstep(.001, .006 + .0003 * away, crack)) * smoothstep(.5, .6, broad.r + .3 * (cloud.r - .5));
+  float leaf = smoothstep(.9, .95, texture2D(landGrain, p * .097 + .4).b) * smoothstep(.46, .6, cloud.a);
+  return mix(path, mix(vec3(.17, .16, .045), vec3(.13, .085, .04), step(.5, fract(p.x * .37 + p.y * .53))), .8 * leaf * near_);
 }
 /** Concrete flags five feet square, the way the city lays its sidewalks. */
 vec3 landWalk(vec2 p, float away) {
@@ -133,10 +163,10 @@ vec3 landPaint(vec3 tar, vec2 p, float away) {
   left = mix(left, .95 - .1 * wheels, smoothstep(7., 24., away));
   return mix(tar, vec3(.42, .413, .393) * (.8 + .36 * streak.r) * (1. - .2 * wheels), left);
 }
-/** A painted line off metres from its middle, 11 cm wide, worn thin. */
-vec3 landLine(vec3 tar, vec3 paint, float off, vec3 p) {
+/** A painted line off metres from its middle, half_ to either side, worn thin. */
+vec3 landLine(vec3 tar, vec3 paint, float off, float half_, vec3 p) {
   float soft = max(.012, .7 * fwidth(off));
-  float line = (1. - smoothstep(.055, .055 + soft, abs(off))) * min(1., .11 / soft);
+  float line = (1. - smoothstep(half_, half_ + soft, abs(off))) * min(1., 2. * half_ / soft);
   return mix(tar, paint, line * (.55 + .5 * texture2D(landGrain, p.xz * .7).r));
 }
 /** A way's edge: earth and grass creep over the last hand's breadth of it. */
@@ -148,7 +178,7 @@ vec3 landEdge(vec3 paved, vec4 here, vec3 p, float away) {
   landDull = 1. - way;
   return mix(landGrass(p, here, away), paved, way);
 }
-`;
+${WAY_MARKS}`;
 
 /** Where the sun stands, for the shade that the trees and the houses beyond the site throw; not up while the page draws none of them. */
 const SUN = { value: new Vector3() };
@@ -253,8 +283,8 @@ export function turf<T extends MeshStandardMaterial>(material: T): T {
 
 /**
  * Turns `material` into the city's asphalt: the avenue, inside the site and beyond it, and the park's roads, their edges ragged. A road's own `uv` is metres
- * from its middle and, across the park, 1 for the East Drive, whose white lines 1.4 m each side of its middle part riders from walkers, or 2 for the
- * transverse road and its double yellow line. The avenue's tiles and the two drives' beside the building carry less than 1, and are plain tar to their edges.
+ * from its middle, to the west for the East Drive, and, across the park, 1 and more for that drive (DRIVE_ALONG) or 2 for the transverse road and its double
+ * yellow line. The avenue's tiles and the two drives' beside the building carry less than 1, and are plain tar to their edges.
  */
 export function tarred<T extends MeshStandardMaterial>(material: T): T {
   material.customProgramCacheKey = () => 'met-tar';
@@ -267,7 +297,7 @@ export function tarred<T extends MeshStandardMaterial>(material: T): T {
       if (vWay.y > .75 && vLand.z < ${(PARK_EDGE_Z - 0.5).toFixed(1)}) {
         // The lines start, and the edges are ragged, a car's length in from the sidewalk.
         const float START = ${(PARK_EDGE_Z - 6).toFixed(1)};
-        if (vLand.z < START) tar = vWay.y < 1.5 ? landLine(tar, vec3(.52, .52, .49), abs(vWay.x) - 1.4, vLand) : landLine(tar, vec3(.5, .33, .05), abs(vWay.x) - .11, vLand);
+        if (vLand.z < START) tar = vWay.y < 1.5 ? landDrive(tar, vWay.x, (vWay.y - 1.) * ${DRIVE_ALONG.toFixed(1)}, vLand, away) : landLine(tar, vec3(.5, .33, .05), abs(vWay.x) - .11, .055, vLand);
         tar = mix(landEdge(tar, landAt(vLand.xz), vLand, away), tar, smoothstep(START, START + 5., vLand.z));
         landLit = landShade(vLand);
       }
@@ -296,11 +326,11 @@ export function silted<T extends MeshStandardMaterial>(material: T): T {
   return material;
 }
 
-/** Turns `material` into the park's footpaths: old asphalt, paler than a drive, with cracks and ragged edges. */
+/** Turns `material` into the park's footpaths, old asphalt, paler than a drive, with ragged edges, and the court round Cleopatra's Needle. */
 export function trodden<T extends MeshStandardMaterial>(material: T): T {
   material.customProgramCacheKey = () => 'met-footpath';
   material.onBeforeCompile = (shader) => {
-    hook(shader, 'float away = distance(cameraPosition, vLand);\ndiffuseColor.rgb = landEdge(landPath(vLand.xz, away), landAt(vLand.xz), vLand, away);\nlandDull = max(landDull, .5);\nlandRough = .95;\nlandLit = landShade(vLand);');
+    hook(shader, 'float away = distance(cameraPosition, vLand);\nfloat court = landCourtIn(vLand.xz);\ndiffuseColor.rgb = court > 0. ? landCourt(vLand.xz, court, away) : landEdge(landPath(vLand.xz, away), landAt(vLand.xz), vLand, away);\nlandDull = max(landDull, .5);\nlandRough = .95;\nlandLit = landShade(vLand);');
   };
   return material;
 }
@@ -368,7 +398,7 @@ if (vLand.z < ${PARK_EDGE_Z.toFixed(1)} && vLand.z > ${PARK.z0.toFixed(1)} && vL
   float road = 2. * here.a - 1.;
   // The map cannot tell the drive's lines apart where a pixel holds a good part of its breadth.
   float breadth = max(fwidth(vLand.x), fwidth(vLand.z));
-  if (road > .88 && here.r > 1.6) tar = mix(landLine(tar, vec3(.52, .52, .49), abs(here.b - .5) * ${(2 * REACH).toFixed(1)} - 1.4, vLand), tar, smoothstep(.3, .9, breadth));
+  if (road > .88 && here.r > .1) tar = mix(landDrive(tar, (here.b - .5) * ${(2 * REACH).toFixed(1)}, 0., vLand, away), tar, smoothstep(.3, .9, breadth));
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(landPath(vLand.xz, away), tar, smoothstep(.3, .5, road)), paved);
   landRough = mix(1., .95, paved);
   float wet = smoothstep(-.15, .15, here.g);

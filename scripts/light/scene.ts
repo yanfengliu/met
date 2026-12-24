@@ -26,6 +26,13 @@ const CLEAR = new Map([['collectionVitrineGlass', 0.92], ['rn-clearGlass', 0.9]]
 const OPAQUE = new Set(['medieval.works']);
 /** Water sprays, and stand-ins nobody sees. */
 const SKIPPED = new Set(['siteJet', 'collection-armour-proxy', 'huntFlowers']);
+/**
+ * Crowns whose leaves let light through, and the share of their masses' faces that stops a ray, on either side: the masses are closed and only throw the shade.
+ * A ray straight up from under a park tree meets eleven faces, so that an eighth of the sky overhead comes down to the lawn and two fifths of it at a slant.
+ */
+const LEAFY = new Map([['siteFoliagePark', 0.2]]);
+/** The faces that stop a ray, spread evenly over every lump: steps of the golden ratio round a circle. */
+const stops = (face: number, share: number): boolean => (face * 0.6180339887) % 1 < share;
 /** A metal has no matt colour; this share of its reflectance is spread as if it did, for the light it passes on. */
 const METAL_SPREAD = 0.6;
 /** Pictures and drawn surfaces, whose colours are in a texture the bake does not read: a middling reflectance. */
@@ -52,7 +59,7 @@ function surfaceOf(material: MeshStandardMaterial, kinds: Kinds): { kind: number
     return { kind: kinds.glass, colour: [1 - o + o * r * 0.5, 1 - o + o * g * 0.5, 1 - o + o * b * 0.5] };
   }
   const spread = material.map !== null ? PICTURE : material.metalness > 0.5 ? METAL_SPREAD : 1;
-  return { kind: material.side === 2 ? kinds.sheet : kinds.solid, colour: [r * spread, g * spread, b * spread] };
+  return { kind: material.side === 2 || LEAFY.has(material.name) ? kinds.sheet : kinds.solid, colour: [r * spread, g * spread, b * spread] };
 }
 
 /**
@@ -115,6 +122,7 @@ export function lightScene(kinds: Kinds, opening: ReadonlySet<string>, alone = f
     const n = Math.floor(trianglesOf(mesh));
     const surface = surfaceOf(material, kinds);
     const stated = reflectsOf(material);
+    const leafy = LEAFY.get(material.name);
     for (let i = 0; i < mesh.instanceMatrix.count; i += 1) {
       matrix.fromArray(mesh.instanceMatrix.array, i * 16);
       const e = matrix.elements;
@@ -128,6 +136,7 @@ export function lightScene(kinds: Kinds, opening: ReadonlySet<string>, alone = f
       const [cr, cg, cb] = typeof stated === 'function' ? stated(tint) : stated ?? [r * tint[0], g * tint[1], b * tint[2]];
       const even = word(kind, cr, cg, cb);
       for (let t = 0; t < n; t += 1) {
+        if (leafy !== undefined && !stops(i * n + t, leafy)) continue;
         let pr = 0;
         let pg = 0;
         let pb = 0;
@@ -155,12 +164,12 @@ export function lightScene(kinds: Kinds, opening: ReadonlySet<string>, alone = f
   const sun = sunDirection(SUN_AZIMUTH_DEG, SUN_ELEVATION_DEG);
   const { min, max } = timeline.bounds;
   return {
-    set: treeOf(corners, colours),
+    set: treeOf(corners.slice(0, at * 9), colours.slice(0, at)),
     toSun: [sun.x, sun.y, sun.z],
     lamps: LAMPS,
     bounds: [min.x, min.y, min.z, max.x, max.y, max.z],
     rooms: roomCells(),
-    count,
+    count: at,
   };
 }
 

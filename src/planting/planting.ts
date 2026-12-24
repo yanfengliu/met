@@ -12,7 +12,8 @@ import { BED_PLANTS } from '../model/site/plaza.js';
 import { siteMaterials } from '../model/site/materials.js';
 import type { CrownMesh } from './crown.js';
 import { LeafLayer, SHARES, StemLayer } from './leaf-layer.js';
-import { leafMaterial } from './leaf-material.js';
+import type { Tint } from './leaf-layer.js';
+import { PARK_LEAVES, STEMS_TO, leafMaterial } from './leaf-material.js';
 import type { LeafClock } from './leaf-material.js';
 import type { PlantedShape } from './plants.js';
 import { LEAVES } from './presence.js';
@@ -21,8 +22,14 @@ import type { Sight } from './sight.js';
 import { ALLEE_LINDENS, BED_SHRUBS, FRONT_MAGNOLIAS, GROVE_PLANES, PARK_WOOD } from './species.js';
 import type { Shape } from './species.js';
 
-/** Stems outside the model are drawn to this distance from the eye, metres: farther off the crowns hide them. */
-const STEMS_TO = 260;
+/**
+ * The bark of a park tree outside the model, whose crown writes into no shadow map: about half as light as in the open, as a trunk stands under a closed wood,
+ * each a little apart from its neighbours.
+ */
+const shadedBark: Tint = ({ x, z }) => {
+  const light = 0.38 + 0.3 * Math.abs((x * 0.137 + z * 0.271) % 1);
+  return [light, 0.97 * light, 0.92 * light];
+};
 
 /** The wind stirs a leaf by 2 cm, which a lens of 1 no longer shows from farther than this, metres. */
 const STIRS_TO = 42;
@@ -66,20 +73,20 @@ export class Planting extends LOD {
     const evergreen = leafMaterial({ name: 'leaves-evergreen', rough: 0.36, under: [0.062, 0.042, 0.026], thin: 0.12 }, this.clock);
     this.plant('grove-planes', leaves.planes, masses(GROVE_PLANES), 'plaza-grove-trees', GROVE_PLANTS, street, broad, SHARES.street);
     this.plant('allee-lindens', leaves.lindens, masses(ALLEE_LINDENS), 'plaza-allees', ALLEE_PLANTS, [], broad, SHARES.close);
-    this.plant('park-trees', leaves.park, masses(PARK_WOOD), 'site-trees-park', PARK_PLANTS, ring, broad, SHARES.wide);
+    this.plant('park-trees', leaves.park, masses(PARK_WOOD), 'site-trees-park', PARK_PLANTS, ring, leafMaterial({ name: 'leaves-park', rough: 0.56, ends: PARK_LEAVES, own: true }, this.clock), SHARES.wide, 1, PARK_LEAVES.to);
     this.plant('front-magnolias', leaves.magnolias, masses(FRONT_MAGNOLIAS), 'plaza-grove-trees', MAGNOLIA_PLANTS, [], evergreen, SHARES.close);
     this.plant('beds', leaves.beds, BED_SHRUBS, 'plaza-groves', BED_PLANTS, [], leafMaterial({ name: 'leaves-low', rough: 0.52, small: SMALL }, this.clock), SHARES.low, SMALL);
-    this.stand('ring-stems', PARK_WOOD, ring, siteMaterials.bark);
+    this.stand('ring-stems', PARK_WOOD, ring, siteMaterials.bark, shadedBark);
     this.stand('street-stems', GROVE_PLANES, street, siteMaterials.barkPlane);
     LEAVES.shown.value = 1;
   }
 
   /** One layer for each shape of a kind, whose masses in the model are `masses`: the model's own trees, then those outside it. */
-  private plant(name: string, leaves: readonly CrownMesh[], masses: readonly BufferGeometry[], step: string, model: readonly PlantedShape[], outside: readonly PlantedShape[], material: Material, shares: readonly number[], small = 1): void {
+  private plant(name: string, leaves: readonly CrownMesh[], masses: readonly BufferGeometry[], step: string, model: readonly PlantedShape[], outside: readonly PlantedShape[], material: Material, shares: readonly number[], small = 1, end = Infinity): void {
     masses.forEach((mass, k) => {
       const [own, mesh] = [model.filter((p) => p.shape === k), leaves[k]];
       if (mesh === undefined) return;
-      const layer = new LeafLayer(`${name}-${String(k)}`, mesh, material, [...own, ...outside.filter((p) => p.shape === k)], shares, small);
+      const layer = new LeafLayer(`${name}-${String(k)}`, mesh, material, [...own, ...outside.filter((p) => p.shape === k)], shares, small, end);
       this.kinds.push({ layer, own: own.length, step, mass, model: null });
       this.add(layer);
     });
@@ -91,9 +98,11 @@ export class Planting extends LOD {
   }
 
   /** The stems of trees that are not in the model. */
-  private stand(name: string, shapes: readonly Shape[], plants: readonly PlantedShape[], bark: Material): void {
+  private stand(name: string, shapes: readonly Shape[], plants: readonly PlantedShape[], bark: Material, tint?: Tint): void {
     shapes.forEach((shape, k) => {
-      const stems = new StemLayer(`${name}-${String(k)}`, shape.stem(), bark, plants.filter((p) => p.shape === k), STEMS_TO);
+      const own = plants.filter((p) => p.shape === k);
+      if (own.length === 0) return;
+      const stems = new StemLayer(`${name}-${String(k)}`, shape.stem(), bark, own, STEMS_TO, tint);
       this.stems.push(stems);
       this.add(stems);
     });

@@ -9,7 +9,7 @@ import { BLADE_SIDE, bladeTexels } from './blade-tile.js';
 import { COLUMNS, ROWS, farCrowns } from './crowns-far.js';
 import { FOLIAGE_SIDE, foliageTexels } from './foliage-tile.js';
 import { TEXELS, landTexels } from './land-map.js';
-import { ATLAS_SIDE, leafTexels } from './leaf-atlas.js';
+import { ATLAS_ACROSS, ATLAS_UP, leafTexels } from './leaf-atlas.js';
 
 export type Texels = Uint8Array<ArrayBuffer>;
 
@@ -54,7 +54,7 @@ const land = new Picture('land-map', TEXELS, TEXELS, landTexels, 'map', 8);
 
 export const PICTURES = {
   /** Every plant's leaves. */
-  atlas: new Picture('leaf-atlas', ATLAS_SIDE, ATLAS_SIDE, leafTexels, 'map', 4),
+  atlas: new Picture('leaf-atlas', ATLAS_ACROSS, ATLAS_UP, leafTexels, 'map', 4),
   /** A lawn seen from above. */
   blades: new Picture('grass-blades', BLADE_SIDE, BLADE_SIDE, bladeTexels, 'tile', 8),
   /** The outside of a crown. */

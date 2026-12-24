@@ -11,8 +11,9 @@ import { EAST_DRIVE, EAST_DRIVE_WIDTH, FOOTPATHS, FOOTPATH_WIDTH, NEEDLE, TRANSV
 import { PARK_PLANTS } from '../model/site/park-trees.js';
 import { seeded } from '../model/site/random.js';
 import { SITE_MAX_X, SITE_MIN_X, SITE_MIN_Z } from '../model/frame.js';
-import { AVENUES, DRIVES, INFIELDS, LAWNS, MAP, PARK, PARK_WEST, PATHS, RIVER, SECTION, STREETS, WATERS, crossings, rounded } from './land.js';
+import { AVENUES, DRIVES, INFIELDS, LAWNS, LOOP_HALF, MAP, PARK, PARK_WEST, PATHS, RIVER, SECTION, STREETS, WATERS, crossings, rounded } from './land.js';
 import type { Point } from './land.js';
+import { PARK_ACROSS } from './park-kinds.js';
 
 export const TEXELS = 1024;
 const STEP = MAP.side / TEXELS;
@@ -76,6 +77,19 @@ function near(a: Point, b: Point, reach: number, write: (at: number, d: number, 
   }
 }
 
+/**
+ * Where feet have worn the site's lawns to the earth, by the photograph from the air (docs/research/exterior-images.md #74): bare patches under the trees by the
+ * walk behind the museum. A line, half its breadth and how bare it is. The trails between the drive and the Needle are finer than a texel: ./way-marks.ts.
+ */
+const WORN: readonly { readonly line: readonly Point[]; readonly half: number; readonly share: number }[] = [
+  { line: [[109, -189], [104.5, -195]], half: 3.4, share: 1 }, { line: [[95.4, -187.5], [95.6, -191]], half: 2, share: 1 }, { line: [[103, -181], [103.6, -185.6]], half: 3, share: 0.8 },
+  { line: [[118.3, -193]], half: 1.6, share: 1 }, { line: [[60, -196], [64.6, -200.6]], half: 1.8, share: 1 }, { line: [[33.6, -198.7]], half: 2.4, share: 1 },
+  { line: [[-8.7, -224]], half: 1, share: 1 },
+];
+
+/** Between the museum and the Great Lawn the wood stands without a clearing (docs/research/surroundings.md [K4]): as far out as this. */
+const BELT = -335;
+
 /** The map's bytes: the same every time. */
 export function landTexels(): Uint8Array<ArrayBuffer> {
   const data = new Uint8Array(TEXELS * TEXELS * 4);
@@ -96,8 +110,16 @@ export function landTexels(): Uint8Array<ArrayBuffer> {
       const inSite = x > SITE_MIN_X && x < SITE_MAX_X && z > SITE_MIN_Z;
       // Woods with clearings: about three quarters of the park outside its lawns and waters (surroundings.md [K1]: half of the whole).
       const thick = broad(i, j) * 0.62 + fine(i, j) * 0.38;
-      data[at + 2] = inSite ? 0 : 255 * Math.min(1, Math.max(0, (thick - 0.3) * 3.6));
+      const close = z > BELT ? 0.35 : 0;
+      data[at + 2] = inSite ? 0 : 255 * Math.min(1, Math.max(0, (thick - 0.3 + close) * 3.6));
       wearAt(at / 4, Math.max(0, wear(i, j) - 0.62) * 0.94);
+    }
+  }
+  for (const { line, half, share } of WORN) {
+    for (let k = 0; k + 1 < line.length || k === 0; k += 1) {
+      near(line[k] ?? [0, 0], line[k + 1] ?? line[k] ?? [0, 0], half + 1.6, (at, d) => {
+        wearAt(at, share * Math.min(1, Math.max(0, (half + 1.6 - d) / 2.2)));
+      });
     }
   }
   // How far inside one of the park's roads a texel lies, metres, 0 for none: its blue is then a place across the nearest road.
@@ -105,14 +127,16 @@ export function landTexels(): Uint8Array<ArrayBuffer> {
   const thin = (at: number, share: number): void => {
     if (road[at] === 0) data[4 * at + 2] = Math.min(data[4 * at + 2] ?? 0, 255 * share);
   };
-  for (const { at, half } of LAWNS) {
+  for (const [k, { at, half }] of LAWNS.entries()) {
     const grow = 14;
+    // A lone tree stands here and there on a lawn, but none among the ball fields of the first, the Great Lawn, farther in than its rim.
+    const alone = 0.012;
     for (let j = Math.ceil(clampTexel(texelZ(at[1] - half[1] - grow))); j <= clampTexel(texelZ(at[1] + half[1] + grow)); j += 1) {
       for (let i = Math.ceil(clampTexel(texelX(at[0] - half[0] - grow))); i <= clampTexel(texelX(at[0] + half[0] + grow)); i += 1) {
         const u = (MAP.x0 + (i + 0.5) * STEP - at[0]) / half[0];
         const v = (MAP.z0 + (j + 0.5) * STEP - at[1]) / half[1];
         const out = (Math.hypot(u, v) - 1) * Math.min(half[0], half[1]) + 5 * Math.sin(5 * Math.atan2(v, u));
-        thin(j * TEXELS + i, Math.max(0.012, Math.min(1, out / grow)));
+        thin(j * TEXELS + i, Math.max(k === 0 && out < -8 ? 0 : alone, Math.min(1, out / grow)));
       }
     }
   }
@@ -144,15 +168,15 @@ export function landTexels(): Uint8Array<ArrayBuffer> {
       });
     }
   };
-  // The loop drive is 9 m wide; the wider roads are the transverses, which carry the city's cars and none of the drive's white lines.
-  for (const { line, half } of DRIVES) pave(line, half, half < 5 ? LOOP : THROUGH);
+  // The other roads are the transverses, which carry the city's cars and none of the drive's white lines.
+  for (const { line, half } of DRIVES) pave(line, half, half === LOOP_HALF ? LOOP : THROUGH);
   for (const { line, half } of PATHS) pave(line, half);
   pave(EAST_DRIVE, EAST_DRIVE_WIDTH / 2, LOOP);
   pave(TRANSVERSE, TRANSVERSE_WIDTH / 2, THROUGH);
   for (const line of FOOTPATHS) pave(line, FOOTPATH_WIDTH / 2);
   // No grass grows between the transverse, its kerb and the footway beside it.
   pave(TRANSVERSE_KERB, FOOTPATH_WIDTH / 2);
-  pave([[NEEDLE.x, NEEDLE.z], [NEEDLE.x, NEEDLE.z]], NEEDLE.terrace);
+  pave([[NEEDLE.x, NEEDLE.z], [NEEDLE.x, NEEDLE.z]], NEEDLE.terrace * Math.cos(Math.PI / 8));
   const x1 = MAP.x0 + MAP.side;
   pave([[MAP.x0 - 50, (SECTION.west + SECTION.east) / 2], [x1 + 50, (SECTION.west + SECTION.east) / 2]], (SECTION.east - SECTION.west) / 2);
   for (const { at, road } of AVENUES) pave([[MAP.x0 - 50, at], [x1 + 50, at]], road / 2);
@@ -189,9 +213,9 @@ export function landTexels(): Uint8Array<ArrayBuffer> {
       if (!wet) thin(at, d / 6);
     }
   }
-  // The ground lies in the shade of the site's own trees, whose crowns are 6.4 m in radius at their full size.
-  for (const { x, z, scale } of PARK_PLANTS) {
-    const r = 6.4 * scale;
+  // The ground lies in the shade of the site's own trees.
+  for (const { x, z, scale, wide = 1, shape } of PARK_PLANTS) {
+    const r = 0.5 * (PARK_ACROSS[shape] ?? 12) * scale * wide;
     near([x, z], [x, z], r, (at, d) => {
       if (road[at] === 0) data[4 * at + 2] = Math.max(data[4 * at + 2] ?? 0, 255 * Math.min(1, 1.6 * (1 - d / r)));
     });

@@ -157,6 +157,11 @@ export function footprintClearance(x: number, z: number): number {
   return best;
 }
 
+/** The same without the bound: how far a crown at (x, z) may reach before it hangs over the building. */
+export function footprintRoom(x: number, z: number): number {
+  return insideFootprint(x, z) ? 0 : Math.min(...PREPARED.map((b) => polygonDistance(b.polygon, x, z)));
+}
+
 function polygonDistance(polygon: readonly Point[], x: number, z: number): number {
   let best = Number.POSITIVE_INFINITY;
   for (let i = 0; i < polygon.length; i += 1) {

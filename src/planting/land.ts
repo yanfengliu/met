@@ -8,7 +8,7 @@
  */
 import { CURB_EAST_Z, CURB_WEST_Z, SITE_MAX_X, SITE_MIN_X, SITE_MIN_Z } from '../model/frame.js';
 import { EAST_LINE_Z, PARK_EDGE_Z, parkY, roadY, streetY, walkEastY, walkWestY } from '../model/site/ground.js';
-import { curved } from '../model/site/path-lines.js';
+import { DRIVE_WEST, EAST_DRIVE_WIDTH, beside, curved } from '../model/site/path-lines.js';
 
 export type Point = readonly [x: number, z: number];
 
@@ -71,14 +71,21 @@ interface Way {
 /** Lines through the points given, bent as a road is, with a point every 6 m. */
 const bend = (ways: readonly Way[]): readonly Way[] => ways.map(({ line, half }) => ({ line: curved(line, 6), half }));
 
+/** Half the loop drive's breadth, metres: a little less than the transverse roads', by which the two are told apart. */
+export const LOOP_HALF = EAST_DRIVE_WIDTH / 2 - 0.05;
 /** Filler beyond the site: the park's drives and its two transverse roads, joined to the ends of the measured ones. */
-export const DRIVES: readonly Way[] = bend([
-  { half: 4.5, line: [[-255, -228], [-296, -226], [-330, -212], [-372, -204], [-430, -196], [-500, -178], [-560, -172], [-640, -160], [-742, -132], [-860, -120], [-1024, -140]] },
-  { half: 4.5, line: [[225, -152], [246, -128], [264, -92], [280, -52], [310, -24], [380, -14], [520, -8], [700, -12], [880, -28], [1024, -58]] },
-  { half: 4.5, line: [[-1024, -720], [-900, -742], [-760, -736], [-640, -728], [-520, -744], [-380, -752], [-240, -738], [-90, -742], [60, -752], [220, -758], [380, -752], [560, -760], [760, -764], [1024, -756]] },
-  { half: 6, line: [[210, -71], [230, -106], [250, -152], [270, -210], [290, -276], [308, -338], [318, -403], [322, -480], [323, -580], [324, -700], [328, -814]] },
-  { half: 6, line: [[-244, 28], [-250, -30], [-262, -110], [-270, -200], [-268, -300], [-262, -420], [-266, -560], [-282, -690], [-300, -814]] },
-]);
+export const DRIVES: readonly Way[] = [
+  // Along +X like the site's own stretch, and beside its line as that is, so that the white lines go on.
+  ...bend([
+    { half: LOOP_HALF, line: [[-1024, -140], [-860, -120], [-742, -132], [-640, -160], [-560, -172], [-500, -178], [-430, -196], [-372, -204], [-330, -212], [-296, -226], [-255, -228]] },
+    { half: LOOP_HALF, line: [[225, -152], [246, -128], [264, -92], [280, -52], [310, -24], [380, -14], [520, -8], [700, -12], [880, -28], [1024, -58]] },
+  ]).map(({ line, half }) => ({ line: beside(line, DRIVE_WEST), half })),
+  ...bend([
+    { half: LOOP_HALF, line: [[-1024, -720], [-900, -742], [-760, -736], [-640, -728], [-520, -744], [-380, -752], [-240, -738], [-90, -742], [60, -752], [220, -758], [380, -752], [560, -760], [760, -764], [1024, -756]] },
+    { half: 6, line: [[210, -71], [230, -106], [250, -152], [270, -210], [290, -276], [308, -338], [318, -403], [322, -480], [323, -580], [324, -700], [328, -814]] },
+    { half: 6, line: [[-244, 28], [-250, -30], [-262, -110], [-270, -200], [-268, -300], [-262, -420], [-266, -560], [-282, -690], [-300, -814]] },
+  ]),
+];
 
 /** Filler: where a path comes in through the park's wall, opposite the first street north of the site. */
 const PARK_GATE = 242.2;

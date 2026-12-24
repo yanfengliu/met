@@ -8,7 +8,7 @@ import type { Material, Matrix4 } from 'three';
 
 import { geometryOf } from './arrays.js';
 import { CARD_INDICES } from './crown.js';
-import type { CrownMesh } from './crown.js';
+import type { CrownMesh, Rgb } from './crown.js';
 import { KEEP, TWIGS_TO, keepAt } from './leaf-material.js';
 import { plantMatrix } from './plants.js';
 import type { Plant } from './plants.js';
@@ -24,14 +24,20 @@ export const SHARES = { street: [1, 0.64, 0.32, 0.13, KEEP.least], close: [1, 0.
 /** The plants of a call go into the next richer one in use where that draws no more than this many cards over: they cost less than a call. */
 const SPARE = 620;
 
+/** What a plant's material is multiplied by. */
+export type Tint = (plant: Plant) => Rgb;
+const ownTint: Tint = (plant) => plant.tint ?? [1, 1, 1];
+
 /** One draw call's plants. Its buffers are written only where the list of them changes, so standing still costs nothing. */
 class Roster {
   readonly mesh: InstancedMesh;
   private readonly held: Int32Array;
+  private readonly tint: Tint;
   private count = 0;
   private stale = false;
 
-  constructor(name: string, geometry: BufferGeometry, material: Material, plants: readonly Plant[]) {
+  constructor(name: string, geometry: BufferGeometry, material: Material, plants: readonly Plant[], tint: Tint = ownTint) {
+    this.tint = tint;
     this.mesh = new InstancedMesh(geometry, material, plants.length);
     this.mesh.name = name;
     this.mesh.receiveShadow = true;
@@ -53,7 +59,7 @@ class Roster {
     if (this.held[at] === k) return;
     this.held[at] = k;
     this.mesh.setMatrixAt(at, matrix);
-    if (this.mesh.instanceColor !== null) this.mesh.setColorAt(at, new Color(...(plant.tint ?? [1, 1, 1])));
+    if (this.mesh.instanceColor !== null) this.mesh.setColorAt(at, new Color(...this.tint(plant)));
     this.stale = true;
   }
 
@@ -83,11 +89,11 @@ export class StemLayer extends Group {
   private readonly roster: Roster;
   private readonly to: number;
 
-  constructor(name: string, geometry: BufferGeometry, material: Material, plants: readonly Plant[], to: number) {
+  constructor(name: string, geometry: BufferGeometry, material: Material, plants: readonly Plant[], to: number, tint?: Tint) {
     super();
     this.name = name;
     this.plants = standing(plants, geometry);
-    this.roster = new Roster(`${name}#0`, geometry, material, plants);
+    this.roster = new Roster(`${name}#0`, geometry, material, plants, tint);
     this.to = to;
     this.add(this.roster.mesh);
   }
@@ -111,12 +117,14 @@ export class LeafLayer extends Group {
   private readonly cards: readonly number[];
   private readonly held: readonly number[][];
   private readonly small: number;
+  private readonly end: number;
 
-  /** `small` is the material's own (./leaf-material.ts, LeafSurface). */
-  constructor(name: string, mesh: CrownMesh, material: Material, plants: readonly Plant[], shares: readonly number[], small = 1) {
+  /** `small` and `end`, past which no plant has a leaf left, are the material's own (./leaf-material.ts, LeafSurface). */
+  constructor(name: string, mesh: CrownMesh, material: Material, plants: readonly Plant[], shares: readonly number[], small = 1, end = Infinity) {
     super();
     this.name = name;
     this.small = small;
+    this.end = end;
     this.shares = shares;
     this.cards = shares.map((share) => Math.ceil(mesh.cards * share));
     this.held = shares.map(() => []);
@@ -141,6 +149,7 @@ export class LeafLayer extends Group {
     this.plants.forEach(({ plant, ball }, k) => {
       if ((!all && k >= own) || !sight.sees(ball)) return;
       const away = Math.hypot(plant.x - sight.eye.x, plant.y - sight.eye.y, plant.z - sight.eye.z);
+      if (away > this.end) return;
       this.nearest = Math.min(this.nearest, away);
       const keep = this.small === 1 && away < TWIGS_TO ? 1 : keepAt(away * this.small);
       let to = 0;

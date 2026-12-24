@@ -9,7 +9,8 @@ import { CARD_INDICES } from './crown.js';
 import type { CrownMesh } from './crown.js';
 import type { Field } from './fields.js';
 import type { Planted } from './grow.js';
-import { LINDENS, MAGNOLIAS, PARK_KINDS, PLANES } from './kinds.js';
+import { LINDENS, MAGNOLIAS, PLANES } from './kinds.js';
+import { PARK_KINDS } from './park-kinds.js';
 import { VEHICLES } from './vehicles.js';
 
 /** One triangle of no size. */

@@ -10,17 +10,20 @@ import type { LeafPoint, LeafShape } from './leaf-shapes.js';
 
 const CELL = 512;
 const COLUMNS = 4;
-const ROWS = 4;
-/** The texture's side, texels, and its size for shaders. */
-export const ATLAS_SIDE = CELL * COLUMNS;
+const ROWS = 5;
+/** The texture's two sides, texels, and its size for shaders. */
+export const ATLAS_ACROSS = CELL * COLUMNS;
+export const ATLAS_UP = CELL * ROWS;
 export const ATLAS_SIZE = `vec2(${(CELL * COLUMNS).toFixed(1)}, ${(CELL * ROWS).toFixed(1)})`;
 /** Texels over which alpha runs from 0 to 1 across an outline. */
 const SOFT = 8;
 
-/** The cells, left to right and bottom to top. The first six are near sprays; each kind's clump of them stands in the top row, for `FAR_CELL`. */
+/** The cells, left to right and bottom to top. The first six are near sprays, whose clumps stand in the row `CLUMPS`; in the top row each clump stands beside its spray (`FAR_CELL`). */
 const CELL_NAMES = [
   'planeA', 'planeB', 'lindenA', 'lindenB', 'parkA', 'parkB', 'magnoliaFan', 'magnoliaTop', 'box', 'flowers', 'grass', 'leaves', 'planeFar', 'lindenFar', 'parkFarA', 'parkFarB',
+  'pine', 'pineFar', 'sprig', 'sprigFar',
 ] as const;
+const CLUMPS = 3;
 export type CellName = (typeof CELL_NAMES)[number];
 
 /** Where a cell lies in the texture: its corner and its size, in texture coordinates. */
@@ -41,10 +44,12 @@ export function cellUv(name: CellName): CellUv {
 /** GLSL: takes a point of a near spray's cell to the same point of its kind's clump, whose leaves are drawn at two fifths the size, for cards that have grown. */
 export const FAR_CELL = /* glsl */ `
 vec2 farCell(vec2 at) {
-  vec2 cell = floor(at * ${COLUMNS.toFixed(1)});
-  float k = cell.y * ${COLUMNS.toFixed(1)} + cell.x;
+  const vec2 cells = vec2(${COLUMNS.toFixed(1)}, ${ROWS.toFixed(1)});
+  vec2 cell = floor(at * cells);
+  float k = cell.y * cells.x + cell.x;
+  if (k > ${(COLUMNS * (ROWS - 1) - 0.5).toFixed(1)}) return at + vec2(mod(cell.x, 2.) < .5 ? 1. / cells.x : 0., 0.);
   if (k > 5.5) return at;
-  return at + (vec2(k < 3.5 ? floor(k * .5) : k - 2., ${(ROWS - 1).toFixed(1)}) - cell) / vec2(${COLUMNS.toFixed(1)}, ${ROWS.toFixed(1)});
+  return at + (vec2(k < 3.5 ? floor(k * .5) : k - 2., ${CLUMPS.toFixed(1)}) - cell) / cells;
 }
 `;
 
@@ -53,6 +58,8 @@ export const WOOD_UV: readonly [number, number] = [(2 + 0.03) / COLUMNS, (2 + 0.
 
 /** A magnolia's leaf: a stiff plain oval on a strong midrib. */
 const MAGNOLIA_LEAF = ribLeaf([0, 0.075, 0.125, 0.155, 0.17, 0.17, 0.155, 0.12, 0.065, 0], 0, 0, 11, 0.34);
+/** A pine's needle, drawn four times as thick as it is, so that a shoot's brush stays whole where a texel holds many. */
+const NEEDLE = ribLeaf([0, 0.03, 0.036, 0.037, 0.036, 0.034, 0.03, 0.024, 0.014, 0], 0, 0, 0.1, 0.2);
 const BLADE = ribLeaf([0.03, 0.03, 0.029, 0.027, 0.025, 0.022, 0.018, 0.013, 0.007, 0], 0, 0, 0.1, 0.3);
 
 /** A shape worked out once, on a grid over its own box a little wider than its outline, and read many times: distance, vein and tilt at each point. */
@@ -298,6 +305,38 @@ function parkCell(p: Painter, random: Random): void {
   spray(p, random, PARK_LEAF, { x: 0.5, y: 0, angle: 0, length: 0.9, bend: between(random, -0.2, 0.2), nodes: 16, leaf: 0.082, stalk: 0.008, spread: 0.9, radius: 0.006, from: 0.14 });
 }
 
+/** Young leaves on a spray of last year's twigs, half grown, with the sky between them: a tree in late April. */
+function sprigCell(p: Painter, random: Random): void {
+  for (let k = 0; k < 9; k += 1) {
+    const [t, side] = [0.08 + 0.074 * k, k % 2 === 0 ? 1 : -1];
+    spray(p, random, PARK_LEAF, { x: 0.5, y: t, angle: side * between(random, 0.6, 1.05), length: 0.44 - 0.42 * Math.abs(t - 0.24), bend: -side * between(random, 0.2, 0.5), nodes: 6, leaf: 0.06, stalk: 0.006, spread: 0.8, radius: 0.0042, from: 0.16 });
+  }
+  spray(p, random, PARK_LEAF, { x: 0.5, y: 0, angle: 0, length: 0.9, bend: between(random, -0.2, 0.2), nodes: 9, leaf: 0.06, stalk: 0.006, spread: 0.85, radius: 0.007, from: 0.2 });
+}
+
+/** A white pine's bough end: a dozen shoots, each a soft brush of needles 11 cm long that point up along it, on a cell 0.94 m across. */
+function pineCell(p: Painter, random: Random): void {
+  const shoot = (x: number, y: number, angle: number, length: number, own: number): void => {
+    const [ex, ey] = [x + length * Math.sin(angle), y + length * Math.cos(angle)];
+    p.twig(x, y, ex, ey, 0.0055, 0.003);
+    const needles = 30;
+    for (let k = 0; k < needles; k += 1) {
+      // From the foot of this year's growth to its tip, the last ones along it.
+      const t = 0.34 + (0.66 * k) / (needles - 1);
+      const side = k % 2 === 0 ? 1 : -1;
+      const a = angle + side * (0.95 - 0.78 * t) * between(random, 0.55, 1.15);
+      p.leaf(NEEDLE, x + (ex - x) * t, y + (ey - y) * t, a, between(random, 0.1, 0.135), own + 0.2 * t + between(random, -0.12, 0.12), side * 0.35 + between(random, -0.35, 0.35), between(random, -0.3, 0.3));
+    }
+  };
+  p.twig(0.5, 0, 0.5, 0.74, 0.011, 0.005);
+  for (let k = 0; k < 12; k += 1) {
+    const [t, side] = [0.1 + 0.056 * k, k % 2 === 0 ? 1 : -1];
+    const [x, y] = [0.5, t];
+    shoot(x, y, side * between(random, 0.75, 1.2), between(random, 0.24, 0.36) * (1 - 0.4 * t), 0.36 + 0.02 * k);
+  }
+  shoot(0.5, 0.66, between(random, -0.1, 0.1), 0.2, 0.56);
+}
+
 /** A clump of a kind's sprays on one bough, with sky between them, each facing its own way: a small copy of the near cell, turned up and out. */
 const clump = (cell: (p: Painter, random: Random) => void) => (p: Painter, random: Random): void => {
   const count = 13;
@@ -398,6 +437,7 @@ export function leafTexels(): Uint8Array<ArrayBuffer> {
     planeA: planeCell, planeB: planeCell, lindenA: lindenCell, lindenB: lindenCell, parkA: parkCell, parkB: parkCell,
     magnoliaFan, magnoliaTop, box: boxCell, flowers: flowerCell, grass: grassCell, leaves: looseCell,
     planeFar: clump(planeCell), lindenFar: clump(lindenCell), parkFarA: clump(parkCell), parkFarB: clump(parkCell),
+    pine: pineCell, pineFar: clump(pineCell), sprig: sprigCell, sprigFar: clump(sprigCell),
   };
   CELL_NAMES.forEach((name, k) => {
     cells[name](new Painter(data, name), seeded(4100 + 17 * k));

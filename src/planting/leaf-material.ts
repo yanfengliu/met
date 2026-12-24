@@ -5,7 +5,7 @@
  *   through a blade when the sun is behind it, yellower than the light off its face; and the dark inside a crown, where little sky reaches.
  * Far trees draw fewer, larger cards (`KEEP`) with smaller leaves on them, each tree by its own distance, so nothing jumps as a visitor walks up.
  */
-import { Color, DoubleSide, MeshStandardMaterial, Vector4 } from 'three';
+import { Color, DoubleSide, MeshStandardMaterial, Vector2, Vector4 } from 'three';
 import type { IUniform } from 'three';
 
 import { CROWN_LIGHT, CROWN_REACH } from './crown-light.js';
@@ -17,6 +17,11 @@ export const KEEP = { full: 17.9, power: 1.15, least: 0.07, most: 2.6 } as const
 
 /** The share of a tree's cards drawn from `away` metres. */
 export const keepAt = (away: number): number => Math.max(KEEP.least, Math.min(1, (KEEP.full / Math.max(1, away)) ** KEEP.power));
+
+/** The park's crowns lose their cards between these distances, metres: farther off a leaf is about a pixel and the bodies of ./far-trees.ts stand alone. */
+export const PARK_LEAVES = { from: 72, to: 112 } as const;
+/** Stems outside the model are drawn to this distance from the eye, metres; farther off a crown's body draws its own (./far-trees.ts). */
+export const STEMS_TO = 260;
 
 /** Twigs show no farther than this, metres. */
 export const TWIGS_TO = 30;
@@ -32,6 +37,7 @@ attribute vec4 tone;
 attribute vec4 tint;
 uniform float leafTime;
 uniform float leafSmall;
+uniform vec2 leafEnds;
 varying vec2 vLeafUv;
 varying vec3 vLeafTint;
 varying vec4 vLeafTone;
@@ -53,6 +59,7 @@ float leafAway = distance(cameraPosition, leafRoot);
 float leafKeep = clamp(pow(${KEEP.full.toFixed(1)} / max(1., leafAway * leafSmall), ${KEEP.power.toFixed(2)}), ${KEEP.least.toFixed(3)}, 1.);
 float leafGrow = min(${KEEP.most.toFixed(2)}, inversesqrt(leafKeep)) * (1. - smoothstep(leafKeep * .86, leafKeep * 1.0001, tone.x));
 if (leafKeep > .999) leafGrow = 1.;
+leafGrow *= 1. - smoothstep(leafEnds.x, leafEnds.y, leafAway + 12. * tone.z);
 leafGrow = mix(leafGrow, step(leafAway, ${TWIGS_TO.toFixed(1)}), step(.5, tone.w));
 transformed = anchor + (transformed - anchor) * leafGrow;
 // A light breeze: whole boughs lean a little, each spray flutters on its own.
@@ -69,6 +76,7 @@ uniform sampler2D leafAtlas;
 uniform vec4 leafDown;
 uniform float leafThin;
 uniform float leafSmall;
+uniform float leafOwn;
 varying vec2 vLeafUv;
 varying vec3 vLeafTint;
 varying vec4 vLeafTone;
@@ -93,6 +101,16 @@ leafFace = mix(leafFace, mix(leafFace * .85 + .025, leafDown.rgb * (.55 + .8 * l
 diffuseColor.rgb *= mix(leafFace, vec3(.15, .122, .094), leafWood);
 // What a blade lets through: as much green as it sends back, less blue.
 leafThrough = leafThin * vLeafTint * vec3(1.1, 1.05, .5) * (.4 + 1.05 * leafTexel.b) * (1. - leafWood);
+#ifdef USE_COLOR
+  leafThrough *= mix(vec3(1.), vColor.rgb, leafOwn);
+#endif
+`;
+
+/** A plant's tint. Where it is the whole of the leaves' colour, the twigs and limbs between them keep their bark's. */
+const FRAGMENT_TINT = /* glsl */ `
+#ifdef USE_COLOR
+  diffuseColor.rgb *= mix(vColor.rgb, vec3(1.), leafOwn * leafWood);
+#endif
 `;
 
 /** The blade's own facing, bent toward the crown's outside, and seen from the side the eye is on. */
@@ -158,8 +176,12 @@ export interface LeafSurface {
   readonly under?: readonly [number, number, number];
   /** How much light comes through a blade: 1 for a thin leaf. */
   readonly thin?: number;
+  /** Whether a plant's tint is the whole of its colour, as the park's are, so that the light through its leaves takes it on too. */
+  readonly own?: boolean;
   /** How many times nearer than a tree's these leaves thin out: more than 1 for small sprays. */
   readonly small?: number;
+  /** Between which distances from the eye the cards go, metres; they stay where nothing is said. */
+  readonly ends?: { readonly from: number; readonly to: number };
 }
 
 /** A material for the crown meshes of ./crown.ts. */
@@ -173,13 +195,16 @@ export function leafMaterial(surface: LeafSurface, clock: LeafClock): MeshStanda
     shader.uniforms['leafTime'] = clock.time;
     shader.uniforms['leafDown'] = { value: new Vector4(...(surface.under ?? [0, 0, 0]), surface.under ? 1 : 0) };
     shader.uniforms['leafThin'] = { value: surface.thin ?? 1 };
+    shader.uniforms['leafOwn'] = { value: surface.own === true ? 1 : 0 };
     shader.uniforms['leafSmall'] = { value: surface.small ?? 1 };
+    shader.uniforms['leafEnds'] = { value: new Vector2(surface.ends?.from ?? 1e6, surface.ends?.to ?? 2e6) };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${VERTEX_PARS}`)
       .replace('#include <begin_vertex>', VERTEX_BEGIN);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAGMENT_PARS}`)
       .replace('#include <map_fragment>', FRAGMENT_MAP)
+      .replace('#include <color_fragment>', FRAGMENT_TINT)
       .replace('#include <normal_fragment_begin>', FRAGMENT_NORMAL)
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${CROWN_LIGHT}\n${FRAGMENT_LIGHT}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .95, max(max(leafWood, .8 * leafUnder), smoothstep(12., 80., vLeafTone.z) * .7));')

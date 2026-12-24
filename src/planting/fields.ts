@@ -63,7 +63,8 @@ function field<T>(list: readonly T[], room: (thing: T) => Room, size: number, pa
 /** The far trees (./far-trees.ts), on squares of 160 m. */
 export const treeField = (trees: readonly FarTree[]): Field => field(trees, (t) => [t.x - t.radius, t.y, t.z - t.radius, t.x + t.radius, t.y + t.height, t.z + t.radius], 160, {
   treeAt: (t) => [t.x, t.y, t.z, t.height],
-  treeLook: (t) => [t.leafy ? -t.radius : t.radius, t.turn, t.hue, t.light],
+  treeLook: (t) => [t.from > 0 ? -t.radius : t.radius, t.turn, t.kind, t.own],
+  treeTone: (t) => [...t.tone, t.from],
 });
 
 /** The houses (./city.ts), on squares of 180 m: about two blocks' depth. */

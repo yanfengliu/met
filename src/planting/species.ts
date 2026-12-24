@@ -1,12 +1,13 @@
 /**
- * The site's trees as they stand in the model: for each shape of each kind (./kinds.ts) its wood, which a walker meets, and the plain mass of its crown, which
+ * The site's trees as they stand in the model: for each shape of each kind (./kinds.ts, ./park-kinds.ts) its wood, which a walker meets, and the plain mass of its crown, which
  * throws its shade. Their leaves are grown apart (./grow.ts).
  */
 import type { BufferGeometry } from 'three';
 
 import { STRETCHES, stretchMass } from './beds.js';
-import { LINDENS, MAGNOLIAS, PARK_KINDS, PLANES } from './kinds.js';
+import { LINDENS, MAGNOLIAS, PLANES } from './kinds.js';
 import type { Kind } from './kinds.js';
+import { PARK_KINDS } from './park-kinds.js';
 import { massOf, woodOf } from './wood.js';
 
 export interface Shape {

@@ -13,6 +13,7 @@ import { insideFootprint } from './footprint.js';
 import type { Point } from './footprint.js';
 import { DRIVE_LIFT, PARK_EDGE_Z, terrainY, zoneAt } from './ground.js';
 import { EAST_DRIVE, EAST_DRIVE_WIDTH, FOOTPATHS, FOOTPATH_WIDTH, NEEDLE, ROAD_KERB, TRANSVERSE, TRANSVERSE_KERB, TRANSVERSE_WIDTH } from './path-lines.js';
+import { DRIVE_ALONG } from '../../planting/land-material.js';
 import { siteMaterials } from './materials.js';
 
 type Line = readonly Point[];
@@ -43,8 +44,8 @@ function resample(line: Line): Point[] {
 }
 
 /**
- * Appends a draped strip of `width` along each line to `builder`, broken where it leaves the park. Its `uv` is metres from the strip's middle and `kind`,
- * by which the asphalt draws the road's lines (src/planting/land-material.ts).
+ * Appends a draped strip of `width` along each line to `builder`, broken where it leaves the park. Its `uv` is metres from the strip's middle, to the left of
+ * someone who walks along it, and `kind`, by which the asphalt draws the road's lines (src/planting/land-material.ts); East Drive's grows along it.
  */
 function strips(builder: MeshBuilder, lines: readonly Line[], width: number, lift: number, kind: number): void {
   const half = width / 2;
@@ -67,12 +68,14 @@ function strips(builder: MeshBuilder, lines: readonly Line[], width: number, lif
       const inside = points.some(([u, v], i) => u === free[i]?.[0] && v === free[i][1]);
       return { points, off: points.map((q) => (p[0] - q[0]) * n[0] + (p[1] - q[1]) * n[1]), inside, ok: points.every((q) => onPark(q[0], q[1])) && onPark(x, z) };
     });
+    let gone = 0;
+    const along = pts.map((p, k) => (gone += Math.hypot(p[0] - (pts[k - 1] ?? p)[0], p[1] - (pts[k - 1] ?? p)[1])));
     const ids = new Map<number, readonly number[]>();
     const vertices = (k: number): readonly number[] => {
       let v = ids.get(k);
       if (v === undefined) {
         const row = rows[k];
-        v = (row?.points ?? []).map(([x, z], n) => builder.vertex(x, height(x, z, n), z, 0, 1, 0, row?.off[n] ?? 0, kind));
+        v = (row?.points ?? []).map(([x, z], n) => builder.vertex(x, height(x, z, n), z, 0, 1, 0, row?.off[n] ?? 0, kind + (kind === 1 ? (along[k] ?? 0) / DRIVE_ALONG : 0)));
         ids.set(k, v);
       }
       return v;
@@ -90,12 +93,13 @@ function strips(builder: MeshBuilder, lines: readonly Line[], width: number, lif
   }
 }
 
-/** A draped round of paving. */
-function round(builder: MeshBuilder, x: number, z: number, radius: number, lift: number): void {
-  const [rings, sectors] = [Math.ceil(radius / 1.4), 36];
+/** A draped round of paving, or an octagon whose corners are `radius` from its middle, the first of them `turn` radians from +X toward +Z. */
+function round(builder: MeshBuilder, x: number, z: number, radius: number, lift: number, turn: number | null = null): void {
+  const [rings, sectors] = [Math.ceil(radius / 1.4), turn === null ? 36 : 40];
   const at = (r: number, s: number): number => {
-    const a = (s * 2 * Math.PI) / sectors;
-    const out = r > rings ? radius + DIP.out : (radius * r) / rings;
+    const a = (s * 2 * Math.PI) / sectors + (turn ?? 0);
+    const rim = turn === null ? radius : (radius * Math.cos(Math.PI / 8)) / Math.cos(((s % 5) / 5 - 0.5) * (Math.PI / 4));
+    const out = r > rings ? rim + DIP.out : (rim * r) / rings;
     const [px, pz] = [x + out * Math.cos(a), z + out * Math.sin(a)];
     return builder.vertex(px, terrainY('park', px, pz) + (r > rings ? -DIP.down : lift), pz, 0, 1, 0);
   };
@@ -126,7 +130,7 @@ function footpaths(): MeshBuilder {
     const rim = Array.from({ length: 12 }, (_, k): Point => [x + (half + DIP.out) * Math.cos((k * Math.PI) / 6), z + (half + DIP.out) * Math.sin((k * Math.PI) / 6)]);
     if (rim.every((p) => onPark(...p) && within(p).every((v, i) => v === p[i]))) round(builder, x, z, half, LIFT.path);
   }
-  round(builder, NEEDLE.x, NEEDLE.z, NEEDLE.terrace, LIFT.path + 0.01);
+  round(builder, NEEDLE.x, NEEDLE.z, NEEDLE.terrace, LIFT.path + 0.01, NEEDLE.turn);
   return builder;
 }
 

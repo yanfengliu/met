@@ -42,6 +42,8 @@ const SHADERS = {
     vec3 tone = mix(vec3(.042, .036, .029), vec3(.158, .14, .118), ridge);
     tone = mix(tone, vec3(.14, .152, .1), .35 * smoothstep(.5, .7, moss.r) * ridge);
     diffuseColor.rgb *= tone * (.2 + .2 * fibre.b + .75 * fibre.r + .55 * rough.r + .3 * far.r) * (.88 + .24 * own * ridge);
+    // From afar a park tree's trunk stands in the shade of its own crown, which the coarser shadow maps let go: lit, it would show as a pale post under a dark one.
+    diffuseColor.rgb *= mix(1., .22, smoothstep(34., 74., length(vViewPosition)));
     float barkHeight = .012 * ridge + .006 * fibre.r;
   `,
 } as const;

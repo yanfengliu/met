@@ -12,18 +12,19 @@ import { shadeTexels } from './city-sun.js';
 import type { Town } from './city.js';
 import { crown } from './crown.js';
 import type { CrownMesh } from './crown.js';
-import { bodyOf, farCrowns } from './crowns-far.js';
+import { farCrowns, parkBody, streetBody } from './crowns-far.js';
 import type { FarTree } from './crowns-far.js';
 import { sprayDrops } from './drops.js';
 import { houseField, tankField, treeField } from './fields.js';
 import { foliageTexels } from './foliage-tile.js';
-import { LINDENS, MAGNOLIAS, PARK_KINDS, PLANES } from './kinds.js';
+import { LINDENS, MAGNOLIAS, PLANES } from './kinds.js';
 import type { Kind } from './kinds.js';
 import { outerGround } from './land-ground.js';
 import { landTexels } from './land-map.js';
 import { lawnLevels } from './lawn-levels.js';
 import { leafTexels } from './leaf-atlas.js';
 import type { Round } from './outskirts.js';
+import { PARK_KINDS } from './park-kinds.js';
 import type { PictureName, Texels } from './pictures.js';
 import type { Leaves } from './planting.js';
 import type { PlantedShape } from './plants.js';
@@ -59,7 +60,7 @@ function town(): Town {
 /** Every tree drawn as a body: the plants with leaves of their own, whose crowns it fills from afar, and the park's farther ones. */
 function bodies(ring: readonly PlantedShape[], far: readonly FarTree[]): FarTree[] {
   const turn = (k: number): number => (k * 0.618034) % 1;
-  return [...[...PARK_PLANTS, ...ring].map((p, k) => bodyOf(p, turn(k))), ...STREET_TREES.map((p, k) => bodyOf(p, turn(k), 10.4, 2.7)), ...far];
+  return [...[...PARK_PLANTS, ...ring].map((p, k) => parkBody(p, turn(k))), ...STREET_TREES.map((p, k) => streetBody(p, turn(k))), ...far];
 }
 
 /** The growing in three parts of about the same length (./shares.ts). */

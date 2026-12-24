@@ -99,8 +99,8 @@ export const siteMaterials = Object.freeze({
   metalDark: landscapeCopy(palette.metalDark, 'siteMetalDark'),
   /** The groves' tables and chairs in grey steel, plain, where the page does not draw its finer ones; and the blocks inside the curb's furniture. */
   seat: givesWay(uncut(surface('siteSeat', '#8b908e', 0.6, true))),
-  /** Park bench seats: the palette's wood, as landscape. */
-  wood: landscapeCopy(palette.wood, 'siteWood'),
+  /** The park benches' slats, weathered dark: under a tenth of the light comes back (exterior-images.md #74). */
+  wood: uncut(surface('siteWood', '#564d40', 0.78, true)),
   /** The lenses of the plaza's light poles: the palette's glass, as landscape. */
   glass: landscapeCopy(palette.glass, 'siteGlass'),
   /** The plaza fountains' water, a surface of its own; the building's pools keep the palette's, which is cut. */
@@ -119,8 +119,8 @@ export const siteMaterials = Object.freeze({
   crownPlane: massMaterial('siteFoliagePlane', [0.07, 0.125, 0.034]),
   /** The clipped lindens' masses. */
   crownLinden: massMaterial('siteFoliageLinden', [0.06, 0.115, 0.027]),
-  /** The park trees' masses. */
-  crownPark: massMaterial('siteFoliagePark', [0.058, 0.108, 0.026], 0, 0.42),
+  /** The park trees' masses. Where the page draws leaves they only throw shade: the bodies of src/planting/far-trees.ts stand for them from afar. */
+  crownPark: massMaterial('siteFoliagePark', [0.058, 0.09, 0.016], 0, 0),
   /** The magnolias' masses, which stay near by too: the dark inside of a dense evergreen. */
   crownMagnolia: massMaterial('siteFoliageMagnolia', [0.02, 0.036, 0.013], 0.72),
   /** The beds' shrubs, dark inside in the same way. */
