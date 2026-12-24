@@ -35,6 +35,7 @@ Nine primaries for the visual audit. Presets are three.js perspective cameras: p
 - Shows the central and inner bays, columns, medallions, keystone heads, doorways, lunettes, pedestals, the landing and the steps before the 2014 plaza; overcast light, good for colour.
 - Viewpoint: east sidewalk just north of the axis, about (2, 1.6, 44.5), looking west and up.
 - Informs: column proportions, arch and door heights, step count (H4, H10, H11, P3), limestone and granite colours (C1–C5).
+- Read again at full size for the glass (2026-12-23), 59.7 px a metre at the doors. The light over the middle doors mirrors the bright sky over 82nd Street, cut by the slanting edge of a corner house, twice and a little apart: it has two sheets, the second stopping .2 to .3 m under the head. The middle door's leaf mirrors sky and a tree once. Displayed light: both sheets .75, one sheet .44, sky .98, panes that face houses .006 to .034, bronze .07 to .09, columns .55, soffit .04. A lunette's lattice has squares of .42 m, upright, level and slanting bars alike about .085 m wide, bosses on every second star, a frame of .11 m and a foot plate of .2 m, all dark bronze. Leaves: outer stile .14 m, glass .46 by 2.30 m, the two meeting stiles .31 m together, rails .15 m, dark pulls .30 m long from .74 m up, white lettering on the glass at mid height. The side arches' three openings are walled up in courses of .46 m, each with one window .68 by 1.33 m, its sill at Y 6.56, behind a grille of two lights.
 
 ### 3. Epicgenius 2023 frame 30 — north outer column pair (primary, viewed)
 

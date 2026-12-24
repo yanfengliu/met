@@ -9,6 +9,7 @@
 import { Color, MeshStandardMaterial } from 'three';
 import type { Material } from 'three';
 
+import { sheenOfAvenue } from '../avenue-glass.js';
 import { surfaced } from '../finishes.js';
 import { polished } from '../floor-gloss.js';
 import { palette } from '../palette.js';
@@ -40,6 +41,15 @@ function shadowless<T extends Material>(material: T): T {
   return material;
 }
 
+/**
+ * How each pane of the entrance hangs, in GLSL: the doors stand 2.4 m apart (./arches.ts OPENINGS), each with two leaves under a light whose bar is at Y 6.8, and every pane leans by up to
+ * 0.4° its own way, so that no two show the same piece of the avenue.
+ */
+const DOOR = 'floor(avenueAt.x / 2.4 + .5)';
+const PANE = `(3. * ${DOOR} + (avenueAt.y > 6.8 ? 0. : sign(avenueAt.x - 2.4 * ${DOOR})))`;
+/** The lights over the doors have a second sheet behind the first, which stops short of their heads (exterior-images.md #2). */
+const DOOR_PANE = { key: 'met-door-pane', film: true, tilt: `.005 * vec3(sin(41.3 * ${PANE}), sin(17.9 * ${PANE} + 1.4), 0.)`, second: '(step(6.8, avenueAt.y) * step(avenueAt.y, 8.36))' } as const;
+
 export const hunt = Object.freeze({
   /** Warm-toned Indiana limestone of the Great Hall's walls and piers (suggested base #c8bca4). */
   hallStone: surfaced(stone('huntHallStone', '#c8bca4', 0.84), 'ashlar'),
@@ -61,9 +71,9 @@ export const hunt = Object.freeze({
   lanternGlow: new MeshStandardMaterial({ name: 'huntLanternGlow', color: new Color('#f3e2c0'), emissive: new Color('#ffd9a0'), emissiveIntensity: 0.9, roughness: 0.5 }),
   /** The central doors' bronze frames and bars, and their transom lights' glass: the palette's bronze and dark glass, passable (see the header). */
   doorBronze: agedBronze(passable(palette.bronze, 'huntDoorBronze'), false),
-  doorGlass: clearPane(passable(palette.glassDark, 'huntDoorGlass')),
+  doorGlass: clearPane(passable(palette.glassDark, 'huntDoorGlass'), DOOR_PANE),
   /** The glass of the central doors' leaves: the palette's dark glass, solid, which the walk's collision holds where each leaf stands (see the header). */
-  doorLeafGlass: clearPane(named(palette.glassDark, 'huntDoorLeafGlass')),
+  doorLeafGlass: clearPane(named(palette.glassDark, 'huntDoorLeafGlass'), DOOR_PANE),
   /**
    * The bronze of the central doors' leaves, which open (src/model/doors.ts): solid, and casting no shadow, so a swing's frames redraw no shadows. With
    * a shadow pass on each, facing into the Great Hall a swing's frame took 1,285 draw calls instead of 654; the shadow given up is faint, at most 15 of
@@ -71,11 +81,11 @@ export const hunt = Object.freeze({
    */
   doorLeafBronze: agedBronze(shadowless(named(palette.bronze, 'huntDoorLeafBronze')), true),
   /** The lunettes' lattices: bronze gone grey-brown in the weather, too dull to mirror the sky (Schneider 2019: lighter than the glass behind it, 0.13 of the sunlit stone with it). */
-  lunetteBronze: new MeshStandardMaterial({ name: 'huntLunetteBronze', color: new Color('#57514a'), roughness: 0.62, metalness: 0.2 }),
+  lunetteBronze: sheenOfAvenue(new MeshStandardMaterial({ name: 'huntLunetteBronze', color: new Color('#4a4640'), roughness: 0.62, metalness: 0.2 }), 'met-lunette-bronze'),
   /** The front's railings, lamps and window bars: bronze painted or gone brown-black. */
-  latticeBronze: new MeshStandardMaterial({ name: 'huntLatticeBronze', color: new Color('#2b2724'), roughness: 0.58, metalness: 0.35 }),
-  /** The glass behind the lattices (./entrance-finish.ts), dull with dust: it reads near black in Schneider 2019, mirroring about half of what a clean pane would. */
-  lunetteGlass: Object.assign(clearPane(named(palette.glassDark, 'huntLunetteGlass')), { roughness: .16, specularIntensity: .45 }),
+  latticeBronze: sheenOfAvenue(new MeshStandardMaterial({ name: 'huntLatticeBronze', color: new Color('#2b2724'), roughness: 0.58, metalness: 0.35 }), 'met-lattice-bronze'),
+  /** The glass behind the lattices (./entrance-finish.ts): it reads near black in Schneider 2019, and grey over the doors, where the sky over 82nd Street stands in it. */
+  lunetteGlass: clearPane(named(palette.glassDark, 'huntLunetteGlass'), { key: 'met-lunette-pane' }),
   /** The granite threshold before the doors, a skin over the hall's marble 4 mm proud of it: passable, so a walker's feet keep to the floor. */
   threshold: surfaced(passable(palette.granite, 'huntThreshold'), 'granite'),
   /** The lamps under the main cornice, unlit by day: cream glass (Schneider 2019, zoomed: pale yellow in the cornice's shade). */

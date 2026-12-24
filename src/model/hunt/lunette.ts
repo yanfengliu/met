@@ -27,7 +27,7 @@ const GLASS_Z = -0.4;
 /** The hollow round each light's arched head: how far it spreads on the face, and how deep it goes. The mullions' edges are square. */
 const HOLLOW = { spread: 0.13, depth: 0.1 } as const;
 /** The lattice: its frame inside each light (deeper at the foot), its squares, its bars. */
-const LATTICE = { frame: 0.12, foot: 0.2, cell: 0.43, bar: 0.068, ridge: 0.045 } as const;
+const LATTICE = { frame: 0.12, foot: 0.2, cell: 0.43, bar: 0.085, ridge: 0.045 } as const;
 
 /** The three lights, from −X: the outline of each, counter-clockwise, its arc drawn in by `inset` (out where negative), its foot up by `foot` and its sides along the mullions in by `side`. */
 export function lightOutline(light: -1 | 0 | 1, inset: number, foot: number, side = inset): V2[] {
@@ -140,7 +140,7 @@ function wall(b: MeshBuilder, front: readonly V2[], zf: number, back: readonly V
   }
 }
 
-/** One grille for the whole lunette: in each light a frame, upright and level bars, both diagonals through every second node, and a rosette there. */
+/** One grille for the whole lunette: in each light a frame, upright and level bars, both diagonals through every second node, and a boss at every second of those. */
 export function lunetteLattice(): THREE.BufferGeometry {
   return cached('hunt-lattice', {}, () => {
     const b = new MeshBuilder();
@@ -168,12 +168,13 @@ export function lunetteLattice(): THREE.BufferGeometry {
       for (let j = 1; j <= 7; j++) line([0, y0 + j * cell], [1, 0], bar, ridge);
       // Every second node is a star, those whose column and row add up to an even number, so the diagonals of each direction are two squares apart.
       for (let k = -6; k <= 12; k += 2) {
-        line([x0, y0 + k * cell], [Math.SQRT1_2, Math.SQRT1_2], bar * 0.86, ridge * 0.92);
-        line([x0, y0 + k * cell], [-Math.SQRT1_2, Math.SQRT1_2], bar * 0.86, ridge * 0.92);
+        line([x0, y0 + k * cell], [Math.SQRT1_2, Math.SQRT1_2], bar, ridge * 0.92);
+        line([x0, y0 + k * cell], [-Math.SQRT1_2, Math.SQRT1_2], bar, ridge * 0.92);
       }
       for (let i = -5; i <= 5; i++) {
         for (let j = 1; j <= 7; j++) {
-          if ((i + j) % 2 !== 0) continue;
+          // A boss holds every second star, those in the odd rows (exterior-images.md #2).
+          if ((i + j) % 2 !== 0 || j % 2 === 0) continue;
           const [px, py] = [x0 + i * cell, y0 + j * cell];
           const clear = clipToConvex([px, py], [1, 0], lightOutline(l, frame + 0.05, foot + 0.05));
           if (clear === null || px < clear[0][0] || px > clear[1][0]) continue;

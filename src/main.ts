@@ -419,11 +419,10 @@ async function boot({ mount, drawn, surrounded }: Boot, helpers: Helpers): Promi
     shownArt = artLabel.id === null ? null : cardFor(artLabel.id);
     ui.sync(state());
     if (needsRender || frames < READY_FRAMES) {
-      viewer.render(detail.blends);
+      needsRender = viewer.render(detail.blends);
       frames += 1;
       drawnFrom.copy(rig.camera.position);
       drawnDoors = doors.drawn();
-      needsRender = false;
     }
     walk.noteFrame(performance.now() - work);
     if (readyMs === null && frames >= READY_FRAMES && detail.settled && !(query.shot && life?.settled === false)) {

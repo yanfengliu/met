@@ -246,7 +246,7 @@ describe('the walk routes through the wing', () => {
     aged.color.set('#443e38');
     aged.roughness = .43;
     aged.metalness = .79;
-    expect(new Set(doors.map((p) => look(p.material))), "the doors' looks: aged bronze and clear dark glass").toEqual(new Set([look(aged), look(clearPane(palette.glassDark.clone()))]));
+    expect(new Set(doors.map((p) => look(p.material))), "the doors' looks: aged bronze and clear dark glass").toEqual(new Set([look(aged), look(clearPane(palette.glassDark.clone(), { key: 'test' }))]));
     const others = pieces.filter((p) => !doors.includes(p) && p.material.userData['solid'] === false);
     expect(others.map((p) => p.material.name), 'passable pieces of hunt-windows other than the doors').toEqual([]);
     // Only the glazing and frame entries: the palette's water and foliage are passable on purpose (src/model/palette.ts, Walking).

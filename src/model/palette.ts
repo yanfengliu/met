@@ -17,6 +17,7 @@
 import { Color, DoubleSide, MeshPhysicalMaterial, MeshStandardMaterial } from 'three';
 import type { Material } from 'three';
 
+import { facesAvenue } from './avenue-glass.js';
 import { surfaced } from './finishes.js';
 
 interface Surface {
@@ -114,7 +115,7 @@ export const palette = Object.freeze({
   /** Clear glazing: skylights and park-side glass walls ([C6] blue-grey, about #6F8FA8 and #7A93A6 as seen). Never casts shadows. */
   glass: glass('glass', '#a9bccb', 0.3, 0.04),
   /** Tinted or dark glazing: door glazing ([C4] #3B4346). Never casts shadows. */
-  glassDark: glass('glassDark', '#3b4346', 0.62, 0.06),
+  glassDark: facesAvenue(glass('glassDark', '#3b4346', 0.62, 0.06), { key: 'met-dark-glass' }),
   /** Dark bronze-and-steel frames, grilles, railings ([C4] frames #3B4346, grilles near #2E3338). */
   metalDark: standard('metalDark', { colour: '#3b4346', roughness: 0.42, metalness: 0.85 }),
   /** Bronze doors, lamps, fittings. */

@@ -9,6 +9,8 @@
  */
 import { ShaderChunk } from 'three';
 
+import { sunDirection, SUN_AZIMUTH_DEG, SUN_ELEVATION_DEG } from '../sun.js';
+import { ClearSky } from './daylight.js';
 import { FOOT, HIDING, LIFT, REACH, UNSEEN, packed } from './field.js';
 import type { Grid } from './field.js';
 
@@ -144,8 +146,10 @@ function reader(grids: readonly Grid[], open: readonly number[]): string {
 /**
  * In place of three's chunk: what the reflection map mirrors, turned into this place's light. Its diffuse light is taken only where there is no field, which
  * already holds it. The two lines that read the map stay as three writes them, since polished steel swaps them for its own (src/build/steel.ts).
+ * The map shows the sky as it is drawn, in a camera's deep blue. That is what a mirror should show; a dull face takes the sky's light in the colours it falls in
+ * (./daylight.ts), `paler` times the drawn ones.
  */
-const reflections = /* glsl */ `
+const reflections = (paler: readonly number[]): string => /* glsl */ `
 #if defined( RE_IndirectDiffuse ) && defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_CUBE_UV ) && defined( STANDARD ) && ! defined( USE_LIGHT_PROBES_GRID )
   iblIrradiance += getIBLIrradiance( geometryNormal );
 #endif
@@ -155,8 +159,9 @@ const reflections = /* glsl */ `
     vec3 glazeRadiance = getIBLRadiance( geometryViewDir, geometryClearcoatNormal, material.clearcoatRoughness );
   #endif
   #ifdef USE_LIGHT_PROBES_GRID
-    vec3 mirrored = normalize( mix( reflect( - geometryViewDir, geometryNormal ), geometryNormal, pow4( material.roughness ) ) );
-    iblRadiance = fieldMirrored( iblRadiance, envMapIntensity, transformNormalByInverseViewMatrix( mirrored, viewMatrix ), metalnessFactor );
+    vec3 mirrored = transformNormalByInverseViewMatrix( normalize( mix( reflect( - geometryViewDir, geometryNormal ), geometryNormal, pow4( material.roughness ) ) ), viewMatrix );
+    iblRadiance *= mix( vec3( 1. ), ${vec(paler)}, smoothstep( .2, .7, material.roughness ) * smoothstep( - .5, .5, mirrored.y ) );
+    iblRadiance = fieldMirrored( iblRadiance, envMapIntensity, mirrored, metalnessFactor );
     #ifdef USE_CLEARCOAT
       glazeRadiance = fieldMirrored( glazeRadiance, envMapIntensity, transformNormalByInverseViewMatrix( reflect( - geometryViewDir, geometryClearcoatNormal ), viewMatrix ), 0. );
     #endif
@@ -172,5 +177,6 @@ const reflections = /* glsl */ `
 export function installField(grids: readonly Grid[], open: readonly number[]): void {
   const chunks = ShaderChunk as Record<string, string>;
   chunks['lightprobes_pars_fragment'] = reader(grids, open);
-  chunks['lights_fragment_maps'] = reflections;
+  const sun = sunDirection(SUN_AZIMUTH_DEG, SUN_ELEVATION_DEG);
+  chunks['lights_fragment_maps'] = reflections(new ClearSky([sun.x, sun.y, sun.z]).overDrawn());
 }

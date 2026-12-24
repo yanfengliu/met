@@ -96,11 +96,11 @@ Scale: in S7 the bay between column-pair centres is 687 px. Taking S1's pavilion
 
 ### Entrance screen and reflections
 
-The 2012 front [S8] and the 2022 low view [S10] show the dark bronze frames, the meander above them, pale stone reveals and three pairs of glazed leaves. Credits and image links are in [exterior-images.md](exterior-images.md), photographs 2 and 4. The six short returned rails follow [S8]. The 27 cm frieze, 24 mm diameter pulls on 320 mm centres and the particular profiles of the glazing beads are estimates. The 0.7 s swing is the existing simulation time. Still photographs give no opening time.
+The 2012 front [S8] and the 2022 low view [S10] show the dark bronze frames, the meander above them, pale stone reveals and three pairs of glazed leaves. Credits and image links are in [exterior-images.md](exterior-images.md), photographs 2 and 4. The six short returned rails follow [S8]. The 27 cm frieze, the pulls' diameter of 24 mm and the particular profiles of the glazing beads are estimates. The 0.7 s swing is the existing simulation time. Still photographs give no opening time.
 
 For a repeatable front comparison take 640 × 360 px from (1245, 1280) in the native [S8]. The three bay centres are at about x = 177, 321, 465, the top and bottom of the middle frame at y = 49, 334 and the transom bar near y = 177. In the model use the replay's level front camera at (0, 6.57, 5.43), looking at (0, 6.57, −1.65) with a 45° vertical field, and express both in that same raster. The centres land at about 173, 320, 467, the ends at 53 and 331 and the bar at 172. These are estimates read against the frame edges. The camera matches the openings locally and cannot match the perspective of the long shot for objects nearer the lens.
 
-The middle transom in [S8] sees a bright slot of sky down East 82nd Street. The two others face the shaded buildings. The model uses that contrast and a band of foliage. It does not reproduce the people, temporary signs, lettering or exact reflections at that instant.
+The middle transom in [S8] sees a bright slot of sky down East 82nd Street. The two others face the shaded buildings. The model's glass and bronze mirror its own avenue (`src/model/avenue-glass.ts`), so each pane shows what stands across from it. The doors' panes send back a quarter of it, as film-coated glass does: from below [S10] a door's pane is as bright as the sky while the lunettes, which face the same sky, stay near black, so those are plain glass (.08). The model does not reproduce the people, temporary signs or lettering.
 
 ## 4. McKim, Mead & White wings
 

@@ -8,10 +8,10 @@ import * as THREE from 'three';
 import type { StepDef } from '../../build/types.js';
 import { MeshBuilder } from '../lib/index.js';
 import { tubeInto } from '../lib/organic.js';
-import { palette } from '../palette.js';
 import { DOOR_CORNICE_Z } from './arch-parts.js';
 import { bannerCloth, CENTRE_CLOTH, EYELET, SIDE_CLOTH } from './banner-print.js';
-import { ARCH_CLEAR_X, BAY_X, SCREEN_ENTABLATURE_TOP_Y } from './dims.js';
+import { ARCH_CLEAR_X, BAY_X } from './dims.js';
+import { hunt } from './materials.js';
 
 interface Hanging {
   /** The arch's centre. */
@@ -45,8 +45,6 @@ const BAR = 0.021;
 /** The rails stand this far off the arch's jambs. */
 const RAIL_X = ARCH_CLEAR_X - 0.045;
 const RAIL = 0.014;
-/** Dark steel plates stand behind the gaps at the cloths' sides (Schneider 2019: the gaps are black), clear of the sill and the doors' cornice. */
-const PLATE_Z = -0.775;
 
 /** The cloth's middle surface at (s, t), each 0..1 from its lower left, in the arch's frame. */
 function hang(c: Hanging, s: number, t: number): THREE.Vector3 {
@@ -131,7 +129,7 @@ function cloths(): THREE.BufferGeometry {
   return b.build();
 }
 
-/** Rails, their brackets on the jambs, a plate behind each edge, the ends of the bars and the cord laced through every eyelet: one geometry for the three. */
+/** Rails, their brackets on the jambs, the ends of the bars and the cord laced through every eyelet: one geometry for the three. */
 function fittings(): THREE.BufferGeometry {
   const b = new MeshBuilder();
   const jamb = ARCH_CLEAR_X;
@@ -140,8 +138,6 @@ function fittings(): THREE.BufferGeometry {
     for (const s of [-1, 1]) {
       const at = (x: number, y: number, dz = 0): THREE.Vector3 => new THREE.Vector3(c.x + s * x, y, z(y) + dz);
       tubeInto(b, [at(RAIL_X, c.y - 0.05), at(RAIL_X, c.y + c.h + 0.05)], [RAIL, RAIL], 6);
-      const [near, far] = [c.x + s * (c.w / 2 - 0.12), c.x + s * (jamb - 0.004)];
-      b.box([Math.min(near, far), c.h > 3 ? c.y + 0.05 : SCREEN_ENTABLATURE_TOP_Y + 0.005, PLATE_Z - 0.01], [Math.max(near, far), c.y + c.h - 0.02, PLATE_Z]);
       const brackets = c.h > 3 ? [0.02, 0.34, 0.67, 0.98] : [0.13, 0.94];
       for (const t of brackets) {
         const y = c.y + t * c.h, x0 = c.x + s * jamb, x1 = c.x + s * RAIL_X;
@@ -175,7 +171,7 @@ export const frontBanners2019Steps: readonly StepDef[] = [
     build(kit) {
       made ??= { cloth: cloths(), fittings: fittings() };
       kit.add(made.cloth, bannerCloth, new THREE.Matrix4());
-      kit.add(made.fittings, palette.metalDark, new THREE.Matrix4());
+      kit.add(made.fittings, hunt.latticeBronze, new THREE.Matrix4());
     },
   },
 ];

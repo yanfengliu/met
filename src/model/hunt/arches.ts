@@ -12,7 +12,7 @@ import { doorTag } from '../doors.js';
 import { palette } from '../palette.js';
 import { PLINTH_WIDTH } from '../lib/column.js';
 import { doorUnit, MeshBuilder, windowUnit, type WindowParams } from '../lib/index.js';
-import { inOpening, strip } from '../lib/shown.js';
+import { inOpening } from '../lib/shown.js';
 import { sweepInto } from '../lib/sweep.js';
 import type { DoorParts } from '../lib/window.js';
 import { archDressing, entranceDressing } from './arch-parts.js';
@@ -128,15 +128,15 @@ function carvedHead(kit: Kit, a: number, b: number): void {
   }
 }
 /**
- * Windows in the side arches stand on a solid base, which is all that shows under the banners (front-axis zoomed): from the foot of the steps the eye passes
- * under a cloth's foot (./banners.ts, Y 5.29) to Y 5.41 here. The central arch has doors to the floor.
+ * The openings of the side arches are walled up, each with one small window behind a bronze frame of two lights (Haklai 2012, exterior-images.md #2, at 60 px a metre). Banners hang
+ * over them now, so only the wall's foot and its edges show.
  */
-const WINDOW_SILL_Y = MAIN + 1.35;
+const SMALL_WINDOW = { width: 0.68, height: 1.33, sill: 6.56 } as const;
 const SCREEN_D = 0.5;
 
 const merged = new Map<string, { metal: THREE.BufferGeometry; glass: THREE.BufferGeometry }>();
-/** A window unit's frame and bars as one metal geometry (they share a material, so one mesh), with its glass. `free` if the outer sides of its frame show. */
-function glazed(params: WindowParams & { readonly frame: number }, free = false): { metal: THREE.BufferGeometry; glass: THREE.BufferGeometry } {
+/** A window unit's frame and bars as one metal geometry (they share a material, so one mesh), with its glass. */
+function glazed(params: WindowParams & { readonly frame: number }): { metal: THREE.BufferGeometry; glass: THREE.BufferGeometry } {
   const key = JSON.stringify(params);
   const hit = merged.get(key);
   if (hit !== undefined) return hit;
@@ -144,14 +144,12 @@ function glazed(params: WindowParams & { readonly frame: number }, free = false)
   const b = new MeshBuilder();
   b.append(unit.frame);
   b.append(unit.bars);
-  const inner = params.width / 2 - params.frame;
-  const metal = free ? strip(b.build(), ['-x', -inner], ['+x', inner]) : inOpening(b.build(), params.width, params.frame);
-  const made = { metal, glass: unit.glass };
+  const made = { metal: inOpening(b.build(), params.width, params.frame), glass: unit.glass };
   merged.set(key, made);
   return made;
 }
 
-/** The stonework of one screen; `doors` leaves the openings down to the floor, otherwise a base under windows. */
+/** The stonework of one screen; `doors` leaves its openings down to the floor, otherwise they are walled up round a small window each. */
 function screen(kit: Kit, x: number, doors: boolean): void {
   const z0 = SCREEN_Z - SCREEN_D / 2;
   const z1 = SCREEN_Z + SCREEN_D / 2;
@@ -163,12 +161,15 @@ function screen(kit: Kit, x: number, doors: boolean): void {
   const column = (doors ? doorColumn : hallColumn)(SCREEN_COLUMN_D, SCREEN_HEAD_Y - MAIN);
   for (const s of [-1, 1]) kit.add(column, palette.limestone, at(x + s * SCREEN_COLUMN_X, MAIN, SCREEN_Z, doors ? 0 : Math.PI));
   if (!doors) {
-    // The base under each window runs into the round of a column beside it, past the hollow of the flute there. The shafts taper away from the windows' frames,
-    // so a stone jamb stands on the base outside each frame and daylight shows only through the glass.
+    // The wall runs into the round of a column beside it, past the hollow of the flute there and the shaft's taper.
+    const { width, height, sill } = SMALL_WINDOW;
     for (const [a, b] of OPENINGS) {
-      box(kit, palette.limestone, [x + (a < -2 ? a : a - 0.06), MAIN, z0], [x + (b > 2 ? b : b + 0.06), WINDOW_SILL_Y, z1]);
-      if (a > -2) box(kit, palette.limestone, [x + a - 0.1, WINDOW_SILL_Y, z1 - 0.02], [x + a + 0.09, SCREEN_HEAD_Y, z1]);
-      if (b < 2) box(kit, palette.limestone, [x + b - 0.09, WINDOW_SILL_Y, z1 - 0.02], [x + b + 0.1, SCREEN_HEAD_Y, z1]);
+      const [x0, x1, c] = [x + (a < -2 ? a : a - 0.12), x + (b > 2 ? b : b + 0.12), x + (a + b) / 2];
+      const face = SCREEN_Z + 0.08;
+      box(kit, palette.limestone, [x0, MAIN, z0], [x1, sill, face]);
+      box(kit, palette.limestone, [x0, sill, z0], [c - width / 2, sill + height, face]);
+      box(kit, palette.limestone, [c + width / 2, sill, z0], [x1, sill + height, face]);
+      box(kit, palette.limestone, [x0, sill + height, z0], [x1, SCREEN_HEAD_Y, face]);
     }
   }
   if (doors) {
@@ -253,15 +254,13 @@ export const archSteps: readonly StepDef[] = [
     chapter: 'hunt-1902',
     year: '1901',
     title: 'Glaze the doors, lunettes and windows',
-    detail: 'Bronze-framed glass doors fill the central arch, windows the side arches; dark bronze lattices of crossed squares cover the three lunettes, and the wings get their pedimented windows.',
+    detail: 'Bronze-framed glass doors fill the central arch, small windows pierce the walls in the side arches; dark bronze lattices of crossed squares cover the lunettes, and the wings get pedimented windows.',
     build(kit) {
       for (const x of BAY_X) {
         const doors = x === 0;
         kit.add(lunetteLattice(), hunt.lunetteBronze, at(x, ARCH_SPRING_Y, LUNETTE_FACE_Z));
         kit.add(lunetteGlass(), hunt.lunetteGlass, at(x, ARCH_SPRING_Y, LUNETTE_FACE_Z));
         OPENINGS.forEach(([a, b], i) => {
-          const width = b - a;
-          const bottom = doors ? MAIN : WINDOW_SILL_Y;
           if (doors) {
             // The entrance's doors (src/model/doors.ts): in a bronze frame, a pair of glazed leaves, one tall pane each in a bronze frame, which open, under
             // a transom bar at 54% of the opening and a fixed transom light (S8, Haklai 2012, at full size), behind the columns (ENTRANCE_DOOR_Z) with
@@ -269,7 +268,7 @@ export const archSteps: readonly StepDef[] = [
             // (src/walk/door-world.ts); the frame, the bronze beside it and the transom light are passable copies of the palette's, as the fixed glazing
             // before them was. The leaves' bronze casts no shadow, so their swing needs no shadow pass (hunt.doorLeafBronze).
             const cx = x + (a + b) / 2;
-            const m = at(cx, bottom, ENTRANCE_DOOR_Z);
+            const m = at(cx, MAIN, ENTRANCE_DOOR_Z);
             const door = entranceDoor();
             const tag = doorTag(ENTRANCE_DOORS[i] ?? '');
             kit.add(door.frame, hunt.doorBronze, m);
@@ -277,12 +276,12 @@ export const archSteps: readonly StepDef[] = [
             kit.addTagged(door.leaf, hunt.doorLeafBronze, m, tag);
             if (door.leafGlass !== undefined) kit.addTagged(door.leafGlass, hunt.doorLeafGlass, m, tag);
             for (const [inner, outer] of [[cx - ENTRANCE_DOOR_WIDTH / 2, x + a], [cx + ENTRANCE_DOOR_WIDTH / 2, x + b]] as const) {
-              box(kit, hunt.doorBronze, [Math.min(inner, outer), bottom, ENTRANCE_DOOR_Z - DOOR_DEPTH], [Math.max(inner, outer), SCREEN_HEAD_Y - CARVED_HEAD, ENTRANCE_DOOR_Z]);
+              box(kit, hunt.doorBronze, [Math.min(inner, outer), MAIN, ENTRANCE_DOOR_Z - DOOR_DEPTH], [Math.max(inner, outer), SCREEN_HEAD_Y - CARVED_HEAD, ENTRANCE_DOOR_Z]);
             }
             return;
           }
-          const m = at(x + (a + b) / 2, bottom, SCREEN_Z + 0.07);
-          const unit = glazed({ width, height: SCREEN_HEAD_Y - bottom, cols: 2, rows: 4, frame: 0.09, bar: 0.05, depth: 0.14 }, true);
+          const m = at(x + (a + b) / 2, SMALL_WINDOW.sill, SCREEN_Z + 0.05);
+          const unit = glazed({ width: SMALL_WINDOW.width, height: SMALL_WINDOW.height, cols: 2, rows: 1, frame: 0.09, bar: 0.09, depth: 0.12 });
           kit.add(unit.metal, hunt.latticeBronze, m);
           kit.add(unit.glass, palette.glassDark, m);
         });

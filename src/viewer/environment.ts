@@ -95,7 +95,7 @@ export function createEnvironment(renderer: WebGLRenderer, scene: Scene, bounds:
   const groundY = workspaceGroundY(bounds);
   const day = new ClearSky([toSun.x, toSun.y, toSun.z]);
   // The horizon to the north, across the sun: what the haze takes on where one colour must do for every direction.
-  const horizon = new Color(...day.mean(1, 0.03, 0));
+  const horizon = new Color(...day.drawn(1, 0.03, 0));
   scene.background = horizon.clone();
   scene.fog = new FogExp2(0, FOG_DENSITY);
   scene.fog.color.copy(horizon);

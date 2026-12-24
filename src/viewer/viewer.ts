@@ -11,6 +11,7 @@ import type { Grown } from '../planting/grow.js';
 import { SEEDLING } from '../planting/seedling.js';
 import { Avenue } from './avenue.js';
 import { flatFromFirstCorner } from './flat-corner.js';
+import { AvenueMirror } from './avenue-mirror.js';
 import { FloorMirror } from './floor-mirror.js';
 import { PavingLight } from './paving-light.js';
 import { EngelhardWater } from './engelhard-water.js';
@@ -80,6 +81,7 @@ export class Viewer {
   readonly water: EngelhardWater | null;
   private readonly paving: PavingLight | null;
   private readonly floors: FloorMirror | null;
+  private readonly across: AvenueMirror | null;
   private readonly street: Avenue | null;
   readonly scene = new Scene();
   readonly rig: CameraRig;
@@ -151,6 +153,7 @@ export class Viewer {
     this.contacts?.under(this.env.clearSky);
     this.paving = this.contacts && model.fountains ? new PavingLight(this.scene) : null;
     this.floors = this.contacts && model.fountains ? new FloorMirror(this.scene, this.env.field.reader) : null;
+    this.across = this.contacts && this.street ? new AvenueMirror(this.scene) : null;
     this.water = model.fountains ? new EngelhardWater(this.scene, this.contacts !== null) : null;
     this.attach(model.materials);
     this.capPass = new CapPass(model.capped, this.cut.capMaterial);
@@ -254,7 +257,8 @@ export class Viewer {
     return this.street?.animate(seconds) === true ? 'seen' : 'none';
   }
 
-  render(blends: readonly DetailBlend[] = []): void {
+  /** Draws a frame. Says whether the next would look different by itself, since the glass of the front has only now something to mirror. */
+  render(blends: readonly DetailBlend[] = []): boolean {
     const { renderer, scene, rig } = this;
     rig.updateClipping();
     // The reflections come first, as plain light (./light/frame-shader.ts).
@@ -279,6 +283,7 @@ export class Viewer {
       if (this.cut.enabled) this.renderCap();
     }
     this.programs.frame();
+    return !this.cut.enabled && this.across?.take(renderer, rig.camera.position, this.env.skyWhole()) === true;
   }
 
   /** Renders `frames` frames as a walk does, each with the moving things' shadows and a GPU sync, and returns the mean milliseconds per frame. Changes no model state. */

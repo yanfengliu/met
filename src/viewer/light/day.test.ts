@@ -22,6 +22,18 @@ describe('the day', () => {
     expect((all - beam) / all).toBeGreaterThan(0.18);
     expect((all - beam) / all).toBeLessThan(0.34);
   });
+  it('lights open ground with the colour of a real clear sky, about 10,500 K, whatever blue a photograph shows', () => {
+    const [r, g, b] = day.onGround().map((v, k) => v - (SUN_LIGHT[k] ?? 0) * sun.y) as [number, number, number];
+    expect(r / g).toBeGreaterThan(0.76);
+    expect(r / g).toBeLessThan(0.82);
+    expect(b / g).toBeGreaterThan(1.36);
+    expect(b / g).toBeLessThan(1.5);
+    // As bright from every side as it is drawn, and never bluer than daylight can be.
+    for (const [x, y, z] of [[0, 1, 0], [0.6, 0.8, 0], [0, 0.28, -0.96]] as const) {
+      expect(bright(day.mean(x, y, z)) / bright(day.drawn(x, y, z))).toBeCloseTo(1, 2);
+      expect(day.mean(x, y, z)[0] / day.mean(x, y, z)[1]).toBeGreaterThan(0.65);
+    }
+  });
   it('is blue overhead, paler and brighter at the horizon, and has a value in every direction', () => {
     const top = day.blue(0, 1, 0);
     const low = day.blue(-0.999, 0.03, 0);

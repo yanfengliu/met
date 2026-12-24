@@ -57,6 +57,7 @@ import { ARMOR_COURT } from './mmw/wings.js';
  */
 const SIGHT_MATERIALS: number = 0;
 /**
+ * The routes that begin or end by the Great Hall's desk stand within reach of its seated king, 1000003 (./hunt/hall-king.ts), as the spawn there does.
  * R4 ends in the Roman court between its bronze boy, the diadoumenos and the old market woman, R6 near Diana and R7 in the Petrie Court between two marbles and an urn.
  * Visits 153 and 700 face the Amazon and Ruth, and 549 stands in the Petrie Court. The other results are sculpture and armour through walls and floors, which the near
  * set does not read: of the Petrie Court's row from the galleries beside it and under it, of 155, 157 and 701, and the standing armour 22973 in its mid form from the eyes of
@@ -65,8 +66,16 @@ const SIGHT_MATERIALS: number = 0;
  * 10.3 m from them through the floor. No spawn, route end or gallery visit stands within 3 m of a detailed armour.
  */
 const DETAIL_PLACES: readonly string[] = [
+  'spawn great-hall: form 1000003 near, 44000 triangles in 1 call',
+  'R1 end: form 1000003 near, 44000 triangles in 1 call',
+  'R2 start: form 1000003 near, 44000 triangles in 1 call',
+  'R5 start: form 1000003 near, 44000 triangles in 1 call',
+  'R3 start: form 1000003 near, 44000 triangles in 1 call',
+  'R4 start: form 1000003 near, 44000 triangles in 1 call',
   'R4 end: 248891 near, 252469 near, 248132 near, 116000 triangles in 3 calls',
+  'R6 start: form 1000003 near, 44000 triangles in 1 call',
   'R6 end: 11998 near, 171000 triangles in 1 call',
+  'R7 start: form 1000003 near, 44000 triangles in 1 call',
   'R7 end: 208619 near, 211505 near, 204620 near, 128000 triangles in 3 calls',
   'gallery 153: 253373 near, 226000 triangles in 1 call',
   'gallery 157: 248899 near, 106000 triangles in 1 call',
