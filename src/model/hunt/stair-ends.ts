@@ -153,7 +153,7 @@ const crossTrim = lazy(() => {
   p.paint(CLEAN, (b) => {
     for (const [x, half, spring] of [[-BLIND.x, BLIND.half, BLIND.spring], [0, DOOR.half, DOOR.spring], [BLIND.x, BLIND.half, BLIND.spring]] as const) {
       const mark = b.vertexCount;
-      archSweep(b, { points: ring, closed: true }, { inner: [half, half], outer: [half + w, half + w] }, w, 22);
+      archSweep(b, { points: ring, closed: true }, { inner: [half, half], outer: [half + w, half + w] }, w, 24);
       b.transform(mark, at(x, spring, 0));
     }
   });

@@ -27,4 +27,19 @@ export const ROOM_LIGHT = /* glsl */ `
 #endif
 `;
 
+/** The mean light of a dim ordinary gallery: a tenth of those outside the Egyptian ones had less in the traced light this was read from. */
+const ORDINARY = 0.02;
+
+/**
+ * GLSL that turns `spot`, the colour of a lamp drawn in one material, down in a room dimmer than most, and gives it more of that room's colour. Left as strong
+ * in the Egyptian galleries, which have a tenth of the others' light, a work's own spot was nearly all its light, and the gilt of a frame there glowed.
+ */
+export const asTheRoom = (spot: string): string => /* glsl */ `
+  #ifdef USE_LIGHT_PROBES_GRID
+    float roomLevel = dot(fieldMean, vec3(.2126, .7152, .0722));
+    float ordinary = min(1., roomLevel / ${ORDINARY.toFixed(3)});
+    ${spot} *= ordinary * mix(sqrt(fieldMean / max(roomLevel, 1e-6)), vec3(1.), ordinary);
+  #endif
+`;
+
 export const exhibitLight = exhibitLamp('mat3(viewMatrix) * normalize(vec3(.48, .8, .36))', 'vec3(1.32, 1.22, 1.09)');

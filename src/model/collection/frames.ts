@@ -7,6 +7,7 @@
 import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping } from 'three';
 
 import type { InstanceColour } from '../../build/types.js';
+import { asTheRoom } from './exhibit-light.js';
 import { grainTile } from '../finish-grain.js';
 import { reflects } from '../reflects.js';
 import { texelsOf } from '../prepared.js';
@@ -182,7 +183,7 @@ const light = /* glsl */ `
   railLight.visible = true;
   railLight.direction = normalize(.78 * vFrameUp + .6 * cross(vFrameRight, vFrameUp) - .18 * vFrameRight);
   railLight.color = railFill * vec3(1.42, 1.32, 1.17);
-  RE_Direct(railLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+${asTheRoom('railLight.color')}  RE_Direct(railLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
 `;
 
 /** Made for the material's first compile only. Placement and collision never need the texels. Each layer has its own mip chain. */
