@@ -3,8 +3,8 @@
  * Solids are where src/model/hunt/dims.ts and the site put them, some rounded outward; plan.test.ts holds them against the page's own collision geometry.
  * Which places people like is a choice, after the photographs of the steps (Schneider 2019, Halun 2023) and of the hall (2020, 2025): groups on the steps on both sides of the rails, clusters of two to four on the hall's floor.
  */
-import { HALL_END_WALL_X, HALL_WEST_Z, HALL_X, NAVE_MID_Z, PIER_X, WALL_BACK_Z } from '../model/hunt/dims.js';
-import { BAYS, CENTRE_COLUMNS, COLUMN_SET, EAST, EDGE_SET, END_COLUMN_X, END_COLUMNS, KING, PIER, SIDES, WEST } from '../model/hunt/hall-dims.js';
+import { END_WAYS, HALL_END_WALL_X, HALL_WEST_Z, HALL_X, NAVE_MID_Z, PIER_X, WALL_BACK_Z } from '../model/hunt/dims.js';
+import { BAYS, CENTRE_COLUMNS, COLUMN_SET, CROSS, CROSSES, CURTAIN, EAST, EDGE_SET, END_COLUMN_X, END_COLUMNS, KING, PIER, SIDES, WEST } from '../model/hunt/hall-dims.js';
 import { CURB_WEST_Z, LANDING_Y, MAIN_FLOOR_Y, STEPS_BOTTOM_Z, STEPS_TOP_Z } from '../model/frame.js';
 import { PAVING_GAP, walkWestY } from '../model/site/ground.js';
 import { FOUNTAINS, GROVES } from '../model/site/plaza.js';
@@ -81,8 +81,8 @@ const HALL_FLOOR_Z = -33.2;
 function hall(): Floor {
   return new Floor(new Routes(hallSolids(), (x, z) => {
     if (Math.abs(x) < HALL_X - 0.15 && z > HALL_WEST_Z + 0.3 && z < WALL_BACK_Z - 0.15) return true;
-    // Through the middle doorway of each end wall and the west wall's passages, a few steps into what lies behind.
-    if (Math.abs(x) < 35 && Math.abs(x) >= HALL_X - 0.15) return z < -14.4 && z > -18.6;
+    // Through the three ways out of each end and the west wall's passages, a few steps into what lies behind.
+    if (Math.abs(x) < 35 && Math.abs(x) >= HALL_X - 0.15) return Math.abs(z - NAVE_MID_Z) < (END_WAYS.at.at(-1) ?? 0) + END_WAYS.half;
     return z <= HALL_WEST_Z + 0.3 && z > -36.9 && Math.abs(x) > 10.3 && Math.abs(x) < 20;
   }), (x, z) => MAIN_FLOOR_Y + (x < -HALL_END_WALL_X ? BEYOND.south : x > HALL_END_WALL_X ? BEYOND.north : z < HALL_FLOOR_Z ? BEYOND.west : 0));
 }
@@ -114,17 +114,24 @@ function hallSolids(): Solid[] {
   );
   for (const s of [-1, 1]) {
     for (const z of END_COLUMNS) solids.push({ x: s * END_COLUMN_X, z, r: 0.5 });
-    // End walls with their five doorways.
+    // End walls with the piers between their three ways out, on a slate foot.
     const w = s < 0 ? { x0: -31.75, x1: -30.3 } : { x0: 30.3, x1: 31.75 };
-    for (const [z0, z1] of [[-29.45, -23.3], [-21.7, -19.3], [-16.7, -14.8], [-12.7, -7.05], [-34, -30.8], [-5.45, -1]] as const) solids.push({ ...w, z0, z1 });
+    const edges = [-34, ...END_WAYS.at.flatMap((m) => [NAVE_MID_Z + m - END_WAYS.half + 0.03, NAVE_MID_Z + m + END_WAYS.half - 0.03]), -1];
+    for (let k = 0; k < edges.length; k += 2) solids.push({ ...w, z0: edges[k] ?? 0, z1: edges[k + 1] ?? 0 });
   }
+  // The walls between the rooms under the balcony, with the frames of the middle bays' arches.
+  for (const { ends: [x0, x1], z: [z0, z1] } of CROSSES) solids.push({ x0: x0 - 0.12, x1: x1 + 0.12, z0, z1 });
+  // The corner behind the curtain at the north.
+  solids.push({ x0: CURTAIN.x - 0.06, x1: HALL_X, z0: CURTAIN.z - 0.06, z1: WALL_BACK_Z });
+  // Cupboards for coats behind the north-east pier.
+  solids.push({ x0: PIER_X[2], x1: PIER_X[2] + CROSS.half + 0.6, z0: EAST.z + PIER.depth, z1: EAST.z + PIER.depth + 3.75 });
   // The west wall, open to the staircase and to a passage on either side of it; beside the stair it stands forward, with pilasters on moulded feet.
   solids.push(...both(2.5, 7.65, -33.4, -31.58), ...both(7.65, 15.05, -33.4, -31.8), ...both(17.05, 31.7, -33.4, -31.8), ...both(9.3, 10.1, -38, -33));
   // The east wall between the window bays, and two columns inside the entrance.
   solids.push(...both(4.1, 13.7, WALL_BACK_Z - 0.1, -1), ...both(21.55, 30.3, WALL_BACK_Z - 0.1, -1));
   for (const x of [-1.27, 1.27]) solids.push({ x, z: -3.75, r: 0.55 });
-  // The seated king on his platform, and a pedestal just inside the north gallery.
-  solids.push({ x0: KING.south, x1: KING.north, z0: NAVE_MID_Z - KING.half, z1: NAVE_MID_Z + KING.half }, { x: 32.75, z: -15.8, r: 0.6 });
+  // The seated king on his platform, a pedestal just inside the north gallery, and a krater's just inside the south one.
+  solids.push({ x0: KING.south, x1: KING.north, z0: NAVE_MID_Z - KING.half, z1: NAVE_MID_Z + KING.half }, { x: 32.75, z: -15.8, r: 0.6 }, { x0: -34, x1: -32.9, z0: -19.8, z1: -18.75 });
   return solids;
 }
 
@@ -152,9 +159,9 @@ const SPOTS: readonly Spot[] = [
   ...([[-5.2, -12.9], [5.6, -21.9], [-15.2, -15.2], [-20.3, -20.9], [20.4, -13.9]] as const).map(([x, z]) => spot(HALL, 'view', x, z, DOMES)),
   spot(HALL, 'view', 9.7, -15.3, [[KING.back - 0.6, MAIN_FLOOR_Y + 3, NAVE_MID_Z]]),
   ...([[-8.3, -13.2], [8.4, -13.1], [-8.5, -22], [8.3, -22.1]] as const).map(([x, z]) => spot(HALL, 'flowers', x, z, [[x < 0 ? -8.64 : 8.64, 6.6, z > NAVE_MID_Z ? EAST.z - PIER.proud : WEST.z + PIER.proud]], 2)),
-  ...([[-11.9, -19.8], [11.8, -13.6], [17.4, -22.3], [-18.3, -11.9], [6.6, -29.2], [-7.9, -29], [-22.3, -16.4], [22.4, -18.8]] as const).map(([x, z]) => spot(HALL, 'talk', x, z, DOMES, 4)),
+  ...([[-11.9, -19.8], [11.8, -13.6], [17.4, -22.3], [-18.3, -11.9], [6.2, -29.2], [-6.1, -28.6], [-22.3, -16.4], [22.4, -18.8]] as const).map(([x, z]) => spot(HALL, 'talk', x, z, DOMES, 4)),
   ...([[4.3, -6.5], [-4.6, -6.2], [-13.4, -5.9], [15.8, -6.2], [-3.9, -23.4]] as const).map(([x, z]) => spot(HALL, 'map', x, z, DOMES, 2)),
-  ...([[33.2, -17.6], [-33.3, -17.3], [15.9, -35.2], [-15.9, -35.1], [23.6, -29.2], [-23.9, -29.4], [28.7, -6.6], [-28.8, -28.6]] as const).map(([x, z]) => spot(HALL, 'far', x, z, [[Math.sign(x) * 38, 5.4, z - 4], [x, 5.6, -40]], 3)),
+  ...([[33.2, -17.6], [-33.3, -17.3], [15.9, -35.2], [-15.9, -35.1], [23.6, -29.2], [-23.9, -29.4], [28.9, -29.4], [-13.2, -29.6]] as const).map(([x, z]) => spot(HALL, 'far', x, z, [[Math.sign(x) * 38, 5.4, z - 4], [x, 5.6, -40]], 3)),
 ];
 
 /** Seats for one to three on the front of the steps, clear of the lane and the rails. Feet stand two treads below the one that is sat on. */

@@ -11,15 +11,16 @@ import * as THREE from 'three';
 import type { Kit } from '../../build/types.js';
 import type { MeshBuilder } from '../lib/index.js';
 import { ProfilePen, type V2 } from '../lib/index.js';
+import { seededRandom } from '../lib/organic.js';
 import { latheInto } from '../lib/sweep.js';
 import { ENTRANCE_DOOR_Z } from './arches.js';
 import { HALL_X, MAIN, NAVE_MID_Z, PIER_X } from './dims.js';
 import { dust, lazy, Painted, plate, risen } from './hall-build.js';
 import { tube } from './hall-carving.js';
-import { COLUMN_TOP, EAST, EDGE_SET, END_COLUMN_X, END_COLUMNS, PIER, WEST } from './hall-dims.js';
+import { COLUMN_TOP, CROSS, CURTAIN, EAST, EDGE_SET, END_COLUMN_X, END_COLUMNS, PIER, WEST } from './hall-dims.js';
 import { hall } from './hall-materials.js';
 import { pharaoh } from './hall-pharaoh.js';
-import { CLOCK, Fittings, NORTH_SIGNS, PLAN, print, QUEUE, SCREEN, SHOP, SHOP_PANEL, SHOP_PLATE, SOUTH_SIGNS, STANDS, TABLET, type Stuff } from './hall-print.js';
+import { CLOCK, Fittings, NORTH_SIGNS, PLAN, print, QUEUE, SCREEN, SHOP, SHOP_PLATE, SOUTH_SIGNS, STANDS, TABLET, type Stuff } from './hall-print.js';
 import { GRATING, GRATINGS } from './hall-walls.js';
 import { at } from './shapes.js';
 
@@ -162,24 +163,24 @@ function bin(f: Fittings, place: THREE.Matrix4): void {
 const NORTH_FACE = Math.PI / 2;
 const SOUTH_FACE = -Math.PI / 2;
 
-/** The hanging signs under the architrave at both ends, between the first two columns and the last two (P1, P2), a hand's length nearer the nave than their middles. */
+/** The hanging signs at both ends, between the first two columns and the last two, a hand's length nearer the nave than their middles: right under the architrave at the north (P2), lower and smaller at the south (interior-images.md #157). */
 function hangingSigns(f: Fittings): void {
   const middle = (k: number): number => ((END_COLUMNS[k] ?? NAVE_MID_Z) + (END_COLUMNS[k + 1] ?? NAVE_MID_Z)) / 2;
-  for (const [s, cells, w, h] of [[1, NORTH_SIGNS, 1.85, 1.6], [-1, SOUTH_SIGNS, 1.9, 1.3]] as const) {
+  for (const [s, cells, w, h, drop] of [[1, NORTH_SIGNS, 1.8, 1.52, 0.07], [-1, SOUTH_SIGNS, 1.66, 1.47, 0.22]] as const) {
     cells.forEach((cell, k) => {
       const mark = f.vertexCount;
       f.board(cell, new THREE.Matrix4().makeTranslation(0, -h / 2, 0.02), w, h, 0.04, '#e9e6de', DULL);
       f.plain('#77736b', STEEL, (b) => {
         b.box([-w / 2 - 0.02, -0.012, -0.032], [w / 2 + 0.02, 0.025, 0.032]);
-        for (const x of [-0.7, 0.7]) b.box([x - 0.006, 0.02, -0.006], [x + 0.006, 0.09, 0.006]);
+        for (const x of [-0.7, 0.7]) b.box([x - 0.006, 0.02, -0.006], [x + 0.006, drop + 0.02, 0.006]);
       });
       // Seen from the nave the first sign is on the left: the west at the north end, the east at the south.
-      f.move(mark, at(s * (END_COLUMN_X - 0.17), COLUMN_TOP - 0.07, middle(s > 0 ? 2 * k : 2 - 2 * k), s > 0 ? SOUTH_FACE : NORTH_FACE));
+      f.move(mark, at(s * (END_COLUMN_X - 0.17), COLUMN_TOP - drop, middle(s > 0 ? 2 * k : 2 - 2 * k), s > 0 ? SOUTH_FACE : NORTH_FACE));
     });
   }
 }
 
-/** On the end walls: the clock (P2, left of the doors), the plans of the building and a red panel (P1). */
+/** On the end walls: the clock (P2, left of the doors), the plans of the building and a red cabinet (P1). */
 function wallThings(f: Fittings): void {
   const skin = HALL_X - 0.02;
   const [y, z] = [Y(2.8), -24.165];
@@ -190,10 +191,10 @@ function wallThings(f: Fittings): void {
     b.transform(mark, at(skin, y, z, SOUTH_FACE).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2)));
   });
   const south = (h: number, v: number): THREE.Matrix4 => at(-skin + 0.03, Y(h), v, NORTH_FACE);
-  f.board(PLAN, south(1.62, -22.3), 2.44, 1.24, 0.03, '#d9d6ce', DULL);
+  f.board(PLAN, south(1.69, -22.405), 2.47, 1.26, 0.03, '#d9d6ce', DULL);
   const coats = STANDS[2];
-  if (coats !== undefined) f.board(coats, south(1.77, -24.02), 0.84, 1.05, 0.03, '#d9d6ce', DULL);
-  f.board(SHOP_PANEL, south(1.48, -13.16), 0.6, 0.93, 0.03, '#a51a18', DULL);
+  if (coats !== undefined) f.board(coats, south(2, -23.92), 0.5, 0.625, 0.03, '#d9d6ce', DULL);
+  f.plain('#a51a18', DULL, (b) => { b.box([-skin, Y(1.16), -13.2], [-skin + 0.1, Y(2.09), -12.92], ['-x']); });
   // The dark behind the gratings' holes.
   for (const place of GRATINGS) {
     const mark = f.vertexCount;
@@ -214,6 +215,64 @@ function atThePiers(f: Fittings): void {
   f.board(TABLET, at(side + 0.035, Y(2.3), z, NORTH_FACE), 0.87, 1.92, 0.04, '#ddd5c4', DULL);
   f.board(TABLET, at((side + PIER_X[1] + PIER.arm) / 2, Y(2.42), face - 0.035, Math.PI), 0.87, 1.92, 0.04, '#ddd5c4', DULL);
   bin(f, at(side + 0.005, MAIN, z, NORTH_FACE));
+}
+
+/** Cupboards for coats against the painted wall behind the north-east pier, 2.1 m high: a door over a drawer over another door in every 0.7 m (P1, through the opening beside the queue). */
+function cupboards(f: Fittings): void {
+  const [wall, deep] = [PIER_X[2] + CROSS.half, 0.58];
+  const from = EAST.z + PIER.depth + 0.12;
+  f.plain('#6e655e', SATIN, (b) => { b.box([wall, MAIN, from], [wall + deep - 0.02, Y(2.1), from + 3.5]); });
+  f.plain('#b3a8a0', SATIN, (b) => {
+    for (let k = 0; k < 5; k++) {
+      for (const [y0, y1] of [[0.08, 0.685], [0.7, 1.03], [1.045, 2.1]] as const) b.box([wall + deep - 0.02, Y(y0), from + 0.7 * k + 0.006], [wall + deep, Y(y1), from + 0.7 * k + 0.694], ['-x']);
+    }
+  });
+}
+
+/**
+ * The curtain before the north-east corner (P2): taupe cloth gathered on a rail, in pleats of 8 to 26 cm with broad ridges and narrow dark hollows, which deepen and
+ * wander on their way down, on a flat back.
+ */
+function curtain(f: Fittings): void {
+  const { x, z, end, height } = CURTAIN;
+  const [r, arc] = [0.3, 0.15 * Math.PI];
+  const lengths = [HALL_X - 0.0215 - x - r, arc, end + 0.01 - z - r] as const;
+  /** The place `s` along the rail and the way to the nave there. */
+  const rail = (s: number): readonly [number, number, number, number] => {
+    if (s <= lengths[0]) return [HALL_X - 0.0215 - s, z, 0, -1];
+    if (s >= lengths[0] + arc) return [x, z + r + s - lengths[0] - arc, -1, 0];
+    const a = (s - lengths[0]) / r;
+    return [x + r - r * Math.sin(a), z + r - r * Math.cos(a), -Math.sin(a), -Math.cos(a)];
+  };
+  const [random, whole] = [seededRandom(2025), lengths[0] + lengths[1] + lengths[2]];
+  const lines: { readonly s: number; readonly out: number; readonly deep: number; readonly high: number }[] = [];
+  for (let s = 0; s < whole - 0.07;) {
+    const wide = 0.08 + 0.18 * random() ** 1.6;
+    const [deep, high] = [0.35 + 3.4 * wide * (0.7 + 0.6 * random()), 0.2 + 0.6 * random()];
+    for (const [t, out] of [[0, 0.7], [0.24, 1], [0.48, 0.7], [0.76, -1]] as const) if (s + t * wide < whole - 0.01) lines.push({ s: s + t * wide, out, deep, high });
+    s += wide;
+  }
+  lines.push({ s: whole, out: 0, deep: 1, high: 1 });
+  const row = (y: number, depth: (line: { readonly deep: number; readonly high: number }) => number, back = false): THREE.Vector3[] => lines.map((line) => {
+    const { s, out } = line;
+    const stray = (1 - y / height) * Math.min(1, s / 0.5, (whole - s) / 0.5) * (0.055 * Math.sin(3.7 * s + 0.6) + 0.03 * Math.sin(9.1 * s));
+    const [px, pz, nx, nz] = rail(back ? s : s + stray);
+    const d = back ? -0.085 : out * depth(line);
+    return new THREE.Vector3(px + nx * d, Y(y), pz + nz * d);
+  });
+  const front = [row(0.015, ({ deep }) => 0.055 * deep), row(1.45, ({ deep }) => 0.05 * deep), row(height - 0.07, ({ deep, high }) => 0.045 * deep * high), row(height, ({ high }) => 0.012 + 0.016 * high)];
+  const [backFoot, backTop] = [row(0.015, () => 0, true), row(height, () => 0, true)];
+  const shades = lines.map(({ out, deep }) => (out > 0.9 ? 1 : out > 0.5 ? 0.9 : out < -0.5 ? 0.75 - 0.32 * Math.min(1.2, deep) : 0.8));
+  f.plain('#98806c', { rough: 0.95 }, (b) => { b.grid(front); }, (k) => {
+    const shade = shades[k % lines.length] ?? 1;
+    // At the rail the cloth lies nearly flat.
+    return k < 2 * lines.length ? shade : (1 + shade) / 2;
+  });
+  f.plain('#6b5a4c', { rough: 0.95 }, (b) => {
+    b.grid([front[3] ?? [], backTop]);
+    b.grid([backTop, backFoot]);
+    b.grid([backFoot, front[0] ?? []]);
+  });
 }
 
 /** The queue before the east wall of the north bay: a lane between two uneven rows of posts, closed at its far end, with a sign at each end of it (P1). */
@@ -240,6 +299,8 @@ const furniture = lazy(() => {
   hangingSigns(f);
   wallThings(f);
   atThePiers(f);
+  cupboards(f);
+  curtain(f);
   pharaoh(f);
   return f.build();
 });

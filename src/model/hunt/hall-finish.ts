@@ -2,11 +2,12 @@
  * Two finishes of the Great Hall that the shared ones (src/model/finishes.ts) do not have, each a patch over a surfaced material.
  * The arches: the joints between their stones, the row of beads between the two fasciae and the egg-and-dart round the outer moulding (P2), drawn from
  * the arch's own coordinates that ./hall-build.ts `archSweep` writes to uv: u counts stones, v is metres out from the intrados.
- * The floor: buff terrazzo with its pinkish bands and thin brown-red lines (P1), drawn from the position in the hall so the pattern lies flush.
+ * The floor: buff terrazzo with its pinkish bands, its rows of broken marble and its cracks (P1), drawn from the position in the hall so the pattern lies flush.
  * Four small ones: finer joints for the coursed stone, the ribs of the floor mats, light type thrown on a wall, and the glass of the domes' eyes.
  */
 import type { MeshStandardMaterial, Texture } from 'three';
 
+import { seededRandom } from '../lib/organic.js';
 import { NAVE_MID_Z, PIER_X } from './dims.js';
 import { BAYS, NAVE_HALF, SPRING, WAY } from './hall-dims.js';
 
@@ -21,7 +22,7 @@ const BEADS = 5;
 /** Half the width of the row of beads. */
 const BEAD = 0.028;
 
-/** Half the width of the floor's rows of chips (P1: 10 cm wide). */
+/** Half the width of the floor's rows of broken marble (P1: 10 cm wide). */
 const CHIPS = 0.05;
 
 const n = (v: number): string => v.toFixed(4);
@@ -129,6 +130,20 @@ const FLOOR = { band: [6.49, 7.135], cross: [1.525, 2.16], octagon: [[3.56, 1.48
  */
 const WAY_FLOOR = { middle: NAVE_HALF + WAY, half: 2.21, cross: [1.39, 1.96], cut: 1.07 } as const;
 
+/**
+ * The nave's cracks, from end to end before they stray (P1 shows one in every few panes of the floor, three to nine metres long): most run across the hall, over the
+ * beams that carry the floor.
+ */
+const CRACKS = ((): (readonly [number, number, number, number])[] => {
+  const random = seededRandom(1902);
+  return Array.from({ length: 14 }, (_, i) => {
+    const [x, z] = [-26 + (52 * (i + random())) / 14, NAVE_MID_Z + 12 * (random() - 0.5)];
+    const turn = (i % 3 === 0 ? 0 : Math.PI / 2) + 1.1 * (random() - 0.5);
+    const half = 1.5 + 3 * random();
+    return [x - half * Math.cos(turn), z - half * Math.sin(turn), x + half * Math.cos(turn), z + half * Math.sin(turn)] as const;
+  });
+})();
+
 const floorFunctions = /* glsl */ `
   float floorSegment(vec2 q, vec2 a, vec2 b) {
     vec2 along = b - a;
@@ -159,11 +174,8 @@ const floorColour = /* glsl */ `
     float up = step(.5, vBuildingNormal.y);
     float inHall = up * step(p.y, 6.) * step(along, ${n(PIER_X[3])}) * step(fromMiddle, ${n(bandOut + 0.03)});
     float inBay = inHall * step(${n(crossOut - 0.03)}, pierLine) * step(fromMiddle, ${n(bandIn + 0.03)});
-    // Chips of 1 to 2 cm: their row's edge wanders by a few millimetres and each has a tone of its own, up close.
-    vec2 chipAt = p.xz * 62.;
-    float chip = stoneSeed(floor(chipAt + .35 * sin(chipAt.yx * 2.3)));
-    float chipNear = 1. - smoothstep(.25, .8, length(fwidth(chipAt)));
-    float ragged = (chip - .5) * .013 * chipNear;
+    // A row's edge wanders by a few millimetres round the chips that it was laid against.
+    float ragged = .05 * (grain.g - .5);
     float band = max(floorBetween(fromMiddle, ${n(bandIn)}, ${n(bandOut)}), floorBetween(pierLine, ${n(crossIn)}, ${n(crossOut)}) * step(fromMiddle, ${n(bandIn)}));
     float edge = max(max(floorLine(fromMiddle - ${n(bandIn)} + ragged, ${n(CHIPS)}), floorLine(fromMiddle - ${n(bandOut)} + ragged, ${n(CHIPS)})),
       max(floorLine(pierLine - ${n(crossIn)} + ragged, ${n(CHIPS)}), floorLine(pierLine - ${n(crossOut)} + ragged, ${n(CHIPS)})) * step(fromMiddle, ${n(bandIn)}));
@@ -184,11 +196,16 @@ const floorColour = /* glsl */ `
     vec2 pour = abs(fract(p.xz / vec2(2.9, 2.75) + vec2(.5, .12)) - .5) * vec2(2.9, 2.75);
     float hair = mix(max(floorLine(pour.x, .0016), floorLine(pour.y, .0016)), floorLine(pierLine, .0016), inHall) * up * (1. - onWay);
     vec3 inlay = mix(vec3(1.), vec3(.975, .87, .8), max(inHall, onWay) * band);
-    vec3 chips = vec3(.89, .765, .6) * mix(1., .72 + .56 * chip, chipNear);
-    inlay = mix(inlay, chips, line);
+    // The rows' pieces, brown to orange and cream, with dark joints; from afar their mean, which P1 has at .89, .76 and .54 of the field beside them.
+    inlay = mix(inlay, (vec3(.3, .16, .07) + grain.a * vec3(.87, .9, .71)) / terrazzoGround(grain), line);
+    // Cracks wander across the old pours, a millimetre or two wide with dust worn into their edges.
+    vec2 strayed = p.xz + (texture(finishGrain, p.xz * .11 + .21).r - .55) * vec2(1.1, .8) + cloud * vec2(.06, -.05);
+    float slit = 9.;
+${CRACKS.map(([x0, z0, x1, z1]) => `    slit = min(slit, floorSegment(strayed, ${v2([x0, z0])}, ${v2([x1, z1])}));`).join('\n')}
+    float crack = up * step(p.y, 6.) * (.4 * floorLine(slit, .0011) + .13 * floorLine(slit, .007));
     // The balcony's mix is greyer than the hall's, no warmer than its stone.
     inlay *= mix(vec3(1.), vec3(.97, 1.03, 1.24), up * step(6., p.y));
-    diffuseColor.rgb *= inlay * (1. - .34 * hair);
+    diffuseColor.rgb *= inlay * (1. - .34 * hair) * (1. - crack);
     // Feet have polished the way from the doors round the desk to the stair, and the nave's middle line.
     vec2 walk = vec2(along, p.z);
     float path = min(min(floorSegment(walk, vec2(0., -3.), vec2(0., -10.5)), floorSegment(walk, vec2(0., -10.5), vec2(4.3, -14.8))),
@@ -225,6 +242,32 @@ export function matRibs<T extends MeshStandardMaterial>(material: T): T {
         float ribNear = 1. - smoothstep(.18, .6, fwidth(ribAt));
         float tuft = stoneSeed(floor(vec2(p.x / .013, ribAt))) - .5;
         diffuseColor.rgb *= 1. + .5 * cloud + ribNear * (.62 * abs(fract(ribAt) - .5) - .16 + .22 * tuft);
+      }
+      #include <roughnessmap_fragment>`);
+  };
+  return material;
+}
+
+/**
+ * A row of dentils too small to build: on upright faces between two heights the hollows between them, `pitch` apart from middle to middle, lie in shade.
+ * Where a pixel holds several, their mean.
+ */
+export function dentils<T extends MeshStandardMaterial>(material: T, { foot, top, pitch, wide }: { readonly foot: number; readonly top: number; readonly pitch: number; readonly wide: number }): T {
+  const finish = material.onBeforeCompile.bind(material);
+  const share = 1 - wide / pitch;
+  material.customProgramCacheKey = () => 'met-hall-dentils';
+  material.onBeforeCompile = (shader, renderer) => {
+    finish(shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', /* glsl */ `
+      {
+        vec2 rowAt = p.zx / ${n(pitch)};
+        vec2 rowWide = fwidth(rowAt);
+        vec2 row = abs(vBuildingNormal.x) > abs(vBuildingNormal.z) ? vec2(rowAt.x, rowWide.x) : vec2(rowAt.y, rowWide.y);
+        float blur = max(row.y, .04);
+        float hollow = clamp((${n(share / 2)} - abs(fract(row.x) - .5)) / blur + .5, 0., 1.);
+        hollow = mix(hollow, ${n(share)}, smoothstep(.45, 1., blur));
+        float inRow = step(${n(foot)}, p.y) * step(p.y, ${n(top)}) * step(abs(vBuildingNormal.y), .5);
+        diffuseColor.rgb *= 1. - inRow * hollow * (.62 + .2 * smoothstep(${n(foot)}, ${n(top)}, p.y));
       }
       #include <roughnessmap_fragment>`);
   };

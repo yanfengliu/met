@@ -105,6 +105,34 @@ Measured from the photographs (work unit 36, solved again on 2026-12-23): the ca
 | Case fronts along the outer walls | 5.93 to either side, cornice 2.85 up on the east; lower and shallower on the west | the same |
 | Gabled niches on the centre piers | 1.26 to either side, the gable's peak 5.39 over the main floor in the model's storey | the same |
 
+The end walls under the balcony (2026-12-23, `src/model/hunt/hall-ways.ts`): places across the wall from #157, straight before the south end, and alike in P1 at the south and P2 at the north; heights over the floor from P2 and P1.
+
+| Part | Read | Built |
+|---|---|---|
+| The ways out | three to an end, 1.61 wide, their middles on the axis and 2.625 to either side; one head, 5.41 up; no casings, terracotta in the reveals. The floor map draws three doors there, 1.67 to 1.77 wide, and on the main floor none in the corners beside them | the same |
+| Piers between them | 1.02 wide, 1.17 deep | 1.015, 1.17 |
+| Band round the piers and along the wall | 5.03 to 5.41 up, a plain fascia of 0.18 under two small mouldings and a fillet 0.09 proud; it runs into the ways and not across them | the same |
+| Wall over it, and the ways' soffits | tan, straight up from the ways' edge | the same |
+| Cornice under the ceiling | from 5.9 up, dentils 6.01 to 6.13 | the same, the dentils drawn in the paint |
+| Foot | dark, 0.22 to 0.24 high | slate, 0.225 |
+| Paints | terracotta to the band beside it in the same light: 0.71, 0.48, 0.43 of its red, green and blue in #157, 0.72 and 0.45 in P2, 0.85, 0.54 and 0.39 in P1; the band to the columns: redder by a third, a fifth less blue | `#b27655` and `#c4a686` |
+| Hanging signs | south 1.66 by 1.47, their heads 5.34 up; north 1.80 by 1.5, right under the architrave (P2) | the same |
+| Balcony's doors | on the map 2.2 to 2.3 wide, about 11.4 to either side of the axis | 2.2 at 11.425 |
+
+The walls between the rooms under the balcony (2026-12-24, `src/model/hunt/hall-cross.ts`): their places from the floor map, their openings from #156 and #158, both with their cameras solved.
+
+| Part | Read | Built |
+|---|---|---|
+| Where they stand | the map draws a line from each pier's back to the outer wall at X ±8.6 and ±26.05, both sides of the hall | eight walls 3.0 thick on the piers' lines, as deep as the piers over them |
+| Toward the stair (#156) | a round arch 1.29 to 1.30 in radius in a moulding 0.52 wide, its crown 2.91 under the balcony's floor, 1.2 deep | 1.3, 0.52, 1.2; closed at the back, as the map has no door there |
+| Toward the entrance (#158) | a square opening about 5.1 high in a frame, all in stone under a cornice with dentils | 2.7 wide, 5.1 high, terracotta at its back |
+| Toward the rooms at either side (P1, #158) | painted like the end walls | the same |
+| Corners behind the last piers | the map walls off both at the south; at the north it leaves both open, the western one with a door 1.72 wide in its outer wall | the same, the door shut: the model has no way behind it |
+| Curtain before the north-east corner (P2, October 2025) | 2.95 high, from the end wall just past the last way round behind the fourth column to the pier, pleats of 8 to 26 cm | the same |
+| Coat cupboards (P1, #158) | 2.1 high along the outer wall behind the north-east pier | five bays, 3.5 long |
+
+These rooms change: in January 2026 (frames 20 and 21 of the set that #157 is from) the coat room is painted white and the shop's room has red panels and benches. The model keeps the state of P1 and P2.
+
 Under the balcony the photographs' heights are stretched by 1.8% to fill the model's taller storey. Still in conflict: #160 shows the east wall's windows as half rounds about the arches' own centres (3.46 to the glass, 4.05 to their stone rings' outer edge), but the facade as built here (`src/model/hunt/lunette.ts`) puts them 0.87 m lower.
 
 Floors (P1 and #151, rectified to plans with their cameras): in the nave a band 6.44 to 7.18 out runs along each side and a pair crosses at every pier line, 1.47 to 2.21 to either side of it; thin rows of redder chips, 10 cm wide, draw an octagon in every bay with its sides carried on to the bands, and cut off the field's corners. The balcony has fields 4.42 wide with cut corners between bands in a slightly pinker mix, in a greyer marble than the hall's.

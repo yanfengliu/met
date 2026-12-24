@@ -16,6 +16,7 @@ import { cutMouldings } from '../model/collection/frames-relief.js';
 import * as paving from '../model/collection/paving.js';
 import { shadowOf } from '../model/collection/sculpture/contact.js';
 import { eleusisTile } from '../model/collection/sculpture/eleusis-texture.js';
+import { terrazzoTexels } from '../model/terrazzo.js';
 import * as far from '../model/collection/sculpture/far.js';
 import { carvingDetail } from '../model/collection/sculpture/form.js';
 import { pavingShade } from '../model/collection/sculpture/paving-shade.js';
@@ -55,7 +56,7 @@ describe('the first model', () => {
     const plain = snapshot(new Timeline(SEQUENCE));
     const shades = FLOOR_ROOMS.map((room) => pavingShade(BOUNDS[room], installations(room)));
     const grids = paintings();
-    const pictures = new Map([['paintings', gild(drawAtlas(grids), grids.width, grids.shaped ?? [])], ['eleusis', eleusisTile()], ['mouldings', cutMouldings()], [SHADE, shadeMaps(galleryCasters())],
+    const pictures = new Map([['paintings', gild(drawAtlas(grids), grids.width, grids.shaped ?? [])], ['eleusis', eleusisTile()], ['mouldings', cutMouldings()], ['terrazzo', terrazzoTexels()], [SHADE, shadeMaps(galleryCasters())],
       ...dendurWork().map((work): [string, Uint8Array] => [work, doDendurWork(work)]),
       ...medievalDrawings().map((drawing): [string, Uint8Array] => [drawing.mesh, drawMedieval(drawing)]),
       ...[...standShadows()].map(([name, footing]): [string, Uint8Array] => [name, shadowOf(footing)])]);

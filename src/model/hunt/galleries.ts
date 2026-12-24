@@ -11,6 +11,7 @@ import { egyptEntrance } from '../egypt/index.js';
 import { palette } from '../palette.js';
 import {
   BACK_Z,
+  BELFER_OPENING,
   CROSS_HALL_FRONT_Z,
   EXT_FACE_Z,
   EXT_NORTH_X,
@@ -93,8 +94,8 @@ export const gallerySteps: readonly StepDef[] = [
           partition(kit, [HALL_END_WALL_X, -24.4], [EXT_NORTH_X - SIDE, -24.4], lo, wingTop, [0.3, 0.75]);
           partition(kit, [45.4, front], [45.4, -24.4], lo, wingTop, [0.5]);
         }
-        // On the main floor the map opens the Belfer Court's three bays to each other from X −41.96; the hall's doors need the rest of the width too.
-        const bays: readonly Door[] = f === 0 ? [[-41.96, -HALL_END_WALL_X]] : [0.5];
+        // On the main floor the map opens the Belfer Court's three bays to each other between short walls (../mmw/roman-belfer.ts).
+        const bays: readonly Door[] = f === 0 ? [BELFER_OPENING] : [0.5];
         partition(kit, [-45.6, -13.65], [-HALL_END_WALL_X, -13.65], lo, wingTop, bays);
         partition(kit, [-45.6, -21.6], [-HALL_END_WALL_X, -21.6], lo, wingTop, bays);
         // The south wing's inner partition takes the map's doors on the main floor (dims.ts WING_DOORS_SOUTH), the way on into the McKim, Mead & White wing.

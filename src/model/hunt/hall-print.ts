@@ -29,9 +29,8 @@ export const LIT_BACK = cell(1568, 384, 256, 128);
 export const SCREEN = cell(1024, 0, 288, 512);
 export const CLOCK = cell(1312, 0, 256, 256);
 export const QUEUE = cell(1312, 256, 256, 192);
-/** The shop's banner, a panel with the same word large at its foot, and that word alone on a small sign, each with its ground painted round it so that the sheet's smaller copies bring in nothing else. */
+/** The shop's banner and a word alone on a small sign, each with its ground painted round it so that the sheet's smaller copies bring in nothing else. */
 export const SHOP = cell(1836, 12, 200, 205);
-export const SHOP_PANEL = cell(1836, 190, 200, 310);
 export const SHOP_PLATE = cell(1850, 374, 197, 128);
 const SHOP_GROUND = cell(1824, 0, 224, 512);
 /** The sign over the cases. */
@@ -39,8 +38,8 @@ export const BAND = cell(26, 388, 972, 92);
 /** The case fronts' paint, a grey brown near the stone's own tone (P2: ./hall-cases.ts). */
 export const FRONT = '#9e978a';
 const BAND_GROUND = cell(0, 384, 1024, 100);
-export const NORTH_SIGNS: readonly Cell[] = [cell(0, 484, 512, 443), cell(512, 484, 512, 443)];
-export const SOUTH_SIGNS: readonly Cell[] = [cell(1024, 516, 512, 350), cell(1536, 516, 512, 350)];
+export const NORTH_SIGNS: readonly Cell[] = [cell(0, 484, 512, 432), cell(512, 484, 512, 432)];
+export const SOUTH_SIGNS: readonly Cell[] = [cell(1024, 516, 512, 453), cell(1536, 516, 512, 453)];
 export const TABLET = cell(0, 1024, 232, 512);
 export const PLAN = cell(324, 1024, 620, 316);
 export const STANDS: readonly Cell[] = [cell(948, 1024, 256, 320), cell(1208, 1024, 256, 320), cell(1468, 1024, 256, 320)];
@@ -185,20 +184,38 @@ function clock(ctx: Ink): void {
 }
 
 /** The hanging signs name what lies beyond each end of the hall, small type high on a white field (P2). */
+/** The hanging signs: a grey head over a thin line, the rooms' names, and on one of them the way out in a red foot (P2; interior-images.md #157). */
 function hangingSigns(ctx: Ink): void {
-  const text: readonly (readonly [Cell | undefined, string, readonly string[]])[] = [
+  const text: readonly (readonly [place: Cell | undefined, floor: string, rooms: readonly string[], out?: string])[] = [
     [NORTH_SIGNS[0], 'Floor 1', ['Egyptian Art', 'The Temple of Dendur', 'The American Wing']],
-    [NORTH_SIGNS[1], 'Floor 2', ['Asian Art', 'China, India, Japan, Korea', 'South and Southeast Asia']],
-    [SOUTH_SIGNS[0], 'Floor 1', ['Greek and Roman Art', 'Arts of Oceania', 'Modern and Contemporary Art']],
-    [SOUTH_SIGNS[1], 'Floor 2', ['Ancient Near Eastern Art', 'Islamic Art', 'Musical Instruments']],
+    [NORTH_SIGNS[1], 'Floor 2', ['China, India', 'Japan, Korea', 'East Asia and South Asia']],
+    [SOUTH_SIGNS[0], 'Floor 1', ['Greek and Roman', 'Africa', 'Ancient Americas', 'Oceania'], 'Exit to 81 Street'],
+    [SOUTH_SIGNS[1], 'Floor 2', ['Arab Lands, Turkey, Iran,', 'Central Asia, and', 'Later South Asia', 'Modern and Contemporary', 'Photographs']],
   ];
-  for (const [place, head, rooms] of text) {
+  for (const [place, floor, rooms, out] of text) {
     if (place === undefined) continue;
     on(ctx, place, '#f3f1ec', (w, h) => {
-      lines(ctx, `bold 26px ${SANS}`, INK, 30, 58, 0, [head]);
-      lines(ctx, `30px ${SANS}`, INK, 30, 112, 46, rooms);
-      ctx.fillStyle = 'rgba(60, 55, 50, 0.25)';
-      ctx.fillRect(0, h - 2, w, 2);
+      ctx.fillStyle = '#d6d4d2';
+      ctx.fillRect(0, 0, w, 68);
+      ctx.fillStyle = '#8d8a87';
+      ctx.fillRect(0, 68, w, 2);
+      lines(ctx, `bold 25px ${SANS}`, INK, 26, 44, 0, [floor]);
+      lines(ctx, `29px ${SANS}`, INK, 26, 118, 47, rooms);
+      if (out === undefined) return;
+      ctx.fillStyle = '#c1272d';
+      ctx.fillRect(0, h - 70, w, 70);
+      lines(ctx, `29px ${SANS}`, '#ffffff', 26, h - 25, 0, [out]);
+      // A wheelchair: head, back and seat, and the wheel round them.
+      ctx.fillRect(w - 66, h - 46, 5, 17);
+      ctx.fillRect(w - 66, h - 34, 20, 5);
+      ctx.fillRect(w - 50, h - 34, 5, 14);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 4;
+      for (const [y, r, from, to] of [[h - 53, 2.5, 0, 2 * Math.PI], [h - 26, 12, 0.35, 1.45 * Math.PI]] as const) {
+        ctx.beginPath();
+        ctx.arc(w - 63, y, r, from, to);
+        ctx.stroke();
+      }
     });
   }
 }
@@ -394,19 +411,20 @@ export class Fittings {
   private readonly colours: number[] = [];
   private readonly uvs: number[] = [];
 
-  private fill(colour: ColorRepresentation, place: (k: number) => readonly [number, number]): void {
+  private fill(colour: ColorRepresentation, place: (k: number) => readonly [number, number], shade: (k: number) => number = () => 1): void {
     const c = new Color(colour);
-    for (let k = this.uvs.length / 2; k < this.builder.vertexCount; k++) {
-      const spot = place(k);
-      this.colours.push(c.r, c.g, c.b);
+    for (let first = this.uvs.length / 2, k = first; k < this.builder.vertexCount; k++) {
+      const [spot, s] = [place(k), shade(k - first)];
+      this.colours.push(c.r * s, c.g * s, c.b * s);
       this.uvs.push(spot[0] / SHEET.width, 1 - spot[1] / SHEET.height);
     }
   }
 
-  plain(colour: ColorRepresentation, stuff: Stuff, draw: (b: MeshBuilder) => void): this {
+  /** `shade` darkens the part's vertices, by their numbers from its first. */
+  plain(colour: ColorRepresentation, stuff: Stuff, draw: (b: MeshBuilder) => void, shade?: (k: number) => number): this {
     draw(this.builder);
     const spot = [PLAIN.x + PLAIN.w * Math.min(0.97, Math.max(0.03, stuff.rough)), PLAIN.y + PLAIN.h * (stuff.metal === true ? 0.25 : 0.75)] as const;
-    this.fill(colour, () => spot);
+    this.fill(colour, () => spot, shade);
     return this;
   }
 

@@ -1,19 +1,21 @@
 /**
- * What the Great Hall's outer walls (./walls.ts, one plain shell inside and out) wear toward the hall: terracotta up to a stone moulding and tan plaster
- * over it round the aisles and across both ends (P1 shows it through the openings at the left, P2 across the north end), the hall's own limestone beside
- * the entrance, and plaster round the balcony's four corners up to their vaults. Stone skirtings and casings finish it, and a stone pilaster
- * answers each pier. The balcony's other walls are in ./hall-outer.ts and ./hall-ends.ts. The skins are 2 cm thick and stand 2 mm off the shell.
+ * What the Great Hall's outer walls (./walls.ts, one plain shell inside and out) wear toward the hall: under the balcony terracotta up to a moulded band and tan
+ * over it, in the rooms beside the entrance and the stair and across both ends (P1 shows it through the openings at the left, P2 across the north end), with the
+ * mouldings and the ends' three ways out of ./hall-ways.ts; the hall's own limestone beside the entrance; and plaster round the balcony's four corners up to their
+ * vaults. The walls between those rooms are in ./hall-cross.ts, the balcony's others in ./hall-outer.ts and ./hall-ends.ts. The skins are 2 cm thick and stand 2 mm off
+ * the shell.
  *
  * Every wall is drawn on a frame of its own: x to the right as one faces it, y from the main floor, z = 0 the shell's face and +z into the hall.
  */
 import type * as THREE from 'three';
 
-import { ProfilePen, type MeshBuilder, type V2 } from '../lib/index.js';
+import type { MeshBuilder, V2, V3 } from '../lib/index.js';
 import { sweepInto } from '../lib/sweep.js';
-import { ARCH_INNER_SPAN, ARCH_SPRING_Y, BAY_X, HALL_WEST_Z, HALL_X, MAIN, NAVE_MID_Z, PIER_X, SECOND, SLAB, WALL_BACK_Z } from './dims.js';
-import { arc, plate, rectPlan, risen } from './hall-build.js';
-import { COLUMN_TOP, IMPOST_TOP, NAVE_HALF, PIER } from './hall-dims.js';
-import { BASE_PROFILE } from './hall-niche.js';
+import { ARCH_INNER_SPAN, ARCH_SPRING_Y, BAY_X, END_UPPER_WAYS, HALL_WEST_Z, HALL_X, MAIN, NAVE_MID_Z, PIER_X, SECOND, SLAB, WALL_BACK_Z } from './dims.js';
+import { arc, plate } from './hall-build.js';
+import { crossCrownInto, crossSlateInto, crossStoneInto, crossTanInto, crossTerracottaInto, crossTrimInto, footInto } from './hall-cross.js';
+import { CROSS, IMPOST_TOP, NAVE_HALF, PIER } from './hall-dims.js';
+import { BAND, BAND_AT, BASE, CROWN, revealsInto, roundTheWays, soffitsInto, WAYS } from './hall-ways.js';
 import { at } from './shapes.js';
 
 /** A door through the shell, standing on the storey's floor, in the wall's own x. */
@@ -31,6 +33,8 @@ interface Wall {
   readonly aisle: readonly Span[];
   readonly upperDoors: readonly Door[];
   readonly balcony: readonly Span[];
+  /** A pair of painted leaves, shut. */
+  readonly shut?: Door;
   /** On the end walls, the side of the frame's x that lies east. */
   readonly end?: 1 | -1;
 }
@@ -39,37 +43,34 @@ const both = (spans: readonly Span[]): Span[] => [...spans, ...spans.map(([a, b]
 /** The end walls' skins run from the long walls' skins to the long walls' skins, from the hall's middle west and east; those run on behind their ends. */
 const END = { west: NAVE_MID_Z - HALL_WEST_Z - 0.0205, east: WALL_BACK_Z - NAVE_MID_Z - 0.0205 } as const;
 const LONG_HALF = HALL_X - 0.002;
-/** The pilasters: half their width and how far they stand out. */
-const PILASTER = { half: 1, proud: 0.16 } as const;
-const PIER_NEAR = PIER_X[2];
-/** From behind the pilaster by the centre bay outward the aisles are plastered; inside it the walls are stone. */
-const PLASTER_FROM = PIER_NEAR + PILASTER.half - 0.1;
-const STONE_TO = PIER_NEAR - PILASTER.half + 0.1;
+/** The rooms along the long walls: beside the entrance and the stair, and at the north the corners behind the last piers. In the middle the walls are stone. */
+const ROOM: Span = [PIER_X[2] + CROSS.half - 0.01, PIER_X[3] - CROSS.half + 0.01];
+const END_PART: Span = [PIER_X[3] + CROSS.north - 0.01, LONG_HALF];
+const STONE_TO = PIER_X[2] - CROSS.half + 0.01;
 /** The flat stone frame beside the facade's great windows, as wide as the moulding round their heads (./hall-outer.ts). */
 const WINDOW_FRAME = 0.4;
 const WINDOW: Span = [BAY_X[2] - ARCH_INNER_SPAN / 2, BAY_X[2] + ARCH_INNER_SPAN / 2];
 
 const LOFT = SECOND - MAIN;
-/** The terracotta stops at a moulding here, over the main floor, where the tallest doors' casings end; the band over it is tan (P2). */
-const MOULDING = 5.45;
 const CEILING = SECOND - SLAB - MAIN;
 /** Where the vaults of the balcony's corners spring (./hall-vaults.ts), and a corner's part of the long walls: from the last passage to the end wall. */
 const CORNER_HEAD = IMPOST_TOP - MAIN;
 const CORNER: Span = [PIER_X[3] + PIER.nave - 0.05, LONG_HALF];
 
-/** The doors of ./walls.ts: the ends' five on the main floor and two on the balcony, the west wall's pair on the main floor. */
-const END_DOORS = [[-18.15, 2.6, 5.2], [-22.45, 2, 4.6], [-13.85, 2, 4.6], [-30.1, 1.8, 4], [-6.2, 1.8, 4]] as const;
-const END_UPPER_DOORS = [[-30.1, 1.8, 3.6], [-6.2, 1.8, 3.6]] as const;
+/** The west wall's doors on the main floor (./walls.ts). */
 const WEST_DOORS: readonly Door[] = [{ x: -16, w: 2, h: 4.4 }, { x: 16, w: 2, h: 4.4 }];
+/** The one that the floor map has in the north-west corner. The model keeps it shut: its room behind is not built toward here. */
+const CORNER_DOOR: Door = { x: 28.26, w: 1.72, h: 2.75 };
+/** The south end is as wide as the walls that close its corners leave it. */
+const SOUTH_HALF = NAVE_HALF + CROSS.corner;
 
 const ends = ([-1, 1] as const).map((s): Wall => {
-  const local = (doors: readonly (readonly [number, number, number])[]): Door[] => doors.map(([z, w, h]) => ({ x: s * (z - NAVE_MID_Z), w, h }));
   const [left, right] = s > 0 ? [-END.west, END.east] : [-END.east, END.west];
   return {
     frame: at(s * HALL_X, MAIN, NAVE_MID_Z, (-s * Math.PI) / 2),
-    doors: local(END_DOORS),
-    aisle: [[left, right]],
-    upperDoors: local(END_UPPER_DOORS),
+    doors: WAYS,
+    aisle: [s > 0 ? [left, right] : [-SOUTH_HALF, SOUTH_HALF]],
+    upperDoors: END_UPPER_WAYS.map(({ z, half, head }) => ({ x: s * (z - NAVE_MID_Z), w: 2 * half, h: head })),
     // From the lintel beside the end bay outward.
     balcony: [[left, -NAVE_HALF - PIER.depth], [NAVE_HALF + PIER.depth, right]],
     end: s,
@@ -77,15 +78,16 @@ const ends = ([-1, 1] as const).map((s): Wall => {
 });
 const west: Wall = {
   frame: at(0, MAIN, HALL_WEST_Z),
-  doors: WEST_DOORS,
-  aisle: both([[PLASTER_FROM, LONG_HALF]]),
+  doors: [...WEST_DOORS, CORNER_DOOR],
+  shut: CORNER_DOOR,
+  aisle: [...both([ROOM]), END_PART],
   upperDoors: [],
   balcony: both([CORNER]),
 };
 const east: Wall = {
   frame: at(0, MAIN, WALL_BACK_Z, Math.PI),
   doors: [],
-  aisle: both([[PLASTER_FROM, WINDOW[0] - WINDOW_FRAME + 0.05], [WINDOW[1] + WINDOW_FRAME - 0.05, LONG_HALF]]),
+  aisle: [...both([[ROOM[0], WINDOW[0] - WINDOW_FRAME + 0.05], [WINDOW[1] + WINDOW_FRAME - 0.05, ROOM[1]]]), [-END_PART[1], -END_PART[0]]],
   upperDoors: [],
   balcony: both([CORNER]),
 };
@@ -121,6 +123,13 @@ function gable(b: MeshBuilder, [x0, x1]: Span, doors: readonly Door[]): void {
   plate(b, [[x0, LOFT], ...foot, [x1, LOFT], ...arc(mid, CORNER_HEAD, r, r, 0, Math.PI, 16)], [], 0.002, 0.02);
 }
 
+const along = ([x0, x1]: Span): V3[] => [[x0, 0, 0], [x1, 0, 0]];
+/** What is left of a span between the casings of the doors in it. */
+function between(span: Span, doors: readonly Door[]): Span[] {
+  const edges = [span[0], ...within(doors, span).flatMap(({ x, w }) => [x - w / 2 - 0.25, x + w / 2 + 0.25]), span[1]];
+  return Array.from({ length: edges.length / 2 }, (_, k): Span => [edges[2 * k] ?? 0, edges[2 * k + 1] ?? 0]).filter(([x0, x1]) => x1 - x0 > 0.05);
+}
+
 /** Runs `draw` for every wall and turns what it built into the wall's place. */
 function eachWall(b: MeshBuilder, draw: (wall: Wall) => void): void {
   for (const wall of WALLS) {
@@ -136,67 +145,97 @@ function overWing(b: MeshBuilder, s: number, y0: number, y1: number): void {
   b.box([x0 ?? 0, y0, 0.028], [x1 ?? 0, y1, 0.042], ['-z', s > 0 ? '+x' : '-x']);
 }
 
-/** The terracotta under the moulding. */
-export function terracottaInto(b: MeshBuilder): void {
-  eachWall(b, ({ aisle, doors, end }) => {
-    for (const span of aisle) skin(b, span, 0, MOULDING + 0.02, doors);
-    if (end !== undefined) overWing(b, end, 0, MOULDING + 0.02);
-  });
+/** The two leaves of a shut door, each with two raised fields, in the paint of the wall; `slateInto` darkens the gap between them. */
+function leavesInto(b: MeshBuilder, { x, w, h }: Door): void {
+  for (const s of [-1, 1]) {
+    const box = (from: number, to: number, y0: number, y1: number, z0: number, z1: number): void => {
+      const [x0, x1] = [x + s * from, x + s * to].sort((p, q) => p - q);
+      b.box([x0 ?? 0, y0, z0], [x1 ?? 0, y1, z1], ['-z']);
+    };
+    box(0.003, w / 2 + 0.02, 0.008, h + 0.02, 0.002, 0.012);
+    for (const [y0, y1] of [[0.2, 0.95], [1.15, h - 0.16]] as const) box(0.12, w / 2 - 0.12, y0, y1, 0.012, 0.024);
+  }
 }
 
-/** Tan plaster over the moulding and round the balcony's corners. */
+/** The terracotta under the band, and in the ends' ways out. */
+export function terracottaInto(b: MeshBuilder): void {
+  const top = BAND_AT.foot + 0.03;
+  eachWall(b, ({ aisle, doors, shut, end }) => {
+    for (const span of aisle) skin(b, span, 0, top, doors);
+    if (shut !== undefined) leavesInto(b, shut);
+    if (end === undefined) return;
+    if (end > 0) overWing(b, end, 0, top);
+    revealsInto(b);
+  });
+  crossTerracottaInto(b);
+}
+
+/** The tan wall over the band, the band itself, and the cornice. */
 export function tanInto(b: MeshBuilder): void {
-  eachWall(b, ({ aisle, balcony, upperDoors, end }) => {
-    for (const span of aisle) skin(b, span, MOULDING + 0.2, CEILING + 0.01, []);
+  eachWall(b, ({ aisle, end }) => {
+    for (const span of aisle) {
+      skin(b, span, BAND_AT.top, CEILING + 0.01, []);
+      sweepInto(b, CROWN, [[span[0], 0, 0], [span[1], 0, 0]]);
+      for (const run of end === undefined ? [along(span)] : roundTheWays(...span)) sweepInto(b, BAND, run);
+    }
+    if (end === undefined) return;
+    if (end > 0) overWing(b, end, BAND_AT.top, CEILING + 0.01);
+    soffitsInto(b);
+  });
+  crossTanInto(b);
+}
+
+/** The dark foot of the painted walls, between the doors' casings and round the ways out. */
+export function slateInto(b: MeshBuilder): void {
+  eachWall(b, ({ aisle, doors, shut, end }) => {
+    for (const span of aisle) for (const run of end === undefined ? between(span, doors).map(along) : roundTheWays(...span)) sweepInto(b, BASE, run);
+    if (shut !== undefined) b.box([shut.x - 0.01, 0, -0.01], [shut.x + 0.01, shut.h + 0.02, 0.002], ['-z']);
+  });
+  crossSlateInto(b);
+}
+
+/** Plaster round the balcony's corners. */
+export function cornersInto(b: MeshBuilder): void {
+  eachWall(b, ({ balcony, upperDoors, end }) => {
     for (const span of balcony) {
       if (end === undefined) skin(b, span, LOFT, CORNER_HEAD + 0.01, []);
       else gable(b, span, upperDoors);
     }
-    if (end !== undefined) {
-      overWing(b, end, MOULDING + 0.2, CEILING + 0.01);
-      overWing(b, end, LOFT, CORNER_HEAD);
-    }
+    if (end !== undefined) overWing(b, end, LOFT, CORNER_HEAD);
   });
 }
 
-/** Coursed stone beside the entrance. */
+/** The walls beside the entrance, from its frame to the walls between the rooms. */
+const BESIDE = both([[ARCH_INNER_SPAN / 2 + WINDOW_FRAME - 0.05, STONE_TO]]);
+/** Coursed stone beside the entrance and round the two middle bays. */
 export function stoneInto(b: MeshBuilder): void {
   const mark = b.vertexCount;
-  for (const span of both([[ARCH_INNER_SPAN / 2 + WINDOW_FRAME - 0.05, STONE_TO]])) skin(b, span, 0, CEILING + 0.01, []);
+  for (const span of BESIDE) skin(b, span, 0, CEILING + 0.01, []);
   b.transform(mark, east.frame);
+  crossStoneInto(b);
+}
+/** The cornice over that stone. */
+export function stoneCrownInto(b: MeshBuilder): void {
+  const mark = b.vertexCount;
+  for (const span of BESIDE) sweepInto(b, CROWN, along(span));
+  b.transform(mark, east.frame);
+  crossCrownInto(b);
 }
 
+/** The balcony's skirting. */
 const SKIRTING = [[-0.02, 0], [0.06, 0], [0.06, 0.34], [0.045, 0.37], [0.045, 0.4], [0.03, 0.42], [-0.02, 0.42]] as const;
-const BAND = new ProfilePen(-0.02, MOULDING).to(0.045, MOULDING).to(0.045, MOULDING + 0.05).cyma(0.075, 0.1, 'recta', 2).to(0.13, MOULDING + 0.19).to(0.13, MOULDING + 0.24).to(-0.02, MOULDING + 0.26).close();
 const CASING = { points: [[0.26, -0.01], [0.26, 0.06], [0.2, 0.09], [0.17, 0.06], [0.09, 0.05], [0.08, 0.035], [0, 0.03], [0, -0.01]] as readonly V2[], closed: true } as const;
-/** A pilaster's outline as (projection, height over the main floor), capped in line with the columns. */
-const POST: readonly V2[] = [
-  ...BASE_PROFILE.map(([d, y]): V2 => [d * 0.7, y]), [0, COLUMN_TOP - MAIN - 0.3], [0.03, COLUMN_TOP - MAIN - 0.27], [0.03, COLUMN_TOP - MAIN - 0.2], [0.09, COLUMN_TOP - MAIN - 0.1], [0.09, COLUMN_TOP - MAIN + 0.01],
-];
 
-/** Moulded stone: skirtings, the moulding between the two plasters, the doors' casings, the frames beside the windows and the pilasters. */
+/** Moulded stone: the balcony's skirtings, the doors' casings, the frames beside the windows and what the walls between the rooms have. The ends' ways out have no casings. */
 export function liningTrimInto(b: MeshBuilder): void {
-  eachWall(b, ({ aisle, doors, upperDoors, balcony }) => {
-    const skirt = (span: Span, y: number, open: readonly Door[]): void => {
-      let from = span[0];
-      const run = (to: number): void => { if (to - from > 0.05) sweepInto(b, { points: SKIRTING.map(([d, h]): V2 => [d, h + y]), closed: true }, [[from, 0, 0], [to, 0, 0]]); };
-      for (const { x, w } of within(open, span)) {
-        run(x - w / 2 - 0.25);
-        from = x + w / 2 + 0.25;
-      }
-      run(span[1]);
-    };
-    for (const span of aisle) {
-      sweepInto(b, BAND, [[span[0], 0, 0], [span[1], 0, 0]]);
-      skirt(span, 0, doors);
-    }
-    for (const span of balcony) skirt(span, LOFT, upperDoors);
+  eachWall(b, ({ doors, upperDoors, balcony, end }) => {
+    for (const span of balcony) for (const run of between(span, upperDoors)) sweepInto(b, { points: SKIRTING.map(([d, h]): V2 => [d, h + LOFT]), closed: true }, along(run));
     // A casing's path runs up the right side, over the head and down the left, so that its profile's d is out from the opening.
     const casing = ({ x, w, h }: Door, y: number): void => {
       const [r, l] = [x + w / 2, x - w / 2];
       sweepInto(b, CASING, [[r, y, 0], [r, y + h, 0], [l, y + h, 0], [l, y, 0]], { up: [0, 0, 1] });
     };
-    for (const door of doors) casing(door, 0);
+    if (end === undefined) for (const door of doors) casing(door, 0);
     for (const door of upperDoors) casing(door, LOFT);
   });
   const frames = b.vertexCount;
@@ -206,18 +245,7 @@ export function liningTrimInto(b: MeshBuilder): void {
       for (const [y0, y1] of [[0, CEILING + 0.01], [LOFT, ARCH_SPRING_Y - MAIN]] as const) b.box([x0 ?? 0, y0, -0.01], [x1 ?? 0, y1, 0.1], ['-z']);
     }
   }
+  for (const span of BESIDE) footInto(b, span);
   b.transform(frames, east.frame);
-  for (const { frame } of [west, east]) {
-    const mark = b.vertexCount;
-    for (const x of PIER_X) risen(b, rectPlan(x - PILASTER.half, -0.2, x + PILASTER.half, PILASTER.proud), POST);
-    b.transform(mark, frame);
-  }
-}
-
-/** Plaster beams over the aisles, from each pier to its pilaster, up into the slab. */
-export function beamsInto(b: MeshBuilder, backs: readonly (readonly [number, number])[]): void {
-  for (const [near, far] of backs) {
-    const [z0, z1] = [near, far].sort((p, q) => p - q);
-    for (const x of PIER_X) b.box([x - PILASTER.half - 0.06, COLUMN_TOP, z0 ?? 0], [x + PILASTER.half + 0.06, SECOND - SLAB + 0.02, z1 ?? 0]);
-  }
+  crossTrimInto(b);
 }

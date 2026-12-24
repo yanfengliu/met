@@ -2,9 +2,9 @@
  * A room as its polished floor shows it (src/model/floor-gloss.ts). Each frame draws the room the visitor is in (src/model/polished-floors.ts), whoever is in it and
  * what it opens to outdoors, from under the floor and small; then filters that picture once the way ground stone does (./stone-lobe.ts), for a finer and a coarser
  * grind. Nothing is kept from the last frame, so a cut or a turn leaves no trail. The rooms next to it are not drawn: a plain screen stands in each one's place, as
- * light as the room (`screensOf`).
+ * light as the room (`screensOf`), and what lies past the walls' feet is covered (`feetOf`).
  */
-import { Box3, Color, DepthTexture, DoubleSide, Frustum, Group, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, MathUtils, Matrix4, Mesh, MeshBasicMaterial, NearestFilter, PerspectiveCamera, PlaneGeometry, Vector3, WebGLRenderTarget } from 'three';
+import { AlwaysDepth, Box3, BufferGeometry, Color, DepthTexture, DoubleSide, Float32BufferAttribute, Frustum, Group, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, MathUtils, Matrix4, Mesh, MeshBasicMaterial, NearestFilter, PerspectiveCamera, PlaneGeometry, Vector3, WebGLRenderTarget } from 'three';
 import type { Scene, WebGLRenderer } from 'three';
 
 import { floorMirror } from '../model/floor-gloss.js';
@@ -61,6 +61,46 @@ interface Shown {
   readonly surface: Box3;
   readonly list: CourtReflection;
   readonly screens: Group;
+  readonly feet: Mesh;
+}
+
+/** How far down the walls go on under a floor, and how far apart the room's light is read along them, metres. */
+const DEEP = 60;
+const STRIDE = 3;
+
+/**
+ * Drawn from under the floor, the picture also shows what lies past the walls' feet and under the horizon: the street and the sky, ten and more times as bright as a
+ * room. No ray off the floor goes there, yet stone reads the picture softened (./stone-lobe.ts) and would take some of it in. So the walls go on down there, in front
+ * of everything, as light as the room before them.
+ */
+export function feetOf({ level, clear = CLEAR, x, z, walls }: PolishedFloor, light: Pick<FieldReader, 'irradiance'>): Mesh {
+  const outline = walls ?? [[x[0], z[0]], [x[1], z[0]], [x[1], z[1]], [x[0], z[1]]];
+  const places: number[] = [], lights: number[] = [], faces: number[] = [];
+  const falls = new Float32Array(3);
+  outline.forEach((from, i) => {
+    const to = outline[(i + 1) % outline.length] ?? from;
+    const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
+    const long = Math.hypot(dx, dz), steps = Math.ceil(long / STRIDE);
+    for (let k = 0; k <= steps; k++) {
+      const [px, pz] = [from[0] + (dx * k) / steps, from[1] + (dz * k) / steps];
+      const at = places.length / 3;
+      places.push(px, level + clear, pz, px, level - DEEP, pz);
+      // The wall sends half of the light on that falls on its foot.
+      const [nx, nz] = [-dz / long, dx / long];
+      light.irradiance(px + nx / 4, level + 0.5, pz + nz / 4, nx, 0, nz, falls);
+      for (let end = 0; end < 2; end++) lights.push(...falls.map((part) => part / 2));
+      if (k > 0) faces.push(at - 2, at - 1, at, at, at - 1, at + 1);
+    }
+  });
+  const sheet = new BufferGeometry().setAttribute('position', new Float32BufferAttribute(places, 3)).setAttribute('color', new Float32BufferAttribute(lights, 3)).setIndex(faces);
+  // Seen from the room alone: from outside one looks past them at its floor. They lie under it, which is the picture's near plane, and go over all else.
+  const material = new MeshBasicMaterial({ name: 'wall-feet', vertexColors: true, fog: false, depthFunc: AlwaysDepth });
+  material.onBeforeCompile = (shader) => { shader.vertexShader = shader.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n  gl_Position.z = -.99999 * gl_Position.w;'); };
+  material.customProgramCacheKey = () => 'met-wall-feet';
+  const feet = new Mesh(sheet, material);
+  feet.frustumCulled = false;
+  feet.renderOrder = 1;
+  return feet;
 }
 
 /** The rooms past what `floor` shows, as screens across them. */
@@ -103,7 +143,7 @@ export class FloorMirror {
   reflect(renderer: WebGLRenderer, eye: PerspectiveCamera): void {
     const { floor, strength } = mirrorFor(eye.position);
     if (floor === null || strength === 0) return;
-    const { surface, list, screens } = this.shown(floor);
+    const { surface, list, screens, feet } = this.shown(floor);
     eye.updateMatrixWorld();
     this.projection.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse);
     if (!this.frustum.setFromProjectionMatrix(this.projection).intersectsBox(surface)) return;
@@ -121,7 +161,7 @@ export class FloorMirror {
     scene.fog = null;
     try {
       const drawn = list.drawList();
-      drawn.children.push(screens);
+      drawn.children.push(screens, feet);
       renderer.setRenderTarget(target);
       renderer.render(drawn, this.camera);
       floorMirror.clip.value.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
@@ -142,7 +182,7 @@ export class FloorMirror {
     const found = this.rooms.get(floor);
     if (found) return found;
     const { x, y, z } = floor.shows;
-    const shown = { surface: surfaceOf(floor), list: new CourtReflection(this.scene, new Box3(new Vector3(x[0], y[0], z[0]), new Vector3(x[1], y[1], z[1])), floor.indoors !== true), screens: screensOf(floor, this.light) };
+    const shown = { surface: surfaceOf(floor), list: new CourtReflection(this.scene, new Box3(new Vector3(x[0], y[0], z[0]), new Vector3(x[1], y[1], z[1])), floor.indoors !== true), screens: screensOf(floor, this.light), feet: feetOf(floor, this.light) };
     this.rooms.set(floor, shown);
     return shown;
   }

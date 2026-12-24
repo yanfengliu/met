@@ -11,12 +11,13 @@ import { MeshBuilder, ProfilePen, type V2 } from '../lib/index.js';
 import { sweepInto } from '../lib/sweep.js';
 import { HALL_X, MAIN, NAVE_MID_Z, SECOND, WALL_BACK_Z } from './dims.js';
 import { starHoles } from './hall-balustrade.js';
-import { lazy, plate, rectPlan, risen } from './hall-build.js';
+import { lazy, Painted, plate, rectPlan, risen } from './hall-build.js';
 import { ARCH_R, BAYS, COLUMN_TOP, EDGE_SET, END_EDGE_X, PIER, RUN_HALF, SIDES, WEST } from './hall-dims.js';
-import { beamsInto, liningTrimInto, stoneInto, tanInto, terracottaInto } from './hall-linings.js';
+import { liningTrimInto, slateInto, stoneCrownInto, stoneInto, tanInto, terracottaInto } from './hall-linings.js';
 import { hall } from './hall-materials.js';
 import { BASE_PROFILE, LEDGE } from './hall-niche.js';
 import { cellUv, TITLE } from './hall-print.js';
+import { PAINT } from './hall-ways.js';
 import { at, box } from './shapes.js';
 
 /** The side bays' walls: half their length, and the far edge of the opening at each end (P1 on both sides: 1.8 m wide, up to the architrave). */
@@ -136,15 +137,10 @@ const trim = lazy(() => {
   return b.build();
 });
 
-const painted = (draw: (b: MeshBuilder) => void): (() => THREE.BufferGeometry) => lazy(() => {
-  const b = new MeshBuilder();
-  draw(b);
-  return b.build();
-});
-const terracotta = painted(terracottaInto);
-const tan = painted(tanInto);
+/** The painted walls under the balcony, their mouldings and their slate foot, and the middle bays' cornice, which has its dentils from the same paint. */
+const low = lazy(() => new Painted().paint(PAINT.terracotta, terracottaInto).paint(PAINT.tan, tanInto).paint(PAINT.slate, slateInto).paint(PAINT.stone, stoneCrownInto).build());
 
-/** The balcony's slabs and the plaster under them, with a beam from each pier to the outer wall. */
+/** The balcony's slabs and the plaster under them. */
 const slabs = lazy(() => {
   const b = new MeshBuilder();
   const inner: number[] = [];
@@ -159,7 +155,6 @@ const slabs = lazy(() => {
     const [x0, x1] = ordered(s * (END_EDGE_X + 0.6), s * HALL_X);
     b.box([x0, SLAB.foot, z0], [x1, SLAB.top, z1]);
   }
-  beamsInto(b, SIDES.map((side) => [side.z + side.out * (PIER.depth - 0.1), side.back] as const));
   return b.build();
 });
 
@@ -168,8 +163,7 @@ export function walls(kit: Kit): void {
   kit.add(ashlar(), hall.wall, here);
   kit.add(typeWall(), hall.title, here);
   kit.add(trim(), hall.trim, here);
-  kit.add(terracotta(), hall.terracotta, here);
-  kit.add(tan(), hall.tan, here);
+  kit.add(low(), hall.low, here);
 }
 
 export function balconyFloor(kit: Kit): void {

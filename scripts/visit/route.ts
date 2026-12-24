@@ -46,9 +46,12 @@ export interface Still {
   readonly patches?: Readonly<Record<string, Patch>>;
 }
 
-/** The two fixed views, the hall's, the views that the other checks need, and the ones kept out of tuning. */
+/**
+ * The two fixed views, the hall's, the views that the other checks need, and the ones kept out of tuning. The front's door glass is read on the south door's leaves,
+ * as in the photograph: the pane over them mirrors the sky toward this camera, and houses toward the photographer's, who stood higher and farther off.
+ */
 export const STILLS: readonly Still[] = [
-  { name: 'front', query: 'view=ref-front-axis', patches: { attic: [720, 240, 880, 285], frieze: [700, 325, 790, 332], lunette: [780, 410, 820, 460], doorGlass: [740, 575, 760, 600], niche: [590, 480, 615, 500] } },
+  { name: 'front', query: 'view=ref-front-axis', patches: { attic: [720, 240, 880, 285], frieze: [700, 325, 790, 332], lunette: [780, 410, 820, 460], doorGlass: [738, 614, 745, 634], niche: [590, 480, 615, 500] } },
   { name: 'landing', query: 'cam=2.2,5.6,8,0,6.2,-1.2' },
   { name: 'hall-north', query: 'view=int-great-hall-floor-north', patches: { wallTop: [380, 455, 520, 490], endLunette: [879, 253, 1090, 358], litArch: [1380, 42, 1446, 187], behindScreen: [714, 582, 747, 661] } },
   { name: 'doors-shut', query: 'cam=1.4,5.71,-9.5,0,5.1,-1.7&doors=closed' },

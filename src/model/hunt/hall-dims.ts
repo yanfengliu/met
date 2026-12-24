@@ -56,6 +56,30 @@ export const VAULT = { half: BAY_HALF, rise: 7.23 } as const;
 export const WAY = 4.277;
 
 /**
+ * The walls that part the rooms under the balcony, from each pier's back to the outer wall, as thick as those passages are long: half their thickness, and how deep
+ * the arches in those of the middle bays go (./hall-cross.ts). The floor map walls off both corners at the south end, a little behind the piers' faces: there the
+ * wall fills the whole corner. At the north end they are thinner toward the corners, whose door the map draws in the middle of a room 4.3 m wide. Each has its pier's
+ * place on X, the side of the hall it is on, its ends on X and Z, and the passage's middle.
+ */
+export const CROSS = { half: 1.5, recess: 1.2, corner: 0.945, north: 0.5 } as const;
+export interface Cross {
+  readonly x: number;
+  readonly out: 1 | -1;
+  readonly corner: boolean;
+  readonly ends: readonly [number, number];
+  readonly z: readonly [number, number];
+  readonly middle: number;
+}
+export const CROSSES: readonly Cross[] = SIDES.flatMap(({ z, out, back }) => PIER_X.map((x): Cross => {
+  const corner = x < -20;
+  const near = z + out * (corner ? CROSS.corner : PIER.depth);
+  return { x, out, corner, ends: [corner ? -HALL_X - 0.01 : x - CROSS.half, x + (x > 20 ? CROSS.north : CROSS.half)], z: near < back ? [near, back] : [back, near], middle: z + out * WAY };
+}));
+
+/** The curtain that shuts off the north-east corner, from the wall just past the last way out, round behind the fourth column, to the pier (P2, its camera solved): 2.95 m high. */
+export const CURTAIN = { x: 26.19, z: -14.07, end: EAST.z - PIER.proud, height: 2.95 } as const;
+
+/**
  * The balcony's edge: the plane of its frieze and of the architrave's face under it, half a metre behind the long walls' lines and behind the end piers' faces
  * alike (P1 on both sides, P2 at the north end).
  */

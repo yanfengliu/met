@@ -16,6 +16,8 @@ import {
   BACK_Z,
   BAY_X,
   CORNICE_TOP_Y,
+  END_UPPER_WAYS,
+  END_WAYS,
   EXT_BASE_TOP_Y,
   EXT_FACE_Z,
   EXT_NORTH_X,
@@ -30,6 +32,7 @@ import {
   SECOND,
   ATTIC_BACK_Z,
   MAIN,
+  NAVE_MID_Z,
   NICHE,
   PAIR_X,
   PAVILION_HALF,
@@ -112,27 +115,23 @@ function extensionFront(kit: Kit, x0: number, x1: number): void {
 function hallWalls(kit: Kit, floor: number): void {
   const height = HALL_WALL_TOP_Y - floor;
   const lift = MAIN - floor;
-  const span = HALL_WEST_WALL_Z - WALL_BACK_Z;
-  const mid = (HALL_WEST_WALL_Z + WALL_BACK_Z) / 2;
-  // End walls, laid along Z: doors to the galleries north and south on the main floor and the balcony floor (local x runs toward −Z).
-  const endDoors = (z: number, y: number, w: number, h: number): Opening => ({ x: mid - z, y, width: w, height: h });
+  // End walls, laid along Z: on the main floor the ways out to the galleries, wider than they are clear by their lining (./hall-ways.ts), and the balcony's doors.
+  // Alike to either side of the hall's axis, so the same geometry serves both ends; plain wall runs on from there to the west wall's back.
+  const run = WALL_BACK_Z - NAVE_MID_Z;
+  const open = (x: number, y: number, half: number, head: number): Opening => ({ x, y, width: 2 * half, height: head });
   const end = wall({
-    width: -span,
+    width: 2 * run,
     height,
     thickness: HALL_END_WALL_X - HALL_X,
-    // Symmetric about the wall's middle, so the same geometry serves both ends (one is the other turned half round).
     openings: [
-      endDoors(mid - 4.3, lift, 2.0, 4.6),
-      endDoors(mid, lift, 2.6, 5.2),
-      endDoors(mid + 4.3, lift, 2.0, 4.6),
-      endDoors(mid + 11.95, lift, 1.8, 4.0),
-      endDoors(mid - 11.95, lift, 1.8, 4.0),
-      endDoors(mid + 11.95, SECOND - floor, 1.8, 3.6),
-      endDoors(mid - 11.95, SECOND - floor, 1.8, 3.6),
+      ...END_WAYS.at.map((x) => open(x, lift, END_WAYS.half + END_WAYS.lining, END_WAYS.head + END_WAYS.lining)),
+      ...END_UPPER_WAYS.map(({ z, half, head }) => open(z - NAVE_MID_Z, SECOND - floor, half, head)),
     ],
   });
-  kit.add(end, palette.limestone, at(-HALL_X, floor, mid, Math.PI / 2));
-  kit.add(end, palette.limestone, at(HALL_X, floor, mid, -Math.PI / 2));
+  for (const s of [-1, 1]) {
+    kit.add(end, palette.limestone, at(s * HALL_X, floor, NAVE_MID_Z, (-s * Math.PI) / 2));
+    box(kit, palette.limestone, [Math.min(s * HALL_X, s * HALL_END_WALL_X), floor, HALL_WEST_WALL_Z], [Math.max(s * HALL_X, s * HALL_END_WALL_X), floor + height, NAVE_MID_Z - run]);
+  }
   // West wall: the way in to the Grand Staircase, the arch over it and the doorways beside both (./stair-bay.ts), and a door to the galleries behind each side bay's
   // aisle. Over the wings' roofs it rises on as the stair hall's gable.
   const balcony = SECOND - floor;

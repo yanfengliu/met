@@ -12,6 +12,7 @@ import { HALL_LAMPS } from './hunt/lamps.js';
 import { STAIR_LAMPS } from './hunt/stair-lamps.js';
 import { UPLIGHTS } from './hunt/uplights.js';
 import { DENDUR_LAMPS } from './roche-north/dendur-lamps.js';
+import { BELFER_LAMPS } from './mmw/belfer-plan.js';
 import { ROMAN_LAMPS } from './mmw/roman-lamps.js';
 import { LEHMAN_LAMPS } from './roche-south/lehman-lamps.js';
 
@@ -39,7 +40,7 @@ export const LAMPS: readonly Lamp[] = [
   ...ARMOR_COURT_LAMPS,
   ...MEDIEVAL_HALL_LAMPS, ...MEDIEVAL_LAMPS,
   ...EGYPT_LAMPS, ...ROOM_LAMPS,
-  ...ROMAN_LAMPS,
+  ...ROMAN_LAMPS, ...BELFER_LAMPS,
   ...UPLIGHTS,
   ...LEHMAN_LAMPS,
 ];

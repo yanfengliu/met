@@ -38,7 +38,7 @@ const fragmentShader = /* glsl */ `
 
   void main() {
     vec2 size = vec2(textureSize(room, 0));
-    // The picture is empty under its horizon, and its near plane is the floor.
+    // The picture's near plane is the floor, and under its horizon it holds only the plain light of the walls' feet (./floor-mirror.ts).
     float rim = horizon + 1. / size.y;
     vec2 here = vec2(at.x, max(at.y, rim));
     vec4 foot = back * vec4(here * 2. - 1., -1., 1.);
@@ -77,7 +77,7 @@ const fragmentShader = /* glsl */ `
       float cosine = inversesqrt(1. + dot((uv - .5) / lens, (uv - .5) / lens));
       float pixels = seen * seen / (${FACETS.toFixed(1)} * chance) * size.x * size.y * lens.x * lens.y / (cosine * cosine * cosine);
       float blur = clamp(.5 * log2(max(pixels, 1e-6)) + .5, 0., 6.);
-      uv.y = max(uv.y, rim + exp2(blur) / size.y);
+      uv.y = max(uv.y, rim);
       float keeps = 2. * turned.z / (turned.z + sqrt(a * a + (1. - a * a) * turned.z * turned.z));
       sum += keeps * vec4(textureLod(room, uv, blur).rgb, seen);
       weight += keeps;

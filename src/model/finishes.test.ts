@@ -1,4 +1,4 @@
-/** The real materials should use the same two programs and one grain tile: limestone and granite, which carry the front's weather, share one, and every other
+/** The real materials should use the same two programs and one grain tile, but for the terrazzo's own: limestone and granite, which carry the front's weather, share one, and every other
  * finish the other, so that the weather's longer link holds up no other stone. Geometry with individual
  * sandstone blocks must avoid the limestone shader's synthetic mortar courses. */
 import { DataTexture, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, ShaderLib } from 'three';
@@ -7,7 +7,7 @@ import { expect, it } from 'vitest';
 
 import { noRenderer } from '../build/testing.js';
 
-import { grainTile, makeGrain } from './finish-grain.js';
+import { grainTile, makeGrain, terrazzoTile } from './finish-grain.js';
 import { surfaced } from './finishes.js';
 import { palette } from './palette.js';
 import { siteMaterials } from './site/materials.js';
@@ -35,7 +35,7 @@ it('selects finishes with one draw-wide uniform and shares the same metre scale 
     const shader = { ...ShaderLib.standard, uniforms: {} } as WebGLProgramParametersWithUniforms;
     material.onBeforeCompile(shader, noRenderer);
     shaders.add(shader.fragmentShader);
-    expect(shader.uniforms['finishGrain']?.value).toBe(grainTile());
+    expect(shader.uniforms['finishGrain']?.value).toBe(material === palette.marbleFloor ? terrazzoTile() : grainTile());
     expect(shader.vertexShader).toContain('instanceMatrix * buildingLocal');
     expect(shader.vertexShader).toContain('modelMatrix * buildingLocal');
     const value: unknown = shader.uniforms['finishKind']?.value;

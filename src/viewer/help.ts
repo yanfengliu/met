@@ -7,6 +7,7 @@ import type { FormRecord } from '../build/types.js';
 import { standingArmourFar } from '../model/collection/armour/form.js';
 import { mountedArmourFar } from '../model/collection/armour/mounted-form.js';
 import { cutMouldings } from '../model/collection/frames-relief.js';
+import { terrazzoTexels } from '../model/terrazzo.js';
 import { shadowOf } from '../model/collection/sculpture/contact.js';
 import type { Footing } from '../model/collection/sculpture/contact.js';
 import { eleusisTile } from '../model/collection/sculpture/eleusis-texture.js';
@@ -56,8 +57,8 @@ export interface Work {
   readonly cards: { readonly of: readonly CardText[]; readonly answer: Uint8Array };
   /** The shade on those galleries' walls and floors. */
   readonly shade: { readonly of: Casters; readonly answer: Uint8Array };
-  /** A relief that is the same in every museum: the picture frames' mouldings, or the great Eleusinian slab. */
-  readonly relief: { readonly of: 'mouldings' | 'eleusis'; readonly answer: Uint8Array };
+  /** A picture that depends on nothing: the relief of the picture frames' mouldings, that of the great Eleusinian slab, or the marble of the terrazzo floors. */
+  readonly relief: { readonly of: 'mouldings' | 'eleusis' | 'terrazzo'; readonly answer: Uint8Array };
 }
 export type Kind = keyof Work;
 export type Question = { readonly [K in Kind]: { readonly ask: K; readonly of: Work[K]['of'] } }[Kind];
@@ -76,7 +77,7 @@ const HELP: { readonly [K in Kind]: (of: Work[K]['of']) => Work[K]['answer'] | P
   type: setType,
   cards: setCards,
   shade: shadeMaps,
-  relief: (of) => (of === 'mouldings' ? cutMouldings() : eleusisTile()),
+  relief: (of) => (of === 'mouldings' ? cutMouldings() : of === 'eleusis' ? eleusisTile() : terrazzoTexels()),
 };
 
 export async function help(question: Question): Promise<Answer> {

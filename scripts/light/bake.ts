@@ -150,8 +150,12 @@ const pass = (n: number): Promise<Record<string, number>[]> => ask({ pass: n });
 const result = buffers[bounces & 1] ?? buffers[0];
 let buried = 0;
 
-/** A place shut in on every side, behind a banner or in a hollow of the wall, holds less than this part of the open air's light: it has nothing to tell the probes round it. */
-const UNLIT = 1e-3;
+/**
+ * A place shut in on every side, in a hollow of the wall or under a floor, holds less than this part of the open air's light: it has nothing to tell the probes round it.
+ * Of all probes in the open hardly one lies between a hundred-thousandth and three (2026-12-24). Above that come dim rooms, which keep the light they have: taken for
+ * hollows too, those behind the hall's last piers were filled with the day outside their walls.
+ */
+const UNLIT = 2e-5;
 const NEAR_ONE: readonly Triple[] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 /** Two steps, so that a probe in a roof takes the light of the room under it and not of the sky over it. */
 const NEAR_TWO: readonly Triple[] = Array.from({ length: 125 }, (_, i): Triple => [(i % 5) - 2, (Math.floor(i / 5) % 5) - 2, Math.floor(i / 25) - 2]);

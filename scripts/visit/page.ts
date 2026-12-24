@@ -91,8 +91,9 @@ export async function takeClock(page: Page, door: string): Promise<void> {
   }, door);
 }
 
+/** Waits for the page to be ready. Eight of them load side by side, which took over 90 s beside other heavy work; how long one takes is the timing's to judge. */
 export async function untilFrozen(page: Page): Promise<void> {
-  await page.waitForFunction(() => (window as Host).visit.frozen, undefined, { polling: 40, timeout: 90_000 });
+  await page.waitForFunction(() => (window as Host).visit.frozen, undefined, { polling: 40, timeout: 240_000 });
 }
 
 /** Runs one frame that lasted `ms`, and returns the state after it. */

@@ -5,8 +5,8 @@ import { expect, it } from 'vitest';
 import { MAIN_FLOOR_Y } from '../model/frame.js';
 import { floorMirror, GRINDS } from '../model/floor-gloss.js';
 import { HALL_WEST_Z, HALL_X, NAVE_MID_Z } from '../model/hunt/dims.js';
-import type { PolishedFloor } from '../model/polished-floors.js';
-import { mirrorFor } from './floor-mirror.js';
+import { POLISHED, type PolishedFloor } from '../model/polished-floors.js';
+import { feetOf, mirrorFor } from './floor-mirror.js';
 import { reflectedView } from './pool-light.js';
 import { COARSE, FINE } from './stone-lobe.js';
 
@@ -48,6 +48,33 @@ it('goes from one polished room to the next with nothing to see in the door betw
     before = strength;
   }
   expect(mirrorFor(new Vector3(-10, -1, 0), [south, north])).toEqual({ floor: null, strength: 0 });
+});
+
+it('goes on under every floor with walls that close round it, look into the room and take their light from inside it', () => {
+  for (const floor of POLISHED) {
+    const { level, x, z } = floor;
+    const read: Vector3[] = [];
+    const { geometry } = feetOf(floor, { irradiance: (px, py, pz, _nx, _ny, _nz, out) => { read.push(new Vector3(px, py, pz)); out.set([0.8, 0.6, 0.4]); return out; } });
+    const [place, light, index] = [geometry.getAttribute('position'), geometry.getAttribute('color'), geometry.getIndex()];
+    if (index === null) throw new Error(floor.name + ': no faces.');
+    const p = (k: number): Vector3 => new Vector3().fromBufferAttribute(place, index.getX(k));
+    // From the floor's middle every way out meets the wall's front: the fronts' angles seen from there add up to one whole turn.
+    const middle = new Vector3((x[0] + x[1]) / 2, level, (z[0] + z[1]) / 2);
+    let turn = 0;
+    for (let k = 0; k < index.count; k += 6) {
+      const [a, b, c] = [p(k), p(k + 1), p(k + 2)];
+      expect(a.y, floor.name).toBeGreaterThan(level);
+      expect(a.y - level, floor.name).toBeLessThan(0.05);
+      expect(b.y, floor.name).toBeLessThan(level - 20);
+      const front = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+      expect(Math.abs(front.y), floor.name).toBeLessThan(1e-6);
+      const [from, to] = [a.sub(middle), c.sub(middle)];
+      turn += Math.atan2(from.x * to.z - from.z * to.x, from.x * to.x + from.z * to.z);
+      expect(read.some((r) => r.clone().sub(new Vector3(place.getX(index.getX(k)), r.y, place.getZ(index.getX(k)))).dot(front) > 0.2), floor.name).toBe(true);
+    }
+    expect(Math.abs(turn), floor.name).toBeCloseTo(2 * Math.PI, 5);
+    for (const part of [0, 1, 2]) expect(light.getComponent(0, part), floor.name).toBeCloseTo([0.4, 0.3, 0.2][part] ?? 0, 6);
+  }
 });
 
 it('leaves out what stands lower than its clearance and keeps the rest where a plain mirror shows it', () => {

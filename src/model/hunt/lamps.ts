@@ -7,8 +7,8 @@
  * its own daylight, the lamps the same in all. They stand a quarter under that fit, because the traced light's probes, .8 m apart, make about that much too much of a near lamp.
  */
 import type { Lamp } from '../lamps.js';
-import { HALL_WEST_Z, HALL_X, MAIN, NAVE_MID_Z, SECOND, SLAB, WALL_BACK_Z } from './dims.js';
-import { BAYS, END_BAY, END_CASES, KING, PIER, SIDE_CASES, SIDES, SPRING, VAULT, WAY, WEST } from './hall-dims.js';
+import { HALL_WEST_Z, HALL_X, MAIN, NAVE_MID_Z, PIER_X, SECOND, SLAB, WALL_BACK_Z } from './dims.js';
+import { BAYS, CROSS, END_BAY, END_CASES, KING, PIER, SIDE_CASES, SIDES, SPRING, VAULT, WAY, WEST } from './hall-dims.js';
 
 /**
  * The lamps' hue against daylight, about 3,000 K: stone that they alone light is half again as red and half as blue as stone by the windows (P2: the west vaults and
@@ -44,12 +44,13 @@ const AISLE_Z = SIDES.map(aisle);
  * Three across each end bay behind the columns (P1: 28 m from the middle, the outer ones 5.06 m from the axis), a pair in each side bay's aisles, two before the
  * wall under the stair (interior-images.md #156: 4.9 m from the axis, in the row of the bays beside), and a larger one
  * over each corner of the balcony, 1.13 m across and 3.4 m over its floor (interior-images.md #151). The end bays' are the stronger: the terracotta behind them has
- * an eighth (P2) to half (P1) of the light of the stone in the nave.
+ * an eighth (P2) to half (P1) of the light of the stone in the nave. The two corners at the north have one each as the aisles do, which no photograph shows.
  */
 export const PENDANTS: readonly Pendant[] = [
   ...across([-28, 28], (x) => [-5.06, 0, 5.06].map((e) => pendant(x, 8.55, NAVE_MID_Z + e, LOW_CEILING, 3200))),
   ...across([-20.8, -13.9, 13.9, 20.8], (x) => AISLE_Z.map((z) => pendant(x, 8.55, z, LOW_CEILING))),
   ...across([-4.9, 4.9], (x) => [pendant(x, 8.55, aisle(WEST), LOW_CEILING)]),
+  ...AISLE_Z.map((z) => pendant((PIER_X[3] + CROSS.north + HALL_X) / 2, 8.55, z, LOW_CEILING)),
   ...across([-28.9, 28.9], (x) => AISLE_Z.map((z) => pendant(x, SECOND + 3.48, z, SPRING + 2.45, 3200, 1.53))),
 ];
 export const BOWL_R = 0.37;

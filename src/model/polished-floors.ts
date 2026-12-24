@@ -3,7 +3,7 @@
  * the one the visitor walks on or looks down at from a balcony, so rooms that open into each other are one entry.
  */
 import { MAIN_FLOOR_Y } from './frame.js';
-import { HALL_WEST_Z, HALL_X, SCREEN_Z } from './hunt/dims.js';
+import { BAY_X, HALL_WEST_Z, HALL_X, SCREEN_Z, WALL_BACK_Z } from './hunt/dims.js';
 import { FLOOR_Y } from './mmw/roman-plan.js';
 import { ROMAN_COURT } from './mmw/wings.js';
 import { DENDUR_CEILING_Y, PLATFORM, PLATFORM_Y } from './roche-north/plan.js';
@@ -21,6 +21,11 @@ export interface PolishedFloor {
   readonly level: number;
   readonly x: Span;
   readonly z: Span;
+  /**
+   * Where the walls round it stand, if not at its edges, x and z of each corner, from the south-west one to the north-west and on round: what the mirror sees past
+   * their feet is covered.
+   */
+  readonly walls?: readonly (readonly [x: number, z: number])[];
   /** What it shows of the building: everything within these. */
   readonly shows: { readonly x: Span; readonly y: Span; readonly z: Span };
   /** The rooms past that, each side that is not open to the sky. The screens are as tall as `tall`. */
@@ -43,6 +48,12 @@ export const POLISHED: readonly PolishedFloor[] = [
     level: MAIN_FLOOR_Y,
     x: [-HALL_X, HALL_X],
     z: [HALL_WEST_Z, SCREEN_Z],
+    // The front's wall stands back from its windows and its doors.
+    walls: [
+      [-HALL_X, HALL_WEST_Z], [HALL_X, HALL_WEST_Z], [HALL_X, WALL_BACK_Z],
+      ...[...BAY_X].reverse().flatMap((x) => ([[x + 4.15, WALL_BACK_Z], [x + 4.15, SCREEN_Z], [x - 4.15, SCREEN_Z], [x - 4.15, WALL_BACK_Z]] as const)),
+      [-HALL_X, WALL_BACK_Z],
+    ],
     shows: { x: [-HALL_X - shown, HALL_X + shown], y: [MAIN_FLOOR_Y - 0.3, 27], z: [HALL_WEST_Z - 6, 4] },
     beyond: [
       { side: 'west', along: [-HALL_X - shown, HALL_X + shown] },
@@ -58,6 +69,10 @@ export const POLISHED: readonly PolishedFloor[] = [
     level: PLATFORM_Y,
     x: [PLATFORM.minX, PLATFORM.maxX],
     z: [PLATFORM.minZ, PLATFORM.maxZ],
+    // To the north out in the park, which it shows through the glass.
+    walls: [
+      [PLATFORM.minX - 4, PLATFORM.minZ - 3], [PLATFORM.maxX + 60, PLATFORM.minZ - 3], [PLATFORM.maxX + 60, PLATFORM.maxZ + 13], [PLATFORM.minX - 4, PLATFORM.maxZ + 13],
+    ],
     shows: { x: [PLATFORM.minX - 4, PLATFORM.maxX + 10], y: [PLATFORM_Y - 0.3, DENDUR_CEILING_Y + 1.5], z: [PLATFORM.minZ - 3, PLATFORM.maxZ + 13] },
     beyond: [],
     tall: 12,

@@ -178,6 +178,14 @@ export const HALL_END_WALL_X = 31.6;
 export const NAVE_EAST_Z = -9.37;
 export const NAVE_WEST_Z = -25.88;
 export const NAVE_MID_Z = (NAVE_EAST_Z + NAVE_WEST_Z) / 2;
+/**
+ * The three ways out of each end of the hall on the main floor: their middles, from the hall's axis outward, half their width and their heads over the floor.
+ * Square piers 1.02 m wide stand between them. Read within 0.05 m in interior-images.md #157, from the floor, and there alike in P1 and P2; the floor map draws the
+ * three doors in the same places, on narrower piers, and none in the corners beside them. `lining` is the thickness of what lines them (./hall-ways.ts).
+ */
+export const END_WAYS = { at: [-2.625, 0, 2.625], half: 0.805, head: 5.41, lining: 0.03 } as const;
+/** The balcony's doors at each end, in line with the ways along it (the floor map; #151): middle, half width, head over the balcony. */
+export const END_UPPER_WAYS = [{ z: -29.05, half: 1.1, head: 3.6 }, { z: -6.2, half: 1.1, head: 3.6 }] as const;
 /** West zone back wall (stair bay to −33.23). */
 export const HALL_WEST_Z = -32.06;
 export const HALL_WEST_WALL_Z = -33.2;
@@ -240,3 +248,5 @@ export const SEAM_PASSAGE_SOUTH = { z0: -22.13, z1: -13.0 } as const;
  * the middle one on the Great Hall's axis. The north wing's walls and doors are the Egyptian galleries' own (src/model/egypt/entrance.ts).
  */
 export const WING_DOORS_SOUTH: readonly (readonly [number, number])[] = [[-9.07, -7.3], [-19.24, -16.05], [-27.99, -26.2]];
+/** Between the Belfer Court's three bays (galleries 152, 150 and 151), on the lines Z −21.6 and −13.65: the opening from X to X that the map leaves between two short walls. */
+export const BELFER_OPENING: readonly [number, number] = [-41.96, -35.11];

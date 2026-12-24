@@ -1,25 +1,19 @@
 /**
  * The Robert and Renée Belfer Court, galleries 150 to 152: the three open bays between the Great Hall's south doors and gallery 153. The Hunt wing builds the bare
  * walls and slabs (../hunt/galleries.ts); this lines them: flags as in 153, taupe walls over a stone skirting, cased doors, and a panelled ceiling with its tracks.
- * The walls' colour is read from a photograph (docs/research/interior-images.md #119); the ceiling and the casings are a choice: no photograph of these rooms found looks up.
+ * Between the bays stand two Ionic columns and the antae of the short walls beside them. The walls' colour is read from a photograph (docs/research/interior-images.md
+ * #119), and the columns, the antae and the deep white beams from another that looks in through the hall's ways (#157); the casings are a choice.
  */
-import { Vector3 } from 'three';
+import { Matrix4, Vector3 } from 'three';
 
-import { HALL_END_WALL_X, HALL_X, PARTITION_T, WING_DOORS_SOUTH } from '../hunt/dims.js';
+import { BELFER_OPENING, END_WAYS, HALL_X, NAVE_MID_Z, PARTITION_T, WING_DOORS_SOUTH } from '../hunt/dims.js';
 import { MAIN_FLOOR_Y } from '../frame.js';
+import { belferColumn } from './belfer-column.js';
+import { BELFER_BAYS, BELFER_LAMPS, BELFER_TRACKS, EAST, LINES, NORTH, RIBS, SOUTH, TOP, WEST } from './belfer-plan.js';
 import { spotlight } from './roman-ambulatory.js';
 import { TONE } from './roman-paint.js';
 import type { Painted } from './roman-paint.js';
 
-/** The room between its walls' faces, and the undersides of the slab over it. */
-const SOUTH = -45.6 + PARTITION_T / 2;
-const NORTH = -HALL_END_WALL_X;
-const WEST = -32.05;
-const EAST = -3.2;
-const TOP = 10.52;
-/** The two lines between the bays (the floor map), and how far south the wall stubs reach. */
-const LINES = [-21.6, -13.65] as const;
-const STUB = -41.96;
 /** A face's lining, thinner than any object stands off a wall. */
 const SKIN = 0.012;
 
@@ -27,8 +21,8 @@ const SKIN = 0.012;
 type Gap = readonly [from: number, to: number, head: number];
 const HEAD = MAIN_FLOOR_Y + 3.2;
 const SOUTH_GAPS: readonly Gap[] = [...WING_DOORS_SOUTH].sort((a, b) => a[0] - b[0]).map(([a, b]) => [a, b, b - a > 2.5 ? MAIN_FLOOR_Y + 5.4 : HEAD]);
-/** The hall's five south doors (../hunt/walls.ts). */
-const NORTH_GAPS: readonly Gap[] = ([[-30.1, 0.9, 4], [-22.45, 1, 4.6], [-18.15, 1.3, 5.2], [-13.85, 1, 4.6], [-6.2, 0.9, 4]] as const).map(([z, half, high]) => [z - half, z + half, MAIN_FLOOR_Y + high]);
+/** The three ways out of the hall. */
+const NORTH_GAPS: readonly Gap[] = END_WAYS.at.map((z) => [NAVE_MID_Z + z - END_WAYS.half, NAVE_MID_Z + z + END_WAYS.half, MAIN_FLOOR_Y + END_WAYS.head]);
 
 /** A door casing's width on the wall. */
 const CASING = 0.15;
@@ -77,44 +71,41 @@ function walls(into: Painted): void {
   lineAlongZ(into, NORTH, -1, WEST, EAST, NORTH_GAPS);
   lineAlongX(into, WEST, 1, SOUTH, NORTH);
   lineAlongX(into, EAST, -1, SOUTH, NORTH);
+  const [south, north] = BELFER_OPENING;
   for (const z of LINES) {
-    // The stub's end is a pilaster under the beam, and the lining stops at both.
-    for (const s of [-1, 1]) lineAlongX(into, z + (s * PARTITION_T) / 2, s, SOUTH, STUB - 0.42, BEAM);
-    into.box(TONE.limestone, 'limestone', STUB - 0.42, MAIN_FLOOR_Y, z - 0.25, STUB + 0.05, BEAM - 0.14, z + 0.25);
-    into.box(TONE.limestone, 'limestone', STUB - 0.48, BEAM - 0.14, z - 0.31, STUB + 0.11, BEAM, z + 0.31);
+    // A short wall ends in an anta under the beam, and its lining stops there.
+    for (const [end, out, room] of [[south, 1, SOUTH], [north, -1, NORTH]] as const) {
+      const back = end - out * 0.42;
+      for (const s of [-1, 1]) lineAlongX(into, z + (s * PARTITION_T) / 2, s, Math.min(room, back), Math.max(room, back), BEAM);
+      into.box(TONE.limestone, 'limestone', back, MAIN_FLOOR_Y, z - 0.25, end + out * 0.05, BEAM - 0.14, z + 0.25);
+      into.box(TONE.limestone, 'limestone', back - out * 0.06, BEAM - 0.14, z - 0.31, end + out * 0.11, BEAM, z + 0.31);
+    }
+    for (const k of [1, 2]) into.add(TONE.limestone, 'limestone', belferColumn(BEAM - MAIN_FLOOR_Y), new Matrix4().makeTranslation(south + ((north - south) * k) / 3, MAIN_FLOOR_Y, z));
   }
 }
 
 /** The underside of the beams between the bays, over the hall's doors. */
 const BEAM = 9.5;
-const RIBS = { half: 0.22, deep: 0.3 } as const;
 
 function ceiling(into: Painted): void {
   const low = TOP - RIBS.deep;
   into.box(TONE.ceilingWhite, 'plaster', SOUTH, TOP - 0.02, WEST, NORTH, TOP, EAST);
   const box = (x0: number, z0: number, x1: number, z1: number, y0 = low): void => { into.box(TONE.ceilingWhite, 'plaster', x0, y0, z0, x1, TOP - 0.02, z1); };
-  const bays = [[WEST, LINES[0]], [LINES[0], LINES[1]], [LINES[1], EAST]] as const;
   for (const z of LINES) box(SOUTH, z - 0.3, NORTH, z + 0.3, BEAM);
   const middle = (SOUTH + NORTH) / 2;
-  for (const [a, b] of bays) {
-    const [z0, z1] = [a === WEST ? a : a + 0.3, b === EAST ? b : b - 0.3];
-    const cross = (z0 + z1) / 2;
+  for (const { z0, z1, cross } of BELFER_BAYS) {
     const [w, e] = [z0 + 0.35, z1 - 0.35];
     box(SOUTH, z0, NORTH, w);
     box(SOUTH, e, NORTH, z1);
     box(SOUTH, w, SOUTH + 0.35, e);
     box(NORTH - 0.35, w, NORTH, e);
     box(SOUTH + 0.35, cross - RIBS.half, NORTH - 0.35, cross + RIBS.half);
-    for (const [p, q] of [[w, cross - RIBS.half], [cross + RIBS.half, e]] as const) {
-      box(middle - RIBS.half, p, middle + RIBS.half, q);
-      // A track down the middle of each row of panels, just under the ribs, with its lamps turned to the walls and to the works on the floor.
-      const z = (p + q) / 2;
-      into.box(TONE.shadowGap, 'metal', SOUTH + 0.6, low - 0.03, z - 0.02, NORTH - 0.6, low, z + 0.02);
-      for (let i = 0; i < 6; i += 1) {
-        const x = SOUTH + 2.1 + i * 1.92;
-        spotlight(into, new Vector3(x, low - 0.01, z), new Vector3(i % 2 === 0 ? 0.35 : -0.35, -1, z < cross ? -0.55 : 0.55).normalize());
-      }
-    }
+    for (const [p, q] of [[w, cross - RIBS.half], [cross + RIBS.half, e]] as const) box(middle - RIBS.half, p, middle + RIBS.half, q);
+  }
+  // The tracks hang just under the ribs.
+  for (const { z } of BELFER_TRACKS) into.box(TONE.shadowGap, 'metal', SOUTH + 0.6, low - 0.03, z - 0.02, NORTH - 0.6, low, z + 0.02);
+  for (const { x, z, y, aim: [ax, ay, az] = [x, MAIN_FLOOR_Y, z] } of BELFER_LAMPS) {
+    spotlight(into, new Vector3(x, low - 0.01, z), new Vector3(ax - x, ay - y, az - z).normalize());
   }
 }
 

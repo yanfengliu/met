@@ -24,5 +24,5 @@ export const FRONT = { x: 42.8, z0: -22.18, z1: -14.52, height: 4.82, deep: 2.4,
 export const RECESS = { half: 1.3, head: 3.77, deep: 0.57 } as const;
 export const DOORWAY = { half: 0.375, head: 2.69 } as const;
 
-/** The flat soffit before the screen (#131: 5.2 m over the floor), from the hall's wall to just past the screen's face. */
-export const SOFFIT = { y: 9.31, x1: 39.35, z0: -24.35, z1: -11.6 } as const;
+/** The flat soffit before the screen, from the hall's wall to just past the screen's face. It begins at the heads of the ways in from there (P2; #131 has it 5.2 m over the floor). */
+export const SOFFIT = { y: 9.5, x1: 39.35, z0: -24.35, z1: -11.6 } as const;

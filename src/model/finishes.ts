@@ -6,8 +6,9 @@
  */
 import type { MeshStandardMaterial } from 'three';
 
-import { grainTile } from './finish-grain.js';
+import { grainTile, terrazzoTile } from './finish-grain.js';
 import { weatheredAshlar, weatheredGranite, weatherFunctions } from './finish-weather.js';
+import { textureUniform } from './texture-uniform.js';
 
 /**
  * Marks a uv that carries soot: carved stone (src/model/hunt/carve.ts) stores SOOT_MARK less its soot, 0 to 1, in uv.x, and in uv.y which joints may be
@@ -55,6 +56,11 @@ const functions = /* glsl */ `
   float joint(vec2 q, vec2 size, vec2 footprint, float width) {
     vec2 cover = jointCover(q, size, footprint, width);
     return max(cover.x, cover.y);
+  }
+
+  /** A terrazzo floor against its own colour: each chip its tone, ivory to straw, under clouds of wear. */
+  vec3 terrazzoGround(vec4 grain) {
+    return (.985 + .17 * (grain.r - .5)) * 2. * grain.g * mix(vec3(1.02, 1.005, 1.1), vec3(.99, .985, .8), grain.b);
   }
 `;
 
@@ -119,13 +125,9 @@ const finish = {
     polish = .09 * cloud + .17 * floorMask * seam;
   `,
   terrazzo: /* glsl */ `
-    // Two aggregate sizes. The larger chips are sparse. The finer layer
-    // breaks up their square footprint in the walker's view of the floor.
-    float chips = texture(finishGrain, uv * .77).b - .5;
-    float sand = texture(finishGrain, mat2(1.16, 1.08, -1.08, 1.16) * uv).b - .5;
-    float aggregate = chips * (.19 + .67 * smoothstep(.27, .43, abs(chips))) + .31 * sand;
-    diffuseColor.rgb *= .961 + .19 * cloud + .12 * fleck + aggregate;
-    polish = .112 + .061 * cloud + .06 * aggregate;
+    // Its grain is a tile of its own, broken marble in cement (./terrazzo.ts).
+    diffuseColor.rgb *= terrazzoGround(grain);
+    polish = .1 + .06 * cloud - .3 * (grain.g - .5);
   `,
   // White marble on the square pier and turned adapter. The slab edges
   // are in the profile, so no tile joints should cross the shaft.
@@ -223,12 +225,12 @@ const chooseAmong = (names: readonly Finish[]): string => names.map((name) => `i
 const weathered = { key: 'met-surface-weathered', functions: functions + weatherFunctions, choose: chooseAmong(WEATHERED) };
 const plain = { key: 'met-surface', functions, choose: chooseAmong(kinds.filter((name) => !WEATHERED.includes(name))) };
 
-/** Attach only at creation. The finishes share two programs and one mipmapped tile. */
+/** Attach only at creation. The finishes share two programs and one mipmapped tile; terrazzo has a tile of its own in its place. */
 export function surfaced<T extends MeshStandardMaterial>(material: T, kind: Finish): T {
   const program = WEATHERED.includes(kind) ? weathered : plain;
   material.customProgramCacheKey = () => program.key;
   material.onBeforeCompile = (shader) => {
-    shader.uniforms['finishGrain'] = { value: grainTile() };
+    shader.uniforms['finishGrain'] = kind === 'terrazzo' ? textureUniform(material, terrazzoTile) : { value: grainTile() };
     shader.uniforms['finishKind'] = { value: kinds.indexOf(kind) };
     shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + coordinates);
     shader.fragmentShader = varying + program.functions + shader.fragmentShader

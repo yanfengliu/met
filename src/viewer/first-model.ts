@@ -74,7 +74,7 @@ export function askForPictures(helpers: Helpers): void {
     void helpers.ask('cards', cardTexts()).then((texels) => { prepare(CARDS, texels); });
   }
   void helpers.ask('shade', galleryCasters()).then((texels) => { prepare(SHADE, texels); });
-  for (const relief of ['eleusis', 'mouldings'] as const) void helpers.ask('relief', relief).then((texels) => { prepare(relief, texels); });
+  for (const relief of ['eleusis', 'mouldings', 'terrazzo'] as const) void helpers.ask('relief', relief).then((texels) => { prepare(relief, texels); });
   for (const [name, footing] of standShadows()) void helpers.ask('stand', footing).then((texels) => { prepare(name, texels); });
 }
 

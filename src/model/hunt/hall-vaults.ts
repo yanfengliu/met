@@ -13,6 +13,7 @@ import { arc, archPoint, lazy, plate } from './hall-build.js';
 import { BAND, BAYS, BAY_HALF, PIER, PLINTH, SIDES, SPRING, VAULT, WAY, WEST, type Side } from './hall-dims.js';
 import { domeSteps } from './hall-domes.js';
 import { endSteps } from './hall-ends.js';
+import { cornersInto } from './hall-linings.js';
 import { hall } from './hall-materials.js';
 import { outerWalls } from './hall-outer.js';
 import { at } from './shapes.js';
@@ -148,7 +149,7 @@ const vault = lazy(() => {
 const sideFrame = (side: Side, x = 0, sx = 1): THREE.Matrix4 =>
   at(x, SPRING, side.z + side.out * (PIER.depth - INTO), side.out > 0 ? Math.PI : 0).multiply(new THREE.Matrix4().makeScale(sx, 1, vaultLength(side) / LENGTH));
 
-/** The vaults over the hall's four corners, in world coordinates: past the stone arch by the last pier a barrel along the hall, on the walls to either side, up to the end wall. */
+/** The vaults over the hall's four corners, in world coordinates: past the stone arch by the last pier a barrel along the hall, on the walls to either side, up to the end wall, and the plaster under them. */
 const corners = lazy(() => {
   const b = new MeshBuilder();
   const top = 3.2;
@@ -165,6 +166,7 @@ const corners = lazy(() => {
       b.transform(mark, sideFrame(side).multiply(turn));
     }
   }
+  cornersInto(b);
   return b.build();
 });
 const CORNER_R = LENGTH / 2 - 0.05;

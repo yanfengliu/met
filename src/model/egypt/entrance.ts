@@ -6,6 +6,7 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 
 import type { Kit } from '../../build/types.js';
+import { END_WAYS, NAVE_MID_Z } from '../hunt/dims.js';
 import { at } from '../hunt/shapes.js';
 import { UNIT_BOX } from '../mmw/shapes.js';
 import { DOORWAY, FLOOR, FRONT, HUNT_CEILING, HUNT_SLAB, ROOM, SCREEN, SOFFIT, WAY } from './dims.js';
@@ -20,9 +21,8 @@ import { FOOT, wall } from './walls.js';
 const TOP = HUNT_CEILING;
 /** The side bays' ceiling, 5.9 m over the floor, and the beams under it. */
 const BAY = { y: 10.02, beam: 0.24, z0: -33.2, z1: -3.2 } as const;
-/** The openings from the Great Hall in its end wall (hunt/walls.ts `hallWalls`): the middles, half widths and heads of the three before the soffit and one in each bay. */
-const HALL_MIDDLE = (-33.2 - 3.1) / 2;
-const HALL_DOORS = [[-4.3, 1, 4.6], [0, 1.3, 5.2], [4.3, 1, 4.6], [-11.95, 0.9, 4], [11.95, 0.9, 4]].map(([d = 0, half = 0, head = 0]) => [HALL_MIDDLE + d - half, HALL_MIDDLE + d + half, FLOOR + head] as const);
+/** The three ways in from the Great Hall through its end wall, all before the soffit: their sides and heads. */
+const HALL_DOORS = END_WAYS.at.map((d) => [NAVE_MID_Z + d - END_WAYS.half, NAVE_MID_Z + d + END_WAYS.half, FLOOR + END_WAYS.head] as const);
 const SKIN = 0.03;
 /** Hunt's old north wall, where his slab ends (hunt/walls.ts `seamWall`). */
 const SEAM = 48.2;

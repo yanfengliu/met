@@ -6,6 +6,8 @@
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from 'three';
 
 import { seededRandom } from './lib/organic.js';
+import { texelsOf } from './prepared.js';
+import { TERRAZZO_SIDE, terrazzoTexels } from './terrazzo.js';
 
 const SIDE = 256;
 const frac = (x: number): number => x - Math.floor(x);
@@ -48,12 +50,16 @@ export function makeGrain(): DataTexture {
       data[index + 3] = byte(.5 + .16 * Math.sin(grain) + .1 * Math.cos(3 * grain) + .42 * broad + .14 * grit);
     }
   }
-  const texture = new DataTexture(data, SIDE, SIDE);
+  return tiled(data, SIDE, 4);
+}
+
+function tiled(texels: Uint8Array, side: number, anisotropy: number): DataTexture {
+  const texture = new DataTexture(texels, side, side);
   texture.wrapS = texture.wrapT = RepeatWrapping;
   texture.minFilter = LinearMipmapLinearFilter;
   texture.magFilter = LinearFilter;
   texture.generateMipmaps = true;
-  texture.anisotropy = 4;
+  texture.anisotropy = anisotropy;
   texture.needsUpdate = true;
   return texture;
 }
@@ -61,4 +67,12 @@ export function makeGrain(): DataTexture {
 let shared: DataTexture | undefined;
 export function grainTile(): DataTexture {
   return shared ??= makeGrain();
+}
+
+/** The name a helper's texels of the terrazzo floors' tile go by (./prepared.ts). */
+export const TERRAZZO = 'terrazzo';
+let marble: DataTexture | undefined;
+/** The terrazzo floors' own tile (./terrazzo.ts), read in the grain's place. */
+export function terrazzoTile(): DataTexture {
+  return marble ??= tiled(texelsOf(TERRAZZO, terrazzoTexels), TERRAZZO_SIDE, 8);
 }
