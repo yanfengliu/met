@@ -72,7 +72,7 @@ import { cappedBySection, capsMesh } from '../viewer/section-cut.js';
 import { GeometryBvhs } from '../walk/bvh-cache.js';
 import { CollisionWorld, collisionMeshes } from '../walk/collision.js';
 import { BODY, STANDING } from '../walk/walker.js';
-import { BEHIND, backed, faceAcross, facesAlong, insideApart, upright, windingAbove, windingAlong, worldTriangles } from './closure-readings.js';
+import { BEHIND, backed, faceAcross, insideApart, projectFaces, upright, windingAbove, windingAlong, worldTriangles } from './closure-readings.js';
 import { openAlong } from './lib/check.js';
 import { inwardAlong, partVolumes } from './lib/facing.js';
 import { isSheet } from './lib/sheet.js';
@@ -303,7 +303,11 @@ describe('the pieces the walk and the section cut read', () => {
         for (const [wa, wb, wc] of UPRIGHT_POINTS) {
           p.set(0, 0, 0).addScaledVector(a, wa).addScaledVector(b, wb).addScaledVector(c, wc);
           // A face looking out has more inside behind it than in front; one with the same inside on both sides stands within an overlap.
-          const [front, behind] = [1, -1].map((side) => windingAbove(bvh, q.copy(p).addScaledVector(n, side * BEHIND), vertical, reach));
+          const counts: readonly number[] = [
+            windingAbove(bvh, q.copy(p).addScaledVector(n, BEHIND), vertical, reach),
+            windingAbove(bvh, q.copy(p).addScaledVector(n, -BEHIND), vertical, reach),
+          ];
+          const [front, behind] = counts;
           if (front === undefined || behind === undefined || behind > front || (behind === front && behind !== 0)) continue;
           if (backed(geometry, k / 3, p, n)) continue;
           const at = p.clone().applyMatrix4(shape.pieces[0]?.world ?? new Matrix4());
@@ -396,6 +400,7 @@ describe('the pieces the walk and the section cut read', () => {
       if (piece === undefined) continue;
       const instance = (firsts.get(piece.mesh) ?? 0) + piece.slot;
       const tris = worldTriangles(shape.geometry, piece.world);
+      const facesAlong = projectFaces(tris);
       // The overlaps measured on this piece, in the walked piece of the shape stretched most along its lines.
       const tallest = shape.pieces.reduce((most, q) => (walkedSet.has(q.mesh) && q.stretch > most.stretch ? q : most), piece);
       const stretch = tallest.stretch / piece.stretch;
@@ -420,7 +425,7 @@ describe('the pieces the walk and the section cut read', () => {
           const heights = line?.heights ?? [];
           const wrong = !heights.some((h) => Math.abs(h - p.y) < 1e-4) ? 'misses the face it was drawn through' : heights.length % 2 !== 0 ? 'is crossed an odd number of times' : null;
           if (wrong !== null && (bad += 1) === 1) first = `by X ${p.x.toFixed(2)}, Z ${p.z.toFixed(2)} ${wrong}: ${heights.map((h) => h.toFixed(3)).join(', ') || 'no crossing'}`;
-          const faces = facesAlong(tris, p.x, p.z);
+          const faces = facesAlong(p.x, p.z);
           const wound = windingAlong(faces);
           const where = `${piece.step}/${piece.material} by X ${p.x.toFixed(2)}, Z ${p.z.toFixed(2)}`;
           // The walk's own facings (src/walk/footing.ts `under` reads them): one a crossing, as many up as down, inside where the faces wind to it.

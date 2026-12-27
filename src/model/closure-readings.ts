@@ -16,7 +16,9 @@ export function worldTriangles(geometry: BufferGeometry, world: Matrix4): Float6
   const v = new Vector3();
   for (let k = 0; k < count; k += 1) {
     v.fromBufferAttribute(position, index === null ? k : index.getX(k)).applyMatrix4(world);
-    out.set([v.x, v.y, v.z], k * 3);
+    out[k * 3] = v.x;
+    out[k * 3 + 1] = v.y;
+    out[k * 3 + 2] = v.z;
   }
   return out;
 }
@@ -54,7 +56,7 @@ export function faceAcross(geometry: BufferGeometry, vertical: Vector3): boolean
 
 /**
  * Each upright face calls for fourteen parallel rays. When they run along Y, gather the BVH's triangles once by their XZ bounds. The intersections
- * still use Three.js's double-sided ray, distance, normal and barycentric tests. A ray through an edge goes back to the full height grouping below.
+ * use Three.js’s double-sided ray rule and its distance, normal and barycentric tests. A ray through an edge goes back to the full height grouping below.
  * Limit the index to a linear number of entries. Where many broad triangles overlap one another, fall back to the original BVH.
  */
 function columnsOf(tree: MeshBVH) {
@@ -65,9 +67,11 @@ function columnsOf(tree: MeshBVH) {
   const dx = size / Math.max(1e-12, max.x - min.x), dz = size / Math.max(1e-12, max.z - min.z);
   const cell = (x: number): number => Math.max(0, Math.min(size - 1, Math.floor(x)));
   const row = (x: number): number => cell((x - min.x) * dx), col = (z: number): number => cell((z - min.z) * dz);
-  interface Face { x0: number; x1: number; z0: number; z1: number; a: number; b: number; c: number; i: number }
+  interface Face { x0: number; x1: number; z0: number; z1: number; a: Vector3; b: Vector3; c: Vector3; i: number; normal?: Vector3 }
   const cells: Face[][] = Array.from({ length: size * size }, () => []);
-  const corner = (i: number): number => index === null ? i : index.getX(i);
+  // The triangles supplied by shapecast are mutable. Keep each vertex once, addressed by its buffer index.
+  const vertices: Vector3[] = [];
+  const corner = (i: number, v: Vector3): Vector3 => vertices[index === null ? i : index.getX(i)] ??= v.clone();
   let remaining = 128 * count;
   const gather = {
     intersectsBounds: () => true,
@@ -76,28 +80,41 @@ function columnsOf(tree: MeshBVH) {
       const lo = row(x0), hi = row(x1), low = col(z0), high = col(z1);
       remaining -= (hi - lo + 1) * (high - low + 1);
       if (remaining < 0) return true;
-      const face = { x0, x1, z0, z1, a: corner(3 * i), b: corner(3 * i + 1), c: corner(3 * i + 2), i };
+      const face = { x0, x1, z0, z1, a: corner(3 * i, a), b: corner(3 * i + 1, b), c: corner(3 * i + 2, c), i };
       for (let r = lo; r <= hi; r += 1) for (let k = low; k <= high; k += 1) cells[r * size + k]?.push(face);
       return false;
     },
   };
   const overflow = tree.shapecast(gather);
-  const ray = new Ray(), a = new Vector3(), b = new Vector3(), c = new Vector3(), point = new Vector3(), at = new Vector3();
+  const ray = new Ray(), point = new Vector3(), at = new Vector3();
   const here = (q: Vector3): readonly Face[] => cells[row(q.x) * size + col(q.z)] ?? [];
   const sum = (q: Vector3, vertical: Vector3, reach: number): number | undefined => {
     if (overflow) return undefined;
     ray.origin.copy(q).addScaledVector(vertical, reach);
     ray.direction.copy(vertical).negate();
+    const { x, y, z } = ray.origin;
+    const scale = 1 / ray.direction.y;
     let winding = 0;
     for (const f of here(q)) {
       if (q.x < f.x0 || q.x > f.x1 || q.z < f.z0 || q.z > f.z1) continue;
-      a.fromBufferAttribute(position, f.a);
-      b.fromBufferAttribute(position, f.b);
-      c.fromBufferAttribute(position, f.c);
-      if (!ray.intersectTriangle(a, b, c, false, point) || ray.origin.distanceTo(point) >= reach) continue;
+      const a = f.a, b = f.b, c = f.c;
+      if (vertical.y > 0) {
+        // Ray.intersectTriangle in Three.js r186, specialised to strictly downward rays. The projection
+        // is XZ, both shear terms are zero. Preserve the order of the edge products and scaled distance.
+        const ax = a.x - x, az = a.z - z, bx = b.x - x, bz = b.z - z, cx = c.x - x, cz = c.z - z;
+        const u = cx * bz - cz * bx, v = ax * cz - az * cx, w = bx * az - bz * ax;
+        if ((u < 0 || v < 0 || w < 0) && (u > 0 || v > 0 || w > 0)) continue;
+        const d = u + v + w;
+        if (d === 0) continue;
+        const h = scale * (u * (a.y - y) + v * (b.y - y) + w * (c.y - y));
+        if (d > 0 ? h < 0 : h > 0) continue;
+        ray.at(h / d, point);
+      } else if (!ray.intersectTriangle(a, b, c, false, point)) continue;
+      if (ray.origin.distanceTo(point) >= reach) continue;
       Triangle.getBarycoord(point, a, b, c, at);
       if (Math.min(at.x, at.y, at.z) < 1e-9) return undefined;
-      winding += Math.sign(Triangle.getNormal(a, b, c, at).dot(vertical));
+      const normal = f.normal ??= Triangle.getNormal(a, b, c, new Vector3());
+      winding += Math.sign(normal.dot(vertical));
     }
     return winding;
   };
@@ -168,24 +185,45 @@ export function backed(geometry: BufferGeometry, face: number, p: Vector3, norma
   return false;
 }
 
-/** The faces the vertical line through (x, z) crosses among `tris`, as drawn: each one's height there and which way it looks (1 up, −1 down), highest first. */
-export function facesAlong(tris: Float64Array, x: number, z: number): [number, number][] {
-  const hits: [number, number][] = [];
+/**
+ * The faces the vertical line through (x, z) crosses among `tris`, as drawn. Return each height and facing (1 up, −1 down), highest first.
+ * Every line through this shape uses the same horizontal edges and determinant. Keep these in double precision and divide only at the sample.
+ */
+export function projectFaces(tris: Float64Array): (x: number, z: number) => [number, number][] {
+  // In source order, A in plan, the two edge vectors, signed double area and offset into tris.
+  const plan = new Float64Array(tris.length);
+  let length = 0;
   for (let o = 0; o < tris.length; o += 9) {
-    const [ax, ay, az, bx, by, bz, cx, cy, cz] = [tris[o] ?? 0, tris[o + 1] ?? 0, tris[o + 2] ?? 0, tris[o + 3] ?? 0, tris[o + 4] ?? 0, tris[o + 5] ?? 0, tris[o + 6] ?? 0, tris[o + 7] ?? 0, tris[o + 8] ?? 0];
-    // The face's normal Y, and the barycentric coordinates of (x, z) in its plan.
-    const d = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
+    const ax = tris[o] ?? 0, az = tris[o + 2] ?? 0, bx = (tris[o + 3] ?? 0) - ax, bz = (tris[o + 5] ?? 0) - az;
+    const cx = (tris[o + 6] ?? 0) - ax, cz = (tris[o + 8] ?? 0) - az;
+    const d = bz * cx - bx * cz;
     if (Math.abs(d) < 1e-14) continue;
-    const w = ((bz - az) * (x - ax) - (bx - ax) * (z - az)) / d;
-    const u = ((x - ax) * (cz - az) - (z - az) * (cx - ax)) / -d;
-    if (u < -1e-12 || w < -1e-12 || u + w > 1 + 1e-12) continue;
-    hits.push([ay + u * (by - ay) + w * (cy - ay), Math.sign(d)]);
+    plan[length] = ax;
+    plan[length + 1] = az;
+    plan[length + 2] = bx;
+    plan[length + 3] = bz;
+    plan[length + 4] = cx;
+    plan[length + 5] = cz;
+    plan[length + 6] = d;
+    plan[length + 7] = o;
+    length += 8;
   }
-  return hits.sort((p, q) => q[0] - p[0]);
+  return (x, z) => {
+    const hits: [number, number][] = [];
+    for (let i = 0; i < length; i += 8) {
+      const dx = x - (plan[i] ?? 0), dz = z - (plan[i + 1] ?? 0), d = plan[i + 6] ?? 0;
+      const w = ((plan[i + 3] ?? 0) * dx - (plan[i + 2] ?? 0) * dz) / d;
+      const u = (dx * (plan[i + 5] ?? 0) - dz * (plan[i + 4] ?? 0)) / -d;
+      if (u < -1e-12 || w < -1e-12 || u + w > 1 + 1e-12) continue;
+      const o = plan[i + 7] ?? 0, ay = tris[o + 1] ?? 0;
+      hits.push([ay + u * ((tris[o + 4] ?? 0) - ay) + w * ((tris[o + 7] ?? 0) - ay), Math.sign(d)]);
+    }
+    return hits.sort((p, q) => q[0] - p[0]);
+  };
 }
 
 /**
- * A line's crossings (`facesAlong`) read by their winding as drawn (faces looking up entering, those looking down leaving): the sum of their facings,
+ * A line's crossings (`projectFaces`) read by their winding as drawn (faces looking up entering, those looking down leaving): the sum of their facings,
  * the length where their parity and their winding disagree on what is inside, where parts overlap, and the length where more faces look down than up
  * above it, wound inside out. Hits within 1 µm of height are read together.
  */
