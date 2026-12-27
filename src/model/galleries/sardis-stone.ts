@@ -4,6 +4,7 @@
 import { MeshStandardMaterial } from 'three';
 import { exhibitLamp } from '../collection/exhibit-light.js';
 import { grainTile } from '../finish-grain.js';
+import { reflects } from '../reflects.js';
 import { FOOT, HEIGHT, PLATFORM } from './sardis-plan.js';
 
 const fields = /* glsl */ `
@@ -131,7 +132,8 @@ const cutNormal = /* glsl */ `
   normal = normalize(normal - slope / max(1., 1.12 * length(slope)));
 `;
 
-export const sardisStone = new MeshStandardMaterial({ name: 'gallery-sardis', roughness: .625 });
+// Estimate the mean of the warm flutes, pale fills and darker foot in linear light.
+export const sardisStone = reflects(new MeshStandardMaterial({ name: 'gallery-sardis', roughness: .625 }), [0.5, 0.39, 0.26]);
 sardisStone.customProgramCacheKey = () => 'met-sardis';
 sardisStone.onBeforeCompile = shader => {
   shader.uniforms['mineral'] = { value: grainTile() };

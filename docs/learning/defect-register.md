@@ -2,6 +2,10 @@
 
 Defects the owner reported, each with the symptom as they saw it, what the investigation found, the cause, and the check that covers the defect's class from now on. An entry stays after its gate lands: this is the list of what the gates could not see, which is where the next defect comes from.
 
+## The light trace missed the skyline (2026-12-27)
+
+The light builder reserved space for every museum face, wrote the houses at the far end, then shortened the array at the wrong end when it filtered out leaves. The tree contained none of the 4,390 triangles of the houses. From the landing all 810 test rays toward the avenue saw sky. Packing the buildings first restored all their walls and roofs. In the same test 380 rays now hit a building and 430 see sky. `scripts/light/scene.test.ts` counts the actual faces passed to the tree against the street plan. The buildings remain simple boxes and this test does not establish the brightness of the hall.
+
 ## The doorway between galleries 544 and 545 flickered (2026-12-27)
 
 Rooms and partitions finished some of the same jambs, walls and ceilings twice. At 545 the green and pale finishes competed for the left edge. Measuring the finished faces found 1,009 overlapping pairs. Each plane is now divided among the rooms, keeping the edges with door trim first. `src/model/galleries/room-joints.test.ts` checks the built surfaces, the jamb, floor coverage, cut edges and trim codes. The separate survey found no loss of covered or lit area. The old, pre-finish elevation in the Sardis test also missed the new floor by 8 mm. It checks the finished level now.

@@ -12,6 +12,7 @@ import type { Material } from 'three';
 
 import { surfaced } from '../finishes.js';
 import { grainTile } from '../finish-grain.js';
+import { METAL_SPREAD, reflects } from '../reflects.js';
 import { SAMPLE_SIDE, writeSamples } from '../galleries/samples-decode.js';
 import { sampledPanel } from '../galleries/wall-work.js';
 import { exhibitLight } from './exhibit-light.js';
@@ -201,7 +202,22 @@ export function artMaterial(name: string, surfaces: readonly ArtSurface[]): Mesh
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nif (vArtSlot < 0.) { ${exhibitLight} }`);
   };
   material.customProgramCacheKey = () => 'met-collection-art-2';
-  return material;
+  // Read the same table as VERTEX_MAIN. Row one is already in linear light, row two holds the metalness.
+  return reflects(material, (_, x, z) => {
+    const { width } = table.image;
+    const data = table.image.data as Float32Array;
+    let nearest = 0, least = Infinity;
+    for (let i = 0; i < width; i++) {
+      const d = ((data[4 * i] ?? 0) - x) ** 2 + ((data[4 * i + 1] ?? 0) - z) ** 2;
+      if (d < least) {
+        nearest = i;
+        least = d;
+      }
+    }
+    const k = 4 * (width + nearest);
+    const share = (data[k + 4 * width + 1] ?? 0) > 0.5 ? METAL_SPREAD : 1;
+    return [share * (data[k] ?? 0), share * (data[k + 1] ?? 0), share * (data[k + 2] ?? 0)];
+  });
 }
 
 /** The plinths and vitrine bases: a painted, pale stone-grey finish. */

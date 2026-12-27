@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { noRenderer } from '../../build/testing.js';
 
 import { SAMPLE_SIDE } from '../galleries/samples-decode.js';
+import { reflectsOf } from '../reflects.js';
 import { CATALOGUE } from './catalogue.js';
 import { artMaterial, artTable, artTableOf } from './material.js';
 import { stepArtworks } from './place.js';
@@ -74,6 +75,21 @@ function checkColours(entry: PlaceholderEntry, data: Uint8Array, width: number, 
 }
 
 describe('the hand-picked collection’s sampled works', () => {
+  it('returns the nearest work’s own linear colour to the light bake, spreading less from metal', () => {
+    const entry = works[0];
+    if (!entry) throw new Error('Missing a work');
+    const reflect = reflectsOf(artMaterial('test', [
+      { x: 4, z: 2, entry: { ...entry, colour: '#808000' }, roughness: 0.7, metalness: 0 },
+      { x: 4, z: 3, entry: { ...entry, colour: '#00ffff' }, roughness: 0.3, metalness: 0.8 },
+    ]));
+    if (typeof reflect !== 'function') throw new Error('All works reflect the same colour');
+    const stone = reflect([1, 1, 1], 4, 2.1);
+    expect(stone[0]).toBeCloseTo(0.21586, 5);
+    expect(stone[1]).toBe(stone[0]);
+    expect(stone[2]).toBe(0);
+    expect(reflect([0, 0, 0], 4, 2.95)).toEqual([0, 0.6, 0.6]);
+  });
+
   it('binds each source to its own slot, preserving its colours and proportions on the existing mesh', () => {
     expect(SAMPLE_SIDE).toBe(128);
     expect(works.filter((e) => e.kind === 'frame')).toHaveLength(18);

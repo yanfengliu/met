@@ -5,8 +5,11 @@
 import type { Material } from 'three';
 
 type Colour = readonly [number, number, number];
-/** One mean for all of it, or the mean of an instance from the colour attribute it carries. */
-export type Reflects = Colour | ((own: Colour) => Colour);
+/** One mean for all of it, or the mean of an instance from its colour attribute and plan position. */
+export type Reflects = Colour | ((own: Colour, x: number, z: number) => Colour);
+
+/** The bake spreads this fraction of a metal's reflection over the hemisphere. */
+export const METAL_SPREAD = 0.6;
 
 export function reflects<T extends Material>(material: T, what: Reflects): T {
   material.userData['reflects'] = what;

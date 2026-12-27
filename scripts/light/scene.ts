@@ -10,7 +10,7 @@ import { Timeline } from '../../src/build/timeline.js';
 import { FLOOR_MAPS } from '../../src/model/galleries/index.js';
 import { LAMPS } from '../../src/model/lamps.js';
 import type { Lamp } from '../../src/model/lamps.js';
-import { isRooted, reflectsOf } from '../../src/model/reflects.js';
+import { isRooted, METAL_SPREAD, reflectsOf } from '../../src/model/reflects.js';
 import { SUN_AZIMUTH_DEG, SUN_ELEVATION_DEG, sunDirection } from '../../src/viewer/sun.js';
 import { sunThrough } from '../../src/viewer/light/glazing.js';
 import { cityPlan } from '../../src/planting/city-plan.js';
@@ -33,8 +33,6 @@ const SKIPPED = new Set(['siteJet', 'collection-armour-proxy', 'huntFlowers']);
 const LEAFY = new Map([['siteFoliagePark', 0.2]]);
 /** The faces that stop a ray, spread evenly over every lump: steps of the golden ratio round a circle. */
 const stops = (face: number, share: number): boolean => (face * 0.6180339887) % 1 < share;
-/** A metal has no matt colour; this share of its reflectance is spread as if it did, for the light it passes on. */
-const METAL_SPREAD = 0.6;
 /** Pictures and drawn surfaces, whose colours are in a texture the bake does not read: a middling reflectance. */
 const PICTURE = 0.3;
 
@@ -99,9 +97,8 @@ export interface LightScene {
   readonly count: number;
 }
 
-/** Every triangle of the finished museum in one tree, and the houses across the avenue unless `alone`. `opening`: the doors whose leaves a bake can open. */
-export function lightScene(kinds: Kinds, opening: ReadonlySet<string>, alone = false): LightScene {
-  const timeline = new Timeline(SEQUENCE);
+/** Pack only the triangles a ray can meet. `opening` names the doors whose leaves the bake can open. */
+export function trianglesToTrace(timeline: Timeline, kinds: Kinds, opening: ReadonlySet<string>, alone = false): { corners: Float32Array; words: Uint32Array } {
   const meshes = timeline.steps.flatMap((step) => step.meshes.map((mesh, m) => ({ mesh, tags: step.tags[m] ?? null })))
     .filter(({ mesh }) => (mesh.material as Material).visible && !SKIPPED.has((mesh.material as Material).name));
   const trianglesOf = (mesh: InstancedMesh): number => (mesh.geometry.index?.count ?? mesh.geometry.getAttribute('position').count) / 3;
@@ -109,10 +106,11 @@ export function lightScene(kinds: Kinds, opening: ReadonlySet<string>, alone = f
   const city = alone ? { corners: [], words: [] } : houses(kinds);
   const corners = new Float32Array(count * 9 + city.corners.length);
   const colours = new Uint32Array(count + city.words.length);
-  corners.set(city.corners, count * 9);
-  colours.set(city.words, count);
+  // Write the houses first. Filtering leaves below shortens the museum by thousands of faces.
+  corners.set(city.corners);
+  colours.set(city.words);
   const matrix = new Matrix4();
-  let at = 0;
+  let at = city.words.length;
   for (const { mesh, tags } of meshes) {
     const { geometry } = mesh;
     const material = mesh.material as MeshStandardMaterial;
@@ -134,7 +132,7 @@ export function lightScene(kinds: Kinds, opening: ReadonlySet<string>, alone = f
       const own = mesh.instanceColor?.array;
       const tint: [number, number, number] = [own?.[3 * i] ?? 1, own?.[3 * i + 1] ?? 1, own?.[3 * i + 2] ?? 1];
       const [r, g, b] = surface.colour;
-      const [cr, cg, cb] = typeof stated === 'function' ? stated(tint) : stated ?? [r * tint[0], g * tint[1], b * tint[2]];
+      const [cr, cg, cb] = typeof stated === 'function' ? stated(tint, e[12], e[14]) : stated ?? [r * tint[0], g * tint[1], b * tint[2]];
       const even = word(kind, cr, cg, cb);
       for (let t = 0; t < n; t += 1) {
         if (leafy !== undefined && !stops(i * n + t, leafy)) continue;
@@ -162,15 +160,22 @@ export function lightScene(kinds: Kinds, opening: ReadonlySet<string>, alone = f
       }
     }
   }
+  return { corners: corners.subarray(0, at * 9), words: colours.subarray(0, at) };
+}
+
+/** The finished museum in one tree, with the houses across the avenue unless `alone`. */
+export function lightScene(kinds: Kinds, opening: ReadonlySet<string>, alone = false): LightScene {
+  const timeline = new Timeline(SEQUENCE);
+  const { corners, words } = trianglesToTrace(timeline, kinds, opening, alone);
   const sun = sunDirection(SUN_AZIMUTH_DEG, SUN_ELEVATION_DEG);
   const { min, max } = timeline.bounds;
   return {
-    set: treeOf(corners.slice(0, at * 9), colours.slice(0, at)),
+    set: treeOf(corners, words),
     toSun: [sun.x, sun.y, sun.z],
     lamps: LAMPS,
     bounds: [min.x, min.y, min.z, max.x, max.y, max.z],
     rooms: roomCells(),
-    count: at,
+    count: words.length,
   };
 }
 
