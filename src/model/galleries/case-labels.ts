@@ -1,10 +1,12 @@
-/** Short labels on cases and walls. Set both with the same alphabet, the cases first in catalogue order, then the wall cards in hang order. */
+/** One alphabet for the case labels in catalogue order, wall cards in hang order and room headings in reverse plan order. */
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RedFormat, RGFormat } from 'three';
 import { plainText } from '../collection/plain-text.js';
 import type { PlaceholderEntry } from '../collection/types.js';
 import { texelsOf } from '../prepared.js';
 import { ALPHABET, BODY, COLS, LINES, ROWS, setType, SIZE, TITLE, WIDTH } from './case-type.js';
 import { GALLERY_OBJECTS } from './objects.js';
+import { PLACED, VIEWS } from './placed.js';
+import { ROOMS } from './room-plan.js';
 import { wallCards, wallLines } from './wall-cards.js';
 
 export const labelled = GALLERY_OBJECTS.filter((work) => work.display === 'vitrine');
@@ -25,13 +27,28 @@ export const caseLines = (work: PlaceholderEntry): string[] =>
 export const LABELS = 'labels';
 export const labelText = (): string[][] => [...labelled.map(caseLines), ...wallCards().map(({ entry }) => wallLines(entry))];
 
+/** Two rows per room, counted back from the end by its one-based room row. The map gives the heading and the gallery view picks a work. */
+export function printedText(): string[][] {
+  const rows = labelText(), views = new Map(VIEWS.map((v) => [v.number, v]));
+  const records = new Map(GALLERY_OBJECTS.map((e) => [e.id, e])), placed = new Set(PLACED.map((p) => p.id));
+  for (const [number] of [...ROOMS].reverse()) {
+    const view = views.get(number), work = view && records.get(view.id);
+    const heading = 'Gallery ' + number, title = plainText(view?.title ?? '').normalize();
+    const lines = title === heading ? [] : title.match(/.{1,38}(?:\s|$)|\S+/gu) ?? [];
+    rows.push(view ? [heading, ...lines.slice(0, LINES - 1).map((line) => line.trim())] : []);
+    rows.push(work?.gallery === number && placed.has(work.id)
+      ? ['Selected work', work.title || work.objectName, [work.maker, work.date].filter(Boolean).join(', '), 'Accession ' + work.accession].map((s) => plainText(s).normalize()) : []);
+  }
+  return rows;
+}
+
 interface Paper { readonly letters: DataTexture; readonly lines: DataTexture; readonly walls: DataTexture }
 let paper: Paper | undefined;
 
 /** The worker or the page sets the type once. Split the lines into two textures to keep each below 2048 rows. */
 export function typeCase(): Paper {
   if (paper) return paper;
-  const set = texelsOf(LABELS, () => setType(labelText()));
+  const set = texelsOf(LABELS, () => setType(printedText()));
   const letters = new DataTexture(set.subarray(0, ALPHABET), COLS * SIZE, ROWS * SIZE, RedFormat);
   letters.magFilter = LinearFilter;
   letters.minFilter = LinearMipmapLinearFilter;
@@ -40,7 +57,7 @@ export function typeCase(): Paper {
   letters.needsUpdate = true;
   const split = ALPHABET + 2 * WIDTH * LINES * labelled.length;
   const lines = new DataTexture(set.subarray(ALPHABET, split), WIDTH * LINES, labelled.length, RGFormat);
-  const walls = new DataTexture(set.subarray(split), WIDTH * LINES, wallCards().length, RGFormat);
+  const walls = new DataTexture(set.subarray(split), WIDTH * LINES, wallCards().length + 2 * ROOMS.length, RGFormat);
   lines.needsUpdate = walls.needsUpdate = true;
   return paper = { letters, lines, walls };
 }

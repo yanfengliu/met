@@ -379,20 +379,22 @@ vec3 roomPaint() {
   if (what == 2 || what == 4) return roomFloor(what);
   if (what == 3) return roomCeiling();
   if (what == 5 && vRoomIs.w > 0) {
-    // What a room's text looks like on its wall: a heading over paragraphs, in letters of white vinyl on a dark paint and of dark grey on a pale one. No words are drawn.
+    // The gallery heading and a work from the room, set from the end of the wall cards' texture (case-labels.ts).
     vec3 wall = roomRow(0).rgb;
     vec4 grain = texture(finishGrain, vec2(vRoomAt.z, vRoomAt.y) * .54);
     vec2 at = vec2(vRoomAt.x, ${TEXT.height.toFixed(2)} - vRoomAt.y + vRoomPiece.z);
-    float f = max(fwidth(vRoomAt.x) + fwidth(vRoomAt.y), 1e-4), id = float(vRoomIs.z);
-    bool head = at.y < .125;
-    float pitch = head ? .058 : .0205, line = floor(at.y / pitch), low = head ? .038 : .0105;
-    float turn = mod(line + floor(id * .37), 9.), last = roomSeed(vec2(line, id));
-    float ends = ${TEXT.width.toFixed(2)} * (head ? (line < 1. ? .82 : .3 + .3 * last) : turn == 7. ? .25 + .5 * last : .9 + .1 * last);
-    float words = roomSeed(vec2(floor(at.x / (head ? .021 : .0085)), line + id)) < .85 ? 1. : 0.;
-    float ink = (!head && turn == 8.) || at.y < 0. ? 0. : roomIn(at.y - line * pitch, 0., low, f) * step(at.x, ends) * words;
+    at *= ${(WIDTH / TEXT.width).toFixed(3)};
+    int section = at.y < 351. ? 0 : 1;
+    int row = textureSize(caseLines, 0).y - 2 * vRoomIs.x + section;
+    at.y -= 282. * float(section);
+    int line = at.y < 190. ? 0 : at.y < 236. ? 1 : at.y < 282. ? 2 : 3;
+    float base = line == 0 ? 154. : 176. + 46. * float(line);
+    float zoom = line == 0 ? 1.8 : 1.;
+    vec2 p = (at - vec2(25., base)) / zoom + vec2(25., 0.);
+    float ink = printedLine(p, row, line, 0.) * step(-32., p.y) * step(p.y, 10.);
     vec3 letters = dot(wall, vec3(.2126, .7152, .0722)) < .22 ? vec3(.8) : vec3(.045);
     roomRough = .9;
-    return mix(wall * (1. + .05 * (grain.r - .5) + .07 * (grain.b - .5)), letters, .72 * ink);
+    return mix(wall * (1. + .05 * (grain.r - .5) + .07 * (grain.b - .5)), letters, ink);
   }
   if (what == 5) {
     // From the card's upper left, in the typesetter's units. Separate the work's name, date and medium, and accession.

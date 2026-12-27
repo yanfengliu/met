@@ -22,7 +22,7 @@ import { galleryCasters } from '../model/core/gallery-hang.js';
 import { cardTexts } from '../model/core/gallery-labels.js';
 import { SHADE } from '../model/core/gallery-shade.js';
 import { CARDS } from '../model/core/gallery-type.js';
-import { LABELS, labelText } from '../model/galleries/case-labels.js';
+import { LABELS, printedText } from '../model/galleries/case-labels.js';
 import { paintedRows, paintings } from '../model/galleries/atlas.js';
 import { paintedRow, PAINTINGS } from '../model/galleries/material.js';
 import { KING_FIGURE } from '../model/hunt/hall-king.js';
@@ -82,7 +82,7 @@ export const askForPainted = (helpers: Helpers): Promise<unknown> =>
 export function askForPictures(helpers: Helpers): void {
   void helpers.ask('atlas', paintings()).then((texels) => { prepare(PAINTINGS, texels); });
   if (typeof OffscreenCanvas !== 'undefined') {
-    void helpers.ask('type', labelText()).then((texels) => { prepare(LABELS, texels); });
+    void helpers.ask('type', printedText()).then((texels) => { prepare(LABELS, texels); });
     void helpers.ask('cards', cardTexts()).then((texels) => { prepare(CARDS, texels); });
   }
   void helpers.ask('shade', galleryCasters()).then((texels) => { prepare(SHADE, texels); });

@@ -1,5 +1,5 @@
 /**
- * The text at the way into a numbered gallery: a heading and a few paragraphs in letters on the wall itself, beside a doorway inside the room, where the
+ * The text at the way into a numbered gallery: a heading and a selected work in letters on the wall itself, beside a doorway inside the room, where the
  * visitor who has just come in reads it. Which doorway, and which side of it, is a choice: the first where the wall is free of pictures and of what stands
  * before it. Rooms from old houses have none, nor have rooms without works.
  */
