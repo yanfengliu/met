@@ -2,6 +2,8 @@
  * Every surface of a visitor is a grid, and every grid has a rectangle on a sheet that holds what is finer than its mesh:
  * the way the surface faces in the build pose, how much sky its creases see, and where its other colours lie. The coarser meshes of the same part use the same rectangle, so a change of mesh does not show.
  */
+import { hollows } from './hollows.js';
+
 export const SHEET_W = 512;
 export const SHEET_H = 256;
 /** Texels round each rectangle that repeat or carry on its edge, so that smaller copies of the sheet do not bleed. */
@@ -26,20 +28,26 @@ export interface Paint {
 /** Where whole columns lie across a rectangle, 0 to 1, for a surface whose columns are not about equally wide: one more number than there are columns. */
 export type Lie = ArrayLike<number>;
 
-export interface Surface {
+/** How a surface lies on its rectangle. */
+export interface Grid {
   /** Intervals of the finest mesh down and across. */
   readonly rows: number;
   readonly cols: number;
   readonly lie?: Lie;
   readonly closed: boolean;
+}
+
+export interface Surface extends Grid {
   readonly flip: boolean;
   /** Metres in the build pose, for whole and broken rows and columns. */
   readonly at: (row: number, col: number, into: Float64Array) => void;
   /** The way it faces, when the surface goes on beyond this grid. */
   readonly facing?: (row: number, col: number, into: Float64Array) => void;
   readonly paint?: (row: number, col: number, place: Float64Array, into: Paint) => void;
-  /** The first tint is a print, whose edges are drawn as soft as a texel. */
-  readonly printed?: boolean;
+  /** Whether the first and the last row are another strip's too: what stands out there dies down toward them, or the two would meet in a line. */
+  readonly joined?: readonly [first: boolean, last: boolean];
+  /** The first tint alone, 0 to 1, where that is a print or a thread: its edges are drawn as soft as a texel. */
+  readonly print?: (row: number, col: number) => number;
   /** Sky left by folds and by the body nearby, when the points know it better than the sheet can. */
   readonly open?: (row: number, col: number) => number;
 }
@@ -55,15 +63,11 @@ export class Sheet implements Picture {
   readonly facing = new Uint8Array(SHEET_W * SHEET_H * 4).fill(128);
   readonly tint = new Uint8Array(SHEET_W * SHEET_H * 4);
 
-  bake(rect: Rect, s: Surface, crevice = 1): void {
-    const { w, h } = rect, n = w * h, along = rect.turned === true ? w : h, across = rect.turned === true ? h : w;
+  /** `crevice`: how much dents darken by their depth. `reach`: metres over which a place looks for what stands higher (./hollows.ts), and `turn` how far it then faces its open side. */
+  bake(rect: Rect, s: Surface, crevice = 1, reach: readonly number[] = [], turn = 0.5): void {
+    const { along, across, rowOf, colOf } = ruler(rect, s), n = along * across;
     const place = new Float32Array(n * 3), face = new Float32Array(n * 3), raise = new Float32Array(n), shade = new Float32Array(n);
     const p = new Float64Array(3), paint: Paint = { raise: 0, tint: [0, 0, 0, 0], shade: 1 };
-    const rowOf = (k: number): number => ((Math.min(along - MARGIN - 1, Math.max(MARGIN, k)) - MARGIN) / (along - 2 * MARGIN - 1)) * s.rows;
-    const colOf = (k: number): number => {
-      const t = (k - MARGIN) / (across - 2 * MARGIN - 1);
-      return columnAt(s.closed ? t - Math.floor(t) : Math.min(1, Math.max(0, t)), s.cols, s.lie);
-    };
     let relief = false;
     for (let i = 0; i < along; i++) {
       const row = rowOf(i);
@@ -90,19 +94,18 @@ export class Sheet implements Picture {
         }
       }
     }
-    if (s.printed === true) this.soften(rect, along, across, (i, j) => {
-      const row = rowOf(i), col = colOf(j);
-      s.at(row, col, p);
-      paint.tint[0] = 0;
-      s.paint?.(row, col, p, paint);
-      return Math.min(1, Math.max(0, paint.tint[0]));
-    });
+    const { print } = s;
+    if (print !== undefined) this.soften(rect, along, across, (i, j) => share(print(rowOf(i), colOf(j))));
     if (s.facing === undefined) facings(place, along, across, s.flip, face);
+    const calm = s.joined === undefined ? undefined : { face: face.slice(), shade: shade.slice() };
     if (relief) {
       emboss(place, face, raise, along, across);
       for (let k = 0; k < n * 3; k++) place[k] = (place[k] ?? 0) + (face[k] ?? 0) * (raise[Math.floor(k / 3)] ?? 0);
     }
     if (crevice > 0) crevices(place, face, shade, along, across, crevice);
+    if (reach.length > 0) hollows(place, face, shade, along, across, [MARGIN, s.closed ? 0 : MARGIN], reach, turn);
+    if (calm !== undefined && s.joined !== undefined) quiet(face, shade, calm, along, across, s.joined);
+    carry(face, shade, along, across, s.closed);
     for (let i = 0; i < along; i++)
       for (let j = 0; j < across; j++) {
         const k = i * across + j, t = this.texel(rect, i, j) * 4;
@@ -113,24 +116,57 @@ export class Sheet implements Picture {
       }
   }
 
+  /** The same cloth in another print: which way it faces and how much sky it sees are `like`'s, and the first tint alone is painted anew. */
+  reprint(like: Sheet, rect: Rect, s: Grid, print: (row: number, col: number) => number): void {
+    const { along, across, rowOf, colOf } = ruler(rect, s);
+    for (let i = 0; i < along; i++) {
+      const row = rowOf(i);
+      for (let j = 0; j < across; j++) {
+        const t = this.texel(rect, i, j) * 4;
+        for (let c = 0; c < 4; c++) {
+          this.facing[t + c] = like.facing[t + c] ?? 0;
+          this.tint[t + c] = c === 0 ? Math.round(share(print(row, colOf(j))) * 255) : like.tint[t + c] ?? 0;
+        }
+      }
+    }
+    this.soften(rect, along, across, (i, j) => share(print(rowOf(i), colOf(j))));
+  }
+
   /** Gives each texel on the edge of a print the mean of four places in it: a stripe that runs aslant over stretched texels would show teeth. */
   private soften(rect: Rect, along: number, across: number, share: (i: number, j: number) => number): void {
-    const was = Float32Array.from({ length: along * across }, (_, k) => this.tint[this.texel(rect, Math.floor(k / across), k % across) * 4] ?? 0), sum = new Float32Array(across);
-    const edge = (i: number, j: number): boolean => {
-      const own = was[i * across + j] ?? 0, step = (k: number): number => Math.abs(own - (was[k] ?? own));
-      return Math.max(i > 0 ? step((i - 1) * across + j) : 0, i < along - 1 ? step((i + 1) * across + j) : 0, j > 0 ? step(i * across + j - 1) : 0, j < across - 1 ? step(i * across + j + 1) : 0) > 24;
-    };
+    const was = Float32Array.from({ length: along * across }, (_, k) => this.tint[this.texel(rect, Math.floor(k / across), k % across) * 4] ?? 0), sum = new Float32Array(across), edges: number[] = [];
     for (let i = 0; i < along; i++) {
-      sum.fill(-1);
+      edges.length = 0;
+      for (let j = 0; j < across; j++) {
+        const k = i * across + j, own = was[k] ?? 0;
+        if ((i > 0 && Math.abs(own - (was[k - across] ?? 0)) > 24) || (i < along - 1 && Math.abs(own - (was[k + across] ?? 0)) > 24) || (j > 0 && Math.abs(own - (was[k - 1] ?? 0)) > 24) || (j < across - 1 && Math.abs(own - (was[k + 1] ?? 0)) > 24)) edges.push(j);
+      }
+      if (edges.length === 0) continue;
+      sum.fill(0);
       // Row by row: a garment's points are laid ready for one row at a time.
-      for (const a of [-0.25, 0.25]) for (let j = 0; j < across; j++) if (edge(i, j)) sum[j] = Math.max(0, sum[j] ?? 0) + share(i + a, j - 0.25) + share(i + a, j + 0.25);
-      for (let j = 0; j < across; j++) if ((sum[j] ?? -1) >= 0) this.tint[this.texel(rect, i, j) * 4] = Math.round(((sum[j] ?? 0) / 4) * 255);
+      for (const a of [-0.25, 0.25]) for (const j of edges) sum[j] = (sum[j] ?? 0) + share(i + a, j - 0.25) + share(i + a, j + 0.25);
+      for (const j of edges) this.tint[this.texel(rect, i, j) * 4] = Math.round(((sum[j] ?? 0) / 4) * 255);
     }
   }
 
   private texel(r: Rect, i: number, j: number): number {
     return r.turned === true ? (r.y + j) * SHEET_W + r.x + i : (r.y + i) * SHEET_W + r.x + j;
   }
+}
+
+const share = (v: number): number => Math.min(1, Math.max(0, v));
+
+/** A rectangle's texels along the rows and across them, and the row and the column of the surface that each of them shows. */
+function ruler({ w, h, turned }: Rect, s: Grid): { readonly along: number; readonly across: number; readonly rowOf: (k: number) => number; readonly colOf: (k: number) => number } {
+  const along = turned === true ? w : h, across = turned === true ? h : w;
+  return {
+    along, across,
+    rowOf: (k) => ((Math.min(along - MARGIN - 1, Math.max(MARGIN, k)) - MARGIN) / (along - 2 * MARGIN - 1)) * s.rows,
+    colOf: (k) => {
+      const t = (k - MARGIN) / (across - 2 * MARGIN - 1);
+      return columnAt(s.closed ? t - Math.floor(t) : share(t), s.cols, s.lie);
+    },
+  };
 }
 
 /** The column at a place across a rectangle, and the place of a column. */
@@ -176,17 +212,40 @@ function emboss(p: Float32Array, n: Float32Array, h: Float32Array, rows: number,
       const k = i * cols + j, a = Math.max(0, i - 1) * cols + j, b = Math.min(rows - 1, i + 1) * cols + j, c = i * cols + Math.max(0, j - 1), d = i * cols + Math.min(cols - 1, j + 1);
       const du = (h[b] ?? 0) - (h[a] ?? 0), dv = (h[d] ?? 0) - (h[c] ?? 0);
       if (du === 0 && dv === 0) continue;
-      let gx = 0, gy = 0, gz = 0;
-      for (const [from, to, rise] of [[a, b, du], [c, d, dv]] as const) {
-        const x = (p[to * 3] ?? 0) - (p[from * 3] ?? 0), y = (p[to * 3 + 1] ?? 0) - (p[from * 3 + 1] ?? 0), z = (p[to * 3 + 2] ?? 0) - (p[from * 3 + 2] ?? 0), l2 = x * x + y * y + z * z + 1e-12;
-        gx += (x * rise) / l2;
-        gy += (y * rise) / l2;
-        gz += (z * rise) / l2;
-      }
-      const x = (n[k * 3] ?? 0) - gx, y = (n[k * 3 + 1] ?? 0) - gy, z = (n[k * 3 + 2] ?? 0) - gz, l = Math.sqrt(x * x + y * y + z * z);
+      const ux = (p[b * 3] ?? 0) - (p[a * 3] ?? 0), uy = (p[b * 3 + 1] ?? 0) - (p[a * 3 + 1] ?? 0), uz = (p[b * 3 + 2] ?? 0) - (p[a * 3 + 2] ?? 0), u = du / (ux * ux + uy * uy + uz * uz + 1e-12);
+      const vx = (p[d * 3] ?? 0) - (p[c * 3] ?? 0), vy = (p[d * 3 + 1] ?? 0) - (p[c * 3 + 1] ?? 0), vz = (p[d * 3 + 2] ?? 0) - (p[c * 3 + 2] ?? 0), v = dv / (vx * vx + vy * vy + vz * vz + 1e-12);
+      const x = (n[k * 3] ?? 0) - ux * u - vx * v, y = (n[k * 3 + 1] ?? 0) - uy * u - vy * v, z = (n[k * 3 + 2] ?? 0) - uz * u - vz * v, l = Math.sqrt(x * x + y * y + z * z);
       n[k * 3] = x / l;
       n[k * 3 + 1] = y / l;
       n[k * 3 + 2] = z / l;
+    }
+}
+
+/** Texel rows over which a relief dies down toward a join. */
+const QUIET = 7;
+function quiet(face: Float32Array, shade: Float32Array, calm: { readonly face: Float32Array; readonly shade: Float32Array }, rows: number, cols: number, joined: readonly [boolean, boolean]): void {
+  for (const [k, on] of joined.entries())
+    for (let e = 0; on && e < QUIET; e++) {
+      const i = k === 0 ? MARGIN + e : rows - MARGIN - 1 - e, w = (1 - e / QUIET) ** 1.5;
+      for (let j = 0; j < cols; j++) {
+        const at = i * cols + j;
+        shade[at] = (shade[at] ?? 1) * (1 - w) + (calm.shade[at] ?? 1) * w;
+        for (let c = at * 3; c < at * 3 + 3; c++) face[c] = (face[c] ?? 0) * (1 - w) + (calm.face[c] ?? 0) * w;
+        const o = at * 3, l = Math.hypot(face[o] ?? 0, face[o + 1] ?? 0, face[o + 2] ?? 0) || 1;
+        for (let c = o; c < o + 3; c++) face[c] = (face[c] ?? 0) / l;
+      }
+    }
+}
+
+/** The margin goes on as the edge ends: smaller copies of the sheet mix the two, and an edge that faces another way than the strip that goes on beyond it would show as a line. */
+function carry(face: Float32Array, shade: Float32Array, rows: number, cols: number, closed: boolean): void {
+  for (let i = 0; i < rows; i++)
+    for (let j = 0; j < cols; j++) {
+      const r = Math.min(rows - MARGIN - 1, Math.max(MARGIN, i)), c = closed ? j : Math.min(cols - MARGIN - 1, Math.max(MARGIN, j));
+      if (r === i && c === j) continue;
+      const to = i * cols + j, from = r * cols + c;
+      shade[to] = shade[from] ?? 1;
+      for (let k = 0; k < 3; k++) face[to * 3 + k] = face[from * 3 + k] ?? 0;
     }
 }
 

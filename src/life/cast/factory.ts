@@ -18,12 +18,10 @@ export interface Stock {
   readonly pictures: readonly Picture[];
 }
 
-/** Milliseconds a piece of work takes, about, and each further name in it: measured in the page's workers. Cloth has to settle. */
-const LONG: Readonly<Record<string, readonly [number, number]>> = { top: [550, 80], bottom: [430, 50], head: [120, 0], hair: [105, 105], shoes: [60, 15], hat: [45, 45], arms: [25, 25] };
-const longOf = ({ names }: Job): number => {
-  const [first, more] = LONG[workOf(names[0] ?? '').split('.')[0] ?? ''] ?? [2, 2];
-  return first + more * (names.length - 1);
-};
+/** Milliseconds one core needs to make a part of each kind, about, and to let the cloth settle that several parts are then made of: fitted to the times of all jobs (2026-12-23). What is not named takes next to none. */
+const EACH: Readonly<Record<string, number>> = { top: 70, bottom: 210, bag: 90, hair: 110, head: 130, shoes: 20, hat: 30, arms: 28 }, SETTLING: Readonly<Record<string, number>> = { top: 260, bottom: 150 };
+const kindOf = (name: string): string => name.split('.')[0] ?? '';
+const longOf = ({ names }: Job): number => names.reduce((sum, n) => sum + (EACH[kindOf(n)] ?? 2), SETTLING[kindOf(workOf(names[0] ?? ''))] ?? 0);
 
 /** The jobs that make `names`, the longest first, and the order of the picture stack. */
 export function jobsFor(names: readonly string[]): { readonly jobs: readonly Job[]; readonly sheets: readonly string[] } {

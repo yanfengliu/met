@@ -1,4 +1,4 @@
-/** What people carry in the right hand: a phone, a museum map, a paper cup. Places are along the fingers, toward the thumb and out of the palm, millimetres for a man's hand. */
+/** What people carry: a phone, a museum map or a paper cup in the right hand, a coat over the left arm (./coat.ts). Places are along the fingers, toward the thumb and out of the palm, millimetres for a man's hand. */
 import { B, RIGHT_ARM } from '../rig/skeleton.js';
 import type { V3 } from '../rig/skeleton.js';
 import { rigid } from '../rig/weights.js';
@@ -6,13 +6,15 @@ import type { Body } from '../body/form.js';
 import { handFrame } from '../body/hand.js';
 import { MeshBuilder, SLOT } from '../draw/mesh.js';
 import type { Mesh } from '../draw/mesh.js';
+import { coatOver } from './coat.js';
 import { add, pillow, rod } from './strap.js';
 import { ribbon } from './trim.js';
 
-export const HELD = ['phone', 'map', 'cup'] as const;
+export const HELD = ['phone', 'map', 'cup', 'coat'] as const;
 export type HeldName = (typeof HELD)[number];
 
 export function heldPart(name: HeldName, body: Body): Mesh[] {
+  if (name === 'coat') return coatOver(body);
   const { wrist, along, thumb, back } = handFrame(body, 1), k = (body.figure.name === 'man' ? 1 : 0.9) / 1000, palm: V3 = [-back[0], -back[1], -back[2]];
   const hold = rigid(B.hand + RIGHT_ARM);
   const at = (a: number, t: number, p: number): V3 => add(add(add(wrist, along, a * k), thumb, t * k), palm, p * k);

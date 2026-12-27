@@ -1,11 +1,13 @@
 /** The clothes: what each garment is cut to, on which body, and what is drawn on it. Sizes are ordinary ones for the two figures (../body/form.ts), chosen by eye. */
 import { idAt } from './pattern.js';
+import type { Sheet } from '../draw/atlas.js';
 import { SLOT } from '../draw/mesh.js';
 import type { V3 } from '../rig/skeleton.js';
 import type { Weights } from '../rig/weights.js';
 import { trousers } from './bottom.js';
 import type { TrouserCut } from './bottom.js';
 import { figureOf } from './figures.js';
+import { TOP_FOLDS, TROUSER_FOLDS } from './fold-plans.js';
 import { finish, skyLeft } from './finish.js';
 import type { Part } from './finish.js';
 import { finishTop } from './finish-top.js';
@@ -49,26 +51,26 @@ export const TOPS = {
   },
   sweatM: {
     body: 'man', cut: {
-      chest: 0.036, hem: 0.03, bottom: 0.85, ...MAN_NECK, neckWide: 0.07, sleeve: 0.56, sleeveEase: 0.027, cuffEase: 0.022, grip: [0.055, 0.05], slack: 0.05, over: 0.004, seed: 7, creased: 0.05, fabric: FLEECE,
+      chest: 0.036, hem: 0.03, bottom: 0.85, ...MAN_NECK, neckWide: 0.07, sleeve: 0.6, sleeveEase: 0.027, cuffEase: 0.022, grip: [0.055, 0.05], slack: 0.05, over: 0.004, seed: 7, creased: 0.05, fabric: FLEECE,
     },
     look: { slot: 'top', style: { armhole: 0.18, hem: 0.058, cuff: 0.055, rib: true }, band: { wide: 0.024, proud: 0.0032, gap: 0.003 } },
     prints: { badge: badge(1.265, 0.06) },
   },
   hoodieM: {
     body: 'man', cut: {
-      chest: 0.038, hem: 0.032, bottom: 0.845, ...MAN_NECK, neckFront: 1.425, neckWide: 0.073, sleeve: 0.56, sleeveEase: 0.028, cuffEase: 0.023, grip: [0.055, 0.05], slack: 0.055, over: 0.004, seed: 8, creased: 0.05, fabric: FLEECE,
+      chest: 0.038, hem: 0.032, bottom: 0.845, ...MAN_NECK, neckFront: 1.425, neckWide: 0.073, sleeve: 0.6, sleeveEase: 0.028, cuffEase: 0.023, grip: [0.055, 0.05], slack: 0.055, over: 0.004, seed: 8, creased: 0.05, fabric: FLEECE,
     },
     look: { slot: 'top', style: { armhole: 0.18, hem: 0.058, cuff: 0.055, rib: true, hipPocket: 1.12 }, hood: 3 },
   },
   jacketM: {
     body: 'man', cut: {
-      chest: 0.036, hem: 0.026, bottom: 0.845, neckFront: 1.425, neckSide: 1.492, neckBack: 1.508, neckWide: 0.075, open: [0.045, 0.062, 0.085], sleeve: 0.565, sleeveEase: 0.028, cuffEase: 0.02, over: 0.013, seed: 11, creased: 0.05, fabric: CANVAS,
+      chest: 0.036, hem: 0.026, bottom: 0.845, neckFront: 1.425, neckSide: 1.492, neckBack: 1.508, neckWide: 0.075, open: [0.045, 0.062, 0.085], sleeve: 0.605, sleeveEase: 0.028, cuffEase: 0.02, over: 0.013, seed: 11, creased: 0.05, fabric: CANVAS,
     },
     look: { slot: 'outer', style: { armhole: 0.186, hem: 0.045, cuff: 0.05, hipPocket: 1.07 }, collar: { stand: [0.03, 0.02], leaf: [0.06, 0.08], from: 0, lean: 1.5, thick: 0.006 } },
   },
   underM: {
     body: 'man', cut: { chest: 0.005, hem: 0.006, bottom: 0.885, ...MAN_NECK, shape: [0.006, 0.008, 0], sleeve: 0.17, sleeveEase: 0.006, cuffEase: 0.006, over: 0, seed: 2, creased: 0.04, fabric: JERSEY },
-    look: { slot: 'top', under: { hem: 0.845, shut: false }, style: { armhole: 0.168, hem: 0.022, cuff: 0.02 }, band: { wide: 0.019, proud: 0.0022, gap: 0.0025 } },
+    look: { slot: 'top', under: { hem: 0.905, shut: false }, style: { armhole: 0.168, hem: 0.022, cuff: 0.02 }, band: { wide: 0.019, proud: 0.0022, gap: 0.0025 } },
     prints: { stripes: bands(0.04, 0.012, 0, 1.4) },
   },
   teeW: {
@@ -82,7 +84,7 @@ export const TOPS = {
     prints: { stripes: bands(0.034, 0.013, 0, 1.27) },
   },
   knitW: {
-    body: 'woman', cut: { chest: 0.015, hem: 0.012, bottom: 0.815, neckFront: 1.33, neckSide: 1.385, neckBack: 1.405, neckWide: 0.072, sleeve: 0.525, sleeveEase: 0.014, cuffEase: 0.011, over: 0, seed: 2, creased: 0.05, fabric: JERSEY },
+    body: 'woman', cut: { chest: 0.015, hem: 0.012, bottom: 0.815, neckFront: 1.33, neckSide: 1.385, neckBack: 1.405, neckWide: 0.072, sleeve: 0.56, sleeveEase: 0.014, cuffEase: 0.011, over: 0, seed: 2, creased: 0.05, fabric: JERSEY },
     look: { slot: 'top', style: { armhole: 0.147, hem: 0.03, cuff: 0.03, rib: true }, band: { wide: 0.015, proud: 0.0024, gap: 0.0025 } },
     prints: { stripes: bands(0.04, 0.02, 0, 1.3) },
   },
@@ -95,7 +97,7 @@ export const TOPS = {
   },
   jacketW: {
     body: 'woman', cut: {
-      chest: 0.026, hem: 0.018, bottom: 0.88, neckFront: 1.33, neckSide: 1.394, neckBack: 1.411, neckWide: 0.074, open: [0.04, 0.062, 0.085], sleeve: 0.52, sleeveEase: 0.02, cuffEase: 0.014, over: 0.011, seed: 15, creased: 0.05, fabric: CANVAS,
+      chest: 0.026, hem: 0.018, bottom: 0.88, neckFront: 1.33, neckSide: 1.394, neckBack: 1.411, neckWide: 0.074, open: [0.04, 0.062, 0.085], sleeve: 0.555, sleeveEase: 0.02, cuffEase: 0.014, over: 0.011, seed: 15, creased: 0.05, fabric: CANVAS,
     },
     look: { slot: 'outer', style: { armhole: 0.158, hem: 0.036, cuff: 0.045, chestPocket: 1.2, yokeSeam: 1.235, thread: 0.7 }, collar: { stand: [0.026, 0.018], leaf: [0.055, 0.072], from: 0, lean: 1.5, thick: 0.005 } },
   },
@@ -106,9 +108,9 @@ export const TOPS = {
   },
   trenchW: {
     body: 'woman', cut: {
-      chest: 0.028, hem: 0.03, bottom: 0.5, neckFront: 1.24, neckSide: 1.396, neckBack: 1.412, neckWide: 0.074, vee: 0.8, shape: [0.026, 0.024, 0.032], sleeve: 0.525, sleeveEase: 0.026, cuffEase: 0.026, over: 0.01, seed: 17, creased: 0.05, fabric: CANVAS,
+      chest: 0.028, hem: 0.03, bottom: 0.5, neckFront: 1.24, neckSide: 1.396, neckBack: 1.412, neckWide: 0.074, vee: 0.8, shape: [0.026, 0.024, 0.032], sleeve: 0.56, sleeveEase: 0.026, cuffEase: 0.026, over: 0.01, seed: 17, creased: 0.05, fabric: CANVAS,
     },
-    look: { slot: 'outer', style: { armhole: 0.166, hem: 0.03, cuff: 0.05, flap: 0.075, hipPocket: 0.93 }, collar: { stand: [0.03, 0.012], leaf: [0.075, 0.11], from: 4, lean: 3.4, thick: 0.007 }, buttons: [0.03, 0.115, 4, 0.062] },
+    look: { slot: 'outer', style: { armhole: 0.166, hem: 0.03, cuff: 0.05, flap: 0.075, hipPocket: 0.93 }, collar: { stand: [0.03, 0.012], leaf: [0.075, 0.11], from: 4, lean: 3.4, thick: 0.007, lapels: true }, buttons: [0.03, 0.115, 4, 0.062] },
   },
   dressW: {
     body: 'woman', cut: {
@@ -144,49 +146,66 @@ export type TopName = keyof typeof TOPS;
 export type BottomName = keyof typeof BOTTOMS;
 export type SkirtName = keyof typeof SKIRTS;
 
-/** Settles a top once; `part` then finishes it plain or with one of its prints. */
+/** Settles a top once; `part` then finishes it plain or with one of its prints. The sheet of the first serves the others: they differ in their print alone. */
 export function makeTop(name: TopName): { readonly hung: Hung; readonly part: (layer: number, print?: string) => Part } {
-  const { body: figure, cut, look, prints }: TopRecipe = TOPS[name], { body, weights } = figureOf(figure), hung = top(body, cut);
-  // `neck` keeps only what a buttoned coat leaves to be seen of a shirt.
-  return { hung, part: (layer, print) => finishTop(body, weights, hung, cut, print === 'neck' && look.under !== undefined ? { ...look, under: { ...look.under, shut: true } } : look, layer, print === undefined ? undefined : prints?.[print]) };
+  const { body: figure, cut, look, prints }: TopRecipe = TOPS[name], { body, weights } = figureOf(figure), hung = top(body, cut, TOP_FOLDS[name]);
+  let first: Sheet | undefined;
+  return {
+    hung,
+    part: (layer, print) => {
+      // `neck` keeps only what a buttoned coat leaves to be seen of a shirt.
+      const made = finishTop(body, weights, hung, cut, print === 'neck' && look.under !== undefined ? { ...look, under: { ...look.under, shut: true } } : look, layer, print === undefined ? undefined : prints?.[print], first);
+      first ??= made.sheet;
+      return made;
+    },
+  };
 }
 
-/** Height over the floor from which a top that is not tucked in hides the trousers: a little over the highest hem there is. Within 3 cm above it they draw in, and higher up they are left out. */
-const COVERED = { man: 0.885, woman: 0.83 } as const;
+/**
+ * Height over the floor from which a top that is not tucked in hides the trousers: a little over the highest hem there is, as it hangs. Cloth that blouses pulls its hem up by as much
+ * as 5 cm from where it was cut. From 11 cm under it the trousers draw in, by a few millimetres first, and from `UNDER` over it
+ * they are left out: a body that walks moves the one against the other.
+ */
+const COVERED = { man: 0.93, woman: 0.88 } as const, UNDER = 0.05;
 
 /** Settles trousers or shorts once; `low` then leaves out what a top that is not tucked in covers. */
 export function makeBottom(name: BottomName, layer: number): (low: boolean) => Part {
-  const made = trousers(figureOf(BOTTOMS[name].body).body, BOTTOMS[name].cut);
-  return (low) => bottomPart(BOTTOMS[name], { ...made, x: made.x.slice() }, layer, low);
+  const made = trousers(figureOf(BOTTOMS[name].body).body, BOTTOMS[name].cut, TROUSER_FOLDS[name]);
+  let first: Sheet | undefined;
+  return (low) => {
+    const part = bottomPart(BOTTOMS[name], { ...made, x: made.x.slice(), folds: { ...made.folds, settled: made.folds.settled.slice() } }, layer, low, first);
+    first ??= part.sheet;
+    return part;
+  };
 }
 
-function bottomPart(r: TrouserRecipe, { garment, x, seat, legs }: ReturnType<typeof trousers>, layer: number, low: boolean): Part {
+function bottomPart(r: TrouserRecipe, { garment, x, seat, legs, folds }: ReturnType<typeof trousers>, layer: number, low: boolean, like?: Sheet): Part {
   const { body, weights } = figureOf(r.body);
   if (low) {
     // What a top hides draws in, so that nothing shows through it.
-    for (const id of new Set(seat.ids)) {
-      const by = 1 - 0.1 * smooth(COVERED[r.body] - 0.01, COVERED[r.body] + 0.035, x[id * 3 + 1] ?? 0);
-      x[id * 3] = (x[id * 3] ?? 0) * by;
-      x[id * 3 + 2] = (x[id * 3 + 2] ?? 0) * by;
+    for (const at of [x, folds.settled]) for (const id of new Set(seat.ids)) {
+      const y = (at[id * 3 + 1] ?? 0) - COVERED[r.body], by = 1 - 0.03 * smooth(-0.11, -0.04, y) - 0.07 * smooth(-0.01, 0.035, y);
+      at[id * 3] = (at[id * 3] ?? 0) * by;
+      at[id * 3 + 2] = (at[id * 3 + 2] ?? 0) * by;
     }
   }
   const paint = r.paint === 'jeans' ? jeansPaint(garment, seat, legs[0], { rise: r.cut.rise, worn: r.worn ?? 0.5, thread: 0.8 }) : chinoPaint(garment, seat, legs[0], { rise: r.cut.rise, crease: r.crease ?? 0 });
   const solids = [body.trunk, ...body.thigh, ...body.shin], hold = (p: V3): ReturnType<Weights['leg']> => weights.leg(p), shade = (p: V3, n: V3): number => skyLeft(solids, p, n);
   const holds = [(p: V3): ReturnType<Weights['leg']> => weights.leg(p, false, 0), (p: V3): ReturnType<Weights['leg']> => weights.leg(p, false, 1)] as const;
-  return finish(garment, x, SLOT.bottom, layer, [
-    { strip: seat, rect: { x: 0, y: 0, w: 512, h: 64 }, paint: paint.seat, hold, shade, ...(low ? { skip: (i: number, j: number) => (x[idAt(seat, i, j) * 3 + 1] ?? 0) > COVERED[r.body] + 0.04 } : {}) },
-    { strip: legs[0], rect: { x: 0, y: 64, w: 256, h: 192 }, paint: paint.leg, hold: holds[0], shade },
-    { strip: legs[1], rect: { x: 256, y: 64, w: 256, h: 192 }, paint: paint.leg, hold: holds[1], shade },
+  return finish(garment, x, folds, SLOT.bottom, layer, [
+    { strip: seat, rect: { x: 0, y: 0, w: 512, h: 64 }, paint: paint.seat, hold, shade, hangs: true, ...(low ? { skip: (_i: number, j: number, toRow: number, toCol: number) => [j, toCol].every((c) => (x[idAt(seat, toRow, c) * 3 + 1] ?? 0) > COVERED[r.body] + UNDER) } : {}) },
+    { strip: legs[0], rect: { x: 0, y: 64, w: 256, h: 192 }, paint: paint.leg, hold: holds[0], shade, hangs: true },
+    { strip: legs[1], rect: { x: 256, y: 64, w: 256, h: 192 }, paint: paint.leg, hold: holds[1], shade, hangs: true },
   ], (out, step, n, before) => {
     if (step === 1) legs.forEach((s, k) => { turnIn(out, s, x, n, before, holds[k === 0 ? 0 : 1], SLOT.bottom, layer, { thick: 0.0035 }); });
-  });
+  }, like);
 }
 
 export function makeSkirt(name: SkirtName, layer: number, print?: Print): Part {
-  const cut: SkirtCut = SKIRTS[name], { body, weights } = figureOf('woman'), { garment, x, strip } = skirt(body, cut);
-  const solids = [body.trunk, ...body.thigh], hold = (p: V3): ReturnType<Weights['top']> => weights.top(p);
+  const cut: SkirtCut = SKIRTS[name], { body, weights } = figureOf('woman'), { garment, x, strip, folds } = skirt(body, cut);
+  const solids = [body.trunk, ...body.thigh], hold = (p: V3): ReturnType<Weights['top']> => weights.top(p, false, true);
   const rect = { x: 0, y: 0, w: 512, h: 256 };
-  return finish(garment, x, SLOT.bottom, layer, [{ strip, rect, paint: skirtPaint(garment, strip, cut.rise, print), hold, shade: (p, n) => skyLeft(solids, p, n) }], (out, step, n, before) => {
+  return finish(garment, x, folds, SLOT.bottom, layer, [{ strip, rect, paint: skirtPaint(garment, strip, cut.rise, print), hold, shade: (p, n) => skyLeft(solids, p, n) }], (out, step, n, before) => {
     if (step === 1) turnIn(out, strip, x, n, before, hold, SLOT.bottom, layer, { thick: 0.0025, ...(print === undefined ? {} : { print: rect }) });
   });
 }

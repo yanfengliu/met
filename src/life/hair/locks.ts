@@ -7,6 +7,8 @@ export interface Locks {
   readonly lift: number;
   /** Millimetres before the edge over which strands come to their ends. */
   readonly fray: number;
+  /** Share of the fray by the turn from the middle of the face; 1 when absent. */
+  readonly fringe?: (turn: number) => number;
   /** Curls lie in beads instead of locks; the number is their width in millimetres. */
   readonly curl?: number;
   /** Millimetres the locks have moved sideways, by how far down and round they are. */
@@ -17,12 +19,15 @@ export interface Locks {
   readonly end?: (turn: number) => number;
 }
 
-/** What a place shows: relief from 0 to 1, tone from root to tip, sky left, and whether hair is there at all. */
+/** What a place shows: relief from 0 to 1, tone from root to tip, sky left, whether hair is there at all, and how much of the scalp shows in a parting. */
 export interface Strand {
   high: number;
   tone: number;
   shade: number;
   cover: number;
+  scalp: number;
+  /** The finest strand's own number, 0 to 1. */
+  own: number;
 }
 
 export const step = (a: number, b: number, v: number): number => {
@@ -68,13 +73,15 @@ export function strands(locks: Locks, seed: number, girth: number, length: numbe
     const b = field(seed + 3, at * mid, s / (locks.long * 0.75), mid), c = field(seed + 4, at * fine, s / (locks.long * 0.9), fine);
     if (locks.curl === undefined) into.high = 0.44 * crease(field(seed + 2, at * broad, s / locks.long, broad)) + 0.34 * crease(b) + 0.22 * c;
     else into.high = 1 - 0.75 * beads(seed + 2, at * curls, s / locks.curl, curls) - 0.25 * beads(seed + 3, at * curls * 2, (s * 2) / locks.curl, curls * 2);
-    into.tone = Math.min(1, 0.06 + 0.4 * c + 0.26 * b + 0.22 * v);
-    into.shade = 0.5 + 0.5 * into.high;
+    into.tone = Math.min(1, Math.max(0, 0.02 + 0.55 * c + 0.12 * b + 0.2 * v));
+    into.shade = 0.62 + 0.38 * into.high;
+    into.own = c;
     const part = locks.parting?.(v, turn) ?? 0;
     into.high *= 1 - part;
-    into.shade *= 1 - 0.55 * part;
+    into.shade *= 1 - 0.15 * part;
+    into.scalp = part;
     // Locks end in points: what parts them reaches farther up than their middles.
-    const left = length * ((locks.end?.(turn) ?? 1) - v), end = locks.fray * (0.75 * field(seed + 5, at * ends, s / (locks.long * 2), ends) + 0.35 * (1 - crease(b)) + 0.12 * c);
+    const left = length * ((locks.end?.(turn) ?? 1) - v), end = locks.fray * (locks.fringe?.(turn) ?? 1) * (0.75 * field(seed + 5, at * ends, s / (locks.long * 2), ends) + 0.35 * (1 - crease(b)) + 0.12 * c);
     into.cover = step(end - 1.4, end + 1.4, left + (locks.fray <= 0 ? 9 : 0));
     return into;
   };

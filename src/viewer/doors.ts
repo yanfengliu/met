@@ -72,6 +72,8 @@ interface Door {
   to: number;
   elapsed: number;
   duration: number;
+  /** The crowd opened it, and shuts it behind them (`attend`). */
+  held: boolean;
 }
 
 const scratch = new Matrix4();
@@ -231,8 +233,23 @@ export class DoorLayer {
   use(id: string, from: Vector3 | null): boolean {
     const door = this.byId.get(id);
     if (door === undefined || door.def.locked || door.leaves.length === 0) return false;
+    // From here the walker has the door. Only a fresh request to open it for a passer-by can take it back.
+    door.held = false;
     const open = door.angle !== 0 ? Math.sign(door.angle) * door.open : this.side(door, from) * door.open;
     this.swingTo(door, door.to !== 0 ? 0 : open);
+    return true;
+  }
+
+  /**
+   * Opens door `id` for the crowd (src/life/sim/gates.ts), toward its back (1) or its front (−1), or shuts it behind them (0). A door that stands open already is left as it is, and only
+   * one that the crowd opened is shut: what the walker does with a door while nobody passes it holds. Returns whether the door began to move.
+   */
+  attend(id: string, way: number): boolean {
+    const door = this.byId.get(id);
+    if (door === undefined || door.def.locked || door.leaves.length === 0 || (way === 0 ? !door.held : door.to !== 0)) return false;
+    door.held = way !== 0;
+    if (way === 0 && door.to === 0) return false;
+    this.swingTo(door, (door.angle !== 0 ? Math.sign(door.angle) : way) * (way === 0 ? 0 : door.open));
     return true;
   }
 
@@ -335,7 +352,7 @@ export class DoorLayer {
     }
     const def = known.get(tag.id);
     if (def === undefined) throw new Error(`Door "${tag.id}" in step "${step.def.id}" is no door the layer knows; add it to src/model/doors.ts (known: ${[...known.keys()].join(', ')}).`);
-    const door: Door = { def, tag, step: step.index, stepId: step.def.id, sources: [], leaves: [], open: 0, direction: 'either', casts: false, angle: 0, from: 0, to: 0, elapsed: 0, duration: 0 };
+    const door: Door = { def, tag, step: step.index, stepId: step.def.id, sources: [], leaves: [], open: 0, direction: 'either', casts: false, angle: 0, from: 0, to: 0, elapsed: 0, duration: 0, held: false };
     this.doors.push(door);
     this.byId.set(tag.id, door);
     return door;

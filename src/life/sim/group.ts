@@ -4,10 +4,10 @@ import { begin } from './manners.js';
 import { wrap } from './person.js';
 import type { Act, Frame, Person } from './person.js';
 import type { Seat, Spot } from './plan.js';
-import { STEP } from './walkers.js';
+import { BEHIND, BESIDE, STEP } from './walkers.js';
 
-/** What a group keeps doing: sitting on the steps, standing about the plaza, going up to the doors and down, passing along the avenue; crossing the hall, looking round it, talking, waiting at the desk, working there. */
-export type Habit = 'sit' | 'plaza' | 'climb' | 'pass' | 'cross' | 'look' | 'talk' | 'desk' | 'staff';
+/** What a group keeps doing: sitting on the steps, standing about the plaza, going up to the landing and down, passing along the avenue, going into the museum and out again; crossing the hall, looking round it, talking, waiting at the desk, working there, buying a ticket at a machine, sitting on a bench. */
+export type Habit = 'sit' | 'plaza' | 'climb' | 'pass' | 'visit' | 'cross' | 'look' | 'talk' | 'desk' | 'staff' | 'ticket' | 'bench';
 
 export interface Party {
   readonly habit: Habit;
@@ -77,23 +77,52 @@ export function easy(p: Person, sees: Spot['see']): Spot['see'] {
   return low.length > 0 ? low : sees;
 }
 
+/** How often a grown-up who turns to something new beside a child goes down on one knee to it. */
+const KNEELS = 0.6;
+/** The child of the group that `p` could speak to on one knee: it stands close by, nobody else kneels to it, and nobody of the group is where the foot goes that stays behind. */
+export function childBy(g: Group, p: Person): Person | undefined {
+  if (p.height < SMALL || g.members.some((q) => q.settled)) return undefined;
+  return g.members.find((child) => {
+    const x = child.x - p.x, z = child.z - p.z, far = Math.hypot(x, z);
+    return child.height < SMALL && !child.going && Math.abs(far - 0.85) < 0.25 && !g.members.some((q) => q !== p && q !== child && Math.hypot(q.x - p.x + (x / far) * BEHIND, q.z - p.z + (z / far) * BEHIND) < BESIDE);
+  });
+}
+/** Shorter than this is a child, metres. */
+const SMALL = 1.4;
+
 export function nextAct(g: Group, p: Person, first: boolean, sights: Spot['see'], dice: Dice): void {
   const use = g.spot?.use, group = g.members.length > 1, sat = p.sit > 0;
   let act: Act;
   if (g.habit === 'staff') act = 'serve';
   else if (use === 'portrait') act = g.members[0] === p ? 'photo' : 'pose';
   else if (use === 'talk' && group) act = dice.chance(0.86) ? 'talk' : 'phone';
+  else if (use === 'ticket') act = g.members[0] === p ? (dice.chance(0.75) ? 'touch' : 'look') : dice.chance(0.6) ? 'look' : 'talk';
+  else if (use === 'counter') act = g.members[0] === p ? (dice.chance(0.7) ? 'talk' : 'look') : 'look';
   else if (sat) act = group ? dice.pick(['talk', 'talk', 'look', 'rest', 'phone'] as const) : dice.pick(['look', 'rest', 'phone', 'phone', 'map'] as const);
   else if (use === 'map') act = g.members[0] === p ? (p.can('map') ? 'map' : 'phone') : group ? 'talk' : 'look';
   else act = dice.pick(p.can('photo') ? (['look', 'look', 'photo', group ? 'talk' : 'phone', 'look'] as const) : (['look', 'rest', group ? 'talk' : 'look'] as const));
   if (act === 'phone' && !p.can('phone')) act = 'look';
   if (act === 'map' && !p.can('map')) act = 'rest';
-  if (act === 'photo' && !p.can('photo')) act = 'look';
-  begin(p, act, dice);
+  if ((act === 'photo' && !p.can('photo')) || (act === 'touch' && !p.can('touch'))) act = 'look';
+  begin(p, act, dice, g.members);
   p.talking = false;
   p.who = -1;
+  const child = !first && p.can('kneel') && !sat && use !== 'ticket' && use !== 'counter' ? childBy(g, p) : undefined;
+  if (child !== undefined && dice.chance(KNEELS)) {
+    begin(p, 'kneel', dice);
+    p.see = undefined;
+    p.who = child.id;
+    p.face = Math.atan2(child.x - p.x, child.z - p.z);
+    begin(child, 'look', dice, g.members);
+    child.see = undefined;
+    child.who = p.id;
+    child.until = p.until + 2;
+    return;
+  }
   const sees = easy(p, g.spot?.see ?? sights);
-  p.see = act === 'look' || act === 'photo' ? dice.pick(sees) : undefined;
+  p.see = act === 'look' || act === 'photo' || act === 'touch' || (act === 'talk' && !group) ? dice.pick(sees) : undefined;
+  // At a machine or a counter one faces what one deals with.
+  if (use === 'ticket' || use === 'counter') return;
   if (act === 'pose' || (act === 'photo' && use === 'portrait')) p.who = g.members[g.members[0] === p ? 1 : 0]?.id ?? -1;
   else if (act === 'photo' && p.see !== undefined && !first && !sat) p.face = Math.atan2(p.see[0] - p.x, p.see[2] - p.z);
   // Whoever looks far to the side turns that way with the whole body.

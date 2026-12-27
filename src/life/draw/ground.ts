@@ -2,25 +2,35 @@
  * The dark that people leave on what they stand and sit on, close by, where no shadow map is fine enough. Their shoes and bodies hide part of the sky, which takes from the soft light,
  * and shoes and shins keep the sun off the ground beside them, which takes from the sun's: a map of a whole plaza leaves out whatever is lower than a hand's breadth or thinner than one.
  * So the material is three's own lit one, asked how much of the light at that place is soft and how much the sun's. What it draws multiplies what is there.
+ * In the hall most light comes down from its three domes, and a person keeps a part of each one's from the floor: two or three soft shadows, which lead away from the domes.
  */
 import { BufferAttribute, CustomBlending, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshStandardMaterial, OneFactor, SrcColorFactor, ZeroFactor } from 'three';
+import { NAVE_MID_Z } from '../../model/hunt/dims.js';
+import { BAYS, SPRING } from '../../model/hunt/hall-dims.js';
+import { GLOBES } from '../../model/hunt/lamps.js';
 
-/** Marks for each person: the feet's, one for each tread they stand on, and the body's. */
-export const MARKS = 3;
+/** Marks for each person at most: the feet's, one for each tread they stand on, the body's, its shadows under the domes, and that of a seat or a knee on the floor. */
+export const MARKS = 5;
 /** Numbers for each mark, four for each of these. */
 const FIELDS = ['aAt', 'aEdge', 'aWhat', 'aFootL', 'aLegL', 'aFootR', 'aLegR', 'aTilt'] as const;
 const ROW = FIELDS.length * 4;
 /** What a mark is of. */
-const FEET = 0, STANDS = 1, SITS = 2;
+const FEET = 0, STANDS = 1, SITS = 2, DOMES = 3;
 /** Metres the dark of a foot, a standing body and a seat reaches. */
-const NEAR = 0.36, ROUND = 1.5, SEAT = 0.75;
+const NEAR = 0.36, ROUND = 1.5, SEAT = 0.75, LONG = 2.2;
+/**
+ * The share of the floor's light that a dome gives it: `EVEN` stands for all the rest, in the units of the domes' own, height over distance cubed. Fitted to P1 (interior-images.md),
+ * where the floor half a metre into someone's shadow keeps 0.57 to 0.76 of the light beside it, and has 0.6 at a shoe's edge.
+ */
+const EVEN = 0.0024;
 /** Metres up to which the shadow of a seated body is drawn here. The widest map looks for the sun from 14 cm over the ground on (src/viewer/light/sun-shadows.ts, OFF_SURFACE). */
 const LOW = 0.17;
 
-/** The ground round a mark: where it is flat, x from and to and z from and to, for a mark would hang over the edge of its tread; and how much it rises for each metre along x and z. */
+/** The ground round a mark: where it is flat, x from and to and z from and to, for a mark would hang over the edge of its tread; how much it rises for each metre along x and z; and how high over it a mat lies that the mark must not end up under. */
 export interface Spread {
   readonly flat: [number, number, number, number];
   readonly tilt: [number, number];
+  over: number;
 }
 
 /** A foot and its shin: the ankle with the way the toes point, how high the sole is over the ground, and the knee. */
@@ -51,12 +61,30 @@ float disc(float s, float r, float high) {
   float a = high * high + s * s, b = r * r;
   return 0.5 * (1. - (a - b) / sqrt((a + b) * (a + b) - 4. * b * s * s));
 }
+/** The ring of globes round a dome's eye, and what a round post \`r\` thick keeps of its light \`d\` away from the line to its middle, where that ring looks \`b\` wide. */
+const vec3 DOME[3] = vec3[3](${BAYS.map(({ x }) => `vec3(${x.toFixed(3)}, ${(SPRING + GLOBES.y).toFixed(3)}, ${NAVE_MID_Z.toFixed(3)})`).join(', ')});
+float before(float d, float r, float b) { return smoothstep(-1., 1., (r - d) / b) - smoothstep(-1., 1., (-r - d) / b); }
+/** What of a dome's light a standing body keeps from the floor: its trunk with the arms and its head, each between two heights, and its legs, each from its foot up to the hip. \`dome\` is seen from between the feet. */
+float shaded(vec3 dome, float size, float wide) {
+  float flat_ = max(.05, length(dome.xz)), slope = dome.y / flat_, softer = sqrt(1. + 1. / (slope * slope)) * ${GLOBES.r.toFixed(2)} / length(dome);
+  vec2 way = dome.xz / flat_;
+  float behind = -dot(vOff, way), most = 0., legs = 0.;
+  for (int i = 0; i < 2; i++) {
+    vec3 part = i == 0 ? vec3(.86, 1.38, .2) : vec3(1.5, 1.6, .095);
+    float t = clamp(behind, part.x * size / slope, part.y * size / slope);
+    most = max(most, before(length(vOff + way * t), part.z * wide, .015 + t * slope * softer));
+    vec2 foot = i == 0 ? vFootL.xy : vFootR.xy, hip = -way * .84 * size / slope - .7 * foot;
+    float up = clamp(dot(vOff - foot, hip) / dot(hip, hip), 0., 1.);
+    legs += before(length(vOff - foot - up * hip), mix(.036, .085, up) * wide, .015 + up * .84 * size * softer);
+  }
+  return max(most, min(1., legs));
+}
 /** What a shoe and the leg over it hide. */
 float skyless(vec4 foot, vec4 leg, float size, float thick) {
   if (leg.x < -0.05) return 0.;
   vec2 q = toShoe(foot, size);
   float down = 1. - smoothstep(0.02, 0.2, leg.x), s = length(vOff - foot.xy);
-  float shoe = wall(max(0., capsule(q, 0.09 * size, 0.045 * size)), 0.09) * (1. - smoothstep(0.55, 1., length(q) / ${NEAR.toFixed(2)}));
+  float shoe = .8 * wall(max(0., capsule(q, 0.09 * size, 0.045 * size)), 0.06) * (1. - smoothstep(0.55, 1., length(q) / ${NEAR.toFixed(2)}));
   return 1. - (1. - shoe * down) * (1. - post(s, thick, max(0., leg.x), 0.8 * size) * (1. - smoothstep(0.35, 0.95, s)));
 }
 /** How much of the sun a shoe and the shin over it hide. The way to the sun moves \`aside\` for each metre up; the higher what it meets, the softer the shadow's edge, which the sun's own map takes over at the knee. */
@@ -79,7 +107,16 @@ float hidden(vec4 foot, vec4 leg, float size, float thick, vec2 aside, float fin
 const DARK = /* glsl */ `
 float dark, sunless = 0.;
 float size = vWhat.w;
-if (vWhat.y == ${FEET.toFixed(1)}) dark = 1. - (1. - skyless(vFootL, vLegL, size, vWhat.z)) * (1. - skyless(vFootR, vLegR, size, vWhat.z));
+if (vWhat.y == ${DOMES.toFixed(1)}) {
+  vec3 seen[3], given;
+  for (int i = 0; i < 3; i++) {
+    seen[i] = DOME[i] - vLegL.xyz;
+    given[i] = seen[i].y / pow(length(seen[i]), 3.);
+  }
+  given /= given.x + given.y + given.z + ${EVEN.toFixed(4)};
+  dark = given.x * shaded(seen[0], size, vWhat.z) + given.y * shaded(seen[1], size, vWhat.z) + given.z * shaded(seen[2], size, vWhat.z);
+  dark *= 1. - smoothstep(0.7, 1., length(vOff) / vReach);
+} else if (vWhat.y == ${FEET.toFixed(1)}) dark = 1. - (1. - skyless(vFootL, vLegL, size, vWhat.z)) * (1. - skyless(vFootR, vLegR, size, vWhat.z));
 else {
   float s = length(vOff);
   dark = vWhat.y == ${STANDS.toFixed(1)} ? disc(s, vWhat.z, 0.8 * size) + post(s, vWhat.z, 0.8 * size, 1.65 * size) : wall(max(0., capsule(toShoe(vFootL, 0.), 0.1, vWhat.z)), 0.5);
@@ -87,7 +124,7 @@ else {
 }
 #if NUM_DIR_LIGHTS > 0
   vec3 sun = inverseTransformDirection(directionalLights[0].direction, viewMatrix);
-  if (vWhat.y != ${STANDS.toFixed(1)} && sun.y > 0.1) {
+  if (vWhat.y != ${STANDS.toFixed(1)} && vWhat.y != ${DOMES.toFixed(1)} && sun.y > 0.1) {
     vec2 aside = sun.xz / sun.y;
     float fine = 0.004 + 0.5 * (length(dFdx(vOff)) + length(dFdy(vOff)));
     if (vWhat.y == ${FEET.toFixed(1)}) sunless = max(hidden(vFootL, vLegL, size, vWhat.z, aside, fine), hidden(vFootR, vLegR, size, vWhat.z, aside, fine));
@@ -121,7 +158,7 @@ function material(): MeshStandardMaterial {
       .replace('#include <common>', `#include <common>\nattribute vec4 ${FIELDS.join(', ')};\nvarying vec2 vOff;\nflat varying float vReach;\nflat varying vec4 vWhat, vFootL, vLegL, vFootR, vLegR;`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0., 1., 0.);')
       .replace('#include <begin_vertex>', `
-        vec3 transformed = vec3(clamp(aAt.x + position.x * aAt.w, aEdge.x, aEdge.y), aAt.y + 0.003, clamp(aAt.z + position.z * aAt.w, aEdge.z, aEdge.w));
+        vec3 transformed = vec3(clamp(aAt.x + position.x * aAt.w, aEdge.x, aEdge.y), aAt.y + 0.003 + aTilt.z, clamp(aAt.z + position.z * aAt.w, aEdge.z, aEdge.w));
         vOff = transformed.xz - aAt.xz;
         transformed.y += dot(vOff, aTilt.xy);
         vReach = aAt.w;
@@ -141,8 +178,13 @@ function material(): MeshStandardMaterial {
 
 export class Ground {
   readonly mesh: Mesh<InstancedBufferGeometry, MeshStandardMaterial>;
+  /** Everyone's marks, kept until they are laid afresh; how many each has; and who shows in this picture. */
   private readonly rows: Float32Array;
+  private readonly many: Uint8Array;
+  private readonly shown: Int32Array;
   private readonly buffers: readonly InstancedBufferAttribute[];
+  private who = 0;
+  private people = 0;
   private count = 0;
 
   constructor(people: number) {
@@ -151,6 +193,8 @@ export class Ground {
     g.setAttribute('normal', new BufferAttribute(new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]), 3));
     g.setIndex([0, 1, 2, 0, 2, 3]);
     this.rows = new Float32Array(most * ROW);
+    this.many = new Uint8Array(people);
+    this.shown = new Int32Array(people);
     this.buffers = FIELDS.map((name) => {
       const b = new InstancedBufferAttribute(new Float32Array(most * 4), 4);
       b.setUsage(DynamicDrawUsage);
@@ -168,7 +212,19 @@ export class Ground {
   }
 
   clear(): void {
-    this.count = 0;
+    this.people = this.count = 0;
+  }
+
+  /** What is laid next is this person's, and all they have. */
+  of(person: number): void {
+    this.who = person;
+    this.many[person] = 0;
+    this.shown[this.people++] = person;
+  }
+
+  /** Shows this person's marks as they were last laid. */
+  again(person: number): void {
+    this.shown[this.people++] = person;
   }
 
   /** Under someone's feet, on the ground at `x`, `y`, `z`: both legs, whether or not they stand on this very tread. `thick`: half a shin's thickness, clothes and all. */
@@ -195,6 +251,19 @@ export class Ground {
     this.mark(x, y, z, ROUND, strength, STANDS, radius, size, on);
   }
 
+  /** The shadows of a body on these legs under the hall's domes. `wide`: how much broader than most it is. */
+  domes(x: number, y: number, z: number, legs: readonly [Leg, Leg], wide: number, size: number, strength: number, on: Spread): void {
+    const o = this.mark(x, y, z, LONG, strength, DOMES, wide, size, on);
+    if (o < 0) return;
+    this.rows[o + 12] = legs[0].x - x;
+    this.rows[o + 13] = legs[0].z - z;
+    this.rows[o + 16] = x;
+    this.rows[o + 17] = y;
+    this.rows[o + 18] = z;
+    this.rows[o + 20] = legs[1].x - x;
+    this.rows[o + 21] = legs[1].z - z;
+  }
+
   /** Round someone who sits facing `yaw`. */
   sits(x: number, y: number, z: number, yaw: number, radius: number, strength: number, on: Spread): void {
     const o = this.mark(x, y, z, SEAT, strength, SITS, radius, 1, on);
@@ -205,8 +274,10 @@ export class Ground {
   }
 
   private mark(x: number, y: number, z: number, reach: number, strength: number, what: number, radius: number, size: number, on: Spread): number {
-    if (strength <= 0.004 || this.count >= this.rows.length / ROW) return -1;
-    const { rows } = this, o = this.count++ * ROW;
+    const { rows, many, who } = this, had = many[who] ?? 0;
+    if (strength <= 0.004 || had >= MARKS) return -1;
+    many[who] = had + 1;
+    const o = (who * MARKS + had) * ROW;
     rows[o] = x;
     rows[o + 1] = y;
     rows[o + 2] = z;
@@ -218,15 +289,20 @@ export class Ground {
     rows[o + 11] = size;
     rows[o + 28] = on.tilt[0];
     rows[o + 29] = on.tilt[1];
+    rows[o + 30] = on.over;
     return o;
   }
 
   /** Hands what was added since `clear` to the graphics card. */
   update(): void {
-    const { rows, count, buffers, mesh } = this;
-    buffers.forEach((b, k) => {
-      const to = b.array;
-      for (let i = 0; i < count; i++) for (let c = 0; c < 4; c++) to[i * 4 + c] = rows[i * ROW + k * 4 + c] ?? 0;
+    const { rows, many, shown, buffers, mesh } = this;
+    let count = 0;
+    for (let n = 0; n < this.people; n++) for (let k = 0, i = shown[n] ?? 0; k < (many[i] ?? 0); k++, count++) for (let f = 0, o = (i * MARKS + k) * ROW; f < buffers.length; f++) {
+      const to = buffers[f]?.array;
+      if (to !== undefined) for (let c = 0; c < 4; c++) to[count * 4 + c] = rows[o + f * 4 + c] ?? 0;
+    }
+    this.count = count;
+    buffers.forEach((b) => {
       b.clearUpdateRanges();
       b.addUpdateRange(0, count * 4);
       b.needsUpdate = true;

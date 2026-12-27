@@ -1,11 +1,14 @@
 /** From cloth that has settled to a part that can be drawn: facings that run on across the joins, the sheet with its seams, and three meshes. */
 import { Sheet } from '../draw/atlas.js';
 import type { Paint, Rect } from '../draw/atlas.js';
+import { SEAMS } from '../draw/hollows.js';
 import { MeshBuilder, addGrid } from '../draw/mesh.js';
 import type { Mesh } from '../draw/mesh.js';
 import type { Hold } from '../rig/weights.js';
 import type { V3 } from '../rig/skeleton.js';
+import { smooth } from './cut.js';
 import { idAt } from './pattern.js';
+import type { Folds } from './folds.js';
 import type { Garment, Strip } from './pattern.js';
 
 export interface Piece {
@@ -16,7 +19,11 @@ export interface Piece {
   readonly paint?: (row: number, col: number, cut: V3, into: Paint) => void;
   /** Sky that bigger things nearby leave, 0 to 1. */
   readonly shade?: (p: V3, n: V3) => number;
-  readonly skip?: (row: number, col: number) => boolean;
+  readonly skip?: (row: number, col: number, toRow: number, toCol: number) => boolean;
+  /** Whether it goes over the hips and lies close to them, like a short top or trousers. */
+  readonly hangs?: boolean;
+  /** Whether its first and its last row are sewn to another piece without a seam that shows. */
+  readonly joined?: readonly [first: boolean, last: boolean];
 }
 
 export interface Part {
@@ -95,31 +102,50 @@ export function sampler(s: Strip, x: Float64Array, curved = true): (row: number,
   };
 }
 
-/** Adds the strips' sheet and meshes. `trim` adds whatever else the garment has: bands, buttons, turned hems. */
-export function finish(g: Garment, x: Float64Array, slot: number, layer: number, pieces: readonly Piece[], trim?: (out: MeshBuilder, step: number, n: Float64Array, cut: Float64Array) => void): Part {
-  const sheet = new Sheet(), n = facingsOf(g, x), cut = g.shape();
-  const place = new Float64Array(3), open = skies(x, n, pieces);
-  for (const { strip, rect, paint } of pieces) {
-    const cutAt = sampler(strip, cut, false), facing = sampler(strip, n), openAt = sampler(strip, open);
+/** What a garment shows on its sheet. With `like`, the sheet of the same garment in other colours, only the print is new. */
+function sheetOf(g: Garment, folds: Folds, pieces: readonly Piece[], cut: Float64Array, like?: Sheet): Sheet {
+  const sheet = new Sheet(), place = new Float64Array(3), alone: Paint = { raise: 0, tint: [0, 0, 0, 0], shade: 1 };
+  const flat = like === undefined ? facingsOf(g, folds.settled) : cut, open = like === undefined ? skies(folds.settled, flat, pieces) : cut;
+  for (const { strip, rect, paint, joined } of pieces) {
+    const cutAt = sampler(strip, cut, false), grid = { rows: strip.rows - 1, cols: strip.closed ? strip.cols : strip.cols - 1, closed: strip.closed, ...(strip.lie === undefined ? {} : { lie: strip.lie }) };
+    const print = (r: number, c: number): number => {
+      cutAt(r, c, place);
+      alone.tint[0] = 0;
+      paint?.(r, c, [place[0] ?? 0, place[1] ?? 0, place[2] ?? 0], alone);
+      return alone.tint[0];
+    };
+    if (like !== undefined) {
+      sheet.reprint(like, rect, grid, print);
+      continue;
+    }
+    const facing = sampler(strip, flat), openAt = sampler(strip, open), relief = folds.relief(strip), sky = folds.sky(strip);
     sheet.bake(rect, {
-      rows: strip.rows - 1, cols: strip.closed ? strip.cols : strip.cols - 1, closed: strip.closed, flip: strip.flip, ...(strip.lie === undefined ? {} : { lie: strip.lie }), at: sampler(strip, x), facing: (r, c, into) => {
+      ...grid, flip: strip.flip, at: sampler(strip, folds.settled), facing: (r, c, into) => {
         facing(r, c, into);
         const l = Math.hypot(into[0] ?? 0, into[1] ?? 0, into[2] ?? 0) || 1;
         for (let k = 0; k < 3; k++) into[k] = (into[k] ?? 0) / l;
       },
       open: (r, c) => {
         openAt(r, c, place);
-        return Math.min(1, place[0] ?? 1);
+        return Math.min(1, place[0] ?? 1) * Math.min(1, sky(r, c));
       },
+      ...(joined === undefined ? {} : { joined }),
       ...(paint === undefined ? {} : {
-        printed: true,
+        print,
         paint: (r: number, c: number, _p: Float64Array, into: Paint) => {
           cutAt(r, c, place);
           paint(r, c, [place[0] ?? 0, place[1] ?? 0, place[2] ?? 0], into);
+          into.raise += relief(r, c);
         },
       }),
-    }, 0);
+    }, 0, SEAMS);
   }
+  return sheet;
+}
+
+/** Adds the strips' sheet and meshes. `trim` adds whatever else the garment has: bands, buttons, turned hems. `like`: a sheet of this garment that is there already. */
+export function finish(g: Garment, x: Float64Array, folds: Folds, slot: number, layer: number, pieces: readonly Piece[], trim?: (out: MeshBuilder, step: number, n: Float64Array, cut: Float64Array) => void, like?: Sheet): Part {
+  const n = facingsOf(g, x), cut = g.shape(), sheet = sheetOf(g, folds, pieces, cut, like), own = held(cut, x, pieces);
   const read = (from: Float64Array, id: number): V3 => [from[id * 3] ?? 0, from[id * 3 + 1] ?? 0, from[id * 3 + 2] ?? 0];
   const meshes = [1, 2, 4].map((step) => {
     const out = new MeshBuilder();
@@ -127,15 +153,30 @@ export function finish(g: Garment, x: Float64Array, slot: number, layer: number,
       addGrid(out, {
         rows: strip.rows, cols: strip.cols, closed: strip.closed, flip: strip.flip, slot, sheet: layer, rect, ...(strip.lie === undefined ? {} : { lie: strip.lie }),
         position: (i, j) => read(x, idAt(strip, i, j)), normal: (i, j) => read(n, idAt(strip, i, j)),
-        // Bones are chosen where the garment was cut, so a fold and its neighbours move together.
-        hold: (i, j) => hold(read(cut, idAt(strip, i, j))),
+        hold: (i, j) => hold(read(own, idAt(strip, i, j))),
         shade: () => 1,
         ...(skip === undefined ? {} : { skip }),
       }, step);
-    trim?.(out, step, n, cut);
+    trim?.(out, step, n, own);
     return out.done();
   });
   return { sheet, meshes };
+}
+
+/**
+ * Where every point's bones are chosen: where the garment was cut, so a fold and its neighbours move together. A piece that `hangs` over the hips has them there where it hangs:
+ * cloth that blouses rests some centimetres higher than it was cut, and if hem and trousers did not go with the same bones, a leg that swings would bring the one through the other.
+ */
+function held(cut: Float64Array, x: Float64Array, pieces: readonly Piece[]): Float64Array {
+  const own = Float64Array.from(cut);
+  for (const { strip, hangs } of pieces) {
+    if (hangs !== true) continue;
+    for (const id of strip.ids) {
+      const y = cut[id * 3 + 1] ?? 0, by = smooth(1.12, 1.02, y) * smooth(0.68, 0.78, y);
+      for (let k = id * 3; k < id * 3 + 3; k++) own[k] = (cut[k] ?? 0) + ((x[k] ?? 0) - (cut[k] ?? 0)) * by;
+    }
+  }
+  return own;
 }
 
 /** Sky left at every point (kept in the first of its three numbers): what the body takes, and what the point's own fold takes. */

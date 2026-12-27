@@ -118,6 +118,14 @@ The walls alone add 22,820 triangles and four meshes to their base. The tests of
 
 Choosing Dendur from View on the first live picture exposed chairs in mid-air and the sky where the temple ought to be. The same clicks in the next build left the entrance up with a cancellable message and then showed the whole temple. Thirteen focused unit tests passed. The first browser run passed 15 of 21 under load, including the withheld programs and cancellation. Five launches or groups of launches timed out. The loading line disappeared between assertions of its words and role, so that check now holds the first module while inspecting the initial HTML.
 
+Both opening checks passed on the stable rerun. With the first view in place, a choice waits for the rest of the museum before moving the camera. Esc or taking back the controls cancels that choice. Gallery visits, cuts and spawn points still need the full browser pass.
+
+### Visitors
+
+The new crowd has 99 people outside and 66 inside. The paths take the cross walls and end passages from the hall plan, the fountains and raised magnolia beds from the plaza and the curb equipment from the street plan. A side door opens for an approaching group. The walker can take it over. The body, clothes, hair and soft contact at the shoes move together. At the ticket machines a coat stays over the free arm. In the view toward the king, temples and beards still read more clearly than some faces.
+
+The isolated source passed 92 tests, including the plan against the building. At seed 1 over two minutes, none of 1,541,738 standing contacts drifted more than 15 mm. On 27 December a six-burst comparison at 1600 × 900 gave +0.28 ms of graphics time in the hall, −0.06 ms on the plaza and +55 MB on the card, but +1.03 ms at the landing. In the hall the median page-thread cost rose from 1.00 to 1.78 ms and the people arrived about a second later. These exceed the desired changes. Check the cost and the arrival on the integrated page.
+
 ## State inherited on 26 December
 
 Written on 2026-12-26 for whoever takes this up. Rounds 1 to 24 are committed, nothing is pushed, and the museum is not finished: in the first review all three reviewers told the render from the photograph in all five pairs.

@@ -13,7 +13,7 @@ import type { Mesh } from '../draw/mesh.js';
 import type { Solid } from './cloth.js';
 import { grown, smooth } from './cut.js';
 import { facingsOf } from './finish.js';
-import { Over, add, any, band, mix, onPillow, pillow, pull, rod } from './strap.js';
+import { Over, add, any, band, cross, mix, onPillow, pillow, pull, rod, sub } from './strap.js';
 import type { Pillow, Stop } from './strap.js';
 import type { Hung } from './top.js';
 import { ribbon, unit } from './trim.js';
@@ -57,6 +57,20 @@ const along = (w: Worn, bag: number, ends: number) => (p: V3, t: number): Hold =
 
 type Shape = (w: Worn) => (out: MeshBuilder, every: number) => void;
 
+/** A dark slider round each padded strap, lying across its slope on the chest. */
+function slider(out: MeshBuilder, line: readonly V3[], i: number, w: Worn): void {
+  const at = line[i], a = line[i - 1], b = line[i + 1];
+  if (at === undefined || a === undefined || b === undefined) return;
+  w.cloth.hit(at[0], at[1], at[2], hit);
+  const along = unit(sub(b, a)), across = unit(cross([hit.nx, hit.ny, hit.nz], along)), over = unit(cross(along, across));
+  const c = add(at, over, 0.012), how = { slot: SLOT.bag, second: true, hold: w.weights.top(at) };
+  const end = (x: number, y: number): V3 => add(add(c, along, y * 0.009 * w.k), across, x * 0.023 * w.k);
+  for (const side of [-1, 1]) {
+    rod(out, end(-1, side), end(1, side), 0.003, 0.003, 6, how);
+    rod(out, end(side, -1), end(side, 1), 0.003, 0.003, 6, how);
+  }
+}
+
 const backpack: Shape = (w) => {
   const { body, cloth, k } = w, hold = rigid(B.bag), top = body.armpit + 0.105 * k, low = top - 0.43 * k, middle = (top + low) / 2;
   // Its back lies against the shoulder blades.
@@ -65,18 +79,24 @@ const backpack: Shape = (w) => {
   const deep = 0.068 * k, c: V3 = [0, middle, back - deep + 0.012];
   const straps = [1, -1].map((s) => {
     const over = shoulderAt(w, s * 0.093), stops: Stop[] = [
-      { p: [s * 0.062 * k, top - 0.03, back + 0.006] }, { p: [s * 0.085 * k, over[1] + 0.012, over[2] - 0.06] }, { p: over, pin: true }, { p: add(frontAt(w, s * 0.108, body.armpit + 0.06), Z, 0.012) },
-      { p: add(frontAt(w, s * 0.125, body.armpit - 0.05), Z, 0.02) }, { p: [s * 0.2 * k, body.armpit - 0.13, 0.05] }, { p: [s * 0.19 * k, body.armpit - 0.2, -0.08] }, { p: [s * 0.125 * k, low + 0.05, back - 0.012] },
+      { p: [s * 0.062 * k, top - 0.03, back + 0.006] }, { p: [s * 0.085 * k, over[1] + 0.012, over[2] - 0.06] }, { p: over, pin: true },
+      // The padded part keeps its shape across the chest. A taut cord without these two bends slips off the shoulder and behind the arm.
+      { p: frontAt(w, s * 0.118, body.armpit + 0.06 * k, 0.006), pin: true }, { p: frontAt(w, s * 0.143, body.armpit - 0.052 * k, 0.006), pin: true },
+      { p: [s * 0.2 * k, body.armpit - 0.13, 0.05] }, { p: [s * 0.19 * k, body.armpit - 0.2, -0.08] }, { p: [s * 0.125 * k, low + 0.05, back - 0.012] },
     ];
-    return pull(stops, cloth, 0.003, 48);
+    const line = pull(stops, cloth, 0.003, 48), buckle = line.findIndex((p) => p[2] > 0 && p[1] < body.armpit - 0.02 * k);
+    return { line, buckle };
   });
   const zip = [-1, -0.94, -0.7, -0.35, 0, 0.35, 0.7, 0.94, 1].map((u): V3 => [u * 0.137 * k, middle + 0.215 * k * (Math.abs(u) > 0.99 ? 0.1 : (1 - Math.abs(u) ** 4.4) ** 0.25 * 0.985), c[2] - 0.035]);
   return (out, every) => {
     pillow(out, { c, axes: [X, Y, AWAY], r: [0.143 * k, 0.215 * k, deep], square: [4.6, 3.6], sag: 0.16, slot: SLOT.bag, hold, rows: 16, cols: 28 }, every);
     // A pocket on it, with a flap line, and a loop to carry it by.
     pillow(out, { c: [0, middle - 0.088 * k, c[2] - deep * 0.92], axes: [X, Y, AWAY], r: [0.112 * k, 0.104 * k, 0.034 * k], square: [4.4, 3.2], sag: 0.2, slot: SLOT.bag, hold }, every);
-    for (const line of straps)
-      band(out, line, cloth, { half: (t) => (0.0235 - 0.012 * smooth(0.6, 0.66, t)) * k, thick: (t) => 0.009 - 0.007 * smooth(0.6, 0.66, t), slot: SLOT.bag, hold: along(w, B.bag, 0.12) }, every);
+    for (const { line, buckle } of straps) {
+      const end = buckle / (line.length - 1), narrow = (t: number): number => smooth(end, end + 0.04, t);
+      band(out, line, cloth, { half: (t) => (0.0235 - 0.012 * narrow(t)) * k, thick: (t) => 0.009 - 0.006 * narrow(t), slot: SLOT.bag, hold: along(w, B.bag, 0.12) }, every);
+      if (every === 1) slider(out, line, buckle, w);
+    }
     if (every === 4) return;
     const free: Solid = { hit: (_x, _y, _z, into) => Object.assign(into, { d: 1 }) };
     band(out, zip, free, { half: () => 0.0035, thick: () => 0.0025, slot: SLOT.bag, second: true, hold: () => hold }, every);

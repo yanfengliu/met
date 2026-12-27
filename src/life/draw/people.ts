@@ -60,12 +60,12 @@ class Pictures {
 
 /** A batch that can show one choice of meshes to the eye and another to the sun. */
 class Batch extends BatchedMesh {
-  /** Called before each pass that draws it, with the sun's camera or without one. */
-  before?: (sun: Camera | undefined) => void;
+  /** The sun's camera for a shadow, or the viewing camera and the target height for a picture. */
+  before?: (sun: Camera | undefined, view?: Camera, height?: number) => void;
 
   override onBeforeRender(...all: Parameters<BatchedMesh['onBeforeRender']>): void {
     // The batch calls this itself for a shadow map, and then has no scene to give.
-    if ((all[1] as Scene | null) !== null) this.before?.(undefined);
+    if ((all[1] as Scene | null) !== null) this.before?.(undefined, all[2], all[0].getRenderTarget()?.height);
     super.onBeforeRender(...all);
   }
 
@@ -138,7 +138,6 @@ export class People {
   readonly bones: Float32Array;
   readonly looks: Float32Array;
   private readonly bonesTable: DataTexture;
-  private readonly looksTable: DataTexture;
   private readonly pictures: readonly Pictures[];
   /** For every mesh, its place in either batch: -1 in the one it is not in. */
   private readonly inBody: readonly number[];
@@ -149,14 +148,15 @@ export class People {
   /** `hairy[i]`: mesh `i` is somebody's hair. A person has one such part at most. */
   constructor(readonly count: number, meshes: readonly Mesh[], hairy: readonly boolean[], layers: readonly Picture[], cloths = new Cloths()) {
     this.bonesTable = table(ROW / 4, count);
-    this.looksTable = table(LOOK, count);
+    const looks = table(LOOK, count);
     this.bones = this.bonesTable.image.data as Float32Array;
-    this.looks = this.looksTable.image.data as Float32Array;
+    this.looks = looks.image.data as Float32Array;
     for (let i = 0; i < count; i++) this.bones[i * ROW + LIVE * 4 + 3] = 1;
     const { tables } = cloths;
     this.pictures = [new Pictures(layers.map((p) => p.facing), tables.facing), new Pictures(layers.map((p) => p.tint), tables.tint)];
     tables.bones.value = this.bonesTable;
-    tables.looks.value = this.looksTable;
+    // Everyone's colours are written before the first draw and never change after it.
+    tables.looks.value = looks;
     ({ mesh: this.body, geometry: this.inBody, instances: this.bodies } = batch(count, PARTS, meshes.map((m, i) => (hairy[i] === true ? undefined : m)), cloths.body, cloths.bodyDepth, 'visitors'));
     ({ mesh: this.hair, geometry: this.inHair, instances: this.heads } = batch(count, 1, meshes.map((m, i) => (hairy[i] === true ? m : undefined)), cloths.hair, cloths.hairDepth, 'visitors-hair'));
   }
@@ -181,6 +181,5 @@ export class People {
 
   update(): void {
     this.bonesTable.needsUpdate = true;
-    this.looksTable.needsUpdate = true;
   }
 }

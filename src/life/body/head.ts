@@ -65,14 +65,16 @@ export function head(body: Body, face: Face, layer: number, roots?: (row: number
       const grain = y > 0 ? valueNoise(x * 0.5 + y * 0.35, y * 1.5 - Math.abs(x) * 0.6, 0, 5) : valueNoise(x * 0.36, y * 0.42, z * 0.36, 6);
       tint(x, y, z, face, grain, tints);
       const turn = Math.min(col / FACE_COLS, 1 - col / FACE_COLS);
-      into.tint[0] = Math.max(tints.hair, (roots?.(row, turn) ?? 0) * (0.72 + 0.28 * valueNoise(x * 0.7, y * 0.7, z * 0.7, 9)));
+      // Single roots at the edge; farther in all is dark, for hair that lies close lets the scalp through here and there.
+      const grown = roots?.(row, turn) ?? 0;
+      into.tint[0] = Math.max(tints.hair, grown * Math.max(step(0.75, 1, grown), 0.72 + 0.28 * valueNoise(x * 0.7, y * 0.7, z * 0.7, 9)));
       into.tint[1] = tints.blood;
       into.tint[2] = tints.eye;
       into.tint[3] = tints.shine;
       into.shade = tints.shade;
       into.raise = y > 5 ? 0.0004 * tints.hair * grain : 0;
     },
-  }, 0.85);
+  }, 0.6, [0.004, 0.011, 0.024, 0.042], 0.35);
   const weights = new Weights(body);
   const points = new Float64Array((FACE_ROWS + 1) * FACE_COLS * 3), normals = new Float64Array(points.length);
   for (let i = 0; i <= FACE_ROWS; i++)

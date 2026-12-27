@@ -1,4 +1,5 @@
 /** One visitor's body as the simulation knows it: where it is, how it moves and what it is doing. Seconds, metres, radians; yaw 0 faces +Z and a quarter turn faces +X. */
+import { aloft } from '../rig/gait.js';
 import type { Shoe } from '../rig/gait.js';
 import type { Motion } from '../motions/names.js';
 import type { Stance } from '../rig/stance-names.js';
@@ -25,16 +26,19 @@ export interface Frame {
 /** The numbers a person is drawn from. A renderer reads them before and after a step and goes between. */
 export const F = {
   x: 0, y: 1, z: 2, yaw: 3, phase: 4, walk: 5, amount: 6, sit: 7, seat: 8, shift: 9, lookYaw: 10, lookPitch: 11, gazeX: 12, gazeY: 13,
-  holdA: 14, holdB: 15, talk: 16, clip: 17, left: 18, right: 24, crouch: 30, duty: 31,
+  holdA: 14, holdB: 15, talk: 16, clip: 17, left: 18, right: 24, crouch: 30, low: 31, air: 32, drawn: 34,
 } as const;
-export const FIELDS = 32;
+export const FIELDS = 35;
 
 /** What someone at rest is up to. */
-export type Act = 'rest' | 'look' | 'photo' | 'phone' | 'map' | 'call' | 'pose' | 'talk' | 'serve' | 'wait';
+export type Act = 'rest' | 'look' | 'photo' | 'phone' | 'map' | 'call' | 'pose' | 'talk' | 'serve' | 'wait' | 'touch' | 'kneel';
 
 export const TURN = 2 * Math.PI;
 export const wrap = (a: number): number => a - Math.round(a / TURN) * TURN;
 export const ease = (t: number): number => t * t * (3 - 2 * t);
+
+/** A place far from the museum, metres. */
+const NOWHERE = -1e4;
 
 /** How the walk starts and stops, m/s². */
 export const SPEED_UP = 0.95;
@@ -65,11 +69,17 @@ export class Person implements Mover {
   readonly speed: number;
   readonly ways: readonly Stance[];
   readonly holds: Stance | undefined;
+  /** Where the feet belong, in a seat too; and this person's own way of standing. */
   readonly stand = new Float64Array(6);
+  readonly own = new Float64Array(6);
   readonly feet = new Feet();
   /** Corners still to pass; the last is where to stop. Empty: stand. */
   route: Point[] = [];
   corner = 0;
+  /** Held up by someone who comes towards them and has the right of way. */
+  yields = false;
+  /** Corners before this one lead round people and are not cut, though the building would let them be. */
+  round = 0;
   /** Where this person stands or is going, and how far they have stepped aside for the visitor. */
   homeX = 0;
   homeZ = 0;
@@ -91,6 +101,9 @@ export class Person implements Mover {
   /** Where the body stands before it sits and where it sits. */
   readonly rise = { x: 0, z: 0 };
   readonly rest = { x: 0, z: 0 };
+  /** On one knee, or on the way: 0 standing, 1 down. `lowering` is where it is heading. */
+  low = 0;
+  lowering = false;
   /** Weight from one leg to the other, where it is going, and seconds to the next change. */
   shift = 0;
   shiftTo = 0;
@@ -151,13 +164,19 @@ export class Person implements Mover {
     this.toeOut = 0.06 + 0.13 * chance();
     // Nobody stands with the feet side by side: one is a little ahead and turned out more.
     const lead = chance() < 0.5 ? 1 : -1, open = 0.09 + 0.05 * chance(), ahead = 0.02 + 0.09 * chance();
-    this.stand.set([open * k, lead * ahead * k, 0.1 + 0.25 * chance(), -open * k, -lead * ahead * k, -0.1 - 0.25 * chance()]);
+    this.own.set([open * k, lead * ahead * k, 0.1 + 0.25 * chance(), -open * k, -lead * ahead * k, -0.1 - 0.25 * chance()]);
+    this.stand.set(this.own);
   }
 
   /** Back to someone who has just come into being, for a crowd that starts afresh; ../crowd.ts then puts them somewhere. */
   renew(chance: () => number): void {
     this.route = [];
-    this.corner = this.left = this.tries = this.near = this.stuck = this.detour = this.astray = 0;
+    this.stand.set(this.own);
+    // In nobody's way until they are put somewhere: those who are placed first must not make room for where the others stood before.
+    this.x = this.z = NOWHERE;
+    this.seat = this.rise.x = this.rise.z = this.rest.x = this.rest.z = 0;
+    this.yields = false;
+    this.corner = this.round = this.left = this.tries = this.near = this.stuck = this.detour = this.astray = 0;
     this.asideX = this.asideZ = 0;
     this.cap = Infinity;
     this.hurry = 1;
@@ -171,11 +190,17 @@ export class Person implements Mover {
     this.clip = 60 * chance();
     this.who = this.pass = -1;
     this.act = 'rest';
-    this.waiting = this.glanced = this.talking = this.fixed = false;
+    this.low = 0;
+    this.waiting = this.glanced = this.talking = this.fixed = this.lowering = false;
   }
 
   get going(): boolean {
     return this.route.length > 0;
+  }
+
+  /** Whether the feet have to stay where they are: in a seat, on one knee, or on the way there or back. */
+  get settled(): boolean {
+    return this.sit > 0 || this.sitting || this.low > 0 || this.lowering;
   }
 
   can(stance: Stance): boolean {
@@ -184,7 +209,7 @@ export class Person implements Mover {
 
   /** Height of the eyes. */
   get eye(): number {
-    const up = this.height * 0.935;
+    const up = this.height * (0.935 - 0.29 * this.low);
     return this.sit > 0 ? this.y + (this.seat + 0.43 * this.height - this.y) * this.sit + up * (1 - this.sit) : this.y + up;
   }
 
@@ -211,7 +236,8 @@ export class Person implements Mover {
     n[F.talk] = this.talk;
     n[F.clip] = this.clip;
     n[F.crouch] = this.feet.crouch;
-    n[F.duty] = this.feet.duty;
+    n[F.low] = this.low;
+    n[F.drawn] = this.feet.drawn;
     for (const k of [0, 1] as const) {
       const a = this.feet.ankle[k], o = k === 0 ? F.left : F.right;
       n[o] = a.x;
@@ -220,6 +246,7 @@ export class Person implements Mover {
       n[o + 3] = a.yaw;
       n[o + 4] = a.pitch;
       n[o + 5] = a.toes;
+      n[F.air + k] = aloft(this.feet.foot[k].cycle, this.feet.duty);
     }
     // A walk that starts again picks its phase afresh while the arms still hang: nothing to go between.
     if (Math.abs((n[F.phase] ?? 0) - (this.was[F.phase] ?? 0)) > 0.2) this.was[F.phase] = n[F.phase] ?? 0;

@@ -8,7 +8,7 @@ export interface Lane extends Box {
 }
 
 /** What people come to a place for. */
-export type Use = 'talk' | 'view' | 'portrait' | 'map' | 'flowers' | 'far';
+export type Use = 'talk' | 'view' | 'portrait' | 'map' | 'flowers' | 'far' | 'ticket' | 'counter';
 
 export interface Spot {
   readonly floor: number;
@@ -23,7 +23,14 @@ export interface Spot {
   readonly high?: boolean;
 }
 
-/** A place on the steps: where the feet stand, where the body sits, and which way it faces. */
+/** A door that people pass, by its name in the model, and the middle of its leaves. */
+export interface Gate {
+  readonly id: string;
+  readonly x: number;
+  readonly z: number;
+}
+
+/** A place to sit, on the steps or on a bench: where the feet stand, where the body sits, and which way it faces. */
 export interface Seat {
   readonly x: number;
   readonly z: number;
@@ -31,18 +38,26 @@ export interface Seat {
   readonly restZ: number;
   readonly y: number;
   readonly yaw: number;
+  /** Where each foot is set down, as in `Person.stand`; one's own way of standing without. */
+  readonly feet?: readonly number[];
+  /** The same place for someone whose legs are too short for it. */
+  readonly short?: Seat;
 }
 
 export interface Plan {
   readonly floors: readonly Floor[];
   readonly lanes: readonly Lane[];
   readonly spots: readonly Spot[];
-  /** Seats on the front steps in clusters for people who came together. */
+  /** Seats on the front steps, and on the hall's benches, in sets for people who came together; sets may overlap. */
   readonly seats: readonly (readonly Seat[])[];
+  readonly benches: readonly (readonly Seat[])[];
   readonly seatFloor: number;
   /** Places in the line at the desk, the first one at the counter, and where those served look. */
   readonly line: readonly { readonly x: number; readonly z: number; readonly yaw: number }[];
   readonly lineFloor: number;
+  /** The floor that joins the hall to the pavement, and the doors on it. */
+  readonly wayFloor: number;
+  readonly gates: readonly Gate[];
   /** Those who work behind the counter. */
   readonly staff: readonly { readonly x: number; readonly z: number; readonly yaw: number }[];
   /** Far ends of the avenue's sidewalk: x, and z from and to. */

@@ -67,13 +67,15 @@ export class Tube {
 
   /** The nearest surface to a point, by its section: exact on the surface, an estimate off it that far away never falls short by more than the tube is wide. The ends are flat. */
   hit(px: number, py: number, pz: number, into: Hit): Hit {
-    const { origin: o, x, y, z } = this;
+    const { origin: o, x, y, z, table, rows } = this, long = this.end - this.start;
     const dx = px - o[0], dy = py - o[1], dz = pz - o[2];
     const s = dx * y[0] + dy * y[1] + dz * y[2];
     const a = dx * x[0] + dy * x[1] + dz * x[2];
-    const c = dx * z[0] + dy * z[1] + dz * z[2] - this.at(s, 4);
+    // Cloth asks this millions of times while it settles: the row of the table is found once for all its fields.
+    const t = Math.min(1, Math.max(0, (s - this.start) / long)) * (rows - 1), row = Math.min(rows - 2, Math.floor(t)), on = t - row, k = row * FIELDS;
+    const c = dx * z[0] + dy * z[1] + dz * z[2] - between(table, k + 4, on);
     const fx = a >= 0 ? 0 : 1, fz = c >= 0 ? 2 : 3;
-    const rx = this.at(s, fx), rz = this.at(s, fz);
+    const rx = between(table, k + fx, on), rz = between(table, k + fz, on);
     const u = Math.abs(a) / rx, v = Math.abs(c) / rz, n = this.power;
     const rho = n === 2 ? Math.sqrt(u * u + v * v) : (u ** n + v ** n) ** (1 / n);
     const r = Math.sqrt(a * a + c * c);
@@ -89,7 +91,12 @@ export class Tube {
     let ga = (Math.sign(a) * gu) / rx, gc = (Math.sign(c) * gv) / rz;
     const h = 0.006;
     const inside = s > this.start && s < this.end;
-    const drx = inside ? (this.at(s + h, fx) - this.at(s - h, fx)) / (2 * h) : 0, drz = inside ? (this.at(s + h, fz) - this.at(s - h, fz)) / (2 * h) : 0;
+    let drx = 0, drz = 0;
+    if (inside) {
+      const t1 = Math.min(1, Math.max(0, (s + h - this.start) / long)) * (rows - 1), r1 = Math.min(rows - 2, Math.floor(t1)), k1 = r1 * FIELDS, t0 = Math.min(1, Math.max(0, (s - h - this.start) / long)) * (rows - 1), r0 = Math.min(rows - 2, Math.floor(t0)), k0 = r0 * FIELDS;
+      drx = (between(table, k1 + fx, t1 - r1) - between(table, k0 + fx, t0 - r0)) / (2 * h);
+      drz = (between(table, k1 + fz, t1 - r1) - between(table, k0 + fz, t0 - r0)) / (2 * h);
+    }
     // The slope is the surface's own, below the point: seen from far off a steep end counts for no more than it does close by.
     let gs = -(gu * u * drx) / (rx * rho) - (gv * v * drz) / (rz * rho);
     const g = Math.sqrt(ga * ga + gc * gc + gs * gs);
@@ -109,6 +116,12 @@ export class Tube {
     into.nz = x[2] * ga + y[2] * gs + z[2] * gc;
     return into;
   }
+}
+
+/** A field of the table at `k`, `on` of the way to the same field of the next row. */
+function between(table: Float64Array, k: number, on: number): number {
+  const a = table[k] ?? 0;
+  return a + ((table[k + FIELDS] ?? 0) - a) * on;
 }
 
 /** A monotone cubic through the sections' field `f` at `s`. */

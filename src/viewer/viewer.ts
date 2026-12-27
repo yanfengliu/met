@@ -100,6 +100,7 @@ export class Viewer {
   private readonly gaze: Gaze;
   private readonly meets = (ray: Ray): number | null => this.rig.pick?.(ray) ?? null;
   private readonly lookedFrom = new Vector3(Infinity, 0, 0);
+  private readonly toward = new Vector3();
   private lookedInCut = false;
   private drawnStops = Infinity;
   private drawnWhite: readonly number[] = [1, 1, 1];
@@ -273,7 +274,7 @@ export class Viewer {
     rig.updateClipping();
     // The reflections come first, as plain light (./light/frame-shader.ts).
     renderer.toneMappingExposure = 0;
-    if (!this.cut.enabled) this.env.shadows.follow(rig.camera.position);
+    if (!this.cut.enabled) this.env.shadows.follow(rig.camera.position, rig.camera.getWorldDirection(this.toward));
     this.street?.update(rig.camera.position, this.cut.enabled);
     this.paving?.clear();
     this.floors?.clear();

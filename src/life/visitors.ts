@@ -17,13 +17,13 @@ import { Crowd } from './crowd.js';
 import { blank, doing } from './draw/doing.js';
 import { Ground } from './draw/ground.js';
 import type { Leg, Spread } from './draw/ground.js';
-import { HIDDEN, Levels } from './draw/level.js';
+import { HIDDEN, Levels, reflectedLevel } from './draw/level.js';
 import { LIVE, RODS, ROW } from './draw/material.js';
 import { Cloths, People } from './draw/people.js';
 import { girthsOf, writeShade } from './draw/shade.js';
 import type { Girths } from './draw/shade.js';
 import { Meeting } from './meeting.js';
-import { HALL, museumPlan } from './plan.js';
+import { museumPlan } from './plan.js';
 import { Poser } from './rig/pose.js';
 import type { Shoe } from './rig/gait.js';
 import { B, RIGHT_LEG } from './rig/skeleton.js';
@@ -40,6 +40,8 @@ export interface Moment {
   /** Steps of 1/60 s to take now, and how far the picture stands past the last of them toward the next, from 0 to 1. No steps and the same share hold everyone still. */
   readonly steps: number;
   readonly share: number;
+  /** While time is held, even distant people must show each single step. */
+  readonly held?: boolean;
   /** Height of the section cut, or null without one. */
   readonly cut: number | null;
 }
@@ -72,7 +74,9 @@ const COMING = 0.9, APART = 0.6;
 /** Metres round a person's middle within which all of them is, and within which their shadow falls as well. */
 const BODY = 1.05, SHADED = 2.7;
 /** Farther away than this people are too small to matter, and the marks under them sooner. */
-const FARTHEST = 420, MARKED = 45;
+const FARTHEST = 420, MARKED = 95;
+/** Pixels to the metre above which someone is posed for every picture: those of 21 m at 1600 by 900. Walking at 1.3 m/s they move by a pixel in a picture there. */
+const NEAR = 52;
 /** Nearer than this to someone's body the eye does not see them. */
 const TOUCH = [0.3, 0.55] as const;
 
@@ -154,6 +158,9 @@ export class Visitors {
   private readonly cast: Uint8Array;
   private readonly shown: Int8Array;
   private readonly far: Float32Array;
+  /** Pictures drawn so far, and in which of them each person was last posed. */
+  private pictures = 0;
+  private readonly posed: Int32Array;
   /** Places in the stock of each person's parts, and triangles of all of them at each level. */
   private parts: readonly (readonly number[])[] = [];
   private weight: Float64Array = new Float64Array(0);
@@ -171,9 +178,11 @@ export class Visitors {
   private lastFrame = Infinity;
   /** What the last picture stood at, and was seen from: camera, projection, height and cut. */
   private lastShare = -1;
+  private wasHeld = false;
+  private camera: Camera | undefined;
   private readonly last = new Float64Array(34);
   private readonly eye = new Vector3();
-  private readonly on: Spread = { flat: [0, 0, 0, 0], tilt: [0, 0] };
+  private readonly on: Spread = { flat: [0, 0, 0, 0], tilt: [0, 0], over: 0 };
   private readonly legs: readonly [Leg, Leg] = [leg(), leg()];
   private readonly girths: readonly Girths[];
   private triangles = 0;
@@ -202,6 +211,7 @@ export class Visitors {
     this.cast = new Uint8Array(n);
     this.shown = new Int8Array(n).fill(HIDDEN);
     this.far = new Float32Array(n);
+    this.posed = new Int32Array(n).fill(-9);
     this.linked = link === undefined;
     this.levels = new Levels(n, (i, l) => this.weight[i * 3 + l] ?? 0, BUDGET);
     this.ground = new Ground(n);
@@ -210,9 +220,9 @@ export class Visitors {
     parts.then((stock) => { this.stock = stock; }, (error: unknown) => { console.error(error); });
   }
 
-  /** Whether everyone is there to be drawn. */
+  /** A still must wait for the frame after upload. That frame poses the crowd and draws the doors it has opened. */
   get settled(): boolean {
-    return this.sent;
+    return this.sent && this.pictures > 0;
   }
 
   /** Puts the crowd back to its start. The same steps from there bring it to the same places again; whoever could be seen stays to be seen. */
@@ -224,6 +234,9 @@ export class Visitors {
     }
     this.meeting.restart();
     this.lastShare = -1;
+    this.pictures = 0;
+    this.posed.fill(-9);
+    this.levels.level.fill(HIDDEN);
   }
 
   /** Brings the crowd up to this frame. Says whether the picture has to be drawn again, and whether the moving things' shadows have to. */
@@ -235,7 +248,8 @@ export class Visitors {
     const coming = this.still === null && this.age < COMING + APART;
     if (coming) this.age += Math.min(0.05, Math.max(0, from - this.lastFrame) / 1000);
     this.lastFrame = from;
-    const moved = steps > 0 || coming || share !== this.lastShare;
+    const moved = steps > 0 || coming || share !== this.lastShare || (m.held === true && !this.wasHeld);
+    this.wasHeld = m.held === true;
     this.lastShare = share;
     if (!this.turned(m) && !moved) return 'none';
     const had = this.drawn.some((v) => v > 0), any = this.look(m, share), { level } = this.levels;
@@ -246,8 +260,16 @@ export class Visitors {
       const l = level[i] ?? HIDDEN;
       if (l >= 0) this.drawn[l as 0 | 1 | 2]++;
       const p = crowd.people[i];
-      if (p !== undefined && (this.seen[i] ?? 0) > 0) this.place(people, p, i, share);
+      if (p === undefined || (this.seen[i] ?? 0) === 0) continue;
+      // Far off a step of 1/60 s moves nobody by a pixel: those people are posed anew in every second picture or every third, some in one and some in the next.
+      const every = this.still !== null || coming || !moved || this.wasHeld ? 1 : (this.size[i] ?? 0) > NEAR ? 1 : (this.size[i] ?? 0) > NEAR / 2 ? 2 : 3, ago = this.pictures - (this.posed[i] ?? -9);
+      if (ago < every && (this.pictures + i) % every !== 0) this.ground.again(i);
+      else {
+        this.posed[i] = this.pictures;
+        this.place(people, p, i, share);
+      }
     }
+    this.pictures++;
     this.ground.update();
     if (any) people.update();
     this.cloths.tables.tick.value = (this.cloths.tables.tick.value + 1) % 64;
@@ -258,6 +280,13 @@ export class Visitors {
     if (!(moved && (any || had)) && !this.seen.some((v, i) => v > 0 && this.cast[i] === 0 && this.there(people, i))) return 'none';
     for (let i = 0; i < this.cast.length; i++) this.cast[i] = (this.seen[i] ?? 0) > 0 && this.there(people, i) ? 1 : 0;
     return 'shadows';
+  }
+
+  /** Has the doors stand as those who pass them need them (./sim/gates.ts). Says whether one began to move. */
+  hold(doors: { attend(id: string, way: number): boolean }): boolean {
+    let moved = false;
+    if (this.sent) this.plan.gates.forEach((g, k) => { moved = doors.attend(g.id, this.crowd.gates.open[k] ?? 0) || moved; });
+    return moved;
   }
 
   /** Gets everyone there, a little with each frame; a still picture waits for them and needs no such care. */
@@ -333,8 +362,8 @@ export class Visitors {
     const people = this.people = new People(members.length, stock.meshes, hairy, stock.pictures, this.cloths);
     members.forEach((m, i) => { writeLook(m.guise, people.looks, i * LOOK * 4); });
     // Either batch may come first in a pass; the second finds everything turned already.
-    people.body.before = (sun) => { this.turn(people, sun, true); };
-    people.hair.before = (sun) => { this.turn(people, sun, false); };
+    people.body.before = (sun, view, h) => { this.turn(people, sun, true, view, h); };
+    people.hair.before = (sun, view, h) => { this.turn(people, sun, false, view, h); };
     this.root.add(people.body);
   }
 
@@ -344,6 +373,7 @@ export class Visitors {
     // The hall is seen from the hall and the rooms round it, and from outside through the great openings; the front likewise.
     const indoors = ez < SCREEN_Z, near = indoors && ez > -80 && Math.abs(ex) < 60 && ey > 3 && ey < 26;
     let any = false;
+    this.camera = camera;
     view.set(camera);
     this.eye.copy(camera.position);
     for (let i = 0; i < size.length; i++) {
@@ -354,10 +384,10 @@ export class Visitors {
       const x = at(F.x), y = at(F.y), z = at(F.z), mid = y + p.height * 0.5, d = Math.hypot(x - ex, mid - ey, z - ez);
       if (d > FARTHEST) continue;
       if (cut === null) {
-        if (p.floor === HALL ? !near && (indoors || !through(ex, ey, ez, x, mid, z)) : indoors && (!near || !through(ex, ey, ez, x, mid, z))) continue;
+        if (z < SCREEN_Z ? !near && (indoors || !through(ex, ey, ez, x, mid, z)) : indoors && (!near || !through(ex, ey, ez, x, mid, z))) continue;
       } else if (y > cut) continue;
       // The hall's floor is polished: whoever stands just past the picture's upper edge may still show in it.
-      const inside = view.inside(x, mid, z, p.floor === HALL ? 2 * y - mid : mid);
+      const inside = view.inside(x, mid, z, z < SCREEN_Z ? 2 * y - mid : mid);
       if (inside < -SHADED) continue;
       far[i] = d;
       seen[i] = inside > -BODY ? 2 : 1;
@@ -371,6 +401,7 @@ export class Visitors {
   private place(people: People, p: Person, i: number, share: number): void {
     const member = this.members[i], rig = this.rigOf[i], shoe = this.shoes[i], girths = this.girths[i], { poser, pose, eye, ground, on } = this;
     if (member === undefined || rig === undefined || shoe === undefined || girths === undefined) return;
+    ground.of(i);
     const { build, manner } = member.guise, d = doing(p, share, pose), row = i * ROW, live = row + LIVE * 4, { bones } = people;
     poser.pose(rig, build, shoe, manner, d);
     rig.pose(poser.local, poser.root[0] ?? 0, poser.root[1] ?? 0, poser.root[2] ?? 0, build, bones, row);
@@ -400,6 +431,7 @@ export class Visitors {
     const spread = (x: number, z: number, reach: number): Spread => {
       floor.flat(x, z, reach, on.flat);
       floor.tilt(x, z, on.tilt);
+      on.over = floor.over(x, z, reach);
       return on;
     };
     if (Math.abs(y0 - y1) < 0.05) {
@@ -407,11 +439,13 @@ export class Visitors {
       ground.feet(x, floor.height(x, z), z, legs, thick, size, here, spread(x, z, 1.2));
     } else for (const k of [0, 1] as const) ground.feet(legs[k].x, heights[k] ?? 0, legs[k].z, legs, thick, size, here, spread(legs[k].x, legs[k].z, 1.2));
     if (d.sit < 1) ground.stands(d.x, floor.height(d.x, d.z), d.z, 0.16 * build.wide * size, size, here * (1 - d.sit), spread(d.x, d.z, 1.5));
+    if (d.z < SCREEN_Z) ground.domes(d.x, floor.height(d.x, d.z), d.z, legs, build.wide, size, here * (1 - d.sit), spread(d.x, d.z, 2.2));
+    if (d.low > 0) ground.sits(legs[1].kneeX, floor.height(legs[1].kneeX, legs[1].kneeZ), legs[1].kneeZ, d.yaw, 0.07 * size, here * d.low, spread(legs[1].kneeX, legs[1].kneeZ, 0.8));
     if (d.sit > 0) ground.sits(p.rest.x, d.seat, p.rest.z, d.yaw, 0.17 * build.wide * size, here * d.sit, spread(p.rest.x, p.rest.z, 0.8));
   }
 
   /** Has the batches show what the eye sees, or what throws a shadow into a map of the sun's. `count`: takes note of what the sun's maps cost. */
-  private turn(people: People, sun: Camera | undefined, count: boolean): void {
+  private turn(people: People, sun: Camera | undefined, count: boolean, view?: Camera, height?: number): void {
     const { shown, seen, far, crowd, sunView } = this, { level } = this.levels;
     if (sun === undefined) this.counted = true;
     else {
@@ -420,10 +454,16 @@ export class Visitors {
       sunView.set(sun);
       this.sunCalls++;
     }
-    // The map of the entrance shows a centimetre; the wider one shows six, where the coarsest mesh is fine enough.
-    const fine = sun !== undefined && 2 / Math.abs(sun.projectionMatrix.elements[0]) < 30;
+    // The map round the eye shows a centimetre and a half; the wide one shows six, where the coarsest mesh is fine enough.
+    const fine = sun !== undefined && 2 / Math.abs(sun.projectionMatrix.elements[0]) < 80;
+    // A polished floor draws from below, at the resolution of its own smaller target.
+    const focal = view !== undefined && view !== this.camera && height !== undefined ? Math.abs(view.projectionMatrix.elements[5]) * height / 2 : 0;
     for (let i = 0; i < shown.length; i++) {
       let want = sun === undefined ? ((seen[i] ?? 0) === 2 ? (level[i] ?? HIDDEN) : HIDDEN) : HIDDEN;
+      if (focal > 0 && view !== undefined && want < 2 && want !== HIDDEN) {
+        const p = crowd.people[i], eye = view.position;
+        if (p !== undefined) want = reflectedLevel(want, focal / Math.max(0.3, Math.hypot(p.x - eye.x, p.y + p.height * 0.5 - eye.y, p.z - eye.z)));
+      }
       if (sun !== undefined && (seen[i] ?? 0) > 0 && this.there(people, i)) {
         const p = crowd.people[i];
         if (p !== undefined && sunView.inside(p.x, p.y + p.height * 0.5, p.z) > -BODY) want = fine && (far[i] ?? 0) < 8 ? 1 : 2;

@@ -35,8 +35,19 @@ describe('the work of making the parts', () => {
   it('gives the same bytes every time', () => {
     for (const list of [['shoes.sneaker.man', 'shoes.sneaker.woman'], ['head.fine'], ['hair.bob']]) {
       const [a, b] = [0, 1].map(() => makeParts(list, () => 3));
-      expect(a).toEqual(b);
       expect(a?.size).toBe(list.length);
+      expect(b?.size).toBe(list.length);
+      // Whole buffers at once: an expectation that walks half a million numbers one by one takes longer than making them.
+      const bytes = (from: typeof a, name: string): Buffer[] => {
+        const part = from?.get(name), lists: ArrayBufferView[] = [...(part?.meshes ?? []).flatMap((m) => [m.position, m.normal, m.bone, m.weight, m.chart, m.kind, m.index]), ...(part?.sheet === undefined ? [] : [part.sheet.facing, part.sheet.tint])];
+        return lists.map((l) => Buffer.from(l.buffer, l.byteOffset, l.byteLength));
+      };
+      for (const name of list) {
+        const [first, again] = [bytes(a, name), bytes(b, name)];
+        expect(first.length, name).toBeGreaterThan(20);
+        expect(again.length, name).toBe(first.length);
+        expect(first.map((l, i) => l.equals(again[i] ?? Buffer.alloc(0))), name).toEqual(first.map(() => true));
+      }
       const sheet = a?.get(list[0] ?? '')?.sheet;
       expect(sheet?.facing.length).toBe(SHEET_W * SHEET_H * 4);
     }

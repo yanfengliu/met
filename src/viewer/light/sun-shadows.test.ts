@@ -32,17 +32,17 @@ function maps() {
 }
 
 describe('which shadow maps a frame draws', () => {
-  it('draws all at first, then only what changed: nothing at rest, two small maps for what moves, one for a visitor who has walked on', () => {
+  it('draws all at first, then only what changed: nothing at rest, two maps for what moves, and for a visitor who has walked on the one round them, or the two', () => {
     const { shadows, frame } = maps();
     shadows.follow(new Vector3(0, 5.7, 8));
-    expect(frame()).toEqual(['sun', 'sun-entrance', 'sun-front', 'sun-moving', 'sun-moving-entrance', 'sun-visitor']);
+    expect(frame()).toEqual(['sun', 'sun-entrance', 'sun-front', 'sun-moving', 'sun-moving-near', 'sun-visitor']);
     expect(frame()).toEqual([]);
     shadows.moved();
-    expect(frame()).toEqual(['sun-moving', 'sun-moving-entrance']);
+    expect(frame()).toEqual(['sun-moving', 'sun-moving-near']);
     shadows.follow(new Vector3(0, 5.7, 6));
     expect(frame()).toEqual([]);
     shadows.follow(new Vector3(0, 5.7, -4));
-    expect(frame()).toEqual(['sun-visitor']);
+    expect(frame()).toEqual(['sun-moving-near', 'sun-visitor']);
     shadows.changed();
     expect(frame()).toHaveLength(6);
   });
@@ -77,7 +77,8 @@ describe('which shadow maps a frame draws', () => {
     frame();
     const at = visitor.position.clone();
     shadows.follow(new Vector3(150, 180, 260));
-    expect(frame()).toEqual([]);
+    // The one for what moves stays with the people, at the edge of where they go.
+    expect(frame()).toEqual(['sun-moving-near']);
     expect(visitor.position).toEqual(at);
   });
 });

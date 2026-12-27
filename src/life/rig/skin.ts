@@ -26,6 +26,9 @@ const HALVES = [
 /** Shares of the full corner that a bent elbow takes on its inside and at its point, and an arm's thickness from the bone, metres. */
 const INSIDE = 1.3, POINT = 0.2, ARM = 0.04;
 
+/** How far a skirt swings for a thigh that is `ahead`, radians: a little farther than that, so that the knee stays under it, and hardly back again. */
+const fore = (ahead: number): number => 0.6 * ahead + 0.56 * Math.sqrt(ahead * ahead + 0.004);
+
 /** The joints of one figure at rest, ready for quick use. */
 export class Rig {
   readonly offsets = new Float32Array(JOINTS * 3);
@@ -35,6 +38,8 @@ export class Rig {
   private readonly undoPlace = new Float32Array(BONES * 3);
   readonly q = new Float32Array(BONES * 4);
   readonly p = new Float32Array(BONES * 3);
+  /** For each thigh how far it is ahead of the hips, and how far it leans to the left. */
+  private readonly lean = new Float64Array(4);
 
   constructor(readonly figure: Figure) {
     const at = bound(figure);
@@ -73,6 +78,7 @@ export class Rig {
       copy(p, j * 3, half * 3);
     }
     for (let side = 0; side < 2; side++) this.follow(side);
+    for (let side = 0; side < 2; side++) this.hang(side);
     // Things that hang: a bag from the shoulder blades, long hair and the belly.
     this.like(B.bag, B.spine2);
     this.like(B.hair, B.head);
@@ -114,37 +120,40 @@ export class Rig {
     copy(this.p, joint * 3, bone * 3);
   }
 
-  /** Half of the hand's roll goes to the forearm, and the skirt's bones lean out with the thigh. */
+  /** Half of the hand's roll goes to the forearm. */
   private follow(side: number): void {
-    const { q } = this, fore = (B.forearm + side * RIGHT_ARM) * 4, hand = (B.hand + side * RIGHT_ARM) * 4, twist = (B.twist + side) * 4;
+    const { q } = this, arm = (B.forearm + side * RIGHT_ARM) * 4, hand = (B.hand + side * RIGHT_ARM) * 4, twist = (B.twist + side) * 4;
     // The hand's turn seen from the forearm; only its roll about the bone (X) counts.
-    conjugate(q, fore, scratch);
+    conjugate(q, arm, scratch);
     multiply(scratch, 0, q, hand, scratch, 4);
     // The same turn can come with all four signs changed.
     const way = (scratch[7] ?? 1) < 0 ? -1 : 1, roll = Math.atan2(way * (scratch[4] ?? 0), way * (scratch[7] ?? 1));
     scratch[0] = Math.sin(roll / 2);
     scratch[1] = scratch[2] = 0;
     scratch[3] = Math.cos(roll / 2);
-    multiply(q, fore, scratch, 0, q, twist);
+    multiply(q, arm, scratch, 0, q, twist);
     copy(this.p, (B.forearm + side * RIGHT_ARM) * 3, (B.twist + side) * 3);
-    // How far the thigh has swung ahead of the hips.
-    const thigh = B.thigh + side * RIGHT_LEG;
+    // How far the thigh has swung ahead of the hips, and how far it leans to the left, beyond the build pose.
+    const i = (B.thigh + side * RIGHT_LEG) * 4, b = this.bind;
     conjugate(q, 0, scratch);
-    multiply(scratch, 0, q, thigh * 4, scratch, 4);
-    const x = scratch[4] ?? 0, y = scratch[5] ?? 0, z = scratch[6] ?? 0, ww = scratch[7] ?? 1;
-    const ahead = -Math.atan2(2 * (y * z + ww * x), 1 - 2 * (x * x + z * z));
-    // And how far it leans to the side, beyond the build pose.
-    const i = thigh * 4, b = this.bind, aside = (ww * z - x * y - ((b[i + 3] ?? 1) * (b[i + 2] ?? 0) - (b[i] ?? 0) * (b[i + 1] ?? 0))) * 2, sn = Math.sin(aside / 2), cs = Math.cos(aside / 2);
-    // In front the cloth goes along with a thigh that comes forward and hangs when it goes back; behind it is the other way round.
-    const soft = Math.sqrt(ahead * ahead + 0.004);
-    for (const [bone, by] of [[B.skirtFront + side, 0.56 * (ahead + soft) + 0.04 * ahead], [B.skirtBack + side, 0.54 * (ahead - soft) + 0.04 * ahead]] as const) {
-      const a = Math.sin(-by / 2), c = Math.cos(by / 2);
+    multiply(scratch, 0, q, i, scratch, 4);
+    const x = scratch[4] ?? 0, y = scratch[5] ?? 0, z = scratch[6] ?? 0, w = scratch[7] ?? 1;
+    this.lean[side * 2] = -Math.atan2(2 * (y * z + w * x), 1 - 2 * (x * x + z * z));
+    this.lean[side * 2 + 1] = (w * z - x * y - ((b[i + 3] ?? 1) * (b[i + 2] ?? 0) - (b[i] ?? 0) * (b[i + 1] ?? 0))) * 2;
+  }
+
+  /** The skirt's bones of one side lean out with its thigh. In front the cloth goes along with a thigh that comes forward and hangs when it goes back; behind it is the other way round. A leg that crosses to this side pushes it too. */
+  private hang(side: number): void {
+    const { q, lean } = this, ahead = lean[side * 2] ?? 0, aside = lean[side * 2 + 1] ?? 0, other = lean[2 - side * 2] ?? 0, leans = lean[3 - side * 2] ?? 0, sn = Math.sin(aside / 2), cs = Math.cos(aside / 2);
+    const cross = Math.min(1, Math.max(0, (side === 0 ? leans : -leans) - 0.05) / 0.2);
+    for (let behind = 0; behind < 2; behind++) {
+      const way = 1 - 2 * behind, own = fore(ahead * way), by = way * (own + cross * Math.max(0, fore(other * way) - own)), bone = (behind === 0 ? B.skirtFront : B.skirtBack) + side, a = Math.sin(-by / 2), c = Math.cos(by / 2);
       scratch[0] = a * cs;
       scratch[1] = -a * sn;
       scratch[2] = c * sn;
       scratch[3] = c * cs;
       multiply(q, 0, scratch, 0, q, bone * 4);
-      copy(this.p, thigh * 3, bone * 3);
+      copy(this.p, (B.thigh + side * RIGHT_LEG) * 3, bone * 3);
     }
   }
 

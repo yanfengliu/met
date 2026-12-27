@@ -1,130 +1,134 @@
 /**
- * The museum's visitors one by one, with whom they came. Late spring in New York: mostly denim, navy, white, grey, beige and black, with clear accents.
- * Nobody here is anyone. How people dress and stand together was looked at in photographs of the hall and the steps (P1 and P2 in docs/research/interior-images.md, 5 in docs/research/exterior-images.md); who wears what is a choice, made so that no two on one floor share face, hair and clothes.
- * Who sits on the steps carries nothing on the back or the hip and wears trousers or shorts.
+ * The museum's visitors one by one, with whom they came. Nobody here is anyone: who came with whom is a choice, after photographs of the hall and the steps (P1 and P2 in docs/research/interior-images.md,
+ * 31 in docs/research/exterior-images.md), and what each looks like and wears is drawn by weight from ./wardrobe-of.ts, always the same, so that no two on one floor share face, hair and clothes.
+ * Whoever sits, on the steps or on a bench, wears trousers or shorts and no long coat; on the steps they carry nothing on the back or the hip.
  */
 import { Dice } from '../sim/dice.js';
 import type { Habit, Party } from '../sim/group.js';
 import { dress, frameOf } from './dress.js';
-import type { Wearing } from './dress.js';
+import type { BuildName, Colour, Wearing } from './dress.js';
+import { FACES } from './faces.js';
 import type { Guise } from './guise.js';
+import { BAGS, DRESSED, DRESSES, LOWS, OVERS, SHOES, SHORTS, SKIRTS, TOPS } from './wardrobe-of.js';
+import type { Choice } from './wardrobe-of.js';
 
-type Group = readonly [Habit, ...Wearing[]];
-
-const OUTSIDE: readonly Group[] = [
-  ['sit',
-    { head: ['even', 'fair', 'parted', 'brown'], tall: 1.8, top: ['shirtM.checks', 'white', 'cobalt'], low: ['chinosM', 'khaki'], shoes: ['sneaker', 'white'] },
-    { head: ['soft', 'fair', 'ponytail', 'sand'], tall: 1.67, top: ['teeW.stripes', 'white', 'red'], low: ['jeansW', 'mid'], shoes: ['sneaker', 'white'], held: 'phone' }],
-  ['sit',
-    { head: ['round', 'warm', 'bob', 'black'], tall: 1.6, top: ['knitW', 'yellow'], low: ['jeansW', 'light'], shoes: ['sneaker', 'white'] },
-    { head: ['broad', 'deep', 'crew', 'black'], tall: 1.83, build: 'sturdy', top: ['hoodieM', 'grey'], low: ['jeansM', 'black'], shoes: ['sneaker', 'white'], held: 'phone' },
-    { head: ['fine', 'olive', 'wavy', 'chestnut'], tall: 1.7, top: ['underW', 'white'], over: ['jacketW', 'mid'], low: ['wideW', 'black'], shoes: ['sneaker', 'black'] }],
-  ['sit', { head: ['elder', 'pale', 'ring', 'silver'], tall: 1.74, build: 'round', top: ['shirtM', 'sky'], low: ['chinosM', 'stone'], shoes: ['loafer', 'brown'], glasses: 'clear', held: 'map' }],
-  ['sit',
-    { head: ['dame', 'pale', 'pixie', 'silver'], tall: 1.63, top: ['shirtW', 'white'], low: ['wideW', 'navy'], shoes: ['loafer', 'black'] },
-    { head: ['dame', 'fair', 'bob', 'grey'], tall: 1.58, build: 'round', top: ['knitW', 'lilac'], low: ['jeansW', 'indigo'], shoes: ['sneaker', 'white'], glasses: 'round' }],
-  ['sit',
-    { head: ['bearded', 'fair', 'tousled', 'chestnut'], tall: 1.84, top: ['teeM.badge', 'green', 'cream'], low: ['jeansM', 'light'], shoes: ['sneaker', 'white'] },
-    { head: ['broad', 'brown', 'curls', 'black'], tall: 1.77, top: ['teeM', 'yellow'], low: ['shortsM', 'navy'], shoes: ['sneaker', 'black'], glasses: 'dark' }],
-  ['sit', { head: ['soft', 'brown', 'bun', 'dark'], tall: 1.65, top: ['tuckedW', 'white'], low: ['wideW', 'olive'], shoes: ['sneaker', 'white'], glasses: 'dark', held: 'phone' }],
-  ['sit',
-    { head: ['soft', 'pale', 'long', 'chestnut'], tall: 1.69, build: 'slim', top: ['knitW.stripes', 'cream', 'navy'], low: ['jeansW', 'mid'], shoes: ['sneaker', 'white'] },
-    { head: ['even', 'fair', 'crew', 'blond'], tall: 1.86, top: ['sweatM', 'cobalt'], low: ['chinosM', 'navy'], shoes: ['sneaker', 'white'] },
-    { head: ['round', 'warm', 'long', 'black'], tall: 1.62, top: ['shirtW.pinstripes', 'white', 'cobalt'], low: ['jeansW', 'black'], shoes: ['sneaker', 'white'], held: 'phone' }],
-  ['sit',
-    { head: ['even', 'olive', 'curls', 'dark'], tall: 1.78, build: 'slim', top: ['shirtM', 'white'], low: ['jeansM', 'mid'], shoes: ['sneaker', 'white'] },
-    { head: ['fine', 'olive', 'long', 'dark'], tall: 1.68, top: ['teeW', 'pink'], low: ['wideW', 'cream'], shoes: ['sneaker', 'white'], glasses: 'dark' }],
-  ['sit', { head: ['bearded', 'tan', 'pressed', 'black'], tall: 1.76, build: 'sturdy', top: ['underM', 'white'], over: ['jacketM', 'olive', 'charcoal'], low: ['jeansM', 'indigo'], shoes: ['boot', 'brown'], hat: ['cap', 'navy'], held: 'phone' }],
-  ['sit',
-    { head: ['soft', 'fair', 'bob', 'blond'], tall: 1.71, top: ['underW', 'navy'], over: ['jacketW', 'white'], low: ['jeansW', 'light'], shoes: ['sneaker', 'white'] },
-    { head: ['broad', 'dark', 'crew', 'black'], tall: 1.85, top: ['shirtM', 'cobalt'], low: ['chinosM', 'stone'], shoes: ['sneaker', 'white'] }],
-  ['climb',
-    { head: ['senior', 'pale', 'parted', 'white'], tall: 1.77, top: ['shirtM.checks', 'white', 'red'], low: ['chinosM', 'khaki'], shoes: ['derby', 'brown'], hangs: 'camera' },
-    { head: ['dame', 'pale', 'bob', 'white'], tall: 1.64, top: ['underW', 'white'], over: ['trenchW', 'khaki'], low: ['jeansW', 'black'], shoes: ['loafer', 'black'] }],
-  ['climb', { head: ['fine', 'fair', 'long', 'brown'], tall: 1.72, build: 'slim', top: ['dressW.flowers', 'red', 'cream'], shoes: ['sneaker', 'white'], bag: ['tote', 'cream'], glasses: 'dark' }],
-  ['climb',
-    { head: ['even', 'warm', 'parted', 'black'], tall: 1.74, top: ['sweatM.badge', 'grey', 'navy'], low: ['jeansM', 'indigo'], shoes: ['sneaker', 'white'], bag: ['backpack', 'navy'], glasses: 'clear' },
-    { head: ['round', 'warm', 'ponytail', 'black'], tall: 1.61, top: ['tuckedW.stripes', 'white', 'navy'], low: ['skirtW', 'green'], shoes: ['sneaker', 'white'], held: 'phone' }],
-  ['climb', { head: ['broad', 'dark', 'curls', 'black'], tall: 1.8, top: ['teeM', 'red'], low: ['jeansM', 'black'], shoes: ['sneaker', 'white'], bag: ['backpack', 'charcoal'] }],
-  ['climb',
-    { head: ['soft', 'tan', 'bun', 'black'], tall: 1.66, build: 'round', top: ['teeW.stripes', 'white', 'cobalt'], low: ['jeansW', 'mid'], shoes: ['sneaker', 'white'], bag: ['tote', 'cream'] },
-    { head: ['child', 'tan', 'plaits', 'black'], tall: 1.22, top: ['teeM', 'yellow'], low: ['jeansM', 'light'], shoes: ['sneaker', 'pink'] },
-    { head: ['child', 'tan', 'mop', 'black'], tall: 1.34, top: ['teeM.stripes', 'white', 'green'], low: ['shortsM', 'navy'], shoes: ['sneaker', 'white'] }],
-  ['plaza',
-    { head: ['fine', 'brown', 'long', 'black'], tall: 1.69, top: ['underW', 'yellow'], over: ['jacketW', 'light'], low: ['jeansW', 'white'], shoes: ['sneaker', 'white'], held: 'phone' },
-    { head: ['round', 'brown', 'wavy', 'dark'], tall: 1.63, top: ['dressW', 'cobalt'], shoes: ['sneaker', 'white'], bag: ['across', 'tan'] }],
-  ['plaza', { head: ['bearded', 'fair', 'parted', 'brown'], tall: 1.82, top: ['underM.stripes', 'white', 'navy'], over: ['jacketM', 'navy', 'black'], low: ['chinosM', 'stone'], shoes: ['derby', 'brown'], hangs: 'camera' }],
-  ['plaza',
-    { head: ['even', 'fair', 'tousled', 'blond'], tall: 1.88, build: 'slim', top: ['teeM.stripes', 'white', 'navy'], low: ['shortsM', 'navy'], shoes: ['sneaker', 'white'], held: 'phone' },
-    { head: ['soft', 'fair', 'ponytail', 'blond'], tall: 1.73, top: ['tuckedW', 'pink'], low: ['skirtW', 'navy'], shoes: ['sneaker', 'white'], glasses: 'dark', bag: ['across', 'black'] }],
-  ['plaza',
-    { head: ['broad', 'fair', 'crew', 'brown'], tall: 1.79, build: 'stout', top: ['shirtM', 'sky'], low: ['jeansM', 'mid'], shoes: ['sneaker', 'grey'], bag: ['backpack', 'red'] },
-    { head: ['soft', 'fair', 'wavy', 'brown'], tall: 1.68, top: ['tuckedW', 'white'], low: ['wideW', 'rust'], shoes: ['sneaker', 'white'] },
-    { head: ['child', 'fair', 'mop', 'sand'], tall: 1.18, top: ['teeM', 'red'], low: ['shortsM', 'khaki'], shoes: ['sneaker', 'cobalt'] }],
-  ['plaza',
-    { head: ['even', 'deep', 'crew', 'black'], tall: 1.81, top: ['sweatM', 'green'], low: ['chinosM', 'khaki'], shoes: ['sneaker', 'white'], held: 'cup' },
-    { head: ['soft', 'deep', 'bun', 'black'], tall: 1.7, top: ['underW', 'white'], over: ['trenchW', 'beige'], low: ['jeansW', 'black'], shoes: ['boot', 'black'] }],
-  ['plaza', { head: ['round', 'pale', 'bob', 'sand'], tall: 1.6, build: 'round', top: ['knitW', 'pink'], low: ['jeansW', 'indigo'], shoes: ['sneaker', 'white'], hat: ['bucket', 'cream'], held: 'map' }],
-  ['plaza',
-    { head: ['senior', 'tan', 'parted', 'grey'], tall: 1.73, build: 'round', top: ['shirtM', 'pink'], low: ['chinosM', 'navy'], shoes: ['loafer', 'brown'], glasses: 'clear' },
-    { head: ['dame', 'tan', 'bob', 'dark'], tall: 1.59, top: ['tuckedW', 'cobalt'], low: ['pleatedW', 'cream'], shoes: ['loafer', 'tan'], hat: ['sun', 'beige'] }],
-  ['pass', { head: ['even', 'olive', 'parted', 'dark'], tall: 1.83, top: ['shirtM', 'white'], low: ['chinosM', 'charcoal'], shoes: ['derby', 'black'], held: 'phone' }],
-  ['pass',
-    { head: ['fine', 'pale', 'bob', 'dark'], tall: 1.71, top: ['underW', 'black'], over: ['trenchW', 'olive'], low: ['jeansW', 'indigo'], shoes: ['boot', 'brown'] },
-    { head: ['soft', 'dark', 'pixie', 'black'], tall: 1.74, top: ['knitW', 'red'], low: ['wideW', 'black'], shoes: ['sneaker', 'white'], bag: ['tote', 'black'] }],
-  ['pass', { head: ['round', 'tan', 'ponytail', 'dark'], tall: 1.65, top: ['teeW', 'white'], low: ['jeansW', 'black'], shoes: ['sneaker', 'black'], bag: ['backpack', 'teal'] }],
-  ['pass',
-    { head: ['bearded', 'pale', 'tousled', 'red'], tall: 1.79, top: ['teeM', 'cobalt'], low: ['shortsM', 'khaki'], shoes: ['sneaker', 'white'] },
-    { head: ['child', 'pale', 'plaits', 'red'], tall: 1.15, top: ['teeM.stripes', 'white', 'pink'], low: ['jeansM', 'mid'], shoes: ['sneaker', 'red'] }],
-  ['pass', { head: ['broad', 'brown', 'pressed', 'black'], tall: 1.87, build: 'sturdy', top: ['hoodieM', 'red'], low: ['jeansM', 'indigo'], shoes: ['sneaker', 'white'], hat: ['cap', 'black'] }],
-  ['pass', { head: ['dame', 'fair', 'pixie', 'grey'], tall: 1.66, build: 'slim', top: ['shirtW', 'cobalt'], low: ['wideW', 'cream'], shoes: ['sneaker', 'white'], bag: ['tote', 'navy'], glasses: 'round' }],
+/** Who came together: m a man, w a woman, e and l an old man and an old woman, c a child. */
+const OUTSIDE: readonly (readonly [Habit, string])[] = [
+  ['sit', 'mw wwm ww el m wmm wc w mw wwm ww mm mwc m wwmm lw mw w wwm mw'],
+  ['climb', 'el w mw wcc m mw mwm'],
+  ['visit', 'mw w wm m ww mwc el m w mw'],
+  ['plaza', 'ww m mw mwc w el wm m'],
+  ['pass', 'm mw w mc m w ww m'],
 ];
-
-const HALL: readonly Group[] = [
-  ['staff', { head: ['broad', 'deep', 'curls', 'black'], tall: 1.82, top: ['sweatM', 'navy'], low: ['chinosM', 'charcoal'], shoes: ['derby', 'black'], hangs: 'lanyard' }],
-  ['staff', { head: ['fine', 'warm', 'bob', 'black'], tall: 1.66, top: ['knitW', 'navy'], low: ['jeansW', 'black'], shoes: ['loafer', 'black'], hangs: 'lanyard', glasses: 'round' }],
-  ['desk', { head: ['soft', 'olive', 'wavy', 'dark'], tall: 1.67, top: ['underW', 'pink'], over: ['jacketW', 'white'], low: ['wideW', 'olive'], shoes: ['sneaker', 'white'], held: 'map' }],
-  ['desk',
-    { head: ['even', 'warm', 'parted', 'black'], tall: 1.75, top: ['shirtM.checks', 'white', 'navy'], low: ['jeansM', 'black'], shoes: ['sneaker', 'white'], bag: ['backpack', 'charcoal'] },
-    { head: ['round', 'warm', 'long', 'black'], tall: 1.62, top: ['teeW', 'yellow'], low: ['jeansW', 'mid'], shoes: ['sneaker', 'white'] }],
-  ['desk', { head: ['elder', 'tan', 'ring', 'grey'], tall: 1.72, build: 'stout', top: ['sweatM', 'burgundy'], low: ['chinosM', 'stone'], shoes: ['loafer', 'brown'], glasses: 'clear' }],
-  ['desk', { head: ['round', 'deep', 'pixie', 'black'], tall: 1.7, top: ['dressW', 'green'], shoes: ['sneaker', 'white'], bag: ['across', 'brown'] }],
-  ['talk',
-    { head: ['bearded', 'olive', 'curls', 'black'], tall: 1.8, top: ['underM', 'white'], over: ['jacketM', 'charcoal', 'black'], low: ['jeansM', 'indigo'], shoes: ['boot', 'black'] },
-    { head: ['fine', 'fair', 'bob', 'chestnut'], tall: 1.7, top: ['knitW.stripes', 'cream', 'navy'], low: ['jeansW', 'white'], shoes: ['sneaker', 'white'], bag: ['tote', 'cream'] },
-    { head: ['soft', 'pale', 'pixie', 'blond'], tall: 1.64, top: ['shirtW', 'sky'], low: ['wideW', 'navy'], shoes: ['loafer', 'brown'] }],
-  ['talk',
-    { head: ['even', 'fair', 'tousled', 'sand'], tall: 1.84, build: 'slim', top: ['hoodieM', 'mint'], low: ['jeansM', 'mid'], shoes: ['sneaker', 'white'] },
-    { head: ['round', 'warm', 'ponytail', 'black'], tall: 1.59, top: ['teeW.stripes', 'white', 'green'], low: ['jeansW', 'black'], shoes: ['sneaker', 'white'] },
-    { head: ['broad', 'tan', 'parted', 'black'], tall: 1.76, top: ['teeM', 'white'], low: ['chinosM', 'olive'], shoes: ['sneaker', 'black'], bag: ['backpack', 'navy'] },
-    { head: ['soft', 'fair', 'long', 'blond'], tall: 1.72, top: ['underW', 'white'], over: ['jacketW', 'indigo'], low: ['skirtW', 'red'], shoes: ['sneaker', 'white'], held: 'phone' }],
-  ['talk',
-    { head: ['senior', 'fair', 'parted', 'silver'], tall: 1.8, top: ['underM', 'navy'], over: ['jacketM', 'beige', 'brown'], low: ['chinosM', 'navy'], shoes: ['derby', 'brown'] },
-    { head: ['dame', 'fair', 'bob', 'white'], tall: 1.62, top: ['underW', 'white'], over: ['trenchW', 'navy'], low: ['jeansW', 'indigo'], shoes: ['loafer', 'black'] },
-    { head: ['dame', 'warm', 'bun', 'grey'], tall: 1.57, build: 'round', top: ['knitW', 'teal'], low: ['wideW', 'black'], shoes: ['loafer', 'black'], glasses: 'round' }],
-  ['look', { head: ['even', 'brown', 'curls', 'black'], tall: 1.79, build: 'slim', top: ['teeM.badge', 'black', 'cream'], low: ['jeansM', 'light'], shoes: ['sneaker', 'white'], hangs: 'camera' }],
-  ['look',
-    { head: ['fine', 'pale', 'wavy', 'red'], tall: 1.68, top: ['dressW.flowers', 'navy', 'cream'], shoes: ['sneaker', 'white'], bag: ['across', 'tan'] },
-    { head: ['bearded', 'fair', 'parted', 'dark'], tall: 1.81, build: 'sturdy', top: ['shirtM', 'rust'], low: ['jeansM', 'black'], shoes: ['boot', 'brown'], held: 'phone' }],
-  ['look',
-    { head: ['broad', 'warm', 'crew', 'black'], tall: 1.74, top: ['sweatM', 'sky'], low: ['jeansM', 'indigo'], shoes: ['sneaker', 'white'] },
-    { head: ['child', 'warm', 'plaits', 'black'], tall: 1.2, top: ['teeM.stripes', 'white', 'red'], low: ['jeansM', 'light'], shoes: ['sneaker', 'white'] }],
-  ['look', { head: ['fine', 'tan', 'bun', 'chestnut'], tall: 1.69, top: ['tuckedW', 'red'], low: ['wideW', 'cream'], shoes: ['sneaker', 'white'], held: 'phone' }],
-  ['look',
-    { head: ['round', 'olive', 'long', 'brown'], tall: 1.65, top: ['shirtW.pinstripes', 'white', 'navy'], low: ['jeansW', 'light'], shoes: ['sneaker', 'white'], held: 'map' },
-    { head: ['soft', 'deep', 'ponytail', 'black'], tall: 1.71, top: ['tuckedW', 'yellow'], low: ['pleatedW', 'navy'], shoes: ['loafer', 'black'] }],
-  ['cross',
-    { head: ['even', 'pale', 'crew', 'brown'], tall: 1.85, top: ['shirtM', 'white'], low: ['chinosM', 'navy'], shoes: ['sneaker', 'white'] },
-    { head: ['fine', 'pale', 'long', 'blond'], tall: 1.74, build: 'slim', top: ['teeW', 'black'], low: ['wideW', 'cream'], shoes: ['sneaker', 'white'], held: 'phone' }],
-  ['cross', { head: ['broad', 'dark', 'crew', 'black'], tall: 1.84, top: ['underM', 'white'], over: ['jacketM', 'cobalt', 'black'], low: ['chinosM', 'stone'], shoes: ['sneaker', 'white'] }],
-  ['cross',
-    { head: ['dame', 'brown', 'bun', 'silver'], tall: 1.58, build: 'round', top: ['tuckedW', 'coral'], low: ['wideW', 'brown'], shoes: ['loafer', 'tan'] },
-    { head: ['elder', 'brown', 'ring', 'white'], tall: 1.7, top: ['shirtM', 'cream'], low: ['chinosM', 'brown'], shoes: ['derby', 'brown'], glasses: 'clear' }],
-  ['cross', { head: ['soft', 'fair', 'ponytail', 'chestnut'], tall: 1.69, top: ['underW', 'white'], over: ['jacketW', 'black'], low: ['jeansW', 'mid'], shoes: ['sneaker', 'red'], held: 'phone' }],
-  ['cross',
-    { head: ['round', 'dark', 'bun', 'black'], tall: 1.68, top: ['knitW', 'pink'], low: ['jeansW', 'mid'], shoes: ['sneaker', 'white'], bag: ['backpack', 'black'] },
-    { head: ['child', 'dark', 'mop', 'black'], tall: 1.26, top: ['teeM', 'cobalt'], low: ['shortsM', 'khaki'], shoes: ['sneaker', 'white'] }],
+const HALL: readonly (readonly [Habit, string])[] = [
+  ['staff', 'm w'],
+  ['desk', 'w mw e w mm'],
+  ['ticket', 'mw w m'],
+  ['bench', 'el w mw'],
+  ['talk', 'mww mwmw elw mw wwm'],
+  ['look', 'm wm mc w ww m wm w el mwc w m mw'],
+  ['cross', 'mw le w wc mm m wm'],
 ];
+type Who = 'm' | 'w' | 'e' | 'l' | 'c';
+
+type Skin = Wearing['head'][1];
+type Hair = Wearing['head'][3];
+const SKINS: readonly (readonly [number, Skin])[] = [[15, 'pale'], [30, 'fair'], [18, 'warm'], [13, 'olive'], [9, 'tan'], [7, 'brown'], [5, 'deep'], [3, 'dark']];
+const LIGHT_HAIR: readonly (readonly [number, Hair])[] = [[30, 'brown'], [26, 'dark'], [16, 'chestnut'], [12, 'sand'], [8, 'blond'], [4, 'red'], [4, 'grey']], DARK_HAIR: readonly (readonly [number, Hair])[] = [[60, 'black'], [40, 'dark']];
+const CUTS: Readonly<Record<Who, readonly (readonly [number, Wearing['head'][2]])[]>> = {
+  m: [[30, 'parted'], [28, 'crew'], [18, 'tousled'], [14, 'pressed'], [10, 'curls']], w: [[24, 'long'], [20, 'bob'], [20, 'ponytail'], [16, 'wavy'], [14, 'bun'], [6, 'pixie']],
+  e: [[1, 'ring'], [1.4, 'parted']], l: [[4, 'bob'], [3, 'pixie'], [2, 'bun']], c: [[1, 'mop'], [1, 'plaits']],
+};
+const BUILDS: Readonly<Record<'man' | 'woman', readonly (readonly [number, BuildName])[]>> = {
+  man: [[22, 'slim'], [36, 'medium'], [18, 'sturdy'], [13, 'stout'], [11, 'round']], woman: [[24, 'slim'], [40, 'medium'], [24, 'round'], [6, 'sturdy'], [6, 'stout']],
+};
+/** Heights of adults: the middle and the spread, metres. */
+const TALL: Readonly<Record<Exclude<Who, 'c'>, readonly [number, number]>> = { m: [1.765, 0.075], w: [1.635, 0.068], e: [1.71, 0.055], l: [1.585, 0.05] };
+
+/** Coats that are carried. */
+const COATS: readonly (readonly [number, Colour])[] = [[34, 'black'], [20, 'navy'], [14, 'charcoal'], [14, 'khaki'], [10, 'olive'], [8, 'grey']];
+const PALE: readonly string[] = ['white', 'cream', 'beige', 'sky', 'stone', 'pink', 'yellow'];
+
+function draw<T>(list: readonly (readonly [number, T])[], dice: Dice): T {
+  let sum = list.reduce((a, [w]) => a + w, 0) * dice.next();
+  const last = list[list.length - 1];
+  if (last === undefined) throw new Error('Nothing to draw from');
+  return (list.find(([w]) => (sum -= w) < 0) ?? last)[1];
+}
+/** A garment with its colours. */
+function pick<T extends string, C extends string>(list: readonly Choice<T, C>[], dice: Dice): readonly [T, C, Colour?] {
+  const [garment, colours] = draw(list.map(([w, g, c]) => [w, [g, c] as const] as const), dice), c = dice.pick(colours);
+  return typeof c === 'string' ? [garment, c] : [garment, c[0], c[1]];
+}
+
+/** Under a hat hair lies close; what stands off the head would come through its cloth. */
+function covered([face, skin, cut, tone]: Wearing['head']): Wearing['head'] {
+  return [face, skin, face === 'round' || face === 'dame' ? (cut === 'pixie' || cut === 'bun' ? 'bob' : cut) : cut === 'crew' ? cut : 'pressed', tone];
+}
+
+/** Someone dressed for `habit`. */
+function someone(who: Who, habit: Habit, dice: Dice): Wearing {
+  const sits = habit === 'sit', out = sits || ['plaza', 'climb', 'visit', 'pass'].includes(habit), woman = who === 'w' || who === 'l', kind = woman ? 'woman' : 'man', old = who === 'e' || who === 'l';
+  const hair = draw(CUTS[who], dice), skin = draw(SKINS, dice), pale = skin === 'pale' || skin === 'fair' || (skin === 'olive' && dice.chance(0.4));
+  // Curls belong to the darker heads here, as the only style of short ones.
+  const cut = who === 'm' && (skin === 'deep' || skin === 'dark') ? dice.pick(['curls', 'crew'] as const) : hair, tone = old ? dice.pick(['silver', 'grey', 'white', 'grey'] as const) : draw(pale ? LIGHT_HAIR : DARK_HAIR, dice);
+  const face = who === 'c' ? 'child' : who === 'l' ? 'dame' : who === 'e' ? (cut === 'ring' ? 'elder' : 'senior') : woman ? dice.pick(['soft', 'fine', 'round'] as const) : dice.pick(['even', 'bearded', 'broad'] as const);
+  const [middle, spread] = who === 'c' ? [1.26, 0.08] : TALL[who], bell = dice.next() + dice.next() + dice.next() - 1.5, tall = Math.round(100 * Math.min(1.95, Math.max(who === 'c' ? 1.12 : 1.5, middle + 2 * spread * bell))) / 100;
+  const head = [face, skin, cut, tone] as const, build = who === 'c' ? {} : { build: draw(BUILDS[kind], dice) };
+  if (who === 'c') {
+    const low = dice.chance(0.35) ? pick([SHORTS], dice) : pick([[1, 'jeansM', ['indigo', 'mid', 'light']]], dice);
+    return { head, tall, top: pick([[3, 'teeM', ['red', 'yellow', 'navy', 'white', 'teal', 'grey']], [3, 'teeM.stripes', [['white', 'navy'], ['white', 'red'], ['grey', 'navy']]], [2, 'hoodieM', ['navy', 'red', 'grey', 'green']]], dice), low: [low[0], low[1]], shoes: ['sneaker', dice.pick(['white', 'navy', 'red', 'grey', 'black'] as const)] };
+  }
+  const extra: { -readonly [K in 'glasses' | 'hat' | 'held' | 'coat' | 'bag' | 'hangs']?: NonNullable<Wearing[K]> } = {};
+  if (dice.chance(old ? 0.55 : 0.17)) extra.glasses = woman ? dice.pick(['round', 'clear'] as const) : 'clear';
+  else if (out && dice.chance(0.17)) extra.glasses = 'dark';
+  if (habit === 'staff') return { head, tall, ...build, top: [woman ? 'knitW' : 'sweatM', 'navy'], low: woman ? ['jeansW', 'black'] : ['chinosM', 'charcoal'], shoes: woman ? ['loafer', 'black'] : ['derby', 'black'], hangs: 'lanyard' };
+  if (!sits && dice.chance(woman ? 0.5 : 0.36)) extra.bag = pick(BAGS[kind], dice).slice(0, 2) as unknown as NonNullable<Wearing['bag']>;
+  if (!out && habit !== 'bench' && (extra.bag === undefined || extra.bag[0] === 'backpack') && dice.chance(0.2)) Object.assign(extra, { held: 'coat', coat: draw(COATS, dice) });
+  else if (extra.bag === undefined || extra.bag[0] === 'across') {
+    const held = dice.next();
+    if (held < 0.34) extra.held = 'phone';
+    else if (held < (habit === 'look' || habit === 'desk' ? 0.5 : 0.4)) extra.held = 'map';
+    else if (held < 0.47 && out && !sits && !woman) extra.held = 'cup';
+    else if (held < 0.55 && !sits && !woman && extra.bag === undefined) extra.hangs = 'camera';
+  }
+  if (face === 'bearded' || face === 'broad' ? dice.chance(0.2) : face === 'round' ? dice.chance(out ? 0.12 : 0) : face === 'dame' ? dice.chance(out ? 0.3 : 0) : false) extra.hat = [face === 'round' ? 'bucket' : face === 'dame' ? 'sun' : 'cap', dice.pick(face === 'dame' || face === 'round' ? (['beige', 'cream', 'navy'] as const) : (['black', 'navy', 'olive', 'charcoal'] as const))];
+  const skirt = woman && !sits && dice.chance(0.16), shorts = !woman && out && dice.chance(0.13), shoes = pick(shorts ? SHOES.man.slice(0, 2) : SHOES[kind], dice), worn = { head: extra.hat === undefined ? head : covered(head), tall, ...build, shoes: [shoes[0], shoes[1]] as const, ...extra };
+  if (woman && !sits && dice.chance(DRESSED)) return { ...worn, top: pick(DRESSES, dice) };
+  const low = pick(skirt ? SKIRTS : shorts ? [SHORTS] : LOWS[kind], dice), { often, list, under } = OVERS[kind];
+  const over = !shorts && dice.chance(often), another = (): Wearing['top'] => pick(over ? under : TOPS[kind], dice), first = another();
+  // In the hall fewer wear something pale on top than in the sun.
+  const top = skirt && !over ? pick<Wearing['top'][0], Wearing['top'][1]>([[1, 'tuckedW', ['white', 'black', 'navy', 'cream', 'rust']], [1, 'tuckedW.stripes', [['white', 'navy']]]], dice) : !out && !over && PALE.includes(first[1]) && dice.chance(0.55) ? another() : first;
+  const coat = over ? pick(list, dice) : undefined;
+  // A long coat is cut for trousers: a skirt would come through it.
+  return { ...worn, top, ...(coat === undefined ? {} : { over: coat }), low: coat?.[0] === 'trenchW' && skirt ? ['wideW', 'black'] : [low[0], low[1]] };
+}
+
+/** The same person for a seat: a skirt, a dress or a long coat would have to lie down on the lap and the tread, and the cloth here only swings. No dice are thrown for it, so nobody else changes. */
+function seated(w: Wearing): Wearing {
+  if (w.over?.[0] === 'trenchW') return { ...w, over: ['jacketW', w.over[1]] };
+  if (w.low === undefined) return { ...w, top: ['knitW', w.top[1]], low: ['wideW', 'black'] };
+  return SKIRTS.some(([, skirt]) => skirt === w.low?.[0]) ? { ...w, low: ['wideW', w.low[1] === 'black' ? 'navy' : 'black'] } : w;
+}
+
+/** Whoever wears a coat does not carry another. No dice are thrown for this either. */
+function oneCoat(w: Wearing): Wearing {
+  const { held, coat, ...rest } = w;
+  return held === 'coat' && coat !== undefined && w.over !== undefined ? rest : w;
+}
+
+/** What one sees first: face, hair, each piece of clothing with its colour, and a hat. */
+const looks = (w: Wearing): readonly string[] => [w.head[0], `${w.head[2]} ${w.head[3]}`, (w.over ?? w.top).join(' '), w.low?.join(' ') ?? '', w.hat?.join(' ') ?? ''];
+/** Whether two would pass for doubles: the same clothes, or all but one of the first four. */
+const alike = (a: readonly string[], b: readonly string[]): boolean => (a[2] === b[2] && a[3] === b[3]) || [0, 1, 2, 3].filter((k) => a[k] === b[k]).length > 2;
+/** Colours that look the same from across a street, by the name of the one they pass for. */
+const SAME: Readonly<Partial<Record<string, string>>> = { khaki: 'beige', stone: 'beige', cream: 'beige', yellow: 'beige', charcoal: 'black', cobalt: 'navy' };
+const shade = (top: string): string => SAME[top.split(' ')[1] ?? ''] ?? top.split(' ')[1] ?? '';
+/** Whether there are enough like this one on their floor: a double, somebody of their own party in a top of the same shade, one of the last six people in it (two for black), or three others in the very same. */
+const enough = (a: readonly string[], seen: readonly (readonly string[])[], party: number): boolean => {
+  const [, , top = ''] = a, own = shade(top), like = (last: number): number => (last === 0 ? 0 : seen.slice(-last).filter((b) => shade(b[2] ?? '') === own).length);
+  return seen.some((b) => alike(a, b)) || like(party) > 0 || like(6) > (own === 'black' ? 1 : 0) || seen.filter((b) => top === b[2]).length > 2;
+};
 
 export interface Member {
   readonly wearing: Wearing;
@@ -134,14 +138,36 @@ export interface Member {
 
 /** Everyone in the order the crowd numbers them, and the groups they came in. The same people every day: a seed only changes where they go. */
 export function company(): { readonly members: readonly Member[]; readonly parties: readonly Party[] } {
-  const members: Member[] = [], dice = new Dice(1870);
-  const parties = [...OUTSIDE, ...HALL].map(([habit, ...list]): Party => ({
-    habit, members: list.map((wearing) => {
-      const guise = dress(wearing, dice), face = wearing.head[0], old = face === 'elder' || face === 'dame' || face === 'senior';
-      members.push({ wearing, guise, habit });
-      // People hurry along the avenue and stroll in the hall.
-      return frameOf(wearing, guise, dice.range(1.12, 1.34) * (old ? 0.84 : 1) * (habit === 'pass' ? 1.08 : ['cross', 'look', 'talk', 'desk'].includes(habit) ? 0.92 : 1));
-    }),
-  }));
+  const members: Member[] = [], parties: Party[] = [], dice = new Dice(1870), wear = new Dice(1880);
+  for (const floor of [OUTSIDE, HALL]) {
+    const seen: (readonly string[])[] = [], heads = new Set<string>();
+    for (const [habit, list] of floor)
+      for (const party of list.split(' '))
+        parties.push({ habit, members: Array.from(party, (who, k) => {
+          let wearing = someone(who as Who, habit, dice);
+          for (let i = 0; i < 60 && habit !== 'staff' && enough(looks(wearing), seen, k); i++) wearing = someone(who as Who, habit, dice);
+          wearing = oneCoat(habit === 'sit' || habit === 'bench' ? seated(wearing) : wearing);
+          // The same hat over the same top makes a double too, for from behind one sees little else.
+          const { hat } = wearing, [, , top, , own] = looks(wearing);
+          if (hat !== undefined && seen.some((b) => b[2] === top && b[4] === own)) wearing = { ...wearing, hat: [hat[0], hat[1] === 'black' ? 'navy' : 'black'] };
+          // In the shade even different colours of hair can look alike above the same face. Vary the outline while there is a spare cut.
+          const [face, skin, cut, tone] = wearing.head, key = (style: string): string => `${face} ${skin} ${style}`;
+          if (hat === undefined && heads.has(key(cut)) && (who === 'm' || who === 'w')) {
+            for (const [, style] of CUTS[who]) {
+              if (heads.has(key(style))) continue;
+              const change: Wearing = { ...wearing, head: [face, skin, style, tone] }, look = looks(change);
+              if (seen.some((b) => alike(look, b))) continue;
+              wearing = change;
+              break;
+            }
+          }
+          if (hat === undefined) heads.add(key(wearing.head[2]));
+          seen.push(looks(wearing));
+          const guise = dress(wearing, dice, wear), old = FACES[wearing.head[0]].face.age > 0.5;
+          members.push({ wearing, guise, habit });
+          // People hurry along the avenue and stroll in the hall.
+          return frameOf(wearing, guise, dice.range(1.1, 1.36) * (old ? 0.84 : 1) * (habit === 'pass' ? 1.08 : ['cross', 'look', 'talk', 'desk', 'ticket'].includes(habit) ? 0.92 : 1));
+        }) });
+  }
   return { members, parties };
 }

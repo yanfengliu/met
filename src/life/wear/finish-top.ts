@@ -5,7 +5,7 @@ import type { Hit } from '../body/tube.js';
 import { SLOT } from '../draw/mesh.js';
 import type { MeshBuilder } from '../draw/mesh.js';
 import { chart } from '../draw/atlas.js';
-import type { Rect } from '../draw/atlas.js';
+import type { Rect, Sheet } from '../draw/atlas.js';
 import type { V3 } from '../rig/skeleton.js';
 import type { Weights } from '../rig/weights.js';
 import { Shoulders, button, collar, hood } from './collar.js';
@@ -29,7 +29,7 @@ export interface TopLook {
   readonly hood?: number;
   /** Buttons down the front: metres from the neckline to the first, between two, how many, and metres to the side of the middle. */
   readonly buttons?: readonly [first: number, every: number, count: number, side: number];
-  /** Worn under something that ends at this height: only what shows between its edges and below it is kept. `shut`: under something buttoned, so only the neck shows. */
+  /** Worn under something whose settled hem hangs at this height at most: only what shows between its edges and below it is kept. `shut`: under something buttoned, so only the neck shows. */
   readonly under?: { readonly hem: number; readonly shut: boolean };
 }
 
@@ -41,8 +41,8 @@ const SHOWS = { neck: 19, chest: 11 };
 /** Rows of the yoke that a jacket's collar leaves open. */
 const NECK_ROWS = 6;
 
-export function finishTop(body: Body, w: Weights, hung: Hung, cut: TopCut, look: TopLook, layer: number, print?: Print): Part {
-  if (look.under !== undefined) recede(hung, body);
+export function finishTop(body: Body, w: Weights, hung: Hung, cut: TopCut, look: TopLook, layer: number, print?: Print, like?: Sheet): Part {
+  if (look.under !== undefined) for (const x of [hung.x, hung.folds.settled]) recede(hung, x, body);
   const { yoke, trunk, sleeves, x, garment } = hung, slot = SLOT[look.slot];
   const paint = topPaint(hung, {
     ...look.style, armpit: body.armpit, ...(print === undefined ? {} : { print }),
@@ -53,17 +53,17 @@ export function finishTop(body: Body, w: Weights, hung: Hung, cut: TopCut, look:
     const around = solids.map((s) => grown(s, cut.over * 0.5));
     return (p, n) => skyLeft(around, p, n);
   };
-  const hold = (p: V3): ReturnType<Weights['top']> => w.top(p), shade = sky(body.trunk, body.neck, ...(cut.bottom < body.crotch ? body.thigh : [])), shadeSleeve = sky(...body.upperArm, ...body.forearm);
+  const long = cut.bottom < body.crotch, hold = (p: V3): ReturnType<Weights['top']> => w.top(p, false, long), shade = sky(body.trunk, body.neck, ...(long ? body.thigh : [])), shadeSleeve = sky(...body.upperArm, ...body.forearm);
   const holdSleeve = (p: V3): ReturnType<Weights['top']> => w.top(p, true);
   const hidden = (at: number, all: number, shows: number): boolean => at >= shows && at < all - shows;
   const pieces: Piece[] = [
-    { strip: yoke, rect: YOKE, paint: paint.yoke, hold, shade, ...(look.under !== undefined ? { skip: (i: number, j: number) => hidden((RING / 2 + j) % RING, RING, i < NECK_ROWS ? SHOWS.neck : look.under?.shut === true ? 5 : SHOWS.chest) } : {}) },
-    { strip: trunk, rect: BODY, paint: paint.trunk, hold, shade, ...(look.under !== undefined ? { skip: (i: number, j: number) => look.under?.shut === true || (hidden((TRUNK / 2 + j) % TRUNK, TRUNK, SHOWS.chest) && (x[idAt(trunk, i, j) * 3 + 1] ?? 0) > (look.under?.hem ?? 0) + 0.05) } : {}) },
+    { strip: yoke, rect: YOKE, paint: paint.yoke, hold, shade, joined: [false, true], ...(look.under !== undefined ? { skip: (i: number, j: number, _toRow: number, toCol: number) => [j, toCol].every((c) => hidden((RING / 2 + c) % RING, RING, i < NECK_ROWS ? SHOWS.neck : look.under?.shut === true ? 5 : SHOWS.chest)) } : {}) },
+    { strip: trunk, rect: BODY, paint: paint.trunk, hold, shade, joined: [true, false], hangs: !long, ...(look.under !== undefined ? { skip: (_i: number, j: number, toRow: number, toCol: number) => look.under?.shut === true || [j, toCol].every((c) => hidden((TRUNK / 2 + c) % TRUNK, TRUNK, SHOWS.chest) && (x[idAt(trunk, toRow, c) * 3 + 1] ?? 0) > (look.under?.hem ?? 0) + 0.05) } : {}) },
   ];
   if (look.under === undefined) sleeves.forEach((strip, k) => pieces.push({ strip, rect: ARMS[k === 0 ? 0 : 1], paint: paint.sleeve, hold: holdSleeve, shade: shadeSleeve }));
   const neck = [body.trunk, body.neck].map((s) => grown(s, cut.over));
   const sewn = { slot, sheet: layer, hold, ...(print === undefined ? {} : { print: (ring: number, d: number) => chart(YOKE, yoke.rows - 1, yoke.closed ? yoke.cols : yoke.cols - 1, Math.min(11, d / 0.0105), hung.yokeAt(ring)) }) };
-  return finish(garment, x, slot, layer, pieces, (out, step, n, before) => {
+  return finish(garment, x, hung.folds, slot, layer, pieces, (out, step, n, before) => {
     if (look.band !== undefined && step < 4) neckband(out, yoke, x, n, before, neck, hold, { slot, sheet: layer, ...look.band }, step);
     if (look.collar !== undefined || look.hood !== undefined) {
       const on = new Shoulders(hung, n, neck);
@@ -76,12 +76,12 @@ export function finishTop(body: Body, w: Weights, hung: Hung, cut: TopCut, look:
     if (look.under === undefined) sleeves.forEach((s, k) => { turnIn(out, s, x, n, before, holdSleeve, slot, layer, print === undefined ? {} : { print: ARMS[k === 0 ? 0 : 1] }); });
     if (look.band === undefined && look.collar === undefined && look.hood === undefined) turnIn(out, yoke, x, n, before, hold, slot, layer, { first: true });
     if (cut.open !== undefined) turnEdges(out, [yoke, trunk], x, n, before, hold, slot, layer);
-  });
+  }, like);
 }
 
 /** A shirt under a jacket stays clear of it: away from the middle, and above the belt, it lies as close to the body as a layer can. */
-function recede(hung: Hung, body: Body): void {
-  const { x, yoke, trunk } = hung, done = new Set<number>(), hit: Hit = { d: 0, nx: 0, ny: 0, nz: 0 };
+function recede({ yoke, trunk }: Hung, x: Float64Array, body: Body): void {
+  const done = new Set<number>(), hit: Hit = { d: 0, nx: 0, ny: 0, nz: 0 };
   const solids: Solid[] = [body.trunk, body.neck, ...body.upperArm.map(shoulder), ...body.bust.map((b): Solid => ({ hit: (px, py, pz, into) => hitBall(b, px, py, pz, into) }))];
   for (const [s, all] of [[yoke, RING], [trunk, TRUNK]] as const)
     for (let i = 0; i < s.rows; i++)

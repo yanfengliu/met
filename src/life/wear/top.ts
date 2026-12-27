@@ -12,6 +12,10 @@ import { between, bent, creases, grown, lerp, melted, moved, reach, shoulder, sm
 import { Garment, hang, idAt, shared } from './pattern.js';
 import type { Fabric, Strip } from './pattern.js';
 import type { Solid } from './cloth.js';
+import { fold } from './folds.js';
+import type { Folds } from './folds.js';
+import { topFolds } from './fold-plans.js';
+import type { TopFolds } from './fold-plans.js';
 
 /** Columns across the front (and the back), over each shoulder and under each arm. All divide by 4, so every fourth point still makes a garment. */
 const FRONT = 32, SHOULDER = 20, UNDER = 4, HALF = FRONT / 2;
@@ -69,12 +73,13 @@ export interface Hung {
   readonly yoke: Strip;
   readonly trunk: Strip;
   readonly sleeves: readonly [Strip, Strip];
+  readonly folds: Folds;
   /** The yoke's column at a place on the ring, 0 to `RING`, and the trunk's at one of its own, 0 to `TRUNK`. */
   readonly yokeAt: (ring: number) => number;
   readonly trunkAt: (round: number) => number;
 }
 
-export function top(body: Body, cut: TopCut): Hung {
+export function top(body: Body, cut: TopCut, spare: TopFolds): Hung {
   const g = new Garment();
   const { trunk: torso, joints } = body, { open } = cut, closed = open === undefined;
   const split = body.armpit + 0.003;
@@ -243,10 +248,11 @@ export function top(body: Body, cut: TopCut): Hung {
     passes: [
       { steps: 120, rounds: 6, fall: 0.0006, keep: 0.9, gap: 0.006, grip: 0.3 },
       { steps: 90, rounds: 8, fall: 0.00035, keep: 0.88, gap: 0.004, grip: 0.4 },
-      { steps: 60, rounds: 10, fall: 0.0002, keep: 0.85, gap: 0.003, grip: 0.5 },
+      { steps: 40, rounds: 10, fall: 0.0002, keep: 0.85, gap: 0.003, grip: 0.5 },
     ],
   });
-  return { garment: g, x, yoke, trunk: shared(g, trunk), sleeves, yokeAt: yokeCol, trunkAt: (q) => (closed ? (((q - trunkStart) % TRUNK) + TRUNK) % TRUNK : q) };
+  const folds = fold(g, x, topFolds(body, spare, { bottom: cut.bottom, sleeve: cut.sleeve, girth, neck: cut.neckWide, grip: cut.grip ?? [0, 0], seed: cut.seed }));
+  return { garment: g, x, folds, yoke, trunk: shared(g, trunk), sleeves, yokeAt: yokeCol, trunkAt: (q) => (closed ? (((q - trunkStart) % TRUNK) + TRUNK) % TRUNK : q) };
 }
 
 /** Cloth spans from breast to breast and does not follow the chest in between them; a woman's also slopes evenly from the collarbones down to them. */

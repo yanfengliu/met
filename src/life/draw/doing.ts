@@ -9,8 +9,8 @@ const ankle = (): Doing['ankles'][0] => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, t
 const smooth = (t: number): number => t * t * (3 - 2 * t);
 
 export const blank = (): Doing => ({
-  x: 0, y: 0, z: 0, yaw: 0, walk: 0, ankles: [ankle(), ankle()], phase: 0, duty: 0.62, amount: 0, crouch: 0, clip: 0, motion: 'talking', talk: 0,
-  stanceA: undefined, holdA: 0, stanceB: undefined, holdB: 0, lookYaw: 0, lookPitch: 0, shift: 0, sit: 0, seat: 0,
+  x: 0, y: 0, z: 0, yaw: 0, walk: 0, ankles: [ankle(), ankle()], air: [0, 0], drawn: 0, phase: 0, amount: 0, crouch: 0, clip: 0, motion: 'talking', talk: 0,
+  stanceA: undefined, holdA: 0, stanceB: undefined, holdB: 0, lookYaw: 0, lookPitch: 0, shift: 0, sit: 0, seat: 0, low: 0,
 });
 
 /** Fills `into` with a person as they are a share `t` of the way from the last step to this one. */
@@ -22,12 +22,13 @@ export function doing(p: Person, t: number, into: Doing): Doing {
   into.z = f(F.z);
   into.yaw = f(F.yaw);
   into.phase = f(F.phase);
-  into.duty = f(F.duty);
   into.walk = f(F.walk);
   into.amount = f(F.amount);
   into.crouch = f(F.crouch);
+  into.drawn = f(F.drawn);
   into.sit = smooth(f(F.sit));
   into.seat = f(F.seat);
+  into.low = smooth(f(F.low));
   into.shift = f(F.shift);
   into.lookYaw = f(F.lookYaw);
   into.lookPitch = f(F.lookPitch);
@@ -40,6 +41,15 @@ export function doing(p: Person, t: number, into: Doing): Doing {
   const free = into.sit > 0 ? 1 - 0.6 * into.talk : 1;
   into.holdA = smooth(f(F.holdA)) * free;
   into.holdB = smooth(f(F.holdB)) * free;
+  // A coat stays over the left forearm even while the free hand reaches for a ticket screen.
+  // These are the only two stances for a coat carrier (cast/dress.ts).
+  if (p.holds === 'coat') {
+    const reach = into.stanceA === 'touch' ? into.holdA : into.stanceB === 'touch' ? into.holdB : 0;
+    into.stanceA = 'coat';
+    into.holdA = 1;
+    into.stanceB = reach > 0 ? 'touch' : undefined;
+    into.holdB = reach;
+  }
   for (const k of [0, 1] as const) {
     const o = k === 0 ? F.left : F.right, a = into.ankles[k];
     a.x = f(o);
@@ -48,6 +58,7 @@ export function doing(p: Person, t: number, into: Doing): Doing {
     a.yaw = f(o + 3);
     a.pitch = f(o + 4);
     a.toes = f(o + 5);
+    into.air[k] = f(F.air + k);
   }
   return into;
 }

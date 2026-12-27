@@ -48,7 +48,7 @@ export function ear(out: MeshBuilder, eyes: V3, k: number, f: Face, layer: numbe
       return i === 0 ? [side, 0, 0] : [n[0] / l, n[1] / l, n[2] / l];
     };
     addGrid(out, {
-      rows: ROWS + 1, cols: COLS, closed: true, flip: side > 0, slot: SLOT.skin, sheet: layer, position: point, normal, hold: () => hold,
+      rows: ROWS + 1, cols: COLS, closed: true, flip: side > 0, slot: SLOT.skin, sheet: layer, position: point, normal, hold: () => hold, flush: (i) => [0.22 + 0.2 * (i / ROWS), 0],
       shade: (i, j) => {
         const r = i / ROWS, c = Math.cos((j / COLS) * 2 * Math.PI);
         return 1 - 0.62 * bell(r / 0.4) - 0.3 * bell((r - 0.7) / 0.1) * (c < 0.3 ? 1 : 0.3) - 0.12;

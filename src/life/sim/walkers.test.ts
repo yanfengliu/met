@@ -81,6 +81,24 @@ describe('one person', () => {
     expect(p.going).toBe(false);
     expect(slide).toBeLessThan(0.002);
   });
+
+  it('leads each foot round the other one, whichever way they set off and turn', () => {
+    // In straight lines from place to place they came within 9 mm of each other: one ankle through the other.
+    const near = [0, 0.7, 1.4, 2.1, 2.8, -0.7, -1.4, -2.1].map((way) => {
+      const { people: [p], walkers } = crowd(1, open(), 3);
+      if (p === undefined) throw new Error('No one');
+      walkers.put(p, 0, 0, 0);
+      walkers.send(p, 1.6 * Math.sin(way), 1.6 * Math.cos(way), way + 1.5);
+      let least = 1;
+      for (let i = 0; i < 60 * 6; i++) {
+        walkers.step();
+        const [l, r] = p.feet.ankle;
+        least = Math.min(least, Math.hypot(l.x - r.x, l.z - r.z));
+      }
+      return least;
+    });
+    expect(Math.min(...near), near.map((d) => (100 * d).toFixed(1)).join(' ')).toBeGreaterThan(0.06);
+  });
 });
 
 describe('a crowd', () => {

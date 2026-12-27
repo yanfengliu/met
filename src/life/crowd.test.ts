@@ -4,8 +4,13 @@ import { Crowd } from './crowd.js';
 import type { Habit, Party } from './crowd.js';
 import { Meeting } from './meeting.js';
 import { FRONT, HALL, OUTSIDE, museumPlan } from './plan.js';
-import type { Frame, Person } from './sim/person.js';
+import { GATES, WAY } from './way.js';
+import { Dice } from './sim/dice.js';
+import { carry } from './sim/manners.js';
+import { Person } from './sim/person.js';
+import type { Frame } from './sim/person.js';
 import type { Visitor } from './sim/steer.js';
+import { Walkers } from './sim/walkers.js';
 import { MuseumClock } from '../viewer/museum-clock.js';
 
 const plan = museumPlan();
@@ -60,6 +65,16 @@ describe('the crowd', () => {
     expect(digests()).toEqual(first);
   });
 
+  it('is the same after a reset as if nobody had lived before', () => {
+    // Those who were placed first once made room for where the others had stood in the day before.
+    const used = new Crowd(plan, company(), 5);
+    for (let seed = 6; seed < 18; seed++) {
+      run(used, 6);
+      used.reset(seed);
+      expect(used.digest(), `seed ${String(seed)}`).toBe(new Crowd(plan, company(), seed).digest());
+    }
+  });
+
   it('does the same whether the page draws 30, 60 or 144 times a second', () => {
     const ends = [30, 60, 144].map((rate) => {
       const crowd = new Crowd(plan, company(), 3), clock = new MuseumClock();
@@ -90,11 +105,12 @@ describe('the crowd', () => {
     expect(alone.digest()).not.toBe(ends[0]);
   });
 
-  it('keeps apart, keeps moving and keeps the lanes open, over twenty seeds', () => {
+  // Twenty seeds in groups of five so that one slow case is easy to locate.
+  it.each([1, 6, 11, 16])('keeps apart, keeps moving and keeps the lanes open, five seeds from %i', (first) => {
     const crowd = new Crowd(plan, company(), 0);
     let deepest = 0, lanes = 0, samples = 0, walking = 0, speed = 0, held = 0;
     const strides: number[] = [];
-    for (let seed = 1; seed <= 20; seed++) {
+    for (let seed = first; seed < first + 5; seed++) {
       crowd.reset(seed);
       run(crowd, 25, (tick) => {
         if (tick % 30 !== 0) return;
@@ -127,6 +143,36 @@ describe('the crowd', () => {
     expect(going).toBeLessThan(45);
   });
 
+  it('gets past two who stand in a gap, and two pairs who meet in one get past each other', () => {
+    // [from, to] of each who walks, or the place of one who stands, by party: between the hall's planters, and between a planter and the cloakroom's counter, 1.6 m wide.
+    const cases: readonly (readonly (readonly [number, number, number, number, number])[])[] = [
+      [[0, -2.4, -8.2, -4.1, -13.6], [1, -2.44, -10.2, -2.44, -10.2], [1, -3.13, -10.3, -3.13, -10.3]],
+      [[0, 4.65, -7.4, 4.7, -13], [0, 5.25, -7.4, 5.3, -13.2], [1, 4.65, -12.4, 4.6, -6.4], [1, 5.25, -12.2, 5.2, -6.4]],
+    ];
+    for (const list of cases) {
+      const people = list.map((_, id) => new Person(id, HALL, frame(id), () => 0.5)), walkers = new Walkers(people, plan.floors, (i) => list[i]?.[0] ?? -1), held = list.map(() => 0);
+      people.forEach((p, i) => {
+        const [, x, z, toX, toZ] = list[i] ?? [0, 0, 0, 0, 0];
+        walkers.put(p, x, z, Math.atan2(toX - x, toZ - z));
+        if (x !== toX) walkers.send(p, toX, toZ, 0);
+      });
+      let longest = 0;
+      for (let tick = 0; tick < 25 * 60; tick++) {
+        walkers.step();
+        people.forEach((p, i) => {
+          held[i] = p.going && Math.hypot(p.vx, p.vz) < 0.1 ? (held[i] ?? 0) + 1 / 60 : 0;
+          longest = Math.max(longest, held[i] ?? 0);
+        });
+      }
+      people.forEach((p, i) => {
+        const [, , , toX, toZ] = list[i] ?? [0, 0, 0, 0, 0];
+        expect(p.going).toBe(false);
+        expect(Math.hypot(p.x - toX, p.z - toZ)).toBeLessThan(0.5);
+      });
+      expect(longest).toBeLessThan(4);
+    }
+  });
+
   it('gives way to the visitor, who walks up the steps and through the hall', () => {
     for (const seed of [1, 2, 3, 4]) {
       const crowd = new Crowd(plan, company(), seed);
@@ -143,6 +189,20 @@ describe('the crowd', () => {
       }, inside);
       expect(nearest, `seed ${String(seed)}`).toBeGreaterThan(0.6);
     }
+  });
+
+  it('looks up at someone who walks up to them sooner than at someone who stands there', () => {
+    const seen = (speed: number): number => {
+      const crowd = new Crowd(plan, company(), 2), near = crowd.people.filter((p) => p.floor === HALL && p.act !== 'photo' && p.act !== 'serve');
+      for (const p of near) {
+        p.glanced = false;
+        carry(p, crowd.people, { x: p.x + 3.6, z: p.z, vx: -speed, vz: 0, floor: HALL }, new Dice(1));
+      }
+      return near.filter((p) => p.glanced).length;
+    };
+    expect(seen(0)).toBe(0);
+    expect(seen(-1.4), 'nor at one who walks away').toBe(0);
+    expect(seen(1.4)).toBeGreaterThan(15);
   });
 
   it('sets each foot down whole on one tread and leaves it there', () => {
@@ -172,6 +232,59 @@ describe('the crowd', () => {
     expect(slide).toBeLessThan(0.001);
     expect(treads).toBeGreaterThan(40);
     expect(over).toBeLessThan(0.001);
+  });
+
+  it('goes in and out by the two side doors, and only while the one in the way stands open', () => {
+    const crowd = new Crowd(plan, [2, 1, 2, 1, 3, 1, 2, 1].map((n, i) => ({ habit: 'visit' as const, members: Array.from({ length: n }, (_, k) => frame(i * 3 + k)) })), 1);
+    let into = 0, out = 0, open = 0;
+    for (const seed of [1, 2, 3]) {
+      crowd.reset(seed);
+      expect([...crowd.gates.open]).toEqual([0, 0]);
+      const z0 = crowd.people.map((p) => p.z);
+      run(crowd, 100, (tick) => {
+        if (crowd.gates.open.some((v) => v !== 0)) open++;
+        for (const p of crowd.people) {
+          expect(p.floor).toBe(WAY);
+          const was = z0[p.id] ?? p.z, gate = GATES.findIndex((g) => Math.abs(p.x - g.x) < 0.75);
+          z0[p.id] = p.z;
+          if (Math.abs(p.z - (GATES[0]?.z ?? 0)) > 0.3) continue;
+          expect(gate, `seed ${String(seed)}, step ${String(tick)}: in the wall at ${p.x.toFixed(2)}`).toBeGreaterThanOrEqual(0);
+          expect(crowd.gates.open[gate], `seed ${String(seed)}, step ${String(tick)}: a shut door`).not.toBe(0);
+          if (was > -1.655 && p.z <= -1.655) into++;
+          if (was <= -1.655 && p.z > -1.655) out++;
+        }
+      });
+    }
+    expect(into).toBeGreaterThan(5);
+    expect(out).toBeGreaterThan(5);
+    // And they shut again: most of the time both are.
+    expect(open / (300 * 60)).toBeLessThan(0.6);
+  });
+
+  it('goes down on one knee to a child, on feet that stay where they are, with nobody in the way, and gets up again', () => {
+    const child: Frame = { ...frame(1), height: 1.2, leg: 0.56, radius: 0.2, ways: [] }, grown: Frame = { ...frame(2), ways: ['kneel', 'behind'] };
+    const crowd = new Crowd(plan, [{ habit: 'plaza', members: [grown, child] }, { habit: 'look', members: [child, grown, frame(3)] }, { habit: 'plaza', members: [frame(4), frame(5)] }], 4);
+    let downs = 0, ups = 0;
+    const was = crowd.people.map(() => 0), feet = crowd.people.map(() => [0, 0, 0, 0]);
+    run(crowd, 240, () => {
+      for (const p of crowd.people) {
+        const low = was[p.id] ?? 0, now = p.feet.foot.flatMap((f) => [f.from.x, f.from.z]);
+        was[p.id] = p.low;
+        if (p.low === 0) {
+          if (low > 0) ups++;
+          continue;
+        }
+        expect(p.can('kneel') && !p.going).toBe(true);
+        if (low === 0) {
+          downs++;
+          feet[p.id] = now;
+        }
+        expect(now).toEqual(feet[p.id]);
+        for (const q of crowd.people) if (q !== p && q.floor === p.floor) expect(Math.hypot(q.x - p.x, q.z - p.z)).toBeGreaterThan(0.5);
+      }
+    });
+    expect(downs).toBeGreaterThanOrEqual(2);
+    expect(downs - ups).toBeLessThanOrEqual(2);
   });
 
   it('comes later, not by another way, when everyone walks slower', () => {

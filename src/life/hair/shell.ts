@@ -5,6 +5,7 @@ import { rigid } from '../rig/weights.js';
 import type { Hold } from '../rig/weights.js';
 import { Sheet } from '../draw/atlas.js';
 import type { Rect } from '../draw/atlas.js';
+import { SEAMS } from '../draw/hollows.js';
 import { MeshBuilder, SLOT, addGrid } from '../draw/mesh.js';
 import { sampler } from '../wear/finish.js';
 import type { Part } from '../wear/finish.js';
@@ -23,6 +24,8 @@ export interface Shell {
   readonly share: number;
   /** The shell runs from side to side and is open in front. */
   readonly open?: boolean;
+  /** How dense the hair is, 0 to 1: under 1 only some strands are there. */
+  readonly thin?: (v: number, turn: number) => number;
   /** All of its first row is one point. */
   readonly pole?: V3;
   /** Which bones carry a place given in metres; the skull when absent. */
@@ -73,6 +76,19 @@ export function hairPart(shells: readonly Shell[], seed: number, eyes: V3, scale
         position: (a, b) => read(web.points, a, b), normal: (a, b) => read(web.normals, a, b), hold: (a, b) => shell.hold?.(read(web.points, a, b)) ?? skull, shade: () => 1,
         ...(bald === undefined ? {} : { skip: (a: number, b: number) => (a + every) / shell.rows < Math.min(bald(turnOf(shell, b)), bald(turnOf(shell, b + every))) }),
       }, every);
+      // Hairs that have come loose stand over the rest and break its outline.
+      if (bald !== undefined || every === 4) return;
+      const stray = (row: number, col: number): V3 => {
+        const p = read(web.points, row, col), n = read(web.normals, row, col), v = row / shell.rows, turn = turnOf(shell, col) + 0.5;
+        const off = (0.8 + 7.5 * field(seed + i * 31 + 25, turn * 9, v * 4, 9)) * k * step(0.03, 0.3, v) * (1 - 0.4 * step(0.85, 1, v));
+        return [p[0] + n[0] * off, p[1] + n[1] * off, p[2] + n[2] * off];
+      };
+      addGrid(out, {
+        rows: shell.rows + 1, cols: web.across, closed: shell.open !== true, flip: false, slot: SLOT.hair, sheet: layer, loose: true,
+        position: stray, normal: (a, b) => read(web.normals, a, b), hold: (a, b) => shell.hold?.(read(web.points, a, b)) ?? skull, shade: () => 1,
+        // None along the front edge, where the hair itself has thinned out: one alone would run down the cheek as a line of dots.
+        ...(shell.open === true ? { skip: (_a: number, b: number) => b === 0 || b + every * 2 >= shell.cols } : {}),
+      }, every * 2);
     });
     return out.done();
   });
@@ -137,7 +153,7 @@ function facings(p: Float64Array, rows: number, across: number, closed: boolean,
 
 function bakeLocks(sheet: Sheet, { shell, rect }: Layer, web: Web, seed: number): void {
   const { rows, cols } = shell, closed = shell.open !== true, strip = { rows: rows + 1, cols: web.across, closed, flip: false, ids: Int32Array.from({ length: (rows + 1) * web.across }, (_, i) => i) };
-  const length = measure(shell, 'down'), girth = measure(shell, 'round'), lock = strands(shell.locks, seed, girth, length), s: Strand = { high: 0, tone: 0, shade: 1, cover: 1 };
+  const length = measure(shell, 'down'), girth = measure(shell, 'round'), lock = strands(shell.locks, seed, girth, length), s: Strand = { high: 0, tone: 0, shade: 1, cover: 1, scalp: 0, own: 0 };
   const facing = sampler(strip, web.normals);
   sheet.bake(rect, {
     rows, cols, closed, flip: false, at: sampler(strip, web.points),
@@ -151,13 +167,15 @@ function bakeLocks(sheet: Sheet, { shell, rect }: Layer, web: Web, seed: number)
       lock(v, turn, s);
       into.raise = (shell.locks.lift * s.high) / 1000;
       into.tint[0] = s.tone;
+      into.tint[1] = s.scalp;
       into.shade = s.shade;
       // Curls are too small to shine as one.
       into.tint[2] = shell.locks.curl === undefined ? 0 : 1;
       const from = shell.bald?.(turn);
-      into.tint[3] = s.cover * (from === undefined ? 1 : step(from, from + 0.12, v + 0.1 * (s.high - 0.5)));
+      const dense = shell.thin?.(v, turn) ?? 1;
+      into.tint[3] = s.cover * (from === undefined ? 1 : step(from, from + 0.12, v + 0.1 * (s.high - 0.5))) * step(-0.12, 0.12, dense * 1.2 - 0.12 - s.own);
     },
-  }, 0);
+  }, 0, SEAMS);
 }
 
 /** Mean length down a shell, or its girth where it is widest, in millimetres. */

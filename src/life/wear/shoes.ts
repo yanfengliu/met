@@ -170,11 +170,11 @@ export function shoes(out: MeshBuilder, body: Body, weights: Weights, cut: ShoeC
     }, step2);
     if (sock === 0) continue;
     // As many sides as a bare leg has, so that neither comes through the other; the topmost row turns in over the edge.
-    // Under a trouser leg a sock draws in: the cloth lies on the shin there.
+    // Under a trouser leg a sock draws in: the cloth lies on the shin there, and the more so the fewer sides the leg has.
     const shin = body.shin[side], rows = 8;
     const point = (i: number, j: number, grow: number): V3 => {
       const up = (Math.min(i, rows - 1) / (rows - 1)) * (sock + INTO_SHOE) - INTO_SHOE;
-      return shin.point(shin.end - up, (j / 20) * 2 * Math.PI, (i === rows ? -0.002 : grow) - narrower(up) - (sock > 0.08 ? 0.009 * step(0.03, 0.06, up) : 0));
+      return shin.point(shin.end - up, (j / 20) * 2 * Math.PI, (i === rows ? -0.002 : grow) - narrower(up) - (sock > 0.08 ? 0.009 * step(0.03, 0.06, up) + (step2 > 1 ? 0.004 * (1 + step2 / 2) * step(0.01, 0.035, up) : 0) : 0));
     };
     addGrid(out, {
       rows: rows + 1, cols: 20, closed: true, flip: side === 0, slot: SLOT.sock, sheet: layer, position: (i, j) => point(i, j, 0.003),

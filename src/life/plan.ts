@@ -1,22 +1,23 @@
 /**
  * The museum as the crowd knows it: the front steps and the sidewalk, and the Great Hall, taken from the model's own dimensions.
  * Solids are where src/model/hunt/dims.ts and the site put them, some rounded outward; plan.test.ts holds them against the page's own collision geometry.
- * Which places people like is a choice, after the photographs of the steps (Schneider 2019, Halun 2023) and of the hall (2020, 2025): groups on the steps on both sides of the rails, clusters of two to four on the hall's floor.
+ * Which places people like is a choice, after the photographs of the plaza (Schneider 2019, Halun 2023) and of the hall (2020, 2025, 2026): twos to fours on the hall's floor, most of them near the desk, some at its counter and at the ticket machines. Where they sit: ./seats.ts.
  */
 import { END_WAYS, HALL_END_WALL_X, HALL_WEST_Z, HALL_X, NAVE_MID_Z, PIER_X, WALL_BACK_Z } from '../model/hunt/dims.js';
 import { BAYS, CENTRE_COLUMNS, COLUMN_SET, CROSS, CROSSES, CURTAIN, EAST, EDGE_SET, END_COLUMN_X, END_COLUMNS, KING, PIER, SIDES, WEST } from '../model/hunt/hall-dims.js';
 import { CURB_WEST_Z, LANDING_Y, MAIN_FLOOR_Y, STEPS_BOTTOM_Z, STEPS_TOP_Z } from '../model/frame.js';
 import { PAVING_GAP, walkWestY } from '../model/site/ground.js';
-import { FOUNTAINS, GROVES } from '../model/site/plaza.js';
+import { FACADE_BEDS, FOUNTAINS, GROVES } from '../model/site/plaza.js';
 import { alleeTrees } from '../model/site/plaza-trees.js';
 import { LANDING_HALF_WIDTH, STEPS_BACK_Z, stepRows } from '../model/site/steps.js';
 import { WEST_SIDE, coreOf } from '../planting/street-plan.js';
 import { Floor } from './sim/floor.js';
-import type { Flight, Tread } from './sim/floor.js';
-import type { Lane, Plan, Seat, Spot } from './sim/plan.js';
+import type { Cover, Flight, Tread } from './sim/floor.js';
+import type { Lane, Plan, Spot } from './sim/plan.js';
 import { Routes } from './sim/routes.js';
 import type { Solid } from './sim/shapes.js';
-import { Dice } from './sim/dice.js';
+import { benchSeats, stepSeats } from './seats.js';
+import { GATES, WAY, wayFloor, waySpots } from './way.js';
 
 export const OUTSIDE = 0;
 export const HALL = 1;
@@ -50,21 +51,28 @@ const CURB: readonly Solid[] = WEST_SIDE.flatMap((piece): Solid[] => {
   return [{ x0: piece.x - wide, x1: piece.x + wide, z0: piece.z - deep, z1: piece.z + deep }];
 });
 
-function outside(): Floor {
-  const solids: Solid[] = [
+const pavement = (x: number, z: number): number => walkWestY(x, z) + PAVING_GAP;
+
+function plazaSolids(): Solid[] {
+  return [
     ...[-RAIL_X, RAIL_X].map((x) => ({ x0: x - RAIL_HALF, x1: x + RAIL_HALF, z0: STEPS_TOP_Z - 0.25, z1: STEPS_BOTTOM_Z + 0.4 })),
     ...both(LANDING_HALF_WIDTH - 0.2, 23.9, END_RAIL_Z - RAIL_HALF, END_RAIL_Z + RAIL_HALF),
-    ...FOUNTAINS, ...GROVES, ...CURB,
+    ...FOUNTAINS, ...GROVES, ...FACADE_BEDS, ...CURB,
     ...POLES.flatMap(([x, z]) => [x, -x].map((at) => ({ x: at, z, r: 0.12 }))),
     // At the ends of the steps the pavement rises over the last tread toward the facade.
     ...both(21.6, 24.2, STEPS_BACK_Z, 12),
     ...alleeTrees().filter(([x]) => Math.abs(x) < FAR_X + 4).map(([x, z]) => ({ x, z, r: 0.2 })),
   ];
+}
+
+function outside(solids: readonly Solid[]): Floor {
   const last = FRONT.treads[FRONT.treads.length - 1]?.to ?? 0;
   return new Floor(
     new Routes(solids, (x, z) => z < CURB_WEST_Z - 0.5 && Math.abs(x) < FAR_X + 3 && z > (Math.abs(x) < 23.4 ? STEPS_BACK_Z + 0.35 : Math.abs(x) < 86 ? 4.6 : 19)),
-    (x, z) => (FRONT.down(x, z) < last ? LANDING_Y : walkWestY(x, z) + PAVING_GAP),
-    FRONT,
+    (x, z) => (FRONT.down(x, z) < last ? LANDING_Y : pavement(x, z)),
+    FRONT, undefined,
+    // The gravel round each tree of the rows at the plaza's ends (src/model/site/plaza-trees.ts).
+    alleeTrees().map(([x, z]) => ({ x0: x - 0.8, x1: x + 0.8, z0: z - 0.8, z1: z + 0.8, high: 0.01 })),
   );
 }
 
@@ -77,14 +85,20 @@ const DESK = 3.02;
  */
 const BEYOND = { south: 0.012, north: 0, west: -0.03 } as const;
 const HALL_FLOOR_Z = -33.2;
+/** What lies on the hall's stone (src/model/hunt/hall-lobby.ts, mats): the runners along the nave and between the columns, and the mat and the sills of the entrance. */
+const MATS: readonly Cover[] = [
+  ...([[3.9, 11.25], [-11, -3.75]] as const).map(([x0, x1]) => ({ x0, x1, z0: -13.28, z1: -11.82, high: 0.009 })),
+  ...[-2.42, 0, 2.42].map((x) => ({ x0: x - 0.68, x1: x + 0.68, z0: -10.9, z1: -7.75, high: 0.009 })),
+  { x0: -3.25, x1: 3.25, z0: -3.05, z1: -1.1, high: 0.005 },
+];
 
-function hall(): Floor {
-  return new Floor(new Routes(hallSolids(), (x, z) => {
+function hall(solids: readonly Solid[]): Floor {
+  return new Floor(new Routes(solids, (x, z) => {
     if (Math.abs(x) < HALL_X - 0.15 && z > HALL_WEST_Z + 0.3 && z < WALL_BACK_Z - 0.15) return true;
     // Through the three ways out of each end and the west wall's passages, a few steps into what lies behind.
     if (Math.abs(x) < 35 && Math.abs(x) >= HALL_X - 0.15) return Math.abs(z - NAVE_MID_Z) < (END_WAYS.at.at(-1) ?? 0) + END_WAYS.half;
     return z <= HALL_WEST_Z + 0.3 && z > -36.9 && Math.abs(x) > 10.3 && Math.abs(x) < 20;
-  }), (x, z) => MAIN_FLOOR_Y + (x < -HALL_END_WALL_X ? BEYOND.south : x > HALL_END_WALL_X ? BEYOND.north : z < HALL_FLOOR_Z ? BEYOND.west : 0));
+  }), (x, z) => MAIN_FLOOR_Y + (x < -HALL_END_WALL_X ? BEYOND.south : x > HALL_END_WALL_X ? BEYOND.north : z < HALL_FLOOR_Z ? BEYOND.west : 0), undefined, undefined, MATS);
 }
 
 /** How far the piers' and walls' moulded feet and dadoes stand out from them, at most, over the knee. */
@@ -116,7 +130,7 @@ function hallSolids(): Solid[] {
     for (const z of END_COLUMNS) solids.push({ x: s * END_COLUMN_X, z, r: 0.5 });
     // End walls with the piers between their three ways out, on a slate foot.
     const w = s < 0 ? { x0: -31.75, x1: -30.3 } : { x0: 30.3, x1: 31.75 };
-    const edges = [-34, ...END_WAYS.at.flatMap((m) => [NAVE_MID_Z + m - END_WAYS.half + 0.03, NAVE_MID_Z + m + END_WAYS.half - 0.03]), -1];
+    const half = END_WAYS.half - END_WAYS.lining, edges = [-34, ...END_WAYS.at.flatMap((m) => [NAVE_MID_Z + m - half, NAVE_MID_Z + m + half]), -1];
     for (let k = 0; k < edges.length; k += 2) solids.push({ ...w, z0: edges[k] ?? 0, z1: edges[k + 1] ?? 0 });
   }
   // The walls between the rooms under the balcony, with the frames of the middle bays' arches.
@@ -156,45 +170,27 @@ const SPOTS: readonly Spot[] = [
   spot(OUTSIDE, 'view', -29.9, 13.2, [[-38.5, 1, 13.3]], 2),
   spot(OUTSIDE, 'view', 29.9, 12.4, [[38.5, 1, 13.3]], 2),
   ...([[-6.6, 6.3], [6.6, 5.9], [-10.3, 7.4], [10.2, 7.2], [-3.2, 5.1], [3.7, 7.7]] as const).map(([x, z], i): Spot => ({ ...spot(OUTSIDE, i % 3 === 1 ? 'talk' : 'view', x, z, i % 2 === 0 ? FRONT_SIGHTS : AVENUE_SIGHTS), high: true })),
-  ...([[-5.2, -12.9], [5.6, -21.9], [-15.2, -15.2], [-20.3, -20.9], [20.4, -13.9]] as const).map(([x, z]) => spot(HALL, 'view', x, z, DOMES)),
+  ...([[-5.2, -12.9], [5.6, -21.9], [-15.2, -15.2], [-20.3, -20.9], [20.4, -13.9], [-5.9, -19.8], [-10.4, -17], [3.4, -11.3], [-2.8, -10.4], [-26.6, -14.1], [25.4, -14.9], [6.3, -14.9], [13.4, -19.2]] as const).map(([x, z]) => spot(HALL, 'view', x, z, DOMES)),
   spot(HALL, 'view', 9.7, -15.3, [[KING.back - 0.6, MAIN_FLOOR_Y + 3, NAVE_MID_Z]]),
   ...([[-8.3, -13.2], [8.4, -13.1], [-8.5, -22], [8.3, -22.1]] as const).map(([x, z]) => spot(HALL, 'flowers', x, z, [[x < 0 ? -8.64 : 8.64, 6.6, z > NAVE_MID_Z ? EAST.z - PIER.proud : WEST.z + PIER.proud]], 2)),
-  ...([[-11.9, -19.8], [11.8, -13.6], [17.4, -22.3], [-18.3, -11.9], [6.2, -29.2], [-6.1, -28.6], [-22.3, -16.4], [22.4, -18.8]] as const).map(([x, z]) => spot(HALL, 'talk', x, z, DOMES, 4)),
-  ...([[4.3, -6.5], [-4.6, -6.2], [-13.4, -5.9], [15.8, -6.2], [-3.9, -23.4]] as const).map(([x, z]) => spot(HALL, 'map', x, z, DOMES, 2)),
+  ...([[-11.9, -19.8], [11.8, -13.6], [18.9, -21.4], [-18.3, -11.9], [6.2, -29.2], [-6.1, -28.6], [-22.3, -16.4], [22.4, -18.8], [-6.7, -15.6], [4.4, -13.1], [-13.9, -22.5]] as const).map(([x, z]) => spot(HALL, 'talk', x, z, DOMES, 4)),
+  // At the counter's other faces, and at three of the five ticket machines.
+  ...([[-1, 0], [-0.71, 0.71], [-0.71, -0.71], [0, -1], [0.71, -0.71]] as const).map(([x, z]) => spot(HALL, 'counter', x * 3.47, NAVE_MID_Z + z * 3.47, [[x * 1.4, MAIN_FLOOR_Y + 1.55, NAVE_MID_Z + z * 1.4], [x * 2.6, MAIN_FLOOR_Y + 1.1, NAVE_MID_Z + z * 2.6]], 2)),
+  ...[13.65, 15.33, 17.01].map((x) => spot(HALL, 'ticket', x, WEST.z + 0.78, [[x, MAIN_FLOOR_Y + 1.42, WEST.z + 0.2]], 2)),
+  ...([[4.3, -6.5], [-4.6, -6.2], [-13.4, -5.9], [15.8, -6.2], [-3.9, -23.4], [2.8, -8.2], [-3.1, -7.9], [10.9, -22.7]] as const).map(([x, z]) => spot(HALL, 'map', x, z, DOMES, 2)),
   ...([[33.2, -17.6], [-33.3, -17.3], [15.9, -35.2], [-15.9, -35.1], [23.6, -29.2], [-23.9, -29.4], [28.9, -29.4], [-13.2, -29.6]] as const).map(([x, z]) => spot(HALL, 'far', x, z, [[Math.sign(x) * 38, 5.4, z - 4], [x, 5.6, -40]], 3)),
 ];
 
-/** Seats for one to three on the front of the steps, clear of the lane and the rails. Feet stand two treads below the one that is sat on. */
-function seats(): Seat[][] {
-  const { treads: list } = FRONT, dice = new Dice(1902), out: Seat[][] = [];
-  const at = (x: number, f: number, turn: number): Seat | undefined => {
-    const feet = list[f], over = list[f - 1];
-    if (feet === undefined || over === undefined || feet.to - feet.from > 0.7 || over.to - over.from > 0.7) return undefined;
-    // Past the mitre the steps turn to the end.
-    if (Math.abs(x) > LANDING_HALF_WIDTH + over.from - 0.6) return undefined;
-    const y = list[f - 2]?.y ?? LANDING_Y;
-    return { x, z: STEPS_TOP_Z + feet.from + 0.12, restX: x, restZ: STEPS_TOP_Z + over.from - 0.13, y, yaw: turn };
-  };
-  // Rows down the steps and places along them, shaken so that no two clusters line up.
-  for (const f of [2, 5, 9, 12, 16, 19])
-    for (let i = 0; i < 4; i++)
-      for (const s of [-1, 1]) {
-        const x = s * (6.3 + i * 3.7 + dice.range(-0.9, 0.9)), row = f + dice.below(2), kind = dice.next(), turn = (): number => dice.range(-0.22, 0.22);
-        const cluster = kind < 0.25 ? [at(x, row, turn())]
-          : kind < 0.75 ? [at(x - 0.36, row, 0.16 + turn()), at(x + 0.36, row, -0.16 + turn())]
-            : [at(x - 0.4, row, 0.12 + turn()), at(x + 0.4, row, -0.12 + turn()), at(x + dice.range(-0.15, 0.15), row - 2, turn())];
-        const whole = cluster.filter((c) => c !== undefined);
-        if (whole.length === cluster.length) out.push(whole);
-      }
-  return out;
-}
-
 export function museumPlan(): Plan {
+  const plaza = plazaSolids(), within = hallSolids();
   return {
-    floors: [outside(), hall()],
+    floors: [outside(plaza), hall(within), wayFloor(FRONT, pavement, plaza, within, MATS)],
     lanes: LANES,
-    spots: SPOTS,
-    seats: seats(),
+    spots: [...SPOTS, ...waySpots(FRONT_SIGHTS, DOMES)],
+    wayFloor: WAY,
+    gates: GATES,
+    seats: stepSeats(FRONT.treads),
+    benches: benchSeats(),
     seatFloor: OUTSIDE,
     // North of the desk, along the nave.
     line: Array.from({ length: 7 }, (_, i) => ({ x: 3.42 + i * 0.82, z: NAVE_MID_Z + 0.16 * Math.sin(i * 1.9), yaw: -Math.PI / 2 })),

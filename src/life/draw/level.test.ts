@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { HIDDEN, Levels } from './level.js';
+import { HIDDEN, Levels, reflectedLevel } from './level.js';
 
 const COST = [38000, 10000, 2500] as const, cost = (_: number, level: number): number => COST[level] ?? 0;
 /** Pixels to the metre at a distance, for a picture 900 pixels high that takes in 45 degrees. */
 const at = (metres: number): number => 1086 / metres;
 
 describe('how finely people are drawn', () => {
+  it('chooses detail by the pixels in the floor reflection without changing who is shown', () => {
+    const small = 360 / 900 / 1.12;
+    expect(reflectedLevel(0, small * at(2))).toBe(1);
+    expect(reflectedLevel(1, small * at(5))).toBe(2);
+    expect(reflectedLevel(2, small * at(2))).toBe(2);
+    expect(reflectedLevel(HIDDEN, small * at(2))).toBe(HIDDEN);
+  });
+
   it('goes by the size they have in the picture', () => {
     const l = new Levels(5, cost, 350_000);
     expect(l.choose([at(2), at(5), at(9), at(20), 0])).toBe(38000 + 2 * 10000 + 2500);

@@ -63,6 +63,8 @@ export interface CollarCut {
   readonly lean: number;
   /** How far the leaf stands off the shoulders. */
   readonly thick: number;
+  /** Lapels: they run out to a point where the coat closes, and not end in the air at `from`. */
+  readonly lapels?: boolean;
 }
 
 interface Sewn {
@@ -74,14 +76,18 @@ interface Sewn {
 }
 
 const COLS = 48;
+/** More of them for each lapel, below the collar's end. */
+const POINT = 4;
 
 /** A stand round the neck and a leaf that folds over it onto the shoulders. */
 export function collar(out: MeshBuilder, on: Shoulders, cut: CollarCut, o: Sewn, step: number): void {
-  const rows: V3[][] = Array.from({ length: 11 }, () => []);
-  for (let c = 0; c <= COLS; c++) {
-    const t = c / COLS, end = Math.abs(2 * t - 1), sign = t < 0.5 ? 1 : -1, ring = cut.from + (RING - 2 * cut.from) * t;
-    const stand = cut.stand[0] + (cut.stand[1] - cut.stand[0]) * smooth(0.3, 1, end), leaf = cut.leaf[0] + (cut.leaf[1] - cut.leaf[0]) * smooth(0.5, 1, end) ** 1.4;
-    const { base, up, away } = on.frame(ring), thick = cut.thick, lean = (d: number): number => ring + sign * cut.lean * smooth(0.7, 1, end) * d;
+  const rows: V3[][] = Array.from({ length: 11 }, () => []), more = cut.lapels === true ? POINT : 0, rings: number[] = [];
+  for (let c = -more; c <= COLS + more; c++) {
+    // How much of the collar is left: all of it up to its end, and less and less from there to where the coat closes.
+    const t = Math.min(1, Math.max(0, c / COLS)), left = more === 0 ? 1 : 1 - Math.max(0, -c, c - COLS) / more, end = Math.abs(2 * t - 1), sign = t < 0.5 ? 1 : -1, ring = cut.from + (RING - 2 * cut.from) * t - sign * cut.from * (1 - left);
+    rings.push(ring);
+    const stand = (cut.stand[0] + (cut.stand[1] - cut.stand[0]) * smooth(0.3, 1, end)) * left, leaf = (cut.leaf[0] + (cut.leaf[1] - cut.leaf[0]) * smooth(0.5, 1, end) ** 1.4) * left;
+    const { base, up, away } = on.frame(ring), thick = cut.thick * (0.4 + 0.6 * left), lean = (d: number): number => ring + sign * cut.lean * smooth(0.7, 1, end) * d * left;
     const rise = (h: number, off: number, gap: number): V3 => on.clear(add(add(base, up, h), away, off - h * 0.12), gap);
     const past = Math.max(0.006, leaf - stand);
     const line: V3[] = [
@@ -90,12 +96,13 @@ export function collar(out: MeshBuilder, on: Shoulders, cut: CollarCut, o: Sewn,
       on.at(lean(0.3), past * 0.2, 0.003 + thick), on.at(lean(0.55), past * 0.48, 0.002 + thick), on.at(lean(0.8), past * 0.76, 0.001 + thick),
       on.at(lean(1), past, 0.0005 + thick), on.at(lean(0.97), past * 0.95, -0.001),
     ];
-    line.forEach((q, i) => rows[i]?.push(q));
+    // The very end is all but one point on the cloth: a true point would have no facing and be drawn black.
+    line.forEach((q, i) => rows[i]?.push(left > 0 ? q : on.at(ring, 0.001 + 0.0006 * i, 0.0012)));
   }
   const holds = (rows[0] ?? []).map(o.hold), print = o.print;
   // The leaf shows the cloth of the shoulders again, a little lower down.
   const from = [0.05, 0.035, 0.02, 0.01, 0.02, 0.035, 0.045, 0.055, 0.07, 0.085, 0.085];
-  ribbon(out, rows, false, false, { slot: o.slot, sheet: o.sheet, ...(print === undefined ? {} : { print: (i: number, j: number) => print(cut.from + (RING - 2 * cut.from) * (j / COLS), 0.02 + (from[i] ?? 0) * 0.8) }), hold: (_i, j) => holds[Math.min(COLS, Math.max(0, j))] ?? o.hold([0, 1.4, 0]), shade: (i) => [0.4, 0.5, 0.7, 0.95, 1, 1, 1, 1, 1, 0.9, 0.4][i] ?? 1 }, step);
+  ribbon(out, rows, false, false, { slot: o.slot, sheet: o.sheet, ...(print === undefined ? {} : { print: (i: number, j: number) => print(rings[j] ?? 0, 0.02 + (from[i] ?? 0) * 0.8) }), hold: (_i, j) => holds[Math.min(holds.length - 1, Math.max(0, j))] ?? o.hold([0, 1.4, 0]), shade: (i) => [0.4, 0.5, 0.7, 0.95, 1, 1, 1, 1, 1, 0.9, 0.4][i] ?? 1 }, step);
 }
 
 /** A hood that lies on the back: cloth that rises round the neck, rolls over and hangs in a pouch between the shoulder blades. */

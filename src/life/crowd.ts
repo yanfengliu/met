@@ -5,10 +5,12 @@
  * People come alone or in groups and stay together. Nobody appears or vanishes: whoever leaves a view walks out of it. Limits of the walking itself: ./sim/walkers.ts.
  */
 import { Dice } from './sim/dice.js';
+import { Gates } from './sim/gates.js';
 import { begin, carry, inPlace } from './sim/manners.js';
 import { FIELDS, Person, wrap } from './sim/person.js';
-import { easy, nextAct, talk, together } from './sim/group.js';
+import { nextAct, talk, together } from './sim/group.js';
 import type { Group, Habit, Party } from './sim/group.js';
+import { Line } from './sim/line.js';
 import type { Plan, Seat, Use } from './sim/plan.js';
 import { Places } from './sim/places.js';
 import type { Visitor } from './sim/steer.js';
@@ -18,12 +20,20 @@ import { STEP, Walkers } from './sim/walkers.js';
 const LIKES: Readonly<Partial<Record<Habit, Readonly<Partial<Record<Use, number>>>>>> = {
   plaza: { view: 3, portrait: 2, talk: 2 },
   climb: { view: 1, talk: 1 },
+  visit: { view: 1, far: 1 },
   cross: { far: 3, map: 1, view: 1 },
-  look: { view: 3, flowers: 3, map: 2, talk: 1 },
+  look: { view: 3, flowers: 2, map: 2, counter: 2, talk: 1 },
   talk: { talk: 1 },
+  ticket: { ticket: 9, map: 1, view: 1 },
+  bench: { view: 2, map: 1 },
 };
 /** Seconds spent at a place by its use, from and to. */
-const STAYS: Readonly<Record<Use, readonly [number, number]>> = { talk: [70, 220], view: [22, 70], portrait: [20, 40], map: [25, 60], flowers: [18, 45], far: [15, 50] };
+const STAYS: Readonly<Record<Use, readonly [number, number]>> = { talk: [70, 220], view: [22, 70], portrait: [20, 40], map: [25, 60], flowers: [18, 45], far: [15, 50], ticket: [45, 110], counter: [25, 70] };
+
+/** Metres from hip to ankle under which a leg does not reach two treads down from a seat. */
+const SHORT = 0.66;
+/** Habits of those who sit, and of those who go up the steps and down again. */
+const SITS: readonly Habit[] = ['sit', 'bench'], UP_AND_DOWN: readonly Habit[] = ['climb', 'visit'];
 
 /** Steps lived through before the start: two seconds, in which walkers find their stride, arms their place and heads what they look at. */
 const BEFORE = 120;
@@ -33,20 +43,21 @@ export type { Habit, Party };
 export class Crowd {
   readonly people: readonly Person[];
   readonly walkers: Walkers;
+  readonly gates: Gates;
   seed = 0;
   private readonly groups: readonly Group[];
   private readonly groupOf: Int32Array;
-  private readonly line: number[] = [];
-  private serving = 0;
+  private readonly line: Line;
   private readonly places: Places;
   private dice = new Dice(0);
 
   /** Without a `seed` nobody stands anywhere yet, and the caller lets the crowd `begin`. */
   constructor(private readonly plan: Plan, company: readonly Party[], seed?: number) {
     this.places = new Places(plan);
+    this.gates = new Gates(plan.gates, plan.wayFloor);
     const people: Person[] = [], groups: Group[] = [], groupOf: number[] = [], chance = new Dice(20140909);
     for (const party of company) {
-      const id = groups.length, floor = ['sit', 'plaza', 'climb', 'pass'].includes(party.habit) ? plan.seatFloor : plan.lineFloor;
+      const id = groups.length, floor = party.habit === 'visit' ? plan.wayFloor : ['sit', 'plaza', 'climb', 'pass'].includes(party.habit) ? plan.seatFloor : plan.lineFloor;
       const members = party.members.map((frame) => {
         const p = new Person(people.length, floor, frame, () => chance.next());
         people.push(p);
@@ -59,6 +70,9 @@ export class Crowd {
     this.groups = groups;
     this.groupOf = Int32Array.from(groupOf);
     this.walkers = new Walkers(people, plan.floors, (i) => this.groupOf[i] ?? -1);
+    this.line = new Line(plan, people, (i) => this.groupOf[i] ?? -1, (p, x, z, face) => {
+      this.walkers.send(p, x, z, face);
+    });
     if (seed !== undefined) this.reset(seed);
   }
 
@@ -79,10 +93,11 @@ export class Crowd {
     this.seed = seed;
     this.walkers.ticks = -BEFORE;
     const dice = this.dice = new Dice(seed);
-    this.line.length = 0;
-    this.serving = dice.range(8, 20);
+    this.line.clear(dice);
+    this.gates.shut();
     for (const g of this.groups) {
       g.spot = g.seats = undefined;
+      g.until = 0;
       g.word = dice.below(g.members.length);
       g.wordFor = dice.range(2, 6);
       for (const p of g.members) p.renew(() => dice.next());
@@ -110,34 +125,34 @@ export class Crowd {
       g.until = Infinity;
       return;
     }
-    if (g.habit === 'sit') {
-      const free = this.freeSeats(g.members.length);
-      if (free.length > 0) {
-        g.seats = dice.pick(free);
+    if (SITS.includes(g.habit)) {
+      g.seats = this.freeSeats(g, dice);
+      if (g.seats !== undefined) {
         g.members.forEach((p, i) => {
           const s = g.seats?.[i];
           if (s === undefined) return;
+          p.stand.set(s.feet ?? p.own);
           walkers.put(p, s.x, s.z, s.yaw);
           walkers.sitDown(p, s.restX, s.restZ, s.y);
           p.sit = 1;
           p.x = p.rest.x;
           p.z = p.rest.z;
           p.feet.held = true;
-          nextAct(g, p, true, this.plan.sights, dice);
+          nextAct(g, p, true, this.sights(p), dice);
         });
         g.state = 'sitting';
         g.until = dice.range(40, 420);
         return;
       }
     }
-    if (g.habit === 'desk' && this.line.length + g.members.length <= plan.line.length) {
+    if (g.habit === 'desk' && this.line.hasRoom(g.members.length)) {
       for (const p of g.members) {
-        this.line.push(p.id);
+        this.line.join(p);
         begin(p, 'wait', dice);
         p.until *= dice.next();
       }
       for (const p of g.members) {
-        const at = this.inLine(this.line.indexOf(p.id));
+        const at = this.line.place(p);
         if (at !== undefined) walkers.put(p, at.x, at.z, at.yaw);
       }
       g.state = 'line';
@@ -157,10 +172,10 @@ export class Crowd {
       return;
     }
     this.choose(g, dice);
-    // The first choice is up on the landing: more than half start down on the plaza instead, and climb.
-    if (g.habit === 'climb' && dice.chance(0.6)) this.choose(g, dice);
+    // The first choice is up on the landing, or in the hall: more than half start down on the plaza instead, and climb.
+    if (UP_AND_DOWN.includes(g.habit) && dice.chance(0.6)) this.choose(g, dice);
     if (g.spot === undefined) return;
-    const places = this.places.arrange(g.members.length, g.spot, dice), walking = (g.habit === 'cross' || g.habit === 'climb') && dice.chance(0.7);
+    const places = this.places.arrange(g.members.length, g.spot, dice), walking = (g.habit === 'cross' || UP_AND_DOWN.includes(g.habit)) && dice.chance(g.habit === 'visit' ? 0.9 : 0.7);
     g.members.forEach((p, i) => {
       const at = places[i];
       if (at !== undefined) walkers.put(p, at.x, at.z, at.yaw);
@@ -194,7 +209,7 @@ export class Crowd {
       z = q.z;
     }
     const next = route[corner];
-    if (next === undefined || !floor.routes.open(x, z, 0.3) || this.places.laneAt(p.floor, x, z, 0.5) >= 0) return false;
+    if (next === undefined || !floor.routes.open(x, z, 0.3) || this.places.laneAt(x, z, 0.5) >= 0) return false;
     if (this.people.some((q) => q !== p && q.floor === p.floor && Math.hypot(q.x - x, q.z - z) < (q.sit > 0 ? 1.1 : 0.62))) return false;
     this.walkers.put(p, x, z, Math.atan2(next.x - x, next.z - z));
     this.walkers.send(p, home.x, home.z, home.face);
@@ -211,13 +226,15 @@ export class Crowd {
   step(visitor?: Visitor): void {
     const { dice } = this;
     for (const g of this.groups) this.live(g, dice);
-    this.queue(dice);
+    const served = this.line.step(dice, AROUND), done = served === undefined ? undefined : this.groups[this.groupOf[served.id] ?? -1];
+    if (done !== undefined) this.leaveLine(done);
     for (const p of this.people) {
       p.waiting = p.going && this.mustWait(p, visitor);
       if (!p.going) p.pass = -1;
       carry(p, this.people, visitor, dice);
     }
     this.walkers.step(visitor);
+    this.gates.step(this.people, STEP);
   }
 
   private live(g: Group, dice: Dice): void {
@@ -252,7 +269,8 @@ export class Crowd {
     }
     if (g.habit !== 'staff') {
       g.until -= dt;
-      if (g.until <= 0) {
+      if (g.until <= 0 && g.members.some((p) => p.settled && g.state === 'there')) for (const p of g.members) p.lowering = false;
+      else if (g.until <= 0) {
         this.leave(g);
         return;
       }
@@ -260,8 +278,17 @@ export class Crowd {
     talk(g, dice);
     for (const p of g.members) {
       p.until -= dt;
-      if (p.until <= 0) nextAct(g, p, false, this.plan.sights, dice);
+      if (p.act === 'kneel') this.kneels(p);
+      else if (p.until <= 0) nextAct(g, p, false, this.sights(p), dice);
     }
+  }
+
+  /** Turned to the child, down on one knee; up again when that is over, and only then on to something else. */
+  private kneels(p: Person): void {
+    if (p.until > 0) {
+      if (!p.settled && this.walkers.canKneel(p)) this.walkers.kneelDown(p);
+    } else if (p.lowering) p.lowering = false;
+    else if (p.low === 0) begin(p, 'rest', this.dice);
   }
 
   /** The group has come to its place. */
@@ -270,16 +297,17 @@ export class Crowd {
     g.state = 'there';
     g.until = dice.range(stay[0], stay[1]);
     if (g.habit === 'desk') {
-      if (this.line.length + g.members.length <= this.plan.line.length && g.spot === undefined) {
+      if (this.line.hasRoom(g.members.length) && g.spot === undefined) {
         g.state = 'line';
         for (const p of g.members) begin(p, 'wait', dice);
         return;
       }
     }
-    if (g.habit === 'pass') g.until = dice.range(3, 14);
+    // Nobody stands about at the curb for long.
+    if (g.habit === 'pass' || (g.habit === 'visit' && g.spot?.high !== true)) g.until = dice.range(3, 14);
     for (const p of g.members) {
       p.hurry = 1;
-      nextAct(g, p, true, this.plan.sights, dice);
+      nextAct(g, p, true, this.sights(p), dice);
     }
   }
 
@@ -293,37 +321,46 @@ export class Crowd {
       // A bag's strap may be held on the way; everything else is let go.
       p.arms = p.can('strap') && dice.chance(0.3) ? 'strap' : undefined;
     }
-    if (g.state === 'sitting') for (const p of g.members) this.walkers.getUp(p);
+    if (g.state === 'sitting')
+      for (const p of g.members) {
+        p.stand.set(p.own);
+        this.walkers.getUp(p);
+      }
     g.seats = undefined;
     if (g.habit === 'pass') {
       g.way = -g.way;
       this.pass(g, undefined);
       return;
     }
-    if (g.habit === 'desk' && g.spot !== undefined && this.line.length + g.members.length <= this.plan.line.length && dice.chance(0.75)) {
+    if (g.habit === 'desk' && g.spot !== undefined && this.line.hasRoom(g.members.length) && dice.chance(0.75)) {
       g.spot = undefined;
-      for (const p of g.members) {
-        this.line.push(p.id);
-        this.toLine(p, this.line.length - 1);
-      }
+      for (const p of g.members) this.line.join(p);
+      for (const p of g.members) this.line.walkTo(p);
       g.state = 'line';
       return;
     }
-    if (g.habit === 'sit') {
-      const free = this.freeSeats(g.members.length);
+    if (SITS.includes(g.habit)) {
+      const seats = dice.chance(0.6) ? this.freeSeats(g, dice) : undefined;
       g.spot = undefined;
-      if (free.length > 0 && dice.chance(0.5)) {
-        const seats = g.seats = dice.pick(free);
+      if (seats !== undefined) {
+        g.seats = seats;
         g.state = 'going';
         // Counts the tries to get to the very seat; nobody talks on the way.
         g.word = 0;
         g.members.forEach((p, i) => {
           const s = seats[i];
-          if (s !== undefined) this.walkers.send(p, s.x, s.z, s.yaw);
+          if (s === undefined) return;
+          p.stand.set(s.feet ?? p.own);
+          this.walkers.send(p, s.x, s.z, s.yaw);
         });
         return;
       }
     }
+    this.goTo(g, dice);
+  }
+
+  /** Off to a place that nobody has taken. */
+  private goTo(g: Group, dice: Dice): void {
     this.choose(g, dice);
     if (g.spot === undefined) {
       g.until = 8;
@@ -347,63 +384,16 @@ export class Crowd {
     });
   }
 
-  /** The line at the desk: the first is served for a while and leaves, the others move up one after the other. */
-  private queue(dice: Dice): void {
-    const { line } = this;
-    this.serving -= STEP;
-    line.forEach((id, i) => {
-      const p = this.people[id], at = this.inLine(i), friend = this.people[line.find((other) => other !== id && this.groupOf[other] === this.groupOf[id]) ?? -1];
-      if (p === undefined || at === undefined) return;
-      if (!p.going && Math.hypot(p.homeX - at.x, p.homeZ - at.z) > 0.3 && this.serving > (i - 1) * 0.45) this.toLine(p, i);
-      p.until -= STEP;
-      if (p.until > 0 || p.going) return;
-      begin(p, i === 0 ? 'talk' : 'wait', dice);
-      p.see = i === 0 ? [0.8, 5.65, at.z] : dice.chance(0.4) ? dice.pick(easy(p, AROUND)) : undefined;
-      p.who = i > 0 && friend !== undefined && !friend.going && dice.chance(0.6) ? friend.id : -1;
-      p.talking = i === 0;
-    });
-    const first = line[0];
-    if (this.serving > 0 || first === undefined) return;
-    const g = this.groups[this.groupOf[first] ?? -1], front = this.people[first];
-    // People who came together leave together.
-    if (g === undefined || front === undefined || front.going) return;
-    for (const p of g.members) {
-      const at = line.indexOf(p.id);
-      if (at >= 0) line.splice(at, 1);
-    }
-    this.serving = dice.range(16, 38);
+  /** Served at the desk: on to something else. */
+  private leaveLine(g: Group): void {
     g.state = 'there';
-    this.choose(g, dice);
     g.until = 0;
-    const { spot } = g;
-    if (spot === undefined) return;
-    const places = this.places.arrange(g.members.length, spot, dice);
-    g.state = 'going';
-    g.members.forEach((p, i) => {
-      const at = places[i];
+    for (const p of g.members) {
       p.talking = false;
       p.who = -1;
       p.see = p.arms = undefined;
-      if (at !== undefined) this.walkers.send(p, at.x, at.z, at.yaw);
-    });
-  }
-
-  /** Where someone in the line stands: close to those they came with and half turned to them, a step or more behind a stranger, and nobody quite behind the next. */
-  private inLine(i: number): { readonly x: number; readonly z: number; readonly yaw: number } | undefined {
-    const { line, groupOf } = this, marks = this.plan.line, first = marks[0], last = marks[marks.length - 1], id = line[i];
-    if (first === undefined || last === undefined || id === undefined) return undefined;
-    /** A number from 0 to 1 that stays with a person. */
-    const own = (who: number): number => (who * 0.618034) % 1, near = (k: number): boolean => line[k] !== undefined && groupOf[line[k]] === groupOf[id];
-    let back = 0;
-    for (let k = 1; k <= i; k++) back += groupOf[line[k] ?? -1] === groupOf[line[k - 1] ?? -1] ? 0.46 : 0.78 + 0.5 * own(line[k] ?? 0);
-    const long = Math.hypot(last.x - first.x, last.z - first.z), ux = (last.x - first.x) / long, uz = (last.z - first.z) / long, far = Math.min(back, long);
-    const pair = near(i + 1) ? 1 : near(i - 1) ? -1 : 0, aside = pair === 0 ? 0.3 * (own(id) - 0.5) : 0.27 * pair;
-    return { x: first.x + ux * far - uz * aside, z: first.z + uz * far + ux * aside, yaw: first.yaw + (pair === 0 ? 0.6 * (own(id) - 0.5) : -0.45 * pair) };
-  }
-
-  private toLine(p: Person, i: number): void {
-    const at = this.inLine(i);
-    if (at !== undefined) this.walkers.send(p, at.x, at.z, at.yaw);
+    }
+    this.goTo(g, this.dice);
   }
 
   /** Picks a place nobody has taken. */
@@ -411,23 +401,34 @@ export class Crowd {
     const floor = g.members[0]?.floor, likes = LIKES[g.habit] ?? (g.habit === 'desk' ? LIKES.look : LIKES.plaza) ?? {}, was = g.spot;
     const list = this.plan.spots.filter((s) => s.floor === floor && s !== was && s.room >= g.members.length && (likes[s.use] ?? 0) > 0
       && (s.use !== 'portrait' || g.members.length === 2)
-      && (g.habit === 'climb' ? (s.high === true) !== (was?.high === true) : s.high !== true || g.habit === 'sit')
+      && (UP_AND_DOWN.includes(g.habit) ? (s.high === true) !== (was?.high === true) : s.high !== true || g.habit === 'sit')
+      // Tickets bought, they go and look at something; and come back for more of them.
+      && (g.habit !== 'ticket' || (s.use === 'ticket') !== (was?.use === 'ticket'))
       && !this.groups.some((other) => other !== g && other.spot === s));
     let sum = list.reduce((a, s) => a + (likes[s.use] ?? 0), 0) * dice.next();
     g.spot = list.find((s) => (sum -= likes[s.use] ?? 0) < 0) ?? list[list.length - 1] ?? was;
   }
 
-  /** Clusters of seats for so many, with nobody's legs or back in the way. */
-  private freeSeats(n: number): (readonly Seat[])[] {
-    const taken = this.groups.flatMap((g) => [...(g.seats ?? [])]);
-    return this.plan.seats.filter((s) => s.length === n && !s.some((u) => taken.some((t) => Math.abs(t.restZ - u.restZ) < 1.25 && Math.abs(t.restX - u.restX) < 1.15)));
+  /** Seats for a group where nobody's legs or back are in the way; more often than not close to others who sit. */
+  private freeSeats(g: Group, dice: Dice): readonly Seat[] | undefined {
+    const taken = this.groups.flatMap((other) => (other === g ? [] : [...(other.seats ?? [])])), floor = g.members[0]?.floor;
+    const list = (floor === this.plan.seatFloor ? this.plan.seats : this.plan.benches).filter((s) => s.length === g.members.length && !s.some((u) => taken.some((t) => Math.abs(t.restZ - u.restZ) < 1 && Math.abs(t.restX - u.restX) < 0.66)));
+    const weight = (s: readonly Seat[]): number => (s.some((u) => taken.some((t) => Math.hypot(t.restX - u.restX, t.restZ - u.restZ) < 1.7)) ? 3.5 : 1);
+    let sum = list.reduce((all, s) => all + weight(s), 0) * dice.next();
+    const seats = list.find((s) => (sum -= weight(s)) < 0) ?? list[0];
+    return seats?.map((s, i) => ((g.members[i]?.leg ?? 1) < SHORT ? s.short : undefined) ?? s);
+  }
+
+  /** What there is to look at for whoever has no place of their own to tell. */
+  private sights(p: Person): Plan['sights'] {
+    return p.floor === this.plan.seatFloor ? this.plan.sights : AROUND;
   }
 
   /** Before a lane: two may cross at a time, and nobody sets out across it close before the visitor. */
   private mustWait(p: Person, visitor: Visitor | undefined): boolean {
-    const s = Math.sin(p.way), c = Math.cos(p.way), ahead = 0.35 + p.pace * p.pace * 0.24 + p.pace * 0.1, inside = this.places.laneAt(p.floor, p.x, p.z);
+    const s = Math.sin(p.way), c = Math.cos(p.way), ahead = 0.35 + p.pace * p.pace * 0.24 + p.pace * 0.1, inside = this.places.laneAt(p.x, p.z);
     let next = inside;
-    for (const d of [ahead, ahead + 0.35]) if (next < 0 && p.left > d) next = this.places.laneAt(p.floor, p.x + s * d, p.z + c * d);
+    for (const d of [ahead, ahead + 0.35]) if (next < 0 && p.left > d) next = this.places.laneAt(p.x + s * d, p.z + c * d);
     if (next < 0) {
       p.pass = -1;
       return false;
@@ -440,7 +441,7 @@ export class Crowd {
     for (const q of this.people) if (q.pass === next) others++;
     if (others >= 2) return true;
     const lane = this.plan.lanes[next];
-    if (visitor !== undefined && lane !== undefined && visitor.floor === p.floor && visitor.x > lane.x0 - 0.6 && visitor.x < lane.x1 + 0.6) {
+    if (visitor !== undefined && lane !== undefined && visitor.floor === lane.floor && visitor.x > lane.x0 - 0.6 && visitor.x < lane.x1 + 0.6) {
       // Time to be across against the time the visitor needs to come here.
       const gap = Math.abs(visitor.z - (p.z + c * ahead)), toward = Math.max(1.2, Math.abs(visitor.vz)), across = (lane.x1 - lane.x0 + 0.8) / Math.max(0.5, p.speed);
       if (gap < 1.4 + toward * (across + 0.6)) return true;
@@ -460,5 +461,5 @@ export class Crowd {
   }
 }
 
-/** The hall's vaults over the line at the desk. */
+/** The hall's vaults, as seen from the line at the desk and from the benches. */
 const AROUND = [[-17, 21, -17.6], [0.6, 11, -27], [-26, 11, -17.6], [2, 10, -9]] as const;

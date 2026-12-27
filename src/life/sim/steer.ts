@@ -15,6 +15,8 @@ export interface Visitor {
   readonly floor: number;
 }
 
+/** Nobody looks farther than this, metres: people are sorted into squares of that size, and only those in the squares round one matter to them. The hall and the plaza lie farther apart, and between them people meet in the doorways. */
+const SIGHT = 7, ACROSS = 34, DEEP = 14;
 /** The visitor's body, with elbow room. */
 export const VISITOR_RADIUS = 0.42;
 const HORIZON = 4, FADE = 2.2, STRENGTH = 1.15;
@@ -41,38 +43,67 @@ function meeting(wx: number, wz: number, vx: number, vz: number, r: number, k: n
 export class Steering {
   private readonly push: [number, number] = [0, 0];
   private readonly pairs: number[] = [];
+  /** The first person in each square, and after each person the next one in theirs. */
+  private readonly first = new Int16Array(ACROSS * DEEP);
+  private readonly next: Int16Array;
 
-  constructor(private readonly people: readonly Person[], private readonly groupOf: (person: number) => number, private readonly floors: readonly Floor[]) {}
+  constructor(private readonly people: readonly Person[], private readonly groupOf: (person: number) => number, private readonly floors: readonly Floor[]) {
+    this.next = new Int16Array(people.length);
+  }
+
+  private sort(): void {
+    const { people, first, next } = this;
+    first.fill(-1);
+    for (let i = people.length - 1; i >= 0; i--) {
+      const p = people[i];
+      if (p === undefined) continue;
+      const at = square(column(p.x), row(p.z));
+      next[i] = first[at] ?? -1;
+      first[at] = i;
+    }
+  }
 
   /** Changes everyone's sideways speed by what they see coming. */
   look(dt: number, visitor: Visitor | undefined): void {
-    const { people, push, pairs } = this, n = people.length;
+    const { people, push, pairs, first, next } = this, n = people.length;
     pairs.length = 0;
+    this.sort();
     for (let i = 0; i < n; i++) {
       const p = people[i];
       if (p === undefined) continue;
       push[0] = push[1] = 0;
       p.cap = Infinity;
+      p.yields = false;
+      // Whoever comes to touch someone at rest finds them.
+      if (asleep(p)) {
+        p.ux = p.uz = 0;
+        continue;
+      }
       const ax = Math.sin(p.way), az = Math.cos(p.way);
-      const free = p.sit === 0 && !p.sitting;
-      for (let j = 0; j < n; j++) {
+      // Whoever does not walk only needs to know whom they touch.
+      const walks = !p.settled && p.going, reach = walks ? SIGHT * SIGHT : 1.4;
+      const cx = column(p.x), cz = row(p.z);
+      for (let at = 0; at < 9; at++) for (let j = first[square(cx + (at % 3) - 1, cz + Math.floor(at / 3) - 1)] ?? -1; j >= 0; j = next[j] ?? -1) {
         const q = people[j];
-        if (q === undefined || i === j || q.floor !== p.floor) continue;
+        if (q === undefined || i === j) continue;
         const wx = q.x - p.x, wz = q.z - p.z, far = wx * wx + wz * wz;
-        if (far > 49) continue;
-        if (j > i && far < 1.4) pairs.push(i, j);
-        if (!free || !p.going) continue;
+        if (far > reach) continue;
+        if (far < 1.4 && (j > i || asleep(q))) pairs.push(Math.min(i, j), Math.max(i, j));
+        if (!walks) continue;
         const together = this.groupOf(i) === this.groupOf(j);
         // Someone seated has their legs out before them.
         // The longer someone has been held up, the closer they pass.
-        const easy = Math.max(0, 1 - p.tries / 4), r = p.radius + q.radius + (q.sit > 0.5 ? 0.24 : 0.07) * easy;
+        const easy = Math.max(0, 1 - p.tries / 4), r = p.radius + q.radius + (q.sit > 0.5 || q.low > 0 ? 0.24 : 0.07) * easy;
         // Whoever stands still does not give way, so the walker takes all of it.
         meeting(wx, wz, p.vx - q.vx, p.vz - q.vz, r, STRENGTH * (together ? 0.22 : q.going ? 1 : 1.6), push);
         const l = Math.sqrt(far) + 1e-6, room = together ? 0.58 : 0.55 + 0.4 * easy, ahead = wx * ax + wz * az;
         if (ahead > 0.6 * l && l < 1.7) {
           const gap = Math.max(0, l - p.radius - q.radius - 0.12) / 0.55;
-          if (q.going && !q.waiting) p.cap = Math.min(p.cap, Math.max(0, q.vx * ax + q.vz * az) + gap);
-          else {
+          if (q.going && !q.waiting) {
+            p.cap = Math.min(p.cap, Math.max(0, q.vx * ax + q.vz * az) + gap);
+            // The party with the lower number goes first.
+            if (gap < 1 && this.groupOf(j) < this.groupOf(i) && Math.sin(q.way) * ax + Math.cos(q.way) * az < -0.3) p.yields = true;
+          } else {
             // Someone who stands there is walked round, on the side where less of them is in the way.
             const across = wx * az - wz * ax, side = Math.abs(across) > 0.02 ? Math.sign(across) : p.id % 2 === 0 ? 1 : -1, short = r + 0.08 - 0.05 * Math.min(3, p.tries) - Math.abs(across);
             p.cap = Math.min(p.cap, 0.4 + gap);
@@ -89,8 +120,21 @@ export class Steering {
           push[1] -= (wz / l) * f;
         }
       }
-      if (visitor !== undefined && visitor.floor === p.floor && free && p.going) {
-        const wx = visitor.x - p.x, wz = visitor.z - p.z, far = wx * wx + wz * wz;
+      let sideX = 0, sideZ = 0;
+      if (visitor !== undefined && walks) {
+        const wx = visitor.x - p.x, wz = visitor.z - p.z, far = wx * wx + wz * wz, v = Math.sqrt(visitor.vx * visitor.vx + visitor.vz * visitor.vz);
+        if (far < 12 && v > 0.2) {
+          // Whoever is about to be walked into steps out of the visitor's path, as those do who stand (./walkers.ts), and lets them by before crossing it.
+          const dx = visitor.vx / v, dz = visitor.vz / v, ahead = -wx * dx - wz * dz, side = wz * dx - wx * dz, short = p.radius + VISITOR_RADIUS + 0.3 - Math.abs(side);
+          if (short > 0 && ahead > -0.3 && ahead < v * 1.7 + 0.5) {
+            // To the side they are on, unless a wall or a desk is there: then across, while there is time for it.
+            const own = side >= 0 ? 1 : -1, over = short + 2 * Math.abs(side), to = ahead > v * 0.5 && !this.room(p, dz * own * short, -dx * own * short) && this.room(p, -dz * own * over, dx * own * over) ? -own : own;
+            const f = to * Math.min(1, short * 3) * HARD;
+            sideX = dz * f;
+            sideZ = -dx * f;
+            if (ax * sideX + az * sideZ < 0) p.cap = 0;
+          }
+        }
         if (far < 64) {
           meeting(wx, wz, p.vx - visitor.vx, p.vz - visitor.vz, p.radius + VISITOR_RADIUS + 0.22, STRENGTH * 3, push);
           const l = Math.sqrt(far) + 1e-6;
@@ -101,7 +145,7 @@ export class Steering {
           }
         }
       }
-      if (free && p.going)
+      if (!p.settled && p.going)
         for (const s of this.floors[p.floor]?.routes.nearby(p.x, p.z) ?? []) {
           away(s, p.x, p.z, near);
           const d = near.d - p.radius;
@@ -119,21 +163,30 @@ export class Steering {
         push[0] *= HARD / l;
         push[1] *= HARD / l;
       }
-      const fade = Math.exp(-dt / 0.55);
-      p.ux = (p.ux + push[0] * dt) * fade;
-      p.uz = (p.uz + push[1] * dt) * fade;
+      const fade = Math.exp(-dt / 0.55), aside = sideX !== 0 || sideZ !== 0;
+      p.ux = (p.ux + (push[0] + sideX) * dt) * fade;
+      p.uz = (p.uz + (push[1] + sideZ) * dt) * fade;
       // Nobody is pushed backwards, and whoever goes slowly gives way slowly.
       const back = p.ux * ax + p.uz * az + p.pace;
       if (back < 0) {
         p.ux -= ax * back;
         p.uz -= az * back;
       }
-      const u = Math.hypot(p.ux, p.uz), most = EASY + SIDESTEP * p.pace;
+      const u = Math.hypot(p.ux, p.uz), most = EASY + SIDESTEP * (aside ? Math.max(1, p.pace) : p.pace);
       if (u > most) {
         p.ux *= most / u;
         p.uz *= most / u;
       }
     }
+  }
+
+  /** Whether a person has room to stand `x`, `z` from where they are. */
+  private room(p: Person, x: number, z: number): boolean {
+    for (const s of this.floors[p.floor]?.routes.nearby(p.x + x, p.z + z) ?? []) {
+      away(s, p.x + x, p.z + z, near);
+      if (near.d < p.radius) return false;
+    }
+    return true;
   }
 
   /** Moves apart whoever touches: the pairs `look` found near each other, the walls and the visitor. */
@@ -156,7 +209,7 @@ export class Steering {
       }
       for (const p of people) {
         if (weight(p) === 0) continue;
-        if (visitor !== undefined && visitor.floor === p.floor) {
+        if (visitor !== undefined) {
           const dx = p.x - visitor.x, dz = p.z - visitor.z, r = p.radius + VISITOR_RADIUS, d = Math.hypot(dx, dz);
           if (d < r) {
             const nx = d > 1e-6 ? dx / d : Math.cos(p.id), nz = d > 1e-6 ? dz / d : Math.sin(p.id);
@@ -164,6 +217,8 @@ export class Steering {
             p.z = visitor.z + nz * r;
           }
         }
+        // The walls are as far as they were from someone who has not moved.
+        if (p.x === p.lastX && p.z === p.lastZ) continue;
         for (const s of this.floors[p.floor]?.routes.nearby(p.x, p.z) ?? []) {
           away(s, p.x, p.z, near);
           const deep = p.radius - near.d;
@@ -176,5 +231,12 @@ export class Steering {
   }
 }
 
+const column = (x: number): number => Math.floor(x / SIGHT) + ACROSS / 2, row = (z: number): number => Math.floor(z / SIGHT) + 7;
+/** Its number in the list; whoever is beyond the last square counts as in it. */
+const square = (i: number, j: number): number => Math.min(ACROSS - 1, Math.max(0, i)) * DEEP + Math.min(DEEP - 1, Math.max(0, j));
+
+/** At rest where they stand or sit. */
+const asleep = (p: Person): boolean => p.feet.calm && !p.going;
+
 /** Share of a shove a person takes: those who sit take none, those who stand less than those who walk. */
-const weight = (p: Person): number => (p.fixed || p.sit > 0 || p.sitting ? 0 : p.going ? 1 : 0.45);
+const weight = (p: Person): number => (p.fixed || p.settled ? 0 : p.going ? 1 : 0.45);

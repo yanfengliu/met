@@ -1,12 +1,14 @@
 /**
  * Moves people over the floors: along their routes, out of each other's way, up and down steps, into and out of a seat. What they want to do is the matter of ../crowd.ts, ./group.ts and ./manners.ts.
- * Limits: people are upright discs, so nobody turns sideways to slip through a gap or steps over anything; a route is planned round solids but not round standing people; and heights matter only for the feet, so a floor has one level at each place.
+ * Limits: people are upright discs, so nobody turns sideways to slip through a gap or steps over anything; a route is planned round solids, and round standing people only by someone they hold up; and heights matter only for the feet, so a floor has one level at each place.
  */
-import { treadStep } from './feet.js';
+import { treadStep } from '../rig/gait.js';
+import { near } from './feet.js';
 import type { Floor } from './floor.js';
 import { SLOW_DOWN, SPEED_UP, ease, wrap } from './person.js';
 import type { Person } from './person.js';
 import { ROOM } from './routes.js';
+import type { Point } from './routes.js';
 import { Steering } from './steer.js';
 import type { Visitor } from './steer.js';
 
@@ -14,8 +16,14 @@ import type { Visitor } from './steer.js';
 export const STEP = 1 / 60;
 /** Share of the level speed on a flight, up and down. Nobody takes more than two treads a second there, or 2.6 steps where a tread takes both feet. */
 const UPSTAIRS = 0.58, DOWNSTAIRS = 0.62;
-/** Seconds it takes to sit down or get up. */
-const SITTING = 1.5;
+/** Seconds it takes to sit down or get up, and to go down on one knee or come up. */
+const SITTING = 1.5, KNEELING = 1.25;
+/** How far behind the body of someone on one knee the other foot is, and the room it needs, metres. */
+export const BEHIND = 0.45, BESIDE = 0.42;
+/** Where the feet stand for that, in lengths of the leg: the left one ahead, the right one, whose heel comes up, behind. */
+const LUNGE = [0.1, 0.37, 0.06, -0.09, -0.54, -0.12] as const;
+/** Metres round someone who is held up in which they see who is in the way. */
+const AROUND = 6;
 /** Fastest turn on the way and on the spot, rad/s; and how hard a stride may bend to the side, m/s²: feet that are down cannot follow a sharper one. */
 const TURNING = 2.6, BENDING = 1.3;
 
@@ -44,6 +52,8 @@ export class Walkers {
     p.route = [];
     p.sit = 0;
     p.sitting = false;
+    p.low = 0;
+    p.lowering = false;
     p.feet.held = false;
     p.feet.place(p, floor);
     p.y += p.feet.lift;
@@ -58,8 +68,8 @@ export class Walkers {
       p.pace *= Math.max(0, Math.cos(p.way - p.yaw));
       p.way = p.yaw;
     }
-    p.route = this.floorOf(p).routes.find(p.x, p.z, x, z);
-    p.corner = 0;
+    p.route = this.floorOf(p).trip(p.x, p.z, x, z);
+    p.corner = p.round = 0;
     p.homeX = x;
     p.homeZ = z;
     p.face = face;
@@ -75,6 +85,7 @@ export class Walkers {
       p.lastX = p.x;
       p.lastZ = p.z;
       if (p.sit > 0 || p.sitting) this.seat(p, dt);
+      else if (p.low > 0 || p.lowering) this.kneel(p, dt);
       else if (p.fixed) p.pace = 0;
       else if (p.going) this.walk(p, dt);
       else this.rest(p, dt, visitor);
@@ -91,7 +102,7 @@ export class Walkers {
     let dx = at.x - p.x, dz = at.z - p.z, d = Math.sqrt(dx * dx + dz * dz);
     while (p.corner < last) {
       const next = p.route[p.corner + 1];
-      if (next === undefined || !(d < 0.35 || (turnNow && floor.routes.clear(p.x, p.z, next.x, next.z, ROOM * 0.9)))) break;
+      if (next === undefined || !(d < 0.35 || (turnNow && p.corner >= p.round && floor.routes.clear(p.x, p.z, next.x, next.z, ROOM * 0.9)))) break;
       p.corner++;
       at = next;
       dx = at.x - p.x;
@@ -100,8 +111,8 @@ export class Walkers {
     }
     // Pushed behind something: look for the way again.
     if (turnNow && d > 0.6 && !floor.routes.clear(p.x, p.z, at.x, at.z, 0.12)) {
-      p.route = floor.routes.find(p.x, p.z, p.homeX, p.homeZ);
-      p.corner = 0;
+      p.route = floor.trip(p.x, p.z, p.homeX, p.homeZ);
+      p.corner = p.round = 0;
       at = p.route[0] ?? at;
       dx = at.x - p.x;
       dz = at.z - p.z;
@@ -147,12 +158,17 @@ export class Walkers {
     p.z += Math.cos(p.way) * go + p.uz * dt;
     p.stuck = p.waiting || p.astray > 0 || p.vx * p.vx + p.vz * p.vz > 0.0625 ? 0 : p.stuck + dt;
     const blocked = p.stuck > 1.2;
-    if (blocked && left > 0.9) {
-      // First to one side, next time to the other.
+    if (blocked && left > (p.tries < 2 ? 0.9 : 1.6)) {
+      // First to one side, next time to the other; near the end of the way that is enough.
       p.detour = p.detour > 0 ? -1.1 : 1.1;
       p.astray = 1.1;
       p.stuck = 0;
-      p.tries++;
+      if (++p.tries < 2) return;
+      // Neither side helped. In a gap too narrow for both, one party goes back a few steps and lets the other through.
+      if (p.yields) {
+        p.detour *= 2.4;
+        p.astray = 2.6;
+      } else if (p.tries % 3 === 2) this.goRound(p, floor);
       return;
     }
     p.near = left < 0.6 ? p.near + dt : 0;
@@ -170,10 +186,34 @@ export class Walkers {
     }
   }
 
+  /** Plans the next metres anew, round everybody who does not move: routes know the building alone. */
+  private goRound(p: Person, floor: Floor): void {
+    const still = this.people.filter((q) => q !== p && !q.going && Math.hypot(q.x - p.x, q.z - p.z) < AROUND);
+    // Whoever they already touch is a little slimmer, or there would be no first step.
+    const bodies = still.map((q) => ({ x: q.x, z: q.z, r: Math.max(0, Math.min(q.radius, Math.hypot(q.x - p.x, q.z - p.z) - 0.21)) }));
+    const routes = floor.routes.round(bodies, p.x, p.z, AROUND, 0.3), ahead: (Point & { next: number })[] = [];
+    // Places along the way, half a metre apart.
+    for (let next = p.corner, { x, z } = p; next < p.route.length; next++) {
+      const at = p.route[next] ?? { x, z }, n = Math.ceil(2 * Math.hypot(at.x - x, at.z - z));
+      for (let k = 1; k <= n; k++) ahead.push({ x: x + ((at.x - x) * k) / n, z: z + ((at.z - z) * k) / n, next: k === n ? next + 1 : next });
+      ({ x, z } = at);
+    }
+    // The farthest one with room to stand that there is a way to.
+    for (const to of ahead.filter((a) => Math.hypot(a.x - p.x, a.z - p.z) < AROUND - 0.5 && routes.open(a.x, a.z)).reverse()) {
+      const way = routes.find(p.x, p.z, to.x, to.z);
+      // One straight line may also mean that there is no way.
+      if (way.length < 2 && !routes.clear(p.x, p.z, to.x, to.z, 0.2)) continue;
+      p.route.splice(0, to.next, ...way);
+      p.corner = p.astray = 0;
+      p.round = way.length - 1;
+      return;
+    }
+  }
+
   /** Standing: back to one's place after a shove, and out of the visitor's path. */
   private rest(p: Person, dt: number, visitor: Visitor | undefined): void {
     let wantX = 0, wantZ = 0;
-    if (visitor !== undefined && visitor.floor === p.floor) {
+    if (visitor !== undefined) {
       const wx = p.homeX - visitor.x, wz = p.homeZ - visitor.z, far = Math.sqrt(wx * wx + wz * wz), v = Math.sqrt(visitor.vx * visitor.vx + visitor.vz * visitor.vz);
       if (far < 3.5 && v > 0.2) {
         const dx = visitor.vx / v, dz = visitor.vz / v, ahead = wx * dx + wz * dz, side = wx * dz - wz * dx, room = p.radius + 0.42 + 0.3;
@@ -190,8 +230,8 @@ export class Walkers {
     }
     // Out of the way at once, back again without haste.
     const hurry = Math.abs(wantX) + Math.abs(wantZ) > 0.01 ? 3.4 : 0.9;
-    p.asideX += (wantX - p.asideX) * Math.min(1, dt * hurry);
-    p.asideZ += (wantZ - p.asideZ) * Math.min(1, dt * hurry);
+    p.asideX = near(p.asideX, wantX, Math.min(1, dt * hurry));
+    p.asideZ = near(p.asideZ, wantZ, Math.min(1, dt * hurry));
     const dx = p.homeX + p.asideX - p.x, dz = p.homeZ + p.asideZ - p.z, d = Math.sqrt(dx * dx + dz * dz), most = Math.min(0.62, d * 2.4);
     p.pace = p.pace < most ? Math.min(most, p.pace + 1.6 * dt) : Math.max(most, p.pace - 1.6 * dt);
     p.left = d;
@@ -213,30 +253,54 @@ export class Walkers {
     p.homeZ = p.rise.z;
   }
 
+  /** Down on one knee once the feet have stepped apart, and up again before they come back together. */
+  private kneel(p: Person, dt: number): void {
+    p.pace = p.ux = p.uz = 0;
+    if (p.lowering && p.low === 0 && (p.feet.still < 0.1 || p.feet.astray(p) > 0.06)) return;
+    p.low = Math.min(1, Math.max(0, p.low + (p.lowering ? dt : -dt) / KNEELING));
+    p.feet.held = p.low > 0;
+    if (!p.lowering && p.low === 0) p.stand.set(p.own);
+  }
+
   /** Whatever the body did, the way it faces, the feet, the height and the record follow. */
   private follow(p: Person, dt: number): void {
-    const floor = this.floorOf(p), vx = (p.x - p.lastX) / dt, vz = (p.z - p.lastZ) / dt, k = Math.min(1, dt * 14);
-    p.vx += (vx - p.vx) * k;
-    p.vz += (vz - p.vz) * k;
+    const floor = this.floorOf(p), moved = p.x !== p.lastX || p.z !== p.lastZ;
+    // At rest, facing the way they mean to: as in the last step.
+    if (!moved && p.feet.calm && p.vx === 0 && p.vz === 0 && p.turn === 0 && (p.settled || (!p.going && wrap(p.face - p.yaw) === 0))) {
+      p.feet.step(p, floor, dt);
+      p.record();
+      return;
+    }
+    if (!p.settled && moved) p.feet.hold(p, p.lastX, p.lastZ, floor);
+    const k = Math.min(1, dt * 14);
+    p.vx = near(p.vx, (p.x - p.lastX) / dt, k);
+    p.vz = near(p.vz, (p.z - p.lastZ) / dt, k);
     const real = Math.sqrt(p.vx * p.vx + p.vz * p.vz);
     // Held up by others: do not go on pushing.
     if (p.going && p.pace > real + 0.25) p.pace = Math.max(real + 0.25, p.pace - 3 * dt);
-    const seated = p.sit > 0 || p.sitting;
-    if (!seated) {
+    if (!p.settled) {
       const goes = p.going && !(p.left < 0.45) && real > 0.12, want = goes ? Math.atan2(Math.sin(p.way) * Math.max(0.3, p.pace) + p.ux * 0.7, Math.cos(p.way) * Math.max(0.3, p.pace) + p.uz * 0.7) : p.going && p.left >= 0.45 ? p.way : p.face;
       // Hips turn only so far over a foot that stands: then they wait for it to follow.
       const off = wrap(want - p.yaw), free = Math.max(0.12, Math.min(1, 2.1 - 1.6 * p.feet.twisted(p.yaw, Math.sign(off)))), rate = Math.max(-2.3, Math.min(2.3, off * 4.2)) * free, most = 11 * dt;
-      p.turn += Math.max(-most, Math.min(most, rate - p.turn));
-      p.yaw = wrap(p.yaw + p.turn * dt);
+      // The last hundredth of a degree is not turned: whoever faces the right way stands still.
+      const there = Math.abs(off) < 2e-4 && Math.abs(p.turn) < 2e-3;
+      p.turn = there ? 0 : p.turn + Math.max(-most, Math.min(most, rate - p.turn));
+      p.yaw = wrap(there ? want : p.yaw + p.turn * dt);
       p.y = floor.slope(p.x, p.z) + p.feet.lift;
     } else p.turn = 0;
     p.feet.step(p, floor, dt);
     p.record();
   }
 
-  /** Sits a person down on a tread behind them, or gets them up again. Those with short legs sit nearer its edge. */
+  /** Sits a person down on a tread behind them, or gets them up again. Those whose legs would not reach their feet's places sit nearer its edge. */
   sitDown(p: Person, restX: number, restZ: number, seat: number): void {
-    const dx = p.x - restX, dz = p.z - restZ, near = Math.min(0.06, Math.max(0, (0.8 - p.leg) * 0.8)) / Math.max(0.1, Math.sqrt(dx * dx + dz * dz));
+    const dx = p.x - restX, dz = p.z - restZ, size = p.height / 1.76;
+    let near = Math.min(0.06, Math.max(0, (0.8 - p.leg) * 0.8));
+    for (const k of [0, 1] as const) {
+      const at = p.feet.foot[k].from, side = (k === 0 ? 0.085 : -0.085) * size, x = at.x - restX - Math.cos(p.yaw) * side, z = at.z - restZ + Math.sin(p.yaw) * side, down = seat + 0.075 * size - at.y - p.shoe.high;
+      near = Math.max(near, Math.sqrt(x * x + z * z) - 0.97 * Math.sqrt(Math.max(0, p.leg * p.leg - down * down)));
+    }
+    near = Math.min(0.12, near) / Math.max(0.1, Math.sqrt(dx * dx + dz * dz));
     p.rise.x = p.x;
     p.rise.z = p.z;
     p.rest.x = restX + dx * near;
@@ -247,5 +311,18 @@ export class Walkers {
 
   getUp(p: Person): void {
     p.sitting = false;
+  }
+
+  /** Whether somebody who stands could go down on one knee where they are: on level ground, and with nobody close behind. */
+  canKneel(p: Person): boolean {
+    const floor = this.floorOf(p), s = Math.sin(p.yaw), c = Math.cos(p.yaw);
+    if (p.going || p.settled || p.feet.walking || Math.abs(wrap(p.face - p.yaw)) > 0.06 || p.feet.still < 0.4 || !p.can('kneel')) return false;
+    if ([0.62, 0.3, -0.35, -0.7].some((d) => !floor.routes.open(p.x + s * d, p.z + c * d, 0.1) || Math.abs(floor.height(p.x + s * d, p.z + c * d) - floor.height(p.x, p.z)) > 0.02)) return false;
+    return !this.people.some((q) => q !== p && q.floor === p.floor && Math.hypot(q.x - p.x + s * BEHIND, q.z - p.z + c * BEHIND) < BESIDE);
+  }
+
+  kneelDown(p: Person): void {
+    LUNGE.forEach((v, k) => { p.stand[k] = k % 3 === 2 ? v : v * p.leg; });
+    p.lowering = true;
   }
 }

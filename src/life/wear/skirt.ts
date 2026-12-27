@@ -2,6 +2,9 @@
 import type { Body } from '../body/form.js';
 import { Tube } from '../body/tube.js';
 import { creases, grown, smooth, stirred, tapered } from './cut.js';
+import { fold } from './folds.js';
+import type { Folds } from './folds.js';
+import { skirtFolds } from './fold-plans.js';
 import { Garment, hang, idAt } from './pattern.js';
 import type { Fabric, Strip } from './pattern.js';
 
@@ -26,6 +29,7 @@ export interface Skirt {
   readonly garment: Garment;
   readonly x: Float64Array;
   readonly strip: Strip;
+  readonly folds: Folds;
 }
 
 export function skirt(body: Body, cut: SkirtCut): Skirt {
@@ -58,8 +62,8 @@ export function skirt(body: Body, cut: SkirtCut): Skirt {
     passes: [
       { steps: 140, rounds: 6, fall: 0.0007, keep: 0.92, gap: 0.006, grip: 0.3 },
       { steps: 100, rounds: 8, fall: 0.0004, keep: 0.9, gap: 0.005, grip: 0.4 },
-      { steps: 60, rounds: 10, fall: 0.0002, keep: 0.85, gap: 0.004, grip: 0.5 },
+      { steps: 40, rounds: 10, fall: 0.0002, keep: 0.85, gap: 0.004, grip: 0.5 },
     ],
   });
-  return { garment: g, x, strip };
+  return { garment: g, x, strip, folds: fold(g, x, skirtFolds(body, cut.pleats > 0 ? 0.015 : 0.05, cut.seed)) };
 }

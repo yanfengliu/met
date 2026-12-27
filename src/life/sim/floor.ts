@@ -1,5 +1,5 @@
 /** The floors people walk on: how high each place is, and where on a flight of steps a whole foot fits. */
-import type { Routes } from './routes.js';
+import type { Point, Routes } from './routes.js';
 import type { Plant } from '../rig/gait.js';
 
 /** One tread, measured down the flight from its top: the edge above it, its own edge, and its height. */
@@ -18,20 +18,45 @@ export interface Flight {
   readonly treads: readonly Tread[];
 }
 
-/** A tread this deep takes more than one step. */
-const DEEP = 0.7;
+/** Something thin that lies on a floor, a mat or a bed of gravel, and how high over it. Soles sink that far into it. */
+export interface Cover {
+  readonly x0: number;
+  readonly x1: number;
+  readonly z0: number;
+  readonly z1: number;
+  readonly high: number;
+}
+
+/** A tread this deep takes more than one step, and one as deep as `LANDING` is a floor of its own between two flights. */
+const DEEP = 0.7, LANDING = 3;
+
+/** Places that everyone passes on the way from one part of a floor to another, in order. */
+export type Past = (ax: number, az: number, bx: number, bz: number) => readonly Point[];
 
 export class Floor {
   private readonly bends: readonly (readonly [u: number, y: number])[];
 
   /** `level` is the height of the ground away from the flight's treads. */
-  constructor(readonly routes: Routes, private readonly level: (x: number, z: number) => number, readonly flight?: Flight) {
+  constructor(readonly routes: Routes, private readonly level: (x: number, z: number) => number, readonly flight?: Flight, private readonly past: Past = () => [],
+    private readonly covers: readonly Cover[] = []) {
     const bends: (readonly [number, number])[] = [];
     for (const t of flight?.treads ?? []) {
       if (t.to - t.from < DEEP) bends.push([(t.from + t.to) / 2, t.y]);
       else bends.push([t.from + 0.2, t.y], [t.to - 0.2, t.y]);
     }
     this.bends = bends;
+  }
+
+  /** The corners to pass on the walk from a to b, and b itself. */
+  trip(ax: number, az: number, bx: number, bz: number): Point[] {
+    const way: Point[] = [];
+    let x = ax, z = az;
+    for (const p of [...this.past(ax, az, bx, bz), { x: bx, z: bz }]) {
+      way.push(...this.routes.find(x, z, p.x, p.z));
+      x = p.x;
+      z = p.z;
+    }
+    return way;
   }
 
   /** The tread under a place, or −1 on the level. */
@@ -57,6 +82,13 @@ export class Floor {
   height(x: number, z: number): number {
     const t = this.flight?.treads[this.treadAt(x, z)];
     return t?.y ?? this.level(x, z);
+  }
+
+  /** How far over the floor the highest cover lies that a square reaches, `reach` metres each way from a place. */
+  over(x: number, z: number, reach: number): number {
+    let high = 0;
+    for (const c of this.covers) if (c.high > high && x + reach > c.x0 && x - reach < c.x1 && z + reach > c.z0 && z - reach < c.z1) high = c.high;
+    return high;
   }
 
   /** Height the body moves at: the line through the middles of the treads. */
@@ -133,10 +165,15 @@ export class Floor {
     }
   }
 
-  /** Metres to the flight along the way down it: above 0 below its foot, under 0 above its top, 0 on it. */
+  /** Metres to the flight along the way down it: above 0 below its foot, under 0 above its top, 0 on it. On a landing between two flights, to the nearer one. */
   short(x: number, z: number): number {
-    const f = this.flight, u = f?.down(x, z) ?? 0, from = (f?.treads[0]?.from ?? 0) - 0.3, to = (f?.treads[f.treads.length - 1]?.to ?? 0) + 0.3;
-    return u < from ? u - from : u > to ? u - to : 0;
+    const f = this.flight;
+    if (f === undefined) return 0;
+    const u = f.down(x, z), from = (f.treads[0]?.from ?? 0) - 0.3, to = (f.treads[f.treads.length - 1]?.to ?? 0) + 0.3;
+    if (u < from) return u - from;
+    if (u > to) return u - to;
+    const on = f.treads[this.index(u)];
+    return on === undefined || on.to - on.from <= LANDING || u - on.from < 0.3 || on.to - u < 0.3 ? 0 : u - on.from < on.to - u ? u - on.from - 0.3 : u - on.to + 0.3;
   }
 
   onStairs(x: number, z: number): boolean {

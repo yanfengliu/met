@@ -12,6 +12,13 @@ export interface Plant {
   z: number;
   yaw: number;
 }
+export const plant = (): Plant => ({ x: 0, y: 0, z: 0, yaw: 0 });
+export const copy = (from: Plant, to: Plant): void => {
+  to.x = from.x;
+  to.y = from.y;
+  to.z = from.z;
+  to.yaw = from.yaw;
+};
 
 export interface Foot {
   /** The place it stands on or has left, and the place it goes to. */
@@ -50,6 +57,26 @@ export const OVER_DOWN = 0.15;
 /** Step length for a speed, metres, for a person `height` tall. Fits 0.74 m at 1.4 m/s and 0.5 m at 0.6 m/s for 1.75 m. */
 export const stepLength = (speed: number, height: number): number => 0.63 * Math.max(0.05, speed) ** 0.46 * (height / 1.75) ** 0.7;
 
+/** Longest step on a flight, in lengths of the leg, and the depth of a tread that takes more than one step. */
+const STRIDE = 0.62;
+export const DEEP = 0.7;
+/**
+ * The step that treads `depth` deep ask of someone whose way goes `steep` metres up or down the flight for each metre: one tread each, or two steps a tread where that is too far for the legs.
+ * A small child takes those, and whoever crosses a flight at a slant. `twice`: they take two now, and do not go to and fro between the two ways.
+ */
+export function treadStep(depth: number, steep: number, leg: number, twice = false): { readonly long: number; readonly twice: boolean } {
+  const across = depth < DEEP ? depth / Math.max(0.01, steep) : Infinity, two = across > STRIDE * leg * (twice ? 0.95 : 1.05);
+  return { long: two ? across / 2 : across, twice: two };
+}
+
+/** Metres ahead of the other foot, or behind it, up to which a foot keeps to its own side of that one, and past which it may cross its line. */
+const BESIDE = 0.15, PAST = 0.3;
+/** How far a foot has to move to its own side to pass the other one, metres. It is `out` from that one's line to that side and `ahead` of it; `wide` is the room between the two. */
+export function aside(out: number, ahead: number, wide: number): number {
+  const near = Math.min(1, Math.max(0, (PAST - Math.abs(ahead)) / (PAST - BESIDE)));
+  return Math.max(0, wide - out) * near * near * (3 - 2 * near);
+}
+
 const RAD = Math.PI / 180;
 /** How far a heel can rise over the ball of the foot, radians. */
 export const TIPTOE = -1.2;
@@ -82,6 +109,21 @@ const last: Ankle = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, toes: 0 };
 /** How a foot comes down, against the heel's strike of a level walk: nearly flat on a step up, with the ball first on a step down. */
 const strike = (climb: number): number => (climb > 0.02 ? 0.2 : climb < -0.02 ? -1.5 : 1);
 const lands = (pitch: number, climb: number): number => (pitch > 0 ? pitch * strike(climb) : pitch);
+
+/** How far a foot that is hard to reach draws the hips of someone 1.76 m tall down, metres: all of the first part, then less and less, up to both together. A foot ahead that comes down on a lower tread may draw them down by this much more, and one that no heel can help is never left farther out of reach than the last length; one left behind on a lower tread draws them down by a third, for whoever climbs pushes off from the ball of that foot. The rest a heel makes up for by rising. */
+const SINK = 0.03, MORE = 0.03, LOWER = 0.15, SHORT = 0.012;
+/** Metres the hips sink for a foot that a straight leg would miss by `want`. It stands `below` the body's own height and `ahead` of the hip; `walk` says how much of a walk this is and `size` how tall the body is against 1.76 m. */
+export function sinks(want: number, below: number, ahead: number, walk: number, size: number): number {
+  const left = walk * Math.min(1, below / 0.06) * Math.min(1, Math.max(0, -ahead / 0.2)), first = (SINK * (1 - 0.67 * left) + Math.min(LOWER, below) * (1 - left)) * size, more = MORE * size * (1 - 0.67 * left);
+  const down = want < first ? want : first + more * (1 - Math.exp((first - want) / more));
+  return down + Math.min(0.1, Math.max(0, want - SHORT * size - down)) * Math.min(1, Math.max(0, ahead / 0.1));
+}
+
+/** How little the hips mind a foot that is in the air: 0 while it is down, 1 halfway through its swing. */
+export function aloft(cycle: number, duty: number): number {
+  const t = (cycle - Math.floor(cycle) - duty) / (1 - duty);
+  return t <= 0 ? 0 : Math.sin(Math.PI * t) ** 2;
+}
 
 /** Places an ankle. `amount` is the size of the step against a natural one (0 to 1), `leg` the leg's length in metres. */
 export function ankleOf(foot: Foot, duty: number, amount: number, leg: number, shoe: Shoe, out: Ankle): Ankle {

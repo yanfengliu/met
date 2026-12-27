@@ -45,6 +45,8 @@ const RESTS: Readonly<Partial<Record<Stance, Rest>>> = {
 
 /** Metres that each point of an arm keeps from the trousers, for someone 1.76 m tall: wrist, knuckles, finger tips, the middle of the forearm. */
 const KEEP = [0.03, 0.024, 0.012, 0.045] as const, SOFT = 0.014;
+/** Metres over which the lift sets in halfway between leaning back and the lap. */
+const ARC = 0.06;
 
 const at = (a: Float32Array | Float64Array, i: number): number => a[i] ?? 0;
 
@@ -81,7 +83,9 @@ export class Lap {
     const first = d.stanceA === undefined ? undefined : RESTS[d.stanceA], second = d.stanceB === undefined ? undefined : RESTS[d.stanceB];
     if (first !== undefined) this.lay(first, d.holdA * d.sit * (second === undefined ? 1 - d.holdB : 1), world, place, local, d.yaw, size, upper, fore);
     if (second !== undefined) this.lay(second, d.holdB * d.sit, world, place, local, d.yaw, size, upper, fore);
-    for (const k of [0, 1] as const) this.lift(k, world, place, local, size, upper, fore, d.sit);
+    // Between the seat behind and the lap a hand goes over the thigh in a wide arc.
+    const lean = d.stanceB === 'leanBack' ? d.holdB : d.stanceA === 'leanBack' ? d.holdA * (1 - d.holdB) : 0, arc = 4 * lean * (1 - lean) * ARC * size;
+    for (const k of [0, 1] as const) this.lift(k, world, place, local, size, upper, fore, d.sit, arc);
   }
 
   /** How thick the trousers are over the bone, at a share of the way from hip to knee. */
@@ -106,8 +110,10 @@ export class Lap {
       const hx = r.own ? at(hip, o) : (at(hip, 0) + at(hip, 3)) / 2, hy = r.own ? at(hip, o + 1) : (at(hip, 1) + at(hip, 4)) / 2, hz = r.own ? at(hip, o + 2) : (at(hip, 2) + at(hip, 5)) / 2;
       const [ex, ey, ez] = r.elbow;
       arm(world, a * 4, (a + 1) * 4, sign, at(place, p), at(place, p + 1), at(place, p + 2), hx + ax * far + lx * out + ux * over, hy + ay * far + ly * out + uy * over, hz + az * far + lz * out + uz * over, upper, fore, c * sign * ex + s * ez, ey, -s * sign * ex + c * ez);
+      // Beside a knee that is drawn up the fingers lie straight along their own thigh, and always along its cloth.
+      const inward = r.own ? 1 - Math.min(1, 3.5 * Math.max(0, at(along, 4 - o) - ay)) : 1, lies = r.own ? (this.far - this.near) / this.long : 0;
       const turned = (v: V3): V3 => [lx * sign * v[0] + ux * v[1] + ax * v[2], ly * sign * v[0] + uy * v[1] + ay * v[2], lz * sign * v[0] + uz * v[1] + az * v[2]];
-      hand(world, (a + 2) * 4, sign, turned(side.fingers), turned(side.back));
+      hand(world, (a + 2) * 4, sign, turned([side.fingers[0] * inward, side.fingers[1] + lies, side.fingers[2]]), turned(side.back));
       for (let j = a; j < a + 3; j++) {
         within(world, (j - 1) * 4, world, j * 4, t, 0);
         between(local, j * 4, t, 0, share, local, j * 4);
@@ -116,7 +122,7 @@ export class Lap {
   }
 
   /** Lifts a hand and a forearm over the thighs where they would sink in. */
-  private lift(k: 0 | 1, world: Float32Array, place: Float32Array, local: Float32Array, size: number, upper: number, fore: number, share: number): void {
+  private lift(k: 0 | 1, world: Float32Array, place: Float32Array, local: Float32Array, size: number, upper: number, fore: number, share: number, arc: number): void {
     const { t, up } = this, sign = k === 0 ? 1 : -1, a = B.arm + k * RIGHT_ARM, p = a * 3, q = (a + 2) * 4;
     for (let j = a; j < a + 3; j++) multiply(world, (j - 1) * 4, local, j * 4, world, j * 4);
     const sx = at(place, p), sy = at(place, p + 1), sz = at(place, p + 2);
@@ -131,7 +137,7 @@ export class Lap {
       // The forearm turns about the elbow: its middle rises half as much as the wrist.
       1.6 * this.under((ex + x) / 2, (ey + y) / 2, (ez + z) / 2, KEEP[3] * size));
     // The lift sets in little by little: a straight arm that is lifted at once throws its elbow out.
-    const high = share * SOFT * size * Math.log1p(Math.exp(low / (SOFT * size)));
+    const soft = SOFT * size + arc, high = share * soft * Math.log1p(Math.exp(low / soft));
     if (high < 1e-4) return;
     const ux = (at(up, 0) + at(up, 3)) / 2, uy = (at(up, 1) + at(up, 4)) / 2, uz = (at(up, 2) + at(up, 5)) / 2;
     arm(world, a * 4, (a + 1) * 4, sign, sx, sy, sz, x + ux * high, y + uy * high, z + uz * high, upper, fore, ex - (sx + x) / 2, ey - (sy + y) / 2, ez - (sz + z) / 2);

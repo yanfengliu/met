@@ -196,12 +196,12 @@ async function boot({ mount, drawn, surrounded, linked, later }: Boot, helpers: 
   const greet = namedView === null && query.cam === null && floorAtLoad.floor === null && !query.walk;
 
   // What moves by itself follows the museum's own clock, which a system set to less motion holds until the user lets it go (docs/design/spec.md, Life).
-  const living = new Living([
+  const living: Living = new Living([
     courtWater(viewer.water),
     (m) => viewer.animate(m.seconds),
     (m) => {
       if (m.again) life?.restart();
-      return life?.frame({ ...m, height: viewer.renderer.domElement.height }) ?? 'none';
+      return life?.frame({ ...m, held: living.clock.held, height: viewer.renderer.domElement.height }) ?? 'none';
     },
   ]);
   // The setting is read once and then heard, never asked again each frame: Chrome sends no change for one that a script has already read.
@@ -410,6 +410,8 @@ async function boot({ mount, drawn, surrounded, linked, later }: Boot, helpers: 
     const lived = living.frame(query.shot || readyMs === null ? 0 : seconds, rig.camera, viewer.cut.enabled ? viewer.cut.height : null);
     if (lived === 'shadows') viewer.markMoved();
     if (lived !== 'none') needsRender = true;
+    // The doors that the crowd goes through begin to swing now and are drawn so with the next frame. A still picture whose doors were asked for keeps them.
+    if (!(query.shot && query.doors !== null) && life?.hold(doors) === true) needsRender = true;
     if (viewer.env.paintClouds(query.shot)) needsRender = true;
     // The visitor's eye settles to the light it meets; a still picture shows it settled.
     if (viewer.look(query.shot ? 0 : seconds, query.shot || frames < READY_FRAMES || query.eye === 'settled', doorChange !== 'none' || swung !== 'none')) needsRender = true;

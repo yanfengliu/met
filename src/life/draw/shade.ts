@@ -66,7 +66,8 @@ export function writeShade(rig: Rig, { build }: Guise, g: Girths, out: Float32Ar
     o += 4;
   };
   put(B.head, 0, 0.098 * h, 0.004 * h, 0.088 * h);
-  put(B.head, 0, 0.002 * h, 0.05 * h, 0.048 * h);
+  // The lower end is the chin: a place under its middle is the head's dark side.
+  put(B.head, 0, -0.018 * h, 0.055 * h, 0.044 * h);
   put(B.head, 0, -0.02 * h, 0.004 * h, 0.05 * h);
   put(B.neck, 0, 0, 0.01 * h, 0.054 * h);
   const across = man ? [0.066, 0.062] as const : [0.07, 0.05] as const, stout = (0.5 * (wide + deep)) * size;
@@ -104,11 +105,8 @@ function from(p: Float32Array, q: Float32Array, j: number, x: number, y: number,
   end[2] = (p[j * 3 + 2] ?? 0) + z + w * tz + qx * ty - qy * tx;
 }
 
-/** The rods of the trunk and the arms: the two after the head's, and three for each arm. */
-const TRUNK = 2, LEGS = 10;
-
 /**
- * For the fragment shader: how much of the sun a person's own rods leave at a place, and how much of the light from all round the trunk and the arms do.
+ * For the fragment shader: how much of the sun a person's own rods leave at a place, and how much of the light from all round they do.
  * `first`: the texel of the first rod in a person's row of `uBones`.
  */
 export const shadeShader = (first: number): string => glsl`
@@ -139,10 +137,10 @@ float sunLeft(vec3 p, vec3 l, int person, bool skull, bool worn) {
   }
   return left;
 }
-// The arms move, so what they and the trunk keep from each other cannot be drawn on a sheet. A long round body r thick hides r / d of the light that falls on what faces it from d away, and less past its ends.
+// Limbs move, so what they, the head and the trunk keep from each other cannot be drawn on a sheet. A long round body r thick hides r / d of the light that falls on what faces it from d away, and less past its ends.
 float airLeft(vec3 p, vec3 n, int person) {
   float left = 1.;
-  for (int i = ${TRUNK}; i < ${LEGS}; i++) {
+  for (int i = 0; i < ${RODS}; i++) {
     vec4 a = texelFetch(uBones, ivec2(${first} + i * 2, person), 0), b = texelFetch(uBones, ivec2(${first + 1} + i * 2, person), 0);
     vec3 along = b.xyz - a.xyz, from = p - a.xyz;
     float len = max(length(along), 1e-3), up = dot(from, along) / len, rest = len - up;

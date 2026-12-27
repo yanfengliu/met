@@ -72,6 +72,9 @@ const LOOPS: readonly (readonly number[])[] = [
 const track = LOOPS.map((l) => l[0] ?? 0);
 const field = (n: number): number[] => LOOPS.map((l) => l[n] ?? 0);
 const FIELDS = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => curl(track, field(n)));
+/** The loop last asked for: a face is read row by row, some hundred points on each. */
+const loop = new Float64Array(8), NONE = curl([0, 1], [0, 0]);
+let loopAt = NaN;
 
 const bell = (t: number): number => Math.exp(-t * t);
 /** How much shorter a child's face is below the eyes. */
@@ -79,7 +82,11 @@ export const SHORT = 0.12;
 
 /** The point of the face at `row` (0 to 64) and `turn` round it (0 is the middle of the face, 0.5 the nape), in millimetres. */
 export function facePoint(row: number, turn: number, f: Face, into: Float64Array): void {
-  const [yF = 0, zF = 0, yS = 0, xS = 0, zS = 0, yB = 0, zB = 0, square = 2] = FIELDS.map((s) => spline(s, row));
+  if (row !== loopAt) {
+    for (let n = 0; n < 8; n++) loop[n] = spline(FIELDS[n] ?? NONE, row);
+    loopAt = row;
+  }
+  const yF = loop[0] ?? 0, zF = loop[1] ?? 0, yS = loop[2] ?? 0, xS = loop[3] ?? 0, zS = loop[4] ?? 0, yB = loop[5] ?? 0, zB = loop[6] ?? 0, square = loop[7] ?? 2;
   const a = angleOf(turn), sn = Math.sin(a), cs = Math.cos(a);
   const s = Math.abs(sn), c = Math.abs(cs), e = 2 / square;
   const jaw = 1 + (f.jaw - 1) * bell((row - 48) / 7);

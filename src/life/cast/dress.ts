@@ -18,14 +18,17 @@ import { heightOf, legOf, shoeOf } from './guise.js';
 import type { Dye, Guise, HAIRS, IRISES, SKINS, Stuff } from './guise.js';
 import type { ShoeName } from '../wear/shoes.js';
 
-/** Reflectances of washed cotton, wool and leather, by eye. */
+/**
+ * Reflectances of washed cotton, wool and leather, after clothes measured against the floor and the white shirts beside them in photographs of the museum (P1, docs/research/interior-images.md;
+ * 31, docs/research/exterior-images.md): worn cloth is dusty, so a black sends back 0.8 to 1.5 parts in a hundred, a white 60 to 65, and the clear colours are duller than dyes on a chart.
+ */
 export const COLOURS = {
-  white: '#e4e1d8', cream: '#d9cfb8', beige: '#bfae8d', khaki: '#a08c66', stone: '#b9ae97', brown: '#54402f', tan: '#8a6242', rust: '#9a4f2c', coral: '#c9685a', red: '#a22c2a', burgundy: '#5f2430', pink: '#cf8d9a',
-  yellow: '#d0a033', olive: '#5a5d40', green: '#2c6547', mint: '#a3c2ae', teal: '#2a656c', sky: '#97b3cf', cobalt: '#24499c', navy: '#222c44', lilac: '#968bb6', grey: '#87898b', charcoal: '#3b3e43', black: '#1a1b1e',
+  white: '#d4d0c6', cream: '#c6bba3', beige: '#978869', khaki: '#857559', stone: '#938a77', brown: '#43352a', tan: '#74583f', rust: '#76452f', coral: '#a2675a', red: '#85302f', burgundy: '#47242c', pink: '#ad878c',
+  yellow: '#a8863f', olive: '#494b38', green: '#34493c', mint: '#8ea396', teal: '#2f4f55', sky: '#8496aa', cobalt: '#304570', navy: '#1e2432', lilac: '#807994', grey: '#717376', charcoal: '#34363a', black: '#19191b',
 } as const;
 export type Colour = keyof typeof COLOURS;
 /** Denim: the cloth, and what shows where it is worn and stitched. */
-const DENIMS = { indigo: ['#26304a', '#77859c'], mid: ['#3d5172', '#9badc2'], light: ['#7a91ac', '#bfcad6'], black: ['#1e1f23', '#55575c'], white: ['#d9d5ca', '#efece4'] } as const;
+const DENIMS = { indigo: ['#222836', '#5f6a7a'], mid: ['#3a4759', '#85929f'], light: ['#6b7b8f', '#a5b0bb'], black: ['#1c1c1f', '#4a4c50'], white: ['#cbc7bc', '#dedbd2'] } as const;
 export type Denim = keyof typeof DENIMS;
 
 type Printed<T extends string> = T | `${T}.${string}`;
@@ -49,6 +52,8 @@ export interface Wearing {
   readonly hat?: readonly [HatName, Colour];
   readonly glasses?: GlassesName;
   readonly held?: HeldName;
+  /** The colour of the coat over an arm. */
+  readonly coat?: Colour;
 }
 
 const BUILDS = {
@@ -59,7 +64,7 @@ export type BuildName = keyof typeof BUILDS;
 
 /** Metres of arm covered below the shoulder. */
 const SLEEVES: Readonly<Record<TopName, number>> = {
-  teeM: 0.16, shirtM: 0.31, sweatM: 0.5, hoodieM: 0.5, jacketM: 0.5, underM: 0.11, teeW: 0.115, tuckedW: 0.11, knitW: 0.46, shirtW: 0.29, jacketW: 0.46, underW: 0.11, trenchW: 0.46, dressW: 0.11,
+  teeM: 0.16, shirtM: 0.31, sweatM: 0.54, hoodieM: 0.54, jacketM: 0.54, underM: 0.11, teeW: 0.115, tuckedW: 0.11, knitW: 0.495, shirtW: 0.29, jacketW: 0.495, underW: 0.11, trenchW: 0.495, dressW: 0.11,
 };
 /** Hair that falls over a collar or a thick knit is laid over it. */
 const LOOSE: Readonly<Partial<Record<TopName, readonly HairName[]>>> = { jacketW: ['bob', 'long', 'wavy', 'ponytail'], trenchW: ['bob', 'long', 'wavy', 'ponytail'], shirtW: ['long', 'wavy', 'ponytail'], knitW: ['long', 'wavy', 'ponytail'] };
@@ -75,14 +80,21 @@ function thighsOf(w: Wearing): readonly [number, number] {
 
 const dye = (first: string, rough: number, second: string, stuff: Stuff): Dye => [first, rough, second, stuff];
 
+/** The same dye after somebody's own years of sun and washing: up to a tenth paler or darker, and a little warmer or cooler, both its colours alike. */
+function worn([first, rough, second, stuff]: Dye, dice: Dice): Dye {
+  const pale = dice.range(0.9, 1.1), warm = dice.range(-0.03, 0.03);
+  const fade = (hex: string): string => `#${[1, 3, 5].map((at, c) => Math.round(Math.min(228, parseInt(hex.slice(at, at + 2), 16) * pale * (1 + warm * (1 - c)))).toString(16).padStart(2, '0')).join('')}`;
+  return [fade(first), rough, fade(second), stuff];
+}
+
 function build(w: Wearing): Build {
   const child = w.head[0] === 'child', figure = FACES[w.head[0]].figure === 'man' ? 1.76 : 1.64, size = w.tall / figure;
   // Heads grow far less than bodies do; a child of 1.2 m has one nearly as big as its parents'.
   return { ...BUILDS[child ? 'child' : w.build ?? 'medium'], size, head: child ? size ** -0.58 : size ** -0.6, legs: child ? 0.97 : 1 + (size - 1) * 0.25 };
 }
 
-/** Everything about someone's looks. `dice` settles how they carry themselves. */
-export function dress(w: Wearing, dice: Dice): Guise {
+/** Everything about someone's looks. `dice` settles how they carry themselves, `wear` how worn their clothes are. */
+export function dress(w: Wearing, dice: Dice, wear?: Dice): Guise {
   const [face, skin, hair, tone] = w.head, { figure } = FACES[face], dyes: Partial<Record<Slot, Dye>> = {};
   const [top, first, second = first] = w.top, cut = top.split('.')[0] as TopName, outer = (w.over?.[0].split('.')[0] ?? cut) as TopName, parts = [`head.${face}`, `hair.${hair}${LOOSE[outer]?.includes(hair) === true ? `.${outer}` : ''}`], old = face === 'elder' || face === 'dame' || face === 'senior';
   parts.push(outer === 'trenchW' ? 'top.underW.neck' : `top.${top}`);
@@ -108,8 +120,9 @@ export function dress(w: Wearing, dice: Dice): Guise {
   }
   const [shoe, leather] = w.shoes, sneaker = shoe === 'sneaker';
   parts.push(`shoes.${shoe}.${figure}${legs}`);
-  dyes.shoe = dye(COLOURS[leather], sneaker ? 0.6 : 0.42, sneaker ? '#ecebe5' : '#241c17', 'leather');
-  dyes.sock = leather === 'white' ? dye('#d8d6d0', 0.95, '#d8d6d0', 'knit') : dye('#2a2b30', 0.95, '#2a2b30', 'knit');
+  // Soles that have walked the avenue are grey; every other pair of dark trainers has dark ones.
+  dyes.shoe = dye(COLOURS[leather], sneaker ? 0.6 : 0.42, !sneaker ? '#1f1916' : leather === 'white' || dice.chance(0.5) ? '#b9b5aa' : '#26262a', 'leather');
+  dyes.sock = leather === 'white' ? dye('#bdbab2', 0.95, '#bdbab2', 'knit') : dye('#232427', 0.95, '#232427', 'knit');
   // A hand that often holds a strap or a cup stays half closed.
   parts.push(`arms.${figure}.${w.held === 'phone' || w.held === 'map' ? 'flat' : w.held === 'cup' || w.bag?.[0] === 'tote' || w.bag?.[0] === 'backpack' ? 'round' : 'relaxed'}.${String(SLEEVES[outer])}`);
   if (w.bag !== undefined) {
@@ -123,7 +136,7 @@ export function dress(w: Wearing, dice: Dice): Guise {
   }
   if (w.held !== undefined) {
     parts.push(`held.${w.held}.${figure}`);
-    dyes.prop = w.held === 'phone' ? dye('#1b1c20', 0.35, '#0a0b0d', 'hard') : w.held === 'map' ? dye('#e4e0d6', 0.7, '#a8262b', 'hard') : dye('#ece8df', 0.6, '#3a2a20', 'hard');
+    dyes.prop = w.held === 'phone' ? dye('#1b1c20', 0.35, '#0a0b0d', 'hard') : w.held === 'map' ? dye('#e4e0d6', 0.7, '#a8262b', 'hard') : w.held === 'coat' ? dye(COLOURS[w.coat ?? 'black'], 0.92, '#2b2a2c', 'cloth') : dye('#ece8df', 0.6, '#3a2a20', 'hard');
   }
   if (w.hat !== undefined) {
     parts.push(`hat.${w.hat[0]}.${face}`);
@@ -133,9 +146,10 @@ export function dress(w: Wearing, dice: Dice): Guise {
     parts.push(`glasses.${w.glasses}.${face}`);
     dyes.glass = w.glasses === 'round' ? dye('#8a6a3a', 0.35, '#0c0d0e', 'hard') : dye(w.glasses === 'dark' ? '#191512' : '#1c1a19', 0.32, '#0c0d0e', 'hard');
   }
-  const dark = skin === 'deep' || skin === 'dark' || skin === 'brown' || tone === 'black', woman = figure === 'woman', wide = w.build === 'stout' || w.build === 'round';
+  if (wear !== undefined) for (const slot of ['top', 'outer', 'bottom', 'shoe', 'bag', 'hat'] as const) if (dyes[slot] !== undefined) dyes[slot] = worn(dyes[slot], wear);
+  const dark = ['tan', 'brown', 'deep', 'dark'].includes(skin) || tone === 'black' || tone === 'dark' || (skin !== 'pale' && skin !== 'fair'), woman = figure === 'woman', wide = w.build === 'stout' || w.build === 'round';
   return {
-    face, skin, hair: tone, iris: w.iris ?? (dark ? 'dark' : tone === 'blond' || tone === 'silver' || tone === 'white' ? 'blue' : tone === 'red' ? 'green' : 'brown'), build: build(w), shoe, parts, dyes,
+    face, skin, hair: tone, iris: w.iris ?? (dark ? 'dark' : tone === 'blond' || tone === 'white' ? 'blue' : tone === 'silver' ? 'hazel' : tone === 'red' ? 'green' : 'brown'), build: build(w), shoe, parts, dyes,
     manner: {
       swing: dice.range(0.8, 1.2) * (old ? 0.75 : 1), sway: (woman ? dice.range(1.1, 1.5) : dice.range(0.75, 1.05)) * (face === 'child' ? 0.8 : 1), stoop: old ? dice.range(5, 12) : dice.range(-1, 7),
       arms: 7 + (outer === 'trenchW' || outer.startsWith('jacket') ? 2.5 : 0) + (wide ? 3.5 : 0) + dice.range(-0.5, 1.5), toeOut: dice.range(5, 10),
@@ -150,17 +164,21 @@ function ways(w: Wearing): readonly Stance[] {
   // Nobody lifts a hem that hangs over a pocket.
   const over = w.over?.[0].split('.')[0], clear = TUCKED.includes(w.top[0].split('.')[0] ?? '') && (over === undefined || over === 'jacketW');
   const pockets = clear && w.low !== undefined && !SKIRTED.includes(w.low[0]) ? POCKETS : [], one = pockets.length > 0 ? (['pocket'] as const) : [];
-  if (w.held === 'phone') return ['phone', 'phoneTwo', 'photo', 'call', 'hip', ...one, ...SEATED];
-  if (w.held === 'map') return ['map', 'hip', ...one, ...SEATED];
+  // And nobody leans on a hand that holds something.
+  if (w.held === 'phone') return ['touch', 'phone', 'phoneTwo', 'photo', 'call', 'hip', ...one, ...SEATED.filter((s) => s !== 'leanBack')];
+  if (w.held === 'map') return ['map', 'hip', ...one, ...SEATED.filter((s) => s !== 'leanBack')];
   if (w.held === 'cup') return ['cup', 'hip', ...one];
+  if (w.held === 'coat') return ['coat', 'touch'];
   if (w.bag?.[0] === 'tote') return ['strap', ...one];
-  if (w.bag?.[0] === 'backpack') return ['strap', 'hip', ...pockets, ...SEATED];
+  // A child is spoken to on one knee, by those whose clothes and years allow it.
+  const kneel = w.low !== undefined && !SKIRTED.includes(w.low[0]) && over !== 'trenchW' && !['child', 'elder', 'dame', 'senior'].includes(w.head[0]) ? (['kneel'] as const) : [];
+  if (w.bag?.[0] === 'backpack') return ['strap', 'hip', 'touch', ...pockets, ...kneel, ...SEATED];
   // Nothing lies between the arms and the chest.
-  return ['hip', 'behind', 'front', 'chin', 'point', ...(w.hangs === undefined && w.bag === undefined ? (['folded'] as const) : []), ...pockets, ...SEATED];
+  return ['hip', 'behind', 'front', 'chin', 'point', 'touch', ...(w.hangs === undefined && w.bag === undefined ? (['folded'] as const) : []), ...pockets, ...kneel, ...SEATED];
 }
 
 /** What the simulation needs to know of someone dressed like this; `speed` is what they walk at when nothing hinders them. */
 export function frameOf(w: Wearing, g: Guise, speed: number): Frame {
-  const holds = w.held === 'cup' ? 'cup' : w.bag?.[0] === 'tote' ? 'strap' : undefined;
+  const holds = w.held === 'cup' || w.held === 'coat' ? w.held : w.bag?.[0] === 'tote' ? 'strap' : undefined;
   return { height: heightOf(g), leg: legOf(g), shoe: shoeOf(g), radius: w.head[0] === 'child' ? 0.2 : w.build === 'stout' ? 0.25 : 0.23, speed, stride: 1, ways: ways(w), ...(holds === undefined ? {} : { holds }) };
 }

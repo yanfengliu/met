@@ -13,6 +13,11 @@ const MOST = [4, 14] as const;
 /** Whoever has a finer mesh keeps it until they are this much smaller than whoever would get it. */
 const KEEP = 1.08;
 
+/** A reflection on the floor is smaller and softer. Use the same size thresholds there, and never draw more than the eye gets. */
+export function reflectedLevel(main: number, size: number): number {
+  return main === HIDDEN ? HIDDEN : Math.max(main, size > FROM[0] ? 0 : size > FROM[1] ? 1 : 2);
+}
+
 export class Levels {
   readonly level: Int8Array;
   private readonly order: number[] = [];

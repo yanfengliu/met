@@ -19,11 +19,11 @@ export class Clip {
     }
   }
 
-  /** Adds `share` of the pose at `phase` (whole loops) to `turns` and `hips`. Start from zeros; the caller makes the sums into turns again. */
-  add(phase: number, share: number, turns: Float32Array, hips: Float32Array): void {
+  /** Adds `share` of the pose at `phase` (whole loops), up to the first joint the caller will place by hand. Start from zeros; the caller makes the sums into turns again. */
+  add(phase: number, share: number, turns: Float32Array, hips: Float32Array, joints: number = JOINTS): void {
     const u = (phase - Math.floor(phase)) * this.frames, i = Math.floor(u) % this.frames, k = (i + 1) % this.frames, t = u - Math.floor(u);
     for (let c = 0; c < 3; c++) hips[c] = (hips[c] ?? 0) + share * ((this.hips[i * 3 + c] ?? 0) * (1 - t) + (this.hips[k * 3 + c] ?? 0) * t);
-    for (let j = 0; j < JOINTS; j++) {
+    for (let j = 0; j < joints; j++) {
       const a = (i * JOINTS + j) * 4, b = (k * JOINTS + j) * 4, o = j * 4;
       const ax = this.turns[a] ?? 0, ay = this.turns[a + 1] ?? 0, az = this.turns[a + 2] ?? 0, aw = this.turns[a + 3] ?? 0;
       const bx = this.turns[b] ?? 0, by = this.turns[b + 1] ?? 0, bz = this.turns[b + 2] ?? 0, bw = this.turns[b + 3] ?? 0;

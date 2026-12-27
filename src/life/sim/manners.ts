@@ -8,7 +8,7 @@ import { STEP } from './walkers.js';
 
 /** Seconds each act lasts, from and to. */
 const LASTS: Readonly<Record<Act, readonly [number, number]>> = {
-  rest: [4, 11], look: [3, 8], photo: [5, 11], phone: [9, 30], map: [10, 24], call: [18, 40], pose: [8, 14], talk: [3, 8], serve: [4, 10], wait: [4, 12],
+  rest: [4, 11], look: [3, 8], photo: [5, 11], phone: [9, 30], map: [10, 24], call: [18, 40], pose: [8, 14], talk: [3, 8], serve: [4, 10], wait: [4, 12], touch: [5, 13], kneel: [9, 18],
 };
 /** Arm positions for each act; the first a person's things allow, starting anywhere in the list. */
 const ARMS: Readonly<Record<Act, readonly (Stance | undefined)[]>> = {
@@ -21,7 +21,9 @@ const ARMS: Readonly<Record<Act, readonly (Stance | undefined)[]>> = {
   pose: [undefined, 'hip', 'strap', undefined],
   talk: ['pocket', undefined, 'strap', 'folded', undefined, 'pockets', 'cup'],
   serve: [undefined, 'front'],
-  wait: ['phone', 'strap', 'pockets', undefined, 'folded', 'front', 'phoneTwo'],
+  wait: ['phone', undefined, 'pockets', 'hip', 'folded', 'front', 'phoneTwo'],
+  touch: ['touch'],
+  kneel: ['kneel'],
 };
 /** Arm positions that need a lap or a step to rest on. */
 const RESTING: readonly (Stance | undefined)[] = ['lap', 'clasped', 'elbows', 'leanBack'];
@@ -33,26 +35,23 @@ const SEATED: Readonly<Partial<Record<Act, readonly Stance[]>>> = {
   map: ['map'],
 };
 
-export function begin(p: Person, act: Act, dice: Dice): void {
-  const [from, to] = LASTS[act], list = (p.sit > 0 || p.sitting ? SEATED[act] ?? SEATED.rest : ARMS[act]) ?? [undefined], start = dice.below(list.length);
+/** Starts an act. Two side by side who hold their arms alike look like copies, so what one of `beside` does already is taken only if nothing else is left. */
+export function begin(p: Person, act: Act, dice: Dice, beside: readonly Person[] = []): void {
+  const sat = p.sit > 0 || p.sitting, [from, to] = LASTS[act], list = (sat ? SEATED[act] ?? SEATED.rest : ARMS[act]) ?? [undefined], start = dice.below(list.length);
   p.act = act;
   p.until = dice.range(from, to);
-  p.arms = p.sit > 0 || p.sitting ? 'lap' : undefined;
-  for (let i = 0; i < list.length; i++) {
-    const s = list[(start + i) % list.length];
-    if (s !== undefined && !p.can(s)) continue;
-    p.arms = s;
-    break;
-  }
+  const can = list.map((_, i) => list[(start + i) % list.length]).filter((s) => s === undefined || p.can(s));
+  const own = can.filter((s) => s === undefined || !beside.some((q) => q !== p && q.arms === s));
+  p.arms = own.length > 0 ? own[0] : can.length > 0 ? can[0] : sat ? 'lap' : undefined;
 }
 
 /** Moves head, eyes, arms and weight on by one step toward what they should be doing. */
 export function carry(p: Person, people: readonly Person[], visitor: Visitor | undefined, dice: Dice): void {
   const dt = STEP;
-  // Someone who comes close is looked at for a moment, once.
-  if (visitor !== undefined && visitor.floor === p.floor) {
-    const d2 = (visitor.x - p.x) ** 2 + (visitor.z - p.z) ** 2;
-    if (!p.glanced && d2 < 7.5 && p.act !== 'photo' && p.act !== 'serve') {
+  // Someone who comes close is looked at for a moment, once: at 2.7 m if they only stand there, a metre sooner for each metre a second at which they come nearer.
+  if (visitor !== undefined) {
+    const dx = visitor.x - p.x, dz = visitor.z - p.z, d2 = dx * dx + dz * dz, d = Math.sqrt(d2), nearer = d > 0.01 ? -(visitor.vx * dx + visitor.vz * dz) / d : 0;
+    if (!p.glanced && d < 2.74 + Math.max(0, Math.min(2, nearer)) && p.act !== 'photo' && p.act !== 'serve') {
       p.glanced = true;
       p.glance = dice.next() < 0.6 ? dice.range(0.8, 1.8) : 0;
     } else if (d2 > 30) p.glanced = false;
@@ -64,15 +63,26 @@ export function carry(p: Person, people: readonly Person[], visitor: Visitor | u
   let tx = 0, ty = 0, tz = 0, aims = false;
   const friend = p.who >= 0 ? people[p.who] : undefined;
   if (p.glance > 0 && visitor !== undefined) {
-    [tx, ty, tz, aims] = [visitor.x, p.y + 1.6, visitor.z, true];
+    tx = visitor.x;
+    ty = p.y + 1.6;
+    tz = visitor.z;
+    aims = true;
   } else if (down) {
     yaw = 0;
     pitch = -0.62;
   } else if (friend !== undefined) {
-    [tx, ty, tz, aims] = [friend.x, friend.eye, friend.z, true];
+    tx = friend.x;
+    ty = friend.eye;
+    tz = friend.z;
+    aims = true;
   } else if (p.see !== undefined) {
     [tx, ty, tz] = p.see;
     aims = true;
+  }
+  if (!aims && !down && !p.going && (p.act === 'look' || p.act === 'wait')) {
+    // In a queue, eyes wander from the person ahead to the sides of the room and back.
+    yaw = 0.48 * Math.sin(0.71 * p.clip) + 0.11 * Math.sin(1.38 * p.clip);
+    pitch += 0.13 * Math.sin(0.82 * p.clip);
   }
   if (aims) {
     const dx = tx - p.x, dz = tz - p.z;
@@ -98,7 +108,7 @@ export function carry(p: Person, people: readonly Person[], visitor: Visitor | u
     p.shiftIn = dice.range(5, 16);
     p.shiftTo = (p.shiftTo > 0 ? -1 : 1) * dice.range(0.35, 1);
   }
-  const to = p.going || p.sit > 0 || p.feet.still < 0.3 ? 0 : p.shiftTo;
+  const to = p.going || p.settled || p.feet.still < 0.3 ? 0 : p.shiftTo;
   p.shift += (to - p.shift) * Math.min(1, dt * 2.2);
   const talks = p.talking && !p.going && !down && p.arms !== 'folded';
   if (p.talk === 0) p.motion = p.sit > 0 ? 'sitting-talking' : 'talking';
@@ -110,9 +120,9 @@ export function carry(p: Person, people: readonly Person[], visitor: Visitor | u
 function wanted(p: Person): Stance | undefined {
   const { arms } = p, rests = RESTING.includes(arms);
   if (p.sit > 0.45) return p.sitting && (rests || arms === 'phone' || arms === 'phoneTwo' || arms === 'map') ? arms : 'lap';
-  if (rests) return p.holds;
+  if (rests || (arms === 'kneel' && p.low < 0.25)) return p.holds;
   const busy = p.talk > 0.05 || p.talking;
-  return (busy && arms !== 'phone' && arms !== 'cup' && arms !== 'pocket' && arms !== 'strap' ? undefined : arms) ?? p.holds;
+  return (busy && arms !== 'phone' && arms !== 'cup' && arms !== 'pocket' && arms !== 'strap' && arms !== 'kneel' ? undefined : arms) ?? p.holds;
 }
 
 /** Someone who is there from the start already holds what they hold. */

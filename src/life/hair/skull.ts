@@ -59,6 +59,14 @@ export class Skull {
   }
 }
 
+const skulls = new Map<Face, Skull>();
+/** The skull of a face. It takes a hundred thousand places to read, and several haircuts are cut on one head. */
+export function skullOf(face: Face): Skull {
+  let skull = skulls.get(face);
+  if (skull === undefined) skulls.set(face, (skull = new Skull(face)));
+  return skull;
+}
+
 /** From one direction to another along the skull. */
 export function along(a: V3, b: V3, t: number): V3 {
   const c = Math.min(1, Math.max(-1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])), w = Math.acos(c), s = Math.sin(w);

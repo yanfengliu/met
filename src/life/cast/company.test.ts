@@ -4,10 +4,10 @@ import { PARTS } from '../draw/material.js';
 import { company } from './company.js';
 import type { Member } from './company.js';
 import { FACES } from './faces.js';
-import { heightOf } from './guise.js';
+import { heightOf, light } from './guise.js';
 import { jobsFor } from './factory.js';
 
-const { members, parties } = company(), OUTSIDE = ['sit', 'plaza', 'climb', 'pass'];
+const { members, parties } = company(), OUTSIDE = ['sit', 'plaza', 'climb', 'visit', 'pass'];
 const outside = members.filter((m) => OUTSIDE.includes(m.habit)), hall = members.filter((m) => !OUTSIDE.includes(m.habit));
 /** What one sees first: build and face, hair, and each piece of clothing with its colour. */
 const looks = ({ wearing: w }: Member): readonly string[] => [w.head[0], `${w.head[2]} ${w.head[3]}`, ...[w.over ?? w.top, w.low].filter((v) => v !== undefined).map((v) => v.join(' '))];
@@ -24,9 +24,32 @@ describe('the company', () => {
         }
   });
 
+  it('has nobody in the same top as someone they came with, and few on one floor in the same', () => {
+    const top = ({ wearing: w }: Member): string => (w.over ?? w.top).join(' ');
+    let at = 0;
+    for (const { habit, members: own } of parties) {
+      const party = members.slice(at, (at += own.length));
+      if (habit !== 'staff') expect(new Set(party.map(top)).size, party.map(top).join(', ')).toBe(party.length);
+    }
+    for (const floor of [outside, hall]) for (const m of floor) if (m.habit !== 'staff') expect(floor.filter((o) => top(o) === top(m)).length, top(m)).toBeLessThanOrEqual(3);
+  });
+
+  it('is dressed as the crowds in the photographs are: mostly dark, a third of it pale, a few in a clear colour', () => {
+    // In P1 (docs/research/interior-images.md) most tops are dark, with a few bright coats near the desk and along the sides.
+    const tops = members.map((m) => light((m.guise.dyes.outer ?? m.guise.dyes.top)?.[0] ?? '#000000')), bright = tops.map(([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b);
+    const share = (from: number, to: number): number => bright.filter((v) => v >= from && v < to).length / bright.length;
+    expect(share(0, 0.1)).toBeGreaterThan(0.45);
+    expect(share(0, 0.1)).toBeLessThan(0.75);
+    expect(share(0.3, 1)).toBeLessThan(0.25);
+    const clear = tops.filter(([r, g, b]) => Math.max(r, g, b) > 0.05 && Math.max(r, g, b) > 3 * Math.min(r, g, b)).length / tops.length;
+    expect(clear).toBeGreaterThan(0.02);
+    expect(clear).toBeLessThan(0.2);
+  });
+
   it('is as mixed as a museum is', () => {
     const count = (of: (m: Member) => unknown): number => new Set(members.map(of)).size, faces = members.map((m) => m.wearing.head[0]);
-    expect(members).toHaveLength(82);
+    expect(outside).toHaveLength(99);
+    expect(hall).toHaveLength(66);
     expect(parties.flatMap((p) => p.members)).toHaveLength(members.length);
     expect(count((m) => m.wearing.build ?? 'medium')).toBeGreaterThanOrEqual(3);
     expect(count((m) => m.wearing.head[1])).toBeGreaterThanOrEqual(8);
@@ -41,6 +64,19 @@ describe('the company', () => {
       if (m.wearing.head[0] === 'child') expect(tall).toBeLessThan(1.5);
       else expect(tall >= 1.5 && tall <= 1.95, `${tall.toFixed(2)} m`).toBe(true);
     }
+  });
+
+  it('seats nobody in a skirt, a dress or a long coat: cloth that is cut to hang does not lie down on a lap', () => {
+    const skirted = ({ wearing: w }: Member): boolean => [w.over?.[0], w.top[0], w.low?.[0]].some((piece) => /^(skirt|pleated|dress|trench)/.test(piece ?? ''));
+    expect(members.filter(skirted).length).toBeGreaterThan(9);
+    // Only these two habits ever sit (../crowd.ts).
+    expect(members.filter((m) => ['sit', 'bench'].includes(m.habit) && skirted(m)).map(looks)).toEqual([]);
+  });
+
+  it('lets nobody wear one coat and carry another', () => {
+    const carriers = members.filter((m) => m.wearing.held === 'coat');
+    expect(carriers.length).toBeGreaterThan(5);
+    expect(carriers.filter((m) => m.wearing.over !== undefined).map(looks)).toEqual([]);
   });
 
   it('can be drawn: nobody has more parts than there is room for, and each part is made once', () => {

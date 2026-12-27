@@ -20,6 +20,8 @@ const FEEL = 0.036;
 /** A settled garment as something solid: the planes of the points nearby, the nearest weighing most. */
 export class Over implements Solid {
   private readonly cells = new Map<number, number[]>();
+  /** For each cell asked about, the points in it and in the 26 round it: a strap that is being pulled tight asks at the same places again and again. */
+  private readonly round = new Map<number, Int32Array>();
 
   constructor(private readonly x: Float64Array, private readonly n: Float64Array, points: Iterable<number>) {
     for (const i of new Set(points)) {
@@ -33,22 +35,29 @@ export class Over implements Solid {
     return (Math.floor(x / FEEL) + 64) * 65536 + (Math.floor(y / FEEL) + 8) * 256 + Math.floor(z / FEEL) + 64;
   }
 
+  private near(px: number, py: number, pz: number): Int32Array {
+    const k = this.cell(px, py, pz), had = this.round.get(k);
+    if (had !== undefined) return had;
+    const list: number[] = [];
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) for (const i of this.cells.get(k + a * 65536 + b * 256 + c) ?? []) list.push(i * 3);
+    const all = Int32Array.from(list);
+    this.round.set(k, all);
+    return all;
+  }
+
   hit(px: number, py: number, pz: number, into: Hit): Hit {
-    const { x, n } = this;
+    const { x, n } = this, list = this.near(px, py, pz);
     let all = 0, d = 0, nx = 0, ny = 0, nz = 0;
-    for (let a = -1; a <= 1; a++)
-      for (let b = -1; b <= 1; b++)
-        for (let c = -1; c <= 1; c++)
-          for (const i of this.cells.get(this.cell(px + a * FEEL, py + b * FEEL, pz + c * FEEL)) ?? []) {
-            const dx = px - (x[i * 3] ?? 0), dy = py - (x[i * 3 + 1] ?? 0), dz = pz - (x[i * 3 + 2] ?? 0), near = 1 - (dx * dx + dy * dy + dz * dz) / (FEEL * FEEL);
-            if (near <= 0) continue;
-            const w = near * near * near, fx = n[i * 3] ?? 0, fy = n[i * 3 + 1] ?? 0, fz = n[i * 3 + 2] ?? 0;
-            all += w;
-            d += w * (dx * fx + dy * fy + dz * fz);
-            nx += w * fx;
-            ny += w * fy;
-            nz += w * fz;
-          }
+    for (let q = 0; q < list.length; q++) {
+      const i = list[q] ?? 0, dx = px - (x[i] ?? 0), dy = py - (x[i + 1] ?? 0), dz = pz - (x[i + 2] ?? 0), near = 1 - (dx * dx + dy * dy + dz * dz) / (FEEL * FEEL);
+      if (near <= 0) continue;
+      const w = near * near * near, fx = n[i] ?? 0, fy = n[i + 1] ?? 0, fz = n[i + 2] ?? 0;
+      all += w;
+      d += w * (dx * fx + dy * fy + dz * fz);
+      nx += w * fx;
+      ny += w * fy;
+      nz += w * fz;
+    }
     if (all < 1e-6) {
       into.d = 1;
       return into;
@@ -70,7 +79,11 @@ export const any = (solids: readonly Solid[]): Solid => {
       into.d = 1;
       for (const s of solids) {
         s.hit(x, y, z, h);
-        if (h.d < into.d) [into.d, into.nx, into.ny, into.nz] = [h.d, h.nx, h.ny, h.nz];
+        if (h.d >= into.d) continue;
+        into.d = h.d;
+        into.nx = h.nx;
+        into.ny = h.ny;
+        into.nz = h.nz;
       }
       return into;
     },

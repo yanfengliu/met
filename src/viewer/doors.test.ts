@@ -103,6 +103,41 @@ function drawn(layer: DoorLayer, id: string): { mesh: InstancedMesh; matrix: Mat
 const facts = (layer: DoorLayer, id: string): ReturnType<DoorLayer['facts']>[number] | undefined => layer.facts().find((d) => d.id === id);
 
 describe('the door layer', () => {
+  it('admits a stream from either direction, then closes only the doors the crowd opened', () => {
+    const { layer } = fixture();
+    layer.sync(0);
+    expect(layer.attend('shut', 1)).toBe(false);
+    expect(layer.attend('nowhere', 1)).toBe(false);
+    for (const way of [-1, 1]) {
+      expect(layer.attend('front', way)).toBe(true);
+      layer.sync(SWING_SECONDS);
+      expect(facts(layer, 'front')?.angle).toBe(way * 90);
+      expect(layer.attend('front', -way)).toBe(false);
+      expect(layer.attend('front', 0)).toBe(true);
+      layer.sync(SWING_SECONDS);
+      expect(facts(layer, 'front')?.state).toBe('closed');
+      expect(layer.attend('front', 0)).toBe(false);
+    }
+    layer.use('front', null);
+    layer.sync(SWING_SECONDS);
+    expect(layer.attend('front', 1)).toBe(false);
+    expect(layer.attend('front', 0)).toBe(false);
+    expect(facts(layer, 'front')?.state).toBe('open');
+  });
+
+  it('leaves a door the walker has taken over and swung back open', () => {
+    const { layer } = fixture();
+    layer.sync(0);
+    layer.attend('front', 1);
+    layer.sync(SWING_SECONDS);
+    layer.use('front', null);
+    layer.sync(SWING_SECONDS / 3);
+    layer.use('front', null);
+    expect(layer.attend('front', 0)).toBe(false);
+    layer.sync(SWING_SECONDS);
+    expect(facts(layer, 'front')?.state).toBe('open');
+  });
+
   it('hides a door’s closed leaves by their layer mask only and draws each leaf at the piece’s matrix times its turn about its hinge', () => {
     const { timeline, layer } = fixture();
     const front = doorMeshes(timeline, 'front');

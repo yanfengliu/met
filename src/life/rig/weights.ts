@@ -62,8 +62,8 @@ export class Weights {
     add(m, top, share);
   }
 
-  /** A point of a top: the back, the shoulder blade, then down the arm. A sleeve says so, or its cuff would think it hung from the hip beside it. */
-  top(p: V3, sleeve = false): Hold {
+  /** A point of a top: the back, the shoulder blade, then down the arm. A sleeve says so, or its cuff would think it hung from the hip beside it. `long` is what hangs free below the hips: a skirt, a dress, a long coat. */
+  top(p: V3, sleeve = false, long = false): Hold {
     const m: Shares = new Map();
     const side = p[0] >= 0 ? 0 : 1, joints = this.body.joints.p;
     const joint = joints[B.arm + side * RIGHT_ARM] ?? [0, 0, 0];
@@ -75,8 +75,8 @@ export class Weights {
     const arm = Math.max(past, step(-0.052, 0.048, x - line) * step(this.body.armpit - 0.16, this.body.armpit + 0.01, p[1] + Math.max(0, x) * 2));
     // The collarbone's share fades toward the neck and down the chest.
     const blade = step(0.02, 0.12, Math.abs(p[0])) * step(this.body.armpit - 0.06, this.body.armpit + 0.1, p[1]) * 0.75;
-    // Below the hips the cloth goes with the thighs that push it.
-    const hem = this.skirt(p, m, 1 - arm);
+    // Below the hips the cloth goes with the thighs that push it. A short hem lies on trousers and moves as they do, or a leg that swings would bring them out through it.
+    const [half, leg] = long ? [0, this.skirt(p, m, 1 - arm)] : this.seat(p, m, 1 - arm, side), hem = half + leg;
     // A collar goes with the neck as far as the skin under it does, or a turned head would push that skin through.
     const root = joints[B.neck] ?? [0, 0, 0], collar = 0.7 * step(0.1, 0.072, Math.hypot(p[0], p[2] - root[2])) * step(root[1] - 0.05, root[1] + 0.03, p[1]), rest = (1 - arm) * (1 - hem) * (1 - collar);
     add(m, B.neck, (1 - arm) * (1 - hem) * collar);
@@ -84,6 +84,21 @@ export class Weights {
     add(m, B.shoulder + side * RIGHT_ARM, rest * blade);
     this.limbs(p, side, m, arm, true);
     return held(m);
+  }
+
+  /** Hands a point near the hip joints to a leg: `thigh` of what is past the joint to its thigh, and all in between to the half bone over it. Returns the shares of the half bone and of what is past. */
+  private seat(p: V3, m: Shares, share: number, side: number, thigh = 1): readonly [half: number, past: number] {
+    const o = side * RIGHT_LEG, hip = this.body.joints.p[B.thigh + o] ?? [0, 0, 0];
+    // The fold of the hip: at the joint in front, under the seat behind.
+    const fold = hip[1] - 0.012 - 0.055 * step(0.02, -0.09, p[2]), down = step(fold + 0.075, fold - 0.085, p[1]);
+    // Close under the fork the cloth between the legs belongs to both.
+    const other = 0.5 * (1 - step(0, 0.035, side === 0 ? p[0] : -p[0])) * step(this.body.crotch - 0.2, this.body.crotch - 0.07, p[1]);
+    const half = 4 * down * (1 - down) * 0.8, past = down * (1 - half);
+    add(m, B.hipHalf + side, share * half * (1 - other));
+    add(m, B.hipHalf + 1 - side, share * half * other);
+    add(m, B.thigh + o, share * past * thigh * (1 - other));
+    add(m, B.thigh + RIGHT_LEG - o, share * past * thigh * other);
+    return [half, past];
   }
 
   /** How far along the upper arm a point lies, from the shoulder joint. */
@@ -142,20 +157,10 @@ export class Weights {
   leg(p: V3, stocking = false, own: 0 | 1 = p[0] >= 0 ? 0 : 1): Hold {
     const m: Shares = new Map();
     const joints = this.body.joints.p, side = own, o = side * RIGHT_LEG;
-    const hip = joints[B.thigh + o] ?? [0, 0, 0], knee = joints[B.shin + o] ?? [0, 0, 0], ankle = joints[B.foot + o] ?? [0, 0, 0];
-    // The fold of the hip: at the joint in front, under the seat behind.
-    const fold = hip[1] - 0.012 - 0.055 * step(0.02, -0.09, p[2]);
-    const down = step(fold + 0.075, fold - 0.085, p[1]);
-    // Close under the fork the cloth between the legs belongs to both.
-    const middle = (1 - step(0, 0.035, side === 0 ? p[0] : -p[0])) * step(this.body.crotch - 0.2, this.body.crotch - 0.07, p[1]);
-    const half = 4 * down * (1 - down) * 0.8;
-    this.trunk(p[1], m, (1 - down) * (1 - half), B.spine);
-    add(m, B.hipHalf + side, half * (1 - middle * 0.5));
-    add(m, B.hipHalf + 1 - side, half * middle * 0.5);
-    const leg = down * (1 - half), past = step(knee[1] + 0.075, knee[1] - 0.075, p[1]);
-    const bend = 4 * past * (1 - past) * 0.75;
-    add(m, B.thigh + o, leg * (1 - past) * (1 - bend) * (1 - middle * 0.5));
-    add(m, B.thigh + RIGHT_LEG - o, leg * (1 - past) * (1 - bend) * middle * 0.5);
+    const knee = joints[B.shin + o] ?? [0, 0, 0], ankle = joints[B.foot + o] ?? [0, 0, 0];
+    const past = step(knee[1] + 0.075, knee[1] - 0.075, p[1]), bend = 4 * past * (1 - past) * 0.75;
+    const [half, leg] = this.seat(p, m, 1, side, (1 - past) * (1 - bend));
+    this.trunk(p[1], m, 1 - half - leg, B.spine);
     add(m, B.kneeHalf + side, leg * bend);
     const foot = stocking ? step(ankle[1] + 0.03, ankle[1] - 0.03, p[1]) : 0;
     add(m, B.shin + o, leg * past * (1 - bend) * (1 - foot));

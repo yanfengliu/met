@@ -6,7 +6,7 @@ import { facePoint } from '../body/face.js';
 import type { Face } from '../body/face.js';
 import { MeshBuilder, SLOT } from '../draw/mesh.js';
 import type { Mesh } from '../draw/mesh.js';
-import { MIDDLE, Skull, along } from '../hair/skull.js';
+import { MIDDLE, skullOf, along } from '../hair/skull.js';
 import { smooth } from './cut.js';
 import { ribbon, unit } from './trim.js';
 
@@ -43,7 +43,7 @@ const SHAPES: Readonly<Record<HatName, Hat>> = {
 
 /** A hat over the hair, for a head whose pupils are at `eyes` in metres. */
 export function hatPart(name: HatName, face: Face, eyes: V3, scale: number): Mesh[] {
-  const o = SHAPES[name], skull = new Skull(face), k = scale / 1000;
+  const o = SHAPES[name], skull = skullOf(face), k = scale / 1000;
   const metres = (p: V3): V3 => [p[0] * k + eyes[0], p[1] * k + eyes[1], p[2] * k + eyes[2]];
   /** The way to the hat's edge, which lies in a plane that tips back. */
   const ways = Array.from({ length: COLS }, (_, j): V3 => {

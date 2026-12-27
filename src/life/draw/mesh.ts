@@ -12,7 +12,7 @@ export interface Mesh {
   readonly bone: Uint8Array;
   readonly weight: Uint8Array;
   readonly chart: Uint16Array;
-  /** Slot, sheet, shade, and what the sheet holds of this surface: 1 its facing as it is, 2 mirrored left to right, 0 nothing, 3 nothing and it takes the slot's second colour, 4 its print alone. */
+  /** Slot, sheet, shade, and what the sheet holds of this surface: 1 its facing as it is, 2 mirrored left to right, 0 nothing, 3 nothing and it takes the slot's second colour, 4 its print alone, 5 loose hairs. */
   readonly kind: Uint8Array;
   readonly index: Uint32Array;
 }
@@ -30,7 +30,7 @@ export class MeshBuilder {
     return this.position.length / 3;
   }
 
-  vertex(p: ArrayLike<number>, n: ArrayLike<number>, hold: Hold, slot: number, sheet: number, uv: readonly [number, number] | undefined, shade: number, how: 0 | 1 | 2 | 3 | 4 = 0): number {
+  vertex(p: ArrayLike<number>, n: ArrayLike<number>, hold: Hold, slot: number, sheet: number, uv: readonly [number, number] | undefined, shade: number, how: 0 | 1 | 2 | 3 | 4 | 5 = 0): number {
     this.position.push(p[0] ?? 0, p[1] ?? 0, p[2] ?? 0);
     for (let c = 0; c < 3; c++) this.normal.push(Math.round(Math.min(1, Math.max(-1, n[c] ?? 0)) * 32767));
     this.normal.push(0);
@@ -78,25 +78,29 @@ export interface Grid {
   readonly second?: boolean;
   /** Without a rectangle: where on the sheet its print is found; a closed grid's last column comes after its others. */
   readonly print?: (row: number, col: number) => readonly [number, number];
-  /** Leaves out quads that are always covered. */
-  readonly skip?: (row: number, col: number) => boolean;
+  /** Without a rectangle, on bare skin: how much blood shows (0 to 1), and whether it is a nail. */
+  readonly flush?: (row: number, col: number) => readonly [blood: number, nail: number];
+  /** Without a rectangle: a sheaf of loose hairs, drawn by the shader along the rows. */
+  readonly loose?: boolean;
+  /** Leaves out quads that are always covered. A quad runs from its nearest row and column to its farthest, which in the coarser meshes lie far apart. */
+  readonly skip?: (row: number, col: number, toRow: number, toCol: number) => boolean;
 }
 
 /** Adds a grid to a mesh, taking every `step`-th row and column. */
 export function addGrid(out: MeshBuilder, g: Grid, step: number): void {
   const down = Math.max(1, Math.round((g.rows - 1) / step)), over = Math.max(g.closed ? 3 : 1, Math.round((g.closed ? g.cols : g.cols - 1) / step));
   const rowAt = (i: number): number => Math.round((i * (g.rows - 1)) / down), colAt = (j: number): number => Math.round((j * (g.closed ? g.cols : g.cols - 1)) / over);
-  const ids = new Int32Array((down + 1) * (over + 1)).fill(-1), how = g.rect === undefined ? (g.print !== undefined ? 4 : g.second === true ? 3 : 0) : g.mirrored === true ? 2 : 1;
+  const ids = new Int32Array((down + 1) * (over + 1)).fill(-1), how = g.rect === undefined ? (g.loose === true ? 5 : g.print !== undefined ? 4 : g.second === true ? 3 : 0) : g.mirrored === true ? 2 : 1;
   const point = (i: number, j: number): number => {
     const k = i * (over + 1) + j;
     if (ids[k] !== -1) return ids[k] ?? 0;
     const row = rowAt(i), full = colAt(j), col = g.closed ? full % g.cols : full;
-    const uv = g.rect === undefined ? g.print?.(row, full) : chart(g.rect, g.rows - 1, g.closed ? g.cols : g.cols - 1, row, full, g.lie);
+    const uv = g.rect === undefined ? (g.loose === true ? [full / g.cols, row / (g.rows - 1)] as const : g.print?.(row, full) ?? g.flush?.(row, col)) : chart(g.rect, g.rows - 1, g.closed ? g.cols : g.cols - 1, row, full, g.lie);
     return (ids[k] = out.vertex(g.position(row, col), g.normal(row, col), g.hold(row, col), g.slot, g.sheet, uv, g.shade(row, col), how));
   };
   for (let i = 0; i < down; i++)
     for (let j = 0; j < over; j++) {
-      if (g.skip?.(rowAt(i), colAt(j)) === true) continue;
+      if (g.skip?.(rowAt(i), colAt(j), rowAt(i + 1), colAt(j + 1)) === true) continue;
       const a = point(i, j), b = point(i, j + 1), c = point(i + 1, j), d = point(i + 1, j + 1);
       if (g.flip) {
         out.triangle(a, b, c);

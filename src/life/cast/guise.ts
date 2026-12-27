@@ -1,4 +1,5 @@
 /** How one visitor looks: which parts they are put together from, their build, and the colours of skin, hair and clothes as real reflectances. No drawing library here. */
+import { EYE_X, opening } from '../body/features.js';
 import { headFrame } from '../body/head.js';
 import { SLOT, SLOTS } from '../draw/slots.js';
 import type { Slot } from '../draw/slots.js';
@@ -21,16 +22,16 @@ export const LOOK = SLOTS * 2 + 2;
 /** First colour, roughness, second colour (stitches, prints, soles) and stuff. */
 export type Dye = readonly [first: string, rough: number, second: string, stuff: Stuff];
 
-/** Skin and the blood that shows through it in lips and cheeks, from very light to very dark. */
+/** Skin and the blood that shows through it in lips and cheeks, from very light to very dark. Foreheads in a photograph of the museum's roof (45 in docs/research/exterior-images.md) send back 1.6 times as much red as green and 1.9 times as much as blue; the page's film curve pales what the sun lights, so the skins themselves are a little fuller than that. */
 export const SKINS = {
-  pale: ['#d8ae97', '#bd7a6b'], fair: ['#cda087', '#b37062'], warm: ['#c0906f', '#a8644f'], olive: ['#b08560', '#975e49'],
-  tan: ['#966847', '#824e3b'], brown: ['#77503a', '#683d31'], deep: ['#603f2e', '#56322a'], dark: ['#4a3125', '#452823'],
+  pale: ['#c09b86', '#b96c5c'], fair: ['#b8917a', '#ae6252'], warm: ['#b0866c', '#a35a47'], olive: ['#a47e65', '#945643'],
+  tan: ['#906851', '#814837'], brown: ['#76523e', '#69392c'], deep: ['#604132', '#572f27'], dark: ['#4c342a', '#472721'],
 } as const;
 export const HAIRS = {
-  black: ['#14110f', '#2c2622'], dark: ['#2b1d14', '#54392a'], brown: ['#452e1e', '#78553a'], chestnut: ['#4b2d1d', '#7d5239'], sand: ['#7b5e3e', '#ab8a60'],
-  blond: ['#a3835a', '#cfb488'], red: ['#6c3a21', '#9c6239'], grey: ['#807c78', '#b0aca7'], silver: ['#b1aea9', '#d3d1cc'], white: ['#cfccc6', '#e5e3de'],
+  black: ['#14110f', '#2c2622'], dark: ['#2b1d14', '#54392a'], brown: ['#3d2b1f', '#69503b'], chestnut: ['#45301f', '#6f4e37'], sand: ['#6f5b3f', '#9d8763'],
+  blond: ['#a3835a', '#cfb488'], red: ['#6c3a21', '#9c6239'], grey: ['#5d5a56', '#8a8681'], silver: ['#716e6a', '#9d9994'], white: ['#8b8882', '#b1ada6'],
 } as const;
-export const IRISES = { brown: '#4a3222', dark: '#2a1c14', hazel: '#5f4a31', green: '#525e45', blue: '#4f687b', grey: '#646e76' } as const;
+export const IRISES = { brown: '#3d2a1d', dark: '#241812', hazel: '#4a3a28', green: '#3f4836', blue: '#3c4d5a', grey: '#4a5156' } as const;
 
 export interface Guise {
   readonly face: FaceName;
@@ -63,7 +64,8 @@ export function writeLook(g: Guise, out: Float32Array, at: number): void {
   put('skin', [skin, 0.5, blood, 'skin']);
   put('hair', [hair, 0.48, tips, 'hair']);
   const { eyes, scale } = headFrame(figureOf(FACES[g.face].figure).body);
-  out.set([...light(IRISES[g.iris]), 0.0315 * scale, 0, 0, eyes[1], 0], at + SLOTS * 8);
+  // Where the pupils are, and how far the lids stand over and under them.
+  out.set([...light(IRISES[g.iris]), (EYE_X * scale) / 1000, ...opening(FACES[g.face].face), eyes[1], 0], at + SLOTS * 8);
 }
 
 /** What the walk needs of these legs and shoes. */

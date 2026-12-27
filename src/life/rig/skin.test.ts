@@ -39,4 +39,21 @@ describe('the skin', () => {
       expect(turn(fore, twist)).toBeCloseTo(turn(fore, hand) / 2, 1);
     }
   });
+
+  it('swings the whole front of a skirt for a leg that crosses over, and its own half for one that does not', () => {
+    const rig = new Rig(figureOf('woman').body.figure), out = new Float32Array(SKIN);
+    /** How far each half of the front swings, radians, for a left thigh 0.4 ahead that leans `over` to the right. */
+    const swing = (over: number): readonly number[] => {
+      const local = rig.bind.slice(), [x = 0, y = 0, z = 0, w = 1] = local.subarray(B.thigh * 4, B.thigh * 4 + 4), [a, b, c, d] = [-Math.sin(0.2) * Math.cos(over / 2), Math.sin(0.2) * Math.sin(-over / 2), Math.cos(0.2) * Math.sin(-over / 2), Math.cos(0.2) * Math.cos(over / 2)];
+      local.set([d * x + a * w + b * z - c * y, d * y - a * z + b * w + c * x, d * z + a * y - b * x + c * w, d * w - a * x - b * y - c * z], B.thigh * 4);
+      rig.pose(local, 0, 1, 0, MEDIUM, out, 0);
+      return [0, 1].map((side) => 2 * Math.asin(-(rig.q[(B.skirtFront + side) * 4] ?? 0)));
+    };
+    const [left = 0, right = 0] = swing(0), [own = 0, other = 0] = swing(0.3);
+    expect(left).toBeGreaterThan(0.4);
+    expect(right).toBeLessThan(0.1);
+    expect(own).toBeGreaterThan(0.4);
+    // It hung there and the knee came out through it.
+    expect(other).toBeGreaterThan(0.4);
+  });
 });

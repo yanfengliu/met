@@ -11,7 +11,7 @@ import type { Mesh } from '../draw/mesh.js';
 import { Sheet } from '../draw/atlas.js';
 import type { Rect } from '../draw/atlas.js';
 import { hairPart } from '../hair/shell.js';
-import { Skull } from '../hair/skull.js';
+import { skullOf } from '../hair/skull.js';
 import { drape } from '../hair/drape.js';
 import { HAIR, roots } from '../hair/styles.js';
 import type { HairName } from '../hair/styles.js';
@@ -44,29 +44,31 @@ const three = (add: (out: MeshBuilder, step: number) => void): Mesh[] => [1, 2, 
 
 function hairOf(name: HairName, layer: number, garment?: Mesh): Made {
   const style = HAIR[name], { figure, face, edge } = FACES[style.on], { body, weights } = figureOf(figure), { eyes, scale } = headFrame(body);
-  return hairPart(style.shells({ skull: new Skull(face), edge, ...drape(body, weights, garment) }), style.seed, eyes, scale, layer);
+  return hairPart(style.shells({ skull: skullOf(face), edge, ...drape(body, weights, garment) }), style.seed, eyes, scale, layer);
 }
 
 const SOLE: Rect = { x: 0, y: 0, w: 512, h: 160 };
+/** Metres of bare thigh that a skirt hides as long as it hangs. */
+const THIGH = 0.18;
 
 /** Makes the parts called `names`, which belong to one piece of work. `layerOf` says which layer of the picture stack a sheet will have. */
 export function makeParts(names: readonly string[], layerOf: (sheet: string) => number): Map<string, Made> {
   const made = new Map<string, Made>(), layer = (name: string): number => layerOf(sheetOf(name) ?? '');
   const work = workOf(names[0] ?? ''), [kind = '', piece = ''] = work.split('.');
   if (kind === 'top' && piece in TOPS) {
-    const cloth = makeTop(piece as TopName), { body, weights } = figureOf(TOPS[piece as TopName].body);
-    let garment: Mesh | undefined;
-    for (const name of names) {
-      const [what, item, third] = name.split('.');
-      if (what === 'top') made.set(name, cloth.part(layer(name), third));
+    const cloth = makeTop(piece as TopName), { body, weights } = figureOf(TOPS[piece as TopName].body), parts = names.map((name) => [name, ...name.split('.')] as const);
+    // The garment comes first: the rest lies on it.
+    for (const [name, what, , third] of parts) if (what === 'top') made.set(name, cloth.part(layer(name), third));
+    const garment = (made.values().next().value ?? cloth.part(0)).meshes[1];
+    for (const [name, what, item] of parts) {
       // `bag.tote.teeW`, `hair.long.jacketW`: a bag as worn over that garment, and hair that falls over it.
-      else if (what === 'bag') made.set(name, { meshes: bagPart(item as BagName, body, weights, cloth.hung) });
-      else made.set(name, hairOf(item as HairName, layer(name), (garment ??= cloth.part(0).meshes[1])));
+      if (what === 'bag') made.set(name, { meshes: bagPart(item as BagName, body, weights, cloth.hung) });
+      else if (what === 'hair') made.set(name, hairOf(item as HairName, layer(name), garment));
     }
   } else if (kind === 'bottom') {
-    // `bottom.jeansM.low` goes under a top that hangs over it.
-    const cut = piece in SKIRTS ? undefined : makeBottom(piece as BottomName, layer(work));
-    for (const name of names) made.set(name, cut?.(name.endsWith('.low')) ?? makeSkirt(piece as SkirtName, layer(name)));
+    // `bottom.jeansM.low` goes under a top that hangs over it. Both show one sheet: that of the whole garment, if it is among them.
+    const cut = piece in SKIRTS ? undefined : makeBottom(piece as BottomName, layer(work)), whole = (name: string): number => (name.endsWith('.low') ? 1 : 0);
+    for (const name of [...names].sort((a, b) => whole(a) - whole(b))) made.set(name, cut?.(whole(name) === 1) ?? makeSkirt(piece as SkirtName, layer(name)));
   } else if (kind === 'head') {
     const { figure, face, edge, bald }: Portrait = FACES[piece as FaceName];
     for (const name of names) made.set(name, head(figureOf(figure).body, face, layer(name), roots(edge, 1.3, bald)));
@@ -86,7 +88,7 @@ export function makeParts(names: readonly string[], layerOf: (sheet: string) => 
       const [, , figure = 'man', legs, ...from] = name.split('.'), { body, weights } = figureOf(figure as 'man' | 'woman');
       const meshes = three((out, step) => {
         shoes(out, body, weights, cut, layer(name), SOLE, step, legs === 'bare' ? 0.052 : legs === 'skin' ? 0 : 0.11);
-        if (legs !== undefined) for (const side of [0, 1] as const) bareLeg(out, body, weights, side, Number(from.join('.')), layer(name), step, legs === 'bare' ? 0.045 : -INTO_SHOE);
+        if (legs !== undefined) for (const side of [0, 1] as const) bareLeg(out, body, weights, side, Number(from.join('.')), layer(name), step, legs === 'bare' ? 0.045 : -INTO_SHOE, legs === 'bare' ? 0 : THIGH);
       });
       made.set(name, i === 0 ? { meshes, sheet } : { meshes });
     });
@@ -98,7 +100,7 @@ export function makeParts(names: readonly string[], layerOf: (sheet: string) => 
         meshes: three((out, step) => {
           for (const side of [0, 1] as const) {
             bareArm(out, body, weights, side, start, 0, step);
-            hand(out, body, side, side === 1 ? GRIPS[grip as GripName] : RELAXED, 0, step);
+            hand(out, body, weights, side, side === 1 ? GRIPS[grip as GripName] : RELAXED, 0, step);
           }
         }),
       });

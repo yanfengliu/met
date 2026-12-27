@@ -11,6 +11,10 @@ import { bent, creases, grown, lerp, moved, reach, smooth, stirred } from './cut
 import { Garment, hang, idAt } from './pattern.js';
 import type { Fabric, Strip } from './pattern.js';
 import type { Solid } from './cloth.js';
+import { fold } from './folds.js';
+import type { Folds } from './folds.js';
+import { trouserFolds } from './fold-plans.js';
+import type { TrouserFolds } from './fold-plans.js';
 
 /** Columns round half the seat and across the crotch between the legs. */
 const HALF = 32, INSEAM = 8;
@@ -36,6 +40,7 @@ export interface Trousers {
   readonly x: Float64Array;
   readonly seat: Strip;
   readonly legs: readonly [Strip, Strip];
+  readonly folds: Folds;
 }
 
 /** Roughly a shoe, for a hem to break on. */
@@ -44,7 +49,7 @@ export function shoeBall(body: Body, k: 0 | 1): Ball {
   return { c: [foot[0], 0.03 * size, 0.055 * size], r: [0.05 * size, 0.062 * size, 0.135 * size] };
 }
 
-export function trousers(body: Body, cut: TrouserCut): Trousers {
+export function trousers(body: Body, cut: TrouserCut, spare: TrouserFolds): Trousers {
   const g = new Garment();
   const p = body.joints.p;
   const at = (j: number): V3 => p[j] ?? [0, 0, 0];
@@ -142,8 +147,8 @@ export function trousers(body: Body, cut: TrouserCut): Trousers {
     passes: [
       { steps: 140, rounds: 6, fall: 0.0006, keep: 0.9, gap: 0.005, grip: 0.3 },
       { steps: 90, rounds: 8, fall: 0.00035, keep: 0.88, gap: 0.004, grip: 0.4 },
-      { steps: 60, rounds: 10, fall: 0.0002, keep: 0.85, gap: 0.003, grip: 0.5 },
+      { steps: 40, rounds: 10, fall: 0.0002, keep: 0.85, gap: 0.003, grip: 0.5 },
     ],
   });
-  return { garment: g, x, seat, legs };
+  return { garment: g, x, seat, legs, folds: fold(g, x, trouserFolds(body, spare, cut)) };
 }
