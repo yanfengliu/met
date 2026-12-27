@@ -125,12 +125,15 @@ function tierFaults(eye: { x: number; y: number; z: number }, set: NearSet, cut:
   const faults: string[] = [];
   if (set.triangles > NEAR.triangles || set.calls > NEAR.calls) faults.push(`${told(set, nearby)}, over the budget`);
   const tiers = new Map(set.wanted.map((index, k) => [index, set.tiers[k]]));
-  const within = around.flatMap((o, index) => {
-    if (cut !== null && (o.open ? o.box.min.y >= cut : o.box.max.y > cut)) return [];
+  // Run the distance check on every uncut candidate without allocating a temporary array per object.
+  const within: { o: NearObject; index: number; d: number; rank: number }[] = [];
+  around.forEach((o, index) => {
+    if (cut !== null && (o.open ? o.box.min.y >= cut : o.box.max.y > cut)) return;
     const outer = (o.mid ?? o).reach, d = distanceTo(o.box, eye);
-    if (d > outer || (o.exhibit && cut === null && screened(o.box, eye))) return [];
-    return [{ o, index, d, rank: d / outer + (o.exhibit ? 1 : 0) }];
-  }).sort((a, b) => a.rank - b.rank || a.index - b.index);
+    if (d > outer || (o.exhibit && cut === null && screened(o.box, eye))) return;
+    within.push({ o, index, d, rank: d / outer + (o.exhibit ? 1 : 0) });
+  });
+  within.sort((a, b) => a.rank - b.rank || a.index - b.index);
   let used = 0;
   let full = false;
   let left = false;
@@ -231,6 +234,7 @@ describe('the finished model’s sight distances', () => {
       });
       return { wanted, tiers, triangles, calls: wanted.length, ahead: [] };
     };
+    const courtObjects = local.filter(({ index }) => inCourt.has(index));
     const reached = new Set<number>();
     const faults: string[] = [];
     let worst: NearSet | null = null;
@@ -247,7 +251,7 @@ describe('the finished model’s sight distances', () => {
           faults.push(...tierFaults(eye, cut, MAIN_CUT).map((fault) => `${at} cut: ${fault}`));
           const armours = courtSet(set);
           if (told(courtSet(cut)) !== told(armours)) faults.push(`${at}: ${told(armours)}, and with the Main floor chosen ${told(courtSet(cut))}`);
-          for (const { o, index } of local) if (inCourt.has(index) && distanceTo(o.box, eye) <= o.reach) reached.add(index);
+          for (const { o, index } of courtObjects) if (distanceTo(o.box, eye) <= o.reach) reached.add(index);
           if (worst === null || armours.triangles > worst.triangles) worst = armours;
         }
       }

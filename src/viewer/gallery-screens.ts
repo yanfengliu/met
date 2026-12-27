@@ -28,14 +28,26 @@ function fits(lo: number, hi: number, eye: number, a: number, b: number, t0: num
   return (a - eye) * t0 > from && (a - eye) * t1 > from && (b - eye) * t0 < to && (b - eye) * t1 < to;
 }
 
+// Use fixed coordinates for the wall, floor and ceiling tests. Each candidate projects an entire box, so repeated string lookups here dominate crowded rooms.
 function behind({ bounds, axis, positive }: Screen, box: Bounds, eye: Point): boolean {
-  const at = bounds.min[axis];
-  const e = eye[axis];
-  if (positive ? e <= at + MARGIN || box.max[axis] >= at : e >= at - MARGIN || box.min[axis] <= at) return false;
-  const t0 = (at - e) / (box.min[axis] - e), t1 = (at - e) / (box.max[axis] - e);
-  const u = axis === 'x' ? 'z' : 'x', v = axis === 'y' ? 'z' : 'y';
-  return fits(bounds.min[u], bounds.max[u], eye[u], box.min[u], box.max[u], t0, t1)
-    && fits(bounds.min[v], bounds.max[v], eye[v], box.min[v], box.max[v], t0, t1);
+  const { min, max } = box, lo = bounds.min, hi = bounds.max;
+  let at: number, e: number, a: number, b: number;
+  if (axis === 'x') {
+    at = lo.x; e = eye.x; a = min.x; b = max.x;
+  } else if (axis === 'y') {
+    at = lo.y; e = eye.y; a = min.y; b = max.y;
+  } else {
+    at = lo.z; e = eye.z; a = min.z; b = max.z;
+  }
+  if (positive ? e <= at + MARGIN || b >= at : e >= at - MARGIN || a <= at) return false;
+  const t0 = (at - e) / (a - e), t1 = (at - e) / (b - e);
+  const u = axis === 'x'
+    ? fits(lo.z, hi.z, eye.z, min.z, max.z, t0, t1)
+    : fits(lo.x, hi.x, eye.x, min.x, max.x, t0, t1);
+  if (!u) return false;
+  return axis === 'y'
+    ? fits(lo.z, hi.z, eye.z, min.z, max.z, t0, t1)
+    : fits(lo.y, hi.y, eye.y, min.y, max.y, t0, t1);
 }
 
 /** Index by the object's cell. Moving the eye never changes which nearby rectangles are checked. */

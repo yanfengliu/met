@@ -22,6 +22,20 @@ it('covers the whole box from the front, keeping the exposed edge at a jamb or a
   expect(nearSet([work], eye, new Map(), 3, NEAR, undefined, screened).wanted).toEqual([0]);
 });
 
+it('checks the full span and height of a wall perpendicular to X, looking along either side', () => {
+  const bounds = { min: { x: 1, y: 0, z: -4 }, max: { x: 1, y: 4, z: 5 } };
+  const box = { min: { x: -4, y: 1, z: 2 }, max: { x: -2, y: 2, z: 3 } };
+  const front = screensOf([{ bounds, axis: 'x', positive: true }]);
+  const back = screensOf([{ bounds, axis: 'x', positive: false }]);
+  const eye = { x: 5, y: 1.5, z: 0 };
+  expect(front(box, eye)).toBe(true);
+  expect(front(box, { ...eye, z: -9 })).toBe(false); // The centre projects onto the wall but one corner misses the jamb.
+  expect(front(box, { ...eye, y: 9 })).toBe(false);
+  expect(front({ ...box, max: { ...box.max, x: 1 } }, eye)).toBe(false);
+  expect(back(box, eye)).toBe(false);
+  expect(back({ min: { ...box.min, x: 2 }, max: { ...box.max, x: 4 } }, { ...eye, x: -5 })).toBe(true);
+});
+
 it('checks the front of an opaque floor from above and a ceiling from below', () => {
   const bounds = { min: { x: -4, y: 3, z: -6 }, max: { x: 4, y: 3, z: 5 } };
   const floor = screensOf([{ bounds, axis: 'y', positive: true }]);
