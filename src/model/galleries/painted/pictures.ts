@@ -4,6 +4,8 @@
  * card beside it says no more than the record does.
  */
 import { AMERICAN_PICTURES } from './american.js';
+import { AMERICAN_FIGURES } from './american-figures.js';
+import { CHANCELS } from './chancels.js';
 import { CUBIST_SCENES } from './cubist-scenes.js';
 import { CUBIST_TABLES } from './cubist-tables.js';
 import { drift, held, mixed, rgb, times } from './easel.js';
@@ -16,6 +18,7 @@ import { rouen } from './rouen.js';
 import { bouquet, bridge, field, flag, hillFort, house, land, LEAVES, lilies, ridge, sail, sky, SKIES, SNOW, tree, walker, water, waterfront, wood } from './scenes.js';
 import { chair, room, sitter } from './sitters.js';
 import { SMALL_PAINTINGS } from './small-paintings.js';
+import { booth, motorcar } from './street-scenes.js';
 import { tiffanyDrawing } from './tiffany.js';
 import type { Brief } from './read.js';
 
@@ -104,6 +107,9 @@ const nurse = (e: Easel, wall: string, gown: string, child: string, o: { read?: 
 /** The works a visitor may know, each on its own subject: which way it lies, what fills it, its light. */
 const KNOWN: Readonly<Record<number, Picture>> = {
   ...AMERICAN_PICTURES,
+  ...AMERICAN_FIGURES,
+  ...CHANCELS,
+  707486: motorcar,
   ...CUBIST_SCENES,
   ...CUBIST_TABLES,
   ...PORTRAITS,
@@ -326,7 +332,6 @@ const KNOWN: Readonly<Record<number, Picture>> = {
   487767: (e) => { sky(e, SKIES.storm, 0.4); ridge(e, [0.3, 0.18, 0.26, 0.14, 0.28, 0.2], 0.5, c('#4f5f8c'), c('#7d6f8c'), 0.04); field(e, 0.46, 1, [c('#c9a24c'), c('#8f8a3f'), c('#b8733c'), c('#6a7a44')], { n: 400 }); for (let i = 0; i < 9; i += 1) tree(e, e.a * e.r(), 0.62 + 0.3 * e.r(), 0.17, 0.12, LEAVES.autumn, { n: 50 }); for (let i = 0; i < 5; i += 1) house(e, e.a * (0.35 + 0.08 * i), 0.6 + 0.02 * (i % 2), 0.08, 0.05, c('#c79a6c'), c('#b5865a'), 1, 0.05); },
   489558: (e) => { room(e, '#3f4a4a', '#3a3230', 1); sitter(e, { x: e.a * 0.5, foot: 1.03, tall: 1.9, pose: 'half', look: 0.3, style: 'bun', hair: '#6a3f22', dress: { kind: 'gown', colour: '#3f6a5a', trim: '#e9dfca' } }); },
   490627: (e) => { tubes(e, 'tree'); }, 500488: (e) => { tubes(e, 'town'); }, 490565: (e) => { tubes(e, 'smoker'); }, 500432: (e) => { tubes(e, 'figure'); },
-  500382: (e) => { cubist(e, 'still', ['#4a5f4c', '#7d8a5a', '#b9a878', '#c9b88a', '#3a3f3a', '#8f6f4a'], ['#5a7a4c', '#7a4a78', '#c9b24c']); },
   490563: (e) => { cubist(e, 'cards', SLATES, ['#3f7a5c', '#c23a30', '#3a5a9a', '#e4b84a']); },
   // Asian painting of the twentieth century
   919562: (e) => { ink(e, 'splash'); }, 919552: (e) => { ink(e, 'splash'); }, 919554: (e) => { ink(e, 'mountain'); }, 919555: (e) => { ink(e, 'forest'); }, 919556: (e) => { ink(e, 'tree'); }, 919560: (e) => { ink(e, 'sitter'); },
@@ -448,7 +453,8 @@ export function picture(e: Easel, r: Brief): void {
   if (tiffanyDrawing(e, r.id)) return;
   if (/photograph/i.test(r.name) || /gelatin|carbon print|platinum|albumen/i.test(r.medium)) {
     const shot = SHOTS.find(([word]) => word.test(r.title))?.[1] ?? e.of(['street', 'person', 'flat', 'crowd', 'room'] as const);
-    photograph(e, /apartment/i.test(r.title) && r.id % 2 === 0 ? 'flat' : shot);
+    if (r.id === 284672) booth(e);
+    else photograph(e, /apartment/i.test(r.title) && r.id % 2 === 0 ? 'flat' : shot);
     silver(e, /carbon|albumen/i.test(r.medium) ? 0.05 : 0.008);
     return;
   }

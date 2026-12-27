@@ -74,3 +74,21 @@ it('shows the knight, the mill, the metronome and the white candle', () => {
   expect(beat(0.195, 0.414)[0] - beat(0.195, 0.49)[0]).toBeGreaterThan(0.2);
   expect(light(0.774, 0.166)[1] - light(0.84, 0.166)[1]).toBeGreaterThan(0.2);
 });
+
+it('distinguishes the baseball, mittens and brass lamp from three identical dark coats', () => {
+  const boy = samples(19316), child = samples(843724), car = samples(707486);
+  expect(boy(0.51, 0.805)[0] - boy(0.69, 0.6)[0]).toBeGreaterThan(0.33);
+  for (const [x, y] of [[0.188, 0.617], [0.818, 0.511]] as const) {
+    const [red, green] = child(x, y);
+    expect(red - green).toBeGreaterThan(0.38);
+  }
+  const [red, , blue] = car(0.096, 0.757);
+  expect(red - blue).toBeGreaterThan(0.25);
+  expect(red - car(0.333, 0.873)[0]).toBeGreaterThan(0.32);
+});
+
+it('keeps the empty seat and water tank light against the back of the booth', () => {
+  const game = samples(284672);
+  expect(game(0.475, 0.43)[0] - game(0.243, 0.43)[0]).toBeGreaterThan(0.34);
+  expect(game(0.238, 0.8)[0] - game(0.552, 0.8)[0]).toBeGreaterThan(0.35);
+});

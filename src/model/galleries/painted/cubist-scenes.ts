@@ -1,4 +1,4 @@
-/** Three invented arrangements for paintings without free samples, from the subjects in The Met's records. */
+/** Invented arrangements for paintings without free samples, from the subjects in The Met's records. */
 import { drift, held, rgb, times } from './easel.js';
 import type { Easel, V2 } from './easel.js';
 import { sail } from './scenes.js';
@@ -131,7 +131,109 @@ function chess(e: Easel): void {
   scumble(e);
 }
 
+/** Three folds of foliage, measured from the crown. */
+function bough(p: ReturnType<typeof planes>, x: number, y: number, w: number, h: number, light = '#96a354'): void {
+  const at = (u: number, v: number): V2 => [x + u * w, y + v * h];
+  p('#334837', [at(-1, 0.46), at(-0.13, 0), at(0.8, 0.17), at(1, 0.61), at(0.12, 1), at(-0.78, 0.9)]);
+  p(light, [at(-0.13, 0), at(0.8, 0.17), at(-0.36, 0.65), at(-1, 0.46)]);
+  p('#517754', [at(0.8, 0.17), at(0.12, 1), at(-0.36, 0.65)]);
+}
+
+/** The Terrace. Looking over sunlit stone balusters to a stepped garden of pines. */
+function terrace(e: Easel): void {
+  const p = planes(e), bark = rgb('#523525');
+  e.wash(rgb('#a6c6c3'), rgb('#bf793f'), 0.14);
+  p('#457a8e', [[0.26, 0.106], [0.76, 0.078], [0.75, 0.36], [0, 0.29]]);
+  p('#a8a14b', [[0, 0.2], [0.75, 0.33], [0.77, 0.8], [0, 0.9]]);
+  for (const [y, rise] of [[0.37, -0.09], [0.47, 0.11], [0.72, -0.17]] as const) {
+    p('#bd6738', [[0, y], [0.76, y + rise], [0.76, y + rise + 0.09], [0, y + 0.13]]);
+    p('#f2be7f', [[0, y], [0, y - 0.045], [0.76, y + rise - 0.04], [0.76, y + rise]]);
+  }
+  for (let j = 0; j < 6; j++) {
+    const x = 0.21 + 0.025 * j, y = 0.64 - 0.036 * j;
+    e.line([[x, y], [x + 0.19, y + 0.021]], 0.042, bark);
+    e.line([[x, y - 0.01], [x + 0.19, y + 0.011]], 0.025, rgb('#ecb672'));
+  }
+  for (const [x, y, w, h, tilt] of [[0.1, 0.5, 0.21, 0.39, -0.08], [0.31, 0.36, 0.091, 0.105, -0.04], [0.7, 0.59, 0.22, 0.52, -0.031], [0.09, 0.78, 0.16, 0.29, 0.07]] as const) {
+    p('#725334', [[x, y], [x + w * 1.33, y - 0.043], [x + 0.024, y + 0.034]], 0.56);
+    e.line([[x, y], [x + tilt, y - h * 0.8], [x + tilt + w * 0.5, y - h]], [w * 0.25, 0.009], bark);
+    bough(p, x + tilt, y - h - 0.08, w, w * 1.25);
+    bough(p, x + tilt - w * 0.53, y - h + 0.019, -0.73 * w, w * 0.85, '#5b895d');
+  }
+  p('#983e26', [[0, 0.9], [0.76, 0.8], [0.76, 1], [0, 1]]);
+  p('#dc7d4e', [[0.26, 1], [0.51, 0.847], [0.69, 1]]);
+  for (let i = 0; i < 7; i++) {
+    const x = 0.055 + i * 0.105, y = 0.772 - x * 0.132;
+    e.line([[x, y], [x + 0.022, y + 0.16]], [0.035, 0.067], rgb('#713923'));
+    e.dab(x, y + 0.056, 1.4, 0.088, 0.053, rgb('#f1b370'));
+  }
+  p('#d06b3c', [[0, 0.736], [0.76, 0.629], [0.76, 0.698], [0, 0.829]]);
+  e.line([[0, 0.733], [0.76, 0.63]], 0.026, rgb('#f6d597'));
+  e.line([[0, 0.93], [0.76, 0.836]], 0.028, rgb('#e9a359'));
+  scumble(e);
+}
+
+/** Trees at L'Estaque. A pale block caught between trunks that turn from rounded columns to sharp wedges. */
+function grove(e: Easel): void {
+  const p = planes(e), bark = rgb('#412d21'), sun = rgb('#cb9656');
+  e.wash(rgb('#527359'), rgb('#c49752'), 0.16);
+  p('#e4bf70', [[0.44, 0.47], [0.81, 0.78], [0.3, 0.96], [0, 0.74]]);
+  p('#687746', [[0.54, 0.53], [0.72, 0.84], [0, 0.95]]);
+  p('#ae7339', [[0.38, 0.68], [0.65, 1], [0.1, 0.99]]);
+  for (const [x, y, w] of [[0.06, -0.07, 0.3], [0.57, -0.08, 0.39], [0.28, 0.2, 0.25], [0.69, 0.32, 0.23]] as const) bough(p, x, y, w, w * 1.4);
+  p('#e6c280', [[0.31, 0.46], [0.31, 0.65], [0, 0.6], [0.06, 0.38]]);
+  p('#906334', [[0.39, 0.34], [0.39, 0.58], [0.31, 0.65], [0.31, 0.46]]);
+  p('#aba458', [[0.23, 0.31], [0.39, 0.34], [0.31, 0.46], [0.06, 0.38]]);
+  for (const [x, y, lean, w] of [[0.73, 0.74, -0.18, 0.076], [0.41, 0.84, 0.14, 0.091], [0.077, 0.98, 0.12, 0.14], [0.62, 1.02, -0.18, 0.132]] as const) {
+    const knee: V2 = [x + lean * 0.36, y - 0.35], fork: V2 = [x + lean, y - 0.62], tip: V2 = [x - lean * 0.2, -0.05];
+    p('#515332', [[x, y], [x + 0.28, y + 0.1], [x - w, y + 0.02]]);
+    e.line([[x, y], knee, fork, tip], [w, 0.02], bark);
+    e.line([fork, [x + lean * 1.9, y - 0.75], [x + lean * 1.62, 0]], [w * 0.56, 0.012], bark);
+    e.line([[x - w * 0.2, y], [knee[0] - w * 0.18, knee[1]], fork, tip], [w * 0.56, 0.008], sun);
+    p('#9a642f', [[x, y], [knee[0] + w * 0.28, knee[1]], [fork[0] - w * 0.21, fork[1]]]);
+    p('#d5a75e', [[x - w, y + 0.05], [x + w * 0.03, y - 0.23], [x + w * 0.42, y + 0.01]]);
+  }
+  for (const [x, y, w] of [[0.36, -0.07, 0.19], [0.061, 0.16, 0.135], [0.74, 0.04, 0.23], [0.3, 0.88, 0.16], [0.79, 0.72, 0.18]] as const) bough(p, x, y, -w, w * 1.35, '#668575');
+  p('#b7b260', [[0.26, 0.19], [0.51, -0.08], [0.46, 0.23]], 0.47);
+  p('#a78f48', [[0.22, 0.71], [0.62, 0.84], [0.34, 0.99]], 0.53);
+  scumble(e);
+}
+
+/** The ruined keep of La Roche-Guyon, the chalk scarp and the fortified house below it. */
+function castle(e: Easel): void {
+  const p = planes(e), ink = rgb('#433929');
+  e.wash(rgb('#98abaa'), rgb('#9c8549'), 0.16);
+  p('#74754c', [[0.49, 0.12], [0.85, 0.08], [0.85, 0.81], [0, 0.89], [0, 0.22]]);
+  p('#ece1b9', [[0.37, 0.2], [0.61, 0.19], [0.76, 0.65], [0.22, 0.59]]);
+  p('#ada179', [[0.59, 0.18], [0.86, 0.51], [0.65, 0.46], [0.39, 0.28]]);
+  p('#ccc190', [[0.36, 0.18], [0.44, 0.41], [0, 0.62]]);
+  p('#d5b576', [[0.36, 0.045], [0.402, 0.042], [0.412, 0.087], [0.46, 0.072], [0.482, 0.226], [0.34, 0.26]]);
+  p('#765134', [[0.46, 0.072], [0.5, 0.118], [0.54, 0.081], [0.557, 0.195], [0.482, 0.226]]);
+  e.line([[0.34, 0.26], [0.36, 0.045], [0.4, 0.044], [0.413, 0.087], [0.466, 0.073]], 0.013, ink);
+  e.dab(0.405, 0.16, 1.6, 0.054, 0.022, ink);
+  p('#c3ac7d', [[0.6, 0.23], [0.45, 0.2], [0.25, 0.42]], 0.83);
+  for (const [x, y, w] of [[0.84, 0.17, 0.23], [0.09, 0.24, 0.18], [0.25, 0.34, 0.13]] as const) bough(p, x, y, -w, w * 1.3, '#a8a659');
+  for (const [x, y, w, h] of [[0.21, 0.535, 0.456, 0.26], [0.076, 0.48, 0.18, 0.29], [0.577, 0.46, 0.16, 0.31]] as const) {
+    const at = (u: number, v: number): V2 => [x + w * u, y + h * v - 0.032 * u];
+    p('#e6c785', [at(0, 0), at(1, 0), at(1, 1), at(0, 0.9)]);
+    p('#925d37', [at(1.33, 0.21), at(1, 0), at(1, 1), at(1.33, 0.76)]);
+    p('#444c4d', [at(1.33, 0.21), at(0.55, -0.38), at(-0.1, 0), at(1, 0)]);
+    p('#828978', [at(0.55, -0.38), at(1, 0), at(0, 0)]);
+    e.line([at(-0.05, 0), at(1, 0), at(1, 1)], [0.015, 0.006], ink);
+    for (let u = 0.2; u < 0.96; u += 0.076 / w) e.line([at(u, 0.17), at(u, 0.42)], 0.029, ink);
+  }
+  e.line([[0.43, 0.747], [0.43, 0.675]], 0.09, ink);
+  p('#dec284', [[0.39, 0.72], [0.51, 0.74], [0.73, 1], [0.17, 1]]);
+  p('#a17e42', [[0.22, 1], [0.48, 0.729], [0.4, 1]]);
+  p('#a16c37', [[0.12, 0.47], [0.48, 0.82], [0.35, 0.78]], 0.58);
+  for (const [x, y, w] of [[0.11, 0.67, 0.24], [0.82, 0.56, 0.19], [0.67, 0.8, 0.17]] as const) bough(p, x, y, w, w * 1.5, '#a48f49');
+  scumble(e);
+}
+
 export const CUBIST_SCENES: Readonly<Record<number, (e: Easel) => void>> = {
+  500389: terrace,
+  490578: grove,
+  500390: castle,
   500439: mill,
   490614: houses,
   500444: chess,
