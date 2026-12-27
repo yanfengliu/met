@@ -14,6 +14,7 @@ import { armourFarGeometry, PLACED_ARMOURS } from '../model/collection/armour/fa
 import { BOUNDS, FLOOR_ROOMS, installations } from '../model/collection/floor-casters.js';
 import { ON_VIEW } from '../model/collection/on-view.js';
 import { shadeFloor } from '../model/collection/paving.js';
+import { ROMAN_CARVINGS } from '../model/collection/roman/index.js';
 import { carvingGeometry, PAIRED } from '../model/collection/sculpture/far.js';
 import { carvingDetail, UNLISTED } from '../model/collection/sculpture/form.js';
 import { standShadows } from '../model/collection/sculpture/stand.js';
@@ -24,6 +25,7 @@ import { CARDS } from '../model/core/gallery-type.js';
 import { LABELS, labelText } from '../model/galleries/case-labels.js';
 import { paintedRows, paintings } from '../model/galleries/atlas.js';
 import { paintedRow, PAINTINGS } from '../model/galleries/material.js';
+import { KING_FIGURE } from '../model/hunt/hall-king.js';
 import { medievalDrawings } from '../model/medieval/index.js';
 import { prepare } from '../model/prepared.js';
 import { dendurWork } from '../model/roche-north/dendur-work.js';
@@ -51,12 +53,18 @@ export const askForDendur = (helpers: Helpers): Promise<unknown> =>
 export const askForMedieval = (helpers: Helpers): Promise<unknown> =>
   Promise.all(medievalDrawings().map((drawing) => helpers.ask('medieval', drawing).then((bytes) => { prepare(drawing.mesh, bytes); })));
 
-/** Asks the helpers for every carved work and armour, the longest first by the triangles their detailed forms declare. The second of a pair is drawn with the first one's form, so nobody is asked for it. */
+/**
+ * Give the helpers the most expensive forms first. The king and the Roman court figures sample a volume before they thin it,
+ * so a small final mesh can still cost more than a large carved work. The page takes work from the other end of the queue.
+ * A matched pair shares one form.
+ */
 export function askForCarvings(helpers: Helpers): Promise<unknown> {
   const works = [...ON_VIEW, ...UNLISTED].flatMap((entry) => {
     if (PAIRED[entry.id] !== undefined) return [];
     const detail = carvingDetail(entry.id, entry.size);
-    return detail === undefined ? [] : [{ weight: detail.triangles, ask: () => helpers.ask('carve', detail.record).then((form) => carvingGeometry(entry, form)) }];
+    if (detail === undefined) return [];
+    const weight = entry.id === KING_FIGURE.id ? Infinity : (Object.hasOwn(ROMAN_CARVINGS, entry.id) ? 6 : 1) * detail.triangles;
+    return [{ weight, ask: () => helpers.ask('carve', detail.record).then((form) => carvingGeometry(entry, form)) }];
   });
   // An armour's far form takes its helper about four times as long for its triangles as a carving's does.
   const armours = Object.entries(PLACED_ARMOURS).map(([key, { kind, triangles }]) => {
@@ -78,7 +86,6 @@ export function askForPictures(helpers: Helpers): void {
     void helpers.ask('cards', cardTexts()).then((texels) => { prepare(CARDS, texels); });
   }
   void helpers.ask('shade', galleryCasters()).then((texels) => { prepare(SHADE, texels); });
-  for (const relief of ['eleusis', 'mouldings', 'terrazzo'] as const) void helpers.ask('relief', relief).then((texels) => { prepare(relief, texels); });
   for (const [name, footing] of standShadows()) void helpers.ask('stand', footing).then((texels) => { prepare(name, texels); });
 }
 
@@ -99,6 +106,8 @@ export async function firstModel(steps: readonly StepDef[], helpers: Helpers, co
   for (const step of [...alone.filter(first), ...alone.filter((other) => !first(other))]) await collect(step);
   await helpers.finish();
   await Promise.all(made);
+  // These three depend on no step. Let them run while the last steps are collected, ahead of the floor shadows.
+  for (const relief of ['terrazzo', 'eleusis', 'mouldings'] as const) void helpers.ask('relief', relief).then((texels) => { prepare(relief, texels); });
   for (const step of steps) if (needsHelp(step)) await collect(step);
   for (const room of FLOOR_ROOMS) void helpers.ask('floor', { rect: BOUNDS[room], works: installations(room) }).then((shade) => { shadeFloor(room, shade); });
   askForPictures(helpers);
