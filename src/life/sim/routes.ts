@@ -18,8 +18,8 @@ const CELL = 2;
 
 export class Routes {
   private readonly nodes: Point[] = [];
-  /** The corners each corner sees, found when a search first comes to it: all of them at once would hold the page up while it loads. */
-  private readonly links: (readonly { readonly to: number; readonly far: number }[] | undefined)[] = [];
+  /** Distances between corners, in the direction walked. NaN for an untried link, Infinity for one through a solid. */
+  private readonly links: (Float64Array | undefined)[] = [];
   private readonly away: Away = { d: 0, nx: 0, nz: 0 };
   /** Solids near each square of the floor, found when someone first comes there. */
   private readonly cells = new Map<number, readonly Solid[]>();
@@ -37,12 +37,6 @@ export class Routes {
         : [{ x: s.x0 - out, z: s.z0 - out }, { x: s.x1 + out, z: s.z0 - out }, { x: s.x0 - out, z: s.z1 + out }, { x: s.x1 + out, z: s.z1 + out }];
       for (const c of corners) if (this.open(c.x, c.z)) this.nodes.push(c);
     }
-  }
-
-  private seenFrom(i: number): readonly { readonly to: number; readonly far: number }[] {
-    const known = this.links[i], a = this.nodes[i];
-    if (known !== undefined || a === undefined) return known ?? [];
-    return this.links[i] = this.nodes.flatMap((b, to) => (to !== i && this.clear(a.x, a.z, b.x, b.z) ? [{ to, far: Math.hypot(a.x - b.x, a.z - b.z) }] : []));
   }
 
   /** The solids within a metre of a place, and perhaps some others. */
@@ -83,7 +77,27 @@ export class Routes {
 
   /** The search always goes on from the corner over which the walk could be shortest. Whether the start sees a corner is only looked at when it is that one's turn: most never have one. */
   private search(ax: number, az: number, goal: Point, room: number): Point[] | undefined {
-    const n = this.nodes.length, cost = new Float64Array(n), from = new Int32Array(n).fill(-1), over = new Float64Array(n).fill(Infinity), rest = new Float64Array(n), state = new Uint8Array(n);
+    const n = this.nodes.length, cost = new Float64Array(n), from = new Int32Array(n).fill(-1), rest = new Float64Array(n), state = new Uint8Array(n);
+    const done: number[] = [], waiting: number[] = [];
+    // Only a cheaper walk needs a sight line. Its end and its start are corners, so even a walker against the wall needs the full room between them.
+    const tryVia = (via: number, to: number): void => {
+      const walked = cost[via] ?? Infinity, best = cost[to] ?? Infinity;
+      if (walked >= best) return;
+      const links = this.links[via] ??= new Float64Array(n).fill(Number.NaN);
+      let far = links[to] ?? Infinity;
+      if (Number.isNaN(far)) {
+        const a = this.nodes[via], b = this.nodes[to];
+        if (!a || !b) return;
+        far = Math.hypot(a.x - b.x, a.z - b.z);
+        if (walked + far >= best) return;
+        if (!this.clear(a.x, a.z, b.x, b.z)) far = Infinity;
+        links[to] = far;
+      }
+      const c = walked + far;
+      if (c >= best) return;
+      cost[to] = c;
+      from[to] = via;
+    };
     this.nodes.forEach((p, i) => {
       cost[i] = Math.hypot(p.x - ax, p.z - az);
       rest[i] = Math.hypot(p.x - goal.x, p.z - goal.z);
@@ -101,20 +115,21 @@ export class Routes {
       const p = this.nodes[at];
       if (p === undefined) return undefined;
       if (state[at] === GUESSED) {
-        // Its cost so far is the straight line. Where that is blocked, the way over other corners counts.
         state[at] = KNOWN;
-        if (this.clear(ax, az, p.x, p.z, room)) from[at] = -1;
-        else cost[at] = over[at] ?? Infinity;
+        // With a straight walk its cost stays put and it is next again. Only a blocked corner needs alternative ways in.
+        if (!this.clear(ax, az, p.x, p.z, room)) {
+          cost[at] = Infinity;
+          // Try the corners already reached in order. The first of two equally short walks wins.
+          for (const via of done) tryVia(via, at);
+          waiting.push(at);
+        }
         continue;
       }
       state[at] = DONE;
       if (this.clear(p.x, p.z, goal.x, goal.z, room)) end = at;
-      else for (const { to, far } of this.seenFrom(at)) {
-        const c = (cost[at] ?? Infinity) + far;
-        if (state[to] === DONE || c >= (over[to] ?? Infinity) || (state[to] === KNOWN && c >= (cost[to] ?? Infinity))) continue;
-        over[to] = c;
-        from[to] = at;
-        if (state[to] === KNOWN) cost[to] = c;
+      else {
+        done.push(at);
+        for (const to of waiting) if (state[to] !== DONE) tryVia(at, to);
       }
     }
     const way: Point[] = [goal];
