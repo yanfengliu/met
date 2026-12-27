@@ -2,7 +2,7 @@
  * galleries, cafe and park. The mass of the surrounding wings hides
  * the rest of the collection. Clip the gallery batches to that volume. */
 import { Box3, Color, InstancedBufferAttribute, InstancedMesh, Matrix4, Scene, Vector3 } from 'three';
-import type { Object3D } from 'three';
+import type { Camera, Object3D, WebGLRenderer } from 'three';
 import { COURT, COURT_EAVE_Y, COURT_WATER } from '../model/roche-north/plan.js';
 
 const court = new Box3(
@@ -45,7 +45,7 @@ function inRoom(room: Box3, mesh: InstancedMesh, matrix: Matrix4, box: Box3): In
 /** A read-only draw list over the existing objects. Three's add() would
  * reparent them. Leave the actual graph, matrices and masks with the main
  * scene. Include the live door and detail groups and keep every light.
- * The original scene draws the full shadow map before this list is used. */
+ * A full shadow map always sees the original scene, even when the floor draws first. */
 export class CourtReflection {
   private readonly view = new Scene();
   private readonly keep: Object3D[] = [];
@@ -70,6 +70,27 @@ export class CourtReflection {
     this.view.environment = scene.environment;
     this.view.environmentIntensity = scene.environmentIntensity;
     this.view.environmentRotation.copy(scene.environmentRotation);
+  }
+
+  /**
+   * Keep the renderer's set of sun lights for both the reflection and the next view. It keeps one set per Scene and otherwise
+   * has to look up the program for each material twice, even though the same six lights are present in both.
+   * A new shadow of the building still needs the full graph. Moving shadows need only the movers, in both lists.
+   */
+  render(renderer: WebGLRenderer, camera: Camera, needsBuilding: boolean, ...extra: Object3D[]): void {
+    const view = this.drawList();
+    view.children.push(...extra);
+    if (needsBuilding) {
+      renderer.render(view, camera);
+      return;
+    }
+    const { scene } = this, all = scene.children;
+    scene.children = view.children;
+    try {
+      renderer.render(scene, camera);
+    } finally {
+      scene.children = all;
+    }
   }
 
   drawList(): Scene {

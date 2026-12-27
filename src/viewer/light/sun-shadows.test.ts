@@ -35,15 +35,20 @@ describe('which shadow maps a frame draws', () => {
   it('draws all at first, then only what changed: nothing at rest, two maps for what moves, and for a visitor who has walked on the one round them, or the two', () => {
     const { shadows, frame } = maps();
     shadows.follow(new Vector3(0, 5.7, 8));
+    expect(shadows.needsBuilding).toBe(true);
     expect(frame()).toEqual(['sun', 'sun-entrance', 'sun-front', 'sun-moving', 'sun-moving-near', 'sun-visitor']);
     expect(frame()).toEqual([]);
     shadows.moved();
+    expect(shadows.needsBuilding).toBe(false);
     expect(frame()).toEqual(['sun-moving', 'sun-moving-near']);
     shadows.follow(new Vector3(0, 5.7, 6));
+    expect(shadows.needsBuilding).toBe(false);
     expect(frame()).toEqual([]);
     shadows.follow(new Vector3(0, 5.7, -4));
+    expect(shadows.needsBuilding).toBe(true);
     expect(frame()).toEqual(['sun-moving-near', 'sun-visitor']);
     shadows.changed();
+    expect(shadows.needsBuilding).toBe(true);
     expect(frame()).toHaveLength(6);
   });
 

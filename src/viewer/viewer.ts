@@ -281,7 +281,7 @@ export class Viewer {
     this.water?.reflect(renderer, rig.camera);
     if (!this.cut.enabled) {
       this.paving?.reflect(renderer, rig.camera);
-      this.floors?.reflect(renderer, rig.camera);
+      this.floors?.reflect(renderer, rig.camera, this.env.shadows.needsBuilding);
       this.plaza?.take(renderer, rig.camera);
     }
     renderer.toneMappingExposure = this.eye.exposure;

@@ -1,6 +1,7 @@
 /** A mirror should see the court's lit instances and the park beyond the
  * curtain wall without moving anything in the original display or model. */
-import { BoxGeometry, Color, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshStandardMaterial, PointLight, Scene } from 'three';
+import { BoxGeometry, Color, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshStandardMaterial, PerspectiveCamera, PointLight, Scene } from 'three';
+import type { WebGLRenderer } from 'three';
 import { expect, it } from 'vitest';
 import { CourtReflection } from './court-reflection.js';
 
@@ -60,6 +61,47 @@ it('clips separated instances, retaining live masks, colours, a light and the pa
   expect(source.parent).toBe(room);
   expect(tree.parent).toBe(trees);
   expect(trees.parent).toBe(model);
+});
+
+it('keeps all shadow casters for a full refresh and gives the complete display back even on a failed draw', () => {
+  const scene = new Scene(), model = new Group(), room = new Group();
+  model.name = 'model';
+  const close = batch([83]), far = batch([-138]), movers = new Group(), floor = new Group();
+  model.add(room);
+  room.add(close, far);
+  scene.add(model, movers);
+  const mirror = new CourtReflection(scene);
+  const camera = new PerspectiveCamera();
+  const full = scene.children;
+  const check = (pending: boolean, fail: boolean): void => {
+    let draws = 0;
+    const renderer = {
+      render(view: Scene) {
+        draws += 1;
+        expect(view === scene).toBe(!pending);
+        expect(view.children).toEqual([close, movers, floor]);
+        expect(close.parent).toBe(room);
+        expect(movers.parent).toBe(scene);
+        expect(floor.parent).toBeNull();
+        if (pending) {
+          expect(scene.children).toBe(full);
+          expect(scene.getObjectById(far.id)).toBe(far);
+        }
+        if (fail) throw new Error('interrupted reflection');
+      },
+    } as unknown as WebGLRenderer;
+    const draw = (): void => { mirror.render(renderer, camera, pending, floor); };
+    if (fail) expect(draw).toThrow('interrupted reflection');
+    else draw();
+    expect(draws).toBe(1);
+    expect(scene.children).toBe(full);
+    expect(scene.children).toEqual([model, movers]);
+    expect(room.children).toEqual([close, far]);
+  };
+  check(true, false);
+  check(false, true);
+  check(false, false);
+  check(true, true);
 });
 
 it('holds original fold slots and follows the streamed layer through insertion and eviction', () => {

@@ -140,7 +140,7 @@ export class FloorMirror {
     floorMirror.coarse.value = null;
   }
 
-  reflect(renderer: WebGLRenderer, eye: PerspectiveCamera): void {
+  reflect(renderer: WebGLRenderer, eye: PerspectiveCamera, needsBuilding: boolean): void {
     const { floor, strength } = mirrorFor(eye.position);
     if (floor === null || strength === 0) return;
     const { surface, list, screens, feet } = this.shown(floor);
@@ -160,10 +160,8 @@ export class FloorMirror {
     const { fog } = scene;
     scene.fog = null;
     try {
-      const drawn = list.drawList();
-      drawn.children.push(screens, feet);
       renderer.setRenderTarget(target);
-      renderer.render(drawn, this.camera);
+      list.render(renderer, this.camera, needsBuilding, screens, feet);
       floorMirror.clip.value.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
       lobe.filter(renderer, target, this.camera, level);
     } finally {

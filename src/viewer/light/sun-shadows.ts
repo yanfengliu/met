@@ -248,6 +248,11 @@ export class SunShadows {
     };
   }
 
+  /** Whether drawing the next reflection can ask the sun to draw the whole building, including rooms outside the reflection. */
+  get needsBuilding(): boolean {
+    return this.stillDirty || this.visitorDirty;
+  }
+
   /** The model or its cut changed: every map is drawn again with the next frame. */
   changed(): void {
     this.stillDirty = true;
