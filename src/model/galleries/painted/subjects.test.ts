@@ -29,6 +29,33 @@ function samples(id: number) {
   };
 }
 
+// These 62 catalogue numbers follow the independently credited inventory in docs/research/painted-works.md.
+// Use the hung versions here. A new sample can retire the corresponding study and this expectation with it.
+it('carries every credited study through the painting atlas exactly once', () => {
+  const studies = [
+    920555, // 209
+    17289, 17130, // 690
+    17061, 16386, 17187, // 691
+    16762, 16400, 20417, 17131, 17288, 17065, 16980, 17313, // 692
+    17098, 16468, 16758, 17363, // 693
+    838178, // 756
+    19265, 10688, 10906, // 758
+    838176, // 765
+    10391, 11036, // 766
+    707486, 19316, 19339, 843724, // 772
+    437108, 437105, // 818
+    437121, 437124, 437119, // 819
+    490586, 500410, 500389, 817649, 490578, 500390, 490581, 500438, 500391, 500439, 490587, // 828
+    490561, 490567, 500392, 500443, 490562, 490615, 698757, 500444, 490614, 500451, // 829
+    500488, 500194, 500432, 490565, 490627, 500382, // 830
+    284672, // 850
+  ];
+  const expected = new Set(studies);
+  expect(expected.size).toBe(studies.length);
+  const actual = frames.map((item) => item.id).filter((id) => expected.has(id));
+  expect(actual.sort((a, b) => a - b)).toEqual(studies.sort((a, b) => a - b));
+});
+
 it('places the panpipes against the dark ground and the teapot against the black dress', () => {
   const musician = samples(920555), tea = samples(10391);
   expect(musician(0.627, 0.403)[1] - musician(0.74, 0.38)[1]).toBeGreaterThan(0.12);
@@ -64,6 +91,10 @@ it('separates the page from the dress, the pearls from the cheek and the curtain
 it('gives the two Léger figures a red pipe and a typographer’s lettering in different places', () => {
   const smoker = samples(490565), worker = samples(500432);
   expect(smoker(0.197, 0.46)[1]).toBeLessThan(0.4);
+  for (const [x, y] of [[0.253, 0.482], [0.327, 0.460], [0.401, 0.438]] as const) {
+    const [red, green, blue] = smoker(x, y);
+    expect.soft(red - Math.max(green, blue)).toBeGreaterThan(0.16);
+  }
   expect(worker(0.752, 0.054)[2]).toBeGreaterThan(0.65);
 });
 

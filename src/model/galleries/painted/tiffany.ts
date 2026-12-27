@@ -205,14 +205,22 @@ function table(e: Easel): void {
   }
 }
 
-/** Separate elevations of a letter holder with cypresses, an inkstand with a kneeling figure, and a match safe. */
+/** Separate elevations of the cypress letter holder, inkstand, match safe and letter scale. */
 function desk(e: Easel): void {
   const c = e.a / 2;
-  panel(e, c, 0.124, 0.773, 0.288, gold);
-  panel(e, c, 0.153, 0.71, 0.23, stone);
+  // A letter slips out of the cypress holder. The little brass scale carries a second one.
+  const letter = (x: number, y: number, width: number): void => {
+    const h = 0.58 * width;
+    panel(e, x, y, width, h, light);
+    e.line([[x - width / 2, y], [x, y + h * 0.67], [x + width / 2, y]], 0.011, ink);
+    e.oval(x, y + h * 0.64, width * 0.058, width * 0.059, rose);
+  };
+  letter(c + 0.099, 0.04, 0.38);
+  panel(e, c, 0.154, 0.773, 0.258, gold);
+  panel(e, c, 0.18, 0.71, 0.203, stone);
   for (let i = -3; i <= 3; i++) {
     const x = c + i * 0.093;
-    e.line([[x, 0.399], [x, 0.222]], 0.013, bronze).oval(x, 0.268, 0.027, e.near(0.075, 0.028), green);
+    e.line([[x, 0.399], [x, 0.222]], 0.013, bronze).oval(x, 0.282, 0.027, e.near(0.06, 0.028), green);
   }
   panel(e, c, 0.802, 0.794, 0.054, bronze);
   for (const s of [-1, 1]) {
@@ -220,17 +228,34 @@ function desk(e: Easel): void {
     panel(e, x, 0.631, 0.164, 0.171, green);
     panel(e, x, 0.61, 0.199, 0.041, gold);
     e.oval(x, 0.594, 0.036, 0.026, bronze);
-    const safe = c + s * 0.589;
-    panel(e, safe, 0.389, 0.172, 0.32, bronze);
-    panel(e, safe, 0.42, 0.127, 0.259, gold);
-    e.line([[safe + 0.03, 0.46], [safe - 0.036, 0.5], [safe + 0.037, 0.55], [safe - 0.034, 0.634]], [0.044, 0.01], green);
   }
+  const safe = c - 0.589;
+  panel(e, safe, 0.389, 0.172, 0.32, bronze);
+  panel(e, safe, 0.42, 0.127, 0.259, gold);
+  e.line([[safe + 0.03, 0.46], [safe - 0.036, 0.5], [safe + 0.037, 0.55], [safe - 0.034, 0.634]], [0.044, 0.01], green);
+  e.line([[safe - 0.002, 0.45], [safe + 0.005, 0.429], [safe + 0.028, 0.453]], 0.016, green);
+  e.oval(safe + 0.025, 0.454, 0.04, 0.022, green).oval(safe + 0.035, 0.448, 0.008, 0.007, light);
+  const scale = c + 0.551;
+  panel(e, scale, 0.694, 0.304, 0.036, bronze);
+  panel(e, scale, 0.51, 0.027, 0.189, gold);
+  e.oval(scale, 0.606, 0.119, 0.093, ink).oval(scale, 0.605, 0.097, 0.074, light);
+  for (let k = -3; k <= 3; k++) e.dab(scale + Math.sin(k * 0.45) * 0.076, 0.605 - Math.cos(k * 0.45) * 0.056, 0, 0.011, 0.012, bronze);
+  e.line([[scale, 0.643], [scale + 0.037, 0.552]], 0.014, rose);
+  e.line([[scale - 0.141, 0.526], [scale - 0.108, 0.591], [scale - 0.15, 0.674], [scale - 0.08, 0.646]], [0.026, 0.009], green);
+  e.oval(scale - 0.144, 0.539, 0.026, 0.016, green).oval(scale - 0.148, 0.535, 0.005, 0.005, light);
+  letter(scale, 0.361, 0.247);
+  panel(e, scale, 0.495, 0.359, 0.027, bronze);
   e.oval(c - 0.031, 0.466, 0.027, 0.025, ink).oval(c, 0.529, 0.063, 0.066, ink).oval(c + 0.014, 0.547, 0.036, 0.045, light);
   e.dab(c + 0.028, 0.544, 0.08, 0.016, 0.007, ink);
   e.shape([[c - 0.052, 0.586], [c + 0.052, 0.586], [c + 0.119, 0.756], [c - 0.111, 0.756]], rose);
   e.oval(c, 0.76, 0.146, 0.044, rose).oval(c, 0.732, 0.092, 0.027, gold);
   e.line([[c - 0.043, 0.602], [c + 0.031, 0.654], [c + 0.056, 0.598]], 0.016, gold);
   e.line([[c - 0.063, 0.624], [c - 0.087, 0.697], [c + 0.032, 0.708]], [0.053, 0.018], bronze);
+  // A pen laid across the foreground gives scale to the ink wells.
+  e.line([[c - 0.31, 0.929], [c + 0.228, 0.883]], [0.019, 0.036], ink);
+  e.line([[c - 0.21, 0.913], [c + 0.221, 0.877]], 0.009, green);
+  e.shape([[c + 0.218, 0.865], [c + 0.288, 0.856], [c + 0.384, 0.868], [c + 0.291, 0.896], [c + 0.22, 0.901]], bronze);
+  e.line([[c + 0.258, 0.883], [c + 0.334, 0.873]], 0.012, gold);
 }
 
 /** The bank's mosaic lunette with its cornucopia. */

@@ -132,10 +132,10 @@ export function tubes(e: Easel, kind: 'figure' | 'smoker' | 'town' | 'tree'): vo
   } else if (kind === 'figure') {
     // The typesetter turns his back. Letter blocks, a divided cap and the shape of his ear frame his red jacket.
     e.wash(black, rgb('#293039'), 0.05);
-    e.line([[0.08, 0.48], [0.08, 0.09], [0.29, 0.09]], 0.078, white);
-    e.line([[0.08, 0.29], [0.24, 0.29]], 0.074, red);
-    e.line([[0.38, 0.06], [e.a - 0.06, 0.06]], 0.067, red);
-    e.line([[e.a - 0.18, 0.06], [e.a - 0.18, 0.34]], 0.072, white);
+    e.line([[0.08, 0.399], [0.08, 0.076], [0.278, 0.076]], 0.068, white);
+    e.line([[0.08, 0.207], [0.193, 0.207]], 0.051, red);
+    e.line([[0.414, 0.06], [e.a - 0.06, 0.06]], 0.058, red);
+    e.line([[e.a - 0.18, 0.06], [e.a - 0.18, 0.315]], 0.072, white);
     tube([cx - 0.22, 0.59], [cx - 0.24, 0.88], 0.093, blue, 0.058);
     tube([cx - 0.24, 0.88], [cx - 0.31, 0.4], 0.081, yellow, 0.032);
     tube([cx + 0.18, 0.69], [cx + 0.33, 0.53], 0.12, white, 0.058);

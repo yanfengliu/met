@@ -180,8 +180,11 @@ export const CUBIST_TABLES: Readonly<Record<number, Picture>> = {
     glass(e, p, 0.59, 0.69, 0.35);
     p('#342d2a', [[0.18, 0.98], [0.61, 0.61], [0.712, 0.84]]);
     sheet(e, p, 0.19, 0.68, 0.34, 'MIDI');
-    e.line([[0.22, 0.946], [0.59, 0.805], [0.61, 0.71]], [0.022, 0.047], paper);
-    e.oval(0.61, 0.76, 0.05, 0.072, paper, 1, 0.22).oval(0.62, 0.7, 0.043, 0.016, ink, 1, 0.2);
+    // A pale rim keeps the hollow of the bowl clear of the dark ground.
+    e.line([[0.21, 0.928], [0.58, 0.801]], [0.02, 0.042], paper);
+    p('#bfa07b', [[0.558, 0.813], [0.544, 0.693], [0.671, 0.672], [0.65, 0.789], [0.617, 0.835]]);
+    e.oval(0.602, 0.756, 0.052, 0.074, paper, 1, 0.08);
+    e.oval(0.61, 0.679, 0.072, 0.04, paper, 1, -0.13).oval(0.61, 0.68, 0.05, 0.024, ink, 1, -0.13);
   }),
 
   // The Met identifies the "clarinet" as a Catalan tenora. A spreading bell and silver keys run across the tilted table.
