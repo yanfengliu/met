@@ -60,20 +60,28 @@ const inGlass = /* glsl */ `
   }
   // What a ray from "at" meets: first on the line of the houses, then, by the picture's own depth, what stands before that line or beyond it.
   vec4 avenueToward(vec3 at, vec3 ray) {
+    // At the ends of the picture, bending a ray back to a nearby tree stretches its last row of
+    // pixels across the pane. Ease out the depth shift toward the houses before folding the street.
+    float across = abs(at.x + ray.x * (${f(line)} - at.z) / max(ray.z, .02)) / ${f(x)};
+    float wide = smoothstep(.44, .9, across);
     avenueFold(at, ray);
     vec3 go = ray / max(ray.z, .02);
     vec2 uv = avenueSpot(at + go * (${f(line)} - at.z));
     vec2 dx = dFdx(uv), dy = dFdy(uv);
     float z = avenueReach(uv);
     for (int k = 0; k < 3; k++) {
-      vec2 next = avenueSpot(at + go * (max(z, at.z + 2.) - at.z));
+      // Keep the near bank of trees and kiosks on the avenue. A single picture cannot show what
+      // is behind them as a door swings. Hold the nearest sample in the far lane, 3 m short of the curb.
+      float depth = mix(max(z, max(40., at.z + 2.)), ${f(line)}, wide);
+      vec2 next = avenueSpot(at + go * (depth - at.z));
       float beyond = avenueReach(next);
       // A ray that passes close by a house finds the house and the sky by turns: it goes on to the sky.
       if (k == 2 && beyond < .9 * z) break;
       uv = next;
       z = beyond;
     }
-    return vec4(textureGrad(avenuePicture, uv, dx, dy).rgb, avenueHeld(uv, ray));
+    // Beyond the reflected row there is only the broad light of the environment.
+    return vec4(textureGrad(avenuePicture, uv, dx, dy).rgb, avenueHeld(uv, ray) * smoothstep(.17, .32, ray.z));
   }
 `;
 
