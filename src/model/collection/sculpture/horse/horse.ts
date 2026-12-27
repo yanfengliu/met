@@ -24,7 +24,7 @@ export const MID_DETAIL = 0.4;
 export const HORSE_ROLES: Palette = {
   // A dark bay in the two court photographs (gallery 371 _02 and DP272451). Under the traced skylight the old
   // #765d4d read tan at .29 of the wall's light. A fold's shade takes the colour down by up to .8 of itself.
-  coat: { colour: '#3a2419', roughness: 0.85, metalness: 0, effect: EFFECT.patina, amount: 0.12, shading: 1 },
+  coat: { colour: '#33241d', roughness: 1, metalness: 0, effect: EFFECT.patina, amount: 0.12, shading: 1 },
   hoof: { colour: '#211b16', roughness: 0.4, metalness: 0.35, effect: EFFECT.patina, amount: 0.06, shading: 0.85 },
   hair: { colour: '#201a15', roughness: 0.5, metalness: 0.3, effect: EFFECT.patina, amount: 0.1, shading: 0.95 },
   eye: { colour: '#120e0b', roughness: 0.2, metalness: 0.3, shading: 0.6 },

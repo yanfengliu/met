@@ -13,6 +13,8 @@
 export const SURROUNDINGS = 1;
 /** Where the reflected light begins to bend under its shoulder: linear, about 0.8 of white on screen through the page's ACES. */
 export const SHOULDER = 0.5;
+/** Above this roughness a non-metal gives back less of the skylight. Compare the stored finish after byte rounding. */
+export const MATTE_FROM = 0.98;
 
 /** Before the exhibit light: what polished plate mirrors, at `gain`. */
 export const surroundingsLight = (gain: string): string => /* glsl */ `
@@ -24,9 +26,9 @@ export const surroundingsLight = (gain: string): string => /* glsl */ `
 /** Last: the light the plate gives back held under its shoulder, and `tone` laid over all of it. */
 export const finishingLight = (tone: string): string => /* glsl */ `
 {
-  // The old satin sheen filled in the folds of 35739's dark bay and olive cloth under the skylight.
-  // Give rough fibres a quarter of the smooth finish's highlight. Keep the steel, mail and polished hides.
-  float matte = (1. - smoothstep(.4, .55, metalnessFactor)) * smoothstep(.62, .82, roughnessFactor);
+  // Only fully matte surfaces (the horses' coats, olive reins and dark recesses) return a quarter
+  // of the highlight. The straps, leather, wood and even the lining at .97 retain their own shine.
+  float matte = (1. - smoothstep(.4, .55, metalnessFactor)) * smoothstep(${MATTE_FROM.toFixed(2)}, 1., roughnessFactor);
   float sheen = 1. - .75 * matte;
   reflectedLight.indirectSpecular *= sheen;
   reflectedLight.directSpecular *= sheen;

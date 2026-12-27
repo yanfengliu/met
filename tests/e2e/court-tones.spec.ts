@@ -79,12 +79,14 @@ test('the court’s steel, coat, olive reins and haute-piece keep the tones its 
     rein: [564, 529, 588, 541],
   });
   const wall = c('wall');
-  for (const [part, want] of [['breast', 0.302], ['peytralLeft', 0.466], ['peytralRight', 0.236]] as const) near(c(part).y / wall.y, want, 0.15, `35739’s ${part} against the wall`);
-  near(c('haute').y / c('breast').y, 0.632, 0.15, 'the haute-piece’s face against the breastplate');
+  for (const [part, want] of [['breast', 0.332], ['peytralLeft', 0.466], ['peytralRight', 0.236]] as const) near(c(part).y / wall.y, want, 0.15, `35739’s ${part} against the wall`);
+  near(c('haute').y / c('breast').y, 0.573, 0.15, 'the haute-piece’s face against the breastplate');
   for (const [part, light, warmth, green] of [
-    ['edge', 0.091, 1.912, 1.226],
-    ['coat', 0.062, 3.351, 1.61],
-    ['rein', 0.065, 1.806, 1.51],
+    ['edge', 0.086, 1.645, 1.168],
+    // DP272451 for light and reins. For the bay, the geometric mean of the colour ratios in the
+    // two photographs (red 1.53 and 3.24, green 1.08 and 1.64). The old edge includes the floor.
+    ['coat', 0.056, 2.23, 1.33],
+    ['rein', 0.076, 1.9, 1.46],
   ] as const) {
     near(c(part).y / wall.y, light, 0.15, `the ${part}’s light against the wall`);
     near(c(part).rb / wall.rb, warmth, 0.15, `the ${part}’s warmth against the wall`);

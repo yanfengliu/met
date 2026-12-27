@@ -102,7 +102,7 @@ export const ROLES: Palette = {
   cloth: { colour: '#505153', roughness: 0.97, metalness: 0 },
   leather: { colour: '#2b211a', roughness: 0.85, metalness: 0 },
   // Reins and a bridle of cloth: 35739's olive, as DP272451 shows its broad reins and its bridle's straps (./tack.ts, ./shaffron.ts).
-  rein: { colour: '#3b3428', roughness: 0.95, metalness: 0 },
+  rein: { colour: '#423a2c', roughness: 1, metalness: 0 },
   // Red velvet, darkened with age: the Field and Tilt armour's shoulder straps (DP-13125-002, its median 132, 28, 19 under the studio's light).
   strap: { colour: '#7d2a20', roughness: 0.95, metalness: 0 },
   // The Field and Tilt armour's tasset straps: velvet faded to salmon, as the front photograph shows them beside the red shoulder straps.
