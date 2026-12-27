@@ -27,14 +27,17 @@ function artTexture(): DataArrayTexture {
   PRINTS.forEach(({ id }, layer) => {
     const study = STUDIES.find(([known]) => known === id);
     if (study === undefined) throw new Error(`No colour study of object ${String(id)} for its banner.`);
-    study[3].forEach((packed, i) => { writeSamples(packed, new DataView(data.buffer, layer * stride, stride), SIDE, i % 3, Math.floor(i / 3)); });
+    const view = new DataView(data.buffer, layer * stride, stride);
+    study[3].forEach((packed, i) => { writeSamples(packed, view, SIDE, i % 3, Math.floor(i / 3)); });
     const texels = data.subarray(layer * stride, (layer + 1) * stride);
     for (let k = 0; k < tone.length; k++) tone[k] = 0.3 * (texels[4 * k] ?? 0) + 0.59 * (texels[4 * k + 1] ?? 0) + 0.11 * (texels[4 * k + 2] ?? 0);
     for (let y = 0; y < SIDE; y++) {
       const up = Math.max(0, y - 1) * SIDE, here = y * SIDE, down = Math.min(SIDE - 1, y + 1) * SIDE;
       for (let x = 0; x < SIDE; x++) {
         const l = Math.max(0, x - 1), r = Math.min(SIDE - 1, x + 1);
-        const [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0, g = 0, h = 0] = [tone[up + l], tone[up + x], tone[up + r], tone[here + l], tone[here + r], tone[down + l], tone[down + x], tone[down + r]];
+        const a = tone[up + l] ?? 0, b = tone[up + x] ?? 0, c = tone[up + r] ?? 0;
+        const d = tone[here + l] ?? 0, e = tone[here + r] ?? 0;
+        const f = tone[down + l] ?? 0, g = tone[down + x] ?? 0, h = tone[down + r] ?? 0;
         const gx = c + 2 * e + h - a - 2 * d - f, gy = f + 2 * g + h - a - 2 * b - c;
         texels[4 * (here + x) + 3] = Math.min(255, 0.36 * Math.sqrt(gx * gx + gy * gy));
       }
