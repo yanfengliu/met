@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "A procedural three.js reconstruction of The Metropolitan Museum of Art whose build plays forward and backward.",
+  "description": "A procedural three.js reconstruction of The Metropolitan Museum of Art on Fifth Avenue, with walking, orbit and section views.",
   "license": "MIT",
   "engines": {
     "node": ">=24"
