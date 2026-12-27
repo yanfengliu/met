@@ -1,8 +1,8 @@
 /**
  * The museum's surroundings, drawn outside the build's timeline: the land, the city and the park's far trees (src/planting/outskirts.ts), the leaves of the trees
  * near by (src/planting/planting.ts), the lawns' blades at the visitor's feet (src/planting/lawn.ts), the street's cars and signals (src/planting/street.ts),
- * the fountains' spray (src/planting/spray.ts) and the groves' tables and chairs (src/planting/cafe.ts). Nothing in this layer can be picked, walked on or
- * cut.
+ * the fountains' spray (src/planting/spray.ts) and the groves' tables and chairs (src/planting/cafe.ts). Nothing in this layer can be picked or walked on.
+ * The leaves on the Cantor roof take the cut plane with their branches.
  */
 import { Group } from 'three';
 import type { Camera, Vector3 } from 'three';
@@ -23,6 +23,7 @@ import { Sight } from '../planting/sight.js';
 import { Spray } from '../planting/spray.js';
 import { STREET_TREES } from '../planting/street-plan.js';
 import { Street } from '../planting/street.js';
+import type { SectionCut } from './section-cut.js';
 import { SUN_AZIMUTH_DEG, SUN_ELEVATION_DEG, sunDirection } from './sun.js';
 
 export class Avenue extends Group {
@@ -40,7 +41,7 @@ export class Avenue extends Group {
    * `grown` comes from the workers that grew it (src/planting/grow-worker.ts); without it, it is grown here and now, which takes over a second. Built round
    * `SEEDLING` (src/planting/seedling.ts) it has every material on every kind of mesh, to link their programs by, and nothing to show.
    */
-  constructor(grown: Grown | Planted = grow()) {
+  constructor(grown: Grown | Planted = grow(), cut?: SectionCut) {
     super();
     this.name = 'fifth-avenue-environment';
     if ('pictures' in grown) for (const name of Object.keys(PICTURES) as PictureName[]) PICTURES[name].give(grown.pictures[name]);
@@ -48,6 +49,7 @@ export class Avenue extends Group {
     const toSun = sunDirection(SUN_AZIMUTH_DEG, SUN_ELEVATION_DEG);
     this.outskirts = new Outskirts(this.sight, toSun, round);
     this.planting = new Planting(this.sight, leaves, ring, STREET_TREES);
+    cut?.attach([this.planting.cantorLeaves]);
     this.lawn = new Lawn(this.sight, this.planting.clock, levels);
     this.street = new Street(this.sight, toSun, street);
     this.spray = new Spray(this.sight, FOUNTAIN_FRAMES, drops);

@@ -3,7 +3,7 @@
  * section, a floor's plan and a room without a window, and when it asks for a new picture. How it looks: the shots. Its plans: the tests in src/planting/.
  */
 import { Frustum, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh, PerspectiveCamera, Scene, Sphere, Vector3 } from 'three';
-import type { Object3D } from 'three';
+import type { Material, Object3D } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Timeline } from '../build/timeline.js';
 import { CROSS_STREETS_X, CROSS_STREET_HALF_WIDTH, EAST_LINE_Z, roadY, walkEastY } from '../model/site/ground.js';
@@ -16,6 +16,7 @@ import { avenueRoadY, avenueWalkEastY } from '../planting/land.js';
 import { indoors, outlook } from '../planting/outlook.js';
 import { GROVE_PLANES } from '../planting/species.js';
 import { Avenue } from './avenue.js';
+import { SectionCut } from './section-cut.js';
 
 /** The brief for the layer: at most this much drawn from any one place. */
 const MAX_TRIANGLES = 500_000;
@@ -157,6 +158,28 @@ describe('what the layer draws', () => {
       expect(crowns, `planes of shape ${String(k)}`).toBeGreaterThan(0);
       expect(crowns, `planes of shape ${String(k)}`).toBeLessThanOrEqual(GROVE_PLANTS.filter((p) => p.shape === k).length);
     });
+  });
+
+  it('clips the Cantor leaves with the roof without trimming the plaza trees', () => {
+    const cut = new SectionCut();
+    const avenue = new Avenue(grown, cut);
+    const roof = new Set<Material>(), plaza = new Set<Material>();
+    avenue.traverse((o) => {
+      if (!isMesh(o)) return;
+      const bucket = o.name.startsWith('cantor-trees-') ? roof : o.name.startsWith('grove-planes-') ? plaza : null;
+      if (bucket) for (const m of Array.isArray(o.material) ? o.material : [o.material]) bucket.add(m);
+    });
+    expect(roof.size).toBe(1);
+    expect(plaza.size).toBe(1);
+    cut.set(true, 24);
+    for (const m of roof) {
+      expect(m.clippingPlanes?.[0]).toBe(cut.plane);
+      expect(m.clippingPlanes?.[0]?.constant).toBe(24);
+      expect(m.clipShadows).toBe(true);
+    }
+    for (const m of plaza) expect(m.clippingPlanes).toBeNull();
+    cut.set(false, 24);
+    for (const m of roof) expect(m.clippingPlanes?.[0]?.constant).toBeGreaterThan(1000);
   });
 
   it('throws the far curb’s shade wherever the visitor is, and draws none of it in the picture', () => {

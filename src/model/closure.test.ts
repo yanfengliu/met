@@ -6,8 +6,8 @@
  * Pieces: every piece of every mesh the walk collides with (src/walk/collision.ts `collisionMeshes`, the doors' closed leaves among them) or the cut caps
  * (src/viewer/section-cut.ts `capsMesh`, as src/main.ts picks them), as its step's mesh draws it, and each door's leaves apart, as the door layer's
  * stand-ins draw them (src/model/lib/window.ts `doorLeavesOf`), but the sheets their builders declare (src/model/lib/sheet.ts), which SHEETS counts by
- * step and material so that a new one is seen (12,100 sheet pieces in 74 pairs: glass, paving, roads, paths, the terrain, the pad, the upright
- * surfaces, the armours' open plates, and the Arms and Armor Court and the Medieval Sculpture Hall, drawn as skins seen from inside); the walk reads no inside in a sheet, whatever its crossings (`LineCrossings.sheet`, from `build` and `buildPieces` alike), and the cut
+ * step and material so that a new one is seen (11,868 sheet pieces in 75 pairs: glass, paving, roads, paths, the terrain, the pad, the upright
+ * surfaces, the four Cantor crowns, the armours' open plates, and the Arms and Armor Court and the Medieval Sculpture Hall, drawn as skins seen from inside). The walk reads no inside in a sheet, whatever its crossings (`LineCrossings.sheet`, from `build` and `buildPieces` alike), and the cut
  * leaves it out. Pieces read alike form a shape: one geometry with one direction of world vertical in its frame. Counted at dc1a7dc: 870 shapes of
  * 16,766 pieces.
  * Five readings. The mesh's own, exact: along world vertical in each shape's frame (src/model/lib/check.ts `openAlong`); a shape every face of which
@@ -165,6 +165,7 @@ const SHEETS: Readonly<Record<string, number>> = {
   'gallery-rooms/gallery-room': 8182, // The west stair and both balconies in the Arms and Armor Court have their own plaster and ceilings.
   'gallery-rooms/core.laylight': 60,
   'galleries-objects-fittings/gallery-room': 1188, // 1000 wall cards, 178 introductions and ten labels on the two reading slopes in 303.
+  'roof-garden/cantorCrown': 4, // The separate patches of leaves have no inside. Check their stems as solids.
 };
 
 /** Faces tried in each walked shape. */

@@ -1,7 +1,7 @@
 /**
  * Every leaf the page draws outside the build's timeline: the crowns of the plaza, park and roof garden, on the stems that stand in the model, and the
- * shrubs of the beds. The renderer tells it of the camera at each picture (./sight.ts) and it sorts the crowns for it; nothing here can be walked into,
- * picked or cut.
+ * shrubs of the beds. The renderer tells it of the camera at each picture (./sight.ts) and it sorts the crowns for it.
+ * Only the roof garden is cut along with the building. Nothing here can be walked into or picked.
  */
 import { LOD, Mesh } from 'three';
 import type { BufferGeometry, Camera, Material, Object3D } from 'three';
@@ -64,6 +64,7 @@ const masses = (shapes: readonly Shape[]): BufferGeometry[] => shapes.map(({ mas
 
 export class Planting extends LOD {
   readonly clock: LeafClock = { time: { value: 0 } };
+  readonly cantorLeaves = leafMaterial({ name: 'leaves-cantor', rough: 0.52 }, this.clock);
   private readonly sight: Sight;
   private readonly kinds: Kind[] = [];
   private readonly stems: StemLayer[] = [];
@@ -78,7 +79,7 @@ export class Planting extends LOD {
     const evergreen = leafMaterial({ name: 'leaves-evergreen', rough: 0.33, under: [0.062, 0.042, 0.026], thin: 0.12, gloss: 1.6, crowned: 0.2, thins: LASTING }, this.clock);
     this.plant('grove-planes', leaves.planes, masses(GROVE_PLANES), 'plaza-grove-trees', GROVE_PLANTS, street, broad, SHARES.street);
     this.plant('allee-lindens', leaves.lindens, masses(ALLEE_LINDENS), 'plaza-allees', ALLEE_PLANTS, [], broad, SHARES.close);
-    this.plant('cantor-trees', leaves.cantor, masses(CANTOR_TREES), 'roof-garden', CANTOR_PLANTS, [], broad, SHARES.close);
+    this.plant('cantor-trees', leaves.cantor, masses(CANTOR_TREES), 'roof-garden', CANTOR_PLANTS, [], this.cantorLeaves, SHARES.close);
     this.plant('park-trees', leaves.park, masses(PARK_WOOD), 'site-trees-park', PARK_PLANTS, ring, leafMaterial({ name: 'leaves-park', rough: 0.56, ends: PARK_LEAVES, own: true }, this.clock), SHARES.wide, 1, PARK_LEAVES.to);
     this.plant('front-magnolias', leaves.magnolias, masses(FRONT_MAGNOLIAS), 'plaza-grove-trees', MAGNOLIA_PLANTS, [], evergreen, SHARES.street, 1, Infinity, LASTING);
     this.plant('beds', leaves.beds, BED_SHRUBS, 'plaza-groves', BED_PLANTS, [], leafMaterial({ name: 'leaves-low', rough: 0.52, small: SMALL }, this.clock), SHARES.low, SMALL);

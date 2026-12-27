@@ -3,19 +3,27 @@
  * architects' aerial photograph (exterior.md section 7) and drawn in ../roofscape/roof-garden.ts and ../roofscape/wallace-roofs.ts.
  */
 import type { Kit, StepDef } from '../../build/types.js';
+import { barkMaterial } from '../../planting/bark.js';
+import { massMaterial } from '../../planting/mass-material.js';
 import { plantMatrix } from '../../planting/plants.js';
 import { CANTOR_TREES } from '../../planting/species.js';
 import { cached } from '../lib/cache.js';
+import { sheet } from '../lib/sheet.js';
 import { CANTOR_PLANTS, roofGarden } from '../roofscape/roof-garden.js';
 import { roofed } from '../roofscape/sheets.js';
 import { panes, skyGlass } from '../roofscape/sky-glass.js';
 import { wallaceGlass, wallaceSteel } from '../roofscape/wallace-roofs.js';
-import { siteMaterials } from '../site/materials.js';
 import { mat } from './materials.js';
 import { at, bar, boxAt, UNIT_BOX } from './shapes.js';
 import { ROOF_LIGHTS, WALLACE_ROOF_Y } from './wallace-plan.js';
 
 const CHAPTER = 'roche-south-1990' as const;
+
+// Keep the same bark and leaf colours as the park, but take the section plane with the roof.
+const bark = barkMaterial('cantorBark', 'ridged');
+const crown = massMaterial('cantorCrown', [0.07, 0.125, 0.034]);
+bark.userData['sectionCut'] = true;
+crown.userData['sectionCut'] = true;
 
 /** The rafters under the slope over the tall gallery: their width, their depth, and how far their middles lie under the glass. */
 const [RAFTER, RAFTER_DEEP, RAFTER_DROP] = [0.09, 0.22, 0.17];
@@ -40,8 +48,9 @@ export const roofGardenSteps: readonly StepDef[] = [
         const shape = CANTOR_TREES[plant.shape];
         if (shape === undefined) throw new Error('Missing a Cantor tree shape.');
         const matrix = plantMatrix(plant);
-        kit.add(shape.wood, siteMaterials.bark, matrix);
-        kit.add(shape.mass, siteMaterials.crownPlane, matrix);
+        kit.add(shape.wood, bark, matrix);
+        // The frayed clumps consist of loose tilted faces (wood.ts, apart). Clip them without a solid cap.
+        kit.add(sheet(shape.mass), crown, matrix);
       }
     },
   },

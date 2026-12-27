@@ -131,7 +131,7 @@ export class Viewer {
       await withSkyPrograms(renderer, () => boot({
         mount: (container, model) => new Viewer(container, model, renderer, cut, contacts, uniforms, programs),
         drawn: (pieces, waits) => { early?.take(pieces, waits); },
-        surrounded: () => { early?.link(new Avenue(SEEDLING)); },
+        surrounded: () => { early?.link(new Avenue(SEEDLING, cut)); },
         linked: (tell) => early?.linked(tell) ?? Promise.resolve(),
         later: (steps) => (early === null ? null : new Arrivals(steps, early, atOnce(navigator.hardwareConcurrency))),
       }));
@@ -159,7 +159,7 @@ export class Viewer {
 
     this.env = createEnvironment(r, this.scene, model.bounds, model.casterBounds, new LightField(uniforms, model.light));
     this.gaze = new Gaze(this.env.field.reader);
-    this.street = model.showAvenue ? new Avenue(model.grown) : null;
+    this.street = model.showAvenue ? new Avenue(model.grown, cut) : null;
     if (this.street) this.scene.add(this.street);
     this.contacts?.under(this.env.clearSky);
     this.paving = this.contacts && model.fountains ? new PavingLight(this.scene) : null;
