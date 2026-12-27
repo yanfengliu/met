@@ -3,6 +3,7 @@ import { BARE, STOREY, cm, holds, type Known, type Lined, type Wall } from './me
 import { jambs, type Probe } from './met-rooms-probe.js';
 import type { Axis, Stretch } from './met-rooms-rules.js';
 import { THICK, type Hole } from '../src/model/galleries/room-types.js';
+import { ROMAN_WELL } from '../src/model/mmw/wings.js';
 
 /** The farthest that a room goes on to masonry past its corner on the map: the fronts of 1880 and 1888 stand up to 2.6 m back from the lines. */
 const CORNER = 2.8;
@@ -201,4 +202,44 @@ export function reach(probe: Probe, stretches: readonly Stretch[], rooms: Readon
       else l.to = to;
     }
   }
+}
+
+/** At the four outside corners of the Roman court the map follows the well, while the finish stands on the back of the masonry (mmw/roman-upper.ts). */
+export function romanReturns(rooms: Map<string, Known>, linings: Lined[]): void {
+  if (!rooms.has('454')) return;
+  const [south, west, north, east] = ROMAN_WELL;
+  const face = (name: string, axis: Axis, edge: number): Lined => {
+    const found = linings.find((l) => l.name === name && l.axis === axis && Math.abs(l.at - edge) < THICK);
+    if (!found) throw new Error('Missing court wall in gallery ' + name);
+    return found;
+  };
+  // The two L-shaped rooms wrap the south end. Split their floors and ceilings on the measured return too.
+  for (const [name, edge] of [['454', west], ['455', east]] as const) {
+    const room = rooms.get(name);
+    if (!room) continue;
+    const end = face(name, 'x', south);
+    const long = face(name, 'z', edge);
+    end[long.side < 0 ? 'from' : 'to'] = long.at;
+    long.from = end.at;
+    const rings = room.rings.map((ring) => ring.map(([x, z]) => [Math.abs(x - south) < THICK ? end.at : x, z] as const));
+    rooms.set(name, { ...room, rings });
+  }
+  // At the north end the east return meets the partition between 450 and 457.
+  face('450', 'x', north).to = face('457', 'z', east).at;
+  // The west return is one jamb of the passage from 453 to 451. The partition by 452 is the other.
+  // Finish the lintel from both rooms and bridge the threshold between their floor edges.
+  const end = face('451', 'x', north);
+  const long = face('453', 'z', west);
+  const i = long.holes.findIndex(([a]) => Math.abs(a - end.at) < 0.03);
+  const hole = long.holes[i];
+  if (!hole) throw new Error('Missing passage between galleries 453 and 451');
+  const [from, to, sill, head] = hole;
+  const at = end.from;
+  end.from = long.at;
+  const opening: Hole = [from, to, sill, head, cm((at - long.at) / 2 + 0.01), 0, 3];
+  long.holes[i] = opening;
+  linings.push({ name: end.name, floor: end.floor, axis: 'z', at, side: 1, from, to, holes: [opening] });
+  // The casing stops at the masonry. A plain end laps it by one survey centimetre and turns the last
+  // lining thickness to meet 451. RoomJoints keeps the casing on the overlap.
+  linings.push({ ...long, from: end.at - 0.01, to: end.at, holes: [] });
 }

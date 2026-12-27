@@ -29,11 +29,15 @@ const F = -WALL_FACE;
 
 /** The wall behind one side's columns; the long sides carry the corners. */
 function wall(into: Painted, s: Side, long: boolean): void {
-  const end = long ? WALL_FACE + THICK : WALL_FACE;
-  const [a0, a1] = [s.from - end, s.to + end];
-  const [b0, b1] = [s.from - WALL_FACE, s.to + WALL_FACE];
+  // The blind windows in #113 stop at the backing. Its other face belongs to the galleries on floor 2.
+  // Side.box omits that face, so the room survey would see through the wall to the Ionic columns.
+  const end = WALL_FACE + (long ? THICK : SUNK);
+  const [x0, z0] = s.at(s.from - end, F - THICK);
+  const [x1, z1] = s.at(s.to + end, F - SUNK);
+  into.box(TONE.upperWall, 'plaster', x0, FOOT_Y, z0, x1, TOP_Y, z1);
+  const front = WALL_FACE + (long ? SUNK : 0);
+  const [b0, b1] = [s.from - front, s.to + front];
   const box = (p0: number, p1: number, y0: number, y1: number, o0: number, o1: number, colour: string = TONE.upperWall): void => { s.box(into, colour, 'plaster', p0, p1, y0, y1, o0, o1); };
-  box(a0, a1, FOOT_Y, TOP_Y, F - THICK, F - SUNK);
   box(b0, b1, FOOT_Y, OPENING.y0, F - SUNK, F);
   box(b0, b1, OPENING.y1, TOP_Y, F - SUNK, F);
   const middles = s.stops.slice(0, -1).map((a, i) => (a + (s.stops[i + 1] ?? a)) / 2);

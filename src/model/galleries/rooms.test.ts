@@ -141,6 +141,24 @@ describe('the numbered galleries’ rooms', () => {
     }
   });
 
+  it('carries floor and soffit round the Roman court and through the opening between 451 and 453', () => {
+    const probe = new Probe(new Timeline([galleryRoomsStep]));
+    // The 23 cm strips at the turns in rooms 454 and 455, and the 27 cm return in the doorway.
+    for (const [x, z] of [[-132.3, -27.33], [-132.3, -6.4], [-105.33, -25.65]] as const) {
+      expect(probe.cast(x, 14.608, z, 'y', -1, 1.1)?.far, String([x, z])).toBeCloseTo(1, 4);
+      expect(probe.cast(x, 14.608, z, 'y', 1, 4), String([x, z])).not.toBeNull();
+    }
+    // At the west casing, the last 12 mm back to the adjoining wall must also be solid.
+    expect(probe.cast(-106.274, 15.2, -26.812, 'z', 1, 1.1)?.far).toBeCloseTo(1, 4);
+    for (const x of [-106.26, -106.1, -105.33, -104.6]) {
+      for (const sign of [-1, 1] as const) {
+        const z = -25.65 - sign * 0.6;
+        for (const y of [13.8, 15.2, 16.1]) expect(probe.cast(x, y, z, 'z', sign, 1.2)).toBeNull();
+        expect(probe.cast(x, 17.2, z, 'z', sign, 1.2)).not.toBeNull();
+      }
+    }
+  });
+
   it('leaves each room a way in', () => {
     const entered = new Set<string>();
     for (const [, , , , low, high, , , , doors] of PARTITIONS) if (doors.length > 0) entered.add(low).add(high);

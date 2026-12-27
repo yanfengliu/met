@@ -35,6 +35,10 @@ import { FRONTS, placedBays } from './facade-layout.js';
 import { crownKeystone, nicheArchivolt, windowArchivolt } from './facade-parts.js';
 import { giantPilaster } from './facade-pilaster.js';
 import { ENGELHARD_PASSAGE, PETRIE_PASSAGE } from './party-walls.js';
+import { SIDES } from './roman-order.js';
+import { Painted } from './roman-paint.js';
+import { WALL_FACE } from './roman-plan.js';
+import { upperWalls } from './roman-upper.js';
 import { normalOf, onLine } from './shapes.js';
 import { northFrontSteps, southFrontSteps } from './steps-fronts.js';
 
@@ -103,6 +107,24 @@ describe('stone openings', () => {
         expect(probe(x, y1 + 0.02)).toBeCloseTo(0.2, 4);
       }
       for (const x of [a - 0.02, b + 0.02]) expect(probe(x, y0 + 1.6)).toBeCloseTo(0.2, 4);
+    }
+  });
+
+  it('backs each blind grille facing the Roman court with a plaster wall facing the gallery', () => {
+    const wall = new Painted();
+    upperWalls(wall);
+    const shell = new Mesh(wall.build());
+    for (const side of SIDES) {
+      for (const [i, left] of side.stops.slice(0, -1).entries()) {
+        // Between the grille bars, about halfway up the window. The shell is 45 cm thick.
+        const middle = (left + (side.stops[i + 1] ?? left)) / 2 + 0.18;
+        const [x, z] = side.at(middle, -WALL_FACE - 1.45);
+        const toward = new Vector3(Math.sin(side.turn), 0, Math.cos(side.turn));
+        const origin = new Vector3(x, 15.21, z);
+        const hit = new Raycaster(origin, toward, 0, 1.1).intersectObject(shell, false)[0];
+        expect(hit?.distance, String([x, z])).toBeCloseTo(1, 4);
+        expect(hit?.face?.normal.dot(toward)).toBeCloseTo(-1, 5);
+      }
     }
   });
 

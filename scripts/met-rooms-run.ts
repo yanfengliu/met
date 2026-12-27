@@ -13,7 +13,7 @@ import { GALLERY_STEP_PREFIX } from '../src/model/galleries/steps.js';
 import type { FloorMap, MapPolygon } from '../src/model/galleries/types.js';
 import { AW1924 } from '../src/model/roche-north/plan.js';
 import { COURT_WALL, COURT_X0 } from '../src/model/roche-south/kravis.js';
-import { NARROW, blind, covered, forward, jambless, led, reach, through, touching } from './met-rooms-corners.js';
+import { NARROW, blind, covered, forward, jambless, led, reach, romanReturns, through, touching } from './met-rooms-corners.js';
 import { STOREY, apart, cm, holds, partsOf, within, type Known, type Lined, type Wall } from './met-rooms-parts.js';
 import { Probe, jambs, runsOf, type Run } from './met-rooms-probe.js';
 import { LEVEL_STEPS, Plan, clipped, joined, rectangles, straightened, type Axis, type Outline, type Stretch } from './met-rooms-rules.js';
@@ -432,6 +432,7 @@ class Floor {
     this.together(0.12);
     this.share();
     for (const l of this.linings) jambless(this.probe, l);
+    romanReturns(this.known, this.linings);
     const built = { walls: this.walls, linings: this.linings, partitions };
     return {
       rooms: apart([...this.known.values()].map((k) => ({ known: k, parts: partsOf(k, built) })), this.walls).map(({ known, parts }): RoomPlan => [known.name, known.floor, parts]),
