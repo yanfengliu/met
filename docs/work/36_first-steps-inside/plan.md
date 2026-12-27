@@ -212,6 +212,16 @@ At 5f9d221 the same 224 rays and six bounces on the repaired geometry took 1,193
 
 The [two command-line reviewers](reviews/3_integration.md) abstained. An [independent code review](reviews/4_integration.md) found that all the roof views missed the slab across the cross hall. At e96ec37 the new check fails with that slab removed and passes with it restored.
 
+### Checking the live walk
+
+At 64f6379 the 37 checks covering the broken behaviour passed in 11.3 minutes. The first run of `routes.spec.ts` and `walk.spec.ts` at normal speed, including touch controls, passed all 26 in 6.6 minutes. The display of the door prompt and the card was exclusive across 2,805 frames. Timings still ran over in the Great Hall and the Leon Levy and Shelby White Court.
+
+The film and the live input used the same schedule, but the real walk stopped early. In a busy trace the release due at 4.7 s reached the page at 8.700 s. E arrived at 9.078 instead of 5.1. The walker made it to Z −2.27 m. The recorder had waited for every move of the mouse before issuing the next event, even a key. At 701b47b both hands use the same wall clock independently. All 141 mouse positions remain. With 135 ms per mouse reply the unit check still gets all five keys at their requested times. Chrome got E at 5.122 s. The door opened to 90 degrees and the live walk reached Z −11.452 m. The measurement now has to end under the same dome as the film.
+
+On the i9-13900KF and RTX 4090 with system Chrome, 1600 × 900, one device pixel per CSS pixel, four samples and the normal shaders, the public opening at 64f6379 took 8.09 s to the first usable frame and 15.45 s through all arrivals. A held A changed the drawn camera within 85 ms. After 24 warm frames, 240 moving frames gave a median of 16.5 ms and a 95th percentile of 16.8 ms. Host CPU use went from 13% to 80% during startup. Starting directly in the walk in a fresh browser took 12.42 s. The 552 moving frames there gave 16.8 and 33.4 ms respectively. These are measurements of different starts.
+
+A trial skipped far rooms hidden behind solid walls and used tighter boxes for the other draws. It saved 112 calls to draw the doorway view and another 38 for the mirror, with identical pixels in eight views. Ten alternating bursts of six synchronised draws improved the median in the doorway from 22.49 to 21.16 ms but went from 17.05 to 18.78 ms in the Roman court. This comparison on a shared machine does not establish a benefit.
+
 ## Resuming
 
-At e96ec37, 168 steps assemble 39,299 pieces in 841 meshes with 2,733,681 triangles. The owner approved filling 601 and 602 and the one count change in `src/build/sequence.test.ts`. The first visual review recognised the photograph in all fifteen choices. Check the full gates on the revised lighting, repeat `npm run visit`, time the cold start and moving frames without other heavy work and review five new pairs before inspecting the reserved views. The local evidence for the next run is under `tmp/delivery/`.
+At 701b47b, 168 steps assemble 39,299 pieces in 841 meshes with 2,733,681 triangles. The owner approved filling 601 and 602 and the one count change in `src/build/sequence.test.ts`. The first visual review recognised the photograph in all fifteen choices. Check the full gates on the revised lighting, repeat `npm run visit`, time the cold start and moving frames without other heavy work and review five new pairs before inspecting the reserved views. The local evidence for the next run is under `tmp/delivery/`.

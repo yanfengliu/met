@@ -2,6 +2,10 @@
 
 Defects the owner reported, each with the symptom as they saw it, what the investigation found, the cause, and the check that covers the defect's class from now on. An entry stays after its gate lands: this is the list of what the gates could not see, which is where the next defect comes from.
 
+## The live visit sometimes stopped just inside the doors (2026-12-27)
+
+During timing checks the recorded film arrived under the dome but the live input could reach the hall by barely half a metre. Waiting for Chrome to acknowledge every mouse coordinate also held back the keyboard, delaying E by almost four seconds. The two now use the same deadlines independently. In `scripts/visit/timing.test.ts`, a long delay on every mouse reply must leave every key on time and every coordinate and release in order. `npm run visit` checks the final depth of both walks.
+
 ## The Annenberg visit stopped at the wrong painting (2026-12-27)
 
 After the paintings moved, regenerating the gallery cameras picked a different work. Opening 822 from a cut floor led to the wrong card and the lighting test sampled the new wall instead of the shadow below the frame. Place the eye from 436535 using the same clearance and sight requirements as the other paintings. Check the picture, link and walk from that eye and read the shadow again after a resize.

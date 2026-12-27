@@ -300,16 +300,18 @@ The renderer keeps `preserveDrawingBuffer: true`, or headless capture reads a bl
 | `src/model/lib/` | parametric parts, seeded choices in `random.ts` and geometry savings in `shown.ts`, `thin.ts`, `bounds.ts` and `buried.ts` | parts library |
 | `src/model/` | `prepared.ts`, `terrazzo.ts`, `pressed-brick.ts`, `finish-weather.ts`, `avenue-glass.ts`, `floor-gloss.ts` and `polished-floors.ts` define finishes and their scale. `lamp-gain.ts` and `reflects.ts` supply light data. | shared finishes |
 | `src/model/<area>/` | one folder per area (`site`, `core`, `hunt`, `mmw`, `roche-north`, `roche-south`), each exporting the step arrays `sequence.ts` composes | that area's modelling worker |
-| `src/model/core/`, `hunt/` | the park front, Vaux wing, stair bays, Great Hall, its crossings, uplights and seated king | architecture |
-| `src/model/mmw/`, `roche-north/`, `roche-south/` | Belfer columns and plan, Roman and armour courts, Dendur and the Lehman galleries | architecture |
+| `src/model/core/` | `park-front.ts` and `vaux-front.ts` give the present and 1880 fronts. `medieval-hall.ts` and `choir-screen.ts` place the Medieval Sculpture Hall and the screen from Valladolid. | architecture |
+| `src/model/hunt/` | `hall-ways.ts` sets the end passages, `hall-cross.ts` separates the rooms under the balcony and `stair-bay.ts` faces the Grand Staircase. `uplights.ts` supplies the light from below and `hall-king.ts` shapes the seated king. | architecture |
+| `src/model/mmw/` | `belfer-plan.ts`, `belfer-column.ts` and `roman-belfer.ts` give the Belfer Court. The `roman-` and `armor-` files build the other courts and their fittings. | architecture |
+| `src/model/roche-north/`, `roche-south/` | The `dendur-` files build the temple and its surroundings. The `lehman-` files include the Robert Lehman Wing and its lobby. | architecture |
 | `src/model/egypt/`, `roofscape/` | Egyptian displays and rooftop details including `sky-glass.ts` | architecture and collection |
-| `src/model/collection/` | the collection: picks, the generated catalogue, the placeholder forms and material, Roman works, armour and the sculpture sections in `sculpture/loft.ts`, each space's placements and step, composed through the area modules, the fit-out pieces that carry a record, with the kit that tags them (`fit-out.ts`), and the armour kit and its forms (`armour/`) | collection worker |
+| `src/model/collection/` | The catalogue and its picks supply the placements and steps. `roman/` shapes the Roman and Petrie Court figures, `sculpture/loft.ts` cuts sections, `armour/` builds suits and `fit-out.ts` tags the furnishings with records. | collection worker |
 | `src/model/galleries/` | floor map, room finishes and fittings, display placement, sampled colours, gallery objects and their cases (`case-type.ts`) | collection worker |
 | `src/model/medieval/` | the medieval galleries 300 to 304, 306 and 307: their linings, floors, lamps and glass, and their works drawn as what they are over the plain pieces that carry the labels; its own pen, which loads no three.js | collection worker |
 | `parts.html`, `src/parts/` | parts gallery page for the library | parts library |
 | `scripts/` | capture, sweeps and the manual collection, room, and display generators | engine and collection |
 | `scripts/light/` | trace window light, sun patches, outdoor light and indirect bounces, compare with a Cycles reference | lighting |
-| `scripts/visit/` | replay the entrance route and controls, measure the changes and record stills and motion | verification |
+| `scripts/visit/` | `route.ts` supplies the keys and drags. `run.ts` replays them at 30 and 60 steps a second and records the film and stills. `timing.ts` drives the same keys and drags in real time, scheduling the two hands independently. Both the film and the timed walk must end under the central dome. | verification |
 | `tests/e2e/` | Playwright control tests | engine |
 
 A worker edits only paths it owns. A change another owner's path needs is requested in the handoff, not made.
