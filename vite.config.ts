@@ -4,6 +4,7 @@ import { defineConfig } from 'vite';
 import type { Plugin } from 'vite';
 
 import { metCacheDir, metPort } from './scripts/met-port.js';
+import { workerModules } from './scripts/worker-modules.js';
 
 /**
  * Two pages are build inputs: the viewer (`index.html`) and the parts gallery (`parts.html`).
@@ -18,6 +19,7 @@ import { metCacheDir, metPort } from './scripts/met-port.js';
  * The servers watch none of the task-run evidence and local caches git ignores (`unwatched`).
  */
 const port = metPort();
+const cacheDir = metCacheDir(import.meta.dirname, port);
 const e2e = process.env['MET_E2E'] === '1';
 const galleryData = /\/model\/galleries\/(objects-\d+|samples-(?:wall-)?\d+|placements|studies)\.ts$/;
 
@@ -56,14 +58,14 @@ function withoutViteClient(): Plugin {
 
 export default defineConfig({
   base: './',
-  cacheDir: metCacheDir(import.meta.dirname, port),
+  cacheDir,
   // An inline source map duplicates the literal data in each response. Keep maps for the executable modules.
-  plugins: [{
-    name: 'generated-gallery-data',
+  plugins: [workerModules(import.meta.dirname, cacheDir), {
+    name: 'generated-museum-data',
     apply: 'serve',
     enforce: 'post',
     transform(code, id) {
-      if (galleryData.test(id)) return { code, map: { mappings: '' } };
+      if (galleryData.test(id) || /\/(?:viewer\/light\/field-data-\d+|model\/collection\/(?:catalogue|samples-\d+))\.ts$/.test(id)) return { code, map: { mappings: '' } };
     },
   }, ...(e2e ? [withoutViteClient()] : [])],
   server: {
