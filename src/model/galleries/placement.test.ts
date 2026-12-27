@@ -185,7 +185,7 @@ describe('the hang in numbered galleries', () => {
       for (const w of works) if (w.box.intersectsBox(b)) flag('overlap with ' + String(w.id));
     });
     // A card hangs beside each picture on a wall of a room that ./room-shell.ts builds.
-    expect(cards).toHaveLength(PLACED.filter((p) => { const e = records.get(p.id); return e !== undefined && p.panel !== true && BUILT.has(e.gallery) && displayOf(e).entry.display === 'wall'; }).length);
+    expect(cards).toHaveLength(ON_TABLE.length + PLACED.filter((p) => { const e = records.get(p.id); return e !== undefined && p.panel !== true && BUILT.has(e.gallery) && displayOf(e).entry.display === 'wall'; }).length);
     for (const c of cards) for (const w of works) if (w.box.intersectsBox(c)) failures.push('card over ' + String(w.id));
     expect(texts.length).toBeGreaterThan(0);
     for (const t of texts) {

@@ -164,7 +164,7 @@ const SHEETS: Readonly<Record<string, number>> = {
   // The benches have closed seats and legs and go through every solid check.
   'gallery-rooms/gallery-room': 8290, // Upper Roman court lost 111 linings. American stairs and gallery returns added 16 net.
   'gallery-rooms/core.laylight': 60,
-  'galleries-objects-fittings/gallery-room': 1179,
+  'galleries-objects-fittings/gallery-room': 1189, // 999 wall cards, 180 introductions and ten labels on the two reading slopes in 303.
 };
 
 /** Faces tried in each walked shape. */

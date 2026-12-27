@@ -1,6 +1,7 @@
 /** The hang and the typesetter read the same rows. A row identifies the work, even when two works share a title. */
 import { plainText } from '../collection/plain-text.js';
 import type { PlaceholderEntry } from '../collection/types.js';
+import { ON_TABLE } from '../medieval/works.js';
 import { displayOf, type GalleryPlacement } from './display.js';
 import { GALLERY_OBJECTS } from './objects.js';
 import { PLACED } from './placed.js';
@@ -29,6 +30,16 @@ export function wallCards(): readonly WallCard[] {
     cards.push({ at, entry });
   }
   return known = cards;
+}
+
+/** From the west, X decreases from left to right across the two tables in Gallery 303. */
+export function tableCards(): PlaceholderEntry[] {
+  const wanted = new Set<number>(ON_TABLE), records = new Map(GALLERY_OBJECTS.map((e) => [e.id, e]));
+  return PLACED.filter((at) => wanted.has(at.id)).sort((a, b) => b.x - a.x).map(({ id }) => {
+    const work = records.get(id);
+    if (!work) throw new Error('No record for the apse case ' + String(id));
+    return work;
+  });
 }
 
 /** The maker heads the card. Without a named maker the title takes its place. The full record is on the clickable artwork. */

@@ -30,6 +30,8 @@ export const PLACE = /* glsl */ `
     float ground = texelFetch(roomTable, ivec2(0, row), 0).a;
     vRoomPlace = place.xyz;
     vRoomAt = kind < 2 ? vec3(at.x, place.y - ground, alongZ ? place.z : place.x) : vec3(at.x, 0., at.z);
+    // Both standing and sloping labels use distance along the paper.
+    if (kind == 0 && code.b == 0) vRoomAt.y = at.y;
     vRoomPiece = vec3(size.x, size.z, instanceMatrix[3].y - ground);
     vRoomIs = ivec4(row, what + 8 * marks, code.g, code.b);
   }
@@ -398,7 +400,7 @@ vec3 roomPaint() {
   }
   if (what == 5) {
     // From the card's upper left, in the typesetter's units. Separate the work's name, date and medium, and accession.
-    vec2 at = vec2(vRoomAt.x, ${CARD.height.toFixed(3)} - vRoomAt.y + vRoomPiece.z) * ${(WIDTH / CARD.width).toFixed(3)};
+    vec2 at = vec2(vRoomAt.x, ${CARD.height.toFixed(3)} - vRoomAt.y) * ${(WIDTH / CARD.width).toFixed(3)};
     int line = at.y < 88. ? 0 : at.y < 146. ? 1 : at.y < 214. ? 2 : 3;
     float base = line == 0 ? 62. : line == 1 ? 111. : line == 2 ? 173. : 261.;
     float ink = printedLine(at, vRoomIs.z, line, base) * step(base - 32., at.y) * step(at.y, base + 10.);

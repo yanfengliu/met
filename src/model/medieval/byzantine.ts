@@ -335,6 +335,7 @@ function screen(pen: Pen): void {
 
 /** The case before the screen (#180): a wide plinth, two cream tables in the glass with sloping boards for their labels. Its size is read on the picture. */
 export const TREASURE = { x: 0, z: BAY.chord - 1.65, wide: 2.55, deep: 1.1, plinth: 0.3, high: 2.2 } as const;
+export const BOARD = { end: 0.1, middle: 0.05, drop: 0.16, rise: 0.15, inset: 0.08, run: 0.135 } as const;
 function treasureCase(pen: Pen): void {
   const { x, z, wide, deep, plinth } = TREASURE;
   const [a, b] = [wide / 2, deep / 2];
@@ -343,15 +344,13 @@ function treasureCase(pen: Pen): void {
   pen.box(-a + 0.05, 0, -b + 0.05, a - 0.05, 0.06, b - 0.05, 'yY');
   pen.box(-a, 0.06, -b, a, plinth, b);
   for (const s of [-1, 1]) {
-    const [p, q] = s > 0 ? [0.05, a - 0.1] : [-a + 0.1, -0.05];
+    const [p, q] = s > 0 ? [BOARD.middle, a - BOARD.end] : [-a + BOARD.end, -BOARD.middle];
     pen.box(p, DECK.table - 0.05, -b + 0.08, q, DECK.table, b - 0.22);
     for (const [u, v] of [[p + 0.06, -b + 0.14], [q - 0.1, -b + 0.14], [p + 0.06, b - 0.32], [q - 0.1, b - 0.32]] as const) pen.box(u, plinth, v, u + 0.04, DECK.table - 0.05, v + 0.04, 'yY');
     pen.use(stuff('#f1ede2', 0.7, 'plaster'));
-    const slope = (x: number, t: number, lift = 0): P3 => [x, DECK.table - 0.16 + 0.15 * t + 0.7 * lift, b - 0.08 - 0.135 * t + 0.7 * lift];
+    // The ten printed labels share these dimensions (../galleries/room-fittings.ts).
+    const slope = (x: number, t: number): P3 => [x, DECK.table - BOARD.drop + BOARD.rise * t, b - BOARD.inset - BOARD.run * t];
     pen.face([slope(p, 0), slope(q, 0), slope(q, 1), slope(p, 1)]);
-    // Four printed labels to a board.
-    pen.use(stuff('#c9c4b6', 0.8, 'plaster'));
-    for (let k = 0; k < 4; k += 1) for (const [t0, t1, wide] of [[0.74, 0.81, 0.46], [0.5, 0.6, 0.66], [0.28, 0.38, 0.6]] as const) { const x = p + ((q - p) * (k + 0.14)) / 4; const to = x + ((q - p) * wide) / 4; pen.face([slope(x, t0, 0.002), slope(to, t0, 0.002), slope(to, t1, 0.002), slope(x, t1, 0.002)]); }
     pen.use(CASE_CREAM);
     pen.face([[q, DECK.table - 0.16, b - 0.08], [p, DECK.table - 0.16, b - 0.08], [p, DECK.table - 0.03, b - 0.225], [q, DECK.table - 0.03, b - 0.225]]);
   }

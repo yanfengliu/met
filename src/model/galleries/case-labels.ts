@@ -1,4 +1,4 @@
-/** One alphabet for the case labels in catalogue order, wall cards in hang order and room headings in reverse plan order. */
+/** One alphabet for the case labels in catalogue order, wall cards in hang order and on the two tables, then room headings in reverse plan order. */
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RedFormat, RGFormat } from 'three';
 import { plainText } from '../collection/plain-text.js';
 import type { PlaceholderEntry } from '../collection/types.js';
@@ -7,7 +7,7 @@ import { ALPHABET, BODY, COLS, LINES, ROWS, setType, SIZE, TITLE, WIDTH } from '
 import { GALLERY_OBJECTS } from './objects.js';
 import { PLACED, VIEWS } from './placed.js';
 import { ROOMS } from './room-plan.js';
-import { wallCards, wallLines } from './wall-cards.js';
+import { tableCards, wallCards, wallLines } from './wall-cards.js';
 
 export const labelled = GALLERY_OBJECTS.filter((work) => work.display === 'vitrine');
 const slot = new Map(labelled.map((work, i) => [work.id, i + 1]));
@@ -31,6 +31,7 @@ export const labelText = (): string[][] => [...labelled.map(caseLines), ...wallC
 export function printedText(): string[][] {
   const rows = labelText(), views = new Map(VIEWS.map((v) => [v.number, v]));
   const records = new Map(GALLERY_OBJECTS.map((e) => [e.id, e])), placed = new Set(PLACED.map((p) => p.id));
+  rows.push(...tableCards().map(caseLines));
   for (const [number] of [...ROOMS].reverse()) {
     const view = views.get(number), work = view && records.get(view.id);
     const heading = 'Gallery ' + number, title = plainText(view?.title ?? '').normalize();
@@ -57,7 +58,7 @@ export function typeCase(): Paper {
   letters.needsUpdate = true;
   const split = ALPHABET + 2 * WIDTH * LINES * labelled.length;
   const lines = new DataTexture(set.subarray(ALPHABET, split), WIDTH * LINES, labelled.length, RGFormat);
-  const walls = new DataTexture(set.subarray(split), WIDTH * LINES, wallCards().length + 2 * ROOMS.length, RGFormat);
+  const walls = new DataTexture(set.subarray(split), WIDTH * LINES, (set.length - split) / (2 * WIDTH * LINES), RGFormat);
   lines.needsUpdate = walls.needsUpdate = true;
   return paper = { letters, lines, walls };
 }
