@@ -1,5 +1,5 @@
 /**
- * The Great Hall's paper directory and the four screens behind the counter (interior-images.md P1).
+ * The Great Hall's paper directory and the four screens behind the counter (interior-images.md #P1).
  * The print and the screen layouts are estimates. These outlines follow the main floor sections of
  * galleries/floormap-1.ts, to a few metres at this scale. North is right, Fifth Avenue below.
  */
