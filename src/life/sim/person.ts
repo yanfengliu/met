@@ -147,8 +147,8 @@ export class Person implements Mover {
   /** Detours on this walk so far, and the seconds spent close to its end. */
   tries = 0;
   near = 0;
-  readonly now = new Float64Array(FIELDS);
-  readonly was = new Float64Array(FIELDS);
+  now = new Float64Array(FIELDS);
+  was = new Float64Array(FIELDS);
 
   constructor(readonly id: number, readonly floor: number, frame: Frame, chance: () => number) {
     this.height = frame.height;
@@ -215,8 +215,10 @@ export class Person implements Mover {
 
   /** Writes what is drawn into `now`, after keeping the last step's. */
   record(): void {
-    const { now: n } = this;
-    this.was.set(n);
+    // Every field is written below. Reuse the older of the two records.
+    const n = this.was;
+    this.was = this.now;
+    this.now = n;
     n[F.x] = this.x;
     n[F.y] = this.y;
     n[F.z] = this.z;

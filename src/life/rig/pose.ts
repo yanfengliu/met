@@ -232,6 +232,7 @@ export class Poser {
   }
 
   private turn(j: number, x: number, y: number, z: number, angle: number): void {
+    if (angle === 0) return;
     setAxis(this.t, 0, x, y, z, angle);
     multiply(this.local, j * 4, this.t, 0, this.local, j * 4);
   }

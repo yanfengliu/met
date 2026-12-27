@@ -9,7 +9,7 @@ const WAYS = [[1, 0], [0, 1], [1, 1], [1, -1]] as const;
 
 /** `place` and `face` are three numbers a texel, `shade` one. `rim`: rows and columns at the edges that only repeat what they begin with. `reach`: metres at which the ground is looked at. `turn`: how far a texel turns to its open side, 0 to 1. */
 export function hollows(place: Float32Array, face: Float32Array, shade: Float32Array, rows: number, cols: number, rim: readonly [number, number], reach: readonly number[], turn: number): void {
-  const n = rows * cols, was = face.slice(), get = (v: Float32Array, i: number): number => v[i] ?? 0;
+  const n = rows * cols, get = (v: Float32Array, i: number): number => v[i] ?? 0;
   // Texels are not square: a step is counted in metres, from the middle of the sheet's own spacing.
   let down = 0, across = 0, many = 0;
   for (let i = 1; i < rows - 1; i += 5) for (let j = 1; j < cols - 1; j += 5) {
@@ -33,27 +33,29 @@ export function hollows(place: Float32Array, face: Float32Array, shade: Float32A
   const [rimRows, rimCols] = rim;
   // Every texel of every sheet comes through here, so nothing is made on the way: no lists, no pairs.
   for (let k = 0; k < n; k++) {
-    const i = Math.floor(k / cols), j = k - i * cols, o = k * 3, px = place[o] ?? 0, py = place[o + 1] ?? 0, pz = place[o + 2] ?? 0, nx = was[o] ?? 0, ny = was[o + 1] ?? 0, nz = was[o + 2] ?? 0;
+    // Only the current normal is read. Neighbours contribute their positions.
+    const i = Math.floor(k / cols), j = k - i * cols, o = k * 3, px = place[o] ?? 0, py = place[o + 1] ?? 0, pz = place[o + 2] ?? 0, nx = face[o] ?? 0, ny = face[o + 1] ?? 0, nz = face[o + 2] ?? 0;
     // Near an edge neither side is looked at farther than the other: the cloth goes on there, on another rectangle.
     const freeRows = Math.min(i - rimRows, rows - rimRows - 1 - i), freeCols = Math.min(j - rimCols, cols - rimCols - 1 - j);
     let open = 0, tx = 0, ty = 0, tz = 0;
     for (let w = 0; w < 4; w++)
       for (let side = 1; side >= -1; side -= 2) {
-        let high = 0, dx = 0, dy = 0, dz = 0;
+        let high = 0, dx = 0, dy = 0, dz = 0, length = 1;
         for (let m = w * far, end = m + (marksOf[w] ?? 0); m < end; m++) {
           const a = rowsOff[m] ?? 0, b = colsOff[m] ?? 0;
           if (a > freeRows || (b < 0 ? -b : b) > freeCols) break;
           const q = o + (a * cols + b) * side * 3, x = (place[q] ?? 0) - px, y = (place[q + 1] ?? 0) - py, z = (place[q + 2] ?? 0) - pz, l = Math.sqrt(x * x + y * y + z * z) + 1e-9, up = (x * nx + y * ny + z * nz) / l;
           if (up > high) high = up;
-          dx = x / l;
-          dy = y / l;
-          dz = z / l;
+          dx = x;
+          dy = y;
+          dz = z;
+          length = l;
         }
         const left = 1 - high * high;
         open += left;
-        tx += dx * left;
-        ty += dy * left;
-        tz += dz * left;
+        tx += (dx / length) * left;
+        ty += (dy / length) * left;
+        tz += (dz / length) * left;
       }
     shade[k] = ((shade[k] ?? 0) * open) / 8;
     const x = nx + (turn * tx) / 5, y = ny + (turn * ty) / 5, z = nz + (turn * tz) / 5, l = Math.sqrt(x * x + y * y + z * z) || 1;

@@ -90,17 +90,18 @@ export class Cloth {
 
 /** One round over the threads: each brings its two ends to its length. This is where most of the time goes. */
 function pull(x: Float64Array, ends: Int32Array, numbers: Float64Array, backwards: boolean): void {
-  const links = ends.length / 2, by = backwards ? -1 : 1;
-  for (let q = 0, l = backwards ? links - 1 : 0; q < links; q++, l += by) {
+  const links = ends.length / 2, stride = backwards ? -1 : 1;
+  for (let q = 0, l = backwards ? links - 1 : 0; q < links; q++, l += stride) {
     const i = ends[l * 2] ?? 0, j = ends[l * 2 + 1] ?? 0, o = l * FIELDS;
-    const dx = (x[j] ?? 0) - (x[i] ?? 0), dy = (x[j + 1] ?? 0) - (x[i + 1] ?? 0), dz = (x[j + 2] ?? 0) - (x[i + 2] ?? 0), d2 = dx * dx + dy * dy + dz * dz;
+    const ax = x[i] ?? 0, ay = x[i + 1] ?? 0, az = x[i + 2] ?? 0, bx = x[j] ?? 0, by = x[j + 1] ?? 0, bz = x[j + 2] ?? 0;
+    const dx = bx - ax, dy = by - ay, dz = bz - az, d2 = dx * dx + dy * dy + dz * dz;
     if (d2 < 1e-18 || d2 >= (numbers[o + 1] ?? 0)) continue;
     const k = 1 - (numbers[o] ?? 0) / Math.sqrt(d2), ki = k * (numbers[o + 2] ?? 0), kj = k * (numbers[o + 3] ?? 0);
-    x[i] = (x[i] ?? 0) + dx * ki;
-    x[i + 1] = (x[i + 1] ?? 0) + dy * ki;
-    x[i + 2] = (x[i + 2] ?? 0) + dz * ki;
-    x[j] = (x[j] ?? 0) - dx * kj;
-    x[j + 1] = (x[j + 1] ?? 0) - dy * kj;
-    x[j + 2] = (x[j + 2] ?? 0) - dz * kj;
+    x[i] = ax + dx * ki;
+    x[i + 1] = ay + dy * ki;
+    x[i + 2] = az + dz * ki;
+    x[j] = bx - dx * kj;
+    x[j + 1] = by - dy * kj;
+    x[j + 2] = bz - dz * kj;
   }
 }

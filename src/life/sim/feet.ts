@@ -134,7 +134,7 @@ export class Feet {
   private same(b: Mover, keep: boolean): boolean {
     const { under: u } = this;
     let same = u[0] === b.x && u[1] === b.z && u[2] === b.yaw && u[3] === Number(this.held);
-    for (let k = 0; k < 6; k++) same &&= u[4 + k] === b.stand[k];
+    for (let k = 0; same && k < 6; k++) same = u[4 + k] === b.stand[k];
     if (keep && !same) {
       u.set([b.x, b.z, b.yaw, Number(this.held)]);
       u.set(b.stand, 4);
@@ -166,8 +166,8 @@ export class Feet {
         else long = on.long;
         this.twice = on.twice;
       } else this.twice = false;
-      const over = travel > 0.15 ? OVER_DOWN : OVER;
-      const up = travel < -0.15 ? 1 : Math.min(1, Math.max(0, ...this.foot.map((f) => (f.cycle < this.duty ? floor.slope(b.x, b.z) + this.lift - f.from.y : 0))) / 0.1);
+      const over = travel > 0.15 ? OVER_DOWN : OVER, ground = floor.slope(b.x, b.z) + this.lift;
+      const up = travel < -0.15 ? 1 : Math.min(1, Math.max(0, l.cycle < this.duty ? ground - l.from.y : 0, r.cycle < this.duty ? ground - r.from.y : 0) / 0.1);
       this.duty += (dutyAt(speed) - SOONER * up - this.duty) * Math.min(1, dt * 8);
       const usual = speed / (2 * long), late = this.late(b, speed, 2 * long, over);
       const rate = Math.abs(travel) > 0.15 ? this.keepUp(b, floor, travel, (2 * long * Math.abs(travel)) / speed, over, late, usual) : this.pace(b, speed, usual, 2 * long * over) + Math.min(Math.max(usual, HASTE - usual), late / 0.15);

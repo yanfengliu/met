@@ -136,6 +136,8 @@ export function inPlace(p: Person): void {
 /** The arms go from one stance to the next through two that fade into each other. */
 function hold(p: Person, dt: number): void {
   const want = wanted(p);
+  // Most hands already hold the chosen pose and have no second pose to fade out.
+  if (p.stanceB === undefined && p.holdB === 0 && p.stanceA === want && p.holdA === (want === undefined ? 0 : 1)) return;
   let a = 0, b = 0;
   if (want !== undefined) {
     if (p.stanceA === want) a = 1;

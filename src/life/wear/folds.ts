@@ -267,22 +267,25 @@ function comb(grids: readonly Grid[], count: number, p: Float64Array, share: Flo
       }
   }
   const links = Int32Array.from(pairs), weight = Float64Array.from(along);
-  const share2 = (v: Float64Array, k: (l: number) => number, times: number): void => {
-    for (let r = 0; r < times; r++)
-      for (let q = 0; q < weight.length; q++) {
-        const l = r % 2 === 1 ? weight.length - 1 - q : q, a = links[l * 2] ?? 0, b = links[l * 2 + 1] ?? 0, by = k(l) * ((v[b] ?? 0) - (v[a] ?? 0));
-        v[a] = (v[a] ?? 0) + by;
-        v[b] = (v[b] ?? 0) - by;
+  const share2 = (v: Float64Array, times: number, even?: number): void => {
+    for (let r = 0; r < times; r++) {
+      const by = r % 2 === 1 ? -1 : 1;
+      for (let q = 0, l = by < 0 ? weight.length - 1 : 0; q < weight.length; q++, l += by) {
+        const a = links[l * 2] ?? 0, b = links[l * 2 + 1] ?? 0, x = v[a] ?? 0, y = v[b] ?? 0;
+        const give = (even ?? weight[l] ?? 0) * (y - x);
+        v[a] = x + give;
+        v[b] = y - give;
       }
+    }
   };
-  share2(h, (l) => weight[l] ?? 0, rounds);
+  share2(h, rounds);
   // Where folds were combed long they came out low: each place is measured against its neighbourhood.
   const mean = h.slice(), square = h.map((v) => v * v);
-  share2(mean, () => 0.25, 24);
-  share2(square, () => 0.25, 24);
+  share2(mean, 24, 0.25);
+  share2(square, 24, 0.25);
   const even = h.map((v, i) => (v - (mean[i] ?? 0)) / Math.sqrt(Math.max(1e-9, (square[i] ?? 0) - (mean[i] ?? 0) ** 2)));
   // A fold that runs aslant across the grid would climb it in steps, and a sharp crest shows them.
-  share2(even, () => 0.16, 2);
+  share2(even, 2, 0.16);
   return even;
 }
 

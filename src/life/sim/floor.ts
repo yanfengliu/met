@@ -102,9 +102,14 @@ export class Floor {
       const a = t0.from - 0.2;
       return y0 + (first[1] - y0) * ((u - a) / (first[0] - a));
     }
-    for (let i = 1; i < bends.length; i++) {
-      const p = bends[i - 1], q = bends[i];
-      if (p === undefined || q === undefined || u > q[0]) continue;
+    if (bends.length > 1 && u <= last[0]) {
+      let lo = 1, hi = bends.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (u > (bends[mid]?.[0] ?? 0)) lo = mid + 1;
+        else hi = mid;
+      }
+      const p = bends[lo - 1] ?? first, q = bends[lo] ?? last;
       return p[1] + (q[1] - p[1]) * ((u - p[0]) / (q[0] - p[0]));
     }
     const end = (f.treads[f.treads.length - 1]?.to ?? 0) + 0.2;

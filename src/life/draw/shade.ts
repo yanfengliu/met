@@ -98,6 +98,13 @@ export function writeShade(rig: Rig, { build }: Guise, g: Girths, out: Float32Ar
 
 /** Where a place in a joint's own axes is in the world. */
 function from(p: Float32Array, q: Float32Array, j: number, x: number, y: number, z: number): void {
+  // Most of the rods start or end at a joint, where a turn changes nothing.
+  if (x === 0 && y === 0 && z === 0) {
+    end[0] = p[j * 3] ?? 0;
+    end[1] = p[j * 3 + 1] ?? 0;
+    end[2] = p[j * 3 + 2] ?? 0;
+    return;
+  }
   const i = j * 4, qx = q[i] ?? 0, qy = q[i + 1] ?? 0, qz = q[i + 2] ?? 0, w = q[i + 3] ?? 1;
   const tx = 2 * (qy * z - qz * y), ty = 2 * (qz * x - qx * z), tz = 2 * (qx * y - qy * x);
   end[0] = (p[j * 3] ?? 0) + x + w * tx + qy * tz - qz * ty;

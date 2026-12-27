@@ -40,6 +40,8 @@ export class Rig {
   readonly p = new Float32Array(BONES * 3);
   /** For each thigh how far it is ahead of the hips, and how far it leans to the left. */
   private readonly lean = new Float64Array(4);
+  /** A build does not change when the pose changes. Keep its lengths and girths at full precision. */
+  private readonly worn = new WeakMap<Build, { readonly offsets: Float64Array; readonly girths: Float64Array }>();
 
   constructor(readonly figure: Figure) {
     const at = bound(figure);
@@ -53,11 +55,23 @@ export class Rig {
     }
   }
 
-  /**
-   * Places every bone for local rotations `local` (four numbers a joint) with the hips at `x`, `y`, `z`, and writes the skin's matrices to `out` at `at`.
-   */
+  private fit(build: Build): { readonly offsets: Float64Array; readonly girths: Float64Array } {
+    const known = this.worn.get(build);
+    if (known !== undefined) return known;
+    const offsets = new Float64Array(JOINTS * 3), girths = new Float64Array(BONES * 3);
+    for (let j = 1; j < JOINTS; j++) {
+      const s = build.size * lengthOf(j, build);
+      for (let k = 3 * j; k < 3 * j + 3; k++) offsets[k] = (this.offsets[k] ?? 0) * s;
+    }
+    for (let b = 0; b < BONES; b++) girths.set(girth(b, build), b * 3);
+    const fit = { offsets, girths };
+    this.worn.set(build, fit);
+    return fit;
+  }
+
+  /** Places every bone for local turns `local` and writes the skin's matrices to `out` at `at`. */
   pose(local: Float32Array, x: number, y: number, z: number, build: Build, out: Float32Array, at: number): void {
-    const { q, p, offsets } = this;
+    const { q, p } = this, { offsets, girths } = this.fit(build);
     for (let j = 0; j < JOINTS; j++) {
       const up = PARENT[j] ?? -1, i = j * 4;
       if (up < 0) {
@@ -68,8 +82,7 @@ export class Rig {
         continue;
       }
       multiply(q, up * 4, local, i, q, i);
-      const s = build.size * lengthOf(j, build);
-      turn(q, up * 4, (offsets[j * 3] ?? 0) * s, (offsets[j * 3 + 1] ?? 0) * s, (offsets[j * 3 + 2] ?? 0) * s, p, j * 3, up * 3);
+      turn(q, up * 4, offsets[j * 3] ?? 0, offsets[j * 3 + 1] ?? 0, offsets[j * 3 + 2] ?? 0, p, j * 3, up * 3);
     }
     for (const [half, j] of HALVES) {
       const up = PARENT[j] ?? 0;
@@ -79,12 +92,12 @@ export class Rig {
     }
     for (let side = 0; side < 2; side++) this.follow(side);
     for (let side = 0; side < 2; side++) this.hang(side);
-    // Things that hang: a bag from the shoulder blades, long hair and the belly.
-    this.like(B.bag, B.spine2);
-    this.like(B.hair, B.head);
-    this.like(B.prop, B.hand + RIGHT_ARM);
-    this.like(B.belly, B.spine);
-    for (let b = 0; b < BONES; b++) this.write(b, build, out, at + b * 12);
+    for (let b = 0; b < B.bag; b++) this.write(b, girths, out, at + b * 12);
+    // These helpers share their joint's position, turn and scale, hence its matrix too.
+    this.like(B.bag, B.spine2, out, at);
+    this.like(B.hair, B.head, out, at);
+    this.like(B.prop, B.hand + RIGHT_ARM, out, at);
+    this.like(B.belly, B.spine, out, at);
     this.fill(0, build, out, at);
     this.fill(1, build, out, at);
   }
@@ -115,9 +128,10 @@ export class Rig {
     }
   }
 
-  private like(bone: number, joint: number): void {
+  private like(bone: number, joint: number, out: Float32Array, at: number): void {
     for (let c = 0; c < 4; c++) this.q[bone * 4 + c] = this.q[joint * 4 + c] ?? 0;
     copy(this.p, joint * 3, bone * 3);
+    out.copyWithin(at + bone * 12, at + joint * 12, at + (joint + 1) * 12);
   }
 
   /** Half of the hand's roll goes to the forearm. */
@@ -157,11 +171,11 @@ export class Rig {
     }
   }
 
-  private write(b: number, build: Build, out: Float32Array, at: number): void {
+  private write(b: number, girths: Float64Array, out: Float32Array, at: number): void {
     const { q, p, undoTurn, undoPlace } = this, i = b * 4;
     multiply(q, i, undoTurn, i, scratch, 0);
     const x = scratch[0] ?? 0, y = scratch[1] ?? 0, z = scratch[2] ?? 0, w = scratch[3] ?? 1;
-    const [sx, sy, sz] = girth(b, build);
+    const sx = girths[b * 3] ?? 1, sy = girths[b * 3 + 1] ?? 1, sz = girths[b * 3 + 2] ?? 1;
     const m00 = (1 - 2 * (y * y + z * z)) * sx, m01 = 2 * (x * y - w * z) * sy, m02 = 2 * (x * z + w * y) * sz;
     const m10 = 2 * (x * y + w * z) * sx, m11 = (1 - 2 * (x * x + z * z)) * sy, m12 = 2 * (y * z - w * x) * sz;
     const m20 = 2 * (x * z - w * y) * sx, m21 = 2 * (y * z + w * x) * sy, m22 = (1 - 2 * (x * x + y * y)) * sz;

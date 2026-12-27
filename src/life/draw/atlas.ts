@@ -134,7 +134,8 @@ export class Sheet implements Picture {
 
   /** Gives each texel on the edge of a print the mean of four places in it: a stripe that runs aslant over stretched texels would show teeth. */
   private soften(rect: Rect, along: number, across: number, share: (i: number, j: number) => number): void {
-    const was = Float32Array.from({ length: along * across }, (_, k) => this.tint[this.texel(rect, Math.floor(k / across), k % across) * 4] ?? 0), sum = new Float32Array(across), edges: number[] = [];
+    const was = new Uint8Array(along * across), sum = new Float32Array(across), edges: number[] = [];
+    for (let i = 0; i < along; i++) for (let j = 0; j < across; j++) was[i * across + j] = this.tint[this.texel(rect, i, j) * 4] ?? 0;
     for (let i = 0; i < along; i++) {
       edges.length = 0;
       for (let j = 0; j < across; j++) {
@@ -159,13 +160,17 @@ const share = (v: number): number => Math.min(1, Math.max(0, v));
 /** A rectangle's texels along the rows and across them, and the row and the column of the surface that each of them shows. */
 function ruler({ w, h, turned }: Rect, s: Grid): { readonly along: number; readonly across: number; readonly rowOf: (k: number) => number; readonly colOf: (k: number) => number } {
   const along = turned === true ? w : h, across = turned === true ? h : w;
+  // The surface can space columns unevenly, but every row shares that spacing.
+  const column = (k: number): number => {
+    const t = (k - MARGIN) / (across - 2 * MARGIN - 1);
+    return columnAt(s.closed ? t - Math.floor(t) : share(t), s.cols, s.lie);
+  };
+  const centres = new Float64Array(across);
+  for (let j = 0; j < across; j++) centres[j] = column(j);
   return {
     along, across,
     rowOf: (k) => ((Math.min(along - MARGIN - 1, Math.max(MARGIN, k)) - MARGIN) / (along - 2 * MARGIN - 1)) * s.rows,
-    colOf: (k) => {
-      const t = (k - MARGIN) / (across - 2 * MARGIN - 1);
-      return columnAt(s.closed ? t - Math.floor(t) : share(t), s.cols, s.lie);
-    },
+    colOf: (k) => Number.isInteger(k) ? (centres[k] ?? 0) : column(k),
   };
 }
 
@@ -270,16 +275,27 @@ function crevices(p: Float32Array, n: Float32Array, shade: Float32Array, rows: n
 function blur(p: Float32Array, rows: number, cols: number, reach: number): Float32Array {
   const mid = new Float32Array(p.length), out = new Float32Array(p.length), size = 2 * reach + 1;
   const pass = (from: Float32Array, to: Float32Array, lines: number, length: number, lineStep: number, stepBy: number): void => {
-    for (let l = 0; l < lines; l++)
-      for (let c = 0; c < 3; c++) {
-        const at = (i: number): number => from[(l * lineStep + Math.min(length - 1, Math.max(0, i)) * stepBy) * 3 + c] ?? 0;
-        let sum = 0;
-        for (let i = -reach; i <= reach; i++) sum += at(i);
-        for (let i = 0; i < length; i++) {
-          to[(l * lineStep + i * stepBy) * 3 + c] = sum / size;
-          sum += at(i + reach + 1) - at(i - reach);
-        }
+    // Keep the three rolling sums together so each texel needs just one pair of indices.
+    const stride = 3 * stepBy;
+    for (let l = 0; l < lines; l++) {
+      const start = l * lineStep * 3;
+      let x = 0, y = 0, z = 0;
+      for (let i = -reach; i <= reach; i++) {
+        const k = start + Math.min(length - 1, Math.max(0, i)) * stride;
+        x += from[k] ?? 0;
+        y += from[k + 1] ?? 0;
+        z += from[k + 2] ?? 0;
       }
+      for (let i = 0; i < length; i++) {
+        const k = start + i * stride, a = start + Math.max(0, i - reach) * stride, b = start + Math.min(length - 1, i + reach + 1) * stride;
+        to[k] = x / size;
+        to[k + 1] = y / size;
+        to[k + 2] = z / size;
+        x += (from[b] ?? 0) - (from[a] ?? 0);
+        y += (from[b + 1] ?? 0) - (from[a + 1] ?? 0);
+        z += (from[b + 2] ?? 0) - (from[a + 2] ?? 0);
+      }
+    }
   };
   pass(p, mid, rows, cols, cols, 1);
   pass(mid, out, cols, rows, 1, cols);

@@ -82,7 +82,7 @@ export class Steering {
       const ax = Math.sin(p.way), az = Math.cos(p.way);
       // Whoever does not walk only needs to know whom they touch.
       const walks = !p.settled && p.going, reach = walks ? SIGHT * SIGHT : 1.4;
-      const cx = column(p.x), cz = row(p.z);
+      const cx = column(p.x), cz = row(p.z), party = this.groupOf(i), easy = Math.max(0, 1 - p.tries / 4);
       for (let at = 0; at < 9; at++) for (let j = first[square(cx + (at % 3) - 1, cz + Math.floor(at / 3) - 1)] ?? -1; j >= 0; j = next[j] ?? -1) {
         const q = people[j];
         if (q === undefined || i === j) continue;
@@ -90,19 +90,20 @@ export class Steering {
         if (far > reach) continue;
         if (far < 1.4 && (j > i || asleep(q))) pairs.push(Math.min(i, j), Math.max(i, j));
         if (!walks) continue;
-        const together = this.groupOf(i) === this.groupOf(j);
+        const other = this.groupOf(j), together = party === other;
         // Someone seated has their legs out before them.
         // The longer someone has been held up, the closer they pass.
-        const easy = Math.max(0, 1 - p.tries / 4), r = p.radius + q.radius + (q.sit > 0.5 || q.low > 0 ? 0.24 : 0.07) * easy;
+        const r = p.radius + q.radius + (q.sit > 0.5 || q.low > 0 ? 0.24 : 0.07) * easy;
         // Whoever stands still does not give way, so the walker takes all of it.
         meeting(wx, wz, p.vx - q.vx, p.vz - q.vz, r, STRENGTH * (together ? 0.22 : q.going ? 1 : 1.6), push);
+        if (far >= 1.7 * 1.7) continue;
         const l = Math.sqrt(far) + 1e-6, room = together ? 0.58 : 0.55 + 0.4 * easy, ahead = wx * ax + wz * az;
         if (ahead > 0.6 * l && l < 1.7) {
           const gap = Math.max(0, l - p.radius - q.radius - 0.12) / 0.55;
           if (q.going && !q.waiting) {
             p.cap = Math.min(p.cap, Math.max(0, q.vx * ax + q.vz * az) + gap);
             // The party with the lower number goes first.
-            if (gap < 1 && this.groupOf(j) < this.groupOf(i) && Math.sin(q.way) * ax + Math.cos(q.way) * az < -0.3) p.yields = true;
+            if (gap < 1 && other < party && Math.sin(q.way) * ax + Math.cos(q.way) * az < -0.3) p.yields = true;
           } else {
             // Someone who stands there is walked round, on the side where less of them is in the way.
             const across = wx * az - wz * ax, side = Math.abs(across) > 0.02 ? Math.sign(across) : p.id % 2 === 0 ? 1 : -1, short = r + 0.08 - 0.05 * Math.min(3, p.tries) - Math.abs(across);
@@ -193,6 +194,7 @@ export class Steering {
   settle(visitor: Visitor | undefined): void {
     const { people, pairs } = this;
     for (let round = 0; round < 4; round++) {
+      let nudged = false;
       for (let k = 0; k < pairs.length; k += 2) {
         const p = people[pairs[k] ?? 0], q = people[pairs[k + 1] ?? 0];
         if (p === undefined || q === undefined) continue;
@@ -200,6 +202,7 @@ export class Steering {
         if (d2 >= r * r) continue;
         const d = Math.sqrt(d2), a = weight(p), b = weight(q);
         if (a + b === 0) continue;
+        nudged = true;
         // Two in the very same place part by their numbers.
         const nx = d > 1e-6 ? dx / d : Math.cos(p.id * 2.4 + q.id), nz = d > 1e-6 ? dz / d : Math.sin(p.id * 2.4 + q.id), move = (r - d) / (a + b);
         p.x -= nx * move * a;
@@ -212,6 +215,7 @@ export class Steering {
         if (visitor !== undefined) {
           const dx = p.x - visitor.x, dz = p.z - visitor.z, r = p.radius + VISITOR_RADIUS, d = Math.hypot(dx, dz);
           if (d < r) {
+            nudged = true;
             const nx = d > 1e-6 ? dx / d : Math.cos(p.id), nz = d > 1e-6 ? dz / d : Math.sin(p.id);
             p.x = visitor.x + nx * r;
             p.z = visitor.z + nz * r;
@@ -223,10 +227,13 @@ export class Steering {
           away(s, p.x, p.z, near);
           const deep = p.radius - near.d;
           if (deep <= 0) continue;
+          nudged = true;
           p.x += near.nx * deep;
           p.z += near.nz * deep;
         }
       }
+      // Only a correction can introduce a new contact for another pass to resolve.
+      if (!nudged) break;
     }
   }
 }

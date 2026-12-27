@@ -25,11 +25,15 @@ export function melted(solids: readonly Solid[], soft: number): Solid {
   return {
     hit(x, y, z, into) {
       let least = Infinity;
-      solids.forEach((s, i) => {
+      let at = 0;
+      for (const s of solids) {
         s.hit(x, y, z, one);
-        found.set([one.d, one.nx, one.ny, one.nz], i * 4);
+        found[at++] = one.d;
+        found[at++] = one.nx;
+        found[at++] = one.ny;
+        found[at++] = one.nz;
         least = Math.min(least, one.d);
-      });
+      }
       let sum = 0, nx = 0, ny = 0, nz = 0;
       for (let i = 0; i < found.length; i += 4) {
         const w = Math.exp((least - (found[i] ?? 0)) / soft);

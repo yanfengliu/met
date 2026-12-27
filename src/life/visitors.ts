@@ -381,14 +381,15 @@ export class Visitors {
       const p = crowd.people[i];
       if (p === undefined) continue;
       const { was, now } = p, at = (f: number): number => (was[f] ?? 0) + ((now[f] ?? 0) - (was[f] ?? 0)) * share;
-      const x = at(F.x), y = at(F.y), z = at(F.z), mid = y + p.height * 0.5, d = Math.hypot(x - ex, mid - ey, z - ez);
-      if (d > FARTHEST) continue;
+      const x = at(F.x), y = at(F.y), z = at(F.z), mid = y + p.height * 0.5;
       if (cut === null) {
         if (z < SCREEN_Z ? !near && (indoors || !through(ex, ey, ez, x, mid, z)) : indoors && (!near || !through(ex, ey, ez, x, mid, z))) continue;
       } else if (y > cut) continue;
       // The hall's floor is polished: whoever stands just past the picture's upper edge may still show in it.
       const inside = view.inside(x, mid, z, z < SCREEN_Z ? 2 * y - mid : mid);
       if (inside < -SHADED) continue;
+      const d = Math.hypot(x - ex, mid - ey, z - ez);
+      if (d > FARTHEST) continue;
       far[i] = d;
       seen[i] = inside > -BODY ? 2 : 1;
       size[i] = seen[i] === 2 ? focal / Math.max(0.3, d) : 0;
