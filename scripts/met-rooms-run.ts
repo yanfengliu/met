@@ -12,12 +12,21 @@ import { OVER_WINDOWS, ROOMS_STEP, THICK, type Hole, type Lining, type Partition
 import { GALLERY_STEP_PREFIX } from '../src/model/galleries/steps.js';
 import type { FloorMap, MapPolygon } from '../src/model/galleries/types.js';
 import { AW1924 } from '../src/model/roche-north/plan.js';
+import { COURT_WALL, COURT_X0 } from '../src/model/roche-south/kravis.js';
 import { NARROW, blind, covered, forward, jambless, led, reach, through, touching } from './met-rooms-corners.js';
 import { STOREY, apart, cm, holds, partsOf, within, type Known, type Lined, type Wall } from './met-rooms-parts.js';
 import { Probe, jambs, runsOf, type Run } from './met-rooms-probe.js';
 import { LEVEL_STEPS, Plan, clipped, joined, rectangles, straightened, type Axis, type Outline, type Stretch } from './met-rooms-rules.js';
 
 const HALF = THICK / 2;
+/** Petrie Court already has finished limestone on both faces, round shafts and carved reveals.
+ * Keep that masonry in the survey, but do not put flat panels over the shafts, arches or upper windows. */
+function petrieStone({ name, axis, at, from, to }: Lined): boolean {
+  if (name !== '549' && name !== 'hall-899') return false;
+  const [x0, x1] = axis === 'x' ? [at, at] : [from, to];
+  return x0 >= COURT_X0 - COURT_WALL - HALF && x1 <= COURT_X0;
+}
+
 /** Areas of the map that are no rooms. */
 const NO_ROOM = new Set(['section', 'floor', 'vista', 'column']);
 const STAIR = /^(stairs|steps|escalator)#/;
@@ -427,7 +436,7 @@ class Floor {
     return {
       rooms: apart([...this.known.values()].map((k) => ({ known: k, parts: partsOf(k, built) })), this.walls).map(({ known, parts }): RoomPlan => [known.name, known.floor, parts]),
       partitions,
-      linings: this.linings.map((l): Lining => [l.axis, cm(l.at), l.side, cm(l.from), cm(l.to), l.name, l.holes]),
+      linings: this.linings.filter((l) => !petrieStone(l)).map((l): Lining => [l.axis, cm(l.at), l.side, cm(l.from), cm(l.to), l.name, l.holes]),
     };
   }
 }

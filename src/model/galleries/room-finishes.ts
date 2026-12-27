@@ -236,7 +236,7 @@ give(linsky('#5f7587'), 539, 543);
 give(linsky('#b59a63'), 540);
 give(sculpture('#5b6b72'), 544); // E
 give(strong('#3f6552', { trim: '#d3cab4', height: 4 }), 545); // E: a deep green, between the blues of the rooms beside it
-give(sculpture('#d8d1c2'), 549); // E: beside the sculpture court, in its light stone
+give(sculpture('#d8d1c2', { height: 5.8 }), 549); // E: Petrie Court's light stone, with the ceiling clear of its 5.4 m arches
 give(sculpture('#8f6a55'), 550); // E
 give(sculpture('#c4c3b2'), 551);
 give(sculpture('#8b9a8d'), 552);

@@ -6,7 +6,10 @@ import { Box3, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { collectStep } from '../../build/kit.js';
+import { MAIN_FLOOR_Y } from '../frame.js';
+import { COURT_DOORS, COURT_WALL, COURT_X0, courtOpenings } from '../roche-south/kravis.js';
 import { RoomJoints } from './room-joints.js';
+import { doorsOf } from './room-openings.js';
 import { CEILING, FACE, FLOOR } from './room-shapes.js';
 import { galleryRoomsStep } from './room-shell.js';
 import { BUILT, KIND, MARK, code, insets, pair } from './room-table.js';
@@ -64,11 +67,22 @@ describe('joints of the flat gallery finishes', () => {
     const gaps: string[] = [];
     for (const { name, floor, parts } of BUILT.values()) {
       for (const [u0, v0, u1, v1] of parts) {
-        const p = { at: floor + 0.008, u0, v0, u1, v1 };
+        const p = { at: floor + (name === '549' || name === '550' ? 0.004 : 0.008), u0, v0, u1, v1 };
         if (Math.abs(covered(floors, p) - intersection(p, p)) > 1e-7) gaps.push(name);
       }
     }
     expect(gaps).toEqual([]);
+
+    // The level ceiling used to cross the crowns of the arches, above the rays that read the doorways.
+    const court = COURT_X0 - COURT_WALL;
+    for (const { name, z0, z1, sill, crown } of courtOpenings()) {
+      const z = (z0 + z1) / 2;
+      const above = (directions.get('y-') ?? []).filter((p) => p.u0 < court - 0.25 && p.u1 > court - 0.25 && p.v0 < z && p.v1 > z && p.at > MAIN_FLOOR_Y + sill);
+      expect(above.length, name).toBeGreaterThan(0);
+      expect(Math.min(...above.map((p) => p.at)), name).toBeGreaterThan(MAIN_FLOOR_Y + crown);
+    }
+    const ways = doorsOf('549').filter(({ axis, at }) => axis === 'x' && at === court);
+    expect(ways.map(({ from, to }) => [from, to])).toEqual(COURT_DOORS.map(({ z0, z1 }) => [z0, z1]));
   });
 
   it('keeps the head heights on the original jambs when the local X runs backwards', () => {

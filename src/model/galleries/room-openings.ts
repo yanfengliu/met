@@ -1,5 +1,6 @@
 /** Index doors and wall faces together. Gallery views, wall texts and the offline hang all need the same door order.
  * Scanning the full plan twice per gallery used to cost more than building the rooms. */
+import { COURT_DOORS, COURT_WALL, COURT_X0 } from '../roche-south/kravis.js';
 import { LININGS, PARTITIONS } from './room-plan.js';
 import { shown } from './room-shell.js';
 import { THICK, type Axis } from './room-types.js';
@@ -39,6 +40,9 @@ function index(): Map<string, Surround> {
     add(low, { axis, at: at - THICK / 2, side: -1, from, to, holes: doors }, doors);
     add(high, { axis, at: at + THICK / 2, side: 1, from, to, holes: doors }, doors);
   }
+  // Petrie Court's stonework has no lining. Keep the eight actual ways in clear when placing the works in 549.
+  const court = rooms.get('549');
+  for (const { z0, z1 } of COURT_DOORS) court?.doors.push({ axis: 'x', at: COURT_X0 - COURT_WALL, side: -1, from: z0, to: z1 });
   for (const [axis, at, side, from, to, name, holes] of LININGS) {
     const gaps = holes.filter(shown);
     const doors = gaps.filter(([a, b, sill]) => sill < 0.05 && b - a > 0.6);

@@ -2,6 +2,10 @@
 
 Defects the owner reported, each with the symptom as they saw it, what the investigation found, the cause, and the check that covers the defect's class from now on. An entry stays after its gate lands: this is the list of what the gates could not see, which is where the next defect comes from.
 
+## A second wall crossed the openings of Petrie Court (2026-12-27)
+
+A survey of the backs of the piers measured straight stretches of wall, then laid new panels across the shafts and windows. The ceiling in 549 cut off the arches. Six door walks also climbed 8 mm onto the new paving. The survey now leaves the carved limestone visible, and the placement routine reads the eight doors directly from the court. The wall and walk checks in `src/model/roche-south/` cover both rows of openings and all eight return walks. `src/model/galleries/room-joints.test.ts` checks clearance over the crowns and the spans the hang reserves.
+
 ## A late light file could leave the page loading forever (2026-12-27)
 
 On a browser with four logical CPUs and the first light file held until the end of the build, the page still had no viewer eight seconds after release. With no spare worker the unpack job waited for the next drain of the queue, which waited for the unpacked light. Light requests now run directly on the page when that drain is over. The same browser reached a usable frame 1.92 s after release. The helper tests cover jobs on each side of the drain.

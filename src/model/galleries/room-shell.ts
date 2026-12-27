@@ -16,7 +16,8 @@ import { BUILT, KIND, LEAST, MARK, PLAIN, code, insets, type Room } from './room
 import { ROOMS_STEP, THICK, facesOf, type Axis, type Hole, type Lining, type Part } from './room-types.js';
 
 /** A floor lies this far over the slab, a lining this far before the masonry: thinner than the building's tolerance for a finish (levels.ts), and clear of it. */
-const FLOOR_LIFT = 0.008; // Keep the walking surface within 1 cm of the adjacent court and passage floors.
+// The broad bays of Petrie Court continue into 549 and 550 with a nearly flush stone finish.
+const floorLift = (name: string): number => (name === '549' || name === '550' ? 0.004 : 0.008);
 const LINING = 0.012;
 /** Walls end this far over their rooms' ceilings, so that no light comes over them. */
 const OVER = 0.05;
@@ -147,7 +148,7 @@ function linings(joints: RoomJoints): void {
       const [near, far] = [Math.min(front, back), Math.max(front, back)];
       doorway(joints, row, axis, near, far, h0 + 0.01, h1 - 0.01, floor + sill, floor + upper - 0.01, open);
       // A doorway's floor is the room's, or the stone of its border.
-      lid(joints, 'floor', row, axis, near, far, h0, h1, floor + sill + FLOOR_LIFT, door ? KIND.floor | (room.finish.floor.border === undefined ? 0 : MARK.over) : KIND.face | MARK.reveal);
+      lid(joints, 'floor', row, axis, near, far, h0, h1, floor + sill + floorLift(name), door ? KIND.floor | (room.finish.floor.border === undefined ? 0 : MARK.over) : KIND.face | MARK.reveal);
     }
     joints.face(row, axis, front, side, u, last, floor, floor + top, jamb, [before, 0]);
   }
@@ -229,7 +230,7 @@ function build(kit: Kit): void {
   for (const [x0, z0, x1, z1, y] of SOFFITS) joints.level('ceiling', PLAIN, KIND.ceiling, y - LINING, x0, z0, x1, z1);
   for (const room of BUILT.values()) {
     for (const [x0, z0, x1, z1, , sides] of room.parts) {
-      joints.level('floor', room.row, KIND.floor, room.floor + FLOOR_LIFT, x0, z0, x1, z1, sides);
+      joints.level('floor', room.row, KIND.floor, room.floor + floorLift(room.name), x0, z0, x1, z1, sides);
     }
     ceilings(kit, joints, room);
   }
