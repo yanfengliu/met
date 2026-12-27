@@ -97,16 +97,17 @@ async function replay(context: BrowserContext, name: string, hz: number, extra: 
 /** The stills, and each patch's light as a share of its picture's first. */
 async function stills(context: BrowserContext): Promise<Record<string, number>> {
   const shares: Record<string, number> = {};
-  await Promise.all([0, 1, 2].map(async (lane) => {
-    const page = await context.newPage();
-    for (const { name, query, patches } of STILLS.filter((_, i) => i % 3 === lane)) {
+  const page = await context.newPage();
+  try {
+    for (const { name, query, patches } of STILLS) {
       await page.goto(`${site}?shot=1&noui=1&seed=${String(seed)}&${query}`);
       await page.waitForFunction(() => window.__shotReady, undefined, { timeout: 90_000 });
       save(`still-${name}.png`, bytesOf(await pictureOf(page, 'image/png')));
       if (patches) for (const [patch, share] of Object.entries(await patchLight(page, patches))) shares[`${name} ${patch}`] = share;
     }
+  } finally {
     await page.close();
-  }));
+  }
   return shares;
 }
 
@@ -184,35 +185,38 @@ try {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: [`--met-visit-${String(port)}`] });
   try {
     const context = await browser.newContext({ viewport: SIZE, deviceScaleFactor: 1 });
-    context.on('page', (p) => {
-      p.on('pageerror', (e) => errors.push(e.message));
-      p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-    });
-    // The timing has the machine to itself; the replays, whose clocks stand still between steps, then run side by side.
-    const first = quick ? null : await context.newPage();
-    const timing = first ? await timeVisit(first, `${site}?${START}&seed=${String(seed)}`, route) : null;
-    await first?.close();
-    const [film, twin, shut, held, settled, crowd, stays, patches] = await Promise.all([
-      replay(context, 'film', 60, '', true), replay(context, 'twin', 30, ''), replay(context, 'shut', 30, ''), replay(context, 'held', 30, '&eye=held'),
-      replay(context, 'settled', 30, '&eye=settled'), replay(context, 'crowd', 30, `&seed=${String(otherSeed)}`), replay(context, 'stays', 30, ''), stills(context),
-    ]);
-    const list = judge({ film, twin, shut, held, settled, crowd, stays });
-    for (const [name, { photo, least = 0, most = 9 }] of Object.entries(PHOTOGRAPHS)) list.push(within(`${name}, share of the view's first patch (photograph ${String(photo)})`, patches[name] ?? null, least, most));
-    if (timing) {
-      const moving = [...timing.outside, ...timing.inside];
-      list.push(
-        within('first usable frame, ms', timing.readyMs, 0, 4000), within('moving frames timed', moving.length, 150, 1e6),
-        within('moving frame, median ms', checks.median(moving), 0, 16.7), within('moving frame, 95th percentile ms', checks.percentile(moving, 0.95), 0, 20),
-      );
-    }
-    list.push(yes('page errors', errors.length, '0', errors.length === 0));
-    failed = list.some((c) => !c.pass);
-    const share = (v: readonly number[]): object => ({ frames: v.length, median: checks.median(v), p95: checks.percentile(v, 0.95), worst: checks.percentile(v, 1) });
-    save('visit.json', JSON.stringify({ checks: list, seed, otherSeed, size: SIZE, devicePixelRatio: 1, quality: 'the page has one quality: 4 samples a pixel, no upscaling, no generated frames',
-      seconds: SECONDS, start: START, keys: KEYS, drags: route.DRAGS, stills: STILLS, patches, timing: timing && { ...timing, outside: share(timing.outside), inside: share(timing.inside) }, errors }, null, 1));
-    if (!quick) save('index.html', player(FILM_FPS, false, 'visit'));
-    for (const { name, value, wants, pass } of list) console.log(`${pass ? 'pass' : 'FAIL'}  ${name}: ${String(value)} (${wants})`);
-    if (timing) console.log(JSON.stringify({ gpu: timing.gpu, buffer: timing.buffer, buildMs: Math.round(timing.buildMs), gpuSyncMs: round(timing.gpuSyncMs), outside: share(timing.outside), inside: share(timing.inside) }));
+    try {
+      context.on('page', (p) => {
+        p.on('pageerror', (e) => errors.push(e.message));
+        p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+      });
+      // Measure one cold page, then let at most two pages share the GPU. A single load starts up to 17 workers
+      // before any detailed forms. Keep the seven replays and stills out of contention on smaller machines.
+      const first = quick ? null : await context.newPage();
+      const timing = first ? await timeVisit(first, `${site}?${START}&seed=${String(seed)}`, route) : null;
+      await first?.close();
+      const [film, twin] = await Promise.all([replay(context, 'film', 60, '', true), replay(context, 'twin', 30, '')]);
+      const [shut, held] = await Promise.all([replay(context, 'shut', 30, ''), replay(context, 'held', 30, '&eye=held')]);
+      const [settled, crowd] = await Promise.all([replay(context, 'settled', 30, '&eye=settled'), replay(context, 'crowd', 30, `&seed=${String(otherSeed)}`)]);
+      const [stays, patches] = await Promise.all([replay(context, 'stays', 30, ''), stills(context)]);
+      const list = judge({ film, twin, shut, held, settled, crowd, stays });
+      for (const [name, { photo, least = 0, most = 9 }] of Object.entries(PHOTOGRAPHS)) list.push(within(`${name}, share of the view's first patch (photograph ${String(photo)})`, patches[name] ?? null, least, most));
+      if (timing) {
+        const moving = [...timing.outside, ...timing.inside];
+        list.push(
+          within('first usable frame, ms', timing.readyMs, 0, 4000), within('moving frames timed', moving.length, 150, 1e6),
+          within('moving frame, median ms', checks.median(moving), 0, 16.7), within('moving frame, 95th percentile ms', checks.percentile(moving, 0.95), 0, 20),
+        );
+      }
+      list.push(yes('page errors', errors.length, '0', errors.length === 0));
+      failed = list.some((c) => !c.pass);
+      const share = (v: readonly number[]): object => ({ frames: v.length, median: checks.median(v), p95: checks.percentile(v, 0.95), worst: checks.percentile(v, 1) });
+      save('visit.json', JSON.stringify({ checks: list, seed, otherSeed, size: SIZE, devicePixelRatio: 1, quality: 'the page has one quality: 4 samples a pixel, no upscaling, no generated frames',
+        seconds: SECONDS, start: START, keys: KEYS, drags: route.DRAGS, stills: STILLS, patches, timing: timing && { ...timing, outside: share(timing.outside), inside: share(timing.inside) }, errors }, null, 1));
+      if (!quick) save('index.html', player(FILM_FPS, false, 'visit'));
+      for (const { name, value, wants, pass } of list) console.log(`${pass ? 'pass' : 'FAIL'}  ${name}: ${String(value)} (${wants})`);
+      if (timing) console.log(JSON.stringify({ gpu: timing.gpu, buffer: timing.buffer, buildMs: Math.round(timing.buildMs), gpuSyncMs: round(timing.gpuSyncMs), outside: share(timing.outside), inside: share(timing.inside) }));
+    } finally { await context.close(); }
   } finally { await browser.close(); }
 } finally { await server.close(); }
 console.log(`${out} in ${((performance.now() - began) / 1000).toFixed(0)} s`);
