@@ -9,6 +9,7 @@ import type { PlaceholderEntry } from '../collection/types.js';
 import { drawnOn, rockOf } from '../egypt/works.js';
 import { displayOf, ORGAN } from './display.js';
 import { hasMaker } from './forms/made.js';
+import { LINTEL } from './lintel.js';
 import { LION_CUB } from './lion-cub.js';
 import { ATLAS_SIDE, atlasSlots, canvasMaterial, paintingAtlas, paintingGrids } from './material.js';
 import { GALLERY_OBJECTS } from './objects.js';
@@ -27,7 +28,7 @@ const FIRST = Math.ceil(SAMPLED.size / ATLAS_SIDE);
 
 // These always have a form of their own in display.ts. Leave their stonework to the display step,
 // after the page has sent the rows of paintings to its helpers.
-const SCULPTED = new Set([ORGAN, LION_CUB, PERNEB, SARDIS]);
+const SCULPTED = new Set([ORGAN, LINTEL, LION_CUB, PERNEB, SARDIS]);
 
 /** The works painted anew, as the galleries show them. */
 function anew(): PlaceholderEntry[] {

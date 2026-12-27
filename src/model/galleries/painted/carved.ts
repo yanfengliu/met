@@ -347,13 +347,7 @@ const tunic: Face = (e) => {
 
 const byzantine: Face = (e, r) => {
   const b = frame(new Block(e), 0.04), cx = e.a / 2;
-  if (r.id === 456099) {
-    for (const s of [-1, 1]) b.add(rosette(cx + s * e.a * 0.32, 0.5, 0.35));
-    b.each((x, y, z) => Math.max(z, 0.065 * eased(0.065, 0.025, Math.abs(Math.hypot(x - cx, y - 0.5) - 0.4))));
-    b.add([{ a: [cx, 0.19], b: [cx, 0.81], ra: 0.05, colour: STONE }, { a: [cx - 0.27, 0.44], b: [cx + 0.27, 0.44], ra: 0.05, colour: STONE }]);
-    letters(b, cx - 0.86, 0.16, cx - 0.5, 0.85, 4);
-    letters(b, cx + 0.5, 0.16, cx + 0.86, 0.85, 4);
-  } else if (r.id === 454052) {
+  if (r.id === 454052) {
     for (const s of [-1, 1]) {
       const x = cx + s * 0.92;
       b.add([{ a: [x - s * 0.54, 0.5], b: [x + s * 0.38, 0.5], ra: 0.23, rb: 0.06, colour: STONE, folds: [8, 0.09] }]);
@@ -425,7 +419,7 @@ const FACES: readonly (readonly [RegExp, Face])[] = [
 export function face(e: Easel, r: Brief): void {
   if (r.id === 444376) { tunic(e, r); return; }
   if (r.id === 464456 || r.id === 456100) { caseStone(e, r); return; }
-  if ([456099, 445964, 445965, 454052, 456082, 445015, 446145, 446123, 453603].includes(r.id)) { byzantine(e, r); return; }
+  if ([445964, 445965, 454052, 456082, 445015, 446145, 446123, 453603].includes(r.id)) { byzantine(e, r); return; }
   const words = [r.name, r.title, r.maker, r.medium].join(' ');
   (FACES.find(([word]) => word.test(words))?.[1] ?? scene)(e, r);
 }

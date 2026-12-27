@@ -22,6 +22,7 @@ import { madeOf } from './forms/made.js';
 import type { Made } from './forms/made.js';
 import { hung } from './hung.js';
 import { lehmanShown } from './lehman.js';
+import { LINTEL, lintel, lintelStone } from './lintel.js';
 import { LION_CUB, lionCub } from './lion-cub.js';
 import { sardis } from './sardis.js';
 import { FOOT, PLATFORM, SARDIS } from './sardis-plan.js';
@@ -61,6 +62,7 @@ const TURNED: Readonly<Record<number, PlaceholderEntry['size']>> = { 255013: { w
 /** How the galleries show a work: one the makers build (./forms/made.ts) at the size its near form is built at, any other in the plain way below. */
 export function displayOf(entry: PlaceholderEntry): Display {
   const plain = plainDisplayOf(entry), made = madeOf(entry.id);
+  if (entry.id === LINTEL) return { ...plain, form: lintel(), finish: lintelStone };
   if (!made) return plain;
   return { entry: { ...plain.entry, size: made.size }, form: made.form, made, ...(plain.bare ? { bare: true } : {}) };
 }
