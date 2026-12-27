@@ -2,6 +2,14 @@
 
 Defects the owner reported, each with the symptom as they saw it, what the investigation found, the cause, and the check that covers the defect's class from now on. An entry stays after its gate lands: this is the list of what the gates could not see, which is where the next defect comes from.
 
+## A room generator blocked the way to Engelhard Court and moved fixed works (2026-12-27)
+
+The first combined walk stopped at X 54.44, Z −64.70 m from the hall and X 68.95, Z −89.95 m from the court. A threshold had become a solid wall and the generator extended another partition across the passage behind it. The 12 mm floor finish also broke the 10 mm walking tolerance at the Petrie and Lehman crossings. The generator now keeps the threshold and the passage clear, R6 follows the gap shown on the map and the finish is 8 mm. `src/model/hunt/routes.test.ts` walks both directions on the same level.
+
+Regenerating the medieval rooms displaced the San Gemini doorway, six objects vanished from 303 and seven more moved off their raised decks. The Tabernacle of Cherves intersected the building in 304. Full runs now keep the hand placement of every room with a fitted medieval work. `src/model/galleries/placement.test.ts` checks that all such works are present, that the shelves and tables still support their contents and that the cases clear the building.
+
+The first picture also missed the room surfaces behind the windows at all five aspect ratios. The missing share from the plaza was 0.00196 against 0.001. `src/viewer/opening.ts` now includes the room finish up front. `opening.test.ts` still checks the same rays.
+
 ## Node and Chrome counted the arch differently (2026-12-27)
 
 The first combined front gave Chrome two fewer triangles in each of three arches than Node. The vertex positions matched at drawing precision. A different last bit from `Math.asin` left the ends of an arc just off the vertical sides before triangulation. In Node a corner at X 0.98 arrived at 0.9800000000000005. The new test in `src/model/hunt/hunt.test.ts` failed there. Solve the intersection at the mullion's own X on all three lights. The isolated tympanum now gives 716 nonempty triangles and matching position and index checksums on the main thread and a worker in both engines.

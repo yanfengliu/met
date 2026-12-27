@@ -10,7 +10,7 @@ import { createServer } from 'vite';
 import type { generate } from './met-place-run.js';
 
 const out = resolve(import.meta.dirname, '../src/model/galleries/placements.ts');
-const server = await createServer({ configFile: false, appType: 'custom', server: { middlewareMode: true, ws: false, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true } });
+const server = await createServer({ configFile: false, cacheDir: resolve(import.meta.dirname, '../node_modules/.vite-met/place'), appType: 'custom', server: { middlewareMode: true, ws: false, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true } });
 try {
   const run = await server.ssrLoadModule('/scripts/met-place-run.ts') as { generate: typeof generate };
   const source = run.generate(new Set(process.argv.slice(2)));

@@ -138,8 +138,8 @@ function slopedEnd(y0: number): BufferGeometry {
 }
 
 function floors(kit: Kit): void {
-  // A column grid and the mezzanine and second-floor plates of the galleries round the court and the 1924 core (the court zone is engelhard.ts'),
-  // stopping at the inner faces of the park walls.
+  // The mezzanine and second-floor plates of the galleries round the court and the 1924 core (the court zone is engelhard.ts'), stopping at the inner faces of
+  // the park walls. What carries them stands inside the galleries' walls (../galleries/room-shell.ts).
   for (const [r0, r1, q0, q1] of PLAN.slice(1)) {
     const x0 = Math.max(r0, AW_STEP_X + T);
     const x1 = Math.min(r1, AW_NORTH_X - T);
@@ -147,7 +147,6 @@ function floors(kit: Kit): void {
     const z1 = q1;
     const rect: Rect = [x0, x1, z0, z1];
     for (const level of [AW_MEZZANINE_Y, AW_SECOND_FLOOR_Y]) cells(rect, 9, (a, b, c, d) => { boxAt(kit, areaMaterials.concrete, [a, level - SLAB, c], [b, level, d]); });
-    for (let x = x0 + 4.5; x < x1 - 2; x += 9) for (let z = z0 + 4.5; z < z1 - 2; z += 9) boxAt(kit, areaMaterials.concrete, [x - 0.3, MAIN_FLOOR_Y, z - 0.3], [x + 0.3, AW_ROOF_Y - 0.6, z + 0.3]);
   }
   // The glazed slot: a stair hall between the galleries and the Sackler Wing, with landings.
   for (const level of [AW_MEZZANINE_Y, AW_SECOND_FLOOR_Y]) boxAt(kit, areaMaterials.concrete, [AW_SLOT.minX, level - SLAB, AW_SLOT.minZ + 2.2], [AW_SLOT.maxX, level, AW_SLOT.maxZ]);

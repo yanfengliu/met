@@ -28,6 +28,7 @@ import type { GalleryPlacement } from './display.js';
 import { atlasSlots, canvasMaterial, finishColour, finishMaterial, paintingAtlas, paintingGrids, slotColour } from './material.js';
 import { GALLERY_OBJECTS } from './objects.js';
 import { boxed, pedestal } from './pedestal.js';
+import { galleryFittingsStep } from './room-fittings.js';
 import { shapedIn } from './picture-window.js';
 import { PLACED } from './placed.js';
 import { SARDIS } from './sardis-plan.js';
@@ -100,4 +101,4 @@ export const galleryObjectSteps: readonly StepDef[] = [{
       buildExhibit(kit, { at, entry });
     }
   },
-}];
+}, galleryFittingsStep];

@@ -10,7 +10,7 @@
  * Walls: the wing builds its west wall on Z −97.2 (the Wallace Wing came later) and its north wall on X −88.1 west of Z −64.94 (the Kravis Wing came
  * later; frame.ts KRAVIS_EAST_Z); the McKim, Mead & White blocks build the lines Z −38.5 and X −88.1 east of it.
  */
-import { Box3, Matrix4, Vector3 } from 'three';
+import { Matrix4, Vector3 } from 'three';
 
 import type { Kit, StepDef } from '../../build/types.js';
 import { GROUND_FLOOR_Y, KRAVIS_EAST_Z, MAIN_FLOOR_Y, ROCKEFELLER_GLASS_FACE_X, ROCKEFELLER_GLASS_RISE, ROCKEFELLER_GLASS_RUN, ROCKEFELLER_GLASS_SLOPE_DEG } from '../frame.js';
@@ -23,8 +23,8 @@ import { panes, skyGlass } from '../roofscape/sky-glass.js';
 import { OUTER_WALL, ROCHE_SECOND_FLOOR_Y } from './blocks.js';
 import { mat } from './materials.js';
 import type { P2 } from './poly.js';
-import { clipEdges, partitionBoxes, sharedEdges, type Room } from './rooms.js';
-import { at, bar, boxAt, OPEN_BAR, OPEN_PANEL, prism, UNDERGROUND, UNIT_BOX, wallAlong, wedgeWall } from './shapes.js';
+import { TO_KRAVIS, TO_WALLACE, wallWithDoorways } from './doorways.js';
+import { at, bar, boxAt, OPEN_BAR, OPEN_PANEL, prism, UNDERGROUND, UNIT_BOX, wallAlong } from './shapes.js';
 
 const CHAPTER = 'roche-south-1990' as const;
 const YEAR = '1982';
@@ -93,87 +93,15 @@ function walls(kit: Kit): void {
   // The stone base under the glass wall, the west wall (later inside the Wallace Wing) and the north wall up to the Kravis Wing.
   kit.add(UNIT_BOX, palette.limestone, wallAlong([X0, Z_EAST], [X0, Z_IN], GROUND_FLOOR_Y - SLAB, RF_GLASS_FOOT_Y, OUTER_WALL));
   // The west wall stops 1 m short of the south face: photo ref-park-south shows a dark reveal between the glass and the stone block west of it.
-  kit.add(UNIT_BOX, palette.limestone, wallAlong([X0 + 1.0, Z_WEST], [X1, Z_WEST], GROUND_FLOOR_Y - SLAB, PARAPET_Y, OUTER_WALL));
+  wallWithDoorways(kit, palette.limestone, [X0 + 1.0, Z_WEST], [X1, Z_WEST], GROUND_FLOOR_Y - SLAB, PARAPET_Y, OUTER_WALL, TO_WALLACE);
   // The Kravis Wing's upper storeys stand on the north wall's head.
-  kit.add(UNIT_BOX, palette.limestone, wallAlong([X1, Z_WEST], [X1, Z_KRAVIS], GROUND_FLOOR_Y - SLAB, RF_ROOF_Y, OUTER_WALL));
+  wallWithDoorways(kit, palette.limestone, [X1, Z_WEST], [X1, Z_KRAVIS], GROUND_FLOOR_Y - SLAB, RF_ROOF_Y, OUTER_WALL, TO_KRAVIS);
 }
 
 function floors(kit: Kit): void {
   // Main floor out to the glass; second floor set back 5.5 m from the south face (map: floor 2 starts at X −144.9), leaving the hall behind the glass two storeys high.
   kit.add(UNIT_BOX, palette.stoneFloor, boxAt([X0 + 0.4, MAIN_FLOOR_Y - SLAB, Z_IN], [X1, MAIN_FLOOR_Y, Z_EAST]));
   kit.add(UNIT_BOX, palette.parquet, boxAt([-144.9, ROCHE_SECOND_FLOOR_Y - SLAB, Z_IN], [X1, ROCHE_SECOND_FLOOR_Y, Z_EAST]));
-}
-
-/** Main-floor galleries (map, rectangular rooms only): Oceania along the glass, Africa and the Americas behind. */
-const MAIN_ROOMS: readonly Room[] = [
-  [-150.4, -97.28, -133.09, -68.15],
-  [-150.4, -68.26, -132.99, -38.5],
-  [-133.18, -97.29, -123.24, -79.98],
-  [-133.12, -80.01, -123.2, -68.1],
-  [-127.9, -56.31, -118.94, -50.42],
-  [-123.3, -97.29, -113.33, -83.86],
-  [-123.2, -73.98, -106.02, -68.1],
-  [-114.62, -68.1, -106.0, -62.12],
-  [-113.39, -97.3, -106.08, -86.0],
-  [-106.12, -97.3, -89.28, -73.92],
-];
-/** Second-floor galleries 800–830 (map): the nineteenth- and early twentieth-century European paintings under the ridge skylights. */
-const UPPER_ROOMS: readonly Room[] = [
-  [-144.89, -97.3, -131.9, -87.47],
-  [-144.89, -50.81, -138.5, -43.61],
-  [-144.88, -87.5, -138.52, -78.01],
-  [-144.88, -78.02, -131.92, -68.02],
-  [-144.88, -68.02, -131.92, -58.02],
-  [-144.88, -58.02, -138.5, -50.8],
-  [-141.69, -43.63, -131.91, -38.5],
-  [-138.53, -87.49, -131.91, -78.01],
-  [-138.53, -58.02, -131.92, -50.8],
-  [-138.51, -50.81, -131.91, -43.62],
-  [-131.92, -87.47, -119.35, -76.5],
-  [-131.92, -76.51, -119.35, -67.44],
-  [-131.91, -97.28, -119.35, -87.47],
-  [-131.91, -67.45, -122.84, -58.58],
-  [-131.91, -58.58, -122.85, -49.39],
-  [-131.91, -49.39, -122.84, -38.5],
-  [-122.85, -67.45, -105.75, -58.57],
-  [-122.85, -58.59, -117.7, -49.36],
-  [-122.85, -49.39, -110.91, -38.5],
-  [-119.36, -97.29, -109.17, -87.47],
-  [-119.36, -87.48, -109.18, -76.51],
-  [-119.35, -76.51, -109.17, -67.44],
-  [-117.71, -58.59, -110.91, -49.36],
-  [-110.92, -58.57, -105.76, -49.37],
-  [-110.91, -49.38, -100.15, -38.5],
-  [-109.19, -87.5, -100.16, -76.5],
-  [-109.19, -76.51, -100.16, -67.46],
-  [-109.18, -97.29, -100.17, -87.48],
-  [-105.76, -67.46, -100.15, -58.57],
-  [-105.76, -58.57, -100.15, -49.38],
-  [-100.17, -97.28, -93.31, -38.5],
-];
-
-function galleries(kit: Kit): void {
-  const main = { y0: MAIN_FLOOR_Y, y1: ROCHE_SECOND_FLOOR_Y - SLAB, openingHeight: 4.2 };
-  const upper = { y0: ROCHE_SECOND_FLOOR_Y, y1: RF_ROOF_Y - DECK, openingHeight: 3.6 };
-  /** Where the glass wall's inner side stands over a partition's head, and how high it stands over a partition's end. */
-  const [lean, inner] = [ROCKEFELLER_GLASS_RISE / ROCKEFELLER_GLASS_RUN, ROCKEFELLER_GLASS_FACE_X + 0.25];
-  const clear = inner + (main.y1 - RF_GLASS_FOOT_Y) / lean;
-  clipEdges(sharedEdges(MAIN_ROOMS), [X_IN, Z_IN, X1 - OUTER_WALL, Z_EAST]).forEach((edge) => {
-    const [first, ...rest] = partitionBoxes(edge, main);
-    for (const m of rest) kit.add(UNIT_BOX, palette.plaster, m);
-    if (first === undefined) return;
-    const { min, max } = new Box3().setFromPoints([new Vector3(-0.5, 0, -0.5), new Vector3(0.5, 1, 0.5)].map((p) => p.applyMatrix4(first)));
-    if (min.x >= clear) {
-      kit.add(UNIT_BOX, palette.plaster, first);
-      return;
-    }
-    // The wall between the two halls along the glass ends in a slope that follows it.
-    kit.add(UNIT_BOX, palette.plaster, boxAt([clear, min.y, min.z], [max.x, max.y, max.z]));
-    kit.add(wedgeWall([min.x, min.z], [clear, min.z], min.y, RF_GLASS_FOOT_Y + (min.x - inner) * lean, max.y, max.z - min.z), palette.plaster, at(0, 0, 0));
-  });
-  clipEdges(sharedEdges(UPPER_ROOMS), [-144.9, Z_IN, X1 - OUTER_WALL, Z_EAST]).forEach((edge) => {
-    for (const m of partitionBoxes(edge, upper)) kit.add(UNIT_BOX, palette.plaster, m);
-  });
 }
 
 function roof(kit: Kit): void {
@@ -204,14 +132,13 @@ function roof(kit: Kit): void {
 
 function skylights(kit: Kit): void {
   kit.add(cached('rockefeller-glass', {}, () => panes(rockefellerGlass(ROOFS))), skyGlass, at(0, 0, 0));
-  // The laylights under them: the library's ridge runs along its local Z, so each is turned a quarter to run north–south.
+  // The laylights under them, without their bars: the galleries' own ceilings hang below, and the glass alone is seen through the ridges from above.
+  // The library's ridge runs along its local Z, so each is turned a quarter to run north–south.
   const under = (z: number): Matrix4 => at((RIDGE_X0 + RIDGE_X1) / 2, RF_ROOF_Y - DECK - 0.15, z).multiply(new Matrix4().makeRotationY(Math.PI / 2));
   for (let k = 0; k < RIDGES; k++) {
-    kit.add(LAYLIGHT.frame, mat.steel, under(ridgeCentreZ(k)));
     kit.add(LAYLIGHT.glass, mat.laylight, under(ridgeCentreZ(k)));
   }
   const lean = under((LEAN_Z0 + 0.1 + Z_EAST - 0.2) / 2);
-  kit.add(LEAN_LAYLIGHT.frame, mat.steel, lean);
   kit.add(LEAN_LAYLIGHT.glass, mat.laylight, lean);
 }
 
@@ -245,7 +172,6 @@ export const rockefellerSteps: readonly StepDef[] = [
   { id: 'rockefeller-foundations', chapter: CHAPTER, year: YEAR, title: 'Rockefeller Wing foundations', detail: 'Footings and the ground-floor plate of the wing at the south end, built for the arts of Africa, Oceania and the Americas.', build: foundations },
   { id: 'rockefeller-walls', chapter: CHAPTER, year: YEAR, title: 'Rockefeller Wing limestone walls', detail: 'A stone base along the south face for the glass wall, and limestone walls to the west and north, the west one inside the later Wallace Wing.', build: walls },
   { id: 'rockefeller-floors', chapter: CHAPTER, year: YEAR, title: 'Main and second floors', detail: 'The main floor runs out to the glass; the second floor stops 5.5 m short of it, so the hall behind the glass is two storeys high.', build: floors },
-  { id: 'rockefeller-galleries', chapter: CHAPTER, year: YEAR, title: 'Galleries on two floors', detail: 'Gallery walls of the Oceania hall and the African and American galleries, and above them the nineteenth-century European paintings.', build: galleries },
   { id: 'rockefeller-roof', chapter: CHAPTER, year: YEAR, title: 'Roof deck over the paintings galleries', detail: 'The roof over the second floor, open in ten long bays for skylights, and the stone fascia along the top of the south face.', build: roof },
   { id: 'rockefeller-skylights', chapter: CHAPTER, year: YEAR, title: 'Ridge skylights over the galleries', detail: 'Glass ridges running north–south over the second-floor galleries of nineteenth-century European paintings, with laylights under them.', build: skylights },
   {

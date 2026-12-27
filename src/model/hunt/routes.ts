@@ -104,18 +104,20 @@ export const ROUTE_R4: Route = {
 
 /** Where R6 goes through the wall into the Engelhard Court: the middle of the passage (src/model/mmw/party-walls.ts). */
 const ENGELHARD_PASSAGE_X = (ENGELHARD_PASSAGE.a + ENGELHARD_PASSAGE.b) / 2;
+/** Midway between the mapped end of the partition between 373 and 374 and the plaster on the Morgan wing's wall. */
+const ARMOR_PASSAGE_Z = (-93.45 - 95.19) / 2;
 
 /**
  * R6 (work unit 2, M4), into the Engelhard Court. Its turns, each in the middle of a map door it passes or of the line the walker has clear: R3's way
  * north to X 38.5 and east to Z −6.335 in gallery 101; north along it over the north seam to the door from gallery 103 into 102 (X 50.18, on Z −10.94);
  * west down 102 past the end of its north wall (Z −24.75); north to X 54.41, then west along it by the south side of the Grace Rainey Rogers Auditorium,
- * through galleries 377 and 370 at the Arms and Armor Court's south end and through 370's door into 373 (on Z −86.0); north along 373 and 374 to the
+ * through galleries 377 and 370 at the Arms and Armor Court's south end and through 370's door into 373 (on Z −86.0); north behind the partition to the
  * passage into the court; west through it into the court's east walk, south along it to X 72.0, and west between two of its columns (X 70.81 and 76.62)
  * into the court, clear of the bank steps on the north and French's memorial by the south loggia.
  */
 export const ROUTE_R6: Route = {
   id: 'R6',
-  points: [HALL_SPAWN, [38.5, NAVE_MID_Z], [38.5, -6.335], [50.18, -6.335], [50.18, -24.75], [54.41, -24.75], [54.41, -90], [ENGELHARD_PASSAGE_X, -90], [ENGELHARD_PASSAGE_X, -100], [72, -100], [72, -110]],
+  points: [HALL_SPAWN, [38.5, NAVE_MID_Z], [38.5, -6.335], [50.18, -6.335], [50.18, -24.75], [54.41, -24.75], [54.41, ARMOR_PASSAGE_Z], [ENGELHARD_PASSAGE_X, ARMOR_PASSAGE_Z], [ENGELHARD_PASSAGE_X, -100], [72, -100], [72, -110]],
   startY: MAIN,
   endY: MAIN,
 };

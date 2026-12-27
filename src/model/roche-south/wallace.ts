@@ -14,7 +14,7 @@ import { OUTER_WALL, WALLACE_BLOCK } from './blocks.js';
 import { mat } from './materials.js';
 import { segmentCoping, segmentWall, wallSegments, type WallSegment } from './outline.js';
 import { ccw, inset, type P2 } from './poly.js';
-import { clipEdges, partitionBoxes, sharedEdges } from './rooms.js';
+import { WALLACE_TO_KRAVIS, wallWithDoorways } from './doorways.js';
 import { at, boxAt, libraryWallOn, prism, solidUnder, UNDERGROUND, UNIT_BOX, wallAlong, wedgeWall, type V3 } from './shapes.js';
 import {
   ROOF_LIGHTS,
@@ -24,14 +24,12 @@ import {
   WALLACE_CORNER_Z,
   WALLACE_CORNERS,
   WALLACE_FACADE_TOP_Y,
-  WALLACE_MAIN_ROOMS,
   WALLACE_MEZZANINE_Y,
   WALLACE_ROOF_WEST_Z,
   WALLACE_ROOF_Y,
   WALLACE_SECOND_Y,
   WALLACE_SIDE_CLIMB,
   WALLACE_STRIPS,
-  WALLACE_UPPER_ROOMS,
 } from './wallace-plan.js';
 
 const CHAPTER = 'roche-south-1990' as const;
@@ -139,24 +137,12 @@ function facades(kit: Kit): void {
     }
     // The library wall runs a→b with its front to the left; the south face runs north to south with the park to its west.
     if (isSouthFace(seg)) kit.add(SOUTH_FACE, palette.limestone, libraryWallOn(seg.b, seg.a, BASE_Y));
-    else kit.add(UNIT_BOX, palette.limestone, segmentWall(seg, BASE_Y, SIDE_Y, OUTER_WALL, OUTER_WALL));
+    else wallWithDoorways(kit, palette.limestone, seg.a, seg.b, BASE_Y, SIDE_Y, OUTER_WALL, WALLACE_TO_KRAVIS);
     sideHead(kit, seg);
   });
   // The tower's two inner sides above the roofs: on its own side of the line X −141.2 and of the Rockefeller wall.
   kit.add(UNIT_BOX, palette.limestone, wallAlong([-141.2, -104.7], [-141.2, -97.2], WALLACE_ROOF_Y, TOWER_Y + 0.3, 0.8));
   kit.add(UNIT_BOX, palette.limestone, wallAlong([-141.2, -97.2], [-151.6, -97.2], WALLACE_ROOF_Y, TOWER_Y + 0.3, 0.8));
-}
-
-function galleries(kit: Kit): void {
-  const box: readonly [number, number, number, number] = [-140.0, Z_IN_WEST, X_IN_NORTH, -96.0];
-  clipEdges(sharedEdges(WALLACE_MAIN_ROOMS), box).forEach((edge) => {
-    const underMezzanine = Math.max(edge.a[1], edge.b[1]) < -147.5;
-    const y1 = underMezzanine ? WALLACE_MEZZANINE_Y - 0.5 : WALLACE_SECOND_Y - SLAB;
-    for (const m of partitionBoxes(edge, { y0: MAIN_FLOOR_Y, y1, openingHeight: 3.4 })) kit.add(UNIT_BOX, palette.plaster, m);
-  });
-  clipEdges(sharedEdges(WALLACE_UPPER_ROOMS), box).forEach((edge) => {
-    for (const m of partitionBoxes(edge, { y0: WALLACE_SECOND_Y, y1: WALLACE_ROOF_Y - SLAB, openingHeight: 3.6 })) kit.add(UNIT_BOX, palette.plaster, m);
-  });
 }
 
 function roof(kit: Kit): void {
@@ -176,6 +162,5 @@ function roof(kit: Kit): void {
 export const wallaceSteps: readonly StepDef[] = [
   { id: 'wallace-structure', chapter: CHAPTER, year: YEAR, title: 'Wallace Wing floors', detail: 'Footings and floor plates for four floors in the south-west corner: ground, main, a mezzanine behind the park face, and second.', build: structure },
   { id: 'wallace-facades', chapter: CHAPTER, year: YEAR, title: 'Limestone faces on the park', detail: 'The Wallace Wing closed in 2025 and is being replaced by the Tang Wing; it is shown as it stood from 1987, with a tall stone block at its south-east corner.', build: facades },
-  { id: 'wallace-galleries', chapter: CHAPTER, year: YEAR, title: 'Galleries for modern art', detail: 'Gallery walls on the main and second floors (map galleries 900 to 925), and the tall mezzanine gallery under the glass to the park.', build: galleries },
   { id: 'wallace-roof', chapter: CHAPTER, year: YEAR, title: 'Wallace Wing roofs', detail: 'A roof over the second floor with openings for its laylights, a raised deck with two long monitors, and the slopes that climb to the roof garden.', build: roof },
 ];

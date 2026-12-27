@@ -1,4 +1,5 @@
-/** Choose a walkable viewing position in each populated room. Prefer the highest-ranked work that can
+/** Choose a walkable viewing position in each populated room. A room with walls of its own (src/model/galleries/room-shell.ts) is seen across its floor from a
+ * doorway, a corner or a side, with a work on the crosshair. In the others prefer the highest-ranked work that can
  * be viewed frontally from a little way back. Reject shots occluded by the building or the other displays. */
 import { Box3, Layers, Ray, Vector3 } from 'three';
 
@@ -6,6 +7,9 @@ import type { Timeline } from '../src/build/timeline.js';
 import { displayOf, piecesOf } from '../src/model/galleries/display.js';
 import type { GalleryPlacement } from '../src/model/galleries/display.js';
 import type { Gallery } from '../src/model/galleries/index.js';
+import { floorsOf } from '../src/model/galleries/room-hang.js';
+import { doorsOf } from '../src/model/galleries/room-openings.js';
+import { BUILT } from '../src/model/galleries/room-table.js';
 import { SARDIS } from '../src/model/galleries/sardis-plan.js';
 import { inside } from '../src/model/galleries/site.js';
 import type { Site } from '../src/model/galleries/site.js';
@@ -22,6 +26,78 @@ export function pickerFor(t: Timeline): ModelPicker {
   return new ModelPicker(meshes, new GeometryBvhs(), -10, { enabled: false, height: 0 }, new Layers(), (m, i) => t.tagOf(m, i));
 }
 
+/** How far the crosshair's work may be: the card shows within 6 m (src/walk/look.ts). */
+const REACH = { least: 2.4, most: 5.8 } as const;
+/** The rays that judge a picture: across half its width at 16:9 and half its height, in tangents of the angle. */
+const RAYS = { across: [-0.68, -0.51, -0.34, -0.17, 0, 0.17, 0.34, 0.51, 0.68], up: [-0.3, -0.15, 0, 0.15, 0.3] } as const;
+
+/** Across the room: deep, with many works in it and nothing close before the eye; undefined where no such place is free. */
+function roomView(gallery: Gallery, entries: readonly PlaceholderEntry[], placements: readonly GalleryPlacement[], room: ReturnType<Site['room']>, picker: ModelPicker): GalleryView | undefined {
+  const plan = BUILT.get(gallery.number);
+  const first = placements[0];
+  const floor = plan && floorsOf(plan)[0];
+  if (!plan || !first || !floor) return undefined;
+  const y = first.floor;
+  const [x0, z0, x1, z1] = floor;
+  const middle = new Vector3((x0 + x1) / 2, y + 1.3, (z0 + z1) / 2);
+  const inset = Math.min(1, Math.min(x1 - x0, z1 - z0) / 5);
+  const spots: { readonly x: number; readonly z: number; readonly bonus: number }[] = doorsOf(gallery.number).flatMap((d) => [0.45, 0.9].map((off) => {
+    const [a, u] = [d.at + d.side * off, (d.from + d.to) / 2];
+    return d.axis === 'x' ? { x: a, z: u, bonus: 0.5 } : { x: u, z: a, bonus: 0.5 };
+  }));
+  for (const x of [x0 + inset, middle.x, x1 - inset]) for (const z of [z0 + inset, middle.z, z1 - inset]) if (x !== middle.x || z !== middle.z) spots.push({ x, z, bonus: x === middle.x || z === middle.z ? 0 : 0.35 });
+  const works = placements.flatMap((at) => {
+    const entry = entries.find((e) => e.id === at.id);
+    const object = entry && piecesOf(displayOf(entry), at)[0];
+    return entry && object ? [{ id: at.id, entry, point: new Vector3(0, 0.5, 0).applyMatrix4(object.matrix) }] : [];
+  });
+  const sees = (eye: Vector3, point: Vector3, id: number, far: number): boolean => {
+    const hit = picker.hit(new Ray(eye, point.clone().sub(eye).normalize()), { throughTransparent: true, far });
+    return hit?.tag?.kind === 'artwork' && hit.tag.id === String(id);
+  };
+  const body = new Box3();
+  const r = BODY.radius + 0.04;
+  const poses = spots.flatMap(({ x, z, bonus }) => {
+    const eye = new Vector3(x, y + BODY.eye, z);
+    body.min.set(x - r, y + 0.006, z - r);
+    body.max.set(x + r, y + BODY.height + 0.02, z + r);
+    if (!inside(gallery, x, z) || !room.supported(body, y) || room.intersects(body)) return [];
+    const toMiddle = middle.clone().sub(eye).setY(0).normalize();
+    return works.flatMap(({ id, entry, point }) => {
+      const way = point.clone().sub(eye);
+      const distance = way.length();
+      if (distance < REACH.least || distance > REACH.most) return [];
+      const [flat, pitch] = [way.clone().setY(0).normalize(), Math.abs(way.y) / distance];
+      if (pitch > 0.24) return [];
+      const shown = entry.grid !== undefined || sampledWallWork(entry) ? 0.5 : displayOf(entry).form ? 0.3 : 0;
+      return [{ eye, point, id, flat, value: bonus + shown + 1.6 * flat.dot(toMiddle) - 3 * pitch + 0.1 * distance }];
+    });
+  });
+  let best: { readonly value: number; readonly view: GalleryView } | undefined;
+  for (const { eye, point, id, flat, value } of poses.sort((a, b) => b.value - a.value).slice(0, 26)) {
+    if (!sees(eye, point, id, 6)) continue;
+    const ahead = point.clone().sub(eye).normalize();
+    const right = new Vector3(-flat.z, 0, flat.x);
+    const up = right.clone().cross(ahead);
+    let [deep, near, n] = [0, 0, 0];
+    for (const a of RAYS.across) for (const b of RAYS.up) {
+      const hit = picker.hit(new Ray(eye, ahead.clone().addScaledVector(right, a).addScaledVector(up, b).normalize()), { throughTransparent: true, far: 40 });
+      const far = hit?.distance ?? 12;
+      deep += Math.min(12, far);
+      if (far < 1.7) near += 1;
+      n += 1;
+    }
+    const seen = works.filter((w) => {
+      const to = w.point.clone().sub(eye);
+      const depth = to.dot(ahead);
+      return depth > 1 && Math.abs(to.dot(right)) < 0.7 * depth && Math.abs(to.dot(up)) < 0.36 * depth && sees(eye, w.point, w.id, 40);
+    }).length;
+    const score = value + 0.32 * (deep / n) + 0.3 * Math.min(9, seen) - 7 * (near / n);
+    if (best === undefined || score > best.value) best = { value: score, view: { number: gallery.number, title: gallery.title, id, eye: eye.toArray(), target: point.toArray() } };
+  }
+  return best?.view;
+}
+
 export function galleryView(
   gallery: Gallery,
   entries: readonly PlaceholderEntry[],
@@ -30,6 +106,8 @@ export function galleryView(
   picker: ModelPicker,
 ): GalleryView {
   const room = built.room(gallery);
+  const across = roomView(gallery, entries, placements, room, picker);
+  if (across) return across;
   const poses = [];
   for (const [rank, entry] of entries.entries()) {
     const at = placements.find((p) => p.id === entry.id);

@@ -8,8 +8,8 @@ import type { Material } from 'three';
 
 /** The avenue and the park, the plaza, the steps, the front of 1902 with the hall behind it, and the wings to its sides. The hall's king sits out of sight. */
 const AREAS = /^(?:site|plaza|steps|hunt|great-hall(?!-king)|mmw-north|mmw-south)-/;
-/** What a window or two of the wings shows of the galleries' cases, partitions and works. */
-const BEHIND_WINDOWS: ReadonlySet<string> = new Set(['collectionVitrineGlass', 'gallery-finish', 'gallery-partition']);
+/** Through the wings' windows we see cases, works, room linings and even a few labels. */
+const BEHIND_WINDOWS: ReadonlySet<string> = new Set(['collectionVitrineGlass', 'gallery-finish', 'gallery-partition', 'gallery-room']);
 
 /** Whether the step `id` is built first for the opening view. */
 export const opensStep = (id: string): boolean => AREAS.test(id);

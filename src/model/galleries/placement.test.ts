@@ -1,7 +1,7 @@
 /**
  * The actual gallery step in the complete building. Every tagged piece counts, including cases and frames.
- * Partitions have no tag and are checked by their own matrices. Check the full footprint on the map, the
- * support and free volume in the old building, the marked walking routes and all the map's door segments.
+ * Partitions have no tag and are checked by their own matrices, benches and cards by their boxes. Check the full footprint on
+ * the map, the support and free volume in the old building, the marked walking routes and all the map's door segments.
  * The visitor check begins at the menu's place in each room. It does not prove a path there from the Great Hall.
  */
 import { Box3, Matrix4, Vector3 } from 'three';
@@ -19,11 +19,11 @@ import { Walker } from '../../walk/walker.js';
 import { NORTHROP } from '../roche-north/plan.js';
 import { CATALOGUE } from '../collection/catalogue.js';
 import { WALL_GAP } from '../collection/place.js';
-import { clear, openings } from './arrange.js';
+import { clear, halls, openings } from './arrange.js';
 import { CUBICULUM_VIEW } from './cubiculum.js';
 import { ON_PEDESTALS } from '../egypt/entrance.js';
 import { FLOOR } from '../medieval/tones.js';
-import { DECK, ON_SHELF, ON_TABLE, PASSED } from '../medieval/works.js';
+import { DECK, ON_SHELF, ON_TABLE, PASSED, WORKS } from '../medieval/works.js';
 import { displayOf, panelMatrix, piecesOf } from './display.js';
 import type { GalleryPlacement } from './display.js';
 import { galleries } from './index.js';
@@ -32,15 +32,21 @@ import { FINISH, LEVELS } from './levels.js';
 import { GALLERY_OBJECTS } from './objects.js';
 import { inLehman } from './lehman.js';
 import { LEFT, PLACED } from './placed.js';
+import { GALLERY_BENCHES } from './placements.js';
+import { galleryFittingsStep } from './room-fittings.js';
+import { BUILT } from './room-table.js';
 import { contains, inside, Site } from './site.js';
 import { galleryObjectSteps } from './steps.js';
 
 const built = new Timeline(SEQUENCE);
-const rooms = new Map(galleries().map((g) => [g.number, g]));
+const rooms = new Map([...galleries(), ...halls()].map((g) => [g.number, g]));
 const records = new Map(GALLERY_OBJECTS.map((e) => [e.id, e]));
 const placed = [...PLACED.map((p) => p.id), CUBICULUM_VIEW.id, NORTHROP];
 const pieces = new Map<number, Box3[]>();
 const partitions = new Map<string, Box3>();
+const benches: Box3[] = [];
+const cards: Box3[] = [];
+const texts: Box3[] = [];
 for (const step of built.steps.filter((s) => galleryObjectSteps.includes(s.def) || s.def.id === 'engelhard-loggia')) {
   const indices = step.meshes.map(() => 0);
   for (const p of built.restingPieces(step.index)) {
@@ -53,6 +59,13 @@ for (const step of built.steps.filter((s) => galleryObjectSteps.includes(s.def) 
     if (tag?.kind === 'artwork') {
       const id = Number(tag.id);
       pieces.set(id, [...(pieces.get(id) ?? []), p.box]);
+    } else if (step.def === galleryFittingsStep) {
+      if (Array.isArray(mesh.material)) throw new Error('A fitting of two materials');
+      if (mesh.material.name === 'core.galleryOak') benches.push(p.box);
+      else if (mesh.material.name === 'gallery-room' && mesh.instanceColor !== null) {
+        // The last field of the room code distinguishes a wall text from a picture's card.
+        (mesh.instanceColor.getZ(i) === 0 ? cards : texts).push(p.box);
+      } else throw new Error('Unknown fitting ' + mesh.material.name);
     } else {
       if (Array.isArray(mesh.material) || mesh.material.name !== 'gallery-partition') throw new Error('Unlabelled artwork');
       partitions.set(p.matrix.join(','), p.box);
@@ -80,6 +93,11 @@ describe('the hang in numbered galleries', () => {
     expect(additions.length).toBeGreaterThanOrEqual(12);
     expect(additions.filter((e) => !pieces.has(e.id)).map((e) => e.id)).toEqual([]);
     expect(visits.some((v) => v.number === number)).toBe(true);
+  });
+
+  it('keeps all the medieval works fitted to the room, including what stands on raised decks in 303', () => {
+    expect(Object.keys(WORKS).map(Number).filter((id) => !pieces.has(id))).toEqual([]);
+    for (const id of [...ON_SHELF, ...ON_TABLE]) expect(PLACED.find((p) => p.id === id)?.floor, String(id)).toBeCloseTo(TOPS.get(id) ?? -1, 6);
   });
 
   it('accounts for every source object exactly once, without duplicating the existing collection', () => {
@@ -144,6 +162,36 @@ describe('the hang in numbered galleries', () => {
         for (const other of boxes) if (b.intersectsBox(other.box)) flag('overlap with ' + String(other.id));
         boxes.push({ id: at.id, box: b });
       }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  it('sets each bench on its room\'s floor, and it and each card clear of the model, the doors, the routes and the works', () => {
+    const site = new Site(new Timeline(SEQUENCE.filter((s) => !galleryObjectSteps.includes(s))));
+    const works = [...pieces].map(([id, own]) => ({ id, box: own.reduce((all, p) => all.union(p), new Box3()) }));
+    const failures: string[] = [];
+    expect(benches).toHaveLength(GALLERY_BENCHES.length);
+    GALLERY_BENCHES.forEach(([number, x, z, floor], i) => {
+      const [g, b] = [rooms.get(number), benches[i]];
+      if (!g || !b) throw new Error('Missing gallery or bench ' + number);
+      const flag = (why: string): void => { failures.push('bench ' + number + ' ' + why); };
+      if (Math.hypot((b.min.x + b.max.x) / 2 - x, (b.min.z + b.max.z) / 2 - z) > 1e-4 || Math.abs(b.min.y - floor) > 1e-5) flag('elsewhere');
+      const room = site.room(g);
+      if (!contains(g, b)) flag('outside room');
+      if (!room.supported(b, floor)) flag('missing slab');
+      if (!clear(b, floor, openings(g), false)) flag('door or route');
+      const volume = b.clone();
+      volume.min.y += 0.02;
+      if (room.intersects(volume)) flag('inside building fabric');
+      for (const w of works) if (w.box.intersectsBox(b)) flag('overlap with ' + String(w.id));
+    });
+    // A card hangs beside each picture on a wall of a room that ./room-shell.ts builds.
+    expect(cards).toHaveLength(PLACED.filter((p) => { const e = records.get(p.id); return e !== undefined && p.panel !== true && BUILT.has(e.gallery) && displayOf(e).entry.display === 'wall'; }).length);
+    for (const c of cards) for (const w of works) if (w.box.intersectsBox(c)) failures.push('card over ' + String(w.id));
+    expect(texts.length).toBeGreaterThan(0);
+    for (const t of texts) {
+      for (const w of works) if (w.box.intersectsBox(t)) failures.push('text over ' + String(w.id));
+      if (cards.some((c) => c.intersectsBox(t))) failures.push('text over a card at ' + t.min.toArray().join(','));
     }
     expect(failures).toEqual([]);
   });

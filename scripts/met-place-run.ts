@@ -5,12 +5,15 @@
 import { NORTHROP } from '../src/model/roche-north/plan.js';
 import { SEQUENCE } from '../src/build/sequence.js';
 import { Timeline } from '../src/build/timeline.js';
-import { arrange } from '../src/model/galleries/arrange.js';
+import { arrange, halls } from '../src/model/galleries/arrange.js';
 import { CUBICULUM_VIEW, cubiculum } from '../src/model/galleries/cubiculum.js';
 import type { GalleryPlacement, GalleryView } from '../src/model/galleries/display.js';
+import type { Bench } from '../src/model/galleries/room-hang.js';
 import { galleries } from '../src/model/galleries/index.js';
 import { GALLERY_OBJECTS } from '../src/model/galleries/objects.js';
-import { GALLERY_LEFT, GALLERY_PLACEMENTS, GALLERY_VIEWS } from '../src/model/galleries/placements.js';
+import { WORKS } from '../src/model/medieval/works.js';
+import { GALLERY_BENCHES, GALLERY_LEFT, GALLERY_PLACEMENTS, GALLERY_VIEWS } from '../src/model/galleries/placements.js';
+import { BUILT } from '../src/model/galleries/room-table.js';
 import { Site } from '../src/model/galleries/site.js';
 import { galleryView, pickerFor } from './gallery-views.js';
 import { buildExhibit, GALLERY_STEP_PREFIX } from '../src/model/galleries/steps.js';
@@ -22,8 +25,10 @@ function coordinates(value: GalleryPlacement | GalleryView): string {
     typeof v === 'number' && key !== 'facing' ? Number(v.toFixed(9)) : v);
 }
 
-/** Egypt's galleries: much of what stands in them was set where photographs show it, piece by piece. */
-const byHand = (gallery: string): boolean => /^1[0-3]\d$/.test(gallery);
+/** Egypt's installations and the medieval displays (including the shelf, tables and case in 303 and 304)
+ * use the positions of the architecture that holds them. See src/model/medieval/works.ts. */
+const medieval = new Set(GALLERY_OBJECTS.filter((e) => WORKS[e.id] !== undefined).map((e) => e.gallery));
+const byHand = (gallery: string): boolean => /^1[0-3]\d$/.test(gallery) || medieval.has(gallery);
 
 /** The whole file anew; of the rooms, those `only` names, or all but those hung by hand. */
 export function generate(only: ReadonlySet<string> = new Set()): string {
@@ -35,20 +40,23 @@ export function generate(only: ReadonlySet<string> = new Set()): string {
   }
   const placed: GalleryPlacement[] = [];
   const left: number[] = [];
+  const benches: (readonly [gallery: string, ...Bench])[] = [];
   const lines: string[] = [];
   const keeps = new Set<string>();
   let rooms = 1; // The cubiculum is an architectural installation, built separately.
-  for (const g of galleries()) {
-    const entries = byGallery.get(g.number);
+  // The halls without a number come after them, for their benches.
+  for (const g of [...galleries(), ...halls()]) {
+    const entries = byGallery.get(g.number) ?? (BUILT.has(g.number) ? [] : undefined);
     if (!entries) continue;
     const mine = new Set(entries.map((e) => e.id));
     const kept = only.size > 0 ? !only.has(g.number) : byHand(g.number);
     const got = kept
-      ? { placements: GALLERY_PLACEMENTS.filter((p) => mine.has(p.id)), left: GALLERY_LEFT.filter((id) => mine.has(id)) }
+      ? { placements: GALLERY_PLACEMENTS.filter((p) => mine.has(p.id)), left: GALLERY_LEFT.filter((id) => mine.has(id)), benches: GALLERY_BENCHES.filter(([number]) => number === g.number).map(([, ...bench]) => bench) }
       : arrange(site, g, entries);
     if (kept) keeps.add(g.number);
     placed.push(...got.placements);
     left.push(...got.left);
+    benches.push(...got.benches.map((bench) => [g.number, ...bench] as const));
     if (got.placements.length) {
       rooms++;
       lines.push('  ' + got.placements.map((p) => coordinates(p) + ',').join(' '));
@@ -88,6 +96,11 @@ export function generate(only: ReadonlySet<string> = new Set()): string {
     '',
     'export const GALLERY_VIEWS: readonly GalleryView[] = [',
     ...views.flatMap((_, i) => i % 8 === 0 ? ['  ' + views.slice(i, i + 8).join(', ') + ','] : []),
+    '];',
+    '',
+    '/** The benches of the rooms: gallery, X, Z, floor, and 1 for one that lies along X. */',
+    "export const GALLERY_BENCHES: readonly (readonly [gallery: string, x: number, z: number, floor: number, alongX: 0 | 1])[] = [",
+    ...benches.flatMap((_, i) => i % 10 === 0 ? ['  ' + benches.slice(i, i + 10).map((b) => JSON.stringify(b)).join(', ') + ','] : []),
     '];',
     '',
     '/** Objects with no suitable place in their own gallery. */',

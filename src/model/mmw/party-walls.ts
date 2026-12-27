@@ -65,6 +65,12 @@ const PETRIE_CORRIDOR_WIDTH = 1.77;
  */
 export const PETRIE_PASSAGE: Passage = { a: COURT_X0 - COURT_WALL - PETRIE_CORRIDOR_WIDTH, b: COURT_X0 - COURT_WALL, y0: LEVEL_1, y1: LEVEL_1 + DOORWAY_HEIGHT };
 
+/**
+ * The way from the Greek and Roman galleries into the Rockefeller Wing: the map's doorway between galleries 340 and 341, 4.8 m wide. Without it nothing in that
+ * wing, and with roche-south/doorways.ts nothing in the Kravis and Wallace Wings' main floor beyond it, was reached from the older galleries.
+ */
+export const ROCKEFELLER_PASSAGE: Passage = { a: -99.39, b: -94.55, y0: LEVEL_1, y1: LEVEL_1 + DOORWAY_HEIGHT };
+
 const SACKLER_X118: Party = { x0: 118.0, z0: -96.0, x1: 118.0, z1: -41.3, out: '+x', top: MORGAN_PARAPET_Y };
 const AMERICAN_Z96: Party = { x0: 49.4, z0: -96.0, x1: 118.0, z1: -96.0, out: '-z', top: MORGAN_PARAPET_Y, passage: ENGELHARD_PASSAGE };
 const ROCKEFELLER_X88: Party = { x0: -88.1, z0: SOUTH_LINK.z0, x1: -88.1, z1: -38.5, out: '-x', top: LINK_TIER.top };
@@ -85,7 +91,7 @@ const COURT_SLOPE_FOOT_Y = 20.3;
 export const NORTH_PARTY: readonly Party[] = [{ x0: 118.0, z0: -41.3, x1: 153.13, z1: -41.3, out: '-z', top: SACKLER_GUTTER_Y, passage: DENDUR_EAST_WALK }, SACKLER_X118, AMERICAN_Z96];
 
 /** South campaign: against the Kravis Wing (Z −64.94, SOUTH_LINK.z0) and the Rockefeller Wing (X −88.1 and Z −38.5). */
-export const SOUTH_PARTY: readonly Party[] = [KRAVIS_LINE, ROCKEFELLER_X88, { x0: -151.61, z0: -38.5, x1: -88.1, z1: -38.5, out: '-z', top: END_PARAPET_Y }];
+export const SOUTH_PARTY: readonly Party[] = [KRAVIS_LINE, ROCKEFELLER_X88, { x0: -151.61, z0: -38.5, x1: -88.1, z1: -38.5, out: '-z', top: END_PARAPET_Y, passage: ROCKEFELLER_PASSAGE }];
 
 /**
  * 1978–1980: the Dendur hall's glass roof and the Engelhard Court's slope (20.05 at Z −96) stand over the Morgan wing's parapet; its walls rise to them.

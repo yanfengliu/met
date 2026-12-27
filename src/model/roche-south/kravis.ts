@@ -222,16 +222,7 @@ function court(kit: Kit): void {
   kit.add(UNIT_BOX, palette.limestone, boxAt([COURT_X0 - COURT_WALL, STRIP_FOOT_Y, PARK_STRIP.z1], [COURT_X0 + 0.25, PETRIE_EAVE_Y, Z_EAST]));
 }
 
-/** Main-floor galleries 549–556, the café and the second floor's galleries (map, rectangular rooms). */
-const MAIN_ROOMS: readonly Room[] = [
-  [-88.13, -137.08, -61.44, -126.34],
-  [-88.13, -126.34, -82.28, -111.84],
-  [-88.13, -95.73, -75.04, -74.95],
-  [-82.29, -126.35, -75.03, -111.84],
-  [-75.04, -106.19, -66.14, -95.73],
-  [-75.04, -95.74, -66.14, -74.96],
-  [-75.03, -126.35, -66.14, -106.18],
-];
+/** The second floor's exhibition galleries (map, rectangular rooms); the main floor's rooms, 549 to 556, are ../galleries/room-shell.ts's. */
 const UPPER_ROOMS: readonly Room[] = [
   [-88.13, -137.09, -62.59, -75.53],
   [-88.12, -74.38, -62.59, Z_EAST],
@@ -239,9 +230,6 @@ const UPPER_ROOMS: readonly Room[] = [
 
 function galleries(kit: Kit): void {
   const box: Room = [X0, Z_IN, COURT_X0 - COURT_WALL, Z_EAST];
-  clipEdges(sharedEdges(MAIN_ROOMS), box).forEach((edge) => {
-    for (const m of partitionBoxes(edge, { y0: MAIN_FLOOR_Y, y1: ROCHE_SECOND_FLOOR_Y - SLAB, openingHeight: 4.0 })) kit.add(UNIT_BOX, palette.plaster, m);
-  });
   clipEdges(sharedEdges(UPPER_ROOMS, 1.5, 1.4), box).forEach((edge) => {
     for (const m of partitionBoxes(edge, { y0: ROCHE_SECOND_FLOOR_Y, y1: KRAVIS_ROOF_Y - SLAB, openingHeight: 3.6 })) kit.add(UNIT_BOX, palette.plaster, m);
   });

@@ -13,7 +13,7 @@ import { FOOTING_DEPTH, LEVEL_G, OUTER_WALL, PARTITION, SLAB, SOUTH_LINK } from 
 import { buildJaharis, jaharisWall } from './jaharis.js';
 import { MAP_WALLS } from './plan-data.js';
 import { addBox, boxMatrix, UNDERGROUND } from './shapes.js';
-import { insideAny, subtract } from './wings.js';
+import { ARMOR_COURT, ASTOR_COURT, ROMAN_COURT, insideAny, subtract } from './wings.js';
 import type { Rect, Storey, Wing } from './wings.js';
 
 /** Interior masonry partitions on the map's room lines, centred on them. E: the section cut reads them as solid. The collection hangs a relief on one (src/model/collection/spaces-b.ts). */
@@ -63,7 +63,14 @@ function wallTop(wing: Wing, index: number, storey: Storey, x: number, z: number
   return storey.top;
 }
 
-/** Interior walls on the floor map's lines, storey by storey. */
+/** The courts, and on the second floor the well over the Roman court, which are finished by hand inside the walls that stand on their lines. */
+const COURTS: readonly Rect[] = [ASTOR_COURT, ROMAN_COURT, ARMOR_COURT, [-132.1, -25.6, -106.5, -9.65]];
+const roundCourt = (x: number, z: number): boolean => COURTS.some(([x0, z0, x1, z1]) => {
+  const near = (v: number, ...lines: readonly number[]): boolean => lines.some((line) => Math.abs(v - line) < 0.3);
+  return (near(x, x0, x1) && z > z0 - 0.3 && z < z1 + 0.3) || (near(z, z0, z1) && x > x0 - 0.3 && x < x1 + 0.3);
+});
+
+/** Interior walls on the floor map's lines, storey by storey. On the galleries' floors only those round the courts: the others are the rooms' own (../galleries/room-shell.ts). */
 export function buildPartitions(kit: Kit, wings: readonly Wing[], skip: readonly Rect[] = []): void {
   wings.forEach((wing) => {
     const walls = MAP_WALLS[wing.block];
@@ -74,6 +81,7 @@ export function buildPartitions(kit: Kit, wings: readonly Wing[], skip: readonly
         const mx = (x0 + x1) / 2;
         const mz = (z0 + z1) / 2;
         if (insideAny(skip, mx, mz) || egyptian(wing.block, storey.level, mx, mz)) continue;
+        if (['1', '1M', '2'].includes(storey.level) && !roundCourt(mx, mz)) continue;
         const top = wallTop(wing, s, storey, mx, mz);
         const half = PARTITION / 2;
         const box = x0 === x1 ? [x0 - half, storey.y, Math.min(z0, z1), x0 + half, top, Math.max(z0, z1)] as const : [Math.min(x0, x1), storey.y, z0 - half, Math.max(x0, x1), top, z0 + half] as const;

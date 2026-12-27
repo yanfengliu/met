@@ -11,14 +11,31 @@ import { PAINTING_ROOMS, floorOf } from '../core/gallery-plan.js';
 import { COURT_AXIS_Z } from '../roche-north/plan.js';
 import { clearAt } from '../collection/clearances.js';
 import type { PlaceholderEntry } from '../collection/types.js';
-import { displayOf, extent, PANEL_DEPTH, PANEL_MARGIN, panelHeight } from './display.js';
+import { displayOf, extent, ORGAN, PANEL_DEPTH, PANEL_MARGIN, panelHeight } from './display.js';
 import type { GalleryPlacement } from './display.js';
-import { FLOOR_MAPS } from './index.js';
+import { furnitureOf } from './furniture.js';
+import { FLOOR_MAPS, polygonHolds } from './index.js';
+import { FINISH } from './levels.js';
+import { HALLS } from './room-finishes.js';
+import { alongWalls, benchesOf, fair, floorsOf, hangRows, hides, inLines, waysIn, type Bench, type Desk, type Hides, type Work } from './room-hang.js';
+import { doorsOf } from './room-openings.js';
+import { BUILT, type Room as Built } from './room-table.js';
+import { facesOf } from './room-types.js';
 import { CENTRE, SARDIS } from './sardis-plan.js';
 import { bounds, contains, inside } from './site.js';
 import type { Gallery } from './index.js';
-import type { Room, Site } from './site.js';
+import type { Room, Site, WallFace } from './site.js';
 import { unshown } from './wall-work.js';
+
+/** A few exhibition halls and the lounge have names instead of gallery numbers.
+ * Their benches still need a check against the outline, floor and routes. */
+export function halls(): Gallery[] {
+  return HALLS.map(({ name, floor, at }) => {
+    const room = FLOOR_MAPS[floor].rooms.find((r) => r.category !== 'area' && r.type !== 'floor' && r.name !== null && r.parts.some((p) => polygonHolds(p, ...at)));
+    if (!room) throw new Error('No floor map for ' + name);
+    return { floor, number: name, title: room.title, parts: room.parts };
+  });
+}
 
 interface Opening {
   readonly x: number;
@@ -98,6 +115,9 @@ function rails(room: Room, y: number): Rail[] {
     r.hi = Math.min(r.hi, roomBox.max[axis]) - 0.08;
     if (r.hi - r.lo >= 0.25) list.push(r);
   };
+  for (const { axis, at, side, lo, hi, foot, top } of room.faces) {
+    if (foot < y + 0.3 && top > y + 2.25) add({ acrossX: axis === 'z', sign: side, face: at, lo, hi, height: top - y, panel: false });
+  }
   for (const wall of room.walls) {
     if (wall.min.y > y + 0.3 || wall.max.y < y + 2.25) continue;
     for (const acrossX of [true, false]) {
@@ -105,7 +125,9 @@ function rails(room: Room, y: number): Rail[] {
       const side = acrossX ? 'z' : 'x';
       const lo = wall.min[axis];
       const hi = wall.max[axis];
-      if (hi - lo < 0.6 || wall.max[side] - wall.min[side] > 2) continue;
+      // A face without thickness is one of a room's own, above.
+      const thick = wall.max[side] - wall.min[side];
+      if (hi - lo < 0.6 || thick > 2 || thick < 1e-3) continue;
       for (const sign of [-1, 1]) {
         const face = (sign > 0 ? wall.max : wall.min)[side];
         add({ acrossX, sign, face, lo, hi, height: wall.max.y - y, panel: false });
@@ -144,46 +166,132 @@ const passagesOf = (number: string): Box3[] =>
     return new Box3(new Vector3(x0, -Infinity, z0), new Vector3(x1, Infinity, z1));
   });
 
+/** A work on the floor of a room has this many square metres of it at least (a choice): where a gallery's records are more, the first in their order stand there. */
+const ELBOW = 4;
+
 export interface Arranged {
   readonly placements: GalleryPlacement[];
   readonly left: number[];
+  readonly benches: readonly Bench[];
 }
+
+/** Whether one of two boxes hangs clear over the other. */
+const stacked = (a: Box3, b: Box3): boolean => a.min.y > b.max.y + 0.08 || b.min.y > a.max.y + 0.08;
 
 export function arrange(site: Site, gallery: Gallery, all: readonly PlaceholderEntry[]): Arranged {
   const entries = all.filter((e) => !unshown(e));
   const room = site.room(gallery);
   const cells = site.cells(room);
   const y = cells[0]?.y;
-  if (y === undefined) return { placements: [], left: all.map((e) => e.id) };
+  if (y === undefined) return { placements: [], left: all.map((e) => e.id), benches: [] };
   const passages = passagesOf(gallery.number);
-  const doors = openings(gallery);
-  const centre = bounds(gallery).getCenter(new Vector3());
-  const runs = rails(room, y);
+  // A built room's own doorways: the building has some that the map draws elsewhere.
+  const own = doorsOf(gallery.number).map(({ axis, at, from, to }): Opening => (axis === 'x' ? { x: at, z: from, dx: 0, dz: to - from } : { x: from, z: at, dx: to - from, dz: 0 }));
+  const doors = [...openings(gallery), ...own];
   const placements: GalleryPlacement[] = [];
   const used: { box: Box3; wall: boolean }[] = [];
-  const displays = entries.map((entry) => {
+  const works = entries.map((entry): Work => {
     const d = displayOf(entry);
     const box = extent(d);
-    const size = box.getSize(new Vector3());
-    return { entry: d.entry, box, size };
+    return { entry: d.entry, box, size: box.getSize(new Vector3()) };
   });
-  const hung = displays.filter((d) => d.entry.display === 'wall').sort((a, b) => b.size.x - a.size.x);
-  const standing = displays.filter((d) => d.entry.display !== 'wall').sort((a, b) => b.size.x * b.size.z - a.size.x * a.size.z);
-  const fits = (b: Box3, wall: boolean): boolean => {
-    // Keep the full span of the three Linden Hall lights clear from the
-    // arcade. A free floor cell can otherwise conceal the entire window.
-    if (gallery.number === '701' && b.min.z < COURT_AXIS_Z + 3.72 && b.max.z > COURT_AXIS_Z - 3.72) return false;
-    if (passages.some((p) => p.intersectsBox(b))) return false;
-    if (BEHIND_THE_FRONT.has(gallery.number) && b.min.x < FRONT_INNER_X) return false;
-    if (used.some((u) => gap(u.box, b) < (u.wall && wall ? 0.12 : 0.82))) return false;
-    if (!contains(gallery, b) || !clear(b, y, doors, wall)) return false;
-    const body = b.clone();
-    body.min.y += 0.001;
-    return !room.intersects(body) && room.supported(b, y);
+  const desk: Desk = {
+    floor: y,
+    fits: (b, wall) => {
+      // Keep the full span of the three Linden Hall lights clear from the
+      // arcade. A free floor cell can otherwise conceal the entire window.
+      if (gallery.number === '701' && b.min.z < COURT_AXIS_Z + 3.72 && b.max.z > COURT_AXIS_Z - 3.72) return false;
+      if (passages.some((p) => p.intersectsBox(b))) return false;
+      if (BEHIND_THE_FRONT.has(gallery.number) && b.min.x < FRONT_INNER_X) return false;
+      if (used.some((u) => gap(u.box, b) < (u.wall && wall ? 0.12 : 0.82) && !(u.wall !== wall && stacked(u.box, b)))) return false;
+      if (!contains(gallery, b) || !clear(b, y, doors, wall)) return false;
+      const body = b.clone();
+      body.min.y += 0.001;
+      return !room.intersects(body) && room.supported(b, y);
+    },
+    put: ({ entry }, at, box) => {
+      placements.push({ id: entry.id, ...at, floor: y });
+      used.push({ box, wall: entry.display === 'wall' });
+    },
   };
+  // Whole historic rooms are architectural fit-out, not portable objects on plinths.
+  const hung = works.filter((d) => d.entry.display === 'wall').sort((a, b) => b.size.x - a.size.x);
+  const standing = works.filter((d) => d.entry.display !== 'wall' && !/^period room/i.test(d.entry.objectName)).sort((a, b) => b.size.x * b.size.z - a.size.x * a.size.z);
+  const candidates = cells.filter((c) => doorDistance(doors, c.x, c.z) >= 1.02 && clearAt(c.x, c.z, y, 0.18));
+  const built = BUILT.get(gallery.number);
+  let benches: Bench[] = [];
+  if (built !== undefined && Math.abs(built.floor - y) < FINISH) {
+    const lanes = waysIn(doorsOf(gallery.number), y);
+    const sight = hides(doorsOf(gallery.number), built);
+    // The organ is what a visitor comes to 683 for, and it stands where ../mmw/armor-organ.ts draws it.
+    const hide: Hides = (work, box) => (work.entry.id === ORGAN ? 0 : sight(work, box));
+    const most = built.parts.map(facesOf).reduce((sum, [x0, z0, x1, z1]) => sum + Math.max(0, x1 - x0) * Math.max(0, z1 - z0), 0) / ELBOW;
+    const ranked = entries.flatMap((e) => standing.find((w) => w.entry.id === e.id) ?? []);
+    const first = new Set(ranked.slice(0, most));
+    const rest = layOut(built, room, hung, standing.filter((w) => first.has(w)), desk, used, lanes, hide, (work) => searchFloor(gallery, room, candidates, [work], desk, used, lanes, hide, true).length === 0);
+    // A room with walls of its own needs no boards.
+    searchWalls(gallery, room, rails(room, y).filter((r) => !r.panel), rest.hung, desk);
+    searchFloor(gallery, room, candidates, rest.standing, desk, used, lanes, hide);
+    const stood = (): number => ranked.filter((w) => placements.some((p) => p.id === w.entry.id)).length;
+    for (const work of ranked) if (!first.has(work) && stood() + 1 <= most) searchFloor(gallery, room, candidates, [work], desk, used, lanes, hide);
+    // An empty room is one whose works are away.
+    if (placements.length > 0 || all.length === 0) benches = benchesOf(built, doorsOf(gallery.number), y, stood(), (b) => !used.some((u) => u.box.intersectsBox(b)) && contains(gallery, b) && clear(b, y, doors, true) && !room.intersects(b));
+  } else {
+    searchWalls(gallery, room, rails(room, y), hung, desk);
+    searchFloor(gallery, room, candidates, standing, desk, used);
+  }
+  const done = new Set(placements.map((p) => p.id));
+  return { placements, left: all.filter((e) => !done.has(e.id)).map((e) => e.id), benches };
+}
 
+/** The walls that look into a room, each only as far as the room goes. */
+function wallsOf(built: Built, room: Room): WallFace[] {
+  return room.faces.flatMap((face): WallFace[] => {
+    const out = face.at + face.side * 0.5;
+    const spans = built.parts.flatMap(([x0, z0, x1, z1]) => {
+      const [a, b, lo, hi] = face.axis === 'x' ? [x0, x1, z0, z1] : [z0, z1, x0, x1];
+      return out > a && out < b && hi > face.lo && lo < face.hi ? [[Math.max(lo, face.lo), Math.min(hi, face.hi)] as const] : [];
+    });
+    if (spans.length === 0) return [];
+    return [{ ...face, lo: Math.min(...spans.map(([lo]) => lo)), hi: Math.max(...spans.map(([, hi]) => hi)) }];
+  });
+}
+
+/** What stands with its back to a wall: furniture but for tables, long friezes and the tall flat things of a house, doors and panels, mirrors, clocks, beds and stoves, which would hide a room from its middle. */
+const backed = ({ entry, size }: Work): boolean => {
+  if (furnitureOf(entry) !== undefined) return !/table/i.test(entry.objectName);
+  if (entry.display !== 'vitrine' && size.y > 1.25 && size.x > 1.5 && size.z < 0.6) return true;
+  const block = entry.kind === 'plinth' || entry.kind === 'slab';
+  return block && entry.display !== 'vitrine' && size.y > 1.4 && size.z < 2.4 && !/column|stair|gong|chariot|pedestal|fountain|sarcophag|coffin/i.test(entry.objectName);
+};
+
+/** The works in rows and lines (./room-hang.ts), and those that found no place there. */
+function layOut(built: Built, room: Room, hung: readonly Work[], standing: readonly Work[], desk: Desk, used: readonly { readonly box: Box3 }[], lanes: readonly Box3[], hide: Hides, seek: (work: Work) => boolean): { readonly hung: Work[]; readonly standing: Work[] } {
+  const ways = doorsOf(built.name);
+  const faces = wallsOf(built, room);
+  const unhung = hangRows(hung, faces, ways, built, desk);
+  const pictures = used.map((u) => u.box);
+  // Gallery 160 has a centre of its own: the search sets it first and the rest round it.
+  if (standing.some((w) => w.entry.id === SARDIS)) return { hung: unhung, standing: [...standing] };
+  const floors = floorsOf(built);
+  const areas = floors.map(([x0, z0, x1, z1]) => (x1 - x0) * (z1 - z0));
+  let open = [...alongWalls(standing.filter(backed), faces, lanes, desk, pictures, hide), ...standing.filter((w) => !backed(w))];
+  const over: Work[] = [];
+  // Each stretch of floor takes its share of the works, the largest first.
+  floors.forEach((floor, i) => {
+    const share = Math.round((open.length * (areas[i] ?? 0)) / areas.slice(i).reduce((sum, a) => sum + a, 0));
+    over.push(...inLines(open.slice(0, share), floor, lanes, desk, pictures.length > 0, hide, seek));
+    open = open.slice(share);
+  });
+  return { hung: unhung, standing: [...over, ...open] };
+}
+
+/** Hang each work in the longest free stretch that takes it. */
+function searchWalls(gallery: Gallery, room: Room, runs: Rail[], hung: readonly Work[], desk: Desk): void {
+  const y = desk.floor;
   // Work outwards from the middle of each free stretch, splitting the chosen stretch around the frame.
-  for (const { entry, size, box } of hung) {
+  for (const work of hung) {
+    const { size, box } = work;
     runs.sort((a, b) => Number(a.panel) - Number(b.panel) || b.hi - b.lo - (a.hi - a.lo));
     search: for (const r of runs) {
       const half = size.x / 2 + (r.panel ? PANEL_MARGIN : 0);
@@ -194,12 +302,11 @@ export function arrange(site: Site, gallery: Gallery, all: readonly PlaceholderE
         const u = (r.lo + r.hi) / 2 + Math.min(spare, Math.ceil(j / 2) * 0.15) * (j % 2 === 0 ? 1 : -1);
         const at = along(r, u, 0, y);
         const b = new Box3().setFromPoints([along(r, u - half, r.panel ? -PANEL_DEPTH : box.min.z, y + (r.panel ? 0 : box.min.y)), along(r, u + half, box.max.z, y + height)]);
-        if (!fits(b, !r.panel)) continue;
+        if (!desk.fits(b, !r.panel)) continue;
         const eye = along(r, u, box.max.z + 0.85, y);
         const view = new Box3().setFromPoints([along(r, u - 0.25, box.max.z, y + 0.01), along(r, u + 0.25, box.max.z + 1.18, y + 2)]);
         if (!inside(gallery, eye.x, eye.z) || !room.supported(view, y) || room.intersects(view)) continue;
-        placements.push({ id: entry.id, x: at.x, z: at.z, floor: y, facing: angle(r), ...(r.panel ? { panel: true } : {}) });
-        used.push({ box: b, wall: true });
+        desk.put(work, { x: at.x, z: at.z, facing: angle(r), ...(r.panel ? { panel: true } : {}) }, b);
         const margin = half + 0.17;
         runs.push({ ...r, lo: u + margin });
         r.hi = u - margin;
@@ -207,21 +314,24 @@ export function arrange(site: Site, gallery: Gallery, all: readonly PlaceholderE
       }
     }
   }
+}
 
-  const candidates = cells.filter((c) => doorDistance(doors, c.x, c.z) >= 1.02 && clearAt(c.x, c.z, y, 0.18));
-  for (const { entry, size } of standing) {
+/** Stand each work where most is free round it, in the ways in from the doors (`lanes`) last, or with `strict` not at all, and give back those without a place or that hide the room wherever they stand. */
+function searchFloor(gallery: Gallery, room: Room, candidates: readonly Vector3[], standing: readonly Work[], desk: Desk, used: readonly { readonly box: Box3 }[], lanes: readonly Box3[] = [], hide: Hides = () => 0, strict = false): Work[] {
+  const y = desk.floor;
+  const centre = bounds(gallery).getCenter(new Vector3());
+  const left: Work[] = [];
+  for (const work of standing) {
+    const { entry, size } = work;
     // The two views along the Greek galleries put the Sardis column at
     // the crossing. Test its measured position before filling the sides.
     if (entry.id === SARDIS) {
       const { x, z } = CENTRE;
       const box = new Box3(new Vector3(x - size.z / 2, y, z - size.x / 2), new Vector3(x + size.z / 2, y + size.y, z + size.x / 2));
-      if (!fits(box, false)) throw new Error('The Artemis column has lost its central position in Gallery 160');
-      placements.push({ id: SARDIS, x, z, floor: y, facing: Math.PI / 2 });
-      used.push({ box, wall: false });
+      if (!desk.fits(box, false)) throw new Error('The Artemis column has lost its central position in Gallery 160');
+      desk.put(work, { x, z, facing: Math.PI / 2 }, box);
       continue;
     }
-    // Whole historic rooms are architectural fit-out, not portable objects on plinths.
-    if (/^period room/i.test(entry.objectName)) continue;
     let best: { b: Box3; c: Vector3; facing: number } | undefined;
     let score = -Infinity;
     for (const c of candidates) {
@@ -239,8 +349,12 @@ export function arrange(site: Site, gallery: Gallery, all: readonly PlaceholderE
         const distance = Math.hypot(dx, dz);
         // Keep the room's principal aisle open. Small cases follow the side runs before occupying the middle.
         const edge = Math.max(Math.abs(dx), Math.abs(dz));
-        const value = space - 0.035 * distance + (entry.display === 'vitrine' ? 0.12 * Math.min(edge, 5) : 0) - (turn === toward ? 0 : 0.18);
-        if (value <= score || !fits(b, false)) continue;
+        const inWay = lanes.some((lane) => lane.intersectsBox(b));
+        if (inWay && strict) continue;
+        const hidden = hide(work, b);
+        if (!fair(work, hidden)) continue;
+        const value = space - 4 * hidden - 0.035 * distance + (entry.display === 'vitrine' ? 0.12 * Math.min(edge, 5) : 0) - (turn === toward ? 0 : 0.18) - (inWay ? 9 : 0);
+        if (value <= score || !desk.fits(b, false)) continue;
         const walk = b.clone().expandByVector(new Vector3(0.38, 0, 0.38));
         walk.min.y = y + 0.015;
         walk.max.y = Math.max(walk.max.y, y + 2);
@@ -249,11 +363,8 @@ export function arrange(site: Site, gallery: Gallery, all: readonly PlaceholderE
         best = { b, c, facing: turn * Math.PI / 2 };
       }
     }
-    if (best) {
-      placements.push({ id: entry.id, x: best.c.x, z: best.c.z, floor: y, facing: best.facing });
-      used.push({ box: best.b, wall: false });
-    }
+    if (best) desk.put(work, { x: best.c.x, z: best.c.z, facing: best.facing }, best.b);
+    else left.push(work);
   }
-  const done = new Set(placements.map((p) => p.id));
-  return { placements, left: all.filter((e) => !done.has(e.id)).map((e) => e.id) };
+  return left;
 }

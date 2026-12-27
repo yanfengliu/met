@@ -134,6 +134,14 @@ On axis, at the foot of the steps and from below the arch, the fluted columns no
 
 The comparison with Schneider 2019 in the separate build gave a minimum of 71% of the photograph's detail by the fourteen measurements. Thirteen tone checks passed within 7.62%. The exempt niche wall was 27.46% too dark. The detail on the brackets softened at a distance to reduce flicker. The separate build added 44,788 triangles, three meshes and 39.4 ms in the fastest of four cold runs each way. The combined page drew six entrance views without a browser error. Type checking, lint, build and 31 of 32 focused checks passed. The old Hunt allowance of 650,000 triangles was still short at 827,518. Check the share again after fitting the galleries.
 
+The outside arches now meet the returns at exact intersections. Node, Chrome on its own and a worker in Chrome all gave the same 716 nonempty triangles and the same positions and indices for each tympanum. Hunt fell to 827,242 triangles. Caching the fit of each build and skipping settled contacts saved 0.10 to 0.17 ms on the page thread in the hall. In the isolated two runs the step checks and all 153 parts and 73 sheets matched. The aim of saving 0.30 ms was missed.
+
+### The rooms
+
+The survey of 1,640,488 lines found 328 rooms and passages, 892 partitions and 964 linings. The first walk to Engelhard Court stopped against a new wall. It now goes through a doorway opposite 370 and behind the end of the partition between 373 and 374. The added doorway is inferred. The survey puts the floor finish 8 mm above its support. The automatic hang now leaves the medieval works that sit on hand-built shelves and tables in place as well as those in Egypt. A check catches a missing work by ID. The map and the building disagree in 302 and 705. Neither offers a place to stand a work.
+
+Before replacing the simple solids, the new hang put 4,261 works in 357 galleries. The fittings look up the 951 doors by room. Positions, colours and geometry matched with and without the index. Eighteen visits from the menu showed no page error at 1600 × 900. In 545 two finishes fight for a jamb and in the passage toward 370 a case printed italic tags. Type checking, lint and the focused walk, placement, opening and room checks passed. After recording the new count of declared sheets, all ten closure checks passed too. The slowest one took 52.5 s on this loaded machine, far over the desired 10 s.
+
 ## State inherited on 26 December
 
 Written on 2026-12-26 for whoever takes this up. Rounds 1 to 24 are committed, nothing is pushed, and the museum is not finished: in the first review all three reviewers told the render from the photograph in all five pairs.
