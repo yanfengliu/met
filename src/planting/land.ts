@@ -206,6 +206,9 @@ const PARK_LEVELS: readonly (readonly [number, number, number])[] = [
   [-1000, -400, -6], [-1000, -100, -9], [240, -240, 6.2], [250, -40, 3.4], [180, -640, 7], [-300, -640, 3], [1500, -400, 6], [2200, -400, 0], [-1600, -400, -6],
 ];
 
+// Each park tree and ground vertex reads every level. Keep the triples together in one flat array.
+const HEIGHTS = new Float64Array(PARK_LEVELS.flat());
+
 /** Cuts a closed outline's corners twice (Chaikin), so shores run in curves. */
 export function rounded(outline: readonly Point[]): Point[] {
   let line = [...outline];
@@ -242,12 +245,14 @@ function flooded(x: number, z: number, y: number): number {
     if (x < s.x0 || x > s.x1 || z < s.z0 || z > s.z1) continue;
     const cuts = crossings(s.shore, z);
     for (let c = 0; c + 1 < cuts.length; c += 2) if (x > (cuts[c] ?? 0) && x < (cuts[c + 1] ?? 0)) return s.y;
-    let near = Infinity;
+    let near: number = BANK[1];
     s.shore.forEach((a, k) => {
       const b = s.shore[(k + 1) % s.shore.length] ?? a;
-      const [ex, ez] = [b[0] - a[0], b[1] - a[1]];
-      const t = Math.min(1, Math.max(0, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1)));
-      near = Math.min(near, Math.hypot(x - a[0] - t * ex, z - a[1] - t * ez));
+      const ex = b[0] - a[0], ez = b[1] - a[1];
+      const dx = x - a[0], dz = z - a[1];
+      const t = Math.min(1, Math.max(0, (dx * ex + dz * ez) / (ex * ex + ez * ez || 1)));
+      const u = dx - t * ex, v = dz - t * ez;
+      if (Math.abs(u) < near && Math.abs(v) < near) near = Math.min(near, Math.hypot(u, v));
     });
     if (near >= BANK[1]) continue;
     const t = Math.max(0, (near - BANK[0]) / (BANK[1] - BANK[0]));
@@ -266,10 +271,11 @@ function dryY(x: number, z: number): number {
   const out = Math.hypot(x - ex, z - ez);
   let sum = 0;
   let all = 0;
-  for (const [px, pz, y] of PARK_LEVELS) {
-    const d = (x - px) * (x - px) + (z - pz) * (z - pz) + 400;
+  for (let k = 0; k < HEIGHTS.length; k += 3) {
+    const dx = x - (HEIGHTS[k] ?? 0), dz = z - (HEIGHTS[k + 1] ?? 0);
+    const d = dx * dx + dz * dz + 400;
     const w = 1 / (d * Math.sqrt(Math.sqrt(d)));
-    sum += w * y;
+    sum += w * (HEIGHTS[k + 2] ?? 0);
     all += w;
   }
   // Low swells, as the glacier and Olmsted left them.

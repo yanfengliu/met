@@ -44,7 +44,11 @@ function boughs(random: () => number): { readonly high: Float32Array; readonly l
           const d = Math.sqrt(d2) || 1;
           const [c, s] = [dx / d, dy / d];
           let [re, im] = [c, s];
-          for (let n = 1; n < ripple; n += 1) [re, im] = [re * c - im * s, re * s + im * c];
+          for (let n = 1; n < ripple; n += 1) {
+            const real = re * c - im * s;
+            im = re * s + im * c;
+            re = real;
+          }
           const own = r * (1 + 0.16 * (im * wayC + re * wayS));
           if (d >= own) continue;
           const rise = top * Math.sqrt(1 - (d / own) ** 2);

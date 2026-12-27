@@ -40,17 +40,28 @@ function knots(cell: number): { readonly knot: Int32Array; readonly on: Float64A
 }
 
 /** Smooth noise of period `cell` metres, from 0 to 1, by texel. */
-function swells(seed: number, cell: number): (i: number, j: number) => number {
+function swells(seed: number, cell: number): (j: number) => Float64Array {
   const side = 64;
   const random = seeded(seed);
   const value = Float32Array.from({ length: side * side }, random);
   const { knot, on } = knots(cell);
-  return (i, j) => {
-    const [p, a] = [knot[i] ?? 0, on[i] ?? 0];
-    const [q, b] = [knot[j] ?? 0, on[j] ?? 0];
-    const [left, right] = [p & 63, (p + 1) & 63];
-    const [low, high] = [(q & 63) * side, ((q + 1) & 63) * side];
-    return ((value[low + left] ?? 0) * (1 - a) + (value[low + right] ?? 0) * a) * (1 - b) + ((value[high + left] ?? 0) * (1 - a) + (value[high + right] ?? 0) * a) * b;
+  // The rows between two knots share their horizontal blends. Keep the two current rows and round only in the finished map.
+  const low = new Float64Array(TEXELS), high = new Float64Array(TEXELS), out = new Float64Array(TEXELS);
+  let previous = -1;
+  return (j) => {
+    const q = knot[j] ?? 0, b = on[j] ?? 0;
+    if (q !== previous) {
+      const bottom = (q & 63) * side, top = ((q + 1) & 63) * side;
+      for (let i = 0; i < TEXELS; i += 1) {
+        const p = knot[i] ?? 0, a = on[i] ?? 0;
+        const left = p & 63, right = (p + 1) & 63;
+        low[i] = (value[bottom + left] ?? 0) * (1 - a) + (value[bottom + right] ?? 0) * a;
+        high[i] = (value[top + left] ?? 0) * (1 - a) + (value[top + right] ?? 0) * a;
+      }
+      previous = q;
+    }
+    for (let i = 0; i < TEXELS; i += 1) out[i] = (low[i] ?? 0) * (1 - b) + (high[i] ?? 0) * b;
+    return out;
   };
 }
 
@@ -104,15 +115,16 @@ export function landTexels(): Uint8Array<ArrayBuffer> {
   const parkFrom = Math.max(0, Math.floor(texelZ(PARK.z0)));
   for (let j = parkFrom; j < parkRows; j += 1) {
     const z = MAP.z0 + (j + 0.5) * STEP;
+    const large = broad(j), small = fine(j), worn = wear(j);
     for (let i = 0; i < TEXELS; i += 1) {
       const x = MAP.x0 + (i + 0.5) * STEP;
       const at = 4 * (j * TEXELS + i);
       const inSite = x > SITE_MIN_X && x < SITE_MAX_X && z > SITE_MIN_Z;
       // Woods with clearings: about three quarters of the park outside its lawns and waters (surroundings.md [K1]: half of the whole).
-      const thick = broad(i, j) * 0.62 + fine(i, j) * 0.38;
+      const thick = (large[i] ?? 0) * 0.62 + (small[i] ?? 0) * 0.38;
       const close = z > BELT ? 0.35 : 0;
       data[at + 2] = inSite ? 0 : 255 * Math.min(1, Math.max(0, (thick - 0.3 + close) * 3.6));
-      wearAt(at / 4, Math.max(0, wear(i, j) - 0.62) * 0.94);
+      wearAt(at / 4, Math.max(0, (worn[i] ?? 0) - 0.62) * 0.94);
     }
   }
   for (const { line, half, share } of WORN) {

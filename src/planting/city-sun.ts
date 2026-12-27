@@ -52,7 +52,7 @@ function withTrees(roofs: Float32Array, trees: readonly FarTree[]): Float32Array
   return out;
 }
 
-/** The mean of `from` over 2 × `ABOUT` + 1 cells along each row, written to `to` turned on its side, so that two runs make a square. */
+/** The mean over a square of 2 × `ABOUT` + 1 cells. Average across rows, then down columns, rounding to the map's precision between them. */
 function spread(from: Float32Array, to: Float32Array): void {
   const wide = 2 * ABOUT + 1;
   const at = (j: number, i: number): number => from[j * SIDE + Math.min(SIDE - 1, Math.max(0, i))] ?? GROUND;
@@ -61,7 +61,21 @@ function spread(from: Float32Array, to: Float32Array): void {
     for (let i = -ABOUT - 1; i < ABOUT; i += 1) sum += at(j, i);
     for (let i = 0; i < SIDE; i += 1) {
       sum += at(j, i + ABOUT) - at(j, i - ABOUT - 1);
-      to[i * SIDE + j] = sum / wide;
+      to[j * SIDE + i] = sum / wide;
+    }
+  }
+  // Walk rows in memory order on both passes. Each column now has a running sum.
+  const sums = new Float64Array(SIDE);
+  for (let j = -ABOUT - 1; j < ABOUT; j += 1) {
+    const row = Math.max(0, j) * SIDE;
+    for (let i = 0; i < SIDE; i += 1) sums[i] = (sums[i] ?? 0) + (to[row + i] ?? GROUND);
+  }
+  for (let j = 0; j < SIDE; j += 1) {
+    const high = Math.min(SIDE - 1, j + ABOUT) * SIDE, low = Math.max(0, j - ABOUT - 1) * SIDE;
+    for (let i = 0; i < SIDE; i += 1) {
+      const sum = (sums[i] ?? 0) + ((to[high + i] ?? GROUND) - (to[low + i] ?? GROUND));
+      sums[i] = sum;
+      from[j * SIDE + i] = sum / wide;
     }
   }
 }
@@ -106,11 +120,9 @@ export function castShade(houses: readonly House[], trees: readonly FarTree[], t
     }
   }
   // Twice over, for a soft edge.
-  let [mean, next] = [roofs.map((y) => Math.max(GROUND, y)), new Float32Array(SIDE * SIDE)];
-  for (let run = 0; run < 4; run += 1) {
-    spread(mean, next);
-    [mean, next] = [next, mean];
-  }
+  const mean = new Float32Array(SIDE * SIDE), next = new Float32Array(SIDE * SIDE);
+  for (let k = 0; k < mean.length; k += 1) mean[k] = Math.max(GROUND, roofs[k] ?? GROUND);
+  for (let run = 0; run < 2; run += 1) spread(mean, next);
   for (let k = 0; k < SIDE * SIDE; k += 1) texels[2 * k + 1] = byte(mean[k] ?? GROUND);
 
   /** Whether the ray from a place toward the sun meets no roof. */
