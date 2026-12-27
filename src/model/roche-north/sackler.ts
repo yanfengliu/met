@@ -26,6 +26,7 @@ import {
   PARTY_END_Z,
   DENDUR_FLOOR_Y,
   GATE_RAIL,
+  GATE_THRESHOLD,
   GATE_X,
   GATE_Y,
   GATE_Z,
@@ -135,6 +136,11 @@ function gate(kit: Kit): void {
   // The gate is the temple's, one object of the collection with it (The Met's 547802): its stones carry the artwork's tag, so a look or a click on
   // them shows the temple's card; the plinths beside it and the rail before it are the hall's and carry none.
   artworkKit(kit, FIT_OUT.templeOfDendur).add(stonesOf('dendur-gate'), templeStone, new Matrix4().makeTranslation(GATE_X, GATE_Y, GATE_Z));
+  // Low frameless glass lines each jamb (#13 and #40 in interior-images.md). The panes stand just clear of the stone, a little short of the battered ends.
+  const t = GATE_THRESHOLD;
+  for (const x of [t.minX + 0.04, t.maxX - 0.04]) {
+    boxAt(kit, areaMaterials.clearGlass, [x - 0.006, t.topY, t.minZ + 0.23], [x + 0.006, t.topY + 1.05, t.maxZ - 0.09]);
+  }
   // The low steel rail on the terrace before the gate's front: nine posts and a top bar, returned at its ends (interior-images.md #13 and #16).
   const r = GATE_RAIL;
   const top = PLATFORM_Y + r.height;

@@ -2,6 +2,10 @@
 
 Defects the owner reported, each with the symptom as they saw it, what the investigation found, the cause, and the check that covers the defect's class from now on. An entry stays after its gate lands: this is the list of what the gates could not see, which is where the next defect comes from.
 
+## Dendur’s posts stood in air and the rear chamber was open (2026-12-27)
+
+The original discs reached Z −85.55 when the dais ended at −82.04. The rear wall covered just the lower middle of the room. In the return view the unlit side of an exact shader boundary dotted the backs of the porch stones. The posts now end on the coping, the stone courses reach the side walls and ceiling, and the light includes both sides of the boundary by 1 mm. In `dendur-fit.test.ts` the previous build failed all three checks for support, the rear wall and the screens along the gate.
+
 ## The case in gallery 373 printed catalogue tags (2026-12-27)
 
 The card on the page stripped the italic tags off Spangenhelm. The printed label inside the museum kept them. Case labels, picture labels, sculpture inscriptions and the page now share one plain text function. The deck check reads both helmets and checks every case for tags.

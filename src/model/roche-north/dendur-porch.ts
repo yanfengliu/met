@@ -11,8 +11,11 @@ import { TEMPLE_WIDTH } from './plan.js';
 
 const W = TEMPLE_WIDTH;
 const MID = W / 2;
-/** The back wall's beds: four courses as high as the outer walls', a fifth to the door's head, the lintel, then torus and cavetto, and two courses more to the ceiling. */
-const COURSES = [0, 0.45, 0.935, 1.385, 1.86, 2.435] as const;
+/**
+ * The back wall's beds: four courses as high as the outer walls', a fifth to the door's head, the lintel, then torus and cavetto, and two courses more to the ceiling.
+ * Sink the first into the paving, whose bevel would leave daylight underneath it from the inner rooms.
+ */
+const COURSES = [-0.01, 0.45, 0.935, 1.385, 1.86, 2.435] as const;
 const LINTEL = { y0: 2.435, y1: 2.87, reach: 1.9 } as const;
 const COVE = { foot: 2.975, head: 3.555, out: 0.2, reach: 1.35, split: 3.61 } as const;
 const UPPER = 3.795;
@@ -27,6 +30,8 @@ const INNER = { half: 0.466, head: 2.31 } as const;
 const plane: Plane = { place: (u, y, d) => [u, y, PORCH - d] };
 /** The wall's ends run a little into the side walls. */
 const [LEFT, RIGHT] = [WALL - 0.02, W - WALL + 0.02];
+/** The faces of the plain lining inside the two rooms. */
+const [SOUTH_FACE, NORTH_FACE] = [WALL + 0.05, W - WALL - 0.05];
 
 /** One course of the back wall, its stones' ends in a row and a tint for each. */
 function course(b: Stones, y0: number, y1: number, ends: readonly number[], keys: string, free: readonly number[] = []): void {
@@ -89,24 +94,51 @@ function ceiling(b: Stones): void {
   }
 }
 
+/**
+ * The wall between the rooms. DT563 gives the second door's size. Its jambs reach almost exactly to the fifth bed of the outer walls,
+ * so use those courses, with a single stone spanning the opening. The lengths and the bond are estimates.
+ */
+function partition(b: Stones): void {
+  const face: Plane = { place: (u, y, d) => [u, y, ROOMS.second - d] };
+  const [jamb, other] = [MID - INNER.half, MID + INNER.half];
+  const beds = BEDS.map((y, k) => k === 5 ? INNER.head : y);
+  beds.slice(0, -1).forEach((y0, k) => {
+    const y1 = beds[k + 1] ?? y0;
+    const reach = k % 2 === 0 ? 1.57 : 1.06;
+    const through = y0 < INNER.head;
+    const middle = through ? [jamb, other] : k === 6 ? [MID] : [];
+    const cuts = [SOUTH_FACE, MID - reach, ...middle, MID + reach, NORTH_FACE];
+    cuts.slice(0, -1).forEach((from, i) => {
+      if (through && from === jamb) return;
+      const to = cuts[i + 1] ?? from;
+      const { outline, edges } = bridging(from, to, y0, y1, y0 === INNER.head ? [[jamb, other]] : [], [to === jamb ? 'free' : 'joint', 'joint', from === other ? 'free' : 'joint']);
+      b.block(face, outline, { depth: 0.5, tint: tint('t', from * 1.7 + y0 * 3), edges, simple: true });
+    });
+  });
+}
+
 /** The two rooms, seen through the door alone (DT563): plain side walls, the second door, and at the back old stones over a plain foot, under a plain roof. */
 function rooms(b: Stones): void {
-  const { first: near, second: far, end } = ROOMS;
+  const { first: near, end } = ROOMS;
   const top = BEDS[8];
-  const plain = (from: number, to: number, y0: number, y1: number, z0: number, z1: number, seed: number): void => { b.box([from, y0, z0], [to, y1, z1], { tint: tint('t', seed), grain: (seed * 0.37) % 1 }); };
-  plain(WALL, LEFT + 0.07, 0, top, end, near, 1);
-  plain(RIGHT - 0.07, W - WALL, 0, top, end, near, 2);
-  plain(LEFT + 0.07, MID - INNER.half, 0, top, far - 0.5, far, 3);
-  plain(MID + INNER.half, RIGHT - 0.07, 0, top, far - 0.5, far, 4);
-  plain(MID - INNER.half, MID + INNER.half, INNER.head, top, far - 0.5, far, 5);
+  const side = (from: number, to: number, seed: number): void => {
+    b.box([from, 0, end - 0.03], [to, top, near], { tint: tint('t', seed), grain: (seed * 0.37) % 1 });
+  };
+  side(WALL, SOUTH_FACE, 1);
+  side(NORTH_FACE, W - WALL, 2);
+  partition(b);
+  // DT563 gives the lower courses over the foot. Continue their bond to the side walls and the ceiling, where the door hides it.
   const back: Plane = { place: (u, y, d) => [u, y, end - d] };
   const foot = 1.1;
-  b.box([MID - 1.5, 0, end - 0.4], [MID + 1.5, foot, end + 0.01], { tint: TINT.f, face: FACE.fill });
-  for (const [k, cuts] of [[MID - 1.5, MID - 0.2, MID + 1.5], [MID - 1.5, MID - 0.45, MID + 0.3, MID + 1.5], [MID - 1.5, MID + 0.1, MID + 1.5]].entries()) {
+  const [south, north] = [SOUTH_FACE - 0.02, NORTH_FACE + 0.02];
+  b.box([south, 0, end - 0.4], [north, foot, end + 0.01], { tint: TINT.f, face: FACE.fill });
+  const joints = [[-1.5, -0.2, 1.35], [-1.18, -0.45, 0.3, 1.5], [-1.5, 0.1, 1.19], [-0.64, 0.9], [-1.27, -0.15, 1.27], [-0.67, 0.85]];
+  for (const [k, row] of joints.entries()) {
+    const cuts = [south, ...row.map((x) => MID + x), north];
     const y = foot + 0.47 * k;
-    cuts.slice(0, -1).forEach((from, i) => { b.block(back, stone(from, cuts[i + 1] ?? from, y, y + 0.47), { depth: 0.4, tint: tint('t', from + k), hidden: true, simple: true }); });
+    cuts.slice(0, -1).forEach((from, i) => { b.block(back, stone(from, cuts[i + 1] ?? from, y, Math.min(top, y + 0.47)), { depth: 0.4, tint: tint('t', from + k), hidden: true, simple: true }); });
   }
-  b.box([WALL - 0.1, top + 0.002, end - 0.5], [W - WALL + 0.1, 4.12, PORCH - 0.6], { tint: TINT.b, face: FACE.fill, grain: 0.3 });
+  b.box([WALL - 0.1, top - 0.01, end - 0.5], [W - WALL + 0.1, 4.12, PORCH - 0.6], { tint: TINT.b, face: FACE.fill, grain: 0.3 });
 }
 
 /** The margins of the porch's floor: old stones along its walls, which the granite slabs leave a hand or two wide (DT563; the slabs are in ./dendur-cliff.ts). */

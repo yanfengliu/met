@@ -156,7 +156,9 @@ const sandstone = /* glsl */ `
   // How much is left of a carved face's skin: here and there it has flaked off, and a paler, yellower stone shows (P4).
   float step1 = max(.005, pitch);
   vec3 skin = vec3(texture(finishGrain, own * .47 + .61).r, texture(finishGrain, (own + vec2(step1, 0.)) * .47 + .61).r, texture(finishGrain, (own + vec2(0., step1)) * .47 + .61).r);
-  skin = carved ? 1. - smoothstep(.74, .87, skin + .1 * (spots.r - .5)) : vec3(1.);
+  // The front keeps more of the carving on its antae and lintel (DT563) than the long wall does in P4.
+  float loss = .17 * (spots.r - .45) - .065 * stoneAxis.z * stoneAxis.z;
+  skin = carved ? 1. - smoothstep(.54, .77, skin + loss) : vec3(1.);
   float whole = skin.x;
   tone *= mix(vec3(1.13, 1.1, 1.02) * (1. + .3 * (near.a - .5)), vec3(1.), whole);
   // Over its ribs the cornice's south-east corner is broken stone, and so is its north end (./dendur-cornice.ts).
@@ -200,6 +202,14 @@ const sandstone = /* glsl */ `
     tone *= (1. - mix(.1, .36, pocked) * near.b) * (1. - .16 * fine.b);
     // The skin stands a millimetre or two over the places it has gone from, and thins out toward them.
     slope += .002 * (skin.yz - skin.x) / step1 + .3 * (1. - whole) * stoneSlope(near);
+    if (carved) {
+      // The old face is uneven even between the chisel cuts (P4, DT563). Shallow hollows a few centimetres across, deeper where the skin has gone.
+      vec4 hollows = texture(stoneGrain, own * .88 + .13);
+      float lost = 1. - whole;
+      float coarse = .33 + .12 * pocked + .23 * lost;
+      slope += coarse * mix(stoneLumps(hollows), stoneSlope(hollows), .19 + .61 * lost);
+      tone *= 1. + .9 * coarse * (hollows.a - .5) - .39 * coarse * hollows.b;
+    }
   }
   if (!ribbed) {
     // The joint: closed, a line half a centimetre wide and here and there worn to a finger's breadth. The stone under a level one has its upper arris rubbed round,
@@ -330,7 +340,8 @@ const finish = /* glsl */ `
   }
   diffuseColor.rgb *= max(tone, vec3(.05)) * stoneHeld;
   stoneNormal = normalize(stoneNormal - slope.x * stoneAlong - slope.y * stoneUp);
-  if (inTemple.z < ${ROOMS.first.toFixed(2)} && inTemple.z > -11.5 && inTemple.y > -.05 && inTemple.y < 3.9 && min(inTemple.x, ${TEMPLE_WIDTH.toFixed(3)} - inTemple.x) > ${(WALL - 0.06).toFixed(3)}) {
+  // Include the backs of the porch stones. Interpolating their positions across the exact boundary speckles them with unlit fragments.
+  if (inTemple.z < ${(ROOMS.first + 0.001).toFixed(3)} && inTemple.z > -11.5 && inTemple.y > -.05 && inTemple.y < 3.9 && min(inTemple.x, ${TEMPLE_WIDTH.toFixed(3)} - inTemple.x) > ${(WALL - 0.06).toFixed(3)}) {
     bool end = inTemple.z < ${(ROOMS.second - 0.25).toFixed(2)};
     vec3 to = (end ? ${roomLamp.far} : ${roomLamp.near}) - inTemple;
     float away = dot(to, to);

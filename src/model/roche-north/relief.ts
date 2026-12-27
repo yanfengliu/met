@@ -171,10 +171,10 @@ const shade = /* glsl */ `
       float turn = atan(off.x, off.y);
       float ragged = .44 + .75 * (texture(finishGrain, vec2(southern ? .21 : .67, templeAt.y * .8)).r - .5) + .16 * (spots.r - .5);
       if (templeAt.y > 2.51) ragged = southern ? 9. : ragged - .5;
-      plain = smoothstep(ragged - .012, ragged + .012, turn) * (1. - smoothstep(1.75, 1.8, turn));
+      plain = smoothstep(ragged - .04, ragged + .04, turn) * (1. - smoothstep(1.75, 1.8, turn));
       diffuseColor.rgb = mix(diffuseColor.rgb, ${vec(...TINT.f)}, plain);
-      tone = mix(tone, vec3(1. + .16 * (broad.r - .5) + .1 * (spots.r - .5) + .09 * (fine.a - .5)), plain);
-      slope *= 1. - .8 * plain;
+      tone = mix(tone, vec3(1. + .16 * (broad.r - .5) + .1 * (spots.r - .5) + .13 * (near.a - .5) + .09 * (fine.a - .5)), plain);
+      slope *= 1. - .72 * plain;
     }
   }
   if (!byGate && carved && abs(templeAt.y - 4.11) < .25 && templeAt.z > -.4 && abs(templeAt.x - 3.215) < 1.04 && stoneAxis.z > .7) {
@@ -210,13 +210,6 @@ const shade = /* glsl */ `
         tone *= 1. - .4 * step(abs(ray), .66) * smoothstep(.035, .06, away) * (1. - smoothstep(.17, .2, away)) * stoneLine((abs(fract(ray / .165) - .5) - .5) * .165 * away, .0035, max(pitch, .0015));
       }
     }
-  }
-  // The wall between the two rooms is one body, so its joints are drawn.
-  if (!byGate && abs(templeAt.z - ${f(ROOMS.second)}) < .1 && stoneAxis.z > .7) {
-    float row = floor(templeAt.y / .5);
-    vec2 cell = vec2(fract(templeAt.x / 1.15 + .47 * row), fract(templeAt.y / .5));
-    vec2 side = min(cell, 1. - cell) * vec2(1.15, .5);
-    tone *= 1. - .6 * max(stoneLine(side.x, .014, pitch), stoneLine(side.y, .014, pitch));
   }
   if (ribbed && !broken) {
     // The palm ribs of a cavetto. The gate's leaves are ribbed in front alone, and dressed with a pick behind and at their ends.
@@ -264,7 +257,7 @@ const shade = /* glsl */ `
       vec3 px = dFdx(vBuildingPosition), py = dFdy(vBuildingPosition);
       vec2 du = vec2(dot(px, way) * turn, px.y) * per, dv = vec2(dot(py, way) * turn, py.y) * per;
       // Worn edges: never read finer than half a centimetre, coarser where the face is more rubbed.
-      float rubbed = smoothstep(.36, .74, broad.r + .3 * (spots.r - .5));
+      float rubbed = smoothstep(.28, .72, broad.r + .35 * (spots.r - .45));
       float worn = max(1., mix(.0036, .0075, rubbed) / max(pitch, 1e-5));
       du *= worn;
       dv *= worn;
@@ -282,7 +275,7 @@ const shade = /* glsl */ `
       // A side cut nearly straight down is worn to a slope.
       cut /= 1. + .9 * length(cut);
       stoneNormal = normalize(stoneNormal - cut.x * way - cut.y * vec3(0., 1., 0.));
-      tone *= 1. - left * clamp(1.3 * (round - here), 0., .46);
+      tone *= 1. - left * clamp(1.18 * (round - here), 0., .42);
     }
   }
   if (bound && carved) {
