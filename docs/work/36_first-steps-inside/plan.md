@@ -116,6 +116,8 @@ The finished cloud map gave coverage 0.107 and mean cloud radiance (1.67, 1.65, 
 
 The walls alone add 22,820 triangles and four meshes to their base. The tests of the rooms and placements pass, including benches in the unnumbered halls and a separate count of labels and introductory texts. The next checks are on the combined hang.
 
+Choosing Dendur from View on the first live picture exposed chairs in mid-air and the sky where the temple ought to be. The same clicks in the next build left the entrance up with a cancellable message and then showed the whole temple. Thirteen focused unit tests passed. The first browser run passed 15 of 21 under load, including the withheld programs and cancellation. Five launches or groups of launches timed out. The loading line disappeared between assertions of its words and role, so that check now holds the first module while inspecting the initial HTML.
+
 ## State inherited on 26 December
 
 Written on 2026-12-26 for whoever takes this up. Rounds 1 to 24 are committed, nothing is pushed, and the museum is not finished: in the first review all three reviewers told the render from the photograph in all five pairs.

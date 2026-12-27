@@ -251,9 +251,11 @@ export class WalkMode {
    * One frame of `seconds` with keys and touch arrows `held`: prepares, moves the walker, poses the camera and finds the look target. Returns whether the
    * view changed.
    */
-  frame(seconds: number, held: ReadonlySet<string>): boolean {
+  frame(seconds: number, held: ReadonlySet<string>, roomsReady = true): boolean {
     if (!this.on) return false;
     if (this.prepare) {
+      // Keep the previous picture and the preparing hint until an interior spawn has floors and walls. The plaza is complete at launch.
+      if (!roomsReady && this.pending !== null && this.pending.id !== DEFAULT_SPAWN) return false;
       if (this.waited === 0) {
         this.waited = 1;
         return true;

@@ -39,7 +39,8 @@ import { publishFacts, snapshot } from './viewer/facts.js';
 import { FloorMode } from './viewer/floor-mode.js';
 import { FloorView } from './viewer/floor-view.js';
 import { Living, courtWater } from './viewer/living.js';
-import { ALL_FLOORS, FLOORS, floorById, floorPose, floorStep, startFloor } from './viewer/floors.js';
+import { ALL_FLOORS, FLOORS, floorById, floorPose, startFloor } from './viewer/floors.js';
+import { FirstChoice } from './viewer/first-choice.js';
 import { pageModel } from './viewer/page-model.js';
 import { galleryById, galleryOptions, gallerySpawn } from './viewer/gallery-views.js';
 import { orbitKeyMove, orbitKeys } from './viewer/orbit-keys.js';
@@ -108,6 +109,7 @@ async function boot({ mount, drawn, surrounded, linked, later }: Boot, helpers: 
   viewer.env.shadows.movers.add(doors.root);
   castShadows([...meshes, ...doors.meshes]);
   const arrivals = opening ? later(timeline.steps) : null;
+  const choice = new FirstChoice(arrivals);
   // The detail layer (src/viewer/detail-layer.ts): near the eye, an object with a detailed form is drawn in it, built in a worker, its cheap form
   // folded out of the frame. With no object declaring one it starts no worker and draws nothing. Its programs are linked when its first form arrives,
   // for each way a frame draws, and no form enters before: a program linked in a walking frame stalled it 167 to 183 ms (work unit 35).
@@ -156,7 +158,9 @@ async function boot({ mount, drawn, surrounded, linked, later }: Boot, helpers: 
     artLabel.click(picker.hit(new Ray(rig.camera.position.clone(), pointerRay(canvas, rig.camera, x, y)), ARTWORK_QUERY));
   }, () => !walk.active);
   // Esc hides the orbit view's card, but not a held Esc's repeats, which would hide the card that leaving walk mode keeps (review 0, F4).
-  window.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !event.repeat) artLabel.dismiss(); });
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !event.repeat) { artLabel.dismiss(); choice.cancel(); }
+  });
   /** The door the walking eye looks at within reach, as the look target last changed (`onLookTarget`), for the prompt under the crosshair. */
   let doorInView: string | null = null;
   walk.onLookTarget((target) => { doorInView = target?.kind === 'door' ? target.id : null; });
@@ -222,6 +226,7 @@ async function boot({ mount, drawn, surrounded, linked, later }: Boot, helpers: 
     artCard: shownArt,
     timeHeld: living.clock.held,
     timeNote: living.clock.held && !calm,
+    ...choice.selection,
   });
   /** E, or a click while the pointer is locked: opens or closes the door the walking eye looks at now, away from the walker (Doors). */
   const useDoor = (): void => {
@@ -255,10 +260,6 @@ async function boot({ mount, drawn, surrounded, linked, later }: Boot, helpers: 
     if (next === null) atFloor = false;
     else frameFloor();
   };
-  const stepFloor = (direction: 1 | -1): void => {
-    const next = floorStep(floors.id, direction);
-    if (next !== floors.id) chooseFloor(next);
-  };
   /** Into walk mode (at `spawn`, a spawn's id or a place, or as walk-mode.ts decides): the floor view ends as with All, and the preset in view goes off, as for a move by the user. */
   const enterWalk = (spawn: string | Spawn | null, atLoad = false): void => {
     if (floors.show(null)) cutChanged();
@@ -278,13 +279,10 @@ async function boot({ mount, drawn, surrounded, linked, later }: Boot, helpers: 
       floors: [{ id: ALL_FLOORS, label: 'All', name: 'All floors' }, ...[...FLOORS].reverse().map((f) => ({ id: f.id, label: f.label, name: f.name }))],
       greets: greet,
     },
-    {
+    choice.actions({
       applyPreset: (id: string) => {
         const pose = presetPose(id);
         if (pose === null) return;
-        // A preset is an orbit-view camera: in walk mode it leaves walk mode first, or the walker would take the camera back on the next frame
-        // while the preset stayed marked as in view, to be fitted again over the camera on the next resize.
-        if (walk.active) walk.exit();
         // A preset is a new view: the card of an artwork clicked in the last one goes with it (docs/design/spec.md, Collection: Labels).
         if (galleryById.has(id)) {
           floors.leaveForCut();
@@ -305,8 +303,6 @@ async function boot({ mount, drawn, surrounded, linked, later }: Boot, helpers: 
         cutChanged();
       },
       chooseFloor,
-      floorUp: () => { stepFloor(1); },
-      floorDown: () => { stepFloor(-1); },
       toggleWalk: () => {
         if (walk.active) walk.exit();
         else enterWalk(gallerySpawn(view));
@@ -318,7 +314,7 @@ async function boot({ mount, drawn, surrounded, linked, later }: Boot, helpers: 
       holdTime: () => { living.clock.toggle(); },
       stepTime: () => { living.clock.single(); },
       restartTime: () => { living.clock.restart(); },
-    },
+    }, () => floors.id, () => walk.active),
     state(),
     // The keys route by the mode now, not the mode the last frame drew: F and then Space in one frame jump rather than leave Space to the page.
     () => walk.active,
@@ -348,6 +344,7 @@ async function boot({ mount, drawn, surrounded, linked, later }: Boot, helpers: 
     if (query.shot) performance.mark('met:walk-placed');
   }
   rig.onUserMove = () => {
+    choice.cancel();
     view = null;
     atPreset = false;
     atFloor = false;
@@ -379,6 +376,7 @@ async function boot({ mount, drawn, surrounded, linked, later }: Boot, helpers: 
   let last = performance.now();
   const frame = (now: number): void => {
     const work = performance.now();
+    choice.frame();
     const seconds = Math.min(MAX_FRAME_SECONDS, Math.max(0, (now - last) / 1000));
     last = now;
     // The doors swing (Doors): every frame of a swing draws again, and redraws the shadows when what moved casts one. While walking they swing in the
@@ -389,7 +387,7 @@ async function boot({ mount, drawn, surrounded, linked, later }: Boot, helpers: 
       needsRender = true;
     }
     if (walk.active) {
-      if (walk.frame(query.shot ? 0 : seconds, ui.held)) needsRender = true;
+      if (walk.frame(query.shot ? 0 : seconds, ui.held, choice.ready)) needsRender = true;
     } else {
       // The orbit view's movement keys move the camera and its target together, like a pan.
       const up = new Vector3(0, 1, 0).applyQuaternion(rig.camera.quaternion);

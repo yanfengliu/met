@@ -46,6 +46,8 @@ export interface UiActions extends ViewActions {
 export type WalkStatus = 'off' | 'preparing' | 'free' | 'locked';
 
 export type UiState = ViewState & {
+  /** A destination chosen while the interior programs are still being linked. */
+  readonly preparingView: boolean;
   /** Walk mode is on (or being prepared). */
   readonly walking: boolean;
   readonly walkStatus: WalkStatus;
@@ -164,9 +166,9 @@ export function createUi(root: HTMLElement, info: UiInfo, given: UiActions, init
     if (state.walkStatus === 'locked' && shownStatus !== 'locked' && view.disclosure.open) view.disclosure.setOpen(false);
     shownStatus = state.walkStatus;
     // The status line says "Preparing walk mode…", then shows how to look, move and leave only while the hint lasts.
-    const shown = state.walkStatus === 'preparing' || (state.walkHint && state.walkStatus !== 'off');
+    const shown = state.preparingView || state.walkStatus === 'preparing' || (state.walkHint && state.walkStatus !== 'off');
     const hint = byTouch ? 'Hold an arrow to move. Drag to look. Tap Walk to exit.' : WALK_STATUS[state.walkStatus];
-    setText(status, shown ? hint : '');
+    setText(status, state.preparingView ? 'Preparing this view… Esc cancels.' : shown ? hint : '');
     if (status.hidden !== !shown) status.hidden = !shown;
     setText(timeNote, state.timeNote ? (touch === null ? TIME_NOTE : 'Time is held. View lets it go on.') : '');
     if (timeNote.hidden !== !state.timeNote) timeNote.hidden = !state.timeNote;

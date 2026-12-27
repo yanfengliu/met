@@ -95,7 +95,7 @@ export interface MetFacts {
      * Geometry a module builds when it is imported comes before this and is not in it; `readyMs` covers it.
      */
     readonly buildMs: number;
-    /** Milliseconds from navigation start to `__shotReady` (mark met:ready), or null before: module loading, the model's build, renderer start and the first frames. */
+    /** Milliseconds from navigation start to the first usable picture (met:ready), or null before. The remaining rooms are present at met:whole and `__shotReady`. */
     readonly readyMs: number | null;
     readonly framesRendered: number;
     /**

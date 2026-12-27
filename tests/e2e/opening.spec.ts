@@ -51,6 +51,13 @@ test.describe('the opening', () => {
     await settle(page);
     const first = await picture(page);
     expect(await page.evaluate(() => window.__shotReady === true), 'whether all is there while the driver withholds programs').toBe(false);
+    // An early visit must never show a black void and floating objects in place of the temple.
+    await page.getByTestId('view-menu-button').click();
+    await page.getByTestId('preset-int-dendur-se').click();
+    await expect(page.getByTestId('walk-status')).toContainText('Preparing this view');
+    expect(await page.evaluate(() => window.__met?.view)).toBe('entrance');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('walk-status')).toBeHidden();
     await page.evaluate(() => { (window as Held).__hold = false; });
     await page.waitForFunction(() => window.__shotReady === true, undefined, { timeout: 40_000 * throttleRate() });
     await settle(page);
@@ -65,12 +72,22 @@ test.describe('the opening', () => {
 
 test('a line says what the page is doing until the first picture, where the title block then stands', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('/?life=0', { waitUntil: 'commit' });
+  // Keep the first module in transit while reading the initial HTML. A busy test runner can otherwise find the line,
+  // read its words, and miss its role because the first picture has replaced it between the two calls.
+  let release: () => void = () => undefined;
+  const moduleReady = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/src/main.ts*', async (route) => { await moduleReady; await route.continue(); }, { times: 1 });
   const line = page.locator('#met-loading');
-  await expect(line).toBeVisible();
-  await expect(line).toHaveText(/The Met Fifth Avenue\s*Building the museum/);
-  await expect(line).toHaveAttribute('role', 'status');
-  const place = await line.boundingBox();
+  let place: Awaited<ReturnType<typeof line.boundingBox>>;
+  try {
+    await page.goto('/?life=0', { waitUntil: 'commit' });
+    await expect(line).toBeVisible();
+    await expect(line).toHaveText(/The Met Fifth Avenue\s*Building the museum/);
+    await expect(line).toHaveAttribute('role', 'status');
+    place = await line.boundingBox();
+  } finally {
+    release();
+  }
   await page.waitForFunction(() => window.__met !== undefined);
   await expect(line).toHaveCount(0, { timeout: 40_000 * throttleRate() });
   const block = await page.getByTestId('intro').boundingBox();

@@ -2,6 +2,10 @@
 
 Defects the owner reported, each with the symptom as they saw it, what the investigation found, the cause, and the check that covers the defect's class from now on. An entry stays after its gate lands: this is the list of what the gates could not see, which is where the next defect comes from.
 
+## An early visit showed holes in the building (2026-12-27)
+
+Choosing the Temple of Dendur just after the opening picture exposed chairs upstairs and a black void for a floor. On a loaded machine the room's walls came in after two seconds and the temple later still. The opening view saw all its materials but the menu could jump to a room whose programs had yet to link. The page now keeps the current picture while a new destination prepares. `opening.spec.ts` withholds the programs and drives the menu and Esc. `first-choice.test.ts` checks replacement, relative floor steps, walk entry and release. `walk-mode.test.ts` checks placement while rooms are loading.
+
 ## The first Section cut stopped the page (2026-12-27)
 
 On an RTX 4090 at 1600 × 900, clicking Section after loading requested 111 more programs and stopped drawing for 108.68 s. The normal view lit the room in linear space, but a section drew to the canvas with fog and the display curve built into each material. It now uses the same room programs and depth buffer, drawing the section's coverage last and adding its flat colour after the display curve. The same production run took 92 ms through two animation frames and a pixel read, with one new program. `links.spec.ts` counts the new programs across three toggles. `cap-pass.test.ts` checks the plane, layers and depth bias when changing targets. `floors.spec.ts` checks the colour on the flights and its absence from roofs below the cut.

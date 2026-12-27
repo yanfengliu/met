@@ -49,6 +49,22 @@ describe('the look target hook', () => {
     vi.unstubAllGlobals();
   });
 
+  it('places the walker on the plaza immediately and waits for the room on an interior start', () => {
+    const walk = new WalkMode({ canvas: new StandIn() as unknown as HTMLCanvasElement, rig: rig(), steps: [], floorY: -5, bvhs: new GeometryBvhs() }, () => undefined);
+    const keys = new Set<string>();
+    walk.enter('plaza', true);
+    walk.frame(0, keys, false);
+    walk.frame(0, keys, false);
+    expect(walk.preparing).toBe(false);
+    walk.enter('great-hall', true);
+    for (let i = 0; i < 10; i++) walk.frame(1 / 60, keys, false);
+    expect(walk.preparing).toBe(true);
+    walk.frame(0, keys, true);
+    walk.frame(0, keys, true);
+    expect(walk.preparing).toBe(false);
+    walk.exit();
+  });
+
   it('reads the facts’ target afresh and writes nothing: the last frame’s target stands until the next frame (review 17, F45)', () => {
     let meets: PickHit | null = hitOf({ kind: 'door', id: 'weston' }, 1.5);
     const walk = new WalkMode({ canvas: new StandIn() as unknown as HTMLCanvasElement, rig: rig(), steps: [], floorY: -5, bvhs: new GeometryBvhs(), hit: () => meets }, () => undefined);
