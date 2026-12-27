@@ -129,13 +129,16 @@ export function headOf([axis, at, , , , name]: Lining, [from, to, , head]: Hole)
   return wideHead(Math.min(room.door, beyond?.door ?? 9), Math.min(room.height, beyond?.height ?? 9), to - from);
 }
 
+/** Thickness in front of the door coordinates. The west stair and the music balconies have their original plaster. */
+export const liningDepth = (name: string): number => name === '521' || balcony(name) ? 0 : LINING;
+
 /** Linings before the masonry, open where it has a window or a door, whose jambs and heads they line as well. */
 function linings(joints: RoomJoints): void {
   for (const lining of LININGS) {
     const [axis, at, side, from, to, name, holes] = lining;
     const room = BUILT.get(name);
     // The west pavilion already has its own plaster and stone arches (../core/vaux-stairs.ts).
-    if (room === undefined || name === '521' || balcony(name)) continue;
+    if (room === undefined || liningDepth(name) === 0) continue;
     const { row, floor } = room;
     const top = room.height + OVER;
     const front = at + side * LINING;

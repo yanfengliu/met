@@ -11,6 +11,8 @@ import { PLACED, VIEWS } from './placed.js';
 import { galleryFittingsStep } from './room-fittings.js';
 import { roomFinish } from './room-material.js';
 import { ROOMS } from './room-plan.js';
+import { FACE } from './room-shapes.js';
+import { galleryRoomsStep } from './room-shell.js';
 import { wallCards } from './wall-cards.js';
 
 it('puts each wall card beside its own work and sets the record for that work', () => {
@@ -76,10 +78,11 @@ it('labels both sloping boards in 303 with the five works behind each one', () =
 
 it('prints the right gallery name and a displayed work on each entrance wall', () => {
   const rows = printedText(), seen = new Set<string>();
+  const walls = collectStep(galleryRoomsStep).pieces.filter((p) => p.geometry === FACE).map((p) => p.matrix.elements);
   const placed = new Set(PLACED.map((at) => at.id));
   const source = new Map(GALLERY_OBJECTS.map((e) => [e.id, e]));
   expect(rows.slice(0, labelText().length)).toEqual(labelText());
-  for (const { material, colour } of collectStep(galleryFittingsStep).pieces) {
+  for (const { material, colour, matrix } of collectStep(galleryFittingsStep).pieces) {
     if (material !== roomFinish || !colour || colour[2] === 0) continue;
     const slot = Math.fround(colour[0]) * 2 ** 24;
     const number = ROOMS[slot - 1]?.[0];
@@ -94,6 +97,28 @@ it('prints the right gallery name and a displayed work on each entrance wall', (
     expect(rows[i]?.slice(1).join(' ')).toBe(title === heading ? '' : title);
     expect(rows[i + 1]?.[1]).toBe(plainText(work.title || work.objectName).normalize());
     expect(rows[i + 1]?.[3]).toBe('Accession ' + work.accession);
+    // The whole text must be 4 mm in front of the finish. Measuring from the masonry buried the text by 8 mm.
+    const m = matrix.elements;
+    if (number === '521') {
+      // The west stair's own plaster at X = 13.57 (../core/vaux-stairs.ts).
+      expect(m[12]).toBeCloseTo(13.57 - 0.004, 6);
+    } else {
+      const supported = walls.some((w) => {
+        if (m[8] !== w[8] || m[10] !== w[10] || m[13] < w[13] || m[13] + m[5] > w[13] + w[5]) return false;
+        const x = m[12] - w[12], z = m[14] - w[14];
+        return Math.abs(x * m[8] + z * m[10] - 0.004) < 1e-6
+          && 2 * Math.abs(x * m[10] - z * m[8]) + Math.hypot(m[0], m[2]) <= Math.hypot(w[0], w[2]);
+      });
+      expect.soft(supported, heading).toBe(true);
+    }
+    // Returns used to cut into the lettering in 218, 342 and 805.
+    const cut = walls.some((w) => {
+      if (m[8] * w[8] + m[10] * w[10] !== 0 || m[13] >= w[13] + w[5] || m[13] + m[5] <= w[13]) return false;
+      const x = m[12] - w[12], z = m[14] - w[14];
+      return 2 * Math.abs(x * m[8] + z * m[10]) < Math.hypot(w[0], w[2])
+        && 2 * Math.abs(x * w[8] + z * w[10]) < Math.hypot(m[0], m[2]);
+    });
+    expect.soft(cut, heading).toBe(false);
     seen.add(number);
   }
   expect(seen.has('454')).toBe(true);

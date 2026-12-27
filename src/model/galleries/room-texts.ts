@@ -36,8 +36,16 @@ export function roomTexts(kit: Kit): void {
     const own = works.get(name);
     if (own === undefined || room.finish.old === true) continue;
     const sides = sidesOf(name);
-    const places = doorsOf(name).flatMap((door) => [door.to + PLACE.door + TEXT.width / 2, door.from - PLACE.door - TEXT.width / 2].map((u) => ({ ...door, u })));
     const half = TEXT.width / 2 + PLACE.air;
+    // A partition often runs past its return. Move closer to the casing if necessary, staying clear of its 24 cm trim.
+    const places = doorsOf(name).flatMap((door) => [1, -1].flatMap((sign) => {
+      const edge = sign > 0 ? door.to : door.from;
+      const u = [PLACE.door, PLACE.door - PLACE.air].map((gap) => edge + sign * gap + sign * TEXT.width / 2).find((centre) => {
+        const front = door.finish + door.side * PLACE.off;
+        return !sides.some((s) => s.axis !== door.axis && s.from < front && s.to > front && Math.abs(s.finish - centre) < TEXT.width / 2 + PLACE.off);
+      });
+      return u === undefined ? [] : [{ ...door, u }];
+    }));
     const place = places.find(({ axis, at, side, u }) => sides.some((s) => s.axis === axis && s.side === side && Math.abs(s.at - at) < 0.02 && u - half > s.from && u + half < s.to
       && !s.holes.some(([a, b]) => a < u + half && b > u - half))
       && !own.some(({ x, z, r }) => {
@@ -45,8 +53,8 @@ export function roomTexts(kit: Kit): void {
         return out > -0.3 && out < r + 0.35 && Math.abs(along - u) < r + half - PLACE.air;
       }));
     if (place === undefined) continue;
-    const { axis, at, side, u } = place;
-    const face = at + side * PLACE.off;
+    const { axis, side, u } = place;
+    const face = place.finish + side * PLACE.off;
     const quarter = axis === 'x' ? (side > 0 ? 1 : 3) : side > 0 ? 0 : 2;
     const [x, z] = axis === 'x' ? [face, u] : [u, face];
     kit.add(FACE, roomFinish, turned(x, room.floor + PLACE.middle - TEXT.height / 2, z, quarter, TEXT.width, TEXT.height, 1), code(room.row, KIND.card, Number.parseInt(name, 10) % 511, 1));
