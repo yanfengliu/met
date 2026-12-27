@@ -2,7 +2,7 @@
  * The Iris and B. Gerald Cantor Roof Garden on the Wallace Wing (1987, closed in October 2025), as the architects' aerial photograph shows it from the park side
  * (docs/research/exterior.md section 7; heights are ±0.7 m): pale pinkish paving, low clipped hedges in stone planters that part it in the shape of an L, small trees,
  * some bare and some in purple flower, a round table and blue parasols, the low lift house, and under its south-west corner the lounge's dark glass wall. It stands on a
- * solid body over the galleries' roof. Guesses: the parapets toward the Rockefeller Wing and 80th Street, and what the trees and the lift house hide.
+ * solid body over the galleries' roof. Estimates include the parapets toward the Rockefeller Wing and 80th Street, the seating and what the trees and the lift house hide.
  */
 import { Matrix4, Vector3 } from 'three';
 
@@ -100,22 +100,44 @@ function planting(roof: Roof): void {
   bare(roof, -120.4, -112.9, 4.4, 5.1);
 }
 
+/** The round table in exterior.md [R12]. The frame and the chairs' slats are estimates. */
+function table(roof: Roof): void {
+  const [cx, cz] = [-111.4, -110.4];
+  const round = (x: number, z: number, r: number, n: number): [number, number][] => Array.from({ length: n }, (_, k) =>
+    [x + r * Math.cos(2 * Math.PI * k / n), z + r * Math.sin(2 * Math.PI * k / n)]);
+  roof.extrude('y', round(cx, cz, 1.6, 24), FLOOR + 0.69, FLOOR + 0.74, COVER.steel, COVER.white);
+  roof.extrude('y', round(cx, cz, 1.36, 24), FLOOR + 0.62, FLOOR + 0.69, COVER.dark);
+  for (let k = 0; k < 5; k++) {
+    // The table legs fall between the seats.
+    const turn = 0.5 + 2 * Math.PI * k / 5, leg = turn + Math.PI / 5;
+    roof.extrude('y', round(cx + 1.16 * Math.cos(leg), cz + 1.16 * Math.sin(leg), 0.047, 8), FLOOR, FLOOR + 0.62, COVER.dark);
+    const c = Math.cos(turn), s = Math.sin(turn);
+    // Across the chair, out from the table and up. The rear legs continue up to carry the back.
+    const at = (x: number, z: number, y: number): V3 => [cx + (2.3 + z) * c - x * s, FLOOR + y, cz + (2.3 + z) * s + x * c];
+    for (const x of [-0.185, 0.185]) {
+      roof.rail(COVER.steel, at(x, -0.192, 0.388), at(x, -0.16, 0.388), 0.032, 0.388);
+      roof.rail(COVER.steel, at(x, 0.194, 0.8), at(x, 0.226, 0.8), 0.032, 0.8);
+      roof.rail(COVER.steel, at(x, -0.22, 0.425), at(x, 0.194, 0.425), 0.032, 0.037);
+    }
+    for (const z of [-0.172, -0.066, 0.04, 0.146]) roof.rail(COVER.parasol, at(-0.232, z, 0.45), at(0.232, z, 0.45), 0.096, 0.025);
+    for (const y of [0.58, 0.68, 0.78]) roof.rail(COVER.parasol, at(-0.169, 0.21, y), at(0.169, 0.21, y), 0.022, 0.072);
+  }
+}
+
 /** The lift house, the round table and its chairs, parasols, and benches on the south-west terrace. */
 function furniture(roof: Roof): void {
-  const round = (x: number, z: number, r: number): [number, number][] => Array.from({ length: 12 }, (_, k) => [x + r * Math.cos((Math.PI * k) / 6), z + r * Math.sin((Math.PI * k) / 6)]);
   roof.box(COVER.terrace, -114.2, FLOOR, -105.2, -92, 25.88, -101.1, COVER.shed).box(COVER.dark, -114.35, 25.88, -105.35, -91.85, 26, -100.95, COVER.shed);
   roof.box(COVER.pane, -112.6, FLOOR, -105.26, -106.2, 25.6, -105.2).box(COVER.pane, -98.4, FLOOR, -105.26, -95.6, 25.6, -105.2);
-  roof.extrude('y', round(-111.4, -110.4, 1.6), FLOOR, FLOOR + 0.74, COVER.dark, COVER.pale);
-  for (let k = 0; k < 5; k += 1) {
-    const turn = 0.5 + (2 * Math.PI * k) / 5;
-    const [x, z] = [-111.4 + 2.3 * Math.cos(turn), -110.4 + 2.3 * Math.sin(turn)];
-    roof.box(COVER.parasol, x - 0.25, FLOOR, z - 0.25, x + 0.25, FLOOR + 0.8, z + 0.25);
-  }
+  table(roof);
   for (const [x, z] of [[-105.6, -113.4], [-103.4, -112]] as const) {
     roof.box(COVER.dark, x - 0.04, FLOOR, z - 0.04, x + 0.04, FLOOR + 1.75, z + 0.04);
     roof.tent({ slope: COVER.parasol }, [x - 1.25, z - 1.25, x + 1.25, z + 1.25], FLOOR + 1.75, [x, z, x, z], FLOOR + 2.4);
   }
-  for (let k = 0; k < 5; k += 1) roof.box(COVER.white, -133.4 + 2.05 * k, FLOOR, -110.6, -132.1 + 2.05 * k, FLOOR + 0.45, -110);
+  for (let k = 0; k < 5; k++) {
+    const x = -133.4 + 2.05 * k;
+    roof.box(COVER.white, x, FLOOR + 0.36, -110.6, x + 1.3, FLOOR + 0.45, -110);
+    for (const foot of [x + 0.16, x + 1]) roof.box(COVER.dark, foot, FLOOR, -110.55, foot + 0.14, FLOOR + 0.36, -110.05);
+  }
 }
 
 export function roofGarden(roof: Roof): void {
