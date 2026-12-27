@@ -70,6 +70,15 @@ function limb(roof: Roof, a: Vector3, b: Vector3, from: number, to: number): voi
   low.forEach((p, k) => roof.face(COVER.bark, [p, low[(k + 1) % 3] ?? p, high[(k + 1) % 3] ?? p, high[k] ?? p]));
 }
 
+/** A shallow stone edge round the soil. The small beds at the eight stems are estimates, kept low beside the chairs. */
+function treeBed(roof: Roof, x: number, z: number): void {
+  roof.box(COVER.gravel, x - 0.3, FLOOR, z - 0.3, x + 0.3, FLOOR + 0.012, z + 0.3);
+  for (const edge of [-0.33, 0.33]) {
+    roof.box(COVER.terrace, x - 0.36, FLOOR, z + edge - 0.03, x + 0.36, FLOOR + 0.032, z + edge + 0.03, COVER.stone);
+    roof.box(COVER.terrace, x + edge - 0.03, FLOOR, z - 0.3, x + edge + 0.03, FLOOR + 0.032, z + 0.3, COVER.stone);
+  }
+}
+
 /** A small tree without leaves: a stem that parts three times, each part leaning farther out. */
 function bare(roof: Roof, x: number, z: number, height: number, turn: number): void {
   const grow = (from: Vector3, lean: number, way: number, length: number, thick: number, left: number): void => {
@@ -79,6 +88,7 @@ function bare(roof: Roof, x: number, z: number, height: number, turn: number): v
     const parts = left === 1 ? 2 : 3;
     for (let k = 0; k < parts; k += 1) grow(to, Math.min(1.25, lean * 0.7 + 0.42 + 0.08 * ((k * 7 + left) % 3)), way + (2 * Math.PI * k) / parts + 0.9 * left + 0.35 * k, length * (0.74 - 0.05 * k), thick * 0.55, left - 1);
   };
+  treeBed(roof, x, z);
   grow(new Vector3(x, FLOOR, z), 0.06, turn, height * 0.36, 0.1, 3);
 }
 
@@ -99,6 +109,7 @@ export const CANTOR_PLANTS: readonly PlantedShape[] = [
 
 function planting(roof: Roof): void {
   for (const [a, b, width] of HEDGES) hedge(roof, a, b, width);
+  for (const { x, z } of CANTOR_PLANTS) treeBed(roof, x, z);
   bare(roof, -98.3, -123.4, 5.6, 0.4);
   bare(roof, -109.3, -119.4, 5.3, 1.9);
   bare(roof, -113, -122.4, 6.1, 3.4);
@@ -129,10 +140,29 @@ function table(roof: Roof): void {
   }
 }
 
+/**
+ * The glazing on the east side of the garden (exterior-images.md #44). The divisions are estimates at about the pitch of the lounge glazing below.
+ * Pale metal over dark seals, with a low rail and sill, all within the original 6 cm. The lift house stays closed.
+ */
+function liftGlass(roof: Roof, x0: number, x1: number, bays: number): void {
+  const [front, seal, pane] = [-105.26, -105.244, -105.225];
+  const [sill, rail, head] = [FLOOR + 0.032, FLOOR + 0.112, 25.53];
+  roof.box(COVER.pane, x0, FLOOR, pane, x1, 25.6, -105.2);
+  roof.box(COVER.dark, x0, FLOOR, front, x1, sill, pane).box(COVER.steel, x0, sill, seal, x1, rail, pane);
+  roof.box(COVER.dark, x0, head, front, x1, 25.6, pane);
+  for (let i = 0; i <= bays; i++) {
+    const x = x0 + i * (x1 - x0) / bays;
+    const left = Math.max(x0, x - 0.046), right = Math.min(x1, x + 0.046);
+    roof.box(COVER.shadow, left, rail, seal, right, head, pane);
+    roof.box(COVER.steel, left + 0.01, rail, front, right - 0.01, head, seal);
+  }
+}
+
 /** The lift house, the round table and its chairs, parasols, and benches on the south-west terrace. */
 function furniture(roof: Roof): void {
   roof.box(COVER.terrace, -114.2, FLOOR, -105.2, -92, 25.88, -101.1, COVER.shed).box(COVER.dark, -114.35, 25.88, -105.35, -91.85, 26, -100.95, COVER.shed);
-  roof.box(COVER.pane, -112.6, FLOOR, -105.26, -106.2, 25.6, -105.2).box(COVER.pane, -98.4, FLOOR, -105.26, -95.6, 25.6, -105.2);
+  liftGlass(roof, -112.6, -106.2, 6);
+  liftGlass(roof, -98.4, -95.6, 3);
   table(roof);
   for (const [x, z] of [[-105.6, -113.4], [-103.4, -112]] as const) {
     roof.box(COVER.dark, x - 0.04, FLOOR, z - 0.04, x + 0.04, FLOOR + 1.75, z + 0.04);
