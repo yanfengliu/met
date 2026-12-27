@@ -53,15 +53,19 @@ const LINKS = [
 type Link = (typeof LINKS)[number];
 
 /**
- * A lining `depth` thick whose face has this outline along a run, (s, y) counter-clockwise from its front, the first corner seeing every other. Its back is
- * hidden, and so are its upright ends, unless they are asked for.
+ * A lining `depth` thick whose face has this outline along a run, (s, y) counter-clockwise from its front, the first corner seeing every other.
+ * Close the ends and back where the lining stands free.
  */
-function panel(fit: Fit, run: Run, outline: readonly P2[], depth: number, own: Skin, ends = false): void {
+function panel(fit: Fit, run: Run, outline: readonly P2[], depth: number, own: Skin, closed = false): void {
   fit.face(outline.map(([s, y]) => run.at(s, y, 0)), outline.map(([s, y]): P2 => [s, y - M]), own);
+  if (closed) {
+    const back = outline.slice(0, 1).concat(outline.slice(1).reverse());
+    fit.face(back.map(([s, y]) => run.at(s, y, -depth)), back.map(([s, y]): P2 => [s, y - M]), own);
+  }
   outline.forEach((p, i) => {
     const q = outline[(i + 1) % outline.length] ?? p;
     const upright = Math.abs(q[0] - p[0]) < 1e-6;
-    if (upright && !ends) return;
+    if (upright && !closed) return;
     const place = ([s, y]: P2, d: number): P2 => (upright ? [s + d, y - M] : [s, d]);
     fit.quad(run.at(p[0], p[1], -depth), run.at(q[0], q[1], -depth), run.at(q[0], q[1], 0), run.at(p[0], p[1], 0), own, place(p, depth), place(q, depth), place(q, 0), place(p, 0));
   });
@@ -100,6 +104,7 @@ function flank(fit: Fit, { way, straight }: Link): void {
   fit.wall({ run: mirrored(way, [x, FLANK_Z], [RECESS.half, FLANK_Z]), y0: M, y1: leanY(FLANK_Z) - UNDER_GLASS, depth: RECESS.z0 - FLANK_Z, front: STONE, ends: [null, null] });
   const run = mirrored(way, [face, FLANK_Z], [face, RECESS.z1]);
   const top = (s: number): P2 => [s, leanY(Math.min(-136.85, run.at(s, 0, 0)[2])) - UNDER_GLASS];
+  // Galleries 511 and 523 see the back for 0.45 m between the wings' inner wall line and the old brick front.
   panel(fit, run, [[0, M], [run.length, M], top(run.length), top(0)], RECESS.lining, SKIN.stone, true);
 }
 

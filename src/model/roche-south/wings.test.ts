@@ -5,7 +5,7 @@
  * taller than 3 m, and the wings' date order. Each check reads the geometry the steps place, not the constants they were built from, except where a
  * test names the constant it compares against.
  */
-import { Box3, Vector3 } from 'three';
+import { Box3, Mesh, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { collectStep } from '../../build/kit.js';
@@ -17,6 +17,8 @@ import { skyGlass } from '../roofscape/sky-glass.js';
 import { TO_WALLACE } from './doorways.js';
 import { lehmanSteps, rocheSouthSteps } from './index.js';
 import { fitOut } from './lehman-finish.js';
+import { Fit } from './lehman-fit.js';
+import { lobby } from './lehman-lobby.js';
 import { BROAD_BAYS, NARROW_BAYS, ROWS } from './lehman-glass.js';
 import { COURT_OCTAGON, LEHMAN_EAVE_Y, LEHMAN_ROOF_Y, PYRAMID_FOOT, PYRAMID_FOOT_Y } from './lehman-plan.js';
 import { mat } from './materials.js';
@@ -73,6 +75,16 @@ describe('the Lehman pyramid', () => {
 });
 
 describe('the Lehman Wing against the 1880 front', () => {
+  it('closes the ends of the recess as seen from galleries 511 and 523', () => {
+    const fit = new Fit();
+    lobby(fit);
+    const screen = new Mesh(fit.build());
+    for (const sign of [-1, 1]) for (const z of [-136.76, -136.6642, -136.39]) for (const y of [4.128, 5.72, 10.4]) {
+      const ray = new Raycaster(new Vector3(sign * 14.54, y, z), new Vector3(-sign, 0, 0), 0, 0.19);
+      expect(ray.intersectObject(screen, false)[0]?.point.x).toBeCloseTo(sign * 14.5, 4);
+    }
+  });
+
   it('keeps the lean-to of glass over the terraces and short of the brick face', () => {
     const lean = [fitOut, skyGlass].flatMap((material) => vertices(step(lehmanSteps, 'lehman-gallery-glass'), material)).filter((v) => v.z > -141);
     expect(lean.length).toBeGreaterThan(400);
