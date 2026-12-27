@@ -5,17 +5,17 @@
  * rooms, against the 1880 front, stands a vaulted bay on limestone piers with a moulded cap, and east of it an apse behind a wooden screen.
  * Estimates include the positions and heights of the niches, the vault's rise, and the thickness of the apse wall shared with 302.
  */
-import { Matrix4 } from '../collection/armour/vec.js';
 import { BACK_Z, CRYPT, GALLERY_OUTER_X, HALL_WEST_WALL_Z, MAIN, PARTITION_T, SECOND, STAIR_OUTER_X } from '../hunt/dims.js';
 import { HALL_DOOR, LOW_ARCH } from '../hunt/stair-dims.js';
 import { tone } from './pen.js';
-import type { P2, P3, Pen, Tone } from './pen.js';
+import type { P2, P3, Pen } from './pen.js';
 import { APSE, DOOR_HEAD, eastCorridor, onApse, RADIUS, SIDE_DOORS } from './building.js';
 import { arched, band, casing, CASE_CREAM, CORNICE, CREAM, DRESSED, field, LIMESTONE, LINING, LIT, PIER_CAP, PIER_FOOT, reveal, square, strip, wallAt, WHITE } from './fabric.js';
+import { smallThings } from './codices.js';
 import { crypt } from './crypt.js';
 import { LANTERN_Y, LANTERNS } from './lamps.js';
 import { FLOOR, stuff } from './tones.js';
-import { boss, hoop, plate } from './work-parts.js';
+import { hoop } from './work-parts.js';
 import { DECK } from './works.js';
 
 /** The ceiling's underside over the finished floor, a hair under the slab. */
@@ -214,30 +214,6 @@ function vault(pen: Pen): void {
     facing(pen, steps, 1, (i, j) => { const u = t(i); return [s * BAY.x * (j === 0 ? 1 : Math.abs(u)), over(u), MID + LONG * u]; }, [0, -1, 0]);
     facing(pen, steps, 1, (i, j) => { const u = t(i); return [BAY.x * u, over(u), MID + s * LONG * (j === 0 ? 1 : Math.abs(u))]; }, [0, -1, 0]);
   }
-}
-
-/** What hangs and stands in that case, small and far off: icons, leaves in white mounts, a board of seals, crosses, and open books on the deck. */
-function smallThings(pen: Pen): void {
-  // Spread the mounts round the tighter curve at the spacing suggested by #180.
-  const hung = (a: number, y: number, draw: () => void, r = RADIUS - 0.112): void => {
-    const angle = a * 1.35;
-    const [x, z] = onApse(angle, r);
-    pen.with(new Matrix4().makeRotationY(Math.PI + angle).setPosition(x, FLOOR + y, z), draw);
-  };
-  const mount = (w: number, h: number, outer: Tone, inner: Tone, share: number): void => {
-    pen.use(outer); plate(pen, -w / 2, -h / 2, w / 2, h / 2, 0);
-    pen.use(inner); plate(pen, (-share * w) / 2, (-share * h) / 2, (share * w) / 2, (share * h) / 2, 0.002);
-  };
-  const [white, dark, gilt, red, blue] = [stuff('#f2ead8', 0.8, 'plaster'), stuff('#4a3a2a', 0.6, 'plaster'), stuff('#b88a3c', 0.4, 'plaster'), stuff('#9a3a2c', 0.6, 'plaster'), stuff('#35557a', 0.6, 'plaster')];
-  for (let k = 0; k < 4; k += 1) hung(-0.105 + 0.07 * k, 1.7, () => { mount(0.12, 0.15, dark, k % 2 === 0 ? gilt : red, 0.76); });
-  for (const [a, y, tone] of [[-0.38, 1.68, red], [0.22, 1.72, blue], [0.45, 1.66, dark]] as const) hung(a, y, () => { mount(0.2, 0.26, white, tone, 0.55); });
-  hung(-0.24, 1.66, () => { mount(0.17, 0.3, stuff('#c2a57a', 0.8, 'plaster'), stuff('#c2a57a', 0.8, 'plaster'), 0.5); pen.use(dark); for (let k = 0; k < 8; k += 1) boss(pen, k % 2 === 0 ? -0.04 : 0.04, -0.1 + 0.066 * Math.floor(k / 2), 0.003, 0.02, 0.022, 0.008, 6); });
-  for (const a of [-0.52, 0.34, 0.55]) hung(a, 1.64, () => { pen.use(gilt); plate(pen, -0.013, -0.11, 0.013, 0.1, 0.004); plate(pen, -0.06, 0.02, 0.06, 0.045, 0.005); });
-  for (const [a, w] of [[-0.45, 0.13], [-0.17, 0.12], [0.02, 0.2], [0.29, 0.13], [0.5, 0.12]] as const) hung(a, 1.0, () => {
-    // An open book: two pages that rise to its spine, seen from before it.
-    for (const s of [-1, 1]) { pen.use(s < 0 && w > 0.15 ? gilt : white); const leafs: P3[] = [[0, 0.03, 0.02], [s * w, 0.075, 0.03], [s * w, 0.075 + 0.8 * w, -0.04 - 0.5 * w], [0, 0.03 + 0.8 * w, -0.05 - 0.5 * w]]; pen.face(s > 0 ? leafs : leafs.reverse()); }
-    pen.use(dark).box(-0.6 * w, 0, -0.05, 0.6 * w, 0.03, 0.02, 'y');
-  }, RADIUS - 0.24);
 }
 
 /** The apse's own wall, its half dome, and the lit case that follows its curve (#180). */
