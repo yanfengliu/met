@@ -146,6 +146,18 @@ The jamb at 545 now has one finish in both directions. The isolated survey took 
 
 At Dendur the posts land on the coping, cables end at a support, the gate has its glass and the chamber has its rear wall. All 2,394 test rays now meet it, after 1,362 missed. All 2,706 rays at the paving find stone. The porch return no longer sparkles at the backs of the blocks. The initial review of the dark line under the platform awaits the new light.
 
+### Artwork and cases
+
+The objects in 160 lost their handles from the door and the painted plate in 544 became a wedge. The first trial kept an object detailed to at least 12 times its height. The kraters improved, the plate stayed a wedge. The next trial kept 6.5 m plus 7.5 times the larger of height and 80% of width or depth, up to 18 m. Both the plate and the pilgrim bottle then read across the room. The transition takes eight steps with complementary coverage. The four French frames have an opening through both levels of detail. The rooms already frame the canvases, so these four records stay out of the separate displays.
+
+The gallery work added 65 descriptions to the 2,619 already settled, including the 41 remaining plain objects in the first hang. The last 65 gave different hashes for every object, unchanged on a repeat. The largest used 8,944 triangles. Six projections of each found at most 0.37% exposed reverse faces at a depth threshold of 3.5% of the image height. Those measurements cannot certify a likeness or a closed solid. See [the catalogue notes](../../research/galleries.md) for the dimensions and artistic choices. For the armour and the two portrait busts in 602 see [interior images 220 and 221](../../research/interior-images.md).
+
+The hang in 8a2a835 uses 4,282 works in 357 rooms, 14 additional works in 601 and 15 in 602. It left 374 records in reserve. The rooms retained 32 individual arrangements with three Egyptian works moved 5 cm each. The oriented boxes have no overlaps deeper than 3 cm. The uncut models also pass the placement checks against walls, floors, doors and routes. Room shells and displays now belong to the same installation, absent from a single chapter. Taking the displays out for a placement check leaves all the walls in place.
+
+At 380 starting positions, route ends and gallery visits the new distances wanted a mean 23.95 details before checking the walls and 18.15 after. At 298 positions the room finishes hid one or more. The largest set cost 246,596 triangles and the highest call count was 32. The detail layer reserves priority for the court pieces, and their exact draw counts and costs are checked separately from all works together. The armours still peak at 200,353 triangles over the court's grid. The two low glass screens in Dendur keep their own space and carry no artwork tag.
+
+At 2b423c1 the sequence has 168 steps, 39,349 pieces, 840 meshes and 2,733,179 triangles. The 98 meshes and 244,032 triangles of objects and supports include 62 pedestals in reach of the sun or within 35 cm of it out of 2,289 traced. Removing the hidden ends of the horizontal frame rails saved 11,336 triangles. The declared sheets number 12,100 across 74 pairs. With the owner's approval, the detailed object count in the sequence test went from 23 to 2,497. A direct build and the sum of the individual steps agree on 2,452 gallery objects, 42 sculptures and three armours.
+
 ## State inherited on 26 December
 
 Written on 2026-12-26 for whoever takes this up. Rounds 1 to 24 are committed, nothing is pushed, and the museum is not finished: in the first review all three reviewers told the render from the photograph in all five pairs.

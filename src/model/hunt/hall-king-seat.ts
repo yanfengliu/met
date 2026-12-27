@@ -45,4 +45,3 @@ export function seat(f: Field): void {
   f.half(EDGE, basisFrom([1, 0, 1], [0, 1, 0]), { op: CLIP, disp: chips, reach: 0.03 }, { c: [half, 0.66, front], r: 0.56 });
   f.box([0, (top + high) / 2, spine / 2], [pillar, (top - high) / 2, spine / 2], undefined, 0.005, {});
 }
-

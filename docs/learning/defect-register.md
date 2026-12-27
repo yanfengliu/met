@@ -2,6 +2,10 @@
 
 Defects the owner reported, each with the symptom as they saw it, what the investigation found, the cause, and the check that covers the defect's class from now on. An entry stays after its gate lands: this is the list of what the gates could not see, which is where the next defect comes from.
 
+## Plates of armour and works in cases appeared as plain blocks (2026-12-27)
+
+The original catalogue classified ten armour pieces by their mounting. When the final room dimensions admitted more of the collection, a second check found another 41 works without pictures or individual forms. The makers now read descriptions and the size of each work. `src/model/galleries/forms/coverage.test.ts` checks every placement against the drawing, shape and surface tables, checks the interior of every newly painted image and shoots rays through the four empty frames and a coiled horn. `src/model/galleries/forms/works-testing.ts` compares each near form with its dimensions and a repeat build. The checks establish coverage and fit. The likeness still needs looking at.
+
 ## The light trace missed the skyline (2026-12-27)
 
 The light builder reserved space for every museum face, wrote the houses at the far end, then shortened the array at the wrong end when it filtered out leaves. The tree contained none of the 4,390 triangles of the houses. From the landing all 810 test rays toward the avenue saw sky. Packing the buildings first restored all their walls and roofs. In the same test 380 rays now hit a building and 430 see sky. `scripts/light/scene.test.ts` counts the actual faces passed to the tree against the street plan. The buildings remain simple boxes and this test does not establish the brightness of the hall.

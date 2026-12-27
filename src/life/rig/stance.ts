@@ -142,4 +142,3 @@ export function armsOf(figure: Figure, build: Build, stance: Stance): Arms {
   own.set(stance, arms);
   return arms;
 }
-
