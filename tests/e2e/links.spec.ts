@@ -2,11 +2,12 @@
  * When the page asks the driver for its shader programs (docs/design/spec.md, Page: First load). The model's are asked for as its steps are built
  * (src/viewer/early-links.ts), on stand-ins that must match what three.js will draw: where one does not, nothing looks wrong, and the first frame quietly
  * waits for the driver again. So this counts them. A page that opens on its own view asks for what that does not show after its first picture
- * (src/viewer/arrivals.ts). A program is known by its two sources.
+ * (src/viewer/arrivals.ts). A program is known by its two sources. The first section cut must reuse
+ * these programs too. Linking another set on that click once stopped drawing for over a minute.
  */
 import { expect, test } from '@playwright/test';
 
-import { open, watchErrors } from './helpers.js';
+import { open, openMenu, press, settle, watchErrors } from './helpers.js';
 
 interface Linked { name: string; at: number; key: string }
 type Watched = Window & { __linked?: Linked[] };
@@ -46,5 +47,17 @@ test('the first frame finds its programs asked for while the model was built, ea
   const late = linked.filter(({ at }) => at > built && at < ready).map(({ name }) => name);
   expect(late.length, `programs asked for between the build and the first picture: ${late.join(', ')}`).toBeLessThanOrEqual(LATE);
   expect(linked.filter(({ at }) => at >= ready).length, 'programs asked for once the first picture was there').toBeGreaterThan(30);
+  await openMenu(page, 'view-menu');
+  const count = await page.evaluate(() => (window as Watched).__linked?.length ?? 0);
+  expect(count).toBeGreaterThanOrEqual(linked.length);
+  for (const enabled of [true, false, true]) {
+    await openMenu(page, 'view-menu');
+    await press(page, 'cut-toggle');
+    await settle(page);
+    expect(await page.evaluate(() => window.__met?.cut.enabled)).toBe(enabled);
+    const added = await page.evaluate((from) => (window as Watched).__linked?.slice(from).map(({ name }) => name), count);
+    expect(added, 'only the cap material may need a program on the first cut').toBeDefined();
+    expect(added?.length, added?.join(', ')).toBeLessThanOrEqual(1);
+  }
   errors.expectClean();
 });

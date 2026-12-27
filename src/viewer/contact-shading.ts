@@ -1,5 +1,5 @@
 /**
- * Screen-space ambient occlusion for the uncut building. Keep the sun's shadow map and the
+ * The room and its display curve, with screen-space ambient occlusion for the uncut building. Keep the sun's shadow map and the
  * model's materials intact. Only the colour and depth drawn this frame enter the two filters.
  * The final draw is into the canvas, so screenshots, picking and the controls share a viewport.
  */
@@ -8,6 +8,7 @@ import type { Object3D, PerspectiveCamera, Scene, Texture, WebGLRenderer } from 
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { prepareTextures } from '../model/texture-uniform.js';
 import { MAX_PIXELS } from './pixel-ratio.js';
+import { CAP_ALPHA, CUT_COLOUR } from './section-cut.js';
 import { BlendWindow, drawDistant } from './detail-blend.js';
 import type { DetailBlend } from './detail-blend.js';
 import { filmShader, squeezeShader } from './light/film.js';
@@ -89,6 +90,7 @@ const composite = depth + /* glsl */ `
   uniform sampler2D contact;
   uniform vec4 patchBox;
   uniform float exposure;
+  uniform bool section;
   ${squeezeShader}
   #ifndef STORE_PATCH
     // What each colour is multiplied by, so that the light the eye is used to is drawn nearly white (./light/eye.ts).
@@ -99,6 +101,7 @@ const composite = depth + /* glsl */ `
     uniform sampler2D clearSky;
     uniform mat3 toWorld;
     uniform float haze;
+    uniform vec3 cutColour;
     ${filmShader}
     ${skyPlace}
 
@@ -137,9 +140,12 @@ const composite = depth + /* glsl */ `
     #endif
     vec2 uv = pixel / vec2(textureSize(roomDepth, 0));
     vec4 room = texture(roomLight, uv);
-    vec3 scene = releaseLight(room.rgb, exposure);
+    // The cap contributes no radiance. Recover the average of just the uncovered samples
+    // before the display curve, then fill the remaining area with the flat cut colour.
+    float cap = section ? clamp(round(room.a * ${(4 / CAP_ALPHA).toFixed(3)}) * .25, 0., 1.) : 0.;
+    vec3 scene = releaseLight(room.rgb / max(.25, 1. - cap), exposure);
     float z = distanceAt(uv);
-    if (z < 105.) {
+    if (!section && z < 105.) {
       float ao = obscured(pixel, z);
       // Corners keep out the soft light alone, and the sun's beam falls where its shadow map says (./light/frame-shader.ts).
       scene *= mix(vec3(1.), max(vec3(.12), exp2(-ao * vec3(5.6, 5.8, 6.1))), room.a);
@@ -169,7 +175,7 @@ const composite = depth + /* glsl */ `
         vec3 horizon = textureLod(clearSky, clearSkyPlace(normalize(vec3(ray.x, .008 * length(ray.xz), ray.z))), 0.).rgb;
         scene = mix(horizon, scene, exp(-extinction * extinction));
       }
-      gl_FragColor = vec4(filmCurve(scene * exposure * white), 1.);
+      gl_FragColor = vec4(mix(filmCurve(scene * exposure * white), cutColour, cap), 1.);
     #include <colorspace_fragment>
       gl_FragColor.rgb += (grain(pixel) - .5) / 255.;
     #endif
@@ -194,6 +200,7 @@ export class ContactShading {
   private readonly contact = new WebGLRenderTarget(1, 1, { ...filtered, format: RGFormat, depthBuffer: false });
   private readonly lens = new Vector4();
   private readonly haze = { value: 0 };
+  private readonly section = { value: false };
   private readonly toWorld = new Matrix3();
   /** What the scene's light is multiplied by before the display curve (./light/eye.ts). */
   readonly exposure = { value: 1 };
@@ -215,7 +222,7 @@ export class ContactShading {
     this.estimate = new FullScreenQuad(new ShaderMaterial({ ...props, uniforms, fragmentShader: occlusion }));
     const light = {
       ...uniforms, roomLight: { value: this.room.texture }, contact: { value: this.contact.texture },
-      patchBox: { value: this.mix.origin }, exposure: this.exposure, white: this.white,
+      patchBox: { value: this.mix.origin }, exposure: this.exposure, white: this.white, section: this.section,
     };
     this.save = new FullScreenQuad(new ShaderMaterial({
       ...props, fragmentShader: composite, defines: { STORE_PATCH: 1 }, uniforms: light,
@@ -223,7 +230,7 @@ export class ContactShading {
     this.display = new FullScreenQuad(new ShaderMaterial({
       ...props, fragmentShader: composite,
       uniforms: {
-        ...light, clearSky: this.clearSky, toWorld: { value: this.toWorld }, haze: this.haze,
+        ...light, clearSky: this.clearSky, toWorld: { value: this.toWorld }, haze: this.haze, cutColour: { value: CUT_COLOUR },
         distantLight: { value: this.patch.texture }, patchWeights: { value: this.mix.weights }, limits: { value: this.mix.boxes },
       },
     }));
@@ -266,15 +273,15 @@ export class ContactShading {
     }
   }
 
-  render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, changes: readonly DetailBlend[] = []): void {
+  /** Returns false if the viewer must draw the scene and caps directly on the canvas. */
+  render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, changes: readonly DetailBlend[] = [], caps?: Scene): boolean {
     const { x: width, y: height } = renderer.getDrawingBufferSize(this.size);
     const fog = scene.fog;
     if (width * height > MAX_PIXELS || !(fog instanceof FogExp2)) {
       this.room.setSize(1, 1);
       this.contact.setSize(1, 1);
       this.patch.setSize(1, 1);
-      renderer.render(scene, camera);
-      return;
+      return false;
     }
     this.room.setSize(width, height);
     this.contact.setSize(Math.ceil(width / 2), Math.ceil(height / 2));
@@ -282,6 +289,7 @@ export class ContactShading {
     this.lens.set(1 / p[0], 1 / p[5], p[10], p[14]);
     this.haze.value = fog.density;
     this.toWorld.setFromMatrix4(camera.matrixWorld);
+    this.section.value = caps !== undefined;
     scene.fog = null;
     const room = (): void => {
       renderer.setRenderTarget(this.room);
@@ -295,6 +303,7 @@ export class ContactShading {
         this.linked = true;
       }
       renderer.render(scene, camera);
+      if (caps) return;
       renderer.setRenderTarget(this.contact);
       this.estimate.render(renderer);
     };
@@ -328,7 +337,12 @@ export class ContactShading {
         }
         room();
       };
-      if (held.length) drawDistant(held, draw);
+      if (caps) {
+        // Resolve the multisampled target once. A second render into it could lose the first draw's samples.
+        this.mix.weights.set(0, 0, 0, 0);
+        scene.add(caps);
+        room();
+      } else if (held.length) drawDistant(held, draw);
       else draw();
       // Link and exercise this short pass with the other compositing
       // programs at startup, while the target still holds one texel.
@@ -340,9 +354,11 @@ export class ContactShading {
         if (!area) this.save.render(renderer);
       }
     } finally {
+      if (caps) scene.remove(caps);
       scene.fog = fog;
       renderer.setRenderTarget(null);
     }
     this.display.render(renderer);
+    return true;
   }
 }

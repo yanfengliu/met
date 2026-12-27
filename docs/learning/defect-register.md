@@ -2,6 +2,10 @@
 
 Defects the owner reported, each with the symptom as they saw it, what the investigation found, the cause, and the check that covers the defect's class from now on. An entry stays after its gate lands: this is the list of what the gates could not see, which is where the next defect comes from.
 
+## The first Section cut stopped the page (2026-12-27)
+
+On an RTX 4090 at 1600 × 900, clicking Section after loading requested 111 more programs and stopped drawing for 108.68 s. The normal view lit the room in linear space, but a section drew to the canvas with fog and the display curve built into each material. It now uses the same room programs and depth buffer, drawing the section's coverage last and adding its flat colour after the display curve. The same production run took 92 ms through two animation frames and a pixel read, with one new program. `links.spec.ts` counts the new programs across three toggles. `cap-pass.test.ts` checks the plane, layers and depth bias when changing targets. `floors.spec.ts` checks the colour on the flights and its absence from roofs below the cut.
+
 ## Serial work delayed the first usable frame and the mesh check (2026-12-22)
 
 From a cold launch on the local RTX 4090 the entrance took 8.17 s in development. The driver waited on program status inside the first draw, 4.82 s across 48 programs in the instrumented run. Submitting the material family before drawing in the same fog-free, linear target let the driver work on the programs together. The two production entrance canvases matched byte for byte at 1280 × 720. The model alone still took about 1.4 s. The atlas decoder now looks up the four possible colours for each channel pair, preserving integer rounding. All 1,330 reference tiles matched before integration. Check the complete launch against 4 s with `layout.spec.ts` and the release budgets.

@@ -2,7 +2,7 @@
  * The section cut (docs/design/spec.md, Product): one horizontal clipping plane that keeps y < cut, applied to every model material, shadows included,
  * so the upper floors it removes neither show nor shade the floors below. When off, the plane sits far above the model, so the number of clipping planes
  * (part of every shader) never changes and toggling never recompiles.
- * Cut walls read as solid: after the main pass, a second pass draws the model's back faces in one flat colour. Where the plane opens a closed solid the
+ * Cut walls read as solid. Back faces mark the coverage of a flat colour at the end of the room pass, or draw that colour directly on the fallback canvas. Where the plane opens a closed solid the
  * camera sees the inside of its far faces, so the cut face of every wall and slab shows as a solid band, as in an architect's section (poché).
  * A far face can lie on another piece's face (a stair's underside on the floor under it, a flight's end on its landing): the two then reach the depth
  * buffer equal within a few of its 24-bit steps, rounded differently from triangle to triangle, and without help they z-fight in stripes or whole patches
@@ -22,7 +22,7 @@
  * than that, which needs a near plane far closer than what is in view (4 steps are 0.4 to 15 mm in the floor views and close-ups, 8 cm 100 m away with
  * the near plane at 3 cm).
  */
-import { BackSide, Color, MeshBasicMaterial, Plane, Vector3 } from 'three';
+import { BackSide, Color, MeshBasicMaterial, NoBlending, Plane, Vector3 } from 'three';
 import type { Material, Mesh } from 'three';
 
 import { isSheet } from '../model/lib/sheet.js';
@@ -30,6 +30,12 @@ import { isSheet } from '../model/lib/sheet.js';
 /** Plane constant while the cut is off: far above anything modelled. */
 const OFF = 1e6;
 export const CUT_COLOUR = new Color('#7b2f2a');
+/**
+ * In the four-sample float target, ordinary samples have alpha 0 to 1. Each cap sample
+ * contributes -4 to the resolved alpha. Rounding to the nearest multiple of four
+ * recovers the exact coverage even on the edge of a pane (./contact-shading.ts).
+ */
+export const CAP_ALPHA = -16;
 /**
  * Depth-buffer steps the cap pass is drawn nearer (polygon offset units, no slope factor). Measured on the Main floor view's flights close up: 1 step
  * left whole patches flipping between the cut colour and the floor, 2 and 3 left stripes where the Grand Staircase's lower flight meets its landing,
@@ -76,11 +82,20 @@ export class SectionCut {
     polygonOffsetFactor: 0,
     polygonOffsetUnits: -CAP_DEPTH_BIAS,
   });
+  /** Drawn last with the room's own depth buffer. No blending, even though the transparent queue puts it after glass. */
+  readonly capMask = this.capMaterial.clone();
   private on = false;
   private level = 0;
 
   constructor() {
     this.capMaterial.clippingPlanes = [this.plane];
+    this.capMask.name = 'section-coverage';
+    this.capMask.clippingPlanes = [this.plane];
+    this.capMask.transparent = true;
+    this.capMask.blending = NoBlending;
+    this.capMask.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `gl_FragColor = vec4(0., 0., 0., ${CAP_ALPHA.toFixed(1)});`);
+    };
   }
 
   /** Gives each material the cut clips the cut plane, and the others none; call before the first render so shaders compile with it. */

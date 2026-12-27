@@ -102,7 +102,17 @@ Each round names what gave the picture away, its cause, what changed and what th
 
     The page itself had become slow to open: 18.8 s to the first picture on the owner's machine, 37.9 s on eight of its threads, with four fifths of the processor taken by other work, and all that time an empty dark page. Traced, 12 to 15 s of it was one shader, the Lehman Wing's, which held all 24 finishes of its fit-out and was compiled twice. Changes: that material is three, each compiled once (11.9 s); the first picture waits only for what the opening view shows, and the rooms behind come after it, the nearest first (8.2 s, and 22.3 s on eight threads); up to eight helpers on a machine with the threads for them; a line that says what the page is doing. Everything is there some 9 s after the first picture; meanwhile the median frame stays at 16.6 ms and about one in a hundred takes over 50. Found on the way: the room pass linked every program in the scene before its first draw, whether its batch was drawn or not.
 
-## Resuming
+## 27 December, integration
+
+Codex owns the checkout, the walls, integration and delivery. The visitors, carving and forms workers finish independent copies under `tmp/finish/`. Review against their bases before taking each one. The people and carving come first, then the rooms and works, a new hang, the exact detailed count approved by the owner, triangle cuts and one full light solve. Keep the three reserved views and conditions back until the second blind review is in. Each push runs Pages, so check the whole assembled tree and the outgoing commits first.
+
+Round 25, `ba37414`. At the stairs in P1, the narrow-beam line search gave .370 RMS error over 160 Hall samples against .458 before. A wider beam fit 210 places in seven other areas better. At full size the new shader improved the shadow under the right cornice from .75 to .64 of its pier against .33 in the photograph, but left a ripple across the far pier and darkened an already dark inner corner. Kept the old pass, set back the frieze and corrected the cars' shade. The cornice still reads light.
+
+With the owner's approval, `8676cb1` adds 14 paintings in 601 and 13 with two busts in 602 from the Met's Open Access data. Left out 495554 without a public domain source. The long strip 437774 has only 80 source rows. Fill empty bins without shifting any occupied bin. Compared six views of the two rooms, pending the new sculpted forms.
+
+The first section now reuses the room's programs. A first press on production with Chrome at 1600 × 900 took 92 ms and one new program against 108.68 s and 111 before. The link check and both pool checks passed. Three floor checks ran out of time loading scenes under load, including 23 launches to inspect the stair sections. Recheck after profiling startup.
+
+## State inherited on 26 December
 
 Written on 2026-12-26 for whoever takes this up. Rounds 1 to 24 are committed, nothing is pushed, and the museum is not finished: in the first review all three reviewers told the render from the photograph in all five pairs.
 

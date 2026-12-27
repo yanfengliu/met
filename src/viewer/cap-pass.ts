@@ -35,12 +35,13 @@ export class CapPass {
   readonly scene = new Scene();
   private readonly pairs: { readonly source: InstancedMesh; readonly proxy: InstancedMesh }[];
 
-  constructor(capped: readonly InstancedMesh[], material: Material) {
+  constructor(capped: readonly InstancedMesh[], private readonly material: Material) {
     this.pairs = capped.map((source) => {
       if (source.geometry.boundingBox === null) source.geometry.computeBoundingBox();
       const proxy = new InstancedMesh(source.geometry, material, Math.max(1, source.instanceMatrix.count));
       proxy.name = `cap:${source.name}`;
       proxy.matrixAutoUpdate = false;
+      proxy.renderOrder = Number.MAX_SAFE_INTEGER;
       proxy.count = 0;
       proxy.visible = false;
       this.scene.add(proxy);
@@ -49,7 +50,7 @@ export class CapPass {
   }
 
   /** Puts into the stand-ins the instances, drawn now, that the plane at `height` passes through; returns how many there are. */
-  update(height: number): number {
+  update(height: number, material = this.material): number {
     let total = 0;
     for (const { source, proxy } of this.pairs) {
       const local = source.geometry.boundingBox;
@@ -68,6 +69,7 @@ export class CapPass {
       proxy.count = k;
       proxy.visible = k > 0;
       if (k > 0) {
+        proxy.material = material;
         proxy.matrix.copy(source.matrixWorld);
         proxy.matrixWorldNeedsUpdate = true;
         proxy.layers.mask = source.layers.mask;

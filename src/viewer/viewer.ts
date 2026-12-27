@@ -197,12 +197,11 @@ export class Viewer {
     this.rig.resize(width, height);
   }
 
-  /** The room pass links its linear programs at the first draw. A section, a
-   * floor or a canvas outside its limits starts with fog and tone mapping.
-   * Submit those links together once the initial camera and cut are in place. */
+  /** Sections and floors use the same linear programs as the uncut room. Only the
+   * direct fallback needs programs with their own fog and tone mapping. */
   prepareCanvas(): void {
     const { width, height } = this.renderer.domElement;
-    if (this.contacts && !this.cut.enabled && width * height <= MAX_PIXELS) return;
+    if (this.contacts && width * height <= MAX_PIXELS) return;
     this.renderer.compile(this.scene, this.rig.camera);
   }
 
@@ -289,8 +288,12 @@ export class Viewer {
       this.contacts.exposure.value = this.eye.exposure;
       this.contacts.white.value.fromArray(this.eye.white);
     }
-    if (this.contacts && !this.cut.enabled) this.contacts.render(renderer, scene, rig.camera, blends);
-    else {
+    const caps = this.contacts && this.cut.enabled ? this.capPass.scene : undefined;
+    if (caps) {
+      scene.updateMatrixWorld();
+      this.capPass.update(this.cut.height, this.cut.capMask);
+    }
+    if (!this.contacts?.render(renderer, scene, rig.camera, blends, caps)) {
       renderer.render(scene, rig.camera);
       if (this.cut.enabled) this.renderCap();
     }
