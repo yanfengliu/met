@@ -99,6 +99,7 @@ describe('the sculpture landing, walked', () => {
 
 describe('the stairs and balconies of Engelhard Court', () => {
   for (const [name, x, y, z, dx, dz, level] of [
+    ['between the two rows of café tables', 85, 4.11, -131.5, -25, 0, 4.11],
     ['from 701 to 707', 54.74, 4.11, -119.55, 0, -9.2, 10.01],
     ['from 707 to 701', 54.74, 10.01, -128.45, 0, 9.2, 4.11],
     ['from 774 to 706', 95.1, 10.018, -133.665, -7.25, 0, 14.11],
@@ -123,6 +124,13 @@ describe('the stairs and balconies of Engelhard Court', () => {
       expect(Math.hypot(walker.feet.x - x - dx, walker.feet.z - z - dz), where(walker)).toBeLessThan(0.05);
     });
   }
+  it('stops at the café counter and the edge of a table', () => {
+    for (const [x, z, dx, dz, distance] of [[58.2, -131.5, -1, 0, 1.68], [60.64, -131.5, 0, -1, 2.03]] as const) {
+      const walker = standAt(x, 4.11, z, dx, dz);
+      hold(walker, 3 / MOTION.walk, WALK);
+      expect(Math.hypot(walker.feet.x - x, walker.feet.z - z), where(walker)).toBeLessThan(distance);
+    }
+  });
 });
 
 describe('the Temple of Dendur hall, walked', () => {

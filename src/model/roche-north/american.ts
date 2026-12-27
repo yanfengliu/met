@@ -146,9 +146,8 @@ function courtEnd(kit: Kit): void {
   boxAt(kit, buffWall, [footX, AW_MEZZANINE_Y + 2.6, maxZ], [AW1924.minX, AW_SECOND_FLOOR_Y - SLAB, AW1924.minZ]);
   // The gallery above the east passage ends at the door of 703.
   const jamb = AW1924.minX - 0.6;
-  boxAt(kit, buffWall, [jamb, MAIN_FLOOR_Y - 0.05, -98.32], [AW1924.minX, AW_MEZZANINE_Y - SLAB, AW_EAST_Z]);
-  boxAt(kit, buffWall, [jamb, MAIN_FLOOR_Y + 4.05, AW1924.maxZ], [AW1924.minX, AW_MEZZANINE_Y - SLAB, -98.32]);
-  boxAt(kit, buffWall, [jamb, AW_MEZZANINE_Y, AW1924.maxZ], [AW1924.minX, AW_SECOND_FLOOR_Y - SLAB, AW_EAST_Z]);
+  boxAt(kit, buffWall, [jamb, MAIN_FLOOR_Y - 0.05, -98.32], [AW1924.minX, AW_SECOND_FLOOR_Y - SLAB, AW_EAST_Z]);
+  boxAt(kit, buffWall, [jamb, MAIN_FLOOR_Y + 4.05, AW1924.maxZ], [AW1924.minX, AW_SECOND_FLOOR_Y - SLAB, -98.32]);
   boxAt(kit, buffWall, [jamb, AW_SECOND_FLOOR_Y, -98.88], [AW1924.minX, base, AW_EAST_Z]);
   boxAt(kit, buffWall, [jamb, AW_SECOND_FLOOR_Y + 2.7, AW1924.maxZ], [AW1924.minX, base, -98.88]);
 }
@@ -179,7 +178,8 @@ function floors(kit: Kit): void {
     cells(rect, 9, (a, b, c, d) => { boxAt(kit, areaMaterials.concrete, [a, level - SLAB, c], [b, level, d]); });
   };
   for (const [r0, r1, q0, q1] of PLAN.slice(1)) {
-    const x0 = Math.max(r0, AW_STEP_X + T);
+    // The mezzanine over the east passage stops behind the wall of the court.
+    const x0 = q0 === AW1924.maxZ ? AW1924.minX : Math.max(r0, AW_STEP_X + T);
     const x1 = Math.min(r1, AW_NORTH_X - T);
     const z0 = Math.max(q0, AW_WEST_Z_NORTH + T);
     const z1 = q1;

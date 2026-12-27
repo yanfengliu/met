@@ -15,6 +15,13 @@ import { CENTRES } from './standards.js';
 it('opens from 703 onto the upper gallery and guards the lower landing', () => {
   const probe = new Probe(new Timeline([...americanWing1924Steps, ...rocheNorthSteps]));
   // Below 703 the opening to the east passage reaches the corner of 730.
+  // The ends of the two slabs must stop behind the stone face, not in the opening.
+  for (const z of [-101.13, -99.2]) {
+    expect(probe.cast(92.8, 9.89, z, 'x', 1, 1.45)?.name, String(z)).toBe('rn-buffWall');
+  }
+  for (const [x, y, z] of [[56.81, 14.3, -119], [66, 14.3, -99], [84, 14.3, -132], [61, 10.2, -132]] as const) {
+    expect(probe.cast(x, y, z, 'y', -1, 0.21)?.name, String(x)).toBe('stoneFloor');
+  }
   for (const z of [-102.4, -101.45, -101.01, -99.85, -98.45]) {
     expect(probe.cast(93.48, 6.42, z, 'x', 1, 1.45), String(z)).toBeNull();
     expect(probe.cast(93.48, 8.63, z, 'x', 1, 1.45)?.name, String(z)).toBe('rn-buffWall');

@@ -19,6 +19,7 @@ import { COVER } from '../roofscape/fabric.js';
 import { Roof, roofed } from '../roofscape/sheets.js';
 import { panes } from '../roofscape/sky-glass.js';
 import { AW_SLOT } from './american.js';
+import { americanCafe } from './cafe.js';
 import { installDiana } from './figures.js';
 import { courtStandards } from './standards.js';
 import { areaMaterials } from './materials.js';
@@ -106,18 +107,27 @@ function floor(kit: Kit): void {
   boxAt(kit, palette.granite, [minX, F, minZ + 0.3], [minX + 0.3, F + 0.42, maxZ - 0.3]);
   boxAt(kit, palette.granite, [maxX - 0.3, F, minZ + 0.3], [maxX, F + 0.42, maxZ - 0.3]);
   boxAt(kit, palette.water, [minX + 0.3, F, minZ + 0.3], [maxX - 0.3, F + 0.32, maxZ - 0.3]);
+  americanCafe(kit);
 }
 
-/** A glass balustrade along a balcony edge from (x0, z0) to (x1, z1) at `y`: a glass sheet, posts and a white rail. */
+/** The same pale stone as the stair treads over a structural slab. */
+function balcony(kit: Kit, x0: number, z0: number, x1: number, z1: number, y: number): void {
+  boxAt(kit, areaMaterials.concrete, [x0, y - 0.4, z0], [x1, y - 0.04, z1]);
+  boxAt(kit, palette.stoneFloor, [x0, y - 0.04, z0], [x1, y, z1]);
+}
+
+/** Glass seated in a low channel and capped by a white rail. */
 function glassFront(kit: Kit, x0: number, z0: number, x1: number, z1: number, y: number): void {
   const along = Math.abs(x1 - x0) > Math.abs(z1 - z0);
   const min = (a: number, b: number): number => Math.min(a, b);
   const max = (a: number, b: number): number => Math.max(a, b);
   if (along) {
     boxAt(kit, areaMaterials.clearGlass, [min(x0, x1), y, z0 - 0.015], [max(x0, x1), y + 1.05, z0 + 0.015]);
+    boxAt(kit, areaMaterials.whiteSteel, [min(x0, x1), y, z0 - 0.042], [max(x0, x1), y + 0.09, z0 + 0.042]);
     boxAt(kit, areaMaterials.whiteSteel, [min(x0, x1), y + 1.05, z0 - 0.05], [max(x0, x1), y + 1.12, z0 + 0.05]);
   } else {
     boxAt(kit, areaMaterials.clearGlass, [x0 - 0.015, y, min(z0, z1)], [x0 + 0.015, y + 1.05, max(z0, z1)]);
+    boxAt(kit, areaMaterials.whiteSteel, [x0 - 0.042, y, min(z0, z1)], [x0 + 0.042, y + 0.09, max(z0, z1)]);
     boxAt(kit, areaMaterials.whiteSteel, [x0 - 0.05, y + 1.05, min(z0, z1)], [x0 + 0.05, y + 1.12, max(z0, z1)]);
   }
 }
@@ -129,8 +139,8 @@ function westBalconies(kit: Kit): void {
   const rear = AW_WEST_Z_SOUTH + 1.4;
   const end = AW1924.minX - 0.6;
   for (const y of [AW_MEZZANINE_Y, AW_SECOND_FLOOR_Y]) {
-    boxAt(kit, areaMaterials.concrete, [COURT.southX, y - 0.4, rear], [AW_STAIR.landingX, y, WEST_EDGE]);
-    boxAt(kit, areaMaterials.concrete, [AW_STAIR.landingX, y - 0.4, AW1924.minZ], [end, y, WEST_EDGE]);
+    balcony(kit, COURT.southX, rear, AW_STAIR.landingX, WEST_EDGE, y);
+    balcony(kit, AW_STAIR.landingX, AW1924.minZ, end, WEST_EDGE, y);
     // The upper gallery returns across the court over the loggia.
     const start = COURT.minX - 0.13;
     boxAt(kit, areaMaterials.whiteSteel, [start, y - 0.55, WEST_EDGE - 0.08], [end, y + 0.02, WEST_EDGE + 0.04]);
@@ -143,17 +153,17 @@ function westBalconies(kit: Kit): void {
 /** P5 puts the gallery along the east walk at the upper of the two western
  * levels. Continue it across the south end of the court as on map floor 2. */
 function topGalleries(kit: Kit): void {
-  const { concrete, whiteSteel } = areaMaterials;
+  const { whiteSteel } = areaMaterials;
   const y = AW_SECOND_FLOOR_Y;
   const edge = COURT.minX - 0.03;
   const end = AW1924.minX - 0.6;
   // Gallery 705 between the upper western balcony and 704.
-  boxAt(kit, concrete, [COURT.southX, y - 0.4, WEST_EDGE], [edge, y, EAST_EDGE]);
+  balcony(kit, COURT.southX, WEST_EDGE, edge, EAST_EDGE, y);
   boxAt(kit, whiteSteel, [edge - 0.08, y - 0.55, WEST_EDGE], [edge + 0.04, y + 0.02, EAST_EDGE]);
   glassFront(kit, edge - 0.1, WEST_EDGE - 0.1, edge - 0.1, EAST_EDGE + 0.1, y);
   // Gallery 704 meets the 1980 slab and the back of the bank at the north end.
-  boxAt(kit, concrete, [COURT.southX, y - 0.4, EAST_EDGE], [BANK_FRONT_X, y, AW_EAST_Z]);
-  boxAt(kit, concrete, [BANK_FRONT_X, y - 0.4, EAST_EDGE], [end, y, AW1924.maxZ]);
+  balcony(kit, COURT.southX, EAST_EDGE, end, AW_EAST_Z, y);
+  boxAt(kit, palette.stoneFloor, [end, y - 0.35, AW1924.maxZ], [AW1924.minX, y, AW_EAST_Z]);
   boxAt(kit, whiteSteel, [edge, y - 0.55, EAST_EDGE - 0.04], [end, y + 0.02, EAST_EDGE + 0.08]);
   glassFront(kit, edge - 0.1, EAST_EDGE + 0.1, end, EAST_EDGE + 0.1, y);
 }
@@ -173,7 +183,7 @@ function colonnades(kit: Kit): void {
 /** The two stair bays on the map's floors 1, 1M and 2. The west face of
  * gallery 701 holds the first flight. The next climbs south from 774. */
 function balconyStairs(kit: Kit): void {
-  const { clearGlass, concrete, whiteSteel } = areaMaterials;
+  const { clearGlass, whiteSteel } = areaMaterials;
   const y = AW_MEZZANINE_Y;
   const flight = (at: Matrix4, width: number, steps: number, rise: number, run: number): void => {
     const tread = run / steps, riser = rise / steps;
@@ -193,8 +203,8 @@ function balconyStairs(kit: Kit): void {
   // Preserve the loggia's parapet. Open the slab over the top four metres
   // of the stair so the head of the flight joins 707 on the level.
   const edge = COURT.southX + 1.6, back = WEST_EDGE + 4;
-  boxAt(kit, concrete, [edge, y - 0.4, WEST_EDGE], [COURT.minX - 0.03, y, EAST_EDGE]);
-  boxAt(kit, concrete, [COURT.southX, y - 0.4, back], [edge, y, EAST_EDGE]);
+  balcony(kit, edge, WEST_EDGE, COURT.minX - 0.03, EAST_EDGE, y);
+  balcony(kit, COURT.southX, back, edge, EAST_EDGE, y);
   // The lower landing ends above the loggia, with no balcony to the east.
   glassFront(kit, COURT.southX, EAST_EDGE - 0.08, COURT.minX - 0.03, EAST_EDGE - 0.08, y);
   glassFront(kit, edge + 0.05, WEST_EDGE, edge + 0.05, back, y);
