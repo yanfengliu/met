@@ -3,6 +3,7 @@ import type { Stance } from '../rig/stance-names.js';
 import type { Dice } from './dice.js';
 import { wrap } from './person.js';
 import type { Act, Person } from './person.js';
+import type { Spot } from './plan.js';
 import type { Visitor } from './steer.js';
 import { STEP } from './walkers.js';
 
@@ -46,7 +47,7 @@ export function begin(p: Person, act: Act, dice: Dice, beside: readonly Person[]
 }
 
 /** Moves head, eyes, arms and weight on by one step toward what they should be doing. */
-export function carry(p: Person, people: readonly Person[], visitor: Visitor | undefined, dice: Dice): void {
+export function carry(p: Person, people: readonly Person[], visitor: Visitor | undefined, dice: Dice, around?: Spot['see']): void {
   const dt = STEP;
   // Someone who comes close is looked at for a moment, once: at 2.7 m if they only stand there, a metre sooner for each metre a second at which they come nearer.
   if (visitor !== undefined) {
@@ -78,11 +79,17 @@ export function carry(p: Person, people: readonly Person[], visitor: Visitor | u
   } else if (p.see !== undefined) {
     [tx, ty, tz] = p.see;
     aims = true;
-  }
-  if (!aims && !down && !p.going && (p.act === 'look' || p.act === 'wait')) {
-    // In a queue, eyes wander from the person ahead to the sides of the room and back.
-    yaw = 0.48 * Math.sin(0.71 * p.clip) + 0.11 * Math.sin(1.38 * p.clip);
-    pitch += 0.13 * Math.sin(0.82 * p.clip);
+  } else if (!p.going && (p.act === 'look' || p.act === 'wait')) {
+    // Between looks along the line, linger on a hall landmark for two to three seconds. The pace varies by person, as the spacing does in line.ts.
+    const turn = Math.floor(p.clip / (2 + ((p.id * 0.618034) % 1)));
+    const sight = around !== undefined && around.length > 0 && turn % 2 === 1 ? around[(p.id + Math.floor(turn / 2)) % around.length] : undefined;
+    if (sight !== undefined) {
+      [tx, ty, tz] = sight;
+      aims = true;
+    } else {
+      yaw = 0.48 * Math.sin(0.71 * p.clip) + 0.11 * Math.sin(1.38 * p.clip);
+      pitch += 0.13 * Math.sin(0.82 * p.clip);
+    }
   }
   if (aims) {
     const dx = tx - p.x, dz = tz - p.z;

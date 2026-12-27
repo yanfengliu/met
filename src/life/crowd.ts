@@ -231,7 +231,7 @@ export class Crowd {
     for (const p of this.people) {
       p.waiting = p.going && this.mustWait(p, visitor);
       if (!p.going) p.pass = -1;
-      carry(p, this.people, visitor, dice);
+      carry(p, this.people, visitor, dice, p.floor === this.plan.lineFloor ? AROUND : undefined);
     }
     this.walkers.step(visitor);
     this.gates.step(this.people, STEP);

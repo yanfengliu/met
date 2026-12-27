@@ -191,6 +191,36 @@ describe('the crowd', () => {
     }
   });
 
+  it('looks around while waiting and keeps looking at people, maps, phones and chosen sights first', () => {
+    const waiting = (focus: 'idle' | 'map' | 'phone' | 'nearby' | 'friend' | 'visitor' | 'empty') => {
+      const p = new Person(0, HALL, frame(0), () => 0.5), friend = new Person(1, HALL, frame(1), () => 0.5);
+      const people = [p, friend], dice = new Dice(1);
+      friend.x = friend.z = 2;
+      if (focus === 'friend') p.who = 1;
+      p.x = p.y = p.z = p.yaw = 0;
+      p.act = 'wait';
+      p.clip = 2.1;
+      p.shiftIn = 30;
+      if (focus === 'map' || focus === 'phone') p.arms = focus;
+      if (focus === 'nearby') p.see = [3, p.eye, 3];
+      const visitor = focus === 'visitor' ? { x: 1, z: 1, vx: 0, vz: 0, floor: HALL } : undefined;
+      p.glanced = visitor !== undefined;
+      p.glance = p.glanced ? 1.5 : 0;
+      for (let i = 0; i < 60; i++) carry(p, people, visitor, dice, focus === 'empty' ? [] : [[-4, p.eye + 4, 4]]);
+      return { yaw: p.lookYaw, pitch: p.lookPitch, state: dice.state };
+    };
+    const idle = waiting('idle'), empty = waiting('empty');
+    expect(idle.yaw).toBeLessThan(-0.5);
+    expect(idle.pitch).toBeGreaterThan(0.35);
+    expect(idle.state).toBe(empty.state);
+    expect(empty.pitch).toBeLessThan(0.1);
+    expect(waiting('map').pitch).toBeLessThan(-0.45);
+    expect(waiting('phone').pitch).toBeLessThan(-0.45);
+    expect(waiting('nearby').yaw).toBeGreaterThan(0.5);
+    expect(waiting('friend').yaw).toBeGreaterThan(0.5);
+    expect(waiting('visitor').yaw).toBeGreaterThan(0.5);
+  });
+
   it('looks up at someone who walks up to them sooner than at someone who stands there', () => {
     const seen = (speed: number): number => {
       const crowd = new Crowd(plan, company(), 2), near = crowd.people.filter((p) => p.floor === HALL && p.act !== 'photo' && p.act !== 'serve');
