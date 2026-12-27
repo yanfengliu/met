@@ -1,7 +1,7 @@
 /** The column on the sightline out of Gallery 153. Check the actual cut
  * and profile, including the break between old and new stone. The museum
  * photo supplies the shape of the restored station, not a measured survey. */
-import { Box3, Mesh, Raycaster, Vector3 } from 'three';
+import { Box3, Mesh, PerspectiveCamera, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { MAIN_FLOOR_Y } from '../frame.js';
@@ -42,7 +42,23 @@ describe('26.59.1, from the Temple of Artemis at Sardis', () => {
     expect(bounds.min.y).toBeCloseTo(paving, 5);
     expect(bounds.max.y).toBeCloseTo(paving + .365 + 3.61, 5);
     expect(bounds.getCenter(new Vector3())).toMatchObject(CENTRE);
-    expect(VIEWS.find(v => v.number === '160')?.id).toBe(SARDIS);
+    const view = VIEWS.find(v => v.number === '160');
+    expect(view?.id).toBe(SARDIS);
+    if (!view) throw new Error('Missing view of the Sardis column');
+    // At the gallery picker's 55 degrees both the carved edge of the capital
+    // and the front of the support need room. Project the stone and its support.
+    const camera = new PerspectiveCamera(55, 16 / 9, 0.1, 900);
+    camera.position.set(...view.eye);
+    camera.lookAt(...view.target);
+    camera.updateMatrixWorld();
+    const position = g.getAttribute('position');
+    const p = new Vector3();
+    let edge = 0;
+    for (let i = 0; i < position.count; i++) {
+      p.fromBufferAttribute(position, i).applyMatrix4(object.matrix).project(camera);
+      edge = Math.max(edge, Math.abs(p.y));
+    }
+    expect(edge).toBeLessThan(0.97);
   });
 
   it('separates the two fluted fragments by a plain band with a step down on the left', () => {

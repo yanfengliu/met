@@ -110,7 +110,8 @@ export function galleryView(
   const room = built.room(gallery);
   // The Annenberg visit opens close to Van Gogh's Wheat Field with Cypresses. Keep the eye and frame
   // together when rehanging it. Use the same support, reach and corner sightlines as other close views.
-  const focus = gallery.number === '822' ? 436535 : undefined;
+  // In 160 keep the face and carved roll of the short column in sight together.
+  const focus = gallery.number === '822' ? 436535 : gallery.number === '160' ? SARDIS : undefined;
   const across = focus === undefined ? roomView(gallery, entries, placements, room, picker) : undefined;
   if (across) return across;
   const poses = [];
@@ -122,14 +123,14 @@ export function galleryView(
     const object = piecesOf(display, at)[0];
     if (!object) continue;
     const target = new Vector3(0, 0.5, 0).applyMatrix4(object.matrix);
-    // From the Roman Court threshold one sees the face and carved roll
-    // of the capital, the front edge of the base and the way back to 153.
-    if (entry.id === SARDIS) {
-      const eye = new Vector3(-98.882, at.floor + BODY.eye, -21.236);
-      if (inside(gallery, eye.x, eye.z)) poses.push({ value: 8, eye, target: target.clone().setY(at.floor + 1.956), id: entry.id, y: at.floor, corners: [] });
-    }
     const wall = display.entry.display === 'wall';
     const size = Math.max(display.entry.size.w, display.entry.size.h);
+    // From the aisle the capital meets the top edge. Stand to one side and
+    // aim 7 cm below centre to include the projecting foot at 55 degrees.
+    if (entry.id === SARDIS) {
+      const eye = new Vector3(-89.7, at.floor + BODY.eye, -19.96);
+      if (inside(gallery, eye.x, eye.z)) poses.push({ value: 8, eye, target: target.clone().setY(target.y - 0.07), id: entry.id, y: at.floor, corners: [] });
+    }
     // A small folio needs a closer look. For deep reliefs measure from the front, not the middle of the stone.
     const distance = Math.min(4.5, Math.max(wall ? 0.81 : 1.65, size * 1.55));
     const depth = wall && display.entry.size.d > 0.15 ? display.entry.size.d / 2 : 0;
