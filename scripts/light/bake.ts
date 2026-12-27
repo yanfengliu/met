@@ -1,5 +1,6 @@
 /**
- * npm run light: traces the museum's light and writes the field the page reads (src/viewer/light/field-data-*.ts). About two minutes on 16 threads.
+ * npm run light traces the museum's light and writes the field the page reads (src/viewer/light/field-data-*.ts).
+ * The full 224-ray, six-bounce check took 20 min 24 s on 20 threads sharing a busy i9-13900KF on 27 December 2026.
  * It builds the model the page builds, sends rays from every probe of its grids, follows the light through its bounces until they stop changing the
  * result, and packs the probes. No browser, no graphics card, no network; the same model and seed give the same bytes.
  * Options: --rays=256 --extra=1024 --seed=1 --threads=16 --out=<folder> --draft (a coarser field for a quick look), --check (afterwards, holds the field
@@ -57,35 +58,37 @@ const GLOW = Number(option('glow') ?? 1);
 const CEILINGS = [0.059 * GLOW, 0.054 * GLOW, 0.047 * GLOW] as const;
 
 /**
- * Finest first: the front as far as its cornices reach out, the Great Hall, the Grand Staircase with the rooms beside and behind it, the entrance to the
- * Egyptian galleries, the rest of them, whose lamps are spots, in two boxes, the steps and the roof over them, the vaults of the Medieval Sculpture Hall and
- * of the Arms and Armor Court, whose groins are narrower than the last grid's step, the Lehman Wing with its court, the two gallery floors, then the whole
+ * Finest first with overlaps at the entrances. The front extends past the projecting cornice. The Great Hall and Grand Staircase,
+ * the entrance to the Egyptian galleries, the rest of them in two boxes, the steps and the roof over them, the vaults of the Medieval Sculpture Hall and
+ * of the Arms and Armor Court, the Lehman Wing with its court, both gallery floors and their lower rooms, then the whole
  * building and the plaza. The gallery floors' step is less than the narrowest room is wide, so that every room has probes of its own. A room's own grid goes
  * a step past its walls and its vault, since a grid gives way to the next over its last step and the next ones reach into the rooms behind. No grid lays
  * a plane of probes on a large face, where they stand half in the stone and leave black marks: the front's pass 5 cm before the arches' recessed rings (Z −0.35),
- * the last one's 1 m before the front of Hunt's flanks (Z −2). The gallery floors' grid reaches a step over the picture galleries' coves (gallery 600's end at 18.9): over its
+ * the last one's 1 m before the front of Hunt's flanks (Z −2). The gallery grid reaches over the highest cove, 19.37 m in the American Wing. Over its
  * last step it gives way to the coarse one, whose probes stand on the roofs and lit the coves' corners.
- * Its planes lie where the least wall stands within a hand of them, of all the places they could have.
+ * Keep existing lines of probes when extending a grid. Only the lower rooms 599, 980 and 981 require an additional layer underground.
  */
 const GRIDS: readonly Grid[] = [
-  { origin: [-34.2, 3.45, -3.3], spacing: [0.6, 0.6, 0.5], size: [115, 42, 15], below: 0.2 },
-  { origin: [-32, 4.45, -33.4], spacing: [0.8, 0.75, 0.8], size: [81, 31, 40], below: 0.65 },
-  { origin: [-10.875, 4.7, -67.1], spacing: [0.75, 0.85, 0.9], size: [30, 23, 40], below: 0.65 },
-  { origin: [31.5, 4.45, -33.5], spacing: [0.8, 0.75, 0.8], size: [21, 9, 38], below: 0.65 },
-  { origin: [48.5, 4.7, -32.9], spacing: [1.5, 1.4, 1.5], size: [71, 7, 29], below: 0.9 },
-  { origin: [102.5, 4.7, -52.9], spacing: [1.5, 1.4, 1.5], size: [10, 5, 13], below: 0.9 },
-  { origin: [-34.5, 0.4, -34.6], spacing: [1.5, 1.45, 1.5], size: [47, 23, 32], below: 0.75 },
-  { origin: [-6.6, 15.1, -116.6], spacing: [1.65, 1.55, 1.65], size: [9, 7, 21], below: 0.7 },
-  { origin: [58.4, 14.9, -85.4], spacing: [1.9, 1.6, 1.9], size: [18, 7, 7], below: 0.7 },
-  { origin: [-31, -1.71, -181.93], spacing: [1.25, 1.4, 1.25], size: [51, 21, 39], below: 0.79 },
-  { origin: [-151.575, 4.9, -183.275], spacing: [2.2, 2.2, 2.2], size: [138, 8, 83], below: 1.1 },
+  { origin: [-34.2, 3.45, -3.3], spacing: [0.6, 0.6, 0.5], size: [115, 43, 18], below: 0.2 },
+  { origin: [-32.8, 4.45, -34.2], spacing: [0.8, 0.75, 0.8], size: [83, 31, 44], below: 0.65 },
+  { origin: [-10.875, 4.7, -68], spacing: [0.75, 0.85, 0.9], size: [30, 24, 42], below: 0.95 },
+  { origin: [30.7, 4.45, -33.5], spacing: [0.8, 0.75, 0.8], size: [22, 11, 38], below: 0.65 },
+  { origin: [47, 4.7, -40.4], spacing: [1.5, 1.4, 1.5], size: [72, 7, 35], below: 0.9 },
+  { origin: [101, 4.7, -54.4], spacing: [1.5, 1.4, 1.5], size: [11, 7, 14], below: 0.9 },
+  { origin: [-34.5, 0.4, -34.6], spacing: [1.5, 1.45, 1.5], size: [47, 23, 39], below: 0.75 },
+  { origin: [-16.5, 15.1, -121.55], spacing: [1.65, 1.55, 1.65], size: [21, 9, 26], below: 0.7 },
+  { origin: [48.9, 14.9, -91.1], spacing: [1.9, 1.6, 1.9], size: [30, 10, 13], below: 0.85 },
+  { origin: [-31, -1.71, -181.93], spacing: [1.25, 1.4, 1.25], size: [51, 21, 39], below: 0.97 },
+  { origin: [-153.775, 4.9, -183.275], spacing: [2.2, 2.2, 2.2], size: [141, 9, 90], below: 1.15 },
+  { origin: [-22.4, -1.71, -84.7], spacing: [1.1, 1.1, 1.1], size: [10, 5, 12], below: 1 },
+  { origin: [88.25, -1.71, -23.9], spacing: [1.25, 1.1, 1.25], size: [26, 5, 19], below: 1 },
   { origin: [-160, -3.6, -185], spacing: [4, 2.9, 4], size: [81, 13, 57], below: 0 },
 ];
 
 const started = performance.now();
 const say = (text: string): void => { console.log(`${((performance.now() - started) / 1000).toFixed(1).padStart(6)} s  ${text}`); };
 
-const server = await createServer({ configFile: false, root, appType: 'custom', logLevel: 'error', server: { middlewareMode: true, ws: false, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true } });
+const server = await createServer({ configFile: false, root, cacheDir: join(root, 'node_modules/.vite-met/light'), appType: 'custom', logLevel: 'error', server: { middlewareMode: true, ws: false, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true } });
 let scene: SceneModule.LightScene;
 let old: Awaited<ReturnType<typeof LoadModule.loadField>> | null = null;
 try {

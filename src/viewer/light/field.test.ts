@@ -110,8 +110,13 @@ describe('the traced field', () => {
     const landing = green(0, 4, 4, [0, 1, 0]);
     const vestibule = green(0, 4.2, -2.4, [0, 1, 0]);
     const hall = green(6, 4.2, -17.6, [0, 1, 0]);
+    // The 224-ray trace through the closed doors gives 2.22 and 10.88 at these points. Median readings
+    // over 60 cm squares give 2.20 and 10.96. Keep one to two stops at the threshold, three to four
+    // from there to the hall. An over-dark vestibule would lose the second drop even if the order held.
     expect(landing).toBeGreaterThan(2 * vestibule);
-    expect(vestibule).toBeGreaterThan(2 * hall);
+    expect(landing).toBeLessThan(4 * vestibule);
+    expect(vestibule).toBeGreaterThan(8 * hall);
+    expect(vestibule).toBeLessThan(16 * hall);
     expect(hall).toBeGreaterThan(0.01);
     expect(FIELD_BAKE.rays).toBeGreaterThanOrEqual(128);
   });
