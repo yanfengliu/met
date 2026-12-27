@@ -36,7 +36,10 @@ function stones(random: () => number, n: number, stray: number, uneven: number):
 function lay({ n, x, y, push }: Stones, each: (texel: number, stone: number, edge: number) => void): void {
   const cell = TERRAZZO_SIDE / n;
   const [near, px, py, back] = [new Int32Array(9), new Float64Array(9), new Float64Array(9), new Float64Array(9)];
+  // Several texels meet the same pair of stones. In one cell their centres never move.
+  const distances = new Float64Array(9 * 9);
   for (let c = 0; c < n * n; c += 1) {
+    distances.fill(0);
     const [ci, cj] = [c % n, Math.floor(c / n)];
     for (let k = 0; k < 9; k += 1) {
       const [di, dj] = [(k % 3) - 1, Math.floor(k / 3) - 1];
@@ -69,7 +72,8 @@ function lay({ n, x, y, push }: Stones, each: (texel: number, stone: number, edg
           b = k;
         }
       }
-      const apart = Math.hypot((px[a] ?? 0) - (px[b] ?? 0), (py[a] ?? 0) - (py[b] ?? 0));
+      const pair = 9 * a + b;
+      const apart = distances[pair] ||= Math.hypot((px[a] ?? 0) - (px[b] ?? 0), (py[a] ?? 0) - (py[b] ?? 0));
       each((cj * cell + j) * TERRAZZO_SIDE + ci * cell + i, near[a] ?? 0, (0.5 * (second - first)) / Math.max(1e-3, apart));
     }
   }
