@@ -16,10 +16,15 @@ const whole = [...above, ...range(16).map(i => 180 + 11.25 * i)], worn = [...abo
 /** An egg's section without the point that lies deepest in the stone behind it. */
 const egg = circle(8).filter((_, i) => i !== 6);
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
+// A hundredth of the builder's 1 nm point tolerance. On nearly planar
+// quads the last bit of a sine can decide the diagonal, hence the
+// averaged normals and which vertices survive thinning. Round first.
+const coordinate = (x: number): number => Math.round(x * 1e11) / 1e11;
 
 /** Every carving is a solid. Keep the end faces sharp where a rib breaks. `round` sections close
  * across their corners, the others from their middle. */
 function skin(b: MeshBuilder, rows: Vector3[][], { flat = false, lip = false, round = false } = {}): void {
+  for (const row of rows) for (const p of row) p.set(coordinate(p.x), coordinate(p.y), coordinate(p.z));
   b.grid(rows, { wrapU: true, flat, flattest: true });
   for (const front of [false, true]) {
     const edge = rows[front ? rows.length - 1 : 0];

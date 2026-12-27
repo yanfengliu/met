@@ -77,9 +77,12 @@ function base(b: MeshBuilder): void {
   const rings = [-80, -58, -43, -29.5, -17, -4.3, 8.4, 21.1, 33.8, 46.5, 59.2, 71.9, 84.6].map(degrees => {
     const t = Math.PI * degrees / 180;
     const h = .536 + .116 * Math.sin(t);
+    // Two samples per leaf. Their phases differ by exactly π, so
+    // alternate one cosine to keep opposite ridges symmetric.
+    const fold = .0027 * Math.cos(5 * t);
     return Array.from({ length: 2 * leaves }, (_, i) => {
       const a = tau * i / (2 * leaves);
-      const r = .738 + Math.cos(t) * (.118 - .0027 * Math.cos(a * leaves + t * 5));
+      const r = .738 + Math.cos(t) * (.118 + (i % 2 ? fold : -fold));
       return new Vector3(r * Math.sin(a), h, r * Math.cos(a));
     });
   });
