@@ -132,7 +132,7 @@ For the view across a room, `far.ts` finds a small set of shapes shared by many 
 
 The open books and mounted pages suggest the rhythm of script with short tapered marks. The layout, illustrations and paper tint are estimates. There is no transcription. The Manises dish and the other tin-glazed plates have one slope from the well to the rim. Long chords over the previous change of slope hid portions of the drawings in the glaze.
 
-A picture without a usable sample gets a new drawing from `src/model/galleries/painted/`. The title suggests the subject, and the date and medium guide the marks. A helper paints these drawings into the same atlas as the sampled pictures. They indicate the kind of picture that hangs there.
+A picture without a usable sample gets a new drawing from `src/model/galleries/painted/`. The title suggests the subject, and the date and medium guide the marks. A helper paints these drawings into the same atlas as the sampled pictures. They indicate the kind of picture that hangs there. See [Drawings for the gallery walls](painted-works.md) for the references and estimates behind 62 of them.
 
 Run `npm run met-forms` offline after changing the records, descriptions or makers. It regenerates `lines.ts`, `far-works.ts`, `far-shapes.ts`, `far-tones.ts` and `case-prints.ts` in `src/model/galleries/forms/`. Then run `npm run met-place` for the affected galleries and run the gallery tests. Check the hand-placed Egyptian rooms separately when a work’s footprint changes.
 
