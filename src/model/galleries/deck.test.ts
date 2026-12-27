@@ -7,6 +7,9 @@ import { vitrineGlass } from '../collection/material.js';
 import { MUSICIAN } from './berlin-profile.js';
 import { caseLines, labelled } from './case-labels.js';
 import { deck } from './deck.js';
+import { COLUMNS, CONTACT, PITCH, RECORD, shadows } from './footprint.js';
+import { CASE_PRINTS } from './forms/case-prints.js';
+import { madeOf } from './forms/made.js';
 import { boxed } from './pedestal.js';
 import { galleryObjectSteps } from './steps.js';
 
@@ -56,4 +59,48 @@ it('matches every glazed gallery deck to its own hood and fits the shadow to the
   expect(vitrineGlass.depthWrite).toBe(false);
   expect(vitrineGlass.transparent).toBe(true);
   expect(vitrineGlass.userData['castShadow']).toBe(false);
+});
+
+it('shades the paws, both arms of the tongs and the foot of the sauceboat, leaving their gaps light', () => {
+  const { data, width } = shadows(CASE_PRINTS, labelled).image;
+  if (!data) throw new Error('Missing deck shadows');
+  // Sample the ink before the broad falloff. Positions are millimetres from the middle of the case.
+  const mark = (id: number, x: number, z: number): number => {
+    const n = labelled.findIndex((e) => e.id === id);
+    if (n < 0) throw new Error('Missing case ' + String(id));
+    const base = PITCH * (n % COLUMNS + width * Math.floor(n / COLUMNS));
+    const span = (i: number): number => ((data[base + i] ?? 0) + 256 * (data[base + i + 1] ?? 0)) / 10;
+    if (!span(0)) return 0;
+    const cell = (mm: number, axis: number): number => Math.floor(PITCH / 2 + CONTACT * mm / span(axis));
+    return (data[base + cell(x, 0) + width * cell(z, 2)] ?? 0) / 255;
+  };
+  for (const [x, z] of [[-76, -39], [-85, 8], [70, -16], [49, 39]] as const) expect(mark(701639, x, z)).toBeGreaterThan(.5);
+  expect(mark(701639, 0, 0)).toBeLessThan(.2);
+  for (const z of [-17, 17]) expect(mark(8022, 6, z)).toBeGreaterThan(.3);
+  expect(mark(8022, 0, 0)).toBeLessThan(.1);
+  expect(mark(7212, -20, 0)).toBeGreaterThan(.65);
+  expect(mark(7212, 86, 0)).toBeLessThan(.1);
+  expect(mark(MUSICIAN, 0, 0)).toBe(0);
+});
+
+it('keeps the footprint of each maker’s work at the matching label, with empty borders for filtering', () => {
+  const ordered = [...labelled].reverse();
+  const { data, width, height } = shadows(CASE_PRINTS, ordered).image;
+  if (!data) throw new Error('Missing case atlas');
+  expect(Math.max(width, height)).toBeLessThanOrEqual(2048);
+  const bad: number[] = [];
+  let records = 0;
+  ordered.forEach(({ id }, i) => {
+    const size = madeOf(id)?.size;
+    const base = PITCH * (i % COLUMNS + width * Math.floor(i / COLUMNS));
+    const word = (j: number): number => (data[base + j] ?? 0) + 256 * (data[base + j + 1] ?? 0);
+    if (word(0) !== Math.round(10000 * (size?.w ?? 0)) || word(2) !== Math.round(10000 * (size?.d ?? 0))) bad.push(id);
+    if (size) records++;
+    // The shader clamps at the centres of the second and penultimate rows and columns.
+    for (const edge of [1, PITCH - 2]) for (let k = 1; k < PITCH - 1; k++) {
+      if (data[base + width * k + edge] !== 0 || data[base + width * edge + k] !== 0) bad.push(id);
+    }
+  });
+  expect(bad).toEqual([]);
+  expect(atob(CASE_PRINTS).length).toBe(records * RECORD);
 });

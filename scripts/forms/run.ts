@@ -12,6 +12,7 @@ import { assemble } from '../../src/model/galleries/forms/work.js';
 import type { Size, Told } from '../../src/model/galleries/forms/work.js';
 import { GALLERY_OBJECTS } from '../../src/model/galleries/objects.js';
 import { boardOf, BOARDS, twoOf } from './boards.js';
+import { casePrints } from './case-footprint.js';
 import { offered, shapesFor } from './far.js';
 import type { Far, Work } from './far.js';
 import { lineOf } from './lines.js';
@@ -72,7 +73,7 @@ export function works(set: readonly Set[], outlines: readonly Outline[]): Work[]
 
 export const outlined = (set: readonly Set[]): Outline[] => set.map((s) => outlineOf(s.near, s.size));
 
-/** The far shapes' corners and the works' colours, then the four files by name. */
+/** The far shapes' corners, the works' colours and the shadows on the case decks, then the files by name. */
 export function written(set: readonly Set[], shapes: readonly Far[], of: readonly number[], say: (line: string) => void): Record<string, string> {
   const coded = shapes.map((f) => bytesOf(f)), first: string[] = [], seconds: (readonly [number, number, number])[] = [], looks: Shown[] = [];
   coded.forEach((far, k) => {
@@ -85,11 +86,13 @@ export function written(set: readonly Set[], shapes: readonly Far[], of: readonl
   const { list, of: second } = listed(seconds, set.map((s) => Math.sqrt(s.size.h * Math.max(s.size.w, s.size.d))));
   const rows = set.map((s, i) => [s.id, of[i] ?? 0, s.size.w, s.size.h, s.size.d, first[i] ?? '888888', second[i] ?? 0, Math.round(100 * (looks[i]?.rough ?? 0.6)), Math.round(100 * (looks[i]?.metal ?? 0)), s.triangles, reachOf(s.size)].join(' '));
   const lines = set.map((s) => [s.id, (s.told.sample ?? '#888888').slice(1), s.told.turn ?? 0, s.told.grow ?? 1, s.told.fine ?? 1, s.words].join(' '));
+  const prints = casePrints(set, new Set(GALLERY_OBJECTS.filter((e) => e.display === 'vitrine').map((e) => e.id)));
   if (lines.some((l) => /[;`\\]|\$\{/.test(l))) throw new Error('A line holds a mark that the table parts its works by.');
   say(`${String(set.length)} works, ${String(shapes.length)} far shapes, ${String(set.reduce((n, _, i) => n + (shapes[of[i] ?? 0]?.triangles ?? 0), 0))} triangles from afar`);
   const by = (all: readonly string[], n: number): string => all.reduce((text, r, i) => text + r + (i % n === n - 1 ? ';\n' : ';'), '');
   const HEAD = '/** Written by `npm run met-forms` (scripts/forms/run.ts). Do not edit by hand. */\n';
   return {
+    'case-prints.ts': `${HEAD}/** The underside of the works in glass cases (scripts/forms/case-footprint.ts). */\nexport const CASE_PRINTS = \`${prints.replace(/.{960}/g, '$&\n')}\`;\n`,
     'far-shapes.ts': `${HEAD}/** The far shapes: two bytes for the number of corners, eight for each (./made.ts \`shapeOf\`), two for each corner of a triangle. Each is drawn by hand or turned or pared from what our own makers built. */\nexport const FAR_SHAPES: readonly string[] = [\n${coded.map((c) => `  '${Buffer.from(c.bytes).toString('base64')}',`).join('\n')}\n];\n`,
     'far-works.ts': `${HEAD}/** Each work: object ID, far shape, width, height, depth in metres, first colour, second colour's number, roughness and metalness in hundredths, triangles of its near form, reach. */\nexport const FAR_WORKS = \`${by(rows, 8)}\`;\n`,
     'far-tones.ts': `${HEAD}/** The far works' second colours, sRGB, one after another. */\nexport const SECOND = '${list.join('')}';\n`,

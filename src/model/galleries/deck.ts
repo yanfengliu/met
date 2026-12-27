@@ -7,7 +7,9 @@ import type { InstanceColour } from '../../build/types.js';
 import { grainTile } from '../finish-grain.js';
 import { reflects } from '../reflects.js';
 import { textureUniform } from '../texture-uniform.js';
-import { caseType, typeCase } from './case-labels.js';
+import { caseType, labelled, SLOTS, typeCase } from './case-labels.js';
+import { COLUMNS, CONTACT, PITCH, shadows } from './footprint.js';
+import { CASE_PRINTS } from './forms/case-prints.js';
 
 const feet = new WeakMap<BufferGeometry, readonly [number, number]>();
 
@@ -32,10 +34,30 @@ export function contact(form: BufferGeometry, object: Matrix4, base: Matrix4, co
   return [Math.min(.5, foot[0] * ratio(0)), Math.min(.5, foot[1] * ratio(8)), code];
 }
 
-const varying = 'varying vec3 vDeck; flat varying vec2 vDeckSize; flat varying float vDeckTop;\n';
+const varying = /* glsl */ `
+  varying vec3 vDeck;
+  flat varying vec2 vDeckSize;
+  flat varying float vDeckTop;
+  flat varying vec4 vCasePrint;
+  uniform highp sampler2D deckShade;
+`;
 
 /** The paint at p on a pedestal's sides, and the print at p on a case's label. */
 const paint = /* glsl */ `
+  float deckShadow(vec2 metre, vec2 fallback) {
+    if (vCasePrint.z > 0.) {
+      vec2 local = metre / vCasePrint.zw;
+      // The last empty texel on either side keeps the neighbours and the size bytes out of the sample.
+      vec2 cell = clamp(local * ${String(CONTACT)}., ${String(1.5 - PITCH / 2)}, ${String(PITCH / 2 - 1.5)});
+      float mark = textureLod(deckShade, (vCasePrint.xy + cell) / vec2(textureSize(deckShade, 0)), 0.).r;
+      return mix(mark, 1., .135 * exp(-3. * dot(local, local)));
+    }
+    vec2 foot = max(vec2(.009), fallback * vDeckSize);
+    float overhang = length(metre / foot);
+    float shadow = exp(-6. * max(0., overhang - .93));
+    float pool = exp(-1.8 * dot(metre, metre) / max(.003, dot(foot, foot)));
+    return .53 * shadow + .32 * pool;
+  }
   float deckPaint(vec3 p, float glazed, float speckle) {
     float toe = 1. - step(.086, p.y);
     float joint = step(.926, p.y) * (1. - step(.947, p.y));
@@ -55,14 +77,10 @@ const finish = /* glsl */ `
   float glazed = sign(vColor.b);
   float speckle = texture(deckFibre, metre * 3. + vDeck.y).b - .5;
   if (vDeckTop > .99 && vDeck.y > .99) {
-    vec2 foot = max(vec2(.009), vColor.rg * vDeckSize);
-    float overhang = length(metre / foot);
-    float shadow = exp(-6. * max(0., overhang - .93));
-    float pool = exp(-1.8 * dot(metre, metre) / max(.003, dot(foot, foot)));
     vec2 selvage = (.5 - abs(vDeck.xz)) * vDeckSize;
     float rebate = 1. - smoothstep(.003, .012, min(selvage.x, selvage.y));
     diffuseColor.rgb *= mix(vec3(1.), vec3(.79, .75, .7), glazed) *
-      (1. + .22 * speckle) * (1. - .53 * shadow - .32 * pool) * (1. - .75 * rebate * glazed);
+      (1. + .22 * speckle) * (1. - deckShadow(metre, vColor.rg)) * (1. - .75 * rebate * glazed);
   } else if (glazed > .5 && vDeckTop > .3 && vDeckTop < .8 && vDeck.z > .408) {
     diffuseColor.rgb = deckPrint(vDeck, vColor.b);
   } else diffuseColor.rgb *= deckPaint(vDeck, glazed, speckle);
@@ -74,16 +92,26 @@ let paper: ReturnType<typeof typeCase> | undefined;
 const labels = () => paper ??= typeCase();
 const letters = textureUniform(deck, () => labels().letters);
 const lines = textureUniform(deck, () => labels().lines);
+const shade = textureUniform(deck, () => shadows(CASE_PRINTS, labelled));
 deck.customProgramCacheKey = () => 'met-display-deck';
 deck.onBeforeCompile = (shader) => {
   shader.uniforms['caseLetters'] = letters;
   shader.uniforms['caseLines'] = lines;
   shader.uniforms['deckFibre'] = { value: grainTile() };
+  shader.uniforms['deckShade'] = shade;
   shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>', `
     #include <begin_vertex>
     vDeck = position;
     vDeckTop = normal.y;
     vDeckSize = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[2].xyz));
+    vCasePrint = vec4(0.);
+    if (vColor.b > 0. && vDeckTop > .99) {
+      int n = int(round(vColor.b * ${String(SLOTS)}.)) - 1;
+      ivec2 tile = ${String(PITCH)} * ivec2(n % ${String(COLUMNS)}, n / ${String(COLUMNS)});
+      vec2 low = vec2(texelFetch(deckShade, tile, 0).r, texelFetch(deckShade, tile + ivec2(2, 0), 0).r);
+      vec2 high = vec2(texelFetch(deckShade, tile + ivec2(1, 0), 0).r, texelFetch(deckShade, tile + ivec2(3, 0), 0).r);
+      vCasePrint = vec4(vec2(tile) + ${String(PITCH / 2)}., (round(low * 255.) + 256. * round(high * 255.)) * .0001);
+    }
   `);
   shader.fragmentShader = varying + caseType + paint + 'uniform sampler2D deckFibre;\n' + shader.fragmentShader.replace('#include <color_fragment>', finish);
 };

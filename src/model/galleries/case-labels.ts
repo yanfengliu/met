@@ -11,7 +11,7 @@ import { tableCards, wallCards, wallLines } from './wall-cards.js';
 
 export const labelled = GALLERY_OBJECTS.filter((work) => work.display === 'vitrine');
 const slot = new Map(labelled.map((work, i) => [work.id, i + 1]));
-const SLOTS = 8192;
+export const SLOTS = 8192;
 
 /** The blue channel of the pedestal. Zero means an open plinth. */
 export function labelCode(id: number): number {
