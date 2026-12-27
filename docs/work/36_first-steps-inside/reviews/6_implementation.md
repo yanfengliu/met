@@ -33,4 +33,4 @@ At 8094b1b the return was absent from the guard check. A walker starting at X 89
 
 ## Round outcome
 
-F5 closed. F6 awaits the full light check.
+F5 closed. See [review 7](7_implementation.md) for the new trace, the pedestal check and resolution of F6.
