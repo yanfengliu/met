@@ -2,6 +2,10 @@
 
 Defects the owner reported, each with the symptom as they saw it, what the investigation found, the cause, and the check that covers the defect's class from now on. An entry stays after its gate lands: this is the list of what the gates could not see, which is where the next defect comes from.
 
+## The doorway between galleries 544 and 545 flickered (2026-12-27)
+
+Rooms and partitions finished some of the same jambs, walls and ceilings twice. At 545 the green and pale finishes competed for the left edge. Measuring the finished faces found 1,009 overlapping pairs. Each plane is now divided among the rooms, keeping the edges with door trim first. `src/model/galleries/room-joints.test.ts` checks the built surfaces, the jamb, floor coverage, cut edges and trim codes. The separate survey found no loss of covered or lit area. The old, pre-finish elevation in the Sardis test also missed the new floor by 8 mm. It checks the finished level now.
+
 ## Dendur’s posts stood in air and the rear chamber was open (2026-12-27)
 
 The original discs reached Z −85.55 when the dais ended at −82.04. The rear wall covered just the lower middle of the room. In the return view the unlit side of an exact shader boundary dotted the backs of the porch stones. The posts now end on the coping, the stone courses reach the side walls and ceiling, and the light includes both sides of the boundary by 1 mm. In `dendur-fit.test.ts` the previous build failed all three checks for support, the rear wall and the screens along the gate.

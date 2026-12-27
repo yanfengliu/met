@@ -3,16 +3,16 @@
  * building lacks, linings on the masonry it has, floors, and ceilings with their coves, vaults and laylights, each as ./room-finishes.ts finishes its gallery.
  * What stands where was worked out offline (./room-plan.ts, npm run met-rooms); here it only becomes pieces, of a few shapes and one material.
  */
-import type { BufferGeometry } from 'three';
 import { Vector3 } from 'three';
 
 import type { Kit, StepDef } from '../../build/types.js';
 import { core } from '../core/materials.js';
 import { UNIT_PANE, paneMatrix } from '../core/skylights.js';
+import { RoomJoints } from './room-joints.js';
 import { roomFinish } from './room-material.js';
 import { LININGS, PARTITIONS } from './room-plan.js';
-import { CEILING, COVE, FACE, FLOOR, RIB, VAULT, turned } from './room-shapes.js';
-import { BUILT, KIND, LEAST, MARK, PLAIN, code, insets, pair, type Room } from './room-table.js';
+import { COVE, RIB, VAULT, turned } from './room-shapes.js';
+import { BUILT, KIND, LEAST, MARK, PLAIN, code, insets, type Room } from './room-table.js';
 import { ROOMS_STEP, THICK, facesOf, type Axis, type Hole, type Lining, type Part } from './room-types.js';
 
 /** A floor lies this far over the slab, a lining this far before the masonry: thinner than the building's tolerance for a finish (levels.ts), and clear of it. */
@@ -42,37 +42,24 @@ const SOFFITS: readonly (readonly [x0: number, z0: number, x1: number, z1: numbe
 const RIB_PITCH = 1.7;
 const RIB_THICK = 0.14;
 
-/** An upright face on the plane `at` of an axis, looking toward more of it (`side` 1) or less. `marks` name its low and its high end. */
-function face(kit: Kit, row: number, axis: Axis, at: number, side: 1 | -1, from: number, to: number, y0: number, y1: number, marks = 0, heads: readonly [number, number] = [0, 0]): void {
-  if (to - from < 0.004 || y1 - y0 < 0.004) return;
-  const middle = (from + to) / 2;
-  const quarter = axis === 'x' ? (side > 0 ? 1 : 3) : side > 0 ? 0 : 2;
-  // Its own x runs against the wall's coordinate when it looks toward +X or −Z.
-  const against = quarter === 1 || quarter === 2;
-  const own = against ? (marks & ~(MARK.start | MARK.end)) | (marks & MARK.start ? MARK.end : 0) | (marks & MARK.end ? MARK.start : 0) : marks;
-  const [a, b] = against ? [heads[1], heads[0]] : heads;
-  const place = axis === 'x' ? turned(at, y0, middle, quarter, to - from, y1 - y0, 1) : turned(middle, y0, at, quarter, to - from, y1 - y0, 1);
-  kit.add(FACE, roomFinish, place, code(row, KIND.face | own, pair(cm(a), cm(b)), 0));
-}
 /** A ceiling with no wall along any side. */
 const OPEN = insets([-1, -1, -1, -1]);
-const cm = (metres: number): number => Math.min(511, Math.max(0, Math.round(metres * 100)));
 
 /** The faces of a doorway through a wall: its jambs, but for those that are `open` (./room-types.ts), and the soffit under its head. `near` and `far` are the planes of the wall's two faces. */
-function doorway(kit: Kit, row: number, axis: Axis, near: number, far: number, from: number, to: number, y0: number, y1: number, open = 0): void {
+function doorway(joints: RoomJoints, row: number, axis: Axis, near: number, far: number, from: number, to: number, y0: number, y1: number, open = 0): void {
   const across = axis === 'x' ? 'z' : 'x';
-  if ((open & 1) === 0) face(kit, row, across, from, 1, near, far, y0, y1, MARK.reveal);
-  if ((open & 2) === 0) face(kit, row, across, to, -1, near, far, y0, y1, MARK.reveal);
-  lid(kit, CEILING, row, axis, near, far, from, to, y1, KIND.face | MARK.reveal);
+  if ((open & 1) === 0) joints.face(row, across, from, 1, near, far, y0, y1, MARK.reveal);
+  if ((open & 2) === 0) joints.face(row, across, to, -1, near, far, y0, y1, MARK.reveal);
+  lid(joints, 'ceiling', row, axis, near, far, from, to, y1, KIND.face | MARK.reveal);
 }
 /** A level piece in a doorway. */
-function lid(kit: Kit, geometry: BufferGeometry, row: number, axis: Axis, near: number, far: number, from: number, to: number, y: number, is: number): void {
-  const [x, z, sx, sz] = axis === 'x' ? [(near + far) / 2, (from + to) / 2, far - near, to - from] : [(from + to) / 2, (near + far) / 2, to - from, far - near];
-  kit.add(geometry, roomFinish, turned(x, y, z, 0, sx, 1, sz), code(row, is, 0, insets([-1, -1, -1, -1])));
+function lid(joints: RoomJoints, way: 'floor' | 'ceiling', row: number, axis: Axis, near: number, far: number, from: number, to: number, y: number, is: number): void {
+  if (axis === 'x') joints.level(way, row, is, y, near, from, far, to);
+  else joints.level(way, row, is, y, from, near, to, far);
 }
 
 /** The walls the building lacks, each side in its own room's finish: two faces as far apart as the wall is thick, and the faces of its doorways and free ends. */
-function partitions(kit: Kit): void {
+function partitions(joints: RoomJoints): void {
   for (const [axis, at, from, to, low, high, start, end, clear, doors] of PARTITIONS) {
     const rooms = [BUILT.get(low), BUILT.get(high)].filter((room) => room !== undefined);
     if (rooms.length === 0) continue;
@@ -94,17 +81,17 @@ function partitions(kit: Kit): void {
       const plane = side < 0 ? near : far;
       for (const [d0, d1] of openings) {
         const head = headAt(d0, d1);
-        face(kit, row, axis, plane, side, u, d0, floor, top, jamb | MARK.end, [before, head]);
-        face(kit, row, axis, plane, side, d0, d1, floor + head, top, MARK.over);
+        joints.face(row, axis, plane, side, u, d0, floor, top, jamb | MARK.end, [before, head]);
+        joints.face(row, axis, plane, side, d0, d1, floor + head, top, MARK.over);
         [u, jamb, before] = [d1, MARK.start, head];
       }
-      face(kit, row, axis, plane, side, u, to, floor, top, jamb, [before, 0]);
+      joints.face(row, axis, plane, side, u, to, floor, top, jamb, [before, 0]);
     }
-    for (const [d0, d1] of openings) doorway(kit, cased, axis, near, far, d0, d1, floor, floor + headAt(d0, d1));
+    for (const [d0, d1] of openings) doorway(joints, cased, axis, near, far, d0, d1, floor, floor + headAt(d0, d1));
     const across = axis === 'x' ? 'z' : 'x';
     const ends = [BUILT.get(start), BUILT.get(end)];
-    if (ends[0]) face(kit, ends[0].row, across, from, -1, near, far, floor, least);
-    if (ends[1]) face(kit, ends[1].row, across, to, 1, near, far, floor, least);
+    if (ends[0]) joints.face(ends[0].row, across, from, -1, near, far, floor, least);
+    if (ends[1]) joints.face(ends[1].row, across, to, 1, near, far, floor, least);
   }
 }
 
@@ -125,7 +112,7 @@ export function headOf([axis, at, , , , name]: Lining, [from, to, , head]: Hole)
 }
 
 /** Linings before the masonry, open where it has a window or a door, whose jambs and heads they line as well. */
-function linings(kit: Kit): void {
+function linings(joints: RoomJoints): void {
   for (const lining of LININGS) {
     const [axis, at, side, from, to, name, holes] = lining;
     const room = BUILT.get(name);
@@ -142,18 +129,18 @@ function linings(kit: Kit): void {
       const door = sill < 0.05;
       // A window goes up to its head or the ceiling; only a doorway gets a lintel.
       const upper = glazed === 1 ? Math.min(head, room.height) : Math.min(headOf(lining, hole), top);
-      face(kit, row, axis, front, side, u, h0, floor, floor + top, jamb | (door ? MARK.end : 0), [before, upper]);
-      if (!door) face(kit, row, axis, front, side, h0, h1, floor, floor + sill);
-      face(kit, row, axis, front, side, h0, h1, floor + upper, floor + top, door ? MARK.over : 0);
+      joints.face(row, axis, front, side, u, h0, floor, floor + top, jamb | (door ? MARK.end : 0), [before, upper]);
+      if (!door) joints.face(row, axis, front, side, h0, h1, floor, floor + sill);
+      joints.face(row, axis, front, side, h0, h1, floor + upper, floor + top, door ? MARK.over : 0);
       [u, jamb, before] = [h1, door ? MARK.start : 0, upper];
       if (deep < 0.03) continue;
       const back = front - side * (deep + LINING);
       const [near, far] = [Math.min(front, back), Math.max(front, back)];
-      doorway(kit, row, axis, near, far, h0 + 0.01, h1 - 0.01, floor + sill, floor + upper - 0.01, open);
+      doorway(joints, row, axis, near, far, h0 + 0.01, h1 - 0.01, floor + sill, floor + upper - 0.01, open);
       // A doorway's floor is the room's, or the stone of its border.
-      lid(kit, FLOOR, row, axis, near, far, h0, h1, floor + sill + FLOOR_LIFT, door ? KIND.floor | (room.finish.floor.border === undefined ? 0 : MARK.over) : KIND.face | MARK.reveal);
+      lid(joints, 'floor', row, axis, near, far, h0, h1, floor + sill + FLOOR_LIFT, door ? KIND.floor | (room.finish.floor.border === undefined ? 0 : MARK.over) : KIND.face | MARK.reveal);
     }
-    face(kit, row, axis, front, side, u, last, floor, floor + top, jamb, [before, 0]);
+    joints.face(row, axis, front, side, u, last, floor, floor + top, jamb, [before, 0]);
   }
 }
 
@@ -168,23 +155,23 @@ function coves(kit: Kit, row: number, [x0, z0, x1, z1]: readonly [number, number
 }
 
 /** A strip under a slope of the roof has a lower ceiling of its own, and a face up from its edge to the room's; one under open glass has the face alone. */
-function strip(kit: Kit, { row, floor, height }: Room, [a0, b0, a1, b1, clear, sides]: Part): void {
+function strip(joints: RoomJoints, { row, floor, height }: Room, [a0, b0, a1, b1, clear, sides]: Part): void {
   const top = floor + height;
   const past = sides.map((side) => (clear > 0 && side < 0 ? PAST : 0));
   const [x0, z0, x1, z1] = [a0 - (past[0] ?? 0), b0 - (past[1] ?? 0), a1 + (past[2] ?? 0), b1 + (past[3] ?? 0)];
   const [y, up] = clear > 0 ? [floor + clear - 0.12, top] : [top, top + 0.6];
-  if (clear > 0) kit.add(CEILING, roomFinish, turned((x0 + x1) / 2, y, (z0 + z1) / 2, 0, x1 - x0, 1, z1 - z0), code(row, KIND.ceiling, 0, OPEN));
+  if (clear > 0) joints.level('ceiling', row, KIND.ceiling, y, x0, z0, x1, z1);
   const out = clear > 0 ? -1 : 1;
-  if (sides[0] < 0) face(kit, row, 'x', x0, out, z0, z1, y, up);
-  if (sides[1] < 0) face(kit, row, 'z', z0, out, x0, x1, y, up);
-  if (sides[2] < 0) face(kit, row, 'x', x1, -out as 1 | -1, z0, z1, y, up);
-  if (sides[3] < 0) face(kit, row, 'z', z1, -out as 1 | -1, x0, x1, y, up);
+  if (sides[0] < 0) joints.face(row, 'x', x0, out, z0, z1, y, up);
+  if (sides[1] < 0) joints.face(row, 'z', z0, out, x0, x1, y, up);
+  if (sides[2] < 0) joints.face(row, 'x', x1, -out as 1 | -1, z0, z1, y, up);
+  if (sides[3] < 0) joints.face(row, 'z', z1, -out as 1 | -1, x0, x1, y, up);
 }
 
 /** Whether lamps on tracks light a room. */
 const lit = ({ overhead, old }: Room['finish']): boolean => overhead === 'level' && old !== true;
 
-function ceilings(kit: Kit, room: Room): void {
+function ceilings(kit: Kit, joints: RoomJoints, room: Room): void {
   const { row, floor, parts, finish } = room;
   const top = floor + room.height;
   const own = code(row, KIND.ceiling, 0, OPEN);
@@ -192,14 +179,14 @@ function ceilings(kit: Kit, room: Room): void {
   for (const part of parts) {
     const [x0, z0, x1, z1, clear, sides] = part;
     if (clear <= room.height) {
-      strip(kit, room, part);
+      strip(joints, room, part);
       continue;
     }
     const faces = facesOf(part);
     const [w, d] = [faces[2] - faces[0], faces[3] - faces[1]];
     const [cx, cz] = [(faces[0] + faces[2]) / 2, (faces[1] + faces[3]) / 2];
     const vaulted = (finish.overhead === 'vault' || finish.overhead === 'ribs') && Math.min(w, d) > LEAST.vault;
-    if (!vaulted) kit.add(CEILING, roomFinish, turned((x0 + x1) / 2, top, (z0 + z1) / 2, 0, x1 - x0, 1, z1 - z0), code(row, KIND.ceiling, lit(finish) ? 1 : 0, insets(sides)));
+    if (!vaulted) joints.level('ceiling', row, KIND.ceiling, top, x0, z0, x1, z1, sides, lit(finish) ? 1 : 0);
     else {
       const quarter = w > d ? 0 : 1;
       const [long, wide] = w > d ? [w, d] : [d, w];
@@ -207,8 +194,8 @@ function ceilings(kit: Kit, room: Room): void {
       // Where the room goes on past an end of its vault, a lintel closes the arch: the next part's vault may run across (351).
       const [low, high] = quarter === 0 ? ([0, 2] as const) : ([1, 3] as const);
       const [axis, from, to] = quarter === 0 ? (['x', faces[1], faces[3]] as const) : (['z', faces[0], faces[2]] as const);
-      if (sides[low] < 0) face(kit, row, axis, faces[low], 1, from, to, floor + room.spring, top);
-      if (sides[high] < 0) face(kit, row, axis, faces[high], -1, from, to, floor + room.spring, top);
+      if (sides[low] < 0) joints.face(row, axis, faces[low], 1, from, to, floor + room.spring, top);
+      if (sides[high] < 0) joints.face(row, axis, faces[high], -1, from, to, floor + room.spring, top);
       if (finish.overhead === 'vault') continue;
       const n = Math.max(2, Math.round(long / RIB_PITCH));
       for (let i = 0; i < n; i += 1) {
@@ -229,15 +216,17 @@ function ceilings(kit: Kit, room: Room): void {
 }
 
 function build(kit: Kit): void {
-  for (const [x0, z0, x1, z1, y] of SOFFITS) kit.add(CEILING, roomFinish, turned((x0 + x1) / 2, y - LINING, (z0 + z1) / 2, 0, x1 - x0, 1, z1 - z0), code(PLAIN, KIND.ceiling, 0, OPEN));
+  const joints = new RoomJoints();
+  for (const [x0, z0, x1, z1, y] of SOFFITS) joints.level('ceiling', PLAIN, KIND.ceiling, y - LINING, x0, z0, x1, z1);
   for (const room of BUILT.values()) {
     for (const [x0, z0, x1, z1, , sides] of room.parts) {
-      kit.add(FLOOR, roomFinish, turned((x0 + x1) / 2, room.floor + FLOOR_LIFT, (z0 + z1) / 2, 0, x1 - x0, 1, z1 - z0), code(room.row, KIND.floor, 0, insets(sides)));
+      joints.level('floor', room.row, KIND.floor, room.floor + FLOOR_LIFT, x0, z0, x1, z1, sides);
     }
-    ceilings(kit, room);
+    ceilings(kit, joints, room);
   }
-  partitions(kit);
-  linings(kit);
+  partitions(joints);
+  linings(joints);
+  joints.draw(kit);
 }
 
 export const galleryRoomsStep: StepDef = {

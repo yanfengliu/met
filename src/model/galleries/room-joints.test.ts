@@ -1,0 +1,98 @@
+/**
+ * Before trimming, 1,009 pairs of flat room finishes overlapped, including the jamb between 544 and 545. Read the actual pieces after placement.
+ * Bounds: faces looking the same way within half a millimetre, excluding the curved work and other steps' masonry.
+ */
+import { Box3, Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+
+import { collectStep } from '../../build/kit.js';
+import { RoomJoints } from './room-joints.js';
+import { CEILING, FACE, FLOOR } from './room-shapes.js';
+import { galleryRoomsStep } from './room-shell.js';
+import { BUILT, KIND, MARK, code, insets, pair } from './room-table.js';
+
+interface Panel {
+  at: number;
+  u0: number;
+  v0: number;
+  u1: number;
+  v1: number;
+}
+const intersection = (a: Panel, b: Panel): number =>
+  Math.max(0, Math.min(a.u1, b.u1) - Math.max(a.u0, b.u0)) * Math.max(0, Math.min(a.v1, b.v1) - Math.max(a.v0, b.v0));
+const covered = (faces: Panel[], panel: Panel): number =>
+  faces.reduce((sum, p) => sum + (Math.abs(p.at - panel.at) < 1e-7 ? intersection(panel, p) : 0), 0);
+
+describe('joints of the flat gallery finishes', () => {
+  it('covers the doorway jamb and all floor rectangles once, with no doubled faces or slivers anywhere', () => {
+    const directions = new Map<string, Panel[]>();
+    const point = new Vector3();
+    const box = new Box3();
+    let narrowest = Infinity;
+    for (const { geometry, matrix } of collectStep(galleryRoomsStep).pieces) {
+      if (geometry !== FACE && geometry !== FLOOR && geometry !== CEILING) continue;
+      const pos = geometry.getAttribute('position');
+      box.makeEmpty();
+      for (let i = 0; i < pos.count; i++) box.expandByPoint(point.fromBufferAttribute(pos, i).applyMatrix4(matrix));
+      const normal = point.fromBufferAttribute(geometry.getAttribute('normal'), 0).transformDirection(matrix);
+      const [axis, u, v] = Math.abs(normal.x) > 0.5 ? ['x', 'z', 'y'] as const : Math.abs(normal.y) > 0.5 ? ['y', 'x', 'z'] as const : ['z', 'x', 'y'] as const;
+      const key = axis + (normal[axis] > 0 ? '+' : '-');
+      const faces = directions.get(key) ?? [];
+      const { min, max } = box;
+      narrowest = Math.min(narrowest, max[u] - min[u], max[v] - min[v]);
+      faces.push({ at: min[axis], u0: min[u], u1: max[u], v0: min[v], v1: max[v] });
+      directions.set(key, faces);
+    }
+    expect(directions.size).toBe(6);
+    expect(narrowest).toBeGreaterThanOrEqual(0.004 - 1e-7);
+    const overlaps: [string, Panel, Panel][] = [];
+    for (const [key, faces] of directions) {
+      faces.sort((a, b) => a.at - b.at);
+      for (const [i, a] of faces.entries()) {
+        for (let j = i - 1; j >= 0; j--) {
+          const b = faces[j];
+          if (!b || a.at - b.at > 0.0005) break;
+          if (intersection(a, b) > 1e-8) overlaps.push([key, a, b]);
+        }
+      }
+    }
+    expect(overlaps).toEqual([]);
+
+    const jamb = { at: -18.08, u0: -106.412, u1: -105.988, v0: 4.11, v1: 6.7 };
+    expect(covered(directions.get('x+') ?? [], jamb)).toBeCloseTo(intersection(jamb, jamb), 8);
+    const floors = directions.get('y+') ?? [];
+    const gaps: string[] = [];
+    for (const { name, floor, parts } of BUILT.values()) {
+      for (const [u0, v0, u1, v1] of parts) {
+        const p = { at: floor + 0.008, u0, v0, u1, v1 };
+        if (Math.abs(covered(floors, p) - intersection(p, p)) > 1e-7) gaps.push(name);
+      }
+    }
+    expect(gaps).toEqual([]);
+  });
+
+  it('keeps the head heights on the original jambs when the local X runs backwards', () => {
+    const joints = new RoomJoints();
+    joints.face(1, 'x', 0, 1, 0, 8, 0, 3, MARK.start | MARK.end, [2.5, 2.75]);
+    joints.face(2, 'x', 0, 1, 3, 5, -5, 8, MARK.over);
+    const { pieces } = collectStep({ ...galleryRoomsStep, build: (kit) => { joints.draw(kit); } });
+    const colours = new Map(pieces.map(({ matrix, colour }) => [matrix.elements[14], colour]));
+    expect(colours.get(1.5)).toEqual(code(1, KIND.face | MARK.end, pair(0, 250), 0));
+    expect(colours.get(6.5)).toEqual(code(1, KIND.face | MARK.start, pair(275, 0), 0));
+  });
+
+  it('measures insets from the new edges and leaves cuts beyond a wall open', () => {
+    const joints = new RoomJoints();
+    const sides = [20, 20, 20, 20] as const;
+    joints.level('floor', 1, KIND.floor, 0, 0, 0, 4, 4, sides);
+    joints.level('floor', 1, KIND.floor | MARK.over, 0, -0.1, 1, 0.12, 3);
+    joints.level('ceiling', 1, KIND.ceiling, 0, 0, 0, 4, 4, sides, 1);
+    joints.level('ceiling', 2, KIND.ceiling, 0, -4, 0, 0.5, 4, sides, 1);
+    const { pieces } = collectStep({ ...galleryRoomsStep, build: (kit) => { joints.draw(kit); } });
+    const colours = pieces.map(({ colour }) => colour);
+    expect(colours).toHaveLength(6);
+    expect(colours).toContainEqual(code(1, KIND.floor | MARK.over, 0, insets([-1, -1, -1, -1])));
+    expect(colours).toContainEqual(code(1, KIND.floor, 0, insets([8, -1, 20, -1])));
+    expect(colours).toContainEqual(code(1, KIND.ceiling, 1, insets([-1, 20, 20, 20])));
+  });
+});

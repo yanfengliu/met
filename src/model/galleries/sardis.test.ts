@@ -37,8 +37,10 @@ describe('26.59.1, from the Temple of Artemis at Sardis', () => {
     expect(object.geometry).toBe(g);
     expect(at.facing).toBeCloseTo(Math.PI / 2);
     const bounds = (g.boundingBox ?? new Box3()).clone().applyMatrix4(object.matrix);
-    expect(bounds.min.y).toBeCloseTo(MAIN_FLOOR_Y, 5);
-    expect(bounds.max.y).toBeCloseTo(MAIN_FLOOR_Y + .365 + 3.61, 5);
+    // Gallery 160 now has the same 8 mm finish over the slab as its neighbours (room-shell.ts).
+    const paving = MAIN_FLOOR_Y + .008;
+    expect(bounds.min.y).toBeCloseTo(paving, 5);
+    expect(bounds.max.y).toBeCloseTo(paving + .365 + 3.61, 5);
     expect(bounds.getCenter(new Vector3())).toMatchObject(CENTRE);
     expect(VIEWS.find(v => v.number === '160')?.id).toBe(SARDIS);
   });

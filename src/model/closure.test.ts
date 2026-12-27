@@ -162,7 +162,7 @@ const SHEETS: Readonly<Record<string, number>> = {
   'medieval-galleries/medieval.rooms': 1,
   // The numbered rooms' wall faces, reveals, floors, ceilings and light panels, and the labels applied to their walls.
   // The benches have closed seats and legs and go through every solid check.
-  'gallery-rooms/gallery-room': 8460,
+  'gallery-rooms/gallery-room': 8428,
   'gallery-rooms/core.laylight': 60,
   'galleries-objects-fittings/gallery-room': 1179,
 };

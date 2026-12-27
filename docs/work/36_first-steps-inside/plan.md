@@ -142,6 +142,10 @@ The survey of 1,640,488 lines found 328 rooms and passages, 892 partitions and 9
 
 Before replacing the simple solids, the new hang put 4,261 works in 357 galleries. The fittings look up the 951 doors by room. Positions, colours and geometry matched with and without the index. Eighteen visits from the menu showed no page error at 1600 × 900. In 545 two finishes fight for a jamb and in the passage toward 370 a case printed italic tags. Type checking, lint and the focused walk, placement, opening and room checks passed. After recording the new count of declared sheets, all ten closure checks passed too. The slowest one took 52.5 s on this loaded machine, far over the desired 10 s.
 
+The jamb at 545 now has one finish in both directions. The isolated survey took 8,111 flat surfaces down to 8,079 with no overlap, preserving the union on each of 2,653 planes, all 2,603 marked edges and the area of each lit ceiling. Thirteen panels changed shape, so the tracks of lights follow their new edges. Building the room surfaces cost about 7 to 8 ms more in alternating warm runs. Fourteen focused tests passed. The menu views at 544, 545, 160, 601 and 602 have the old light. Distant vases in 160 still show as cones.
+
+At Dendur the posts land on the coping, cables end at a support, the gate has its glass and the chamber has its rear wall. All 2,394 test rays now meet it, after 1,362 missed. All 2,706 rays at the paving find stone. The porch return no longer sparkles at the backs of the blocks. The initial review of the dark line under the platform awaits the new light.
+
 ## State inherited on 26 December
 
 Written on 2026-12-26 for whoever takes this up. Rounds 1 to 24 are committed, nothing is pushed, and the museum is not finished: in the first review all three reviewers told the render from the photograph in all five pairs.
