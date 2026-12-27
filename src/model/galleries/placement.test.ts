@@ -114,8 +114,8 @@ describe('the hang in numbered galleries', () => {
     expect(visits.map((v) => v.number)).toEqual([...populated, '153', '700'].sort());
     expect(partitions.size).toBe(PLACED.filter((p) => p.panel).length);
     const stats = new Timeline(galleryObjectSteps).stats();
-    expect(stats.meshes).toBeLessThanOrEqual(155);
-    expect(stats.triangles).toBeLessThanOrEqual(1000000);
+    expect(stats.meshes).toBeLessThanOrEqual(108);
+    expect(stats.triangles).toBeLessThanOrEqual(270_000);
   });
 
   it('keeps every display inside its recorded room, supported and clear of the model, doors, routes and other works', () => {

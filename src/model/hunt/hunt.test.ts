@@ -4,8 +4,8 @@
  * (vertices within the outline, by at most half a bar at the bars' end corners) and as placed (within the arch's intrados, above its springing).
  * Bounds: the block test checks each piece's world bounding box (a box overstepping a corner of an L-shaped edge counts against the nearer edge only);
  * the wings' front allowance is the spec's moulding rule (up to 1.5 m beyond the line), which the crowning cornice over the columns has too, and pieces of the
- * walls step get 2 cm. Budgets are this area's share
- * from the coordinator (650,000 triangles counting instances, 170 instanced meshes, 2 step lights).
+ * walls step get 2 cm. The new carving uses part of the allowance released by the gallery works
+ * (830,000 triangles counting instances, 170 instanced meshes, 2 step lights). The whole building stays under its original limits.
  * The walk routes (plan docs/work/1_first-person-walk, M2; the whole walks are in routes.test.ts): the central doors' glazing is passable to the walk mode
  * and uses the entrance finishes, while the palette and the other glazing stay solid. The floor is whole behind the three arches' screens and under the
  * Grand Staircase's end arch, flush with the main and the second floor (a 10 cm plan grid over each area, against this area's walk collision,
@@ -45,7 +45,7 @@ const TOLERANCE = 0.3;
 /** Block hunt-d (exterior.md section 2), the pavilion's sides where its wall's banded ends stand (dims.ts), and its allowed projection (coordinator, 2026-10-11). */
 const BLOCK = { south: -49.7, north: 49.4, back: BACK_Z, wingFrontSouth: -1.9, wingFrontNorth: -2.0, pavilion: WALL_END_X, pavilionFront: 1.2, projection: 3.5 } as const;
 const MOULDING_ALLOWANCE = 1.5;
-const BUDGET = { triangles: 650_000, meshes: 170, lights: 2 } as const;
+const BUDGET = { triangles: 830_000, meshes: 170, lights: 2 } as const;
 
 /** Every step this area builds: Hunt's chapter and, composed into the 1975 chapter, Roche's desk in the Great Hall. */
 const AREA = [...huntSteps, ...greatHallDesk1970Steps];
