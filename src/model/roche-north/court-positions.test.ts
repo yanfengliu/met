@@ -3,10 +3,37 @@
  * See docs/research/court-sculpture.md for the crop and reference. */
 import { expect, it } from 'vitest';
 
+import { Probe } from '../../../scripts/met-rooms-probe.js';
+import { Timeline } from '../../build/timeline.js';
 import { engelhardSpace } from '../collection/spaces-a.js';
 import { MAIN_FLOOR_Y } from '../frame.js';
+import { americanWing1924Steps, rocheNorthSteps } from './index.js';
 import { BANK_DOOR_Z, BANK_FRONT_X } from './plan.js';
 import { CENTRES } from './standards.js';
+
+// P5 shows the two rakes joined and a clear view over the glass at both balcony edges.
+it('carries the marble across the ridge and guards both west galleries', () => {
+  const probe = new Probe(new Timeline([...americanWing1924Steps, ...rocheNorthSteps]));
+  // From the 706 landing the wall of 772 must close the stairwell above the flat head.
+  for (const z of [-134.3, -133.65, -132.9, -132.55, -131.16]) {
+    expect(probe.cast(93.7, 17, z, 'x', 1, 0.7)?.name, String(z)).toBe('rn-buffWall');
+  }
+  expect(probe.cast(93.7, 16.5, -131.86, 'x', 1, 1)).toBeNull();
+  expect(probe.cast(93.7, 12.35, -133.61, 'x', 1, 1)).toBeNull();
+  for (const z of [-115.65, -115.58, -115.535, -115.49, -115.42]) {
+    expect(probe.cast(92, 20.83, z, 'x', 1, 1)?.name, String(z)).toBe('rn-bankMarble');
+  }
+  for (const y of [10.01, 14.11]) {
+    for (const x of [61.4, 78.9, 86.46, 91.67]) {
+      for (const [z, sign] of [[-128.3, 1], [-136.15, -1]] as const) {
+        if (sign === -1 && x > 88.8) continue;
+        expect(probe.cast(x, y + 0.6, z, 'z', sign, 1)?.name).toBe('rn-clearGlass');
+        expect(probe.cast(x, y + 1.08, z, 'z', sign, 1)?.name).toBe('rn-whiteSteel');
+        expect(probe.cast(x, y + 1.6, z, 'z', sign, 1)).toBeNull();
+      }
+    }
+  }
+});
 
 const rad = Math.PI / 180;
 const yaw = -2.349 * rad, pitch = -12.483 * rad, roll = -.30 * rad;

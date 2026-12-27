@@ -12,13 +12,13 @@ import { MeshBuilder, wall, windowUnit } from '../lib/index.js';
 import type { Kit } from '../../build/types.js';
 import { GROUND_FLOOR_Y, MAIN_FLOOR_Y } from '../frame.js';
 import { palette } from '../palette.js';
-import { WEST_SLOPE, americanWing } from '../roofscape/american-roofs.js';
+import { WEST_SLOPE, americanWing, slopeAt } from '../roofscape/american-roofs.js';
 import { roofed } from '../roofscape/sheets.js';
 import { panes } from '../roofscape/sky-glass.js';
 import { AW1924_PARAPET_Y } from './american-1924.js';
 import { areaMaterials } from './materials.js';
-import { AW1924, AW_EAST_Z, AW_MEZZANINE_Y, AW_NORTH_X, AW_SECOND_FLOOR_Y, AW_STEP_X, AW_WEST_Z_NORTH, AW_WEST_Z_SOUTH, BANK_FRONT_X, BED_STEPS, COURT, COURT_EAVE_Y, CURTAIN_TOP, SACKLER_TOWER, TERRACE_Y } from './plan.js';
-import { UNIT_BOX, boxAt, facingMatrix, memo, merge } from './shapes.js';
+import { AW1924, AW_EAST_Z, AW_MEZZANINE_Y, AW_NORTH_X, AW_SECOND_FLOOR_Y, AW_STAIR, AW_STEP_X, AW_UPPER_PLATES, AW_WEST_Z_NORTH, AW_WEST_Z_SOUTH, BANK_FRONT_X, BED_STEPS, COURT, COURT_EAST_FOOT_Y, COURT_EAVE_Y, CURTAIN_TOP, SACKLER_TOWER, TERRACE_Y } from './plan.js';
+import { UNIT_BOX, boxAt, facingMatrix, memo, merge, prismZ } from './shapes.js';
 
 const T = 1.2;
 /** The footing's underside, just into the site's pad at GROUND_FLOOR_Y − 0.1 (the coordinator's terrain note, 2026-10-11). */
@@ -113,9 +113,37 @@ function walls(kit: Kit): void {
   boxAt(kit, palette.limestone, [AW_STEP_X, y0, parkEnd], [AW_STEP_X + T, STEP_WALL_TOP, AW_WEST_Z_SOUTH]);
   kit.add(slopedEnd(y0), palette.limestone, new Matrix4().makeTranslation(AW_STEP_X + T, 0, 0));
   // The court's tall north wall, built up from the 1924 parapet to the new roof, and its south end wall behind the loggia.
-  boxAt(kit, areaMaterials.buffWall, [BANK_FRONT_X + 1.38, AW1924_PARAPET_Y, COURT.minZ - 0.3], [BANK_FRONT_X + 2.0, COURT_EAVE_Y, COURT.maxZ + 0.3]);
+  courtEnd(kit);
   boxAt(kit, areaMaterials.buffWall, [COURT.southX - 0.6, y0, COURT.minZ], [COURT.southX, COURT_EAVE_Y, AW_EAST_Z]);
   boxAt(kit, areaMaterials.buffWall, [COURT.southX - 0.6, y0, AW_WEST_Z_SOUTH + 0.3], [COURT.southX, CURTAIN_TOP, COURT.minZ]);
+}
+
+/** At the bank, the pale north wall follows the two glass slopes (P5).
+ * The flat cap on the west covers the service room behind the stair only.
+ * The balconies themselves are open to the glass roof. */
+function courtEnd(kit: Kit): void {
+  const { buffWall } = areaMaterials;
+  const { landingX, footX, minZ, maxZ } = AW_STAIR;
+  const base = AW1924_PARAPET_Y;
+  const east = COURT.maxZ + 0.25;
+  // Lap the flat roof and the ends of the ribs. Their fascias share the old block line.
+  const face = facingMatrix('-x', [AW1924.minX - 0.06, 0, 0]);
+  const rear = AW_WEST_Z_SOUTH + 2.2;
+  const end = prismZ([
+    [rear, base], [rear, AW_ROOF_Y], [slopeAt(COURT_EAVE_Y), COURT_EAVE_Y],
+    [east, COURT_EAVE_Y], [AW_EAST_Z, COURT_EAST_FOOT_Y], [AW_EAST_Z, base],
+  ], -0.62, 0);
+  kit.add(end, buffWall, face);
+  // The wall of 772 spans the stair. On floor 2 the map opens it
+  // at Z -132.76..-130.98. Leave the full doorway to 774 below it.
+  const top = AW_ROOF_Y - 0.45;
+  boxAt(kit, buffWall, [landingX, AW_SECOND_FLOOR_Y, rear], [landingX + 0.18, top, minZ]);
+  boxAt(kit, buffWall, [landingX + 0.18, AW_SECOND_FLOOR_Y, minZ - 0.18], [footX, top, minZ]);
+  boxAt(kit, buffWall, [landingX, top, rear], [AW1924.minX, AW_ROOF_Y, minZ]);
+  boxAt(kit, buffWall, [footX, AW_SECOND_FLOOR_Y, minZ], [AW1924.minX, AW_SECOND_FLOOR_Y + 2.6, -132.76]);
+  boxAt(kit, buffWall, [footX, AW_SECOND_FLOOR_Y, -130.98], [AW1924.minX, base, AW1924.minZ]);
+  boxAt(kit, buffWall, [footX, AW_SECOND_FLOOR_Y + 2.6, minZ], [AW1924.minX, base, -130.98]);
+  boxAt(kit, buffWall, [footX, AW_MEZZANINE_Y + 2.6, maxZ], [AW1924.minX, AW_SECOND_FLOOR_Y - SLAB, AW1924.minZ]);
 }
 
 /** The park end of the walls the west slope runs out over: T thick to the south of X 0, from the block line back to the slope's top edge, its head cut to the slope. */
@@ -140,13 +168,19 @@ function slopedEnd(y0: number): BufferGeometry {
 function floors(kit: Kit): void {
   // The mezzanine and second-floor plates of the galleries round the court and the 1924 core (the court zone is engelhard.ts'), stopping at the inner faces of
   // the park walls. What carries them stands inside the galleries' walls (../galleries/room-shell.ts).
+  const plate = (rect: Rect, level: number): void => {
+    cells(rect, 9, (a, b, c, d) => { boxAt(kit, areaMaterials.concrete, [a, level - SLAB, c], [b, level, d]); });
+  };
   for (const [r0, r1, q0, q1] of PLAN.slice(1)) {
     const x0 = Math.max(r0, AW_STEP_X + T);
     const x1 = Math.min(r1, AW_NORTH_X - T);
     const z0 = Math.max(q0, AW_WEST_Z_NORTH + T);
     const z1 = q1;
     const rect: Rect = [x0, x1, z0, z1];
-    for (const level of [AW_MEZZANINE_Y, AW_SECOND_FLOOR_Y]) cells(rect, 9, (a, b, c, d) => { boxAt(kit, areaMaterials.concrete, [a, level - SLAB, c], [b, level, d]); });
+    plate(rect, AW_MEZZANINE_Y);
+    if (q1 === AW1924.minZ) {
+      for (const [south, west, north, east] of AW_UPPER_PLATES) plate([south, north, west, east], AW_SECOND_FLOOR_Y);
+    } else plate(rect, AW_SECOND_FLOOR_Y);
   }
   // The glazed slot: a stair hall between the galleries and the Sackler Wing, with landings.
   for (const level of [AW_MEZZANINE_Y, AW_SECOND_FLOOR_Y]) boxAt(kit, areaMaterials.concrete, [AW_SLOT.minX, level - SLAB, AW_SLOT.minZ + 2.2], [AW_SLOT.maxX, level, AW_SLOT.maxZ]);
@@ -156,7 +190,6 @@ function roofs(kit: Kit): void {
   // Ceilings under the roofs: north of the 1924 core, the galleries by the court's north-west corner, the strip east of the core and the strip by the Sackler.
   const flat: readonly Rect[] = [
     [AW1924.maxX, AW_NORTH_X - T, RIBBED.northMaxZ, -103.0],
-    [AW_STEP_X + T, AW1924.minX, AW_WEST_Z_SOUTH + 2.2, AW1924.minZ],
     [AW1924.minX, AW1924.maxX, AW1924.maxZ, AW_EAST_Z],
     [AW1924.maxX, AW_SLOT.minX, -103.0, STRIP_ROOF_MAX_Z],
     [49.4, COURT.southX - 0.6, AW_WEST_Z_SOUTH + 3.9, AW_EAST_Z],

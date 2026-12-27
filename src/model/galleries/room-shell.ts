@@ -8,6 +8,7 @@ import { Vector3 } from 'three';
 import type { Kit, StepDef } from '../../build/types.js';
 import { core } from '../core/materials.js';
 import { UNIT_PANE, paneMatrix } from '../core/skylights.js';
+import { AW_UPPER_PLATES } from '../roche-north/plan.js';
 import { RoomJoints } from './room-joints.js';
 import { roomFinish } from './room-material.js';
 import { LININGS, PARTITIONS } from './room-plan.js';
@@ -32,7 +33,9 @@ const PAST = 0.12;
  */
 const SOFFITS: readonly (readonly [x0: number, z0: number, x1: number, z1: number, y: number])[] = [
   ...[8.66, 13.56].map((y) => [94.33, -128.53, 117.86, -101.26, y] as const),
-  ...[9.66, 13.76].flatMap((y) => [[88.8, -159.8, 139.3, -129.13, y], [118.46, -129.13, 139.3, -96.3, y], [92.95, -100.66, 118.46, -96, y]] as const),
+  [88.8, -159.8, 139.3, -129.13, 9.66],
+  ...AW_UPPER_PLATES.map((rect) => [...rect, 13.76] as const),
+  ...[9.66, 13.76].flatMap((y) => [[118.46, -129.13, 139.3, -96.3, y], [92.95, -100.66, 118.46, -96, y]] as const),
   [-144.9, -96, -88.1, -38.5, 11.74],
   [-88.1, -137, -62.25, -64.94, 11.74],
   [-139.94, -158.9, -89.35, -148.05, 7.91], [-139.94, -148.05, -128.89, -134.41, 7.91], [-97.25, -148.05, -89.35, -132.77, 7.91],

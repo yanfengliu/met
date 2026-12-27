@@ -4,7 +4,7 @@
  * beside it without a jump, and walking off the walkway into the pool drops it one step, which it climbs back. The gate, as the real building has it
  * (interior.md, The gate's front and the forecourt): on its axis from the terrace the walker stops at the low rail before the gate's riser, never on it;
  * from the forecourt it walks into the gate's passage, level with the forecourt, and back; and the forecourt is reached from the terrace up the short
- * flight at the gate's north end.
+ * flight at the gate's north end. In Engelhard Court take each west stair in both directions along its centre, cross the balconies and enter 772 and 774.
  * Bound: start points 2 m apart over the pool's water, each walked straight toward the walkway on its nearer side; the gate is walked on its axis and
  * on the north flight's middle line only.
  */
@@ -14,7 +14,7 @@ import { SEQUENCE } from '../../build/sequence.js';
 import { Timeline } from '../../build/timeline.js';
 import { GeometryBvhs } from '../../walk/bvh-cache.js';
 import { CollisionWorld, collisionMeshes } from '../../walk/collision.js';
-import { BODY, NO_INPUT, Walker } from '../../walk/walker.js';
+import { BODY, MOTION, NO_INPUT, Walker } from '../../walk/walker.js';
 import type { WalkInput } from '../../walk/walker.js';
 import { MAIN_FLOOR_Y, SACKLER_MAX_Z } from '../frame.js';
 import { COURT_AXIS_Z, DAIS, DAIS_STEPS, DAIS_TOP_Y, DENDUR_FLOOR_Y, GATE_RAIL, GATE_THRESHOLD, GATE_X, PLATFORM_Y, POOL, POOL_FLOOR_Y, TERRACE_Y } from './plan.js';
@@ -95,6 +95,29 @@ describe('the sculpture landing, walked', () => {
     expect(w.feet.x).toBeGreaterThan(92.55);
     expect(w.feet.x).toBeLessThan(93.1);
   });
+});
+
+describe('the west stairs of Engelhard Court', () => {
+  for (const [name, x, y, z, dx, dz, level] of [
+    ['from 701 to 707', 54.74, 4.11, -119.55, 0, -9.2, 10.01],
+    ['from 707 to 701', 54.74, 10.01, -128.45, 0, 9.2, 4.11],
+    ['from 774 to 706', 95.1, 10.018, -133.665, -7.25, 0, 14.11],
+    ['from 706 to 774', 88, 14.11, -133.665, 7.5, 0, 10.018],
+    ['across 707', 60, 10.01, -130.55, 33, 0, 10.01],
+    ['across 706', 60, 14.11, -130.55, 33, 0, 14.11],
+    ['through the door into 774', 91.35, 10.01, -130.65, 4.25, 0, 10.018],
+    ['through the door into 772', 92.45, 14.11, -131.55, 3.15, 0, 14.118],
+  ] as const) {
+    it('walks ' + name, () => {
+      const walker = standAt(x, y, z, dx, dz);
+      expect(walker.feet.y).toBeCloseTo(y, 3);
+      hold(walker, Math.hypot(dx, dz) / MOTION.walk, WALK);
+      hold(walker, 0.4, NO_INPUT);
+      expect(walker.onGround).toBe(true);
+      expect(walker.feet.y, where(walker)).toBeCloseTo(level, 3);
+      expect(Math.hypot(walker.feet.x - x - dx, walker.feet.z - z - dz), where(walker)).toBeLessThan(0.05);
+    });
+  }
 });
 
 describe('the Temple of Dendur hall, walked', () => {

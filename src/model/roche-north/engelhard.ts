@@ -5,7 +5,7 @@
  * the orthophoto shows (ridged roof X 53.2..93.9), a long slope of glass down to the west curtain wall and a short one over the east walk (P5: the pitched
  * glass on white tubular steel). Its heights and bars are the architects' aerial photograph's (exterior.md section 7), its glass ../roofscape/sky-glass.ts.
  */
-import { CylinderGeometry, Matrix4, Quaternion, Vector3 } from 'three';
+import { CylinderGeometry, Matrix4 } from 'three';
 import type { BufferGeometry } from 'three';
 
 import { curtainWall, hedge, stairFlight, type V3 } from '../lib/index.js';
@@ -26,7 +26,9 @@ import {
   AW1924,
   AW_EAST_Z,
   AW_MEZZANINE_Y,
+  AW_SECOND_FLOOR_Y,
   AW_SOUTH_X,
+  AW_STAIR,
   AW_STEP_X,
   AW_WEST_Z_SOUTH,
   BANK_FRONT_X,
@@ -120,29 +122,78 @@ function glassFront(kit: Kit, x0: number, z0: number, x1: number, z1: number, y:
   }
 }
 
+/** The west balconies, 707 on floor 1M and 706 on floor 2 (interior.md, Engelhard
+ * Court and photo P5). The gallery slabs already cover the north-west corner.
+ * Continue the court side up to the narrow return beside the bank. */
+function westBalconies(kit: Kit): void {
+  const rear = AW_WEST_Z_SOUTH + 1.4;
+  const end = AW1924.minX - 0.6;
+  for (const y of [AW_MEZZANINE_Y, AW_SECOND_FLOOR_Y]) {
+    boxAt(kit, areaMaterials.concrete, [COURT.southX, y - 0.4, rear], [AW_STAIR.landingX, y, WEST_EDGE]);
+    boxAt(kit, areaMaterials.concrete, [AW_STAIR.landingX, y - 0.4, AW1924.minZ], [end, y, WEST_EDGE]);
+    // Only the mezzanine continues round the south end over the loggia.
+    const start = y === AW_MEZZANINE_Y ? COURT.minX - 0.03 : COURT.southX;
+    boxAt(kit, areaMaterials.whiteSteel, [start, y - 0.55, WEST_EDGE - 0.08], [end, y + 0.02, WEST_EDGE + 0.04]);
+    glassFront(kit, start, WEST_EDGE - 0.1, end, WEST_EDGE - 0.1, y);
+    // A narrow well between the balconies and the park glass.
+    glassFront(kit, COURT.southX, rear + 0.1, AW_STAIR.landingX, rear + 0.1, y);
+  }
+}
+
 function colonnades(kit: Kit): void {
   // Tall white tubular columns on the court's west and east edges carry the roof; the cafe row carries the balconies.
   for (const x of COLUMN_XS) {
     post(kit, areaMaterials.whiteSteel, x, WEST_EDGE, F, COURT_EAVE_Y, 0.56);
     post(kit, areaMaterials.whiteSteel, x, EAST_WALK_ROW_Z, F, COURT_EAVE_Y, 0.56);
-    post(kit, areaMaterials.whiteSteel, x, CAFE_WEST_ROW_Z, F, AW_MEZZANINE_Y, 0.42);
+    post(kit, areaMaterials.whiteSteel, x, CAFE_WEST_ROW_Z, F, AW_SECOND_FLOOR_Y, 0.42);
   }
-  // Balconies at one level (P5): over the cafe on the park side, over the east walk and over the loggia's strip, where the ashlar rises above the slab.
+  westBalconies(kit);
   const y = AW_MEZZANINE_Y;
-  boxAt(kit, areaMaterials.concrete, [COURT.southX, y - 0.4, AW_WEST_Z_SOUTH + 1.4], [AW_STEP_X, y, WEST_EDGE]);
-  boxAt(kit, areaMaterials.whiteSteel, [COURT.southX, y - 0.55, WEST_EDGE - 0.08], [AW_STEP_X, y + 0.02, WEST_EDGE + 0.04]);
-  glassFront(kit, COURT.southX, WEST_EDGE - 0.1, AW_STEP_X, WEST_EDGE - 0.1, y);
   boxAt(kit, areaMaterials.concrete, [COURT.southX, y - 0.4, EAST_EDGE], [BANK_FRONT_X, y, AW_EAST_Z]);
   boxAt(kit, areaMaterials.whiteSteel, [COURT.southX, y - 0.55, EAST_EDGE - 0.04], [BANK_FRONT_X, y + 0.02, EAST_EDGE + 0.08]);
   glassFront(kit, COURT.southX, EAST_EDGE + 0.1, BANK_FRONT_X, EAST_EDGE + 0.1, y);
-  // The loggia and its ashlar parapet face the south balcony slab.
-  boxAt(kit, areaMaterials.concrete, [COURT.southX, y - .4, WEST_EDGE], [COURT.minX - .03, y, EAST_EDGE]);
-  // The 2009 stair in the south-west corner up to the mezzanine balcony.
-  const steps = 32;
-  const stair = stairFlight({ width: 1.35, steps, riser: (AW_MEZZANINE_Y - F) / steps, tread: 0.27, cheeks: { width: 0.12, height: 0.95 } });
-  const at = new Matrix4().compose(new Vector3(COURT.southX + 0.8, F, WEST_EDGE + 0.4 + steps * 0.27), new Quaternion(), new Vector3(1, 1, 1));
-  kit.add(stair.steps, palette.stoneFloor, at);
-  if (stair.cheeks !== undefined) kit.add(stair.cheeks, areaMaterials.clearGlass, at);
+  balconyStairs(kit);
+}
+
+/** The two stair bays on the map's floors 1, 1M and 2. The west face of
+ * gallery 701 holds the first flight. The next climbs south from 774. */
+function balconyStairs(kit: Kit): void {
+  const { clearGlass, concrete, whiteSteel } = areaMaterials;
+  const y = AW_MEZZANINE_Y;
+  const flight = (at: Matrix4, width: number, steps: number, rise: number, run: number): void => {
+    const tread = run / steps, riser = rise / steps;
+    const stair = stairFlight({ width, steps, riser, tread, cheeks: { width: 0.1, height: 1.05 } });
+    kit.add(stair.steps, palette.stoneFloor, at);
+    if (stair.cheeks !== undefined) kit.add(stair.cheeks, clearGlass, at);
+    // The cheek flattens over the last tread.
+    for (const side of [-1, 1]) {
+      const x = side * (width / 2 + 0.05);
+      const rail = new Matrix4().makeRotationX(Math.atan2(riser, tread));
+      rail.setPosition(x, (rise + riser) / 2 + 1.08, -(run - tread) / 2);
+      kit.add(UNIT_BOX, whiteSteel, at.clone().multiply(rail).multiply(new Matrix4().makeScale(0.07, 0.07, Math.hypot(run - tread, rise - riser))));
+      kit.add(UNIT_BOX, whiteSteel, at.clone().multiply(new Matrix4().makeTranslation(x, rise + 1.08, -run + tread / 2)).multiply(new Matrix4().makeScale(0.07, 0.07, tread)));
+    }
+  };
+
+  // Preserve the loggia's parapet. Open the slab over the top four metres
+  // of the stair so the head of the flight joins 707 on the level.
+  const edge = COURT.southX + 1.6, back = WEST_EDGE + 4;
+  boxAt(kit, concrete, [edge, y - 0.4, WEST_EDGE], [COURT.minX - 0.03, y, EAST_EDGE]);
+  boxAt(kit, concrete, [COURT.southX, y - 0.4, back], [edge, y, EAST_EDGE]);
+  glassFront(kit, edge + 0.05, WEST_EDGE, edge + 0.05, back, y);
+  glassFront(kit, COURT.southX, back + 0.05, edge + 0.05, back + 0.05, y);
+  // Keep the lower end clear of Northrop's window and the case beside it.
+  const run = 7.4;
+  flight(new Matrix4().makeTranslation(COURT.southX + 0.8, F, WEST_EDGE + run), 1.35, 32, y - F, run);
+  // The sloping rails stand on the stair cheeks. Return to the level rail at each landing.
+  boxAt(kit, whiteSteel, [edge - 0.11, y + 1.045, WEST_EDGE - 0.07], [edge + 0.1, y + 1.115, WEST_EDGE]);
+
+  const { landingX, footX, minZ, maxZ } = AW_STAIR;
+  const at = new Matrix4().makeRotationY(Math.PI / 2).setPosition(footX, y, (minZ + maxZ) / 2);
+  flight(at, maxZ - minZ - 0.24, 21, AW_SECOND_FLOOR_Y - y, footX - landingX);
+  // The west and north sides of the opening already meet walls.
+  glassFront(kit, landingX, maxZ + 0.05, footX, maxZ + 0.05, AW_SECOND_FLOOR_Y);
+  boxAt(kit, whiteSteel, [landingX - 0.07, AW_SECOND_FLOOR_Y + 1.045, maxZ - 0.105], [landingX, AW_SECOND_FLOOR_Y + 1.115, maxZ + 0.1]);
 }
 
 function sculpture(kit: Kit): void {

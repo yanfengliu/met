@@ -195,3 +195,14 @@ export const CURTAIN_TOP = MAIN_FLOOR_Y + 15.0;
  */
 export const AW_MEZZANINE_Y = MAIN_FLOOR_Y + 5.9;
 export const AW_SECOND_FLOOR_Y = MAIN_FLOOR_Y + 10.0;
+/** D: the stair bay between the west balconies (707 and 706). Its upper landing
+ * meets the 1980 plates at X 88.8. Its foot meets the south jambs of 774. */
+export const AW_STAIR = { landingX: AW_STEP_X + 1.2, footX: 94.05, minZ: -134.47, maxZ: -132.86 } as const;
+/** The floor of the north-west galleries over the Luce Center and its plaster
+ * soffit share the same stair opening. Each rectangle is x0, z0, x1, z1. */
+export const AW_UPPER_PLATES = [
+  [AW_STAIR.landingX, AW_WEST_Z_NORTH + 1.2, AW_NORTH_X - 1.2, AW_STAIR.minZ],
+  // Set the slab edge just behind the plaster on the wall above the stairs.
+  [AW_STAIR.footX + 0.04, AW_STAIR.minZ, AW_NORTH_X - 1.2, AW_STAIR.maxZ],
+  [AW_STAIR.landingX, AW_STAIR.maxZ, AW_NORTH_X - 1.2, AW1924.minZ],
+] as const;

@@ -11,7 +11,7 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import type { BufferGeometry } from 'three';
 
-import { corniceRun, doorUnit, pilaster, stairFlight, stringCourseProfile, sweep, wall, windowUnit } from '../lib/index.js';
+import { corniceProfile, corniceRun, doorUnit, pilaster, stairFlight, stringCourseProfile, surround, sweep, wall, windowUnit } from '../lib/index.js';
 import type { Kit } from '../../build/types.js';
 import { doorTag } from '../doors.js';
 import { MAIN_FLOOR_Y } from '../frame.js';
@@ -44,11 +44,33 @@ const at = (x: number, y: number, z: number): Matrix4 => new Matrix4().makeTrans
 const slab = (min: readonly [number, number, number], max: readonly [number, number, number]): Part => [UNIT_BOX, boxMatrix(min, max)];
 const DOOR_UNIT = (): ReturnType<typeof doorUnit> => doorUnit({ width: DOOR.width, height: DOOR.height, shape: 'arch', leaves: 2, panels: 3 });
 
+/** P5 shows seven spokes across two half rings. The door unit supplies the transom and the pane.
+ * The bars stand just in front of the glass, clear of the locked leaves. */
+function tracery(): Part[] {
+  const spring = DOOR.sill + DOOR.height - DOOR.width / 2;
+  const r = DOOR.width / 2 - 0.08;
+  const members: Part[] = [];
+  for (let i = 1; i < 8; i++) {
+    const tr = at(0, spring, -0.38).multiply(new Matrix4().makeRotationZ(Math.PI * i / 8));
+    members.push([UNIT_BOX, tr.multiply(boxMatrix([0, -0.014, -0.02], [r, 0.014, 0.02]))]);
+  }
+  for (const radius of [r * 0.38, r * 0.72]) {
+    const half = Array.from({ length: 25 }, (_, i) => {
+      const a = Math.PI * i / 24;
+      return [radius * Math.cos(a), spring + radius * Math.sin(a), -0.38] as const;
+    });
+    members.push([sweep({
+      closed: true, points: [[-0.014, -0.018], [0.014, -0.018], [0.014, 0.018], [-0.014, 0.018]],
+    }, half, { up: [0, 0, 1] }), new Matrix4()]);
+  }
+  return members;
+}
+
 /** The ground storey's windows and the door's frame and fanlight: [metal parts, glass parts]. */
 function lowWindows(): readonly (readonly Part[])[] {
   const unit = windowUnit({ width: LOW_WINDOW.width, height: LOW_WINDOW.height, cols: 3, rows: 4 });
   const door = DOOR_UNIT();
-  const metal: Part[] = [[door.frame, at(0, DOOR.sill, -0.35)]];
+  const metal: Part[] = [[door.frame, at(0, DOOR.sill, -0.35)], ...tracery()];
   const glass: Part[] = door.glass === undefined ? [] : [[door.glass, at(0, DOOR.sill, -0.35)]];
   for (const x of BAYS.filter((b) => b !== 0)) {
     metal.push([unit.frame, at(x, LOW_WINDOW.sill, -0.2)], [unit.bars, at(x, LOW_WINDOW.sill, -0.2)]);
@@ -86,6 +108,10 @@ function groundStone(): Part[] {
   const centre = (FACADE_STEPS.minZ + FACADE_STEPS.maxZ) / 2 - BANK_DOOR_Z;
   return [
     [body, new Matrix4()],
+    [surround({ ...DOOR, shape: 'arch', head: 'none', sill: false, trim: 0.23, projection: 0.16 }), at(0, DOOR.sill, 0)],
+    ...BAYS.filter((x) => x !== 0).map((x): Part => [
+      surround({ ...LOW_WINDOW, sill: true, trim: 0.135, projection: 0.085, head: 'none' }), at(x, LOW_WINDOW.sill, 0),
+    ]),
     slab([-HALF, TERRACE_RISE, -THICK], [HALF, 0, .08]),
     [course, new Matrix4()],
     [flight.steps, at(centre, TERRACE_RISE, run + (BANK_FRONT_X - FACADE_STEPS.maxX))],
@@ -96,22 +122,15 @@ function groundStone(): Part[] {
 function upperStone(): Part[] {
   const body = wall({ width: WIDTH, height: CORNICE_TOP - GROUND, thickness: THICK, openings: BAYS.map((x) => ({ x, y: HIGH_WINDOW.sill - GROUND, width: HIGH_WINDOW.width, height: HIGH_WINDOW.height })) });
   const shaft = pilaster({ order: 'ionic', width: 0.56, height: UPPER_TOP - GROUND - 0.1, projection: 0.14 });
-  const head = prismZ(
-    [
-      [-1.0, 0],
-      [1.0, 0],
-      [0, 0.48],
-    ],
-    -0.02,
-    0.16,
-  );
-  const capY = HIGH_WINDOW.sill + HIGH_WINDOW.height;
-  const cap = (x: number, y: number, w: number): Part => slab([x - w / 2 - 0.15, y, -0.02], [x + w / 2 + 0.15, y + 0.18, 0.16]);
+  // Give the reveals, sills and rakes the stepped profiles seen in P5.
+  const casings = (x: number): Part => [
+    surround({ ...HIGH_WINDOW, sill: true, trim: 0.175, projection: 0.115, head: Math.abs(x) > 4 ? 'cornice' : 'triangular', pitch: 20 }),
+    at(x, HIGH_WINDOW.sill, 0),
+  ];
   return [
     [body, at(0, GROUND, 0)],
     ...PILASTERS.map((x): Part => [shaft, at(x, GROUND + 0.05, 0)]),
-    ...BAYS.filter((x) => Math.abs(x) > 4).map((x) => cap(x, capY + 0.05, HIGH_WINDOW.width)),
-    ...[-3.7, 0, 3.7].flatMap((x): Part[] => [cap(x, capY + 0.02, HIGH_WINDOW.width - 0.2), [head, at(x, capY + 0.08, 0)]]),
+    ...BAYS.map(casings),
   ];
 }
 
@@ -137,17 +156,14 @@ function crownStone(): Part[] {
     -0.6,
     0.05,
   );
-  const rake = corniceRun({
-    path: [
-      [0, 0, 0],
-      [Math.hypot(PEDIMENT_HALF, rise), 0, 0],
-    ],
-    height: 0.5,
-    projection: 0.45,
-    modillions: false,
-    dentils: false,
-  }).moulding;
-  const angle = Math.atan2(rise, PEDIMENT_HALF);
+  // Turn the cornice profile into the plane of the front (as in lib/surround).
+  // A single sweep mitres each moulding at the ridge, as seen in P5.
+  const profile = corniceProfile({ height: 0.5, projection: 0.45, modillions: false, dentils: false });
+  const rake = sweep(
+    { closed: true, points: profile.points.map(([d, h]) => [-h, d] as const) },
+    [[-PEDIMENT_HALF, 0, 0], [0, rise, 0], [PEDIMENT_HALF, 0, 0]],
+    { up: [0, 0, 1], pathCreaseDeg: 10 },
+  );
   const dentil = cornice.dentil;
   return [
     slab([-HALF, UPPER_TOP, -0.02], [HALF, CORNICE_TOP - 0.62, 0.1]),
@@ -155,9 +171,7 @@ function crownStone(): Part[] {
     ...(dentil === undefined ? [] : cornice.dentils.map((m): Part => [dentil, m])),
     ...[-1, 1].map((s): Part => slab([Math.min(s * PEDIMENT_HALF, s * HALF), CORNICE_TOP, -0.4], [Math.max(s * PEDIMENT_HALF, s * HALF), CORNICE_TOP + 0.62, 0.05])),
     [tympanum, at(0, CORNICE_TOP, 0)],
-    // The left rake runs up from the left eave; the right one, mirrored in x, up from the right eave.
-    [rake, at(-PEDIMENT_HALF, CORNICE_TOP - 0.02, 0.05).multiply(new Matrix4().makeRotationZ(angle))],
-    [rake, at(PEDIMENT_HALF, CORNICE_TOP - 0.02, 0.05).multiply(new Matrix4().makeScale(-1, 1, 1)).multiply(new Matrix4().makeRotationZ(angle))],
+    [rake, at(0, CORNICE_TOP - 0.02, 0.05)],
   ];
 }
 

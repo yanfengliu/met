@@ -90,8 +90,8 @@ function walls(kit: Kit): void {
   boxAt(kit, areaMaterials.buffWall, [SOUTH_X - 0.6, y, Z0], [SOUTH_X, AW1924_PARAPET_Y, COURT.minZ]);
   boxAt(kit, areaMaterials.buffWall, [SOUTH_X - 0.6, y, COURT.maxZ], [SOUTH_X, AW1924_PARAPET_Y, Z1]);
   boxAt(kit, areaMaterials.buffWall, [SOUTH_X, MAIN_FLOOR_Y + 14.3, COURT.minZ], [SOUTH_X + 0.6, AW1924_PARAPET_Y, COURT.maxZ]);
-  // A stone cornice band round the three plain sides.
-  boxAt(kit, palette.limestoneDark, [SOUTH_X - 0.7, AW1924_ROOF_Y - 0.5, Z0 - 0.15], [X1 + 0.15, AW1924_ROOF_Y - 0.2, Z0 + 0.1]);
+  // The 1980 end wall encases the south ends of the old cornice and coping.
+  boxAt(kit, palette.limestoneDark, [SOUTH_X + 0.02, AW1924_ROOF_Y - 0.5, Z0 - 0.15], [X1 + 0.15, AW1924_ROOF_Y - 0.2, Z0 + 0.1]);
   boxAt(kit, palette.limestoneDark, [X1 - 0.1, AW1924_ROOF_Y - 0.5, Z0 - 0.15], [X1 + 0.15, AW1924_ROOF_Y - 0.2, Z1 + 0.15]);
 }
 
@@ -109,9 +109,9 @@ function rooms(kit: Kit): void {
 
 function roof(kit: Kit): void {
   boxAt(kit, palette.roofLead, [SOUTH_X, AW1924_ROOF_Y - 0.4, Z0 + T], [X1 - T, AW1924_ROOF_Y, Z1 - T]);
-  boxAt(kit, palette.limestoneDark, [SOUTH_X - 0.65, AW1924_PARAPET_Y, Z0 - 0.05], [X1 + 0.05, AW1924_PARAPET_Y + 0.12, Z0 + T + 0.05]);
+  boxAt(kit, palette.limestoneDark, [SOUTH_X + 0.02, AW1924_PARAPET_Y, Z0 - 0.05], [X1 + 0.05, AW1924_PARAPET_Y + 0.12, Z0 + T + 0.05]);
   boxAt(kit, palette.limestoneDark, [X1 - T - 0.05, AW1924_PARAPET_Y, Z0 - 0.05], [X1 + 0.05, AW1924_PARAPET_Y + 0.12, Z1 + 0.05]);
-  boxAt(kit, palette.limestoneDark, [SOUTH_X - 0.65, AW1924_PARAPET_Y, Z1 - T - 0.05], [X1 - T - 0.05, AW1924_PARAPET_Y + 0.12, Z1 + 0.05]);
+  boxAt(kit, palette.limestoneDark, [SOUTH_X + 0.02, AW1924_PARAPET_Y, Z1 - T - 0.05], [X1 - T - 0.05, AW1924_PARAPET_Y + 0.12, Z1 + 0.05]);
 }
 
 export const americanWing1924: readonly StepDef[] = [

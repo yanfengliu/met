@@ -269,7 +269,14 @@ const backed = ({ entry, size }: Work): boolean => {
 function layOut(built: Built, room: Room, hung: readonly Work[], standing: readonly Work[], desk: Desk, used: readonly { readonly box: Box3 }[], lanes: readonly Box3[], hide: Hides, seek: (work: Work) => boolean): { readonly hung: Work[]; readonly standing: Work[] } {
   const ways = doorsOf(built.name);
   const faces = wallsOf(built, room);
-  const unhung = hangRows(hung, faces, ways, built, desk);
+  // In 772 the lining at Z -129.29 runs across a mapped doorway (X 95.26 to 97.08). Start the row beyond it.
+  // Hang on opposite piers at the ends, clear of the approach from 769 and the plinth of Music Lovers.
+  const rows = built.name === '772' ? faces.flatMap((f): WallFace[] => {
+    if (f.axis === 'z') return [f.side < 0 ? { ...f, lo: Math.max(f.lo, 97.08) } : f];
+    const door = ways.find((d) => d.axis === 'x' && d.side === f.side);
+    return door && (f.side > 0 ? f.lo > door.from : f.hi < door.to) ? [f] : [];
+  }) : faces;
+  const unhung = hangRows(hung, rows, ways, built, desk);
   const pictures = used.map((u) => u.box);
   // Gallery 160 has a centre of its own: the search sets it first and the rest round it.
   if (standing.some((w) => w.entry.id === SARDIS)) return { hung: unhung, standing: [...standing] };
