@@ -1,4 +1,5 @@
 /** The hang and the typesetter read the same rows. A row identifies the work, even when two works share a title. */
+import { frameBorder } from '../collection/place.js';
 import { plainText } from '../collection/plain-text.js';
 import type { PlaceholderEntry } from '../collection/types.js';
 import { ON_TABLE } from '../medieval/works.js';
@@ -7,10 +8,18 @@ import { GALLERY_OBJECTS } from './objects.js';
 import { PLACED } from './placed.js';
 import { BUILT } from './room-table.js';
 
-/** A card's size, the height of its middle and how far it hangs to the right of the frame: as in the finished picture galleries (../core/gallery-labels.ts). */
-export const CARD = { width: 0.22, height: 0.145, middle: 1.36, beside: 0.19, off: 0.006 } as const;
+/** The gaps by the frames and clearance beyond the card follow the finished picture galleries (../core/gallery-labels.ts, interior-images.md #42). */
+export const CARD = { width: 0.22, height: 0.145, middle: 1.36, beside: 0.19, close: 0.06, clear: 0.05, off: 0.006 } as const;
 
-interface WallCard {
+export const frameHalf = (entry: PlaceholderEntry): number =>
+  entry.size.w / 2 + (entry.kind === 'frame' ? frameBorder(entry) : 0);
+
+export function trimWidth(name: string): number {
+  const casing = BUILT.get(name)?.finish.casing;
+  return casing === 'moulded' ? 0.18 : casing === 'stone' ? 0.21 : 0;
+}
+
+export interface WallCard {
   readonly at: GalleryPlacement;
   readonly entry: PlaceholderEntry;
 }

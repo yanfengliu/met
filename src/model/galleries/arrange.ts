@@ -25,6 +25,7 @@ import { CENTRE, SARDIS } from './sardis-plan.js';
 import { bounds, contains, inside } from './site.js';
 import type { Gallery } from './index.js';
 import type { Room, Site, WallFace } from './site.js';
+import { CARD, frameHalf, trimWidth } from './wall-cards.js';
 import { unshown } from './wall-work.js';
 
 /** A few exhibition halls and the lounge have names instead of gallery numbers.
@@ -178,6 +179,35 @@ export interface Arranged {
 /** Whether one of two boxes hangs clear over the other. */
 const stacked = (a: Box3, b: Box3): boolean => a.min.y > b.max.y + 0.08 || b.min.y > a.max.y + 0.08;
 
+/** Keep the entire card on the same face as its picture and off the casing. A wall may carry on behind a return.
+ * Only numbered, fitted rooms have these cards. Test the finite wall faces before either search accepts the work. */
+function cardSpace(room: Room, built: Built | undefined, floor: number): Desk['label'] {
+  if (!built) return () => true;
+  const trim = trimWidth(built.name);
+  const doors = doorsOf(built.name);
+  const y = floor + CARD.middle;
+  const faces = room.faces.filter((f) => f.foot <= y - CARD.height / 2 && f.top >= y + CARD.height / 2);
+  return (entry, axis, at, side, u) => {
+    const right = axis === 'x' ? -side : side;
+    const front = at + side * CARD.off;
+    const end = u + right * (frameHalf(entry) + CARD.close + CARD.width + CARD.clear);
+    const lo = Math.min(u, end), hi = Math.max(u, end);
+    let backed = false;
+    for (const f of faces) {
+      if (axis !== f.axis) {
+        if (f.lo < front && f.hi > front && lo < f.at && hi > f.at) return false;
+      } else if (side === f.side && Math.abs(f.at - at) < 1e-5 && f.lo <= lo && f.hi >= hi) backed = true;
+    }
+    // A picture may also hang directly on masonry, as in the western stair hall.
+    if (!backed && !room.walls.some((w) => {
+      const along = axis === 'x' ? 'z' : 'x';
+      return Math.abs((side > 0 ? w.max : w.min)[axis] - at) < 1e-5 && w.min[along] <= lo && w.max[along] >= hi
+        && w.min.y <= y - CARD.height / 2 && w.max.y >= y + CARD.height / 2;
+    })) return false;
+    return !doors.some((d) => d.axis === axis && d.side === side && Math.abs(d.finish - at) < 0.02 && d.from - trim < hi && d.to + trim > lo);
+  };
+}
+
 export function arrange(site: Site, gallery: Gallery, all: readonly PlaceholderEntry[]): Arranged {
   const entries = all.filter((e) => !unshown(e));
   const room = site.room(gallery);
@@ -195,7 +225,9 @@ export function arrange(site: Site, gallery: Gallery, all: readonly PlaceholderE
     const box = extent(d);
     return { entry: d.entry, box, size: box.getSize(new Vector3()) };
   });
+  const built = BUILT.get(gallery.number);
   const desk: Desk = {
+    label: cardSpace(room, built, y),
     floor: y,
     fits: (b, wall) => {
       // Keep the full span of the three Linden Hall lights clear from the
@@ -204,6 +236,8 @@ export function arrange(site: Site, gallery: Gallery, all: readonly PlaceholderE
       if (passages.some((p) => p.intersectsBox(b))) return false;
       if (BEHIND_THE_FRONT.has(gallery.number) && b.min.x < FRONT_INNER_X) return false;
       if (used.some((u) => gap(u.box, b) < (u.wall && wall ? 0.12 : 0.82) && !(u.wall !== wall && stacked(u.box, b)))) return false;
+      if (wall && built && used.some(({ box, wall: hung }) => hung && gap(box, b) < CARD.close + CARD.width + CARD.clear
+        && (Math.abs(box.min.x - b.min.x) < 0.03 || Math.abs(box.min.z - b.min.z) < 0.03))) return false;
       if (!contains(gallery, b) || !clear(b, y, doors, wall)) return false;
       const body = b.clone();
       body.min.y += 0.001;
@@ -218,7 +252,6 @@ export function arrange(site: Site, gallery: Gallery, all: readonly PlaceholderE
   const hung = works.filter((d) => d.entry.display === 'wall').sort((a, b) => b.size.x - a.size.x);
   const standing = works.filter((d) => d.entry.display !== 'wall' && !/^period room/i.test(d.entry.objectName)).sort((a, b) => b.size.x * b.size.z - a.size.x * a.size.z);
   const candidates = cells.filter((c) => doorDistance(doors, c.x, c.z) >= 1.02 && clearAt(c.x, c.z, y, 0.18));
-  const built = BUILT.get(gallery.number);
   let benches: Bench[] = [];
   if (built !== undefined && Math.abs(built.floor - y) < FINISH) {
     const lanes = waysIn(doorsOf(gallery.number), y);
@@ -308,6 +341,7 @@ function searchWalls(gallery: Gallery, room: Room, runs: Rail[], hung: readonly 
       if (height > r.height - 0.02 || spare < 0) continue;
       for (let j = 0; j <= 2 * Math.ceil(spare / 0.15); j++) {
         const u = (r.lo + r.hi) / 2 + Math.min(spare, Math.ceil(j / 2) * 0.15) * (j % 2 === 0 ? 1 : -1);
+        if (!r.panel && !desk.label(work.entry, r.acrossX ? 'z' : 'x', r.face, r.sign, u)) continue;
         const at = along(r, u, 0, y);
         const b = new Box3().setFromPoints([along(r, u - half, r.panel ? -PANEL_DEPTH : box.min.z, y + (r.panel ? 0 : box.min.y)), along(r, u + half, box.max.z, y + height)]);
         if (!desk.fits(b, !r.panel)) continue;

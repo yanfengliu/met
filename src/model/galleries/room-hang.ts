@@ -24,6 +24,7 @@ export interface Desk {
   readonly floor: number;
   fits(box: Box3, hung: boolean): boolean;
   put(work: Work, at: Omit<GalleryPlacement, 'id' | 'floor'>, box: Box3): void;
+  label(entry: PlaceholderEntry, axis: Axis, at: number, side: number, u: number): boolean;
 }
 
 /** A bench of the size of the finished picture galleries' (src/model/core/gallery-fittings.ts): its middle on a floor, and whether it lies along X. */
@@ -115,7 +116,8 @@ export function hangRows(works: readonly Work[], faces: readonly WallFace[], doo
   const mouldings = finish.casing === 'moulded' ? CORNICE : 0;
   const runs = faces.flatMap((wall): Run[] => {
     if (wall.foot > desk.floor + 0.1) return [];
-    const margin = wall.hi - wall.lo < 1.9 ? 0.2 : MARGIN;
+    // In the little Nishapur room the dado panels line the perimeter almost continuously.
+    const margin = wall.hi - wall.lo < 1.9 || built.name === '452' ? 0.2 : MARGIN;
     const [lo, hi] = [wall.lo + margin, wall.hi - margin];
     if (hi - lo < 0.3) return [];
     const opposite = doors.filter((d) => d.axis === wall.axis && d.side !== wall.side && (d.at - wall.at) * wall.side > 2).map((d) => (d.from + d.to) / 2);
@@ -168,6 +170,7 @@ function hangRow(run: Run, height: (work: Work) => number | null, desk: Desk): W
     const centre = height(work);
     const place = (v: number): boolean => {
       if (centre === null || v < least || v > most_) return false;
+      if (!desk.label(work.entry, wall.axis, wall.at, wall.side, v)) return false;
       const box = before(wall, v - half, v + half, work.box.min.z, work.box.max.z, desk.floor + centre - work.size.y / 2, desk.floor + centre + work.size.y / 2);
       if (!desk.fits(box, true)) return false;
       const [x, z] = wall.axis === 'x' ? [wall.at, v] : [v, wall.at];
@@ -176,6 +179,8 @@ function hangRow(run: Run, height: (work: Work) => number | null, desk: Desk): W
       return true;
     };
     for (let k = 0; k <= 24; k++) if (place(at + Math.ceil(k / 2) * 0.1 * (k % 2 === 0 ? 1 : -1))) return;
+    // Try a finer offset if a short wall barely has room for both the frame and the label.
+    for (let k = 1; k <= 96; k++) if (k % 8 !== 0 && k % 8 !== 7 && place(at + Math.ceil(k / 2) * 0.025 * (k % 2 === 0 ? 1 : -1))) return;
     left.push(work);
   });
   return left;

@@ -13,6 +13,7 @@ import { roomFinish } from './room-material.js';
 import { ROOMS } from './room-plan.js';
 import { FACE } from './room-shapes.js';
 import { galleryRoomsStep } from './room-shell.js';
+import { BUILT, MARK } from './room-table.js';
 import { wallCards } from './wall-cards.js';
 
 it('puts each wall card beside its own work and sets the record for that work', () => {
@@ -33,7 +34,7 @@ it('puts each wall card beside its own work and sets the record for that work', 
     const half = entry.size.w / 2 + (entry.kind === 'frame' ? frameBorder(entry) : 0);
     const expected = plainText([record.maker, record.title, record.date, record.medium, record.accession].join(' ')).normalize();
     if (seen.has(entry.id) || words[index]?.join(' ').replace(/\s+/gu, ' ').trim() !== expected
-        || Math.abs(dx * cos - dz * sin - half - .3) > .0001 || Math.abs(dx * sin + dz * cos - .006) > .0001
+        || ![.3, .23, .17].some((distance) => Math.abs(dx * cos - dz * sin - half - distance) < .0001) || Math.abs(dx * sin + dz * cos - .006) > .0001
         || Math.abs(m[13] + m[5] / 2 - at.floor - 1.36) > .0001 || Math.abs(m[8] - sin) > .0001 || Math.abs(m[10] - cos) > .0001) wrong.push(entry.id);
     seen.add(entry.id);
   }
@@ -41,6 +42,57 @@ it('puts each wall card beside its own work and sets the record for that work', 
   expect(seen.size).toBeGreaterThan(900);
   expect(seen.size).toBe(words.length);
   expect(words[cards.findIndex(({ entry }) => entry.id === 436535)]).toEqual(['Vincent van Gogh', 'Wheat Field with Cypresses', '1889   Oil on canvas', '1993.132']);
+});
+
+it('keeps the whole card on the wall, on this side of every corner and clear of other frames and door trim', () => {
+  const walls = collectStep(galleryRoomsStep).pieces.filter((p) => p.geometry === FACE).map(({ matrix, colour }) => {
+    const m = matrix.elements, x = m[8] !== 0;
+    const u = x ? m[14] : m[12], w = Math.hypot(m[0], m[2]) / 2;
+    const bits = Math.round((colour?.[0] ?? 0) * 2 ** 24);
+    const marks = Math.floor(bits / 512 ** 2);
+    const name = ROOMS[bits % 512 ** 2 - 1]?.[0];
+    const trim = name && BUILT.get(name)?.finish.casing;
+    const casing = trim === 'stone' ? 0.21 : trim === 'moulded' ? 0.18 : 0;
+    // The face maker packs its jamb flags from the reader's left, which need not be the low world coordinate.
+    const reversed = m[0] + m[2] < 0;
+    const a = marks & (reversed ? MARK.end : MARK.start) ? casing : 0;
+    const b = marks & (reversed ? MARK.start : MARK.end) ? casing : 0;
+    return { x, at: x ? m[12] : m[14], side: x ? m[8] : m[10], lo: u - w, hi: u + w, a, b, y: m[13], top: m[13] + m[5] };
+  });
+  const cards = wallCards(), wrong: number[] = [];
+  const hang = cards.map(({ entry, at }) => {
+    const x = Math.abs(Math.sin(at.facing)) > 0.5;
+    const half = entry.size.w / 2 + (entry.kind === 'frame' ? frameBorder(entry) : 0);
+    return { x, plane: x ? at.x : at.z, along: x ? at.z : at.x, floor: at.floor, half };
+  });
+  for (const { matrix, material, colour } of collectStep(galleryFittingsStep).pieces) {
+    const m = matrix.elements;
+    if (material !== roomFinish || colour?.[2] !== 0 || m[6] !== 0) continue;
+    const index = Math.round(colour[1] * 2 ** 24);
+    const entry = cards[index]?.entry, work = hang[index];
+    if (!entry || !work) throw new Error('No work beside this card');
+    const { x, along } = work;
+    const u = x ? m[14] : m[12], side = x ? m[8] : m[10], at = x ? m[12] : m[14];
+    const lo = u - 0.11, hi = u + 0.11;
+    // The west stair has its own wall (../core/vaux-stairs.ts). Allow 10 microns for float32 coordinates.
+    const stair = entry.gallery === '521' && !x && side < 0 && Math.abs(at + 127.206) < 1e-5 && lo > -11.25 && hi < 11.25;
+    let support = 0;
+    let cut = false;
+    for (const wall of walls) {
+      if (wall.y >= m[13] + m[5] || wall.top <= m[13]) continue;
+      if (wall.x !== x) {
+        if (wall.lo < at && wall.hi > at && Math.min(lo, along) < wall.at && Math.max(hi, along) > wall.at) cut = true;
+      } else if (side === wall.side && Math.abs((at - wall.at) * side - 0.006) < 1e-5
+        && wall.y < m[13] && wall.top > m[13] + m[5]) {
+        // The disjoint faces (room-joints.test.ts) may meet under the card.
+        support += Math.max(0, Math.min(hi, wall.hi - wall.b) - Math.max(lo, wall.lo + wall.a));
+      }
+    }
+    if (hang.some((h) => h.x === x && Math.abs(h.plane - at) < 0.03 && Math.abs(h.floor - work.floor) < 0.2
+      && lo < h.along + h.half && hi > h.along - h.half)) cut = true;
+    if ((!stair && support < 0.22 - 1e-5) || cut) wrong.push(entry.id);
+  }
+  expect(wrong).toEqual([]);
 });
 
 it('labels both sloping boards in 303 with the five works behind each one', () => {

@@ -6,7 +6,6 @@ import { Matrix4 } from 'three';
 import type { BufferGeometry } from 'three';
 
 import type { Kit, StepDef } from '../../build/types.js';
-import { frameBorder } from '../collection/place.js';
 import { core } from '../core/materials.js';
 import { MeshBuilder } from '../lib/index.js';
 import { BOARD, TREASURE } from '../medieval/byzantine.js';
@@ -14,11 +13,12 @@ import { FLOOR } from '../medieval/tones.js';
 import { DECK } from '../medieval/works.js';
 import { GALLERY_BENCHES } from './placements.js';
 import { roomFinish } from './room-material.js';
+import { doorsOf, sidesOf } from './room-openings.js';
 import { FACE, turned } from './room-shapes.js';
 import { KIND, code, paintRow } from './room-table.js';
 import { roomTexts } from './room-texts.js';
 import { BENCH } from './room-types.js';
-import { CARD, tableCards, wallCards } from './wall-cards.js';
+import { CARD, frameHalf, tableCards, trimWidth, wallCards, type WallCard } from './wall-cards.js';
 
 /** A bench along X. The seat and both legs are solids so that a low orbit and a section show the joinery. */
 const BENCH_SHAPE: BufferGeometry = (() => {
@@ -36,10 +36,55 @@ function benches(kit: Kit): void {
   for (const [, x, z, floor, alongX] of GALLERY_BENCHES) kit.add(BENCH_SHAPE, core.galleryOak, turned(x, floor, z, alongX === 1 ? 0 : 1, 1, 1, 1));
 }
 
+/** Measure from the frame toward the reader's right to the nearest corner, door trim or other frame. */
+function cardOffset({ entry, at }: WallCard, others: readonly WallCard[]): number {
+  const x = Math.abs(Math.sin(at.facing)) > 0.5;
+  const side = Math.round(x ? Math.sin(at.facing) : Math.cos(at.facing));
+  const dir = x ? -side : side;
+  const [axis, plane, u] = x ? ['x', at.x, at.z] as const : ['z', at.z, at.x] as const;
+  const front = plane + side * CARD.off;
+  const half = frameHalf(entry);
+  const end = u + dir * half;
+  let space = Infinity;
+  function limit(edge: number): void {
+    const distance = (edge - end) * dir;
+    if (distance > 0) space = Math.min(space, distance);
+  }
+  for (const wall of sidesOf(entry.gallery)) {
+    if (wall.axis !== axis) {
+      if (wall.from < front && front < wall.to) {
+        limit(wall.finish);
+        limit(wall.back);
+      }
+    } else if (wall.side === side && Math.abs(wall.finish - plane) < 0.02 && wall.from < end && end < wall.to) {
+      limit(dir > 0 ? wall.to : wall.from);
+    }
+  }
+  for (const door of doorsOf(entry.gallery)) {
+    if (door.axis === axis && door.side === side && Math.abs(door.finish - plane) < 0.02) {
+      limit((dir > 0 ? door.from : door.to) - dir * trimWidth(entry.gallery));
+    }
+  }
+  for (const other of others) {
+    const b = other.at;
+    if (at !== b && at.facing === b.facing && Math.abs((x ? b.x : b.z) - plane) < 0.03) limit((x ? b.z : b.x) - dir * frameHalf(other.entry));
+  }
+  const gap = space - CARD.width - CARD.clear;
+  return half + (gap >= CARD.beside ? CARD.beside : gap >= 0.12 ? 0.12 : CARD.close) + CARD.width / 2;
+}
+
 function cards(kit: Kit): void {
-  for (const [row, { at, entry }] of wallCards().entries()) {
+  const byRoom = new Map<string, WallCard[]>();
+  for (const card of wallCards()) {
+    const name = card.entry.gallery;
+    const group = byRoom.get(name);
+    if (group) group.push(card);
+    else byRoom.set(name, [card]);
+  }
+  for (const [row, card] of wallCards().entries()) {
+    const { at, entry } = card;
     const [sin, cos] = [Math.round(Math.sin(at.facing)), Math.round(Math.cos(at.facing))];
-    const out = entry.size.w / 2 + (entry.kind === 'frame' ? frameBorder(entry) : 0) + CARD.beside + CARD.width / 2;
+    const out = cardOffset(card, byRoom.get(entry.gallery) ?? []);
     const quarter = sin > 0 ? 1 : sin < 0 ? 3 : cos > 0 ? 0 : 2;
     kit.add(FACE, roomFinish, turned(at.x + cos * out + sin * CARD.off, at.floor + CARD.middle - CARD.height / 2, at.z - sin * out + cos * CARD.off, quarter, CARD.width, CARD.height, 1), code(paintRow('white'), KIND.card, row, 0));
   }

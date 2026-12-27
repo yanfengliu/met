@@ -17,6 +17,8 @@ export interface WallSpan {
 }
 
 interface Side extends WallSpan {
+  /** Other face of a partition, or the masonry immediately behind a lining. */
+  readonly back: number;
   readonly holes: readonly (readonly [number, number])[];
 }
 
@@ -39,8 +41,9 @@ function index(): Map<string, Surround> {
     for (const [from, to] of doors) room.doors.push({ axis, at, side, finish, from, to });
   }
   for (const [axis, at, from, to, low, high, , , , doors] of PARTITIONS) {
-    add(low, { axis, at: at - THICK / 2, finish: at - THICK / 2, side: -1, from, to, holes: doors }, doors);
-    add(high, { axis, at: at + THICK / 2, finish: at + THICK / 2, side: 1, from, to, holes: doors }, doors);
+    const a = at - THICK / 2, b = at + THICK / 2;
+    add(low, { axis, at: a, finish: a, back: b, side: -1, from, to, holes: doors }, doors);
+    add(high, { axis, at: b, finish: b, back: a, side: 1, from, to, holes: doors }, doors);
   }
   // Petrie Court's stonework has no lining. Keep the eight actual ways in clear when placing the works in 549.
   const court = rooms.get('549');
@@ -48,7 +51,7 @@ function index(): Map<string, Surround> {
   for (const [axis, at, side, from, to, name, holes] of LININGS) {
     const gaps = holes.filter(shown);
     const doors = gaps.filter(([a, b, sill]) => sill < 0.05 && b - a > 0.6);
-    add(name, { axis, at, side, finish: at + side * liningDepth(name), from, to, holes: gaps.map(([a, b]) => [a, b]) }, doors.map(([a, b]) => [a, b]));
+    add(name, { axis, at, side, finish: at + side * liningDepth(name), back: at, from, to, holes: gaps.map(([a, b]) => [a, b]) }, doors.map(([a, b]) => [a, b]));
   }
   return rooms;
 }
