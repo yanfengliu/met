@@ -36,14 +36,18 @@ export function wallWithDoorways(kit: Kit, material: Material, a: P2, b: P2, y0:
   const share = (v: number): number => (v - a[k]) / (b[k] - a[k]);
   const at = (t: number): P2 => [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
   const holes = doorways.map(({ from, to, low, high }) => ({ from: Math.min(share(from), share(to)), to: Math.max(share(from), share(to)), low, high }));
-  const cuts = [...new Set([0, ...holes.flatMap((h) => [h.from, h.to]), 1])].sort((p, q) => p - q);
-  cuts.slice(1).forEach((end, i) => {
-    const start = cuts[i] ?? 0;
-    let foot = y0;
-    for (const hole of holes.filter((h) => h.from < end && h.to > start).sort((p, q) => p.low - q.low)) {
-      if (hole.low > foot) kit.add(UNIT_BOX, material, wallAlong(at(start), at(end), foot, hole.low, thickness));
-      foot = hole.high;
+  // Cut horizontal courses at each sill and head. Adjacent storeys can have nearly aligned
+  // openings (10 cm between the ends by 350 and 800). Cutting vertically made a thin,
+  // tall sliver in an otherwise uninterrupted length of limestone.
+  const levels = [...new Set([y0, ...holes.flatMap((h) => [h.low, h.high]).filter((y) => y > y0 && y < y1), y1])].sort((p, q) => p - q);
+  levels.slice(1).forEach((top, i) => {
+    const bottom = levels[i] ?? y0;
+    let start = 0;
+    for (const hole of holes.filter((h) => h.low < top && h.high > bottom).sort((p, q) => p.from - q.from)) {
+      const end = Math.min(hole.from, 1);
+      if (end > start) kit.add(UNIT_BOX, material, wallAlong(at(start), at(end), bottom, top, thickness));
+      start = Math.max(start, hole.to);
     }
-    if (y1 > foot) kit.add(UNIT_BOX, material, wallAlong(at(start), at(end), foot, y1, thickness));
+    if (start < 1) kit.add(UNIT_BOX, material, wallAlong(at(start), b, bottom, top, thickness));
   });
 }

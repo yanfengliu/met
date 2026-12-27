@@ -14,6 +14,7 @@ import { VAUX_WEST_Z } from '../core/constants.js';
 import { GROUND_FLOOR_Y, LEHMAN_PYRAMID_APEX_Y, ROCKEFELLER_GLASS_FACE_X, ROCKEFELLER_GLASS_RISE, ROCKEFELLER_GLASS_SLOPE_DEG } from '../frame.js';
 import { palette } from '../palette.js';
 import { skyGlass } from '../roofscape/sky-glass.js';
+import { TO_WALLACE } from './doorways.js';
 import { lehmanSteps, rocheSouthSteps } from './index.js';
 import { fitOut } from './lehman-finish.js';
 import { BROAD_BAYS, NARROW_BAYS, ROWS } from './lehman-glass.js';
@@ -128,6 +129,25 @@ describe('the Rockefeller glass wall', () => {
 });
 
 describe('walls', () => {
+  it('opens the Rockefeller wall only at the five doors to Wallace, including the offset between storeys', () => {
+    const boxes = collectStep(step(rocheSouthSteps, 'rockefeller-walls')).pieces
+      .filter((p) => p.geometry === UNIT_BOX && p.material === palette.limestone)
+      .map((p) => new Box3().setFromBufferAttribute(UNIT_BOX.getAttribute('position') as never).applyMatrix4(p.matrix));
+    // Take a point in every cell bounded by the sides, heads and sills of the two rows of doors.
+    const centres = (edges: number[]): number[] => {
+      const sorted = [...new Set(edges)].sort((a, b) => a - b);
+      return sorted.slice(1).map((end, i) => ((sorted[i] ?? end) + end) / 2);
+    };
+    const xs = centres([-141, ...TO_WALLACE.flatMap((d) => [d.from, d.to]), -94]);
+    const ys = centres([1, ...TO_WALLACE.flatMap((d) => [d.low, d.high]), 19]);
+    expect(TO_WALLACE).toHaveLength(5);
+    for (const x of xs) for (const y of ys) {
+      const hole = TO_WALLACE.some((d) => x > d.from && x < d.to && y > d.low && y < d.high);
+      const at = new Vector3(x, y, -96.6);
+      expect(boxes.filter((box) => box.containsPoint(at)), at.toArray().join(', ')).toHaveLength(hole ? 0 : 1);
+    }
+  });
+
   it('give every limestone unit-box wall taller than 3 m a thickness from 0.4 to 1.5 m', () => {
     const bad: string[] = [];
     for (const def of [...lehmanSteps, ...rocheSouthSteps]) {
