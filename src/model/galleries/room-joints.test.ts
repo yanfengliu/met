@@ -2,7 +2,7 @@
  * Before trimming, 1,009 pairs of flat room finishes overlapped, including the jamb between 544 and 545. Read the actual pieces after placement.
  * Bounds: faces looking the same way within half a millimetre, excluding the curved work and other steps' masonry.
  */
-import { Box3, Vector3 } from 'three';
+import { Box3, DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { collectStep } from '../../build/kit.js';
@@ -97,6 +97,30 @@ describe('joints of the flat gallery finishes', () => {
     }
     const ways = doorsOf('549').filter(({ axis, at }) => axis === 'x' && at === court);
     expect(ways.map(({ from, to }) => [from, to])).toEqual(COURT_DOORS.map(({ z0, z1 }) => [z0, z1]));
+  });
+
+  it('leaves the two-storey passage open to the sloping glass and returns the ribs to the slab', () => {
+    const plaster = new MeshBasicMaterial({ side: DoubleSide });
+    const shell = collectStep(galleryRoomsStep).pieces.flatMap(({ geometry, matrix }) => {
+      const p = new Vector3().setFromMatrixPosition(matrix);
+      if (p.x > -130 || p.z < -100 || p.z > -35) return [];
+      const wall = new Mesh(geometry, plaster);
+      wall.matrixWorld.copy(matrix);
+      return [wall];
+    });
+    // A strip at the top and a low lintel used to cross this opening between 360 and 354.
+    const seam = -68.11;
+    for (const dz of [-8, -0.3, -0.07, 0.07, 0.3, 8]) {
+      const z = seam + dz;
+      const up = (x: number) => new Raycaster(new Vector3(x, 6, z), new Vector3(0, 1, 0), 0, 5).intersectObjects(shell, false)[0]?.point.y;
+      expect.soft(up(-147.16), `glass ${String(z)}`).toBeUndefined();
+      expect.soft(up(-145.12), `edge ${String(z)}`).toBeCloseTo(8.3, 1);
+      for (const y of [8.55, 10.8, 12.08]) {
+        const ray = new Raycaster(new Vector3(-147.16, y, z), new Vector3(1, 0, 0), 0, 3);
+        expect.soft(ray.intersectObjects(shell, false)[0]?.point.x, `fascia ${String(y)} ${String(z)}`).toBeCloseTo(-145.49, 2);
+      }
+    }
+    plaster.dispose();
   });
 
   it('keeps the head heights on the original jambs when the local X runs backwards', () => {

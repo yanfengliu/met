@@ -9,6 +9,7 @@ import type { Kit, StepDef } from '../../build/types.js';
 import { core } from '../core/materials.js';
 import { UNIT_PANE, paneMatrix } from '../core/skylights.js';
 import { AW_UPPER_PLATES } from '../roche-north/plan.js';
+import { ROCHE_SECOND_FLOOR_Y } from '../roche-south/blocks.js';
 import { RoomJoints } from './room-joints.js';
 import { roomFinish } from './room-material.js';
 import { LININGS, PARTITIONS } from './room-plan.js';
@@ -27,6 +28,13 @@ const PANE_DROP = 0.018;
 const PANE_RIM = 0.16;
 /** The lower ceiling under a slope or an upper floor goes this far past the edge the plan has for it, which was found by rays some way apart. */
 const PAST = 0.12;
+
+// The upper slab behind the sloping glass, from ../roche-south/rockefeller.ts.
+const ROCKEFELLER_SOFFIT = [-144.9, -96, -88.1, -38.5, 11.74] as const;
+// The end of the screen on the map between galleries 354 and 360. Carry the fascia to the same line.
+const SCREEN_END = -145.49;
+const glassHall = (name: string): boolean => name === '354' || name === '360';
+
 /**
  * The undersides of the upper floors' slabs in the wings of 1924 and after, from edge to edge, as each wing's own file builds them: X and Z from and to, and the height. White plaster
  * goes under them, for the ceilings of the passages between the rooms and for what is seen past the end of a vault.
@@ -36,7 +44,7 @@ const SOFFITS: readonly (readonly [x0: number, z0: number, x1: number, z1: numbe
   [88.8, -159.8, 139.3, -129.13, 9.66],
   ...AW_UPPER_PLATES.map((rect) => [...rect, 13.76] as const),
   ...[9.66, 13.76].flatMap((y) => [[118.46, -129.13, 139.3, -96.3, y], [92.95, -100.66, 118.46, -96, y]] as const),
-  [-144.9, -96, -88.1, -38.5, 11.74],
+  ROCKEFELLER_SOFFIT,
   [-88.1, -137, -62.25, -64.94, 11.74],
   [-139.94, -158.9, -89.35, -148.05, 7.91], [-139.94, -148.05, -128.89, -134.41, 7.91], [-97.25, -148.05, -89.35, -132.77, 7.91],
   [-141, -148.03, -89.35, -97.2, 11.74],
@@ -84,6 +92,13 @@ function partitions(joints: RoomJoints): void {
     const [near, far] = [at - THICK / 2, at + THICK / 2];
     const cased = Math.max(...rooms.map((room) => room.row));
     const openings = [...doors].sort((p, q) => p[0] - q[0]);
+    // Only the screen stands in the two-storey hall. A lintel across the glass would end in midair.
+    if (axis === 'z' && low === '360' && high === '354' && from < SCREEN_END) {
+      const top = floor + height + OVER;
+      for (const { row, side } of sides) joints.face(row, axis, side < 0 ? near : far, side, SCREEN_END, to, floor, top);
+      joints.face(cased, 'x', SCREEN_END, -1, near, far, floor, top);
+      continue;
+    }
     for (const { row, side, top } of sides) {
       let u = from;
       let [jamb, before] = [0, 0];
@@ -193,6 +208,19 @@ function strip(joints: RoomJoints, { row, floor, height }: Room, [a0, b0, a1, b1
 /** Whether lamps on tracks light a room. */
 const lit = ({ overhead, old }: Room['finish']): boolean => overhead === 'level' && old !== true;
 
+/** The shallow vault ends at the slab, leaving daylight to reach the floor by the sloping glass (#217).
+ * The fascia below the slab returns under the feet of the white ribs. Its drop and depth are estimates. */
+function fascia(joints: RoomJoints, room: Room, z0: number, z1: number): void {
+  const { row } = room;
+  const [edge] = ROCKEFELLER_SOFFIT;
+  const spring = room.floor + room.spring;
+  const bottom = spring - 0.36;
+  joints.face(row, 'x', SCREEN_END, -1, z0, z1, bottom, ROCHE_SECOND_FLOOR_Y);
+  joints.face(row, 'x', edge, 1, z0, z1, bottom, spring);
+  joints.level('ceiling', row, KIND.ceiling, bottom, SCREEN_END, z0, edge, z1);
+  joints.level('floor', row, KIND.ceiling, ROCHE_SECOND_FLOOR_Y, SCREEN_END, z0, edge, z1);
+}
+
 function ceilings(kit: Kit, joints: RoomJoints, room: Room): void {
   const { row, floor, parts, finish } = room;
   const top = floor + room.height;
@@ -201,10 +229,17 @@ function ceilings(kit: Kit, joints: RoomJoints, room: Room): void {
   for (const part of parts) {
     const [x0, z0, x1, z1, clear, sides] = part;
     if (clear <= room.height) {
-      strip(joints, room, part);
+      if (!glassHall(room.name) || clear > 0) strip(joints, room, part);
       continue;
     }
     const faces = facesOf(part);
+    if (glassHall(room.name)) {
+      fascia(joints, room, z0, z1);
+      // Both rooms share the profile, right across the partition and its passage.
+      faces[0] = ROCKEFELLER_SOFFIT[0];
+      faces[1] = z0;
+      faces[3] = z1;
+    }
     const [w, d] = [faces[2] - faces[0], faces[3] - faces[1]];
     const [cx, cz] = [(faces[0] + faces[2]) / 2, (faces[1] + faces[3]) / 2];
     const vaulted = (finish.overhead === 'vault' || finish.overhead === 'ribs') && Math.min(w, d) > LEAST.vault;
