@@ -104,4 +104,10 @@ Each round names what gave the picture away, its cause, what changed and what th
 
 ## Resuming
 
-To be filled before handing over.
+Written on 2026-12-26 for whoever takes this up. Rounds 1 to 24 are committed, nothing is pushed, and the museum is not finished: in the first review all three reviewers told the render from the photograph in all five pairs.
+
+To reproduce the best run, `npm run visit` builds the page, walks the key sequence and writes its stills, inputs and checks (`scripts/visit/`). The last quick run, during round 22, passed every check but the door glass, whose patch has since moved from a pane that mirrors the sky to the leaves; it has not been run again.
+
+Work begun and not merged lies in `tmp/finish/` on the owner's machine, which git ignores: the shade under the hall's mouldings (`m25`), the visitors (`w-people`), the front's carving (`w-carving`), the plainer galleries' rooms (`w-walls`) and the forms of gallery works (`w-forms`). There, `handoff/prompt.md` says how far each one is and what comes next, and `handoff/details.md` holds the constants, tools and traps.
+
+Known to fail: `src/build/sequence.test.ts` (3,180,497 triangles against 3,000,000, and 45 detailed objects against the 23 it states) and the budget in `src/model/hunt/hunt.test.ts` (780,508 triangles against 650,000). The baked light is older than the model, so the Lehman Wing's light is wrong until one last full bake after the merges. `verify`, `budgets`, `shots` and `sweep` have not run as whole gates since the lighting work began.
