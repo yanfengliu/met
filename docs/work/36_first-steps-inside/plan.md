@@ -232,6 +232,22 @@ At 40ae125 a detour past a square plinth took 14 line checks with a colonnade at
 
 At 41cd4bc, `npm run verify` passed with 1,769 tests in 260 files, type checking, lint, the production build and 186 browser tests. All sixteen cases that failed in the earlier run passed together, including the entrance, the route to Gallery 600, the rider and the section cut. The browser run took 50.7 minutes. The timing gate is separate. The first picture took 7.15 s including 2.79 s for the model. Opening the doors peaked at 39.4 ms facing into the hall. One test of the Grand Staircase took 10.043 s against the 10 s headroom limit.
 
+### The first push and its follow-up
+
+The first verified push ended at 41cd4bc. The Pages job passed and the deployed entry point and 35 scripts matched the build. All 57 full views and their thumbnails are in the private gallery. The owner approved pushing after verification even while the timing targets remain open.
+
+At dc76b7b the mirror and floor keep the same six lights. This cut program lookups at the entrance from 236 to 80. At 9408800 the sun matrices are packed once for each draw of the scene. Twelve matched views kept their light and shadows. At b0b01b1 the pick skips instances outside the ray before copying their matrices. The test covers tied hits, grazing rays, a moving door, zoom and cards.
+
+At 209f12f the complete model matched b0b01b1 across 66,229,661 bytes of geometry, matrices and lighting in 168 steps. The atlas kept 1,680 slots and six sampled rows. All 205 outside arrays matched. Park preparation went from 641, 609 and 563 ms of thread time to 579, 547 and 515 ms in alternating trials. This is only one part of the time to first picture.
+
+### Corners, text and the American Wing
+
+At b77a096 the walk round the upper Roman court exposed missing window backs, lining showing over the columns, a 23 cm gap and daylight through a 12 mm slit by the jamb. Closing these opened a place for 452832 in Gallery 457. The survey removed 111 wall sheets on balance. The 35 changes in the lists of nearby details followed the moves of the works and seven changes of viewpoint. At f1c8db6 the 180 introductions name the room and a work, replacing the rows of bars. The text takes another 656 rows, 2.56 MiB in the existing texture.
+
+[Photograph P5](../../research/interior-images.md) shows a single east balcony at the upper of the two levels in the west. At 61767d7 and 756c021 the bank roof, fanlight and surrounds follow the photograph. Both flights have a landing and headroom. The upper walk links the west side with 705 over the loggia, 704 and the door of 703. The door to 626 stays closed because the floors differ by 3.14 m. The model retains the stair on the west side of 701 and omits the two short flights shown in 705. The ground entrance below 703 now opens the full 4.15 m. A walker tested both sides of the opening, both flights in both directions and the route through 704 to 703.
+
+The room survey and a new hang put ten more works on the west side and 29 on the upper walk, including the full fifteen in each of 704 and 705. The second pass changed 13 lists of nearby details including the new camera in 705. Of the changed lists the largest draws 249,647 triangles in 14 calls in 701. The walk, room, placement, sight, sequence and closure checks passed together, 84 in all.
+
 ## Resuming
 
-At 5f609b4, 168 steps assemble 39,299 pieces in 841 meshes with 2,733,681 triangles. The owner approved filling 601 and 602 and the one count change in `src/build/sequence.test.ts`. The first visual review recognised the photograph in all fifteen choices. Complete the timing checks, repeat `npm run visit`, time the cold start and moving frames without other heavy work and review five new pairs before inspecting the reserved views. The local evidence for the next run is under `tmp/delivery/`.
+At 756c021, 168 steps assemble 39,388 pieces in 846 meshes with 2,740,510 triangles. The owner approved filling 601 and 602 and the one count change in `src/build/sequence.test.ts`. The first visual review recognised the photograph in all fifteen choices. Complete the timing checks, repeat `npm run visit`, time the cold start and moving frames without other heavy work and review five new pairs before inspecting the reserved views. The local evidence for the next run is under `tmp/delivery/`.
