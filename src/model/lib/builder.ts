@@ -184,7 +184,7 @@ export class MeshBuilder {
     const cells = wrap ? nu : nu - 1;
     const at = (i: number, j: number): THREE.Vector3 => {
       const row = rows[j];
-      const p = row?.[((i % nu) + nu) % nu];
+      const p = row?.[i === nu ? 0 : i];
       if (p === undefined) throw new Error(`MeshBuilder.grid: row ${String(j)} is shorter than row 0 (${String(nu)} points); every row needs the same count.`);
       return p;
     };
@@ -193,8 +193,8 @@ export class MeshBuilder {
       if (options.flattest !== true) return false;
       const [a, b, c, d] = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
       const bend = (p: THREE.Vector3, q: THREE.Vector3, r: THREE.Vector3, s: THREE.Vector3, t: THREE.Vector3, u: THREE.Vector3): number => {
-        const m = new THREE.Vector3().subVectors(q, p).cross(new THREE.Vector3().subVectors(r, p));
-        const n = new THREE.Vector3().subVectors(t, s).cross(new THREE.Vector3().subVectors(u, s));
+        const m = scratchA.subVectors(q, p).cross(scratchC.subVectors(r, p));
+        const n = scratchB.subVectors(t, s).cross(scratchC.subVectors(u, s));
         return m.dot(n) / Math.max(1e-30, m.length() * n.length());
       };
       return bend(b, c, d, b, d, a) > bend(a, b, c, a, c, d);
@@ -308,16 +308,17 @@ export class MeshBuilder {
     const [x0, y0, z0] = min;
     const [x1, y1, z1] = max;
     if (!(x1 > x0 && y1 > y0 && z1 > z0)) return;
-    const v = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
-    const faces: [string, THREE.Vector3[]][] = [
-      ['+x', [v(x1, y0, z1), v(x1, y0, z0), v(x1, y1, z0), v(x1, y1, z1)]],
-      ['-x', [v(x0, y0, z0), v(x0, y0, z1), v(x0, y1, z1), v(x0, y1, z0)]],
-      ['+y', [v(x0, y1, z1), v(x1, y1, z1), v(x1, y1, z0), v(x0, y1, z0)]],
-      ['-y', [v(x0, y0, z0), v(x1, y0, z0), v(x1, y0, z1), v(x0, y0, z1)]],
-      ['+z', [v(x0, y0, z1), v(x1, y0, z1), v(x1, y1, z1), v(x0, y1, z1)]],
-      ['-z', [v(x1, y0, z0), v(x0, y0, z0), v(x0, y1, z0), v(x1, y1, z0)]],
-    ];
-    for (const [axis, quad] of faces) if (!skip.includes(axis)) this.polygon(quad);
+    // The three faces meeting at a corner read the same point. Each still emits its own normal and uv.
+    const a = new THREE.Vector3(x0, y0, z0), b = new THREE.Vector3(x1, y0, z0);
+    const c = new THREE.Vector3(x1, y0, z1), d = new THREE.Vector3(x0, y0, z1);
+    const e = new THREE.Vector3(x0, y1, z0), f = new THREE.Vector3(x1, y1, z0);
+    const g = new THREE.Vector3(x1, y1, z1), h = new THREE.Vector3(x0, y1, z1);
+    if (!skip.includes('+x')) this.polygon([c, b, f, g]);
+    if (!skip.includes('-x')) this.polygon([a, d, h, e]);
+    if (!skip.includes('+y')) this.polygon([h, g, f, e]);
+    if (!skip.includes('-y')) this.polygon([a, b, c, d]);
+    if (!skip.includes('+z')) this.polygon([d, c, g, h]);
+    if (!skip.includes('-z')) this.polygon([b, a, e, f]);
   }
 
   /** Transforms the vertices added since `fromVertex` (a `vertexCount` mark). A mirroring matrix flips their triangles so fronts stay in front. */
@@ -369,22 +370,23 @@ export class MeshBuilder {
 
   /** Leaves out the upright triangles that `back` added, and the vertices that only they had. */
   private dropBacks(): void {
+    if (this.backs.length === 0) return;
     const { data: p, indices } = this;
-    const gone = new Set<number>();
+    const gone = new Uint8Array(indices.length);
     for (const [from, to] of this.backs.splice(0)) {
       for (let t = from; t < to; t += 3) {
         const [a, b, c] = [EACH * (indices[t] ?? 0), EACH * (indices[t + 1] ?? 0), EACH * (indices[t + 2] ?? 0)];
         const [ex, ez] = [(p[b] ?? 0) - (p[a] ?? 0), (p[b + 2] ?? 0) - (p[a + 2] ?? 0)];
         const [fx, fz] = [(p[c] ?? 0) - (p[a] ?? 0), (p[c + 2] ?? 0) - (p[a + 2] ?? 0)];
         // Seen from above it is a line: no wider than a thousandth of a millimetre.
-        if (Math.abs(ez * fx - ex * fz) <= 1e-6 * Math.max(Math.hypot(ex, ez), Math.hypot(fx, fz))) gone.add(t);
+        if (Math.abs(ez * fx - ex * fz) <= 1e-6 * Math.max(Math.hypot(ex, ez), Math.hypot(fx, fz))) gone[t] = 1;
       }
     }
-    if (gone.size === 0) return;
+    if (!gone.includes(1)) return;
     const name = new Int32Array(this.vertexCount).fill(-1);
     let n = 0;
     for (let t = 0; t < indices.length; t += 3) {
-      if (gone.has(t)) continue;
+      if (gone[t] === 1) continue;
       for (let k = t; k < t + 3; k++) {
         const v = indices[k] ?? 0;
         name[v] = 0;
@@ -393,11 +395,16 @@ export class MeshBuilder {
     }
     indices.length = n;
     let used = 0;
-    name.forEach((mark, v) => {
-      if (mark < 0) return;
-      p.copyWithin(EACH * used, EACH * v, EACH * (v + 1));
-      name[v] = used++;
-    });
+    // Hidden backs leave long runs of neighbours together. Move each run once, in vertex order.
+    for (let v = 0; v < name.length;) {
+      if (name[v] === -1) {
+        v++;
+        continue;
+      }
+      const start = v, to = used;
+      while (v < name.length && name[v] !== -1) name[v++] = used++;
+      if (to !== start) p.copyWithin(EACH * to, EACH * start, EACH * v);
+    }
     this.used = used;
     for (let k = 0; k < n; k++) indices[k] = name[indices[k] ?? 0] ?? 0;
   }
