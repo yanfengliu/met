@@ -75,9 +75,8 @@ export const hunt = Object.freeze({
   /** The glass of the central doors' leaves: the palette's dark glass, solid, which the walk's collision holds where each leaf stands (see the header). */
   doorLeafGlass: clearPane(named(palette.glassDark, 'huntDoorLeafGlass'), DOOR_PANE),
   /**
-   * The bronze of the central doors' leaves, which open (src/model/doors.ts): solid, and casting no shadow, so a swing's frames redraw no shadows. With
-   * a shadow pass on each, facing into the Great Hall a swing's frame took 1,285 draw calls instead of 654; the shadow given up is faint, at most 15 of
-   * 255 in a channel, just inside the open doorways (docs/design/spec.md, Doors: The leaves' shadows; work unit 2, review 5, F23).
+   * The bronze of the central doors' leaves is solid and casts no shadow. Its shadow just inside the open doorways measured at most
+   * 15 of 255 in a channel (work unit 2, review 5, F23). The panes cast a softer moving shadow as the leaves turn.
    */
   doorLeafBronze: agedBronze(shadowless(named(palette.bronze, 'huntDoorLeafBronze')), true),
   /** The lunettes' lattices: bronze gone grey-brown in the weather, too dull to mirror the sky (Schneider 2019: lighter than the glass behind it, 0.13 of the sunlit stone with it). */

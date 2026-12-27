@@ -275,7 +275,7 @@ export const archSteps: readonly StepDef[] = [
             // a transom bar at 54% of the opening and a fixed transom light (S8, Haklai 2012, at full size), behind the columns (ENTRANCE_DOOR_Z) with
             // bronze filling the opening either side. The leaves are solid, held by the walk's collision where the door layer turns them
             // (src/walk/door-world.ts); the frame, the bronze beside it and the transom light are passable copies of the palette's, as the fixed glazing
-            // before them was. The leaves' bronze casts no shadow, so their swing needs no shadow pass (hunt.doorLeafBronze).
+            // before them was. Only the panes cast a moving shadow. The bronze frames stay out of both shadow passes.
             const cx = x + (a + b) / 2;
             const m = at(cx, MAIN, ENTRANCE_DOOR_Z);
             const door = entranceDoor();
