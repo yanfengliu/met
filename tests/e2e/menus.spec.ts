@@ -21,45 +21,54 @@ test.describe('the View menu', () => {
     errors.expectClean();
   });
 
-  test('every preset, chosen through the view menu, marks itself and settles on its camera', async ({ page }) => {
-    const f = await open(page);
-    await openMenu(page, 'view-menu');
-    const model = centreOf(f.bounds);
-    const problems: string[] = [];
-    for (const entry of f.presets) {
-      const preset = PRESETS.find((p) => p.id === entry.id);
-      if (preset === undefined) {
-        problems.push(`${entry.id}: not in src/viewer/presets.ts`);
-        continue;
+  // Keep each group's real clicks and camera checks together. Start the second at the last outside preset
+  // so the transition into the first interior remains covered.
+  for (const group of ['exterior', 'interior'] as const) {
+    test(`every ${group} preset, chosen through the view menu, marks itself and settles on its camera`, async ({ page }) => {
+      const f = await open(page);
+      expect(f.presets).toEqual(PRESETS.map(({ id, label, group }) => ({ id, label, group })));
+      await openMenu(page, 'view-menu');
+      const model = centreOf(f.bounds);
+      const problems: string[] = [];
+      const entries = f.presets.filter((p) => p.group === group);
+      expect(entries.length).toBeGreaterThan(0);
+      const lastOutside = f.presets.filter((p) => p.group === 'exterior').at(-1);
+      if (group === 'interior' && lastOutside) entries.unshift(lastOutside);
+      for (const entry of entries) {
+        const preset = PRESETS.find((p) => p.id === entry.id);
+        if (preset === undefined) {
+          problems.push(`${entry.id}: not in src/viewer/presets.ts`);
+          continue;
+        }
+        await press(page, `preset-${entry.id}`);
+        await expect(page.getByTestId(`preset-${entry.id}`)).toHaveAttribute('aria-pressed', 'true');
+        const view = await page.evaluate(() => window.__met?.view);
+        if (view !== entry.id) problems.push(`${entry.id}: __met.view is ${String(view)}`);
+        const cam = await settledCamera(page);
+        const c = preset.camera;
+        if (c.kind === 'look') {
+          // A look preset with an up stands a hair (1e-3 of its distance) beside its axis; see resolvePreset.
+          const allowed = (c.up === undefined ? 0 : 1e-3 * distance(c.position, c.target)) + 1e-3;
+          if (distance(cam.position, c.position) > allowed) problems.push(`${entry.id}: camera at ${cam.position.join(', ')}, preset ${c.position.join(', ')}`);
+          if (distance(cam.target, c.target) > 1e-3) problems.push(`${entry.id}: target at ${cam.target.join(', ')}, preset ${c.target.join(', ')}`);
+          if (Math.abs(cam.fov - (c.fov ?? DEFAULT_FOV)) > 1e-9) problems.push(`${entry.id}: fov ${String(cam.fov)}`);
+        } else if (c.kind === 'box') {
+          const pose = resolvePreset(preset, new Box3(new Vector3(...f.bounds.min), new Vector3(...f.bounds.max)), cam.aspect);
+          const gap = Math.max(pose.position.distanceTo(new Vector3(...cam.position)), pose.target.distanceTo(new Vector3(...cam.target)));
+          if (gap > 1e-3) problems.push(`${entry.id}: camera ${cam.position.join(', ')} looking at ${cam.target.join(', ')}, ${gap.toFixed(4)} m from the preset framed at the canvas's shape`);
+          if (Math.abs(cam.fov - DEFAULT_FOV) > 1e-9) problems.push(`${entry.id}: fov ${String(cam.fov)}`);
+        } else {
+          const along = [cam.position[0] - cam.target[0], cam.position[1] - cam.target[1], cam.position[2] - cam.target[2]] as const;
+          const cos = (along[0] * c.direction[0] + along[1] * c.direction[1] + along[2] * c.direction[2]) / (Math.hypot(...along) * Math.hypot(...c.direction));
+          if (distance(cam.target, model) > 1e-3) problems.push(`${entry.id}: target ${cam.target.join(', ')} is not the model's centre ${model.join(', ')}`);
+          if (!(cos > 1 - 1e-6)) problems.push(`${entry.id}: camera off the preset's direction (cos ${String(cos)})`);
+          const reach = cornerReach(cam, f.bounds);
+          if (reach > 1.001) problems.push(`${entry.id}: the model's corners reach |ndc| ${reach.toFixed(3)}`);
+        }
       }
-      await press(page, `preset-${entry.id}`);
-      await expect(page.getByTestId(`preset-${entry.id}`)).toHaveAttribute('aria-pressed', 'true');
-      const view = await page.evaluate(() => window.__met?.view);
-      if (view !== entry.id) problems.push(`${entry.id}: __met.view is ${String(view)}`);
-      const cam = await settledCamera(page);
-      const c = preset.camera;
-      if (c.kind === 'look') {
-        // A look preset with an up stands a hair (1e-3 of its distance) beside its axis; see resolvePreset.
-        const allowed = (c.up === undefined ? 0 : 1e-3 * distance(c.position, c.target)) + 1e-3;
-        if (distance(cam.position, c.position) > allowed) problems.push(`${entry.id}: camera at ${cam.position.join(', ')}, preset ${c.position.join(', ')}`);
-        if (distance(cam.target, c.target) > 1e-3) problems.push(`${entry.id}: target at ${cam.target.join(', ')}, preset ${c.target.join(', ')}`);
-        if (Math.abs(cam.fov - (c.fov ?? DEFAULT_FOV)) > 1e-9) problems.push(`${entry.id}: fov ${String(cam.fov)}`);
-      } else if (c.kind === 'box') {
-        const pose = resolvePreset(preset, new Box3(new Vector3(...f.bounds.min), new Vector3(...f.bounds.max)), cam.aspect);
-        const gap = Math.max(pose.position.distanceTo(new Vector3(...cam.position)), pose.target.distanceTo(new Vector3(...cam.target)));
-        if (gap > 1e-3) problems.push(`${entry.id}: camera ${cam.position.join(', ')} looking at ${cam.target.join(', ')}, ${gap.toFixed(4)} m from the preset framed at the canvas's shape`);
-        if (Math.abs(cam.fov - DEFAULT_FOV) > 1e-9) problems.push(`${entry.id}: fov ${String(cam.fov)}`);
-      } else {
-        const along = [cam.position[0] - cam.target[0], cam.position[1] - cam.target[1], cam.position[2] - cam.target[2]] as const;
-        const cos = (along[0] * c.direction[0] + along[1] * c.direction[1] + along[2] * c.direction[2]) / (Math.hypot(...along) * Math.hypot(...c.direction));
-        if (distance(cam.target, model) > 1e-3) problems.push(`${entry.id}: target ${cam.target.join(', ')} is not the model's centre ${model.join(', ')}`);
-        if (!(cos > 1 - 1e-6)) problems.push(`${entry.id}: camera off the preset's direction (cos ${String(cos)})`);
-        const reach = cornerReach(cam, f.bounds);
-        if (reach > 1.001) problems.push(`${entry.id}: the model's corners reach |ndc| ${reach.toFixed(3)}`);
-      }
-    }
-    expect(problems).toEqual([]);
-  });
+      expect(problems).toEqual([]);
+    });
+  }
 
   test('view presets move the camera and mark the chosen one', async ({ page }) => {
     const f = await open(page);
@@ -97,7 +106,12 @@ test.describe('the View menu', () => {
     const cut = await lumaGrid(page, 32, 18);
     const changed = changedCells(uncut, cut);
     expect(changed.length, 'cells changed by the cut').toBeGreaterThan(3);
-    expect(changed.filter((cell) => cornerCells(32, 18).includes(cell)), 'the far corners do not change').toEqual([]);
+    // In the front preset the top four rows are sky. Apartment blocks fill both bottom corners
+    // until the section hides the city (avenue.ts). Check the museum itself between them.
+    expect(changed.filter((i) => cornerCells(32, 4).includes(i)), 'the sky keeps its colour').toEqual([]);
+    const corners = cornerCells(32, 18);
+    expect(changed.filter((i) => corners.includes(i)), 'the city disappears from both lower corners').toEqual(corners.slice(2));
+    expect(changed.filter((i) => i >= 8 * 32 && i < 11 * 32 && i % 32 >= 8 && i % 32 < 24).length, 'the roof and facade change').toBeGreaterThan(3);
     // Drag the slider's thumb left: the cut comes down.
     await openMenu(page, 'view-menu');
     const slider = await page.getByTestId('cut-slider').boundingBox();

@@ -6,15 +6,14 @@
  * The build replay is gone for good (work unit 26; the owner, 2026-11-11: "I don't need the animation of how the building came into being... we should
  * remove it."): the default page and the old links that opened the replay (`t=0`, `step=1`, `replay=1`, `autoplay=1`) show the finished building in the
  * orbit view at the default preset, with no warning, the same camera and the same canvas as the default page, none of the replay's controls in the DOM
- * and none of its facts in `window.__met`, the doors' `built` among them; the default page stays still without input, and the replay's old keys (Space,
+ * and none of its facts in `window.__met`, the doors' `built` among them; with reduced motion the default page stays still without input, and the replay's old keys (Space,
  * Shift+Space, the arrows, Home and End) change nothing in the orbit view. Also the build-time budget (docs/design/spec.md, Budgets: all geometry in
  * under 4 s).
  * Bound: boxes are compared as rectangles from layout, so a control hidden under a translucent sibling with no overlap of boxes is not caught; the old
  * links' canvas is compared with the default page's as coarse luminance grids, which shows the drawing is the same, not that it is right.
- * Bound of the build budget: it times the whole interval from navigation start to `window.__shotReady` (perf.readyMs) on the Vite dev server in
- * headless Chrome on this machine, so it covers loading the modules (with every geometry they build on import), the model's build, starting the
- * renderer and the first five frames. That makes it an upper bound on geometry build time, not a measure of it; perf.buildMs, the model's build
- * alone, is reported beside it and misses geometry built at import.
+ * The build budget runs from navigation to the first usable picture (perf.readyMs) on the Vite dev server in headless Chrome. It includes
+ * loading modules, building geometry, starting the renderer and drawing the first five frames. The page can finish linking rooms later.
+ * The test waits for window.__shotReady before reading either clock. The separate perf.buildMs excludes geometry built on import.
  * The 4 s is a timing budget, asserted only under `npm run budgets`, which runs its test, tagged `@budget`, with MET_BUDGETS=1; `npm run verify` measures
  * and prints it (./helpers.ts `budgetCheck`, work unit 30). The triangles and meshes, which no clock changes, are asserted in both.
  */
@@ -22,7 +21,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 import { DEFAULT_PRESET } from '../../src/viewer/presets.js';
-import { budgetCheck, cameraGap, changedCells, lumaGrid, open, openMenu, settle, settledCamera, watchErrors } from './helpers.js';
+import { budgetCheck, cameraGap, changedCells, lumaGrid, open, openMenu, settle, settledCamera, still, watchErrors } from './helpers.js';
 import type { Facts } from './helpers.js';
 
 const VIEWPORTS = [
@@ -177,11 +176,29 @@ async function replayRemnants(page: Page): Promise<string[]> {
   }, [REPLAY_CONTROLS, REPLAY_FACTS, REPLAY_STEP_FACTS, REPLAY_DOOR_FACTS] as const);
 }
 
-test('the build replay is gone for good: the default page and its old links show the finished building, none of its controls or facts, and its old keys change nothing', async ({ page }) => {
-  // Five page loads: 5.8 s here (2026-11-11); the deadline, ten times that, covers a loaded machine.
-  test.setTimeout(60_000);
+// In a live museum two loads differ in the position of the cars, visitors, fountains and leaves.
+// With the clock held from startup, first wait for the cloud picture, eye and the visitors' fade-in.
+// Once the opening is still it must stay still, including after the old replay keys.
+async function openingAtRest(page: Page, query = ''): Promise<Facts> {
+  const f = await open(page, query);
+  expect(f.time).toEqual({ held: true, step: 0 });
+  await still(page);
+  await page.waitForFunction(() => {
+    const life = window.__met?.life;
+    return life?.ready === true && life.drawn.some((n) => n > 0);
+  });
+  await expect.poll(async () => {
+    const frame = await page.evaluate(() => window.__met?.perf.framesRendered);
+    await settle(page);
+    return (await page.evaluate(() => window.__met?.perf.framesRendered)) === frame;
+  }).toBe(true);
+  return f;
+}
+
+test('the replay controls, facts and shortcuts are gone from the finished building', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   const errors = watchErrors(page);
-  const f = await open(page);
+  const f = await openingAtRest(page);
   expect([f.walk.mode, f.view, f.warnings], 'the default page: the mode, the preset in view and the warnings').toEqual(['orbit', DEFAULT_PRESET, []]);
   expect(await replayRemnants(page), 'the build replay on the default page').toEqual([]);
   const cam = await settledCamera(page);
@@ -195,16 +212,26 @@ test('the build replay is gone for good: the default page and its old links show
   expect(cameraGap(await settledCamera(page), cam), 'metres the old keys moved the camera').toBeLessThan(1e-4);
   expect(changedCells(built, await lumaGrid(page)), 'canvas cells the old keys changed').toEqual([]);
   expect(await page.evaluate(() => window.__met?.view), 'the preset in view after the old keys').toBe(DEFAULT_PRESET);
-  // The old links open the default page: the finished building, from the same camera and drawn the same, with no warning.
-  for (const query of ['t=0', 'step=1', 'replay=1', 'autoplay=1']) {
-    const old = await open(page, query);
+  expect(await page.evaluate(() => window.__met?.time)).toEqual(f.time);
+  errors.expectClean();
+});
+
+for (const query of ['t=0', 'step=1', 'replay=1', 'autoplay=1']) {
+  test(`the old link ${query} opens the same finished building as the default page`, async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const errors = watchErrors(page);
+    await openingAtRest(page);
+    const cam = await settledCamera(page);
+    const built = await lumaGrid(page);
+    const old = await openingAtRest(page, query);
     expect([old.walk.mode, old.view, old.warnings], `${query}: the mode, the preset in view and the warnings`).toEqual(['orbit', DEFAULT_PRESET, []]);
     expect(await replayRemnants(page), `${query}: the build replay`).toEqual([]);
     expect(cameraGap(await settledCamera(page), cam), `${query}: metres from the default page's camera`).toBeLessThan(1e-3);
     expect(changedCells(built, await lumaGrid(page)), `${query}: canvas cells that differ from the default page's`).toEqual([]);
-  }
-  errors.expectClean();
-});
+    errors.expectClean();
+  });
+}
 
 test('the whole sequence builds within the 4 s budget, from navigation to ready', { tag: '@budget' }, async ({ page }) => {
   const errors = watchErrors(page);

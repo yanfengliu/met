@@ -285,7 +285,7 @@ test.describe('the doors', () => {
     errors.expectClean();
   });
 
-  test('doors=open and doors=closed under shot=1 stand at their angle from the first frame, before the walker is placed, and the capture stays still', async ({ page }) => {
+  async function watchFirst(page: Page) {
     // A read-only probe from before the page's scripts run: once the page has drawn its first frame, the doors as that frame's render drew them, which
     // the page copies right after each render (`perf.lastDrawn.doors`, read back from the stand-ins' matrices and the closed leaves' layers), so a change
     // made later in the same callback is not taken for what was drawn (review 5, F24; review 8, F32).
@@ -311,6 +311,12 @@ test.describe('the doors', () => {
         return { ...first, marks: performance.getEntriesByType('mark').map((e) => e.name).filter((n) => n === 'met:doors-set' || n === 'met:walk-placed'), doorsSet: mark('met:doors-set'), walkPlaced: mark('met:walk-placed') };
       });
     const lastDrawn = (): Promise<Drawn> => page.evaluate(() => (window.__met?.perf.lastDrawn.doors ?? []).map((d) => ({ id: d.id, angle: d.angle })));
+    return { firstFrame, angles, lastDrawn };
+  }
+
+  test('shot=1 draws both door states from the first frame and keeps each capture still', async ({ page }) => {
+    const errors = watchErrors(page);
+    const { firstFrame, angles, lastDrawn } = await watchFirst(page);
     const cam = 'cam=1.5,5.2,9,0,6.4,-1.2';
     const grids: number[][] = [];
     for (const state of ['closed', 'open'] as const) {
@@ -332,7 +338,12 @@ test.describe('the doors', () => {
       grids.push(ready);
     }
     expect(changedCells(grids[0] ?? [], grids[1] ?? []).length, 'open and closed differ on the canvas').toBeGreaterThan(3);
-    // Walking under shot=1: the doors are set, then the walker is placed, then the first frame is drawn with the doors open.
+    errors.expectClean();
+  });
+
+  test('shot=1 places the walker after setting the doors and draws them open on the first frame', async ({ page }) => {
+    const errors = watchErrors(page);
+    const { firstFrame, angles } = await watchFirst(page);
     const w = await open(page, 'shot=1&walk=1&spawn=plaza&doors=open');
     expect(w.walk.eye, 'the walker placed by the first ready frame').not.toBeNull();
     expect(w.doors.filter((d) => d.id.startsWith('hunt-entrance-')).every((d) => d.state === 'open')).toBe(true);
@@ -342,7 +353,10 @@ test.describe('the doors', () => {
     expect(walked.walkPlaced ?? Number.POSITIVE_INFINITY, 'and the walker placed before the first frame').toBeLessThan(walked.at);
     expect(walked.frame, 'the probe read the first frame drawn').toBe(1);
     expect(angles(walked.doors.filter((d) => d.id.startsWith('hunt-entrance-'))), 'the first frame drew the entrance’s doors open').toEqual([90, 90, 90]);
-    // Any other value warns and leaves the doors closed.
+    errors.expectClean();
+  });
+
+  test('shot=1 warns about an unknown door state and leaves the doors closed', async ({ page }) => {
     const bad = await open(page, 'shot=1&doors=ajar');
     expect(bad.warnings).toContain('Query parameter doors="ajar" is not a door state; use doors=open or doors=closed. It is ignored.');
     expect(bad.doors.every((d) => d.state === 'closed')).toBe(true);

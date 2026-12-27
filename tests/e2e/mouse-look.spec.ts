@@ -133,30 +133,42 @@ test.describe('mouse-look and Esc', () => {
     await moveBy(page, 790, 300, 140, 20);
   });
 
-  test('Esc leaves walk mode to the orbit view at the eye, locked or free; so does the lock lost while walking; an open menu takes Esc first', async ({ page }) => {
-    // Locked: entered by F.
+  test('Esc returns to orbit at the eye when the pointer is locked', async ({ page }) => {
+    const errors = watchErrors(page);
     await open(page, '');
     await page.keyboard.press('KeyF');
-    let at = await walking(page);
+    const at = await walking(page);
     await lockedIs(page, true);
     await page.keyboard.press('Escape');
     await leftAt(page, at.eye, 'Esc, the pointer locked');
-    // Free: entered at load.
+    errors.expectClean();
+  });
+
+  test('Esc returns to orbit at the eye with a free pointer', async ({ page }) => {
+    const errors = watchErrors(page);
     await open(page, 'walk=1&spawn=plaza');
-    at = await walking(page);
+    const at = await walking(page);
     expect(at.pointerLocked).toBe(false);
     await page.keyboard.press('Escape');
     await leftAt(page, at.eye, 'Esc, the pointer free');
-    // The lock lost while walking, as the browser frees it on Esc.
+    errors.expectClean();
+  });
+
+  test('Losing pointer lock while walking returns to orbit at the eye', async ({ page }) => {
+    const errors = watchErrors(page);
     await open(page, '');
     await page.keyboard.press('KeyF');
-    at = await walking(page);
+    const at = await walking(page);
     await lockedIs(page, true);
     await page.evaluate(() => { document.exitPointerLock(); });
     await leftAt(page, at.eye, 'the lock lost');
-    // With a menu open, Esc closes it and the walk goes on; the next Esc leaves.
+    errors.expectClean();
+  });
+
+  test('The first Esc closes a menu and the second leaves the walk at the eye', async ({ page }) => {
+    const errors = watchErrors(page);
     await open(page, 'walk=1&spawn=plaza');
-    at = await walking(page);
+    const at = await walking(page);
     await openMenu(page, 'view-menu');
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('view-menu')).toBeHidden();
@@ -164,6 +176,7 @@ test.describe('mouse-look and Esc', () => {
     expect((await facts(page)).walk.mode, 'the menu closed, still walking').toBe('walk');
     await page.keyboard.press('Escape');
     await leftAt(page, at.eye, 'the second Esc');
+    errors.expectClean();
   });
 });
 

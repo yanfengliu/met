@@ -365,57 +365,59 @@ test.describe('the detail layer, with the armours 22973, 22874 and 35739', () =>
     errors.expectClean();
   });
 
-  test('draws 22973’s etched bands in their mean tone once a pixel spans their ornament’s strokes, in detail and in its mid form, and at 2 m with their ornament', async ({ page }) => {
-    const errors = watchErrors(page);
-    const [standing, rider, lochner] = [PLACED_ARMOURS[22973], PLACED_ARMOURS[22874], PLACED_ARMOURS[35739]];
-    if (standing === undefined || rider === undefined || lochner === undefined) throw new Error('The model places no armour 22973, 22874 or 35739 (src/model/collection/armour/far.ts).');
-    // From an orbit camera straight before the breastplate's middle, on a canvas `height` pixels tall: the speckles of a region 16 cm wide and 24
-    // cm tall about it, read before the click, `relative` to its brightness or by the bytes, and with a `scale` those of its reference drawn that
-    // many times as wide and tall.
-    const look = async (metres: number, height: number, scale: number | null, relative = false) => {
-      const width = (height * 16) / 9;
-      await page.setViewportSize({ width, height });
-      const z = Number((BREAST[2] + metres).toFixed(3));
-      const query = `shot=1&cam=${String(BREAST[0])},${String(BREAST[1])},${String(z)},${BREAST.join(',')}`;
-      const f = await open(page, query);
-      checkLayer(f);
-      expect([...f.camera.position, ...f.camera.target].map((v) => Number(v.toFixed(3))), 'the camera as asked').toEqual([BREAST[0], BREAST[1], z, ...BREAST]);
-      const frame = await readWindow(page, 0.08, 0.12, metres, f.camera.fov);
-      const canvas = await page.getByTestId('canvas').boundingBox();
-      if (canvas === null) throw new Error('The page has no canvas.');
-      await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
-      await expect.poll(async () => (await facts(page)).label?.id, `the canvas centre, ${String(metres)} m before the breastplate, is 22973`).toBe('22973');
-      const inFrame = speckles(frame, relative);
-      if (scale === null) return { speckled: share(inFrame), added: Number.NaN, referenced: Number.NaN, detail: f.featured };
-      const held = await reference(page, query, width, height, metres, scale);
-      expect([held.facts.camera.position, held.facts.camera.target, held.facts.camera.fov], `${String(metres)} m: the reference’s camera, the frame’s`).toEqual([f.camera.position, f.camera.target, f.camera.fov]);
-      expect([held.facts.detail.drawn, held.facts.detail.mid, held.facts.detail.triangles], `${String(metres)} m: the reference’s forms, the frame’s`).toEqual([f.detail.drawn, f.detail.mid, f.detail.triangles]);
-      expect([held.facts.featured.drawn, held.facts.featured.mid, held.facts.featured.triangles], `${String(metres)} m: the reference’s court pieces, the frame’s`).toEqual([f.featured.drawn, f.featured.mid, f.featured.triangles]);
-      expect([held.area.w, held.area.h, ...held.area.canvas], `${String(metres)} m: the reference’s window and canvas in the frame’s pixels`).toEqual([frame.w, frame.h, ...frame.canvas]);
-      const inReference = speckles(held.area);
-      return { speckled: share(inFrame), added: share(inFrame.map((speckled, i) => speckled && inReference[i] === false)), referenced: share(inReference), detail: f.featured };
-    };
-    // A pixel spans 0.09 of a 2.5 cm band at 2 m on a canvas 720 pixels tall, where the ornament's finest strokes are drawn, and 0.27 at 2.9 m on
-    // one 360 tall, and 0.21 at 4.5 m on one 720 tall, where its broadest are under a pixel (src/viewer/detail-pattern.ts, `BAND_FADE`): what a
-    // pixel spans at 6 m on a canvas 960 pixels tall.
-    const near = await look(2, 720, null, true);
-    const nearFaded = await look(2.9, 360, 4);
-    const midFaded = await look(4.5, 720, 3);
-    console.log(
-      `22973's breastplate: the share of speckled pixels at 2 m, in detail, judged by its brightness, ${near.speckled.toFixed(3)}; the share speckled in the frame and not in its reference, drawn four and three times as wide and tall with the bands held at their mean tone, ${nearFaded.added.toFixed(3)} at 2.9 m on the small canvas, in detail, and ${midFaded.added.toFixed(3)} at 4.5 m, in its mid form (the frame's own share ${nearFaded.speckled.toFixed(3)} and ${midFaded.speckled.toFixed(3)}, the reference's ${nearFaded.referenced.toFixed(3)} and ${midFaded.referenced.toFixed(3)})`,
-    );
-    for (const [where, reading] of [['at 2 m', near], ['at 2.9 m on the small canvas', nearFaded]] as const) {
-      expect([reading.detail.drawn, reading.detail.mid, reading.detail.triangles], `${where}: 22973 in detail, the front rank in their mid forms`).toEqual([3, 2, standing.triangles + rider.mid + lochner.mid]);
-    }
-    expect([midFaded.detail.drawn, midFaded.detail.mid, midFaded.detail.triangles], 'at 4.5 m: all three in their mid forms').toEqual([3, 3, standing.mid + rider.mid + lochner.mid]);
-    expect(near.speckled, 'at 2 m the ornament is drawn').toBeGreaterThan(0.08);
-    expect(nearFaded.added, 'at 2.9 m on the small canvas the detailed form’s bands are their mean tone: pixels speckled in the frame and not in its reference').toBeLessThanOrEqual(0.03);
-    expect(midFaded.added, 'at 4.5 m the mid form’s bands are their mean tone: pixels speckled in the frame and not in its reference').toBeLessThanOrEqual(0.03);
-    // The frame's own share too, whatever its reference shares: 0.048 and 0.015 on this machine (2026-12-18).
-    expect(nearFaded.speckled, 'at 2.9 m on the small canvas: the frame’s own share of speckled pixels').toBeLessThanOrEqual(0.06);
-    expect(midFaded.speckled, 'at 4.5 m: the frame’s own share of speckled pixels').toBeLessThanOrEqual(0.03);
-    errors.expectClean();
-  });
+  // From an orbit camera straight before the breastplate's middle, on a canvas `height` pixels tall: the speckles of a region 16 cm wide and 24
+  // cm tall about it, read before the click, `relative` to its brightness or by the bytes, and with a `scale` those of its reference drawn that
+  // many times as wide and tall.
+  const readBands = async (page: Page, metres: number, height: number, scale: number | null, relative = false) => {
+    const width = (height * 16) / 9;
+    await page.setViewportSize({ width, height });
+    const z = Number((BREAST[2] + metres).toFixed(3));
+    const query = `shot=1&cam=${String(BREAST[0])},${String(BREAST[1])},${String(z)},${BREAST.join(',')}`;
+    const f = await open(page, query);
+    checkLayer(f);
+    expect([...f.camera.position, ...f.camera.target].map((v) => Number(v.toFixed(3))), 'the camera as asked').toEqual([BREAST[0], BREAST[1], z, ...BREAST]);
+    const frame = await readWindow(page, 0.08, 0.12, metres, f.camera.fov);
+    const canvas = await page.getByTestId('canvas').boundingBox();
+    if (canvas === null) throw new Error('The page has no canvas.');
+    await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
+    await expect.poll(async () => (await facts(page)).label?.id, `the canvas centre, ${String(metres)} m before the breastplate, is 22973`).toBe('22973');
+    const inFrame = speckles(frame, relative);
+    if (scale === null) return { speckled: share(inFrame), added: Number.NaN, referenced: Number.NaN, detail: f.featured };
+    const held = await reference(page, query, width, height, metres, scale);
+    expect([held.facts.camera.position, held.facts.camera.target, held.facts.camera.fov], `${String(metres)} m: the reference’s camera, the frame’s`).toEqual([f.camera.position, f.camera.target, f.camera.fov]);
+    expect([held.facts.detail.drawn, held.facts.detail.mid, held.facts.detail.triangles], `${String(metres)} m: the reference’s forms, the frame’s`).toEqual([f.detail.drawn, f.detail.mid, f.detail.triangles]);
+    expect([held.facts.featured.drawn, held.facts.featured.mid, held.facts.featured.triangles], `${String(metres)} m: the reference’s court pieces, the frame’s`).toEqual([f.featured.drawn, f.featured.mid, f.featured.triangles]);
+    expect([held.area.w, held.area.h, ...held.area.canvas], `${String(metres)} m: the reference’s window and canvas in the frame’s pixels`).toEqual([frame.w, frame.h, ...frame.canvas]);
+    const inReference = speckles(held.area);
+    return { speckled: share(inFrame), added: share(inFrame.map((speckled, i) => speckled && inReference[i] === false)), referenced: share(inReference), detail: f.featured };
+  };
+
+  // A pixel spans 0.09 of a 2.5 cm band at 2 m on a canvas 720 pixels tall, where the ornament's finest strokes are drawn, and 0.27 at 2.9 m on
+  // one 360 tall, and 0.21 at 4.5 m on one 720 tall, where its broadest are under a pixel (src/viewer/detail-pattern.ts, `BAND_FADE`): what a
+  // pixel spans at 6 m on a canvas 960 pixels tall.
+  for (const [metres, height, scale] of [[2, 720, null], [2.9, 360, 4], [4.5, 720, 3]] as const) {
+    test(`draws 22973’s etched bands at ${String(metres)} m ${scale === null ? 'with their ornament' : 'in the mean tone of their strokes'}`, async ({ page }) => {
+      const errors = watchErrors(page);
+      const [standing, rider, lochner] = [PLACED_ARMOURS[22973], PLACED_ARMOURS[22874], PLACED_ARMOURS[35739]];
+      if (standing === undefined || rider === undefined || lochner === undefined) throw new Error('The model places no armour 22973, 22874 or 35739 (src/model/collection/armour/far.ts).');
+      const reading = await readBands(page, metres, height, scale, scale === null);
+      const where = `at ${String(metres)} m on a ${String(height)} px canvas`;
+      console.log(`22973's breastplate ${where}, share speckled ${reading.speckled.toFixed(3)}`,
+        scale === null ? 'judged by brightness' : `including ${reading.added.toFixed(3)} absent from its ${String(scale)}x reference with ${reading.referenced.toFixed(3)} speckled`);
+      if (metres === 4.5) {
+        expect([reading.detail.drawn, reading.detail.mid, reading.detail.triangles], 'at 4.5 m: all three in their mid forms').toEqual([3, 3, standing.mid + rider.mid + lochner.mid]);
+      } else {
+        expect([reading.detail.drawn, reading.detail.mid, reading.detail.triangles], `${where}: 22973 in detail, the front rank in their mid forms`).toEqual([3, 2, standing.triangles + rider.mid + lochner.mid]);
+      }
+      if (metres === 2) expect(reading.speckled, 'at 2 m the ornament is drawn').toBeGreaterThan(0.08);
+      else {
+        expect(reading.added, `${where} the bands are their mean tone, pixels speckled in the frame and absent from its reference`).toBeLessThanOrEqual(0.03);
+        // The frame's own share too, whatever its reference shares. Measured 0.048 and 0.015 on 2026-12-18.
+        expect(reading.speckled, `${where} the frame’s own share of speckled pixels`).toBeLessThanOrEqual(metres === 2.9 ? 0.06 : 0.03);
+      }
+      errors.expectClean();
+    });
+  }
 
   test('builds each armour and carving in Chrome, on the page’s thread and in its worker, to the bytes pinned for Node', async ({ page }) => {
     test.setTimeout(150_000); // 47 forms on two threads at once: 43 s on a loaded desktop.
