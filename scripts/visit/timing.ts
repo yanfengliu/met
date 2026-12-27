@@ -12,6 +12,8 @@ export interface Timing {
   readonly buffer: readonly number[];
   readonly readyMs: number;
   readonly buildMs: number;
+  /** Where the live walk stood when sampling ended, before the benchmark. */
+  readonly endZ: number | null;
   /** Lengths in ms of the frames in which the eye moved or turned, on the steps and past the doors. */
   readonly outside: readonly number[];
   readonly inside: readonly number[];
@@ -46,29 +48,48 @@ export async function timeVisit(page: Page, url: string, route: Pick<typeof Rout
     }
     const split = (inside: boolean): number[] => frames.filter((f) => f.z < doorZ === inside).map((f) => f.ms);
     return { gpu: met.gpu, buffer: [gl.drawingBufferWidth, gl.drawingBufferHeight], readyMs: met.perf.readyMs ?? Number.NaN, buildMs: met.perf.buildMs,
-      outside: split(false), inside: split(true), gpuSyncMs: met.benchmark(12) };
+      endZ: met.walk.eye?.[2] ?? null, outside: split(false), inside: split(true), gpuSyncMs: met.benchmark(12) };
   }, { seconds: route.SECONDS, doorZ: route.DOOR_Z });
   const start = performance.now();
-  const until = async (t: number): Promise<void> => {
+  await playVisit(page, route, async (t) => {
     const left = 1000 * t - (performance.now() - start);
     if (left > 0) await new Promise((resolve) => { setTimeout(resolve, left); });
-  };
-  const moves: { t: number; does: () => Promise<void> }[] = [];
-  for (const [t, action, key] of route.KEYS) moves.push({ t, does: () => (action === 'press' ? page.keyboard.press(key) : page.keyboard[action](key)) });
-  const tick = 1 / 30;
-  for (let i = 0; i <= route.SECONDS / tick; i += 1) {
-    const drag = route.dragAt(i * tick, tick);
-    if (drag === null) continue;
-    moves.push({ t: i * tick, does: async () => {
-      await page.mouse.move(drag.x, drag.y);
-      if (drag.starts) await page.mouse.down();
-      if (drag.ends) await page.mouse.up();
-    } });
-  }
-  moves.sort((a, b) => a.t - b.t);
-  for (const { t, does } of moves) {
-    await until(t);
-    await does();
-  }
+  });
   return measured;
+}
+
+interface Controls {
+  readonly keyboard: Pick<Page['keyboard'], 'press' | 'up' | 'down'>;
+  readonly mouse: Pick<Page['mouse'], 'move' | 'up' | 'down'>;
+}
+
+/** Play both hands by the wall clock. A mouse move can take two frames to acknowledge.
+ * Waiting for each reply before sending the next move used to hold E and W back by seconds.
+ * Keep the order of the keys and both ends of each drag. As with physical input, the browser
+ * may receive several positions between frames. Only release after the last one arrives. */
+export async function playVisit({ keyboard, mouse }: Controls, route: Pick<typeof Route, 'KEYS' | 'DRAGS' | 'dragAt'>, until: (t: number) => Promise<void>): Promise<void> {
+  async function keys(): Promise<void> {
+    for (const [t, action, key] of route.KEYS) {
+      await until(t);
+      await keyboard[action](key);
+    }
+  }
+  async function drags(): Promise<void> {
+    const hz = 30;
+    for (const { from, to, x, y } of route.DRAGS) {
+      await until(from);
+      await mouse.move(x[0], y[0]);
+      await mouse.down();
+      const count = Math.round((to - from) * hz);
+      await Promise.all(Array.from({ length: count }, async (_, i) => {
+        const t = (Math.round(from * hz) + i + 1) / hz;
+        const drag = route.dragAt(t, 1 / hz);
+        if (!drag) throw new Error('Missing drag sample at ' + String(t));
+        await until(t);
+        await mouse.move(drag.x, drag.y);
+      }));
+      await mouse.up();
+    }
+  }
+  await Promise.all([keys(), drags()]);
 }

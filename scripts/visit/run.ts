@@ -206,6 +206,7 @@ try {
         list.push(
           within('first usable frame, ms', timing.readyMs, 0, 4000), within('moving frames timed', moving.length, 150, 1e6),
           within('moving frame, median ms', checks.median(moving), 0, 16.7), within('moving frame, 95th percentile ms', checks.percentile(moving, 0.95), 0, 20),
+          within('the real-time walk ends under the central dome, z', timing.endZ, -14, -10),
         );
       }
       list.push(yes('page errors', errors.length, '0', errors.length === 0));
