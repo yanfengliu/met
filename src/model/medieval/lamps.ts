@@ -60,6 +60,7 @@ export const MEDIEVAL_LAMPS: readonly Lamp[] = [
 
 const BLACK = tone('#17181a', 0.5, 0);
 const CAN = stuff('#e9e6df', 0.45, 'plaster');
+const BRONZE = tone('#89745c', 0.45, 0.55);
 
 /** The tracks on their rods, and a can on a bracket for each lamp with its face alight. */
 export function tracks(pen: Pen): void {
@@ -70,18 +71,35 @@ export function tracks(pen: Pen): void {
     if (way === 'x') pen.box(from, y, line - 0.02, to, y + 0.04, line + 0.02);
     else pen.box(line - 0.02, y, from, line + 0.02, y + 0.04, to);
     const top = FLOOR + (line < -103 || (way === 'x' && line > -99) ? HIGH - 0.5 : HIGH);
-    if (top - y > 0.1) for (const a of [from + 0.2, (from + to) / 2, to - 0.2]) pen.tube(way === 'x' ? [[a, y + 0.03, line], [a, top, line]] : [[line, y + 0.03, a], [line, top, a]], 0.007, 3);
+    if (top - y > 0.04) for (const a of [from + 0.2, (from + to) / 2, to - 0.2]) pen.tube(way === 'x' ? [[a, y + 0.03, line], [a, top, line]] : [[line, y + 0.03, a], [line, top, a]], 0.007, 3);
   }
-  for (const { x, y, z, aim } of [...SPOTS, ...UP]) {
+  for (const { x, y, z, aim } of SPOTS) {
     if (!aim) continue;
     const [dx, dy, dz] = [aim[0] - x, aim[1] - y, aim[2] - z];
     const s = 1 / Math.hypot(dx, dy, dz);
     const on = (t: number): P3 => [x + dx * s * t, y + dy * s * t, z + dz * s * t];
-    // The can hangs by its back from the track. It has five sides, and an open back that nobody sees.
+    // side × up points towards the work. Wind from side to up, then from the back of the can to the lens.
     const flat = Math.hypot(dx, dz) || 1;
     const [side, up] = [[dz / flat, 0, -dx / flat], [(-dx * dy * s) / flat, flat * s, (-dz * dy * s) / flat]] as const;
-    const rim = (k: number, r: number, t: number): P3 => { const [c, e] = [r * Math.cos((2 * Math.PI * k) / 5), r * Math.sin((2 * Math.PI * k) / 5)]; const o = on(t); return [o[0] - side[0] * c + up[0] * e, o[1] - side[1] * c + up[1] * e, o[2] - side[2] * c + up[2] * e]; };
-    pen.use(CAN).skin(5, 1, (k, j) => rim(k, j === 0 ? 0.042 : 0.05, j === 0 ? -0.21 : 0));
-    pen.use(LIT('#fff0d8', 1)).face(Array.from({ length: 5 }, (_, k) => rim(k, 0.044, 0.001)));
+    const sides = 8;
+    const rim = (k: number, r: number, t: number): P3 => {
+      const a = (2 * Math.PI * k) / sides, c = r * Math.cos(a), e = r * Math.sin(a);
+      const o = on(t);
+      return [o[0] + side[0] * c + up[0] * e, o[1] + up[1] * e, o[2] + side[2] * c + up[2] * e];
+    };
+    const rear = -0.17;
+    pen.use(CAN).skin(sides, 1, (k, j) => rim(k, j === 0 ? 0.042 : 0.05, j === 0 ? rear : 0));
+    pen.face(Array.from({ length: sides }, (_, k) => rim(sides - k, 0.042, rear)));
+    const pivot = on(rear + 0.01);
+    pen.use(BLACK).tube([pivot, [pivot[0], y + 0.22, pivot[2]], [x, y + 0.22, z]], 0.012, 4);
+    pen.skin(sides, 1, (k, j) => rim(k, j === 0 ? 0.05 : 0.042, 0));
+    pen.use(LIT('#fff0d8', 1)).face(Array.from({ length: sides }, (_, k) => rim(k, 0.042, 0)));
+  }
+  // In 303 a hanging can pierced the pier cap. Seat a shallow bronze housing in its lip, with the glass facing up.
+  for (const { x, y, z } of UP) {
+    const back = x + Math.sign(x) * 0.08, front = x - Math.sign(x) * 0.035;
+    pen.use(BRONZE).box(Math.min(back, front), y - 0.032, z - 0.08, Math.max(back, front), y - 0.005, z + 0.08, x > 0 ? 'X' : 'x');
+    const top = y - 0.002;
+    pen.use(LIT('#fff0d8', 1)).face([[x - 0.022, top, z + 0.064], [x + 0.022, top, z + 0.064], [x + 0.022, top, z - 0.064], [x - 0.022, top, z - 0.064]]);
   }
 }
