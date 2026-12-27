@@ -5,7 +5,7 @@ import type { FormRecord } from '../build/types.js';
 import { helpersOn } from './head-start.js';
 import { help } from './help.js';
 import type { Answer, Question } from './help.js';
-import { Helpers } from './helpers.js';
+import { Helpers, turn } from './helpers.js';
 import type { FromHelper, Helper, ToHelper } from './helpers.js';
 
 /** A helper the test speaks for. */
@@ -39,6 +39,28 @@ function team(count: number) {
 describe('the helpers', () => {
   it('are none where the page would want for a thread, four on most machines and never over eight', () => {
     expect([1, 2, 4, 6, 8, 16, 20, 24, 32, 128].map(helpersOn)).toEqual([0, 0, 0, 4, 4, 4, 5, 6, 8, 8]);
+  });
+
+  it('answer a late download even with no helpers, before the page can ask about the remaining textures', async () => {
+    for (const count of [0, 1]) {
+      const { helpers, page, hand, ask, got } = team(count);
+      if (count > 0) hand(0).say('here');
+      const first = helpers.duringBuild('carve', record('early'));
+      if (count > 0) hand(0).say({ answer: answer('early') });
+      await helpers.finish();
+      expect(words(await first)).toBe('early');
+      expect(page).toEqual(count > 0 ? [] : ['early']);
+      ask('texture');
+      const late = helpers.duringBuild('carve', record('late'));
+      await turn();
+      expect(page.at(-1)).toBe('late');
+      expect(words(await late)).toBe('late');
+      expect(got.size).toBe(0);
+      if (count > 0) hand(0).say({ answer: answer('texture') });
+      await helpers.finish();
+      expect(got.get('texture')).toBe('texture');
+      helpers.dismiss();
+    }
   });
 
   it('give each one that is there one question at a time, in the order asked, and none to one that has not come', async () => {

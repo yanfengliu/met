@@ -42,6 +42,7 @@ export class Helpers {
   private readonly busy = new Map<Helper, Asked>();
   private readonly all = new Set<Helper>();
   private heard: (() => void) | null = null;
+  private building = true;
 
   /** Starts `count` helpers. `here` answers on the page's own thread. */
   constructor(count: number, start: () => Helper, private readonly here: (question: Question) => Promise<Answer>) {
@@ -62,13 +63,24 @@ export class Helpers {
     return answer;
   }
 
+  /**
+   * The page needs the light before it can mount the viewer. If the download missed the first finish, do it here.
+   * Queuing it with the remaining textures would wait forever without helpers, as the page finishes those after mounting.
+   */
+  duringBuild<K extends Kind>(ask: K, of: Work[K]['of']): Promise<Work[K]['answer']> {
+    return this.building ? this.ask(ask, of) : this.here({ ask, of } as Question);
+  }
+
   /** Answers on the page's thread what no helper has begun, and resolves once every question asked is answered. */
   async finish(): Promise<void> {
     for (;;) {
       await turn();
       const next = this.waiting.pop();
       if (next !== undefined) await this.here(next.question).then(next.tell, next.fail);
-      else if (this.busy.size === 0) return;
+      else if (this.busy.size === 0) {
+        this.building = false;
+        return;
+      }
       else await new Promise<void>((resolve) => { this.heard = resolve; });
     }
   }

@@ -79,7 +79,7 @@ async function boot({ mount, drawn, surrounded, linked, later }: Boot, helpers: 
   if (available) surrounded();
 
   // The traced light comes beside the model. It was traced for the whole museum, so chapters on their own stand in open air instead.
-  const light = steps === SEQUENCE ? loadField((field) => helpers.ask('field', field)) : Promise.resolve(openAir());
+  const light = steps === SEQUENCE ? loadField((field) => helpers.duringBuild('field', field)) : Promise.resolve(openAir());
 
   const { timeline, buildMs, opening } = await pageModel(steps, query, helpers, drawn, loading);
 
