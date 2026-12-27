@@ -56,12 +56,12 @@ function blender(): string {
 }
 
 function run(command: string, args: readonly string[], what: string): string {
-  const { status, stdout, stderr } = spawnSync(command, args, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 });
+  const { status, stdout, stderr } = spawnSync(command, args, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true });
   if (status !== 0) throw new Error(`${what} failed (${String(status)}):\n${stdout.slice(-2000)}\n${stderr.slice(-2000)}`);
   return stdout;
 }
 
-const server = await createServer({ configFile: false, root, appType: 'custom', logLevel: 'error', server: { middlewareMode: true, ws: false, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true } });
+const server = await createServer({ configFile: false, root, cacheDir: join(root, 'node_modules/.vite-met/light-reference'), appType: 'custom', logLevel: 'error', server: { middlewareMode: true, ws: false, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true } });
 let scene: SceneModule.LightScene;
 try {
   const { lightScene } = await server.ssrLoadModule('/scripts/light/scene.ts') as typeof SceneModule;
