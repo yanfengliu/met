@@ -255,7 +255,7 @@ export class DetailLayer {
     if (this.kept.size > 0) this.startLinking();
     const turned = forward ? forward.distanceToSquared(this.lastLook) > 1e-6 : this.lastLook.lengthSq() > 0;
     if (this.stale || turned || cut !== this.lastCut || !(eye.distanceToSquared(this.lastEye) <= 1e-6)) {
-      this.chosen = nearSet(this.near, eye, this.drawn, cut, this.rule, forward, this.screened);
+      this.chosen = nearSet(this.near, eye, this.drawn, cut, this.rule, forward, this.screened, still ? undefined : this.lastEye);
       if (forward) this.lastLook.copy(forward);
       else this.lastLook.set(0, 0, 0);
       this.lastEye.copy(eye);

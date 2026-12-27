@@ -21,6 +21,7 @@
  *   `lead` times its reach, or its reach and `leadSeconds` of walking at `speed`, whichever is farther: a walker reaches a form's reach no sooner
  *   than `leadSeconds` after it is asked for, so a form built and taken up within that is drawn from its reach on (follow-up 2 to work unit 35's
  *   third armour: 35739's detailed form, asked for at 1.4 times its 3 m reach, came 2.3 m off, after 0.95 s at a walk).
+ *   On a direct approach to the largest two-tier objects allow four seconds for the second form. This affects only building ahead.
  * The budget is the layer's own share of the walking frame (docs/design/spec.md, Budgets): NEAR's 250,000 triangles and 32 draw calls.
  */
 import type { DetailForm } from '../build/types.js';
@@ -134,8 +135,16 @@ function gazePenalty({ min, max }: NearObject['box'], eye: Point, forward: Point
   return 2 * Math.min(1, (miss + Math.max(0, -t)) / r);
 }
 
+/** Ask for expensive second forms sooner when a step closes most of its length on the object. Ignore cuts between cameras and tiny jitter.
+ * The mounted armours took a second to build in Chrome. Allow for a queue on a busy machine. */
+function closing(object: NearObject, eye: Point, previous: Point | undefined, distance: number, rule: NearRule): boolean {
+  if (!previous || !object.mid || object.triangles < 100_000 || distance > object.reach + 4 * rule.speed) return false;
+  const step = Math.hypot(previous.x - eye.x, previous.y - eye.y, previous.z - eye.z);
+  return step > .001 && step < .5 && distanceTo(object.box, previous) - distance >= .8 * step;
+}
+
 /** The near set of `objects` for `eye`, with `drawn` the form each object drawn by the layer now is drawn in, and `cut` the section cut's height, or null. */
-export function nearSet(objects: readonly NearObject[], eye: Point, drawn: ReadonlyMap<number, NearTier>, cut: number | null, rule: NearRule = NEAR, forward?: Point, screened?: Screened): NearSet {
+export function nearSet(objects: readonly NearObject[], eye: Point, drawn: ReadonlyMap<number, NearTier>, cut: number | null, rule: NearRule = NEAR, forward?: Point, screened?: Screened, previous?: Point): NearSet {
   interface Ranked {
     readonly index: number;
     readonly rank: number;
@@ -190,7 +199,8 @@ export function nearSet(objects: readonly NearObject[], eye: Point, drawn: Reado
     const object = objects[index];
     if (object === undefined) continue;
     for (const [tier, form] of formsOf(object)) {
-      if (distance <= leadOf(form.reach, rule) && chosen.get(index) !== tier && drawn.get(index) !== tier) ahead.push({ index, tier });
+      if (chosen.get(index) === tier || drawn.get(index) === tier) continue;
+      if (distance <= leadOf(form.reach, rule) || (tier === 'near' && closing(object, eye, previous, distance, rule))) ahead.push({ index, tier });
     }
   }
   return { wanted, tiers, ahead, triangles, calls: wanted.length };

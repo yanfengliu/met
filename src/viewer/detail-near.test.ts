@@ -269,6 +269,20 @@ describe('the near set', () => {
     expect(leadOf(ARMOUR_MID_REACH), 'the mid form: 1.4 times its reach').toBeCloseTo(16.8, 9);
   });
 
+  it('starts a costly second form on approach without extending what is drawn', () => {
+    const previous = eye(0, 10.54, .5), here = eye(0, 10.5, .5);
+    const mount = nearObject(object(0, 0).box, armourDetail(35739));
+    const approaching = (from: typeof here, item = mount, cut: number | null = null) =>
+      nearSet([item], here, drawnAs([0, 'mid']), cut, NEAR, undefined, undefined, from);
+    const resting = approaching(here);
+    expect(ahead(resting)).toEqual([]);
+    expect(pairs(resting)).toEqual([[0, 'mid']]);
+    expect(approaching(previous)).toEqual({ ...resting, ahead: [{ index: 0, tier: 'near' }] });
+    for (const from of [eye(0, 10.45, .5), eye(.04, 10.5, .5), eye(0, 90, .5)]) expect(approaching(from)).toEqual(resting);
+    expect(ahead(approaching(previous, mount, .5))).toEqual([]);
+    expect(ahead(approaching(previous, withMid(object(0, 0, 3), 12, 100)))).toEqual([]);
+  });
+
   it('asks for each placed armour’s forms early enough that, built within leadSeconds, each is drawn from its reach on at a walk', () => {
     expect(NEAR.speed, 'the walker’s walk').toBe(MOTION.walk);
     /**
