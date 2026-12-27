@@ -106,10 +106,14 @@ export function galleryView(
   picker: ModelPicker,
 ): GalleryView {
   const room = built.room(gallery);
-  const across = roomView(gallery, entries, placements, room, picker);
+  // The Annenberg visit opens close to Van Gogh's Wheat Field with Cypresses. Keep the eye and frame
+  // together when rehanging it. Use the same support, reach and corner sightlines as other close views.
+  const focus = gallery.number === '822' ? 436535 : undefined;
+  const across = focus === undefined ? roomView(gallery, entries, placements, room, picker) : undefined;
   if (across) return across;
   const poses = [];
   for (const [rank, entry] of entries.entries()) {
+    if (focus !== undefined && entry.id !== focus) continue;
     const at = placements.find((p) => p.id === entry.id);
     if (!at) continue;
     const display = displayOf(entry);

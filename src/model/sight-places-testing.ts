@@ -358,7 +358,7 @@ export const DETAIL_PLACES: readonly string[] = [
   'gallery 819: 833953 near, 317978 near, 839896 near, 313654 near, 313777 near, 15238 triangles in 5 calls',
   'gallery 820: 313811 near, 193438 near, 311575 near, 313777 near, 311745 near, 313808 near, 28854 triangles in 6 calls',
   'gallery 821: 311503 near, 319634 near, 316009 near, 316008 near, 317978 near, 313676 near, 11618 triangles in 6 calls',
-  'gallery 822: 311724 near, 311745 near, 313808 near, 311503 near, 313697 near, 310454 near, 29044 triangles in 6 calls',
+  'gallery 822: 311490 near, 313664 near, 311724 near, 311745 near, 313808 near, 311503 near, 18000 triangles in 6 calls',
   'gallery 823: 313664 near, 315786 near, 319634 near, 4182 triangles in 3 calls',
   'gallery 824: 313780 near, 5244 triangles in 1 call',
   'gallery 825: 313780 near, 239364 near, 7008 triangles in 2 calls',
