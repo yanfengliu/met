@@ -60,6 +60,94 @@ function table(kit: Kit, x: number, z: number, group: number, four: boolean): vo
   }
 }
 
+const cocoa: InstanceColour = [.108, .027, .014];
+const sponge: InstanceColour = [.81, .38, .083];
+const custard: InstanceColour = [.99, .79, .38];
+const raspberry: InstanceColour = [.81, .016, .042];
+const blueberry: InstanceColour = [.058, .057, .138];
+
+/** One serving in millimetres from the top of its saucer. The menu names baked goods
+ * (interior-images.md #222). The recipes, garnishes and dimensions are estimates. */
+function pastry(kit: Kit, plate: Matrix4, i: number, upper: boolean): void {
+  const twist = Math.sin(8 * i + (upper ? 2 : 0));
+  const turn = plate.clone().multiply(at(0, 0, 0, .21 * twist, .001));
+  const { box, drum } = fittings(kit, turn);
+  const layer = (colour: InstanceColour, x: number, z: number, bottom: number, top: number): void => {
+    box(colour, [-x, bottom, -z], [x, top, z]);
+  };
+  const drizzle = (colour: InstanceColour, y: number, z: number, reach: number): void => {
+    const icing = turn.clone().multiply(at(0, y, z, -.5 + .09 * twist));
+    fittings(kit, icing).box(colour, [-reach, 0, -2], [reach, 3, 2]);
+  };
+  // Round fruit tipped into the filling, with the long axis and size varied by hand.
+  const berry = (colour: InstanceColour, x: number, y: number, z: number, r: number): void => {
+    const tilt = new Matrix4().makeRotationZ(1.35 + .19 * twist);
+    const fruit = turn.clone().multiply(at(x, y + .69 * r, z, -.21 * twist + .08 * Math.sin(z))).multiply(tilt);
+    kit.add(round, areaMaterials.whiteSteel, fruit.multiply(boxMatrix([-r, -.48 * r, -r], [r, .48 * r, r])), colour);
+  };
+  if (upper && (i < 3 || i > 5)) {
+    // Two trays of tartlets. The raised shell shows below the custard.
+    const red = i < 3;
+    drum(sponge, 0, 0, 118, 0, 16);
+    drum([.62, .22, .039], 0, 0, 136, 16, 27);
+    drum(custard, 0, 0, 117, 27, 34);
+    berry(red ? raspberry : blueberry, -13, 34, -14, red ? 16 : 12);
+    berry(red ? raspberry : blueberry, 11, 34, 9 + 4 * twist, red ? 14 : 13);
+    berry(red ? blueberry : raspberry, -19, 34, 19, red ? 11 : 17);
+    const leaf = turn.clone().multiply(at(8, 41, -20, -.64 + .41 * twist)).multiply(new Matrix4().makeRotationX(.56));
+    fittings(kit, leaf).box([.134, .391, .039], [-6, -1, -15], [6, 1, 15]);
+  } else if (upper) {
+    // Chocolate sponge, two thin cream seams, ganache and a wafer standing on edge.
+    layer(cocoa, 42, 57, 0, 16);
+    layer(cream, 41, 56, 16, 21);
+    layer(cocoa, 42, 57, 21, 37);
+    layer(cream, 41, 56, 37, 43);
+    layer(cocoa, 42, 57, 43, 56);
+    layer([.051, .013, .008], 43, 58, 56, 63);
+    berry(raspberry, 6, 63, 7 + 4 * twist, 14);
+    drizzle(cream, 63, 36, 28);
+    const wafer = turn.clone().multiply(at(-7, 63, -19, .41 + .22 * twist)).multiply(new Matrix4().makeRotationX(-.42 + .22 * twist));
+    fittings(kit, wafer).box(cocoa, [-2, -9, -12], [2, 26, 12]);
+  } else if (i < 5) {
+    // Éclairs with a stripe of cream, dark glaze and three short lines of icing.
+    const oval = (colour: InstanceColour, x: number, z: number, bottom: number, top: number): void => {
+      kit.add(round, areaMaterials.whiteSteel, turn.clone().multiply(boxMatrix([-x, bottom, -z], [x, top, z])), colour);
+    };
+    oval(sponge, 33, 72, 0, 17);
+    oval(cream, 31, 69, 17, 26);
+    oval(sponge, 35, 74, 26, 42);
+    oval(cocoa, 32, 72, 42, 49);
+    for (const z of [-23, 0, 23]) drizzle(cream, 49, z, 26);
+  } else {
+    // Crisp pastry with raspberry jam, custard and cream.
+    layer(sponge, 42, 58, 0, 9);
+    layer(custard, 41, 56, 9, 21);
+    layer(sponge, 42, 58, 21, 29);
+    layer(raspberry, 41, 57, 29, 35);
+    layer(cream, 41, 56, 35, 47);
+    layer(sponge, 42, 58, 47, 56);
+    layer(cream, 41, 56, 56, 60);
+    berry(raspberry, 2, 60, -7 + 5 * twist, 14);
+    for (const z of [25, 36]) drizzle(cocoa, 60, z, 31);
+  }
+}
+
+/** The stack's bottom cup, kraft sleeve, nested rims and open mouth. All sizes in millimetres. */
+function paperCups(kit: Kit, base: Matrix4, count: number): void {
+  const { drum } = fittings(kit, base);
+  const first = 111, pitch = 14, last = first + (count - 2) * pitch, top = last + 24;
+  drum(cream, 0, 0, 67, 0, 22);
+  drum(oak, 0, 0, 79, 22, 84);
+  drum(cream, 0, 0, 85, 84, last - 4);
+  for (let y = first; y <= last; y += pitch) drum(cream, 0, 0, 95, y - 4, y);
+  // Darker paper inside the rim, shaded by its lip.
+  drum([.59, .54, .45], 0, 0, 83, last, last + 1);
+  for (let i = 0; i < 8; i++) {
+    const wall = base.clone().multiply(at(0, top, 0, (i + .5) * Math.PI / 4));
+    fittings(kit, wall).box(cream, [39, -24, -18], [43.3, 0, 18]);
+  }
+}
+
 function coffeeBar(kit: Kit): void {
   const origin = at(COURT.southX, MAIN_FLOOR_Y, CAFE_WEST_ROW_Z + .32);
   const { box, drum } = fittings(kit, origin);
@@ -82,12 +170,12 @@ function coffeeBar(kit: Kit): void {
     kit.add(UNIT_BOX, areaMaterials.clearGlass, origin.clone().multiply(boxMatrix([1.915, .967, z - .005], [2.445, 1.63, z + .005])));
   }
   box(steel, [1.87, 1.63, .19], [2.49, 1.67, 2.57]);
-  for (const y of [.967, 1.28]) {
+  for (const [y, upper] of [[.967, false], [1.28, true]] as const) {
     box(dark, [1.9, y, .22], [2.45, y + .025, 2.54]);
     for (let i = 0; i < 9; i++) {
       const z = .4 + i * .245;
       drum(cream, 2.29, z, .18, y + .025, y + .034);
-      drum(i < 5 ? [.82, .43, .135] : [.39, .16, .066], 2.29, z, .155, y + .034, y + .09);
+      pastry(kit, origin.clone().multiply(at(2.29, y + .034, z)), i, upper);
     }
   }
   // Coffee urns, their taps and drip trays, and stacks of cups.
@@ -99,9 +187,8 @@ function coffeeBar(kit: Kit): void {
     box(dark, [2.27, 1.21, z - .022], [2.37, 1.255, z + .022]);
     drum(dark, 2.348, z, .032, 1.165, 1.21);
   }
-  for (const z of [3.98, 4.12, 4.26]) {
-    drum(cream, 2.29, z, .091, .967, 1.204);
-    for (let i = 0; i < 4; i++) drum(cream, 2.29, z, .097, 1.145 + i * .018, 1.15 + i * .018);
+  for (const [z, count] of [[3.98, 6], [4.12, 9], [4.26, 4]] as const) {
+    paperCups(kit, origin.clone().multiply(at(2.29, .967, z, 0, .001)), count);
   }
   // Back bar espresso machine with twin hoppers and a shelf for crockery.
   box(dark, [.08, .967, 1.67], [.58, 1.018, 2.63]);
@@ -113,7 +200,13 @@ function coffeeBar(kit: Kit): void {
   }
   for (const z of [3.09, 4.85]) box(steel, [.02, .967, z], [.235, 1.52, z + .026]);
   box(oak, [0, 1.52, 3.04], [.29, 1.555, 4.93]);
-  for (let i = 0; i < 8; i++) drum(cream, .158, 3.22 + i * .216, .128, 1.555, 1.67);
+  for (let i = 0; i < 8; i++) {
+    const mug = origin.clone().multiply(at(.158, 1.555, 3.22 + i * .216, -.69 + .08 * Math.cos(i * 3), .001));
+    const china = fittings(kit, mug);
+    china.drum(cream, 0, 0, 87, 0, 96);
+    for (const y of [20, 69]) china.box(cream, [-7, y, 39], [7, y + 9, 69]);
+    china.box(cream, [-7, 29, 59], [7, 69, 69]);
+  }
 }
 
 export function americanCafe(kit: Kit): void {
