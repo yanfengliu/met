@@ -71,6 +71,8 @@ export interface MetFacts {
    * with the bytes kept.
    */
   readonly detail: DetailFacts;
+  /** The same reading for the court armours, the large carvings and the Great Hall king alone. */
+  readonly featured: DetailFacts;
   /** The sculpture pool, null before its first appearance. */
   readonly water: WaterFacts | null;
   /** The museum's own time (src/viewer/museum-clock.ts): whole steps of 1/60 s since the start, and whether it is held. */

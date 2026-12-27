@@ -246,7 +246,7 @@ describe('the detail layer', () => {
     expect([workers.flatMap((w) => w.received), warned.length]).toEqual([[key], 1]);
     // A pool may answer a key twice: the layer warns of its failure once.
     const answers: FormAnswer[] = [];
-    const twice: FormBuilds = { ask: () => undefined, take: () => answers.splice(0), askTile: () => undefined, takeTile: () => null, busy: 0, dispose: () => undefined };
+    const twice: FormBuilds = { ask: () => undefined, take: () => answers.splice(0), askTile: () => undefined, takeTile: () => null, busy: 0, active: [], dispose: () => undefined };
     const told: string[] = [];
     const again = new DetailLayer(timeline.details, twice, { registry: more, warn: (m) => told.push(m) });
     answers.push({ key, error: 'it broke' }, { key, error: 'it broke' });

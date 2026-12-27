@@ -8,7 +8,8 @@
  *   draws nothing at the walk's start, that each one's mid form is first drawn in the walk and 35739's detailed form later in it, that from its
  *   first frame each is drawn in one form or the other in every frame, so its cheap form never shows between, and that the page links no WebGL
  *   program in any frame of the walk, counted by a wrapper of `linkProgram` the test puts in before the page loads: the layer's programs are linked
- *   when its first form arrives (src/viewer/detail-layer.ts, Programs), and the walk starts once both mid forms, built ahead, are here. Each frame's
+ *   when its first form arrives (src/viewer/detail-layer.ts, Programs), and the walk starts once both mid forms, built ahead, are here.
+ *   The permanent pieces are counted separately (`featured`) so a dish through a doorway cannot mask a missing armour. Each frame's
  *   forms are read from its triangles, the one set of the placed armours' forms that adds up to them. Where 35739 is first drawn in detail, read
  *   from that frame's eye to its far form's box, is a budget (`@budget`): by its reach of 3 m less a frame or two of the walk, at least
  *   `DETAILED_BY` m off, its build asked for from its lead (src/viewer/detail-near.ts `leadOf`); asked for at 1.4 times its reach alone, as before
@@ -78,6 +79,18 @@ import { MAX_PIXELS } from '../../src/viewer/pixel-ratio.js';
 import { distanceTo } from '../../src/viewer/detail-near.js';
 import { budgetCheck, facts, open, settle, watchErrors } from './helpers.js';
 import type { Facts } from './helpers.js';
+
+// Isolate the original armours as the galleries through the doors now have fine forms too. Keep the full layer under its limits.
+const FEATURED = 3 + Object.keys(CARVING_DIGESTS).length + 1; // Three armours, the named carvings and the Great Hall king.
+function checkLayer({ detail, featured }: Facts): void {
+  expect(detail.objects).toBeGreaterThan(FEATURED + 2400);
+  expect(detail.calls).toBe(detail.drawn);
+  expect(detail.drawn).toBeGreaterThanOrEqual(featured.drawn);
+  expect(detail.triangles).toBeGreaterThanOrEqual(featured.triangles);
+  expect(detail.triangles).toBeLessThanOrEqual(250_000);
+  expect(detail.calls).toBeLessThanOrEqual(32);
+  expect(detail.failed).toBe(0);
+}
 
 /** The feet on the court's paving east of the parade's stage, 2.2 m before 22973's front, looking at its breastplate. */
 const BEFORE = [79.4, 4.14, -80.4, 79.4, 5.1, -82.6] as const;
@@ -246,9 +259,10 @@ test.describe('the detail layer, with the armours 22973, 22874 and 35739', () =>
       };
     });
     const f = await open(page, `walk=1&spawn=${SOUTH_OPENING.join(',')}`);
-    expect([f.walk.mode, f.walk.onGround, f.detail.wanted, f.detail.drawn]).toEqual(['walk', true, 0, 0]);
+    checkLayer(f);
+    expect([f.walk.mode, f.walk.onGround, f.featured.wanted, f.featured.drawn]).toEqual(['walk', true, 0, 0]);
     // Both mid forms, built ahead, here, and a frame drawn since, in which the layer had its programs linked.
-    await page.waitForFunction(() => (window.__met?.detail.kept ?? 0) >= 2);
+    await page.waitForFunction(() => (window.__met?.featured.kept ?? 0) >= 2);
     await page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => { requestAnimationFrame(resolve); }); }));
     // Every frame for 7 s with W held.
     await page.keyboard.down('KeyW');
@@ -256,7 +270,7 @@ test.describe('the detail layer, with the armours 22973, 22874 and 35739', () =>
       const out: Frame[] = [];
       const links = (window as unknown as { __links: number[] }).__links;
       const tick = (now: number): void => {
-        const detail = window.__met?.detail;
+        const detail = window.__met?.featured;
         const eye = window.__met?.walk.eye;
         out.push({ t: now, triangles: detail?.triangles ?? Number.NaN, x: eye?.[0] ?? Number.NaN, y: eye?.[1] ?? Number.NaN, z: eye?.[2] ?? Number.NaN, links: links.length });
         if (now - (out[0]?.t ?? now) < ms) requestAnimationFrame(tick);
@@ -303,12 +317,13 @@ test.describe('the detail layer, with the armours 22973, 22874 and 35739', () =>
   test('draws 22973 in detail from 2 m before it and the front rank in their mid forms, built in the worker, with 22973’s card', async ({ page }) => {
     const errors = watchErrors(page);
     const f = await open(page, `shot=1&walk=1&spawn=${BEFORE.join(',')}`);
+    checkLayer(f);
     expect(f.warnings).toEqual([]);
     expect([f.walk.mode, f.walk.onGround]).toEqual(['walk', true]);
-    expect({ ...f.detail, building: 0, kept: 0, bytes: 0 }).toEqual({ objects: 3 + Object.keys(CARVING_DIGESTS).length, wanted: 3, drawn: 3, mid: 2, triangles: 55_358 + 29_786 + 34_889, calls: 3, building: 0, kept: 0, failed: 0, bytes: 0 });
+    expect({ ...f.featured, building: 0, kept: 0, bytes: 0 }).toEqual({ objects: FEATURED, wanted: 3, drawn: 3, mid: 2, triangles: 55_358 + 29_786 + 34_889, calls: 3, building: 0, kept: 0, failed: 0, bytes: 0 });
     // The three forms drawn kept, and 22973's mid form and 22874's detailed form, built ahead, kept or building.
-    expect([f.detail.kept >= 3, f.detail.kept + f.detail.building]).toEqual([true, 5]);
-    expect(f.detail.bytes).toBeGreaterThan(0);
+    expect([f.featured.kept >= 3, f.featured.kept + f.featured.building]).toEqual([true, 5]);
+    expect(f.featured.bytes).toBeGreaterThan(0);
     expect(f.label?.id).toBe('22973');
     // The armours' polished steel, their far forms' material, the choir screen's (src/model/core/choir-metal.ts) and the layer's that draws their
     // forms, mirroring the court and lit by the room.
@@ -322,12 +337,13 @@ test.describe('the detail layer, with the armours 22973, 22874 and 35739', () =>
       const view = FIT_OUT_VIEWS.find((v) => v.id === rider.id);
       if (view === undefined) throw new Error(`No view of the armour ${String(rider.id)} in src/model/collection/fit-out-testing.ts.`);
       const f = await open(page, `shot=1&walk=1&spawn=${spawnText(view)}`);
+      checkLayer(f);
       expect(f.warnings).toEqual([]);
       expect([f.walk.mode, f.walk.onGround]).toEqual(['walk', true]);
-      expect({ ...f.detail, building: 0, kept: 0 }).toEqual({ objects: 3 + Object.keys(CARVING_DIGESTS).length, wanted: 3, drawn: 3, mid: 2, triangles: rider.triangles, calls: 3, building: 0, kept: 0, failed: 0, bytes: f.detail.bytes });
+      expect({ ...f.featured, building: 0, kept: 0 }).toEqual({ objects: FEATURED, wanted: 3, drawn: 3, mid: 2, triangles: rider.triangles, calls: 3, building: 0, kept: 0, failed: 0, bytes: f.featured.bytes });
       // The three forms drawn kept, and its mid form and the other's detailed form, built ahead, kept or building.
-      expect([f.detail.kept >= 3, f.detail.kept + f.detail.building]).toEqual([true, 5]);
-      expect(f.detail.bytes).toBeGreaterThan(0);
+      expect([f.featured.kept >= 3, f.featured.kept + f.featured.building]).toEqual([true, 5]);
+      expect(f.featured.bytes).toBeGreaterThan(0);
       expect(f.label?.id).toBe(String(rider.id));
       errors.expectClean();
     });
@@ -336,6 +352,7 @@ test.describe('the detail layer, with the armours 22973, 22874 and 35739', () =>
   test('draws the front rank in their mid forms from the court’s preset, each within its mid form’s reach by the distance it reads, and nothing of 22973', async ({ page }) => {
     const errors = watchErrors(page);
     const f = await open(page, 'shot=1&view=int-arms-armor-court');
+    checkLayer(f);
     expect(f.view).toBe('int-arms-armor-court');
     // Each one's far form's box as the model places it (src/model/mmw/armor-court.ts `addKitRider`), and its distance from the camera, the near
     // set's eye: 22874's 11.84 m, 0.16 m within the reach (2026-12-23).
@@ -344,7 +361,7 @@ test.describe('the detail layer, with the armours 22973, 22874 and 35739', () =>
       const distance = riderDistance(rider, eye);
       expect(distance, `${String(rider.id)}’s far form ${distance.toFixed(2)} m from the preset’s camera, within its mid form’s reach of ${String(ARMOUR_MID_REACH)} m`).toBeLessThanOrEqual(ARMOUR_MID_REACH);
     }
-    expect([f.detail.objects, f.detail.wanted, f.detail.drawn, f.detail.mid, f.detail.triangles, f.detail.calls, f.detail.failed]).toEqual([3 + Object.keys(CARVING_DIGESTS).length, 2, 2, 2, 29_786 + 34_889, 2, 0]);
+    expect([f.featured.objects, f.featured.wanted, f.featured.drawn, f.featured.mid, f.featured.triangles, f.featured.calls, f.featured.failed]).toEqual([FEATURED, 2, 2, 2, 29_786 + 34_889, 2, 0]);
     errors.expectClean();
   });
 
@@ -361,6 +378,7 @@ test.describe('the detail layer, with the armours 22973, 22874 and 35739', () =>
       const z = Number((BREAST[2] + metres).toFixed(3));
       const query = `shot=1&cam=${String(BREAST[0])},${String(BREAST[1])},${String(z)},${BREAST.join(',')}`;
       const f = await open(page, query);
+      checkLayer(f);
       expect([...f.camera.position, ...f.camera.target].map((v) => Number(v.toFixed(3))), 'the camera as asked').toEqual([BREAST[0], BREAST[1], z, ...BREAST]);
       const frame = await readWindow(page, 0.08, 0.12, metres, f.camera.fov);
       const canvas = await page.getByTestId('canvas').boundingBox();
@@ -368,13 +386,14 @@ test.describe('the detail layer, with the armours 22973, 22874 and 35739', () =>
       await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
       await expect.poll(async () => (await facts(page)).label?.id, `the canvas centre, ${String(metres)} m before the breastplate, is 22973`).toBe('22973');
       const inFrame = speckles(frame, relative);
-      if (scale === null) return { speckled: share(inFrame), added: Number.NaN, referenced: Number.NaN, detail: f.detail };
+      if (scale === null) return { speckled: share(inFrame), added: Number.NaN, referenced: Number.NaN, detail: f.featured };
       const held = await reference(page, query, width, height, metres, scale);
       expect([held.facts.camera.position, held.facts.camera.target, held.facts.camera.fov], `${String(metres)} m: the reference’s camera, the frame’s`).toEqual([f.camera.position, f.camera.target, f.camera.fov]);
       expect([held.facts.detail.drawn, held.facts.detail.mid, held.facts.detail.triangles], `${String(metres)} m: the reference’s forms, the frame’s`).toEqual([f.detail.drawn, f.detail.mid, f.detail.triangles]);
+      expect([held.facts.featured.drawn, held.facts.featured.mid, held.facts.featured.triangles], `${String(metres)} m: the reference’s court pieces, the frame’s`).toEqual([f.featured.drawn, f.featured.mid, f.featured.triangles]);
       expect([held.area.w, held.area.h, ...held.area.canvas], `${String(metres)} m: the reference’s window and canvas in the frame’s pixels`).toEqual([frame.w, frame.h, ...frame.canvas]);
       const inReference = speckles(held.area);
-      return { speckled: share(inFrame), added: share(inFrame.map((speckled, i) => speckled && inReference[i] === false)), referenced: share(inReference), detail: f.detail };
+      return { speckled: share(inFrame), added: share(inFrame.map((speckled, i) => speckled && inReference[i] === false)), referenced: share(inReference), detail: f.featured };
     };
     // A pixel spans 0.09 of a 2.5 cm band at 2 m on a canvas 720 pixels tall, where the ornament's finest strokes are drawn, and 0.27 at 2.9 m on
     // one 360 tall, and 0.21 at 4.5 m on one 720 tall, where its broadest are under a pixel (src/viewer/detail-pattern.ts, `BAND_FADE`): what a

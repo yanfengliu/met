@@ -7,6 +7,7 @@
 import { FORMS, PATTERN_TILE } from '../build/form-kinds.js';
 import { formJob, tileJob, transferables } from '../build/forms.js';
 import type { FormJob, FormReply, TileJob, TileReply } from '../build/forms.js';
+import '../model/galleries/forms/near.js';
 import { handedOver, help } from './help.js';
 import type { FromHelper, ToHelper } from './helpers.js';
 

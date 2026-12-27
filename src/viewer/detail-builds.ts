@@ -49,6 +49,8 @@ export interface FormBuilds {
   takeTile(): TileAnswer | null;
   /** How many forms are being built: given to a worker and not yet handed over by `take`, their answers come or not. */
   readonly busy: number;
+  /** Form keys included in busy, from dispatch until take. */
+  readonly active: readonly string[];
   dispose(): void;
 }
 
@@ -87,6 +89,10 @@ export class WorkerPool implements FormBuilds {
 
   get busy(): number {
     return this.slots.filter((s) => s.job !== null && s.job.key !== TILE).length + this.answers.length;
+  }
+
+  get active(): readonly string[] {
+    return [...this.slots.flatMap(({ job }) => job === null || job.key === TILE ? [] : [job.key]), ...this.answers.map(({ key }) => key)];
   }
 
   ask(queue: readonly FormAsk[]): void {

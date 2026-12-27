@@ -39,10 +39,12 @@ import { blendsFor } from './detail-blend.js';
 import type { DetailBlend } from './detail-blend.js';
 import type { FormAsk, FormBuilds, TileAnswer } from './detail-builds.js';
 import { geometryOf, standInForm } from './detail-geometry.js';
+import { Dissolve, dissolves } from './detail-dissolve.js';
 import { detailMaterial } from './detail-material.js';
+import { featuredCounts, type DetailFacts } from './detail-featured.js';
 import { fillTile, patternTile } from './detail-pattern.js';
 import { NEAR, nearObject, nearSet } from './detail-near.js';
-import type { NearObject, NearRule, NearSet, NearTier } from './detail-near.js';
+import type { NearObject, NearRule, NearSet, NearTier, Screened } from './detail-near.js';
 import { opensUnderCut } from './section-cut.js';
 
 /** What the near set reads of object `o` (./detail-near.ts): its cheap piece's box, its forms, and whether the cut leaves its cheap form open. */
@@ -53,27 +55,12 @@ export const ENTERS = 2;
 /** Bytes of forms kept, beyond those drawn: the prototype's walks through the galleries held their forms in this. */
 export const CACHE_BYTES = 48 * 1024 * 1024;
 
-/** The layer for `window.__met.detail` (docs/design/spec.md, Query contract). */
-export interface DetailFacts {
-  /** Objects with a detailed form in the model. */
-  readonly objects: number;
-  /** Objects the near set wants drawn by the layer, those drawn, and of those the ones drawn in their mid form. */
-  readonly wanted: number;
-  readonly drawn: number;
-  readonly mid: number;
-  /** Triangles and draw calls of the forms drawn. */
-  readonly triangles: number;
-  readonly calls: number;
-  /** Forms being built, kept and failed, and the bytes kept. */
-  readonly building: number;
-  readonly kept: number;
-  readonly failed: number;
-  readonly bytes: number;
-}
+export type { DetailFacts };
 
 export interface DetailOptions {
   readonly registry?: FormRegistry;
   readonly rule?: NearRule;
+  readonly screened?: Screened;
   readonly cacheBytes?: number;
   readonly warn?: (message: string) => void;
   /**
@@ -98,6 +85,8 @@ const EMPTY: NearSet = { wanted: [], tiers: [], ahead: [], triangles: 0, calls: 
 export class DetailLayer {
   readonly root = new Group();
   readonly material: MeshStandardMaterial = detailMaterial();
+  /** What passes the galleries' works from their cheap forms to their detailed ones. */
+  private readonly dissolve: Dissolve;
   /** The patterned forms' material and its tile, made with the layer when an object names a patterned kind (./detail-pattern.ts); null with none. */
   readonly patterned: MeshStandardMaterial | null;
   private readonly tile: DataTexture | null;
@@ -113,7 +102,9 @@ export class DetailLayer {
   /** Per form key, the fewest triangles an object of it declares. */
   private readonly declared = new Map<string, number>();
   private readonly near: readonly NearObject[];
+  private readonly featured: readonly number[];
   private readonly rule: NearRule;
+  private readonly screened: Screened | undefined;
   private readonly cacheBytes: number;
   private readonly warn: (message: string) => void;
   /** The objects drawn now, and the form each is drawn in. */
@@ -142,6 +133,7 @@ export class DetailLayer {
   ) {
     const registry = options.registry ?? FORMS;
     this.rule = options.rule ?? NEAR;
+    this.screened = options.screened;
     this.cacheBytes = options.cacheBytes ?? CACHE_BYTES;
     this.warn = options.warn ?? ((message) => { console.warn(message); });
     this.root.name = 'detail-layer';
@@ -172,7 +164,9 @@ export class DetailLayer {
       declare(keys.near, o.detail.triangles);
       if (keys.mid !== null && o.detail.mid !== undefined) declare(keys.mid, o.detail.mid.triangles);
     });
+    this.dissolve = new Dissolve(this.material, objects.some(dissolves));
     this.near = objects.map(nearObjectOf);
+    this.featured = objects.flatMap((o, i) => dissolves(o) ? [] : [i]);
     this.bytesOfState = new Uint8Array(STATE_WIDTH * Math.ceil(objects.length / STATE_WIDTH));
     if (objects.length === 0) this.state = null;
     else {
@@ -217,7 +211,7 @@ export class DetailLayer {
   private standIn(): Group {
     const group = new Group();
     group.name = 'detail-stand-in';
-    for (const material of this.materials) {
+    for (const material of this.programs) {
       const patterned = material === this.patterned;
       const twin = detailMaterial(patterned ? (this.tile ?? undefined) : undefined);
       this.twins.push(twin);
@@ -261,7 +255,7 @@ export class DetailLayer {
     if (this.kept.size > 0) this.startLinking();
     const turned = forward ? forward.distanceToSquared(this.lastLook) > 1e-6 : this.lastLook.lengthSq() > 0;
     if (this.stale || turned || cut !== this.lastCut || !(eye.distanceToSquared(this.lastEye) <= 1e-6)) {
-      this.chosen = nearSet(this.near, eye, this.drawn, cut, this.rule, forward);
+      this.chosen = nearSet(this.near, eye, this.drawn, cut, this.rule, forward, this.screened);
       if (forward) this.lastLook.copy(forward);
       else this.lastLook.set(0, 0, 0);
       this.lastEye.copy(eye);
@@ -269,13 +263,11 @@ export class DetailLayer {
       this.stale = false;
       this.builds.ask(this.asks());
     }
-    const changed = this.place(still);
-    if (changed) {
-      this.stale = true;
-      if (this.state !== null) this.state.needsUpdate = true;
-    }
+    const changed = this.place(still), eased = this.dissolve.set(this.objects, this.meshes, this.chosen, this.rule.calls, this.bytesOfState, eye, still);
+    if (changed) this.stale = true;
+    if ((changed || eased) && this.state !== null) this.state.needsUpdate = true;
     this.evict();
-    return changed;
+    return changed || eased;
   }
 
   /**
@@ -307,6 +299,11 @@ export class DetailLayer {
 
   /** The materials it draws with, the patterned one too when it has one: what the section cut clips (src/main.ts). */
   get materials(): readonly MeshStandardMaterial[] {
+    return [...this.programs, ...this.dissolve.materials];
+  }
+
+  /** One material for each of its programs: the dissolve's share the plain one's. */
+  private get programs(): readonly MeshStandardMaterial[] {
     return this.patterned === null ? [this.material] : [this.material, this.patterned];
   }
 
@@ -327,6 +324,10 @@ export class DetailLayer {
 
   get blends(): readonly DetailBlend[] {
     return blendsFor(this.objects, this.lastEye, this.meshes, this.bytesOfState, this.state);
+  }
+
+  get featuredFacts(): DetailFacts {
+    return featuredCounts(this.featured, this.keys, this.chosen, this.drawn, this.kept, this.failed, this.builds.active);
   }
 
   get facts(): DetailFacts {
@@ -465,6 +466,7 @@ export class DetailLayer {
     this.kept.clear();
     this.bytes = 0;
     this.material.dispose();
+    this.dissolve.dispose();
     this.patterned?.dispose();
     for (const twin of this.twins) twin.dispose();
     this.tile?.dispose();

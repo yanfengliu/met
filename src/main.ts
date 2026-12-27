@@ -43,6 +43,7 @@ import { ALL_FLOORS, FLOORS, floorById, floorPose, startFloor } from './viewer/f
 import { FirstChoice } from './viewer/first-choice.js';
 import { pageModel } from './viewer/page-model.js';
 import { galleryById, galleryOptions, gallerySpawn } from './viewer/gallery-views.js';
+import { galleryScreens } from './viewer/gallery-screens.js';
 import { orbitKeyMove, orbitKeys } from './viewer/orbit-keys.js';
 import { ModelPicker } from './viewer/pick.js';
 import { DEFAULT_FOV, DEFAULT_PRESET, PRESETS, presetById, resolvePreset } from './viewer/presets.js';
@@ -113,7 +114,7 @@ async function boot({ mount, drawn, surrounded, linked, later }: Boot, helpers: 
   // The detail layer (src/viewer/detail-layer.ts): near the eye, an object with a detailed form is drawn in it, built in a worker, its cheap form
   // folded out of the frame. With no object declaring one it starts no worker and draws nothing. Its programs are linked when its first form arrives,
   // for each way a frame draws, and no form enters before: a program linked in a walking frame stalled it 167 to 183 ms (work unit 35).
-  const detail = new DetailLayer(timeline.details, new WorkerPool(), { compile: (make) => viewer.compile(make) });
+  const detail = new DetailLayer(timeline.details, new WorkerPool(), { screened: galleryScreens(timeline), compile: (make) => viewer.compile(make) });
   viewer.scene.add(detail.root);
   viewer.attach(detail.materials);
   // The visitors (src/life/visitors.ts): a crowd of its own beside the finished building.
@@ -467,6 +468,7 @@ async function boot({ mount, drawn, surrounded, linked, later }: Boot, helpers: 
     get label() { return shownArt === null ? null : snapshot({ id: shownArt.id, title: shownArt.title }); },
     get doors() { return snapshot(doors.facts()); },
     get detail() { return snapshot(detail.facts); },
+    get featured() { return snapshot(detail.featuredFacts); },
     get water() { return snapshot(viewer.water?.facts ?? null); },
     get time() { return snapshot(living.facts); },
     get life() { return life === null ? null : snapshot(life.facts); },

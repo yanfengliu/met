@@ -17,8 +17,8 @@ test('crossing the reach of Ruth preserves the light on the face, locks, grain a
     const camera = [x, 5.11000017, z, x + .988786681, 5.058966019, z + .140343916];
     const scene = await open(page, 'shot=1&noui=1&cam=' + camera.join(','));
     expect(scene.detail.failed).toBe(0);
-    expect(scene.detail.drawn).toBe(advance > 0 ? 1 : 0);
-    if (advance > 0) expect(scene.detail.triangles).toBeGreaterThan(180_000);
+    expect(scene.featured.drawn).toBe(advance > 0 ? 1 : 0);
+    if (advance > 0) expect(scene.featured.triangles).toBeGreaterThan(180_000);
     return page.evaluate(() => {
       const gl = document.querySelector('canvas')?.getContext('webgl2');
       if (!gl || gl.drawingBufferWidth !== 1600 || gl.drawingBufferHeight !== 900) throw new Error('Expected a native 1600 × 900 buffer');
@@ -46,7 +46,7 @@ test('the Amazon has visible grain without a two-pixel pattern across the raised
   const errors = watchErrors(page);
   const scene = await open(page, 'shot=1&noui=1&cam=-60.19,7.023,-18.851,-60.327,6.82,-19.47');
   expect(scene.detail.failed).toBe(0);
-  expect(scene.detail.triangles).toBeGreaterThan(210_000);
+  expect(scene.featured.triangles).toBeGreaterThan(210_000);
   const { size, mean, across, along } = await page.evaluate(() => {
     const gl = document.querySelector('canvas')?.getContext('webgl2');
     if (!gl) throw new Error('Missing WebGL canvas');

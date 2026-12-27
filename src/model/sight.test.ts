@@ -14,20 +14,15 @@
  *   none over its budget of triangles and calls, and from exactly the places `DETAIL_PLACES` states, with their objects, forms, triangles and calls,
  *   so a new detailed object, or one moved, is seen here.
  * - The detail layer over the Arms and Armor Court's floor, at every point of a 0.25 m grid over the court's whole plan, the eye 1.6 m over the
- *   paving and again over the parade's platform, nothing yet drawn: its budget of triangles and calls holds; every object within its detailed
- *   form's reach is drawn in it unless the detailed forms of the objects nearer than it used up the budget, and then in its mid form; no object
- *   within its mid form's reach is left at its far form while its mid form fits after the forms of the objects nearer than it, so the ones left
- *   are the farthest; and standing there, what it draws drawn, it keeps them. The worst place's set is `COURT_WORST`, and each detailed object in
- *   the court is within its detailed form's reach of some place of the grid, so the check holds of every one of them. With the Main floor chosen it
- *   draws the same: the floor's cut passes through the lances of 22874 and 35739, and through no other court object, and the cut leaves their far
- *   forms open.
+ *   paving and again over the parade's platform, nothing yet drawn. Check the tiers, triangle and call budgets with and without the Main floor cut.
+ *   Keep the same armour on either side of that choice even where a cut exposes other exhibits. It passes through the lances of 22874 and 35739,
+ *   and the far forms stay open. Verify the worst set of armours, that every armour can be approached and that holding still keeps the set drawn.
  * The filter and the reading have their own tests on a fixture that does have such meshes: src/viewer/sight-view.test.ts, sight-cost.test.ts.
  * Red proofs: docs/learning/gate-proofs.md, under this file's name.
  * Bound: the eye stands 1.6 m over each place's floor level as its list gives it, where the walker's settles within centimetres of it; the reading
  * counts by the sight filter's masks alone, with no frustum; and the places are those lists', not every place a walker can reach. The court's grid
  * is the court's plan at two eye heights, its paving's and its platform's, each at every point, where a walker stands at one of them or neither;
- * "nearer" is by distance, which is the near set's rank order, nothing drawn, only while the court's objects declare mid forms and share their
- * reaches, which the grid's test asserts of them by name before it reads a place.
+ * rank is by distance over outer reach with one additional point for the gallery exhibits. The armours have equal reaches and no gaze penalty.
  */
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
@@ -36,8 +31,9 @@ import { SEQUENCE } from '../build/sequence.js';
 import { materialName, sightOf } from '../build/sight.js';
 import { Timeline } from '../build/timeline.js';
 import { visits } from '../viewer/gallery-views.js';
+import { galleryScreens } from '../viewer/gallery-screens.js';
 import { nearObjectOf } from '../viewer/detail-layer.js';
-import { distanceTo, NEAR, nearSet } from '../viewer/detail-near.js';
+import { distanceTo, leadOf, NEAR, nearSet } from '../viewer/detail-near.js';
 import { floorById } from '../viewer/floors.js';
 import type { NearObject, NearSet } from '../viewer/detail-near.js';
 import { drawnCost, SightView } from '../viewer/sight-view.js';
@@ -49,6 +45,7 @@ import type { Route } from './hunt/routes.js';
 import { FREYBERG } from './mmw/armor-court.js';
 import { LEVEL_1 } from './mmw/dims.js';
 import { ARMOR_COURT } from './mmw/wings.js';
+import { DETAIL_PLACES } from './sight-places-testing.js';
 
 /**
  * How many materials of the finished model carry a sight distance. None: the Arms and Armor Court's rebuilt armour keeps its far form drawn from
@@ -56,47 +53,6 @@ import { ARMOR_COURT } from './mmw/wings.js';
  * here; until then the checks from the plaza and under the cap hold of nothing.
  */
 const SIGHT_MATERIALS: number = 0;
-/**
- * The routes that begin or end by the Great Hall's desk stand within reach of its seated king, 1000003 (./hunt/hall-king.ts), as the spawn there does.
- * R4 ends in the Roman court between its bronze boy, the diadoumenos and the old market woman, R6 near Diana and R7 in the Petrie Court between two marbles and an urn.
- * Visits 153 and 700 face the Amazon and Ruth, and 549 stands in the Petrie Court. The other results are sculpture and armour through walls and floors, which the near
- * set does not read: of the Petrie Court's row from the galleries beside it and under it, of 155, 157 and 701, and the standing armour 22973 in its mid form from the eyes of
- * galleries 374 and 375, 8.6 m and 5.7 m from it through the court's south wall, and the armours for man and horse 35739 from gallery 374's, 11.4 m off, and 22874 from
- * gallery 375's, 11.7 m off; the two in their mid forms from gallery 378's, 9.3 m and 8.4 m from them through the north wall, and from gallery 681's upstairs, 11.1 m and
- * 10.3 m from them through the floor. No spawn, route end or gallery visit stands within 3 m of a detailed armour.
- */
-const DETAIL_PLACES: readonly string[] = [
-  'spawn great-hall: form 1000003 near, 44000 triangles in 1 call',
-  'R1 end: form 1000003 near, 44000 triangles in 1 call',
-  'R2 start: form 1000003 near, 44000 triangles in 1 call',
-  'R5 start: form 1000003 near, 44000 triangles in 1 call',
-  'R3 start: form 1000003 near, 44000 triangles in 1 call',
-  'R4 start: form 1000003 near, 44000 triangles in 1 call',
-  'R4 end: 248891 near, 252469 near, 248132 near, 116000 triangles in 3 calls',
-  'R6 start: form 1000003 near, 44000 triangles in 1 call',
-  'R6 end: 11998 near, 171000 triangles in 1 call',
-  'R7 start: form 1000003 near, 44000 triangles in 1 call',
-  'R7 end: 208619 near, 211505 near, 204620 near, 128000 triangles in 3 calls',
-  'gallery 153: 253373 near, 226000 triangles in 1 call',
-  'gallery 157: 248899 near, 106000 triangles in 1 call',
-  'gallery 374: 22973 mid, 35739 mid, 53831 triangles in 2 calls',
-  'gallery 375: 22973 mid, 22874 mid, 48728 triangles in 2 calls',
-  'gallery 378: 22874 mid, 35739 mid, 64675 triangles in 2 calls',
-  'gallery 526: 204758 near, 204619 near, 92000 triangles in 2 calls',
-  'gallery 527: 204619 near, 204812 near, 96000 triangles in 2 calls',
-  'gallery 529: 208619 near, 40000 triangles in 1 call',
-  'gallery 531: 208619 near, 204620 near, 84000 triangles in 2 calls',
-  'gallery 532: 204620 near, 44000 triangles in 1 call',
-  'gallery 533: 192714 near, 204804 near, 84000 triangles in 2 calls',
-  'gallery 549: 824469 near, 204620 near, 204804 near, 208619 near, 158000 triangles in 4 calls',
-  'gallery 608: 204804 near, 192714 near, 84000 triangles in 2 calls',
-  'gallery 612: 204812 near, 211505 near, 204619 near, 140000 triangles in 3 calls',
-  'gallery 613: 204812 near, 204619 near, 96000 triangles in 2 calls',
-  'gallery 614: 204758 near, 204619 near, 92000 triangles in 2 calls',
-  'gallery 681: 22874 mid, 35739 mid, 64675 triangles in 2 calls',
-  'gallery 700: 11952 near, 187000 triangles in 1 call',
-  'gallery 701: 10909 near, 203000 triangles in 1 call',
-];
 /**
  * The Arms and Armor Court's worst place for the detail layer (see the header): between the front rank's horses both 22874 and 35739 are within
  * 3 m, and their detailed forms together, 254,573 triangles, are over the budget, so the first in rank takes its detailed form and the other its
@@ -145,23 +101,41 @@ const places: readonly Place[] = [...spawnPlaces, ...routePlaces, ...visitPlaces
 let read: readonly (Place & { readonly cost: DrawnCost })[] | undefined;
 const nearObjects: readonly NearObject[] = timeline.details.map(nearObjectOf);
 const names = timeline.details.map((o) => o.tag?.id ?? `form ${JSON.stringify(o.detail.record['id'])}`);
+const screened = galleryScreens(timeline);
+
+// The whole court at once. Keep every object whose reach, hold or prefetch distance touches the plan, on any storey.
+// All the same objects compete for the budget, in their original order, without a separate scan of the entire museum at every quarter metre.
+const local = nearObjects.flatMap((o, index) => {
+  const [x0, z0, x1, z1] = ARMOR_COURT;
+  const outer = (o.mid ?? o).reach;
+  const r = Math.max(outer, outer * NEAR.hold, leadOf(outer));
+  if (o.box.max.x < x0 - r || o.box.min.x > x1 + r || o.box.max.z < z0 - r || o.box.min.z > z1 + r) return [];
+  return [{ o, index, name: names[index] ?? '' }];
+});
+const around = local.map(({ o }) => o);
+const nearby = local.map(({ name }) => name);
 /** A near set's objects and forms, triangles and calls, in words. */
-const told = (set: NearSet): string => {
+const told = (set: NearSet, labels = names): string => {
   const plural = (n: number, word: string): string => `${String(n)} ${word}${n === 1 ? '' : 's'}`;
-  return `${set.wanted.map((index, k) => `${names[index] ?? ''} ${set.tiers[k] ?? ''}`).join(', ')}, ${String(set.triangles)} triangles in ${plural(set.calls, 'call')}`;
+  return `${set.wanted.map((index, k) => `${labels[index] ?? ''} ${set.tiers[k] ?? ''}`).join(', ')}, ${String(set.triangles)} triangles in ${plural(set.calls, 'call')}`;
 };
 
 /** What the near set `set` for `eye`, nothing drawn, does against the guarantee of the tier rule (see the header), in words; none when it keeps it. */
-function tierFaults(eye: { x: number; y: number; z: number }, set: NearSet): string[] {
+function tierFaults(eye: { x: number; y: number; z: number }, set: NearSet, cut: number | null): string[] {
   const faults: string[] = [];
-  if (set.triangles > NEAR.triangles || set.calls > NEAR.calls) faults.push(`${told(set)}, over the budget`);
+  if (set.triangles > NEAR.triangles || set.calls > NEAR.calls) faults.push(`${told(set, nearby)}, over the budget`);
   const tiers = new Map(set.wanted.map((index, k) => [index, set.tiers[k]]));
-  const within = nearObjects.map((o, index) => ({ o, index, d: distanceTo(o.box, eye) })).filter((e) => e.d <= (e.o.mid ?? e.o).reach).sort((a, b) => a.d - b.d || a.index - b.index);
+  const within = around.flatMap((o, index) => {
+    if (cut !== null && (o.open ? o.box.min.y >= cut : o.box.max.y > cut)) return [];
+    const outer = (o.mid ?? o).reach, d = distanceTo(o.box, eye);
+    if (d > outer || (o.exhibit && cut === null && screened(o.box, eye))) return [];
+    return [{ o, index, d, rank: d / outer + (o.exhibit ? 1 : 0) }];
+  }).sort((a, b) => a.rank - b.rank || a.index - b.index);
   let used = 0;
   let full = false;
   let left = false;
   for (const { o, index, d } of within) {
-    const name = names[index] ?? '';
+    const name = nearby[index] ?? '';
     const tier = tiers.get(index);
     if (tier === undefined) {
       // At its far form: only once its mid form, or a nearer object's, did not fit after the forms of the objects nearer still.
@@ -177,11 +151,11 @@ function tierFaults(eye: { x: number; y: number; z: number }, set: NearSet): str
       if (!full && used + o.triangles <= NEAR.triangles) faults.push(`${name} in its mid form, though its detailed form fits`);
       full = true;
     }
-    if (tier === 'near' && full) faults.push(`${name} in its detailed form, though a nearer object's did not fit`);
+    if (tier === 'near' && full && o.mid !== undefined) faults.push(`${name} in its detailed form, though a nearer object's did not fit`);
     used += tier === 'near' ? o.triangles : (o.mid ?? o).triangles;
   }
   const ruled = new Set(within.map((e) => e.index));
-  for (const index of set.wanted) if (!ruled.has(index)) faults.push(`${names[index] ?? ''} drawn beyond its reach`);
+  for (const index of set.wanted) if (!ruled.has(index)) faults.push(`${nearby[index] ?? ''} drawn beyond its reach`);
   return faults;
 }
 /** The reading from every place, taken once, by the test that asks first: it refuses a material the filter's guards refuse. */
@@ -227,7 +201,7 @@ describe('the finished model’s sight distances', () => {
   });
 
   it(`draw in detail within the detail layer's budget from every place, and from ${String(DETAIL_PLACES.length)} alone`, () => {
-    const sets = places.map((p) => ({ name: p.name, set: nearSet(nearObjects, p.eye, new Map(), null, NEAR, p.forward) }));
+    const sets = places.map((p) => ({ name: p.name, set: nearSet(nearObjects, p.eye, new Map(), null, NEAR, p.forward, screened) }));
     expect(sets.filter((s) => s.set.triangles > NEAR.triangles || s.set.calls > NEAR.calls).map((s) => s.name)).toEqual([]);
     expect(sets.filter((s) => s.set.wanted.length > 0).map((s) => `${s.name}: ${told(s.set)}`)).toEqual(DETAIL_PLACES);
   });
@@ -244,6 +218,19 @@ describe('the finished model’s sight distances', () => {
     // The Main floor's cut passes through a court object, so the check under it is not of nothing.
     const crossed = timeline.details.filter((o) => inCourt.has(o.index) && o.box.min.y < MAIN_CUT && o.box.max.y > MAIN_CUT).map((o) => names[o.index]);
     expect(crossed, 'the court’s objects the Main floor’s cut passes through').toEqual(['22874', '35739']);
+    const courtSet = (set: NearSet): NearSet => {
+      const wanted: number[] = [];
+      const tiers: NearSet['tiers'][number][] = [];
+      let triangles = 0;
+      set.wanted.forEach((i, k) => {
+        const hit = local[i], tier = set.tiers[k];
+        if (hit === undefined || !inCourt.has(hit.index) || tier === undefined) return;
+        wanted.push(hit.index);
+        tiers.push(tier);
+        triangles += (tier === 'near' ? hit.o : hit.o.mid ?? hit.o).triangles;
+      });
+      return { wanted, tiers, triangles, calls: wanted.length, ahead: [] };
+    };
     const reached = new Set<number>();
     const faults: string[] = [];
     let worst: NearSet | null = null;
@@ -252,16 +239,16 @@ describe('the finished model’s sight distances', () => {
         for (const y of COURT_EYES) {
           const eye = { x: x0 + i * COURT_STEP, y, z: z0 + k * COURT_STEP };
           const at = `(${eye.x.toFixed(2)}, ${eye.y.toFixed(2)}, ${eye.z.toFixed(2)})`;
-          const set = nearSet(nearObjects, eye, new Map(), null);
-          faults.push(...tierFaults(eye, set).map((fault) => `${at}: ${fault}`));
-          const kept = nearSet(nearObjects, eye, new Map(set.wanted.map((index, n) => [index, set.tiers[n] ?? 'near'])), null);
-          if (told(kept) !== told(set)) faults.push(`${at}: ${told(set)}, and standing there ${told(kept)}`);
-          const cut = nearSet(nearObjects, eye, new Map(), MAIN_CUT);
-          if (told(cut) !== told(set)) faults.push(`${at}: ${told(set)}, and with the Main floor chosen ${told(cut)}`);
-          nearObjects.forEach((o, index) => {
-            if (distanceTo(o.box, eye) <= o.reach) reached.add(index);
-          });
-          if (worst === null || set.triangles > worst.triangles) worst = set;
+          const set = nearSet(around, eye, new Map(), null, NEAR, undefined, screened);
+          faults.push(...tierFaults(eye, set, null).map((fault) => `${at}: ${fault}`));
+          const kept = nearSet(around, eye, new Map(set.wanted.map((index, n) => [index, set.tiers[n] ?? 'near'])), null, NEAR, undefined, screened);
+          if (told(kept, nearby) !== told(set, nearby)) faults.push(`${at}: ${told(set, nearby)}, and standing there ${told(kept, nearby)}`);
+          const cut = nearSet(around, eye, new Map(), MAIN_CUT, NEAR, undefined, screened);
+          faults.push(...tierFaults(eye, cut, MAIN_CUT).map((fault) => `${at} cut: ${fault}`));
+          const armours = courtSet(set);
+          if (told(courtSet(cut)) !== told(armours)) faults.push(`${at}: ${told(armours)}, and with the Main floor chosen ${told(courtSet(cut))}`);
+          for (const { o, index } of local) if (inCourt.has(index) && distanceTo(o.box, eye) <= o.reach) reached.add(index);
+          if (worst === null || armours.triangles > worst.triangles) worst = armours;
         }
       }
     }

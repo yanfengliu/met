@@ -73,7 +73,7 @@ test('the court’s steel, coat, olive reins and haute-piece keep the tones its 
   // As DP272451, 35739 close from its right front, 3:4: three armours drawn by the detail layer, two of them in their mid forms.
   await page.setViewportSize({ width: 900, height: 1200 });
   const close = await open(page, 'shot=1&noui=1&cam=69.8,5.66,-83.37,71.5,5.96,-80.17');
-  expect([close.detail.drawn, close.detail.mid], 'the armours drawn by the detail layer, and those in their mid forms').toEqual([3, 2]);
+  expect([close.featured.drawn, close.featured.mid], 'the armours drawn by the detail layer, and those in their mid forms').toEqual([3, 2]);
   const c = await read(page, {
     wall: [640, 60, 880, 240],
     breast: [323, 445, 347, 465],
@@ -104,7 +104,7 @@ test('35739’s far form keeps its mid form’s tone where one gives way to the 
     const midTone = (await read(page, { part: midBox }))('part').y;
     const f = await open(page, `shot=1&noui=1&cam=${far},${target}`);
     const farTone = (await read(page, { part: farBox }))('part').y;
-    const counts = [m.detail.drawn, m.detail.mid, f.detail.drawn, f.detail.mid];
+    const counts = [m.featured.drawn, m.featured.mid, f.featured.drawn, f.featured.mid];
     expect(counts, 'the armours the detail layer draws from either camera, and those in their mid forms: 35739 mid, then far').toEqual(drawn);
     return farTone / midTone;
   };
@@ -120,7 +120,7 @@ test('22973’s steel seen from above at close range keeps its tone against the 
   // etched bands and the plain strips between them, all of it steel in the render that drew the steel in a flat colour.
   await page.setViewportSize({ width: 1600, height: 900 });
   const above = await open(page, 'shot=1&noui=1&cam=79.4,6.03,-81.4,79.4,5.1,-82.6');
-  expect([above.detail.drawn, above.detail.mid], 'the armours drawn by the detail layer, and those in their mid forms: 22973 in detail').toEqual([3, 2]);
+  expect([above.featured.drawn, above.featured.mid], 'the armours drawn by the detail layer, and those in their mid forms: 22973 in detail').toEqual([3, 2]);
   const t = await read(page, { wall: [40, 20, 300, 140], breast: [720, 260, 880, 420] });
   near(t('breast').y / t('wall').y, 0.155, 0.15, '22973’s breastplate from above against the wall');
   errors.expectClean();

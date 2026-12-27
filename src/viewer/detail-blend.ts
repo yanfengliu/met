@@ -7,6 +7,7 @@ import { Matrix4, Vector4 } from 'three';
 import type { Box3, Mesh, PerspectiveCamera, Texture, Vector3 } from 'three';
 
 import type { DetailObject } from '../build/detail.js';
+import { dissolves } from './detail-dissolve.js';
 import { distanceTo } from './detail-near.js';
 
 export interface DetailBlend {
@@ -32,7 +33,8 @@ export function blendsFor(objects: readonly DetailObject[], eye: Vector3, meshes
   if (!state) return result;
   for (const [slot, mesh] of meshes) {
     const o = objects[slot];
-    if (o?.detail.record.kind !== 'sculpture') continue;
+    // The galleries' works dissolve one by one instead (./detail-dissolve.ts).
+    if (o?.detail.record.kind !== 'sculpture' || dissolves(o)) continue;
     const far = distantShare(distanceTo(o.box, eye), o.detail.reach);
     if (far > 0) result.push({ box: o.box, far, slot, table, state, mesh });
   }

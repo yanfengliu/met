@@ -18,6 +18,8 @@ import { SUNWARD_SPAN } from '../build/forms.js';
 import { isPolishedSteel, polishedSteel, roomIrradiance } from '../build/steel.js';
 import { exhibitLight } from '../model/collection/exhibit-light.js';
 import { plainAddress, surface } from '../model/collection/sculpture/surface.js';
+import { EVEN } from '../model/galleries/forms/far-material.js';
+import { workLit } from '../model/galleries/forms/near-light.js';
 import {
   PATTERN_COLOUR,
   PATTERN_FINISHING,
@@ -41,8 +43,11 @@ const SUNWARD = /* glsl */ `
   vDirectionalShadowCoord[ 0 ].z -= length( vec3( directionalShadowMatrix[ 0 ][ 0 ][ 2 ], directionalShadowMatrix[ 0 ][ 1 ][ 2 ], directionalShadowMatrix[ 0 ][ 2 ][ 2 ] ) ) * ${FORM_FINISH}.z * ${SUNWARD_SPAN.toFixed(1)};
 #endif`;
 
-/** The detailed forms' material, or with `pattern`'s tile the patterned forms' one; each program-cache key is its own. */
-export function detailMaterial(pattern?: Texture): MeshStandardMaterial {
+/**
+ * The detailed forms' material, or with `pattern`'s tile the patterned forms' one; each program-cache key is its own. With `share` under 1 the plain one
+ * draws that part of its pixels, evenly strewn (./detail-dissolve.ts): the same program with another number.
+ */
+export function detailMaterial(pattern?: Texture, share = 1): MeshStandardMaterial {
   const patterned = pattern !== undefined;
   const made = new MeshStandardMaterial({ name: patterned ? 'detail-form-patterned' : 'detail-form', color: 0xffffff, vertexColors: true });
   const material = patterned ? polishedSteel(made) : made;
@@ -70,7 +75,12 @@ export function detailMaterial(pattern?: Texture): MeshStandardMaterial {
     shader.vertexShader = `attribute vec3 ${FORM_FINISH};\nvarying vec2 vDetailFinish;\n${patterned ? PATTERN_VERTEX_HEAD : ''}${vertex.reduce((s, [a, b]) => s.replace(a, b), shader.vertexShader)}`;
     shader.fragmentShader = `varying vec2 vDetailFinish;\n${patterned ? PATTERN_FRAGMENT_HEAD : ''}${fragment.reduce((s, [a, b]) => s.replace(a, b), shader.fragmentShader)}`;
     if (isPolishedSteel(material)) roomIrradiance(shader, material);
-    if (!patterned) surface(shader, material);
+    if (!patterned) {
+      surface(shader, material);
+      workLit(shader);
+      shader.uniforms.nearShare = { value: share };
+      shader.fragmentShader = shader.fragmentShader.replace('void main() {', `uniform float nearShare;\n${EVEN}\nvoid main() {\n  if (nearShare < 1. && evenly(gl_FragCoord.xy) >= nearShare) discard;`);
+    }
     if (patterned) specularAntialiasing(shader, material.name, PATTERN_NORMAL);
   };
   material.customProgramCacheKey = () => (patterned ? 'met-detail-form-patterned' : 'met-detail-form');

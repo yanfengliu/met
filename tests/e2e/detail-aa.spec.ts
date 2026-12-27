@@ -97,7 +97,7 @@ test.describe('the detail layer’s drawing of the armour 35739 against its 4x s
         await tab.setViewportSize({ width: SIDE * scale, height: SIDE * scale });
         const f = await open(tab, query);
         expect([...f.camera.position, ...f.camera.target].map((v) => Number(v.toFixed(3))), 'the camera as asked').toEqual(cam);
-        expect([f.detail.drawn, f.detail.mid, f.detail.triangles], `×${String(scale)}: the layer’s forms`).toEqual(view.forms);
+        expect([f.featured.drawn, f.featured.mid, f.featured.triangles], `×${String(scale)}: the layer’s forms`).toEqual(view.forms);
         const perMetre = SIDE / (2 * view.metres * Math.tan((f.camera.fov * Math.PI) / 360));
         const [hw, hh] = view.half.map((m) => Math.round(m * perMetre)) as [number, number];
         // The window and a pixel's border round it, so each of its pixels has its 3 by 3 neighbours.

@@ -100,10 +100,10 @@ test('the sculpture visits face the labelled work at walking height in both wing
     await expect.poll(async () => (await facts(page)).walk.spawn).toBe(visit);
     await expect.poll(async () => (await facts(page)).label?.id).toBe(id);
     await expect(page.getByTestId('art-gallery')).toHaveText('Gallery ' + number);
-    await expect.poll(async () => (await facts(page)).detail.drawn).toBe(1);
+    await expect.poll(async () => (await facts(page)).featured.drawn).toBe(1);
     // Eirene is nearer than the Amazon, but behind the camera. Check that
     // the detailed work and the labelled work coincide in the same frame.
-    if (id === '253373') await expect.poll(async () => (await facts(page)).detail.triangles).toBeGreaterThan(210_000);
+    if (id === '253373') await expect.poll(async () => (await facts(page)).featured.triangles).toBeGreaterThan(210_000);
     expect((await facts(page)).detail.failed).toBe(0);
     const walk = (await facts(page)).walk;
     expect(walk.onGround).toBe(true);
@@ -128,15 +128,15 @@ test('in Engelhard Court turning in place gives the detailed form to the work in
       await page.mouse.up();
     }
   };
-  const triangles = async () => (await facts(page)).detail.triangles;
-  expect(start.detail.triangles).toBeGreaterThan(185_000);
+  const triangles = async () => (await facts(page)).featured.triangles;
+  expect(start.featured.triangles).toBeGreaterThan(185_000);
   await look(true);
   await expect.poll(async () => {
     const cost = await triangles();
     return cost > 145_000 && cost <= 171_000;
   }).toBe(true);
   await look(false);
-  await expect.poll(triangles).toBe(start.detail.triangles);
+  await expect.poll(triangles).toBe(start.featured.triangles);
   const returned = await facts(page);
   // Grounding on the same paving triangle can shift Y by two ulps.
   expect(returned.walk.eye).toEqual([start.walk.eye[0], expect.closeTo(start.walk.eye[1], 9), start.walk.eye[2]]);

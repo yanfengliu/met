@@ -3,6 +3,7 @@ import { Box3, BufferAttribute, BufferGeometry, Sphere, Vector3 } from 'three';
 import type { FormData } from '../build/forms.js';
 import type { FormRecord } from '../build/types.js';
 import { reliefAddress } from '../model/collection/sculpture/slab-light.js';
+import { workAddress } from '../model/galleries/forms/near-light.js';
 import { FORM_COLOUR, FORM_FINISH } from './detail-material.js';
 import { FORM_PATTERN } from './detail-pattern.js';
 
@@ -29,6 +30,7 @@ export function geometryOf(form: FormData, record?: FormRecord): BufferGeometry 
   geometry.setIndex(new BufferAttribute(form.index, 1));
   geometry.boundingBox = new Box3(new Vector3(...form.min), new Vector3(...form.max));
   geometry.boundingSphere = geometry.boundingBox.getBoundingSphere(new Sphere());
-  if (record) reliefAddress(geometry, record);
+  if (record?.['work'] !== undefined) workAddress(geometry);
+  else if (record) reliefAddress(geometry, record);
   return geometry;
 }

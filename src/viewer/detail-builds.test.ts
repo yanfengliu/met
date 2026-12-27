@@ -80,11 +80,14 @@ describe('the form pool', () => {
     const [a, b, c] = [ask(vesselRecord(1)), ask({ kind: 'broken' }), ask(vesselRecord(2))];
     pool.ask([a, b, c]);
     expect(pool.busy, 'two workers building, one form queued').toBe(2);
+    expect(pool.active).toEqual([a.key, b.key]);
     // The first worker answers and takes the queued form: three forms busy, one of them come and not yet taken.
     workers[0]?.flush();
     expect(pool.busy, 'one form come and two building').toBe(3);
+    expect([...pool.active].sort()).toEqual([a.key, b.key, c.key].sort());
     expect(keysOf(pool.take())).toEqual([a.key]);
     expect(pool.busy, 'two building').toBe(2);
+    expect([...pool.active].sort()).toEqual([b.key, c.key].sort());
     workers[1]?.flush();
     workers[0]?.flush();
     expect(pool.busy, 'a failure and a form come, neither taken').toBe(2);
@@ -114,6 +117,7 @@ describe('the form pool', () => {
     pool.askTile();
     pool.askTile();
     expect([pool.started, pool.busy, workers.map((w) => seeds(w.inbox))]).toEqual([1, 0, [['tile']]]);
+    expect(pool.active).toEqual([]);
     pool.ask([a, b, c]);
     expect([pool.started, pool.busy, workers.map((w) => seeds(w.inbox))]).toEqual([2, 1, [['tile'], [1]]]);
     expect(pool.takeTile()).toBeNull();
