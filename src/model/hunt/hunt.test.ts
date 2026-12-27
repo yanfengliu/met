@@ -50,10 +50,10 @@ const BUDGET = { triangles: 830_000, meshes: 170, lights: 2 } as const;
 /** Every step this area builds: Hunt's chapter and, composed into the 1975 chapter, Roche's desk in the Great Hall. */
 const AREA = [...huntSteps, ...greatHallDesk1970Steps];
 
-function boxes(stepIndex: number): Box3[] {
+function boxes(stepIndex: number, only?: Material): Box3[] {
   const step = AREA[stepIndex];
   if (step === undefined) return [];
-  return collectStep(step).pieces.map((piece) => {
+  return collectStep(step).pieces.filter((piece) => only === undefined || piece.material === only).map((piece) => {
     const g = piece.geometry;
     if (g.boundingBox === null) g.computeBoundingBox();
     return (g.boundingBox ?? new Box3()).clone().applyMatrix4(piece.matrix);
@@ -105,11 +105,14 @@ describe('Hunt steps', () => {
     expect(ids[ids.length - 1], 'the roof is the last step of 1902').toBe('hunt-roof');
   });
 
-  it('keeps a separate 5 cm cover under the office cut in all the coarse-depth roof views', () => {
+  it('keeps a 5 cm sheet of lead over the cross hall and under each office cut', () => {
     // The widest 81-pixel square in floors.spec.ts spans less than 4.70 m either side of its axis at Y 20.5.
     // A thicker plaster ceiling alone would pass the pixel checks without testing the cap bias against a thin roof.
-    const roof = boxes(AREA.findIndex((step) => step.id === 'hunt-roof'));
+    const roof = boxes(AREA.findIndex((step) => step.id === 'hunt-roof'), palette.roofLead);
     const skins = roof.filter((b) => Math.abs(b.min.y - 20.45) < 1e-5 && Math.abs(b.max.y - 20.5) < 1e-5);
+    // The centre sheet lies beyond the stair and appears in none of the three roof views.
+    const centre = new Box3(new Vector3(-4.7, 20.475, -65), new Vector3(4.7, 20.475, -61));
+    expect(skins.some((b) => b.containsBox(centre)), 'lead over the cross hall').toBe(true);
     for (const x of [-22, 30, 35]) {
       const patch = new Box3(new Vector3(x - 4.7, 20.475, -59.7), new Vector3(x + 4.7, 20.475, -50.3));
       expect(skins.some((b) => b.containsBox(patch)), `thin roof under X ${String(x)}`).toBe(true);

@@ -65,7 +65,7 @@ export const FLOORS: readonly Floor[] = [
   // the cut colour. The plaza fountains' jets (3.08 m) stay whole.
   { id: 'ground', label: 'Ground', name: 'Ground floor', level: GROUND_FLOOR_Y, cut: 3.1, area: BUILDING },
   // 7.8 m: just under the Wallace Wing's mezzanine (map floor 1M, underside 7.91 m), the lowest slab over the main floor. A cut under the second floor
-  // (10.4 m) left four mezzanines (8.4 to 10.0 m) over about 6,200 m² of the main floor. The Grand Staircase shows its lower flight, cut.
+  // (10.4 m) left four mezzanines (8.4 to 10.0 m) over about 6,200 m² of the main floor. The plane crosses the upper flight just beyond the Grand Staircase landing.
   { id: 'main', label: 'Main', name: 'Main floor', level: MAIN_FLOOR_Y, cut: 7.8, area: BUILDING },
   // 12.7 m: over the Roche wings' second floor (12.34 m), under the Lehman Wing's parapet coping (12.80 m) and the Fifth Avenue links' second-floor
   // slab (underside 13.15 m). Every cut from 13.15 to 15.0 m slices a slab or a roof (the links' second floor, the 1924 American Wing's third, the
