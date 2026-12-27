@@ -13,6 +13,8 @@ import { medievalWork } from '../medieval/cores.js';
 import { facade, PERNEB, TOMB } from './perneb.js';
 import { CHAPEL, RAEMKAI } from './raemkai.js';
 import { wallWork } from './wall-work.js';
+import { BOLTON, boltonWindow } from './bolton.js';
+import { boltonGlass } from './bolton-glass.js';
 import { ceramicOf } from './ceramics.js';
 import { furnitureOf } from './furniture.js';
 import { madeOf } from './forms/made.js';
@@ -26,6 +28,7 @@ import { FOOT, PLATFORM, SARDIS } from './sardis-plan.js';
 /** Appleton's organ on the Arms and Armor Court's balcony, which mmw/armor-organ.ts draws round this step's block of its body. */
 export const ORGAN = 503670;
 let organForm: BufferGeometry | undefined;
+let boltonForm: BufferGeometry | undefined;
 const organBody = (): BufferGeometry => {
   const b = new MeshBuilder();
   b.box([-0.5, 0, -0.5], [0.5, 0.74, 0.5]);
@@ -74,7 +77,10 @@ export function plainDisplayOf(entry: PlaceholderEntry): Display {
   if (entry.id === 20498 || entry.id === 20499) return { entry: { ...entry, display: 'floor' } };
   if (entry.id === ORGAN) return { entry: { ...entry, display: 'floor' }, form: (organForm ??= organBody()) };
   // The Boltons' window keeps the recorded height and width. Estimate only the depth of the tracery and glazing.
-  if (entry.id === 7874 && entry.sizeFrom.d === 'estimate') return { entry: { ...entry, size: { ...entry.size, d: 0.16 } } };
+  if (entry.id === BOLTON) {
+    const size = entry.sizeFrom.d === 'estimate' ? { ...entry.size, d: .16 } : entry.size;
+    return { entry: { ...entry, size }, form: boltonForm ??= boltonWindow(), finish: boltonGlass };
+  }
   if (entry.id === LION_CUB) return { entry, form: lionCub() };
   if (entry.id === RAEMKAI) return { entry, form: canvas(), parts: CHAPEL };
   if (entry.id === PERNEB) return { entry: { ...entry, display: 'floor', size: TOMB }, form: facade() };
