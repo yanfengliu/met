@@ -70,8 +70,8 @@ const vertex = /* glsl */ `
   vShapedRail = uv;
 `;
 
-/** From the outer corner inward, the top and bottom pieces run the full length. In each corner
- * square change direction on the diagonal. The uprights start one rail width in, where the turned
+/** The uprights run the full height and carry the corner squares. In each corner
+ * square change direction on the diagonal. The horizontal rails start one rail width in, where the turned
  * pattern leaves the corner. Complete a whole number of motifs in the span between the corner
  * squares so that a bead or cartouche always ends cleanly at the line of reflection. */
 const surface = /* glsl */ `
@@ -86,9 +86,9 @@ const surface = /* glsl */ `
   vec2 span = vRailSize / width;
   float inward = side == 0 || side == 3 ? -1. : 1.;
   float across = .5 + inward * (horizontal ? p.y : p.x);
-  float end = horizontal ? .5 * span.x - abs(p.x) : 1. + .5 * span.y - abs(p.y);
-  bool corner = horizontal && end < across;
-  float run = horizontal ? span.x - 2. : span.y;
+  float end = horizontal ? 1. + .5 * span.x - abs(p.x) : .5 * span.y - abs(p.y);
+  bool corner = !horizontal && end < across;
+  float run = horizontal ? span.x : span.y - 2.;
   float repeatScale = run > 1.5 ? 2. * round(.5 * run) / run : 1.;
   float along = max(end, across) + (repeatScale - 1.) * max(0., end - 1.);
   vec2 uv = vec2(.5 * along, min(end, across));
@@ -99,7 +99,7 @@ const surface = /* glsl */ `
   vec2 footprint = fwidth(p);
   float pitch = max(footprint.x, footprint.y);
   float closeUp = 1. - smoothstep(.05, .39, pitch);
-  float mitre = horizontal ? 1. - smoothstep(.0, .009 + .65 * pitch, abs(across - end)) : 0.;
+  float mitre = !horizontal ? 1. - smoothstep(.0, .009 + .65 * pitch, abs(across - end)) : 0.;
   vec4 relief = texture(frameRelief, vec3(uv, float(kind)));
   vec4 grain = texture(railGrain, (shaped ? vShapedRail.yx : vec2(2., 1.) * uv * width) * 3.6 + vColor.b);
   float wear = grain.r - .5 + .48 * (grain.b - .5);

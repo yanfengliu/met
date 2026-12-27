@@ -85,6 +85,17 @@ describe('the mounts of the works on the walls', () => {
       expect(top.elements[13]).toBeGreaterThan(bottom.elements[13]);
       const across = new Vector3().setFromMatrixPosition(right).sub(new Vector3().setFromMatrixPosition(left));
       expect(across.dot(new Vector3().setFromMatrixColumn(top, 0))).toBeGreaterThan(0);
+      // The uprights cover the ends omitted from the horizontal rails. Check the seams on the actual float32 instances.
+      const joint = (m: Matrix4, x: number, y: number): Vector3 => new Vector3(x, y, .5).applyMatrix4(m);
+      const gaps = [
+        joint(top, -.5, 1).distanceTo(joint(left, .5, 1)),
+        joint(top, .5, 1).distanceTo(joint(right, -.5, 1)),
+        joint(bottom, -.5, 0).distanceTo(joint(left, .5, 0)),
+        joint(bottom, .5, 0).distanceTo(joint(right, -.5, 0)),
+        Math.abs(new Vector3().setFromMatrixColumn(left, 0).length() - top.elements[5]),
+        Math.abs(new Vector3().setFromMatrixColumn(right, 0).length() - bottom.elements[5]),
+      ];
+      expect(Math.max(...gaps)).toBeLessThan(2e-5);
     }
   });
 

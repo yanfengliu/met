@@ -177,8 +177,8 @@ function displayPieces(entry: PlaceholderEntry, at: Placement, form: BufferGeome
         const p = c.clone().addScaledVector(side, along);
         return { geometry: box, role: 'gilt', matrix: placed(p.x, y, p.z, at.facing, bw, bh, depth), colour: railColour(entry, rail) };
       };
-      pieces.push(bar('top', 0, bottom + h, w + 2 * border, border), bar('bottom', 0, bottom - border, w + 2 * border, border),
-        bar('left', -(w + border) / 2, bottom, border, h), bar('right', (w + border) / 2, bottom, border, h));
+      pieces.push(bar('top', 0, bottom + h, w, border), bar('bottom', 0, bottom - border, w, border),
+        bar('left', -(w + border) / 2, bottom - border, border, h + 2 * border), bar('right', (w + border) / 2, bottom - border, border, h + 2 * border));
     }
     return pieces;
   }
