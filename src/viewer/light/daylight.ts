@@ -4,7 +4,7 @@
  * Figures for a bright late morning in spring with the sun 46 degrees up, after the CIE's clear sky (general sky type 12) and usual daylight tables: about 90,000 lux
  * square to the sun and 21,000 from the blue sky on level ground: air with some moisture in it, as over a city by the sea (the clearest gives 15,000, a sky with
  * broken cloud over 30,000). With it, against the sunlit wall, the blue over the front is as bright as in a photograph of a June noon (exterior-images.md #18).
- * Fair-weather clouds and a high veil hide an eighth of the light the sky sends down: read off the sky as it is drawn (./clouds.ts).
+ * Fair-weather clouds and a high veil cover just over a tenth of the sky as the ground sees it (./clouds.ts).
  * This module imports nothing, so the bake's workers can load it as it is.
  */
 
@@ -14,9 +14,9 @@ export type Colour = readonly [number, number, number];
 export const SUN_LIGHT: Colour = [9.55, 8.86, 7.75];
 /** The blue sky's light on level ground. */
 const SKY_ON_GROUND = 2.1;
-/** How much of the sky the clouds cover, weighed as level ground sees it, and the mean light they send: both summed over the picture ./clouds.ts paints. */
-export const CLOUD_COVER = 0.12;
-export const CLOUD_LIGHT: Colour = [1.66, 1.63, 1.61];
+/** Sum the alpha and the premultiplied light of the 4096 by 1024 cloud map, weighted by 2v³ (height v² times its change 2v). Divide light by summed alpha. */
+export const CLOUD_COVER = 0.107;
+export const CLOUD_LIGHT: Colour = [1.67, 1.65, 1.65];
 /** What the ground past the model sends back of the light on it: streets, roofs and trees together. */
 export const GROUND_ALBEDO: Colour = [0.2, 0.2, 0.17];
 

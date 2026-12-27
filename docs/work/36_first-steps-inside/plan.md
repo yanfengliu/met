@@ -112,6 +112,10 @@ With the owner's approval, `8676cb1` adds 14 paintings in 601 and 13 with two bu
 
 The first section now reuses the room's programs. A first press on production with Chrome at 1600 × 900 took 92 ms and one new program against 108.68 s and 111 before. The link check and both pool checks passed. Three floor checks ran out of time loading scenes under load, including 23 launches to inspect the stair sections. Recheck after profiling startup.
 
+The finished cloud map gave coverage 0.107 and mean cloud radiance (1.67, 1.65, 1.65) across all 4096 × 1024 texels, weighted by height times solid angle for a horizontal surface. With that sky a car's shadow leaves (0.220, 0.278, 0.387) of direct plus sky light on level ground. Use this light for the final trace.
+
+The walls alone add 22,820 triangles and four meshes to their base. The tests of the rooms and placements pass, including benches in the unnumbered halls and a separate count of labels and introductory texts. The next checks are on the combined hang.
+
 ## State inherited on 26 December
 
 Written on 2026-12-26 for whoever takes this up. Rounds 1 to 24 are committed, nothing is pushed, and the museum is not finished: in the first review all three reviewers told the render from the photograph in all five pairs.
