@@ -9,7 +9,12 @@ export const DOOR_Z = -1.72;
 export const SECONDS = 14;
 export const FILM_FPS = 30;
 export const SEED = 71629;
-export const OTHER_SEED = 9509;
+/** Match the page's seed range (src/viewer/query.ts). Either of the usual crowds can serve as the control for the other. */
+export function visitSeeds(value: string): { seed: number; otherSeed: number } {
+  if (!/^\d{1,9}$/.test(value)) throw new Error('--seed takes a whole number from 0 to 999999999.');
+  const seed = Number(value);
+  return { seed, otherSeed: seed === 9509 ? SEED : 9509 };
+}
 export const START = 'walk=1&noui=1&spawn=0,3.63,6.45,0,5.54,-1.65';
 
 /** Seconds, what the key does, and the key. */

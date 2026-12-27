@@ -27,8 +27,7 @@ const { SIZE, DOOR, DOOR_Z, SECONDS, FILM_FPS, START, KEYS, OPENS, STILLS, PHOTO
 
 const option = (flag: string, fallback: string): string => process.argv.find((v) => v.startsWith(`${flag}=`))?.slice(flag.length + 1) ?? fallback;
 const quick = process.argv.includes('--quick');
-const seed = Number(option('--seed', String(route.SEED)));
-if (!Number.isSafeInteger(seed) || seed < 0) throw new Error('--seed takes a whole number.');
+const { seed, otherSeed } = route.visitSeeds(option('--seed', String(route.SEED)));
 const out = resolve(option('--out', quick ? 'output/visit-draft' : 'output/visit'));
 const port = Number(process.env['MET_PORT'] ?? 5310);
 const site = `http://127.0.0.1:${String(port)}/`;
@@ -195,7 +194,7 @@ try {
     await first?.close();
     const [film, twin, shut, held, settled, crowd, stays, patches] = await Promise.all([
       replay(context, 'film', 60, '', true), replay(context, 'twin', 30, ''), replay(context, 'shut', 30, ''), replay(context, 'held', 30, '&eye=held'),
-      replay(context, 'settled', 30, '&eye=settled'), replay(context, 'crowd', 30, `&seed=${String(route.OTHER_SEED)}`), replay(context, 'stays', 30, ''), stills(context),
+      replay(context, 'settled', 30, '&eye=settled'), replay(context, 'crowd', 30, `&seed=${String(otherSeed)}`), replay(context, 'stays', 30, ''), stills(context),
     ]);
     const list = judge({ film, twin, shut, held, settled, crowd, stays });
     for (const [name, { photo, least = 0, most = 9 }] of Object.entries(PHOTOGRAPHS)) list.push(within(`${name}, share of the view's first patch (photograph ${String(photo)})`, patches[name] ?? null, least, most));
@@ -209,7 +208,7 @@ try {
     list.push(yes('page errors', errors.length, '0', errors.length === 0));
     failed = list.some((c) => !c.pass);
     const share = (v: readonly number[]): object => ({ frames: v.length, median: checks.median(v), p95: checks.percentile(v, 0.95), worst: checks.percentile(v, 1) });
-    save('visit.json', JSON.stringify({ checks: list, seed, otherSeed: route.OTHER_SEED, size: SIZE, devicePixelRatio: 1, quality: 'the page has one quality: 4 samples a pixel, no upscaling, no generated frames',
+    save('visit.json', JSON.stringify({ checks: list, seed, otherSeed, size: SIZE, devicePixelRatio: 1, quality: 'the page has one quality: 4 samples a pixel, no upscaling, no generated frames',
       seconds: SECONDS, start: START, keys: KEYS, drags: route.DRAGS, stills: STILLS, patches, timing: timing && { ...timing, outside: share(timing.outside), inside: share(timing.inside) }, errors }, null, 1));
     if (!quick) save('index.html', player(FILM_FPS, false, 'visit'));
     for (const { name, value, wants, pass } of list) console.log(`${pass ? 'pass' : 'FAIL'}  ${name}: ${String(value)} (${wants})`);

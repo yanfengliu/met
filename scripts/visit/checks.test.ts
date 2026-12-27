@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { apart, crossed, crowdAgrees, fallsBack, leastAfter, median, percentile, reaches, shownShare, stopsApart, within } from './checks.js';
 import type { Sample } from './checks.js';
-import { DRAGS, KEYS, SECONDS, dragAt } from './route.js';
+import { DRAGS, KEYS, SECONDS, SEED, dragAt, visitSeeds } from './route.js';
 
 const at = (z: number, stops = 0, crowd: string | null = null): Sample =>
   ({ eye: [0, 5.71, z], look: [0, 0, -1], angle: 0, drawn: 0, grounded: true, stops, target: stops, white: [1, 1, 1], crowd, people: 0 });
@@ -11,6 +11,13 @@ const at = (z: number, stops = 0, crowd: string | null = null): Sample =>
 const walk = (hz: number, late = 0): Sample[] => Array.from({ length: 2 * hz }, (_, i) => at(3 - 2 * ((i + 1) / hz - late), (i + 1) / hz, String(Math.floor((60 * (i + 1)) / hz))));
 
 describe('a walk', () => {
+  it('keeps a different crowd for both documented runs and rejects seeds the page would ignore', () => {
+    expect(visitSeeds(String(SEED))).toEqual({ seed: 71629, otherSeed: 9509 });
+    expect(visitSeeds('9509')).toEqual({ seed: 9509, otherSeed: 71629 });
+    for (const seed of [0, 137, 999999999]) expect(visitSeeds(String(seed))).toEqual({ seed, otherSeed: 9509 });
+    for (const bad of ['', '-1', '1.5', '1000000000']) expect(() => visitSeeds(bad)).toThrow(/--seed/);
+  });
+
   it('passes a plane between two samples, or never', () => {
     expect(crossed(walk(30), 30, 0.5)).toBeCloseTo(1.25, 9);
     expect(crossed(walk(30), 30, -5)).toBeNull();
