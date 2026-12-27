@@ -2,6 +2,14 @@
 
 Defects the owner reported, each with the symptom as they saw it, what the investigation found, the cause, and the check that covers the defect's class from now on. An entry stays after its gate lands: this is the list of what the gates could not see, which is where the next defect comes from.
 
+## The Annenberg visit stopped at the wrong painting (2026-12-27)
+
+After the paintings moved, regenerating the gallery cameras picked a different work. Opening 822 from a cut floor led to the wrong card and the lighting test sampled the new wall instead of the shadow below the frame. Place the eye from 436535 using the same clearance and sight requirements as the other paintings. Check the picture, link and walk from that eye and read the shadow again after a resize.
+
+## The cut through the Hunt offices had lost its roof test (2026-12-27)
+
+Three probes of the lead below the offices crossed the new office wall. The plaster below it also hid the loss of the lead itself. The browser now checks that the cut colour ends at the wall and clears the opening and unobstructed lead. The Hunt geometry check requires three separate patches of 5 cm lead, including the cross hall beyond the cameras.
+
 ## The reflected street stretched when the doors swung (2026-12-27)
 
 At 51° open the glass smeared the edge of the street sideways across the upper corners of both leaves. The depth correction carried the ray outside the picture. In the full walk compare the trees and roofline around frame 164. The last row of windows should hold its width and fade as the leaf turns. The fix fades the depth correction before the mirrored continuation of the street and limits it to the far lane.

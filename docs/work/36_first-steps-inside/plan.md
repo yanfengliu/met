@@ -196,6 +196,22 @@ With full shine and roughness 1, the coat still read .116 and the reins .105. Th
 
 The full run found one old sheet count. Rebuilding only the room step at d59711d, before 1798002 and after it gave 8,428, 8,433 and 8,385 distinct faces. The new ends over the open junctions added five net. Dropping the wall over Petrie Court and refitting its surroundings removed 48 net. The 60 laylights stayed the same.
 
+### The first complete browser run
+
+The run on a8e6dff passed all 1,760 unit tests, type checking, lint and the build. Chrome completed with 138 passes, 16 failures and 13 skipped. An import cycle from the hall roof through the stair blocked the walking routes. Moving their shared dimension to the other dimensions in 6066d17 removes the cycle.
+
+Of 355 generated visits, only 822 changed at c99ddcb. The new hang had put another painting in the middle. A sightline set from Wheat Field with Cypresses now reaches the painting, and a real click at the centre opens 436535. In Chrome the frame darkened the wall by 21.33 levels at 1280 by 720 and 22.94 at 1119 by 629. The Lion Cub's case went up 3 cm with the floor. Moving the test eye with it recovers all four lines, each reading at least 524 ink pixels and 6,311 paper pixels. Before that change the fourth reading went under the label.
+
+The Main cut at 7.8 m now crosses the upper flight on each stair. The old views stay as checks of the clear space. The new views look straight into a section including the sloping underside of the Vaux stair. Geometry and projection agreed on 27,910 pixels. In the old views of the roof, the section also runs through the new office wall. The three views check the wall, its opening and the lead below, with two more across the roof clear of the office. The missing 5 cm of lead under the office was a real omission.
+
+Cold loads through one long check exhausted the limit before the last camera, door, label or pointer action. Each group now starts independently within the same limits. The upper corners of the front view show sky. Both lower corners show the city, hidden when the building is cut and back when it is whole. Old links are compared once the crowd is visible and still. No timing allowance increased.
+
+The old and new closure code gave the same 9,432,288 transformed coordinates, 2,816,786 winding readings, 8,138 backing checks and 313,248 hits along 69,928 verticals. The four large checks for closure and sight each fell below four seconds in a two-worker run. All 69 focused tests passed.
+
+At 5f9d221 the same 224 rays and six bounces on the repaired geometry took 1,193 s. It traced 2,659,433 triangles, 976 lamps and 1,786.5 million rays for 530,419 probes. The three medians were 1.04, 1.07 and 1.07 at the front, in the hall and in the galleries. Respectively 79.8%, 71.3% and 73.9% of the points were within a quarter of the direct check. The two drops on the visit were 2.22 and 10.59. Their ranges stayed the same. All 328 room plans reach the inner part of a grid. Only the undersides of the steps, the slab under the hall and the foot of the Lehman walls extend under their fine grids. Tracing the 2,289 pedestals found exactly the same 62 in reach of sunlight.
+
+The [two command-line reviewers](reviews/3_integration.md) abstained. An [independent code review](reviews/4_integration.md) found that all the roof views missed the slab across the cross hall. At e96ec37 the new check fails with that slab removed and passes with it restored.
+
 ## Resuming
 
-At db1919c the merged museum has 2,733,645 triangles in 840 meshes. The owner approved filling 601 and 602 and the one count change in `src/build/sequence.test.ts`. The first visual review recognised the photograph in all fifteen choices. Check the full gates on the revised lighting, repeat `npm run visit`, time the cold start and moving frames without other heavy work and review five new pairs before inspecting the reserved views. The first full run after the desk and court changes stopped at two unit failures, fixed at 3b67a15. The local evidence for the next run is under `tmp/delivery/`.
+At e96ec37, 168 steps assemble 39,299 pieces in 841 meshes with 2,733,681 triangles. The owner approved filling 601 and 602 and the one count change in `src/build/sequence.test.ts`. The first visual review recognised the photograph in all fifteen choices. Check the full gates on the revised lighting, repeat `npm run visit`, time the cold start and moving frames without other heavy work and review five new pairs before inspecting the reserved views. The local evidence for the next run is under `tmp/delivery/`.
