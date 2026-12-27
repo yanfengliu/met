@@ -4,7 +4,7 @@
  * beside it without a jump, and walking off the walkway into the pool drops it one step, which it climbs back. The gate, as the real building has it
  * (interior.md, The gate's front and the forecourt): on its axis from the terrace the walker stops at the low rail before the gate's riser, never on it;
  * from the forecourt it walks into the gate's passage, level with the forecourt, and back; and the forecourt is reached from the terrace up the short
- * flight at the gate's north end. In Engelhard Court take each west stair in both directions along its centre, cross the balconies and enter 772 and 774.
+ * flight at the gate's north end. In Engelhard Court take each west stair in both directions along its centre, cross the balconies and enter 772, 774 and 703.
  * Bound: start points 2 m apart over the pool's water, each walked straight toward the walkway on its nearer side; the gate is walked on its axis and
  * on the north flight's middle line only.
  */
@@ -97,7 +97,7 @@ describe('the sculpture landing, walked', () => {
   });
 });
 
-describe('the west stairs of Engelhard Court', () => {
+describe('the stairs and balconies of Engelhard Court', () => {
   for (const [name, x, y, z, dx, dz, level] of [
     ['from 701 to 707', 54.74, 4.11, -119.55, 0, -9.2, 10.01],
     ['from 707 to 701', 54.74, 10.01, -128.45, 0, 9.2, 4.11],
@@ -107,6 +107,11 @@ describe('the west stairs of Engelhard Court', () => {
     ['across 706', 60, 14.11, -130.55, 33, 0, 14.11],
     ['through the door into 774', 91.35, 10.01, -130.65, 4.25, 0, 10.018],
     ['through the door into 772', 92.45, 14.11, -131.55, 3.15, 0, 14.118],
+    ['over the loggia through 705', 56.83, 14.11, -128.62, 0, 28.48, 14.11],
+    ['along 704 to the entrance of 703', 56.83, 14.11, -100.14, 36, 0, 14.11],
+    ['through to 703', 92.83, 14.11, -100.14, 2.4, 0, 14.118],
+    ['from the east walk beside 730', 91.7, 4.11, -101.75, 4.7, 0, 4.068],
+    ['below 703 by the east wall', 91.7, 4.11, -99.14, 5.1, 0, 4.068],
   ] as const) {
     it('walks ' + name, () => {
       const walker = standAt(x, y, z, dx, dz);

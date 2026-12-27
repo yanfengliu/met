@@ -224,7 +224,7 @@ interface Cell {
   /** How far from the middle, 0 to 1 at the farthest. */
   readonly out: number;
 }
-const footprint = (work: Work, turn: number, x: number, z: number, floor: number): Box3 => {
+export const footprint = (work: Work, turn: number, x: number, z: number, floor: number): Box3 => {
   const [sx, sz] = turn % 2 === 0 ? [work.size.x, work.size.z] : [work.size.z, work.size.x];
   return new Box3(new Vector3(x - sx / 2, floor, z - sz / 2), new Vector3(x + sx / 2, floor + work.size.y, z + sz / 2));
 };

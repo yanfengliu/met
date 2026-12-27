@@ -190,8 +190,8 @@ export const COURT_EAST_FOOT_Y = COURT_EAVE_Y - 4.0;
 /** The head of the court's west glass wall, 19.11: there the long slope of glass begins (the same photograph). */
 export const CURTAIN_TOP = MAIN_FLOOR_Y + 15.0;
 /**
- * E: the balcony level round the court, west over the cafe and east over the walk (P5: both balconies' slab edges about 5.9 m over the court floor, measured against
- * the bank facade's width), and the galleries' second floor above (map floors 1M and 2).
+ * E: the lower western gallery above the cafe is about 5.9 m over the court. The single gallery over the east walk is level with
+ * the upper gallery on the west (P5, slab ends against the bank windows, map floors 1M and 2).
  */
 export const AW_MEZZANINE_Y = MAIN_FLOOR_Y + 5.9;
 export const AW_SECOND_FLOOR_Y = MAIN_FLOOR_Y + 10.0;

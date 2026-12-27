@@ -144,6 +144,13 @@ function courtEnd(kit: Kit): void {
   boxAt(kit, buffWall, [footX, AW_SECOND_FLOOR_Y, -130.98], [AW1924.minX, base, AW1924.minZ]);
   boxAt(kit, buffWall, [footX, AW_SECOND_FLOOR_Y + 2.6, minZ], [AW1924.minX, base, -130.98]);
   boxAt(kit, buffWall, [footX, AW_MEZZANINE_Y + 2.6, maxZ], [AW1924.minX, AW_SECOND_FLOOR_Y - SLAB, AW1924.minZ]);
+  // The gallery above the east passage ends at the door of 703.
+  const jamb = AW1924.minX - 0.6;
+  boxAt(kit, buffWall, [jamb, MAIN_FLOOR_Y - 0.05, -98.32], [AW1924.minX, AW_MEZZANINE_Y - SLAB, AW_EAST_Z]);
+  boxAt(kit, buffWall, [jamb, MAIN_FLOOR_Y + 4.05, AW1924.maxZ], [AW1924.minX, AW_MEZZANINE_Y - SLAB, -98.32]);
+  boxAt(kit, buffWall, [jamb, AW_MEZZANINE_Y, AW1924.maxZ], [AW1924.minX, AW_SECOND_FLOOR_Y - SLAB, AW_EAST_Z]);
+  boxAt(kit, buffWall, [jamb, AW_SECOND_FLOOR_Y, -98.88], [AW1924.minX, base, AW_EAST_Z]);
+  boxAt(kit, buffWall, [jamb, AW_SECOND_FLOOR_Y + 2.7, AW1924.maxZ], [AW1924.minX, base, -98.88]);
 }
 
 /** The park end of the walls the west slope runs out over: T thick to the south of X 0, from the block line back to the slope's top edge, its head cut to the slope. */

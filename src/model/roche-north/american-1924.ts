@@ -85,10 +85,23 @@ function walls(kit: Kit): void {
   // West (park side in 1924) and north walls with windows; the east wall, close against the older wings, plain.
   windowedWall(kit, '-z', [(SOUTH_X + X1) / 2, y, Z0], X1 - SOUTH_X, 5);
   windowedWall(kit, '+x', [X1, y, (Z0 + Z1) / 2], Z1 - Z0 - 2 * T, 6);
-  boxAt(kit, areaMaterials.buffWall, [SOUTH_X, y, Z1 - T], [X1, AW1924_PARAPET_Y, Z1]);
+  // The ground-floor passage passes through the former east wall below the two bays of 703.
+  const y2 = AW_SECOND_FLOOR_Y;
+  const passage = y + 4.1;
+  boxAt(kit, areaMaterials.buffWall, [SOUTH_X, passage, Z1 - T], [X1, y2, Z1]);
+  boxAt(kit, areaMaterials.buffWall, [98.59, y, Z1 - T], [101.5, passage, Z1]);
+  boxAt(kit, areaMaterials.buffWall, [104.93, y, Z1 - T], [X1, passage, Z1]);
+  boxAt(kit, areaMaterials.buffWall, [105.85, y2, Z1 - T], [X1, AW1924_PARAPET_Y, Z1]);
+  boxAt(kit, areaMaterials.buffWall, [98.59, y2, Z1 - T], [101.5, AW1924_ROOF_Y - 0.4, Z1]);
+  boxAt(kit, areaMaterials.buffWall, [SOUTH_X, y2, -103.82], [105.85, AW1924_PARAPET_Y, -103.62]);
+  boxAt(kit, areaMaterials.buffWall, [SOUTH_X, AW1924_ROOF_Y - 0.4, Z1 - T], [105.85, AW1924_PARAPET_Y, Z1]);
   // The south wall beside and above the bank facade, behind its front.
   boxAt(kit, areaMaterials.buffWall, [SOUTH_X - 0.6, y, Z0], [SOUTH_X, AW1924_PARAPET_Y, COURT.minZ]);
-  boxAt(kit, areaMaterials.buffWall, [SOUTH_X - 0.6, y, COURT.maxZ], [SOUTH_X, AW1924_PARAPET_Y, Z1]);
+  // Keep the map's full 2.33 m between 703 and 704.
+  boxAt(kit, areaMaterials.buffWall, [SOUTH_X - 0.6, y, COURT.maxZ], [SOUTH_X, passage, -102.47]);
+  boxAt(kit, areaMaterials.buffWall, [SOUTH_X - 0.6, passage, COURT.maxZ], [SOUTH_X, y2, Z1]);
+  boxAt(kit, areaMaterials.buffWall, [SOUTH_X - 0.6, y2, COURT.maxZ], [SOUTH_X, AW1924_PARAPET_Y, -101.21]);
+  boxAt(kit, areaMaterials.buffWall, [SOUTH_X - 0.6, y2 + DOOR_HEIGHT, -101.21], [SOUTH_X, AW1924_PARAPET_Y, Z1]);
   boxAt(kit, areaMaterials.buffWall, [SOUTH_X, MAIN_FLOOR_Y + 14.3, COURT.minZ], [SOUTH_X + 0.6, AW1924_PARAPET_Y, COURT.maxZ]);
   // The 1980 end wall encases the south ends of the old cornice and coping.
   boxAt(kit, palette.limestoneDark, [SOUTH_X + 0.02, AW1924_ROOF_Y - 0.5, Z0 - 0.15], [X1 + 0.15, AW1924_ROOF_Y - 0.2, Z0 + 0.1]);
@@ -101,6 +114,8 @@ function rooms(kit: Kit): void {
   const base = LEVELS[2] ?? MAIN_FLOOR_Y;
   const top = base + STOREY - 0.35;
   boxAt(kit, areaMaterials.concrete, [MINIATURES.minX, base, MINIATURES.minZ], [X1 - T, AW_SECOND_FLOOR_Y, MINIATURES.maxZ]);
+  // Keep the top of the two bays flush with the raised gallery, as in 754.
+  boxAt(kit, areaMaterials.concrete, [SOUTH_X, base, -103.62], [105.85, AW_SECOND_FLOOR_Y, Z1 - T]);
   for (const [x0, z0, x1, z1] of ROOMS) {
     const along = Math.abs(x1 - x0) > Math.abs(z1 - z0);
     boxAt(kit, areaMaterials.roomPlaster, along ? [Math.min(x0, x1), base, z0 - 0.08] : [x0 - 0.08, base, Math.min(z0, z1)], along ? [Math.max(x0, x1), top, z0 + 0.08] : [x0 + 0.08, top, Math.max(z0, z1)]);

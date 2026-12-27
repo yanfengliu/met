@@ -73,6 +73,8 @@ export function plainDisplayOf(entry: PlaceholderEntry): Display {
   // In the Schastey room a side chair's first height is that of the seat. The full chairs stand on the floor (scripts/forms/things-shaped.ts).
   if (entry.id === 20498 || entry.id === 20499) return { entry: { ...entry, display: 'floor' } };
   if (entry.id === ORGAN) return { entry: { ...entry, display: 'floor' }, form: (organForm ??= organBody()) };
+  // The Boltons' window keeps the recorded height and width. Estimate only the depth of the tracery and glazing.
+  if (entry.id === 7874 && entry.sizeFrom.d === 'estimate') return { entry: { ...entry, size: { ...entry.size, d: 0.16 } } };
   if (entry.id === LION_CUB) return { entry, form: lionCub() };
   if (entry.id === RAEMKAI) return { entry, form: canvas(), parts: CHAPEL };
   if (entry.id === PERNEB) return { entry: { ...entry, display: 'floor', size: TOMB }, form: facade() };

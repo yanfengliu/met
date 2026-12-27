@@ -11,6 +11,28 @@ import { americanWing1924Steps, rocheNorthSteps } from './index.js';
 import { BANK_DOOR_Z, BANK_FRONT_X } from './plan.js';
 import { CENTRES } from './standards.js';
 
+// The door and the two returns of the floor-2 gallery come from the map.
+it('opens from 703 onto the upper gallery and guards the lower landing', () => {
+  const probe = new Probe(new Timeline([...americanWing1924Steps, ...rocheNorthSteps]));
+  // Below 703 the opening to the east passage reaches the corner of 730.
+  for (const z of [-102.4, -101.45, -101.01, -99.85, -98.45]) {
+    expect(probe.cast(93.48, 6.42, z, 'x', 1, 1.45), String(z)).toBeNull();
+    expect(probe.cast(93.48, 8.63, z, 'x', 1, 1.45)?.name, String(z)).toBe('rn-buffWall');
+  }
+  expect(probe.cast(93.48, 6.42, -97.2, 'x', 1, 1.45)?.name).toBe('rn-buffWall');
+  for (const z of [-101.18, -100.43, -99.1, -98.92]) {
+    expect(probe.cast(93.4, 15.71, z, 'x', 1, 1.6), String(z)).toBeNull();
+    expect(probe.cast(93.4, 16.9, z, 'x', 1, 1.6)?.name, String(z)).toBe('rn-buffWall');
+  }
+  for (const z of [-101.31, -98.74]) expect(probe.cast(93.4, 15.71, z, 'x', 1, 1.6)?.name).toBe('rn-buffWall');
+  for (const x of [62, 77, 92]) {
+    expect(probe.cast(x, 14.71, -103.94, 'z', 1, 1)?.name).toBe('rn-clearGlass');
+    expect(probe.cast(x, 15.71, -103.94, 'z', 1, 1)).toBeNull();
+  }
+  expect(probe.cast(56.28, 10.61, -104.1, 'z', 1, 0.7)?.name).toBe('rn-clearGlass');
+  expect(probe.cast(58.2, 14.71, -117, 'x', 1, 1)?.name).toBe('rn-clearGlass');
+});
+
 // P5 shows the two rakes joined and a clear view over the glass at both balcony edges.
 it('carries the marble across the ridge and guards both west galleries', () => {
   const probe = new Probe(new Timeline([...americanWing1924Steps, ...rocheNorthSteps]));

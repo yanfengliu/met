@@ -17,7 +17,7 @@ import { furnitureOf } from './furniture.js';
 import { FLOOR_MAPS, polygonHolds } from './index.js';
 import { FINISH } from './levels.js';
 import { HALLS } from './room-finishes.js';
-import { alongWalls, benchesOf, fair, floorsOf, hangRows, hides, inLines, waysIn, type Bench, type Desk, type Hides, type Work } from './room-hang.js';
+import { alongWalls, benchesOf, fair, floorsOf, footprint, hangRows, hides, inLines, waysIn, type Bench, type Desk, type Hides, type Work } from './room-hang.js';
 import { doorsOf } from './room-openings.js';
 import { BUILT, type Room as Built } from './room-table.js';
 import { facesOf } from './room-types.js';
@@ -238,7 +238,8 @@ export function arrange(site: Site, gallery: Gallery, all: readonly PlaceholderE
     if (placements.length > 0 || all.length === 0) benches = benchesOf(built, doorsOf(gallery.number), y, stood(), (b) => !used.some((u) => u.box.intersectsBox(b)) && contains(gallery, b) && clear(b, y, doors, true) && !room.intersects(b));
   } else {
     searchWalls(gallery, room, rails(room, y), hung, desk);
-    searchFloor(gallery, room, candidates, standing, desk, used);
+    const loose = balconyCases(gallery.number, standing, desk);
+    searchFloor(gallery, room, candidates, loose, desk, used);
   }
   const done = new Set(placements.map((p) => p.id));
   return { placements, left: all.filter((e) => !done.has(e.id)).map((e) => e.id), benches };
@@ -321,6 +322,30 @@ function searchWalls(gallery: Gallery, room: Room, runs: Rail[], hung: readonly 
       }
     }
   }
+}
+
+// The upper walk turns from 706 across the loggia (705) and on to 703
+// through 704. Keep the centre clear with cases by the glass in 705,
+// away from the two stair bays on the map, and against the east wall in 704.
+function balconyCases(number: string, rows: readonly Work[], desk: Desk): readonly Work[] {
+  if (number !== '704' && number !== '705') return rows;
+  const east = number === '704';
+  const cases = rows.filter((work) => work.entry.id !== 7874);
+  const width = cases.reduce((sum, work) => sum + work.size.x, 0);
+  const gap = ((east ? 33.2 : 22) - width) / Math.max(cases.length - 1, 1);
+  let edge = east ? 57.5 : -126.58;
+  return rows.filter((work) => {
+    // On the court side of the aisle the glass roof is high enough for the Boltons' window.
+    const glass = work.entry.id === 7874;
+    const centre = edge + work.size.x / 2;
+    if (!glass) edge += work.size.x + gap;
+    const [x, z, turn] = glass ? [74.25, -101.96, 0] as const
+      : east ? [centre, -97.13, 2] as const : [58.05, centre, -1] as const;
+    const box = footprint(work, turn, x, z, desk.floor);
+    if (!desk.fits(box, false)) return true;
+    desk.put(work, { x, z, facing: turn * Math.PI / 2 }, box);
+    return false;
+  });
 }
 
 /** Stand each work where most is free round it, in the ways in from the doors (`lanes`) last, or with `strict` not at all, and give back those without a place or that hide the room wherever they stand. */

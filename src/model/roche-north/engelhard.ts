@@ -131,13 +131,31 @@ function westBalconies(kit: Kit): void {
   for (const y of [AW_MEZZANINE_Y, AW_SECOND_FLOOR_Y]) {
     boxAt(kit, areaMaterials.concrete, [COURT.southX, y - 0.4, rear], [AW_STAIR.landingX, y, WEST_EDGE]);
     boxAt(kit, areaMaterials.concrete, [AW_STAIR.landingX, y - 0.4, AW1924.minZ], [end, y, WEST_EDGE]);
-    // Only the mezzanine continues round the south end over the loggia.
-    const start = y === AW_MEZZANINE_Y ? COURT.minX - 0.03 : COURT.southX;
+    // The upper gallery returns across the court over the loggia.
+    const start = COURT.minX - 0.13;
     boxAt(kit, areaMaterials.whiteSteel, [start, y - 0.55, WEST_EDGE - 0.08], [end, y + 0.02, WEST_EDGE + 0.04]);
     glassFront(kit, start, WEST_EDGE - 0.1, end, WEST_EDGE - 0.1, y);
     // A narrow well between the balconies and the park glass.
     glassFront(kit, COURT.southX, rear + 0.1, AW_STAIR.landingX, rear + 0.1, y);
   }
+}
+
+/** P5 puts the gallery along the east walk at the upper of the two western
+ * levels. Continue it across the south end of the court as on map floor 2. */
+function topGalleries(kit: Kit): void {
+  const { concrete, whiteSteel } = areaMaterials;
+  const y = AW_SECOND_FLOOR_Y;
+  const edge = COURT.minX - 0.03;
+  const end = AW1924.minX - 0.6;
+  // Gallery 705 between the upper western balcony and 704.
+  boxAt(kit, concrete, [COURT.southX, y - 0.4, WEST_EDGE], [edge, y, EAST_EDGE]);
+  boxAt(kit, whiteSteel, [edge - 0.08, y - 0.55, WEST_EDGE], [edge + 0.04, y + 0.02, EAST_EDGE]);
+  glassFront(kit, edge - 0.1, WEST_EDGE - 0.1, edge - 0.1, EAST_EDGE + 0.1, y);
+  // Gallery 704 meets the 1980 slab and the back of the bank at the north end.
+  boxAt(kit, concrete, [COURT.southX, y - 0.4, EAST_EDGE], [BANK_FRONT_X, y, AW_EAST_Z]);
+  boxAt(kit, concrete, [BANK_FRONT_X, y - 0.4, EAST_EDGE], [end, y, AW1924.maxZ]);
+  boxAt(kit, whiteSteel, [edge, y - 0.55, EAST_EDGE - 0.04], [end, y + 0.02, EAST_EDGE + 0.08]);
+  glassFront(kit, edge - 0.1, EAST_EDGE + 0.1, end, EAST_EDGE + 0.1, y);
 }
 
 function colonnades(kit: Kit): void {
@@ -148,10 +166,7 @@ function colonnades(kit: Kit): void {
     post(kit, areaMaterials.whiteSteel, x, CAFE_WEST_ROW_Z, F, AW_SECOND_FLOOR_Y, 0.42);
   }
   westBalconies(kit);
-  const y = AW_MEZZANINE_Y;
-  boxAt(kit, areaMaterials.concrete, [COURT.southX, y - 0.4, EAST_EDGE], [BANK_FRONT_X, y, AW_EAST_Z]);
-  boxAt(kit, areaMaterials.whiteSteel, [COURT.southX, y - 0.55, EAST_EDGE - 0.04], [BANK_FRONT_X, y + 0.02, EAST_EDGE + 0.08]);
-  glassFront(kit, COURT.southX, EAST_EDGE + 0.1, BANK_FRONT_X, EAST_EDGE + 0.1, y);
+  topGalleries(kit);
   balconyStairs(kit);
 }
 
@@ -180,6 +195,8 @@ function balconyStairs(kit: Kit): void {
   const edge = COURT.southX + 1.6, back = WEST_EDGE + 4;
   boxAt(kit, concrete, [edge, y - 0.4, WEST_EDGE], [COURT.minX - 0.03, y, EAST_EDGE]);
   boxAt(kit, concrete, [COURT.southX, y - 0.4, back], [edge, y, EAST_EDGE]);
+  // The lower landing ends above the loggia, with no balcony to the east.
+  glassFront(kit, COURT.southX, EAST_EDGE - 0.08, COURT.minX - 0.03, EAST_EDGE - 0.08, y);
   glassFront(kit, edge + 0.05, WEST_EDGE, edge + 0.05, back, y);
   glassFront(kit, COURT.southX, back + 0.05, edge + 0.05, back + 0.05, y);
   // Keep the lower end clear of Northrop's window and the case beside it.

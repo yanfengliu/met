@@ -109,8 +109,8 @@ describe('the hang in numbered galleries', () => {
     expect(CATALOGUE.filter((e) => records.has(e.id))).toEqual([]);
     const required = new Set(GALLERY_OBJECTS.map((e) => e.gallery));
     const populated = new Set(placed.map((id) => records.get(id)?.gallery));
-    // 302 is filled under the staircase. 705 has no upper floor in the current model.
-    expect([...required].filter((g) => !populated.has(g)).sort()).toEqual(['302', '705']);
+    // Gallery 302 still lacks a space below the Grand Staircase.
+    expect([...required].filter((g) => !populated.has(g)).sort()).toEqual(['302']);
     expect(visits.map((v) => v.number)).toEqual([...populated, '153', '700'].sort());
     expect(partitions.size).toBe(PLACED.filter((p) => p.panel).length);
     const stats = new Timeline(galleryDisplaySteps).stats();
