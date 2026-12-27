@@ -4,11 +4,13 @@
  * some bare and some in purple flower, a round table and blue parasols, the low lift house, and under its south-west corner the lounge's dark glass wall. It stands on a
  * solid body over the galleries' roof. Estimates include the parapets toward the Rockefeller Wing and 80th Street, the seating and what the trees and the lift house hide.
  */
-import { Vector3 } from 'three';
+import { Matrix4, Vector3 } from 'three';
 
+import { grow, limbs } from '../../planting/branches.js';
 import type { PlantedShape } from '../../planting/plants.js';
 import { ROOF_GARDEN_Y } from '../frame.js';
-import type { V3 } from '../lib/index.js';
+import { MeshBuilder, type V3 } from '../lib/index.js';
+import { tubeInto } from '../lib/organic.js';
 import { COVER } from './fabric.js';
 import type { Roof } from './sheets.js';
 
@@ -55,21 +57,6 @@ function hedge(roof: Roof, [ax, az]: readonly [number, number], [bx, bz]: readon
   roof.sheet(COVER.buff, plan(FLOOR + 0.55, width / 2 + 0.1, 0), 0.55, COVER.terrace).sheet(COVER.box, plan(FLOOR + 1.7, width / 2, -0.12), 1.15, COVER.hedgeSide);
 }
 
-/** A limb of three sides from one point to another, closed at both ends. */
-function limb(roof: Roof, a: Vector3, b: Vector3, from: number, to: number): void {
-  const along = b.clone().sub(a).normalize();
-  const u = new Vector3(Math.abs(along.y) > 0.9 ? 1 : 0, Math.abs(along.y) > 0.9 ? 0 : 1, 0).cross(along).normalize();
-  const v = along.clone().cross(u);
-  const ring = (p: Vector3, r: number): V3[] => [0, 1, 2].map((k) => {
-    const turn = (2 * Math.PI * k) / 3;
-    const q = p.clone().addScaledVector(u, r * Math.cos(turn)).addScaledVector(v, r * Math.sin(turn));
-    return [q.x, q.y, q.z];
-  });
-  const [low, high] = [ring(a, from), ring(b, to)];
-  roof.face(COVER.bark, high).face(COVER.bark, [...low].reverse());
-  low.forEach((p, k) => roof.face(COVER.bark, [p, low[(k + 1) % 3] ?? p, high[(k + 1) % 3] ?? p, high[k] ?? p]));
-}
-
 /** A shallow stone edge round the soil. The small beds at the eight stems are estimates, kept low beside the chairs. */
 function treeBed(roof: Roof, x: number, z: number): void {
   roof.box(COVER.gravel, x - 0.3, FLOOR, z - 0.3, x + 0.3, FLOOR + 0.012, z + 0.3);
@@ -79,17 +66,41 @@ function treeBed(roof: Roof, x: number, z: number): void {
   }
 }
 
-/** A small tree without leaves: a stem that parts three times, each part leaning farther out. */
-function bare(roof: Roof, x: number, z: number, height: number, turn: number): void {
-  const grow = (from: Vector3, lean: number, way: number, length: number, thick: number, left: number): void => {
-    const to = from.clone().add(new Vector3(Math.sin(lean) * Math.cos(way), Math.cos(lean), Math.sin(lean) * Math.sin(way)).multiplyScalar(length));
-    limb(roof, from, to, thick, thick * 0.62);
-    if (left === 0) return;
-    const parts = left === 1 ? 2 : 3;
-    for (let k = 0; k < parts; k += 1) grow(to, Math.min(1.25, lean * 0.7 + 0.42 + 0.08 * ((k * 7 + left) % 3)), way + (2 * Math.PI * k) / parts + 0.9 * left + 0.35 * k, length * (0.74 - 0.05 * k), thick * 0.55, left - 1);
-  };
+/** Four of the little trees are bare [R12]. Their branch patterns are estimates. Keep each crown's span and height above its bed. */
+function bare(roof: Roof, x: number, z: number, [width, height, depth]: V3, turn: number, seed: number): void {
   treeBed(roof, x, z);
-  grow(new Vector3(x, FLOOR, z), 0.06, turn, height * 0.36, 0.1, 3);
+  const tree = grow({
+    seed, height, spread: Math.max(width, depth), clear: Math.max(2.12, 0.46 * height),
+    outline: (t) => Math.sqrt(Math.max(0, 1 - ((t - 0.42) / 0.67) ** 2)),
+    clumps: 11, points: 125, step: 0.052 * height, leader: 0.13, lift: 0.47, girth: 0.076, plump: 0.68,
+    off: [0.1 * Math.cos(turn), 0.1 * Math.sin(turn)],
+  });
+  // Shoots rise a little toward the sky. Carry that rise through the whole fork so its branches still meet.
+  const at = (n: number): Vector3 => new Vector3().fromArray(tree.at, 3 * n);
+  const points: Vector3[] = [];
+  for (const [n, from] of tree.from.entries()) {
+    const point = at(n);
+    const start = points[from];
+    if (start) {
+      const run = point.clone().sub(at(from));
+      point.y = start.y + 0.64 * run.y + 0.36 * run.length();
+    }
+    points.push(point);
+  }
+  // Keep every joint on the exposed wood. Each side branch starts just inside its parent at its own thickness.
+  const wood = new MeshBuilder();
+  for (const { joints } of limbs(tree)) {
+    const path = joints.map((n) => points[n] ?? at(n));
+    const radii = joints.map((n) => tree.radius[n] ?? 0.005);
+    const stem = joints[0] === 0;
+    if (!stem) radii[0] = 1.08 * (radii[1] ?? 0.005);
+    tubeInto(wood, path, radii, stem ? 7 : (radii[0] ?? 0) >= 0.024 ? 4 : 3);
+  }
+  const geometry = wood.build();
+  const box = geometry.boundingBox;
+  if (box === null) throw new Error('Missing bounds on a bare tree');
+  const size = box.getSize(new Vector3());
+  roof.add(COVER.bark, geometry, new Matrix4().makeScale(width / size.x, height / box.max.y, depth / size.z).setPosition(x, FLOOR, z));
 }
 
 /** The sprays of CANTOR in src/planting/kinds.ts, measured at rest in metres. Quarter turns keep the same spread along both axes. */
@@ -110,10 +121,11 @@ export const CANTOR_PLANTS: readonly PlantedShape[] = [
 function planting(roof: Roof): void {
   for (const [a, b, width] of HEDGES) hedge(roof, a, b, width);
   for (const { x, z } of CANTOR_PLANTS) treeBed(roof, x, z);
-  bare(roof, -98.3, -123.4, 5.6, 0.4);
-  bare(roof, -109.3, -119.4, 5.3, 1.9);
-  bare(roof, -113, -122.4, 6.1, 3.4);
-  bare(roof, -120.4, -112.9, 4.4, 5.1);
+  // Width, height and depth in metres, measured on the original outlines.
+  bare(roof, -98.3, -123.4, [3.2, 4.512, 2.762], 0.4, 149);
+  bare(roof, -109.3, -119.4, [2.618, 4.27, 3.049], 1.9, 112);
+  bare(roof, -113, -122.4, [3.513, 4.914, 3.045], 3.4, 124);
+  bare(roof, -120.4, -112.9, [2.169, 3.547, 2.521], 5.1, 121);
 }
 
 /** The round table in exterior.md [R12]. The frame and the chairs' slats are estimates. */
