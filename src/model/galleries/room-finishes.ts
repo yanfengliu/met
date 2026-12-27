@@ -216,7 +216,8 @@ give(british('#8f9b87', '#e8e5da', { ornament: 'plaster', ceiling: '#8f9b87' }),
 give(british('#7f8f9b', '#dedbd0'), 516);
 // 520 and 521, the long galleries of the oldest wings (E).
 give(sculpture('#b9b1a1', { floor: slabs('#8d8579', '#5f584e', [0.9, 0.6]) }), 520);
-give(sculpture('#7f9bab', { height: 6.28 }), 521); // E: the della Robbia's own blue, paler; its ceiling under the floor above, round two open stairs
+// Only the thin finish over the floor and the gallery text. Match the warm grey and dark paving in ../core/vaux-stairs.ts (#60–62).
+give(sculpture('#8c8377', { height: 6.28, floor: slabs('#64564a', '#483b32', [0.9, 0.6]) }), 521);
 give(boiserie('#c9cdbd', '#e9e6d8'), 522, 523); // #218: the Hôtel Lauzun, off-white in one tone
 give(strong('#33475f', { floor: PARQUET, trim: '#c9c1ab' }), 524); // E
 give(boiserie('#e3dfd0', GILT), 525, 531, 547); // #218: the Hôtel de Varengeville, ivory and gold; 531 and 547 E

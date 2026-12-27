@@ -49,7 +49,7 @@ function roomView(gallery: Gallery, entries: readonly PlaceholderEntry[], placem
   const works = placements.flatMap((at) => {
     const entry = entries.find((e) => e.id === at.id);
     const object = entry && piecesOf(displayOf(entry), at)[0];
-    return entry && object ? [{ id: at.id, entry, point: new Vector3(0, 0.5, 0).applyMatrix4(object.matrix) }] : [];
+    return entry && object ? [{ id: at.id, facing: at.facing, entry, point: new Vector3(0, 0.5, 0).applyMatrix4(object.matrix) }] : [];
   });
   const sees = (eye: Vector3, point: Vector3, id: number, far: number): boolean => {
     const hit = picker.hit(new Ray(eye, point.clone().sub(eye).normalize()), { throughTransparent: true, far });
@@ -63,12 +63,14 @@ function roomView(gallery: Gallery, entries: readonly PlaceholderEntry[], placem
     body.max.set(x + r, y + BODY.height + 0.02, z + r);
     if (!inside(gallery, x, z) || !room.supported(body, y) || room.intersects(body)) return [];
     const toMiddle = middle.clone().sub(eye).setY(0).normalize();
-    return works.flatMap(({ id, entry, point }) => {
+    return works.flatMap(({ id, facing, entry, point }) => {
       const way = point.clone().sub(eye);
       const distance = way.length();
       if (distance < REACH.least || distance > REACH.most) return [];
       const [flat, pitch] = [way.clone().setY(0).normalize(), Math.abs(way.y) / distance];
       if (pitch > 0.24) return [];
+      // The crosshair alone cannot tell a relief from its blank back. Keep at least a third of the front in projection.
+      if (-flat.x * Math.sin(facing) - flat.z * Math.cos(facing) < 1 / 3) return [];
       const shown = entry.grid !== undefined || sampledWallWork(entry) ? 0.5 : displayOf(entry).form ? 0.3 : 0;
       return [{ eye, point, id, flat, value: bonus + shown + 1.6 * flat.dot(toMiddle) - 3 * pitch + 0.1 * distance }];
     });

@@ -6,6 +6,7 @@ import { Box3, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { collectStep } from '../../build/kit.js';
+import { WEST_LAMPS } from '../core/vaux-west-lights.js';
 import { MAIN_FLOOR_Y } from '../frame.js';
 import { COURT_DOORS, COURT_WALL, COURT_X0, courtOpenings } from '../roche-south/kravis.js';
 import { RoomJoints } from './room-joints.js';
@@ -72,6 +73,19 @@ describe('joints of the flat gallery finishes', () => {
       }
     }
     expect(gaps).toEqual([]);
+
+    // A ceiling fitted to the lowest tread of 521 used to cut the landing off at chest height.
+    // Keep the full height below both rows of spots, the stair lights and the three arches to the Lehman Wing.
+    const ceilings = directions.get('y-') ?? [];
+    const blocked = (x: number, y: number, z: number): boolean =>
+      ceilings.some((p) => p.u0 < x && x < p.u1 && p.v0 < z && z < p.v1 && MAIN_FLOOR_Y < p.at && p.at < y);
+    expect.soft(WEST_LAMPS.filter(({ x, y, z }) => blocked(x, y, z))).toHaveLength(0);
+    for (const x of [-10, 10]) expect.soft(blocked(x, MAIN_FLOOR_Y + 6.3, -128.3), String(x)).toBe(false);
+    const lintels = directions.get('z+') ?? [];
+    for (const x of [-5.8, 0, 5.8]) {
+      const cut = lintels.some((p) => Math.abs(p.at + 135.03) < 0.02 && p.u0 < x && x < p.u1 && p.v0 < MAIN_FLOOR_Y + 5.79 && p.v1 > MAIN_FLOOR_Y);
+      expect.soft(cut, String(x)).toBe(false);
+    }
 
     // The level ceiling used to cross the crowns of the arches, above the rays that read the doorways.
     const court = COURT_X0 - COURT_WALL;

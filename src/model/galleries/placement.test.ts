@@ -195,6 +195,19 @@ describe('the hang in numbered galleries', () => {
     expect(failures).toEqual([]);
   });
 
+  it('shows at least a third of the width of the front of the selected work across each fitted room', () => {
+    // In 521 a clear sightline used to land on the blank back of the della Robbia tondo.
+    const edgeOn: string[] = [];
+    for (const { number, id, eye, target } of visits) {
+      if (!BUILT.has(number)) continue;
+      const at = PLACED.find((p) => p.id === id);
+      if (!at) throw new Error('No featured work in ' + number);
+      const x = eye[0] - target[0], z = eye[2] - target[2];
+      if (x * Math.sin(at.facing) + z * Math.cos(at.facing) < Math.hypot(x, z) / 3) edgeOn.push(number);
+    }
+    expect(edgeOn).toEqual([]);
+  });
+
   it('puts the real walker at each gallery view, standing in the room and looking at the named work', () => {
     const world = new CollisionWorld(new GeometryBvhs());
     world.build(collisionMeshes(built.steps));

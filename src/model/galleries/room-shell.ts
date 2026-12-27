@@ -129,7 +129,8 @@ function linings(joints: RoomJoints): void {
   for (const lining of LININGS) {
     const [axis, at, side, from, to, name, holes] = lining;
     const room = BUILT.get(name);
-    if (room === undefined) continue;
+    // The west pavilion already has its own plaster and stone arches (../core/vaux-stairs.ts).
+    if (room === undefined || name === '521') continue;
     const { row, floor } = room;
     const top = room.height + OVER;
     const front = at + side * LINING;
@@ -235,7 +236,8 @@ function build(kit: Kit): void {
     for (const [x0, z0, x1, z1, , sides] of room.parts) {
       joints.level('floor', room.row, KIND.floor, room.floor + floorLift(room.name), x0, z0, x1, z1, sides);
     }
-    ceilings(kit, joints, room);
+    // Its sloping stairs and half landings need the stepped ceilings in the pavilion itself.
+    if (room.name !== '521') ceilings(kit, joints, room);
   }
   partitions(joints);
   linings(joints);
