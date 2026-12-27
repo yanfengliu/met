@@ -7,6 +7,7 @@ import type { WebGLProgramParametersWithUniforms } from 'three';
 
 import { exhibitLamp } from '../collection/exhibit-light.js';
 import { grainTile } from '../finish-grain.js';
+import { CRYPT, STAIR_OUTER_X } from '../hunt/dims.js';
 import { sheet } from '../lib/sheet.js';
 import { four, HEAD } from './pen.js';
 import { FLOOR, PATTERNS } from './tones.js';
@@ -26,6 +27,77 @@ const patterns = /* glsl */ `
     float off = abs(fract(at + .5) - .5) * size;
     return (1. - smoothstep(wide - soft, wide + soft, off)) * min(1., wide / soft);
   }
+
+  // Signed fraction along a half ellipse, from -.5 to .5. The first three harmonics of arc length in
+  // q = (a - b) / (a + b) keep even the shallow aisle arch within 2% of equal spacing on the curve.
+  float cryptArc(vec2 uv, vec2 radii) {
+    vec2 d = normalize(uv);
+    float q = (radii.x - radii.y) / (radii.x + radii.y), q2 = q * q, c = 1. - 2. * d.x * d.x;
+    float correction = q * (1. - q2 * (.125 + q2 / 64.)) + c * q2 * (-.25 + q2 / 16.)
+      + (4. * c * c - 1.) * q2 * q * (.125 - .0390625 * q2) / 3.;
+    return (atan(d.x, max(d.y, 1e-6)) + d.x * d.y * correction / (1. + q2 * (.25 + q2 / 64.))) / 3.14159265;
+  }
+
+  // The brick surfaces in crypt.ts. Return position in brick lengths and courses, and metres to the outer bed of an arch.
+  vec3 cryptBond(vec3 p, vec3 face) {
+    p.y -= ${FLOOR.toFixed(3)};
+    const float span = ${((CRYPT.x - 0.004) / 3).toFixed(7)};
+    const float door = ${CRYPT.spring.toFixed(3)}, aisle = 2.05, vault = 2.72;
+    // Fit 23, 4 and 9 courses between the floor and successive spring lines. Each successive slope is steeper.
+    float row = max(p.y * (23. / door), 23. + (p.y - door) * (4. / (aisle - door)));
+    row = max(row, 27. + (p.y - aisle) * (9. / (vault - aisle)));
+    vec3 bond = vec3((abs(face.x) > .5 ? p.z : p.x) / .215, row, .25);
+
+    // Three barrels. The longest edges of these bricks follow the length of each vault.
+    if (p.y > vault - .01 && abs(p.x) <= ${CRYPT.x.toFixed(3)} && face.y < -.05) {
+      float bay = clamp(floor(.5 * p.x / span + .5), -1., 1.);
+      vec2 axes = vec2(span, .5);
+      float turn = cryptArc(vec2(p.x - 2. * bay * span, p.y - vault) / axes, axes);
+      return vec3(p.z / .215, 36. + 38. * (turn + .5 + bay), .25);
+    }
+    // Behind the apse the wall goes round in plan. Carry the same bond onto the two straight ends.
+    const float back = ${(CRYPT.west + 0.01).toFixed(2)};
+    if (p.z < back + 2.36 && face.z > .01) {
+      vec2 axes = vec2(2.57, 2.35);
+      float turn = cryptArc(vec2(p.x, p.z - back) / axes, axes);
+      bond.x = (7.732 * turn + sign(p.x) * max(abs(p.x) - axes.x, 0.)) / .215;
+      return bond;
+    }
+
+    // Round doorways through the stair walls and segmental openings through the two thinner dividers.
+    bool entry = abs(p.x) > 2.;
+    float radius = p.x < 0. ? ${CRYPT.south.toFixed(3)} : ${CRYPT.north.toFixed(3)};
+    vec2 axes = entry ? vec2(radius) : vec2(1.89, .57);
+    vec2 head = p.zy - (entry ? vec2(${CRYPT.z.toFixed(3)}, door) : vec2(-51.36, aisle));
+    if (head.y < 0. || abs(head.x) > axes.x + .26 || head.y > axes.y + .26) return bond;
+    vec2 inner = head / axes;
+    if (abs(face.x) > .9) {
+      // The projecting entrance band already has real edges. Leave the wall behind it in horizontal courses.
+      if (abs(p.x) > ${STAIR_OUTER_X.toFixed(3)}) {
+        if (abs(p.x) < ${(STAIR_OUTER_X + 0.07).toFixed(3)}) return bond;
+      } else {
+        // On the room side of the door only 85 mm separate the south arch from the vault.
+        vec2 outerAxes = axes + (entry ? .075 : .215);
+        vec2 outer = head / outerAxes;
+        float b = length(outer);
+        bond.z = clamp((b - 1.) / length(outer / outerAxes), -.25, .25);
+        if (b > 1.) return bond;
+        if (!entry) {
+          // On a shallow arch the outer ellipse is wider and taller. Interpolate the offset t, then
+          // refine length(head / (axes + t)) = 1 once so that the joints run straight across the ring.
+          float a = length(inner), t = .215 * b * max(0., a - 1.) / (a - b);
+          vec2 r = axes + t, d = head / r;
+          t += .5 * (dot(d, d) - 1.) / dot(d, d / r);
+          inner = head / (axes + clamp(t, 0., .215));
+        }
+      }
+    }
+    // Odd counts put one brick astride the crown. On a divider one length spans the whole 22 cm reveal.
+    float count = entry ? (p.x < 0. ? 37. : 35.) : 55.;
+    bond.y = (entry ? 23. : 27.) + count * (.5 - abs(cryptArc(inner, axes)));
+    bond.x = entry ? p.x / .215 + .25 : sign(p.x) * 6. + .25;
+    return bond;
+  }
 `;
 
 const drawn = /* glsl */ `
@@ -33,18 +105,31 @@ const drawn = /* glsl */ `
   if (stuffKind >= ${String(PATTERNS)}) stuffKind = 0;
   vec3 stuffAxis = abs(vStuffFace);
   vec2 stuffPlace = stuffAxis.y > .65 ? vStuffAt.xz : vec2(stuffAxis.x > stuffAxis.z ? vStuffAt.z : vStuffAt.x, vStuffAt.y);
+  // Grain stays in one frame as the masonry turns the corners and rolls overhead.
+  if (stuffKind == 6) stuffPlace = vStuffAt.zy + vStuffAt.x * vec2(.93, .67);
   vec4 stuffTile = texture(stuffGrain, stuffPlace * .54);
   // Where the place jumps from one pair of axes to another a relief has to have died out, or its slope there is a line of dots. Reliefs swing about zero, so that dying out leaves no step.
   float stuffWhole = stuffAxis.y > .65 ? smoothstep(.65, .75, stuffAxis.y) : smoothstep(.65, .55, stuffAxis.y) * smoothstep(0., .22, abs(stuffAxis.x - stuffAxis.z));
   float stuffBump = 0., stuffRough = 0.;
-  if (stuffKind == 1 || stuffKind == 6) {
-    vec2 size = stuffKind == 1 ? vec2(${COURSE.map((v) => v.toFixed(2)).join(', ')}) : vec2(.215, .075);
+  if (stuffKind == 1) {
+    vec2 size = vec2(${COURSE.map((v) => v.toFixed(2)).join(', ')});
     vec2 cell = vec2(stuffPlace.x, stuffAxis.y > .65 ? stuffPlace.y : vStuffAt.y - ${FLOOR.toFixed(3)}) / size;
     cell.x += .5 * mod(floor(cell.y), 2.);
-    float seed = stuffSeed(floor(cell) + (stuffKind == 1 ? 3. : 11.));
-    float joint = stuffKind == 1 ? max(ruledAt(cell.x, size.x, .0022), ruledAt(cell.y, size.y, .0022)) : max(ruledAt(cell.x, size.x, .005), ruledAt(cell.y, size.y, .005));
-    if (stuffKind == 1) diffuseColor.rgb *= (1. + .13 * (seed - .5) + .16 * (stuffTile.r - .5)) * (1. - .34 * joint);
-    else diffuseColor.rgb = mix(diffuseColor.rgb * (1. + .5 * (seed - .5) + .3 * (stuffTile.r - .5)), vec3(.4, .35, .3), .8 * joint);
+    float seed = stuffSeed(floor(cell) + 3.);
+    float joint = max(ruledAt(cell.x, size.x, .0022), ruledAt(cell.y, size.y, .0022));
+    diffuseColor.rgb *= (1. + .13 * (seed - .5) + .16 * (stuffTile.r - .5)) * (1. - .34 * joint);
+  } else if (stuffKind == 6) {
+    vec3 bond = cryptBond(vStuffAt, vStuffFace);
+    float cloud = stuffTile.r - .5, grit = stuffTile.b - .5;
+    vec2 cell = bond.xy + vec2(.005 * cloud, .016 * cloud + .004 * grit);
+    cell.x += .5 * mod(floor(cell.y), 2.);
+    float seed = stuffSeed(floor(cell) + 11.);
+    float width = .0039 + .0018 * cloud + .0007 * grit;
+    float joint = max(ruledAt(bond.z, 1., width), max(ruledAt(cell.x, .215, width), ruledAt(cell.y, .075, width)));
+    vec3 clay = diffuseColor.rgb * (1. + .42 * (seed - .5) + .37 * cloud + .085 * grit);
+    vec3 mortar = vec3(.34, .266, .205) * (1. + .29 * cloud + .12 * grit);
+    diffuseColor.rgb = mix(clay, mortar, .66 * joint);
+    stuffRough = .07 * grit;
   } else if (stuffKind == 2) {
     diffuseColor.rgb *= 1. + .045 * (stuffTile.r - .5) + .02 * (stuffTile.b - .5);
   } else if (stuffKind == 3) {
@@ -109,6 +194,24 @@ const after = (source: string, anchor: string, code: string): string => {
   return source.replace(anchor, `${anchor}\n${code}`);
 };
 
+/** A soft indoor reflection for the metalwork, before three.js applies its specular response. */
+const mirror = /* glsl */ `
+  #if defined(USE_LIGHT_PROBES_GRID) && defined(RE_IndirectSpecular)
+    // The cases are inside the building. Across their metal, the lit vault yields to the darker sides
+    // at the horizon. A pair of openings break the band. Broader reflections soften the edges.
+    if (metalnessFactor > .3) {
+      vec3 workMirror = transformNormalByInverseViewMatrix(reflect(-geometryViewDir, geometryNormal), viewMatrix);
+      vec3 workTint = mix(fieldMean, fieldToward(workMirror), .6);
+      vec3 workGrey = vec3(dot(workTint, vec3(.2126, .7152, .0722)));
+      float blur = .056 + .62 * material.roughness;
+      float rim = smoothstep(.17 - blur, .17 + blur, abs(workMirror.y - .065));
+      float hollow = smoothstep(.87 - blur, .98 + blur, abs(dot(workMirror.xz, vec2(.8, -.6))));
+      float room = mix(.26 + 2.96 * hollow, .84 + 1.06 * smoothstep(-.63, .72, workMirror.y), rim);
+      vec3 local = room * mix(workTint, workGrey, .29);
+      radiance = mix(radiance, local, smoothstep(.3, .8, metalnessFactor));
+    }
+  #endif`;
+
 /**
  * The spot on a work, from where the exhibits' lamp stands, in the colour of the light in the room and as strong as that light: on what looks up at it a
  * work is about twice as bright as the wall behind it, as in the pictures. The page's own lamp for exhibits is four times as strong as these rooms.
@@ -119,13 +222,7 @@ const spot = /* glsl */ `
     workSpot = min(workSpot, 13. * mix(fieldMean, vec3(dot(fieldMean, vec3(.2126, .7152, .0722))), .3));
   #endif
 ${exhibitLamp('mat3(viewMatrix) * normalize(vec3(.48, .8, .36))', 'workSpot')}
-  #ifdef USE_LIGHT_PROBES_GRID
-    // Polished metal shows the lamps, which are whiter than what the walls and the floor give back of them: what it mirrors loses a quarter of its colour.
-    // The eye's white balance (../../viewer/light/eye.ts) turns silver blue where it loses more.
-    vec3 workSeen = reflectedLight.indirectSpecular / max(diffuseColor.rgb, vec3(.04));
-    vec3 workWhite = 1.2 * mix(workSeen, vec3(dot(workSeen, vec3(.2126, .7152, .0722))), .25) * diffuseColor.rgb;
-    reflectedLight.indirectSpecular = mix(reflectedLight.indirectSpecular, workWhite, smoothstep(.3, .8, metalnessFactor));
-  #endif`;
+`;
 
 /** How strongly what glows does, in the page's unit of light, 10,000 lux on white, and old glass with a lamp behind it, whose colours must hold. */
 const [GLOW, PANE] = ['1.15', '.13'] as const;
@@ -146,7 +243,10 @@ function stuffed(name: string, works: boolean): MeshStandardMaterial {
     fragment = after(fragment, '#include <metalnessmap_fragment>', `metalnessFactor = vStuff.y * 255. < ${(PATTERNS - 0.5).toFixed(1)} ? 0. : vStuff.y;`);
     fragment = after(fragment, '#include <normal_fragment_maps>', bent);
     fragment = after(fragment, '#include <emissivemap_fragment>', `if (stuffKind == 9) totalEmissiveRadiance += ${GLOW} * diffuseColor.rgb;\nif (stuffKind == 11) totalEmissiveRadiance += ${PANE} * diffuseColor.rgb;`);
-    if (works) fragment = after(fragment, '#include <lights_fragment_end>', spot);
+    if (works) {
+      fragment = after(fragment, '#include <lights_fragment_maps>', mirror);
+      fragment = after(fragment, '#include <lights_fragment_end>', spot);
+    }
     shader.vertexShader = vertex;
     shader.fragmentShader = patterns + fragment;
   };
