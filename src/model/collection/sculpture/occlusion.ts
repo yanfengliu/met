@@ -22,15 +22,16 @@ export function raster(x: Float32Array, y: Float32Array, z: Float32Array, index:
   depth.fill(-Infinity);
   for (let i = 0; i < index.length; i += 3) {
     const ia = index[i] ?? 0, ib = index[i + 1] ?? 0, ic = index[i + 2] ?? 0;
-    const ax = x[ia] ?? 0, ay = y[ia] ?? 0, az = z[ia] ?? 0;
-    const bx = x[ib] ?? 0, by = y[ib] ?? 0, bz = z[ib] ?? 0;
-    const cx = x[ic] ?? 0, cy = y[ic] ?? 0, cz = z[ic] ?? 0;
+    const ax = x[ia] ?? 0, ay = y[ia] ?? 0;
+    const bx = x[ib] ?? 0, by = y[ib] ?? 0;
+    const cx = x[ic] ?? 0, cy = y[ic] ?? 0;
     const dx = bx - ax, dy = by - ay, ex = cx - ax, ey = cy - ay;
     const area = dx * ey - dy * ex;
     if (area <= .00001) continue;
     const left = Math.max(0, Math.ceil(Math.min(ax, bx, cx))), right = Math.min(size - 1, Math.floor(Math.max(ax, bx, cx)));
     const bottom = Math.max(0, Math.ceil(Math.min(ay, by, cy))), top = Math.min(size - 1, Math.floor(Math.max(ay, by, cy)));
     if (left > right || bottom > top) continue;
+    const az = z[ia] ?? 0, bz = z[ib] ?? 0, cz = z[ic] ?? 0;
     const u = (bz - az) / area, v = (cz - az) / area;
     for (let row = bottom; row <= top; row++) {
       let b = (left - ax) * ey - (row - ay) * ex;
@@ -88,11 +89,12 @@ export function incidentSky({ mesh }: Sculpture, samples: number, size: number):
       z[j] = dx * px + h * py + dz * pz;
     }
     raster(x, y, z, index, size, depth);
+    const lamp = Math.max(0, dx * KEY[0] + h * KEY[1] + dz * KEY[2]);
+    const light = 1 + .36 * h + 3.8 * lamp ** 6;
     for (let j = 0; j < n; j++) {
       const f = (normal[3 * j] ?? 0) * dx + (normal[3 * j + 1] ?? 0) * h + (normal[3 * j + 2] ?? 0) * dz;
       if (f <= 0) continue;
-      const lamp = Math.max(0, dx * KEY[0] + h * KEY[1] + dz * KEY[2]);
-      const w = f * (1 + .36 * h + 3.8 * lamp ** 6);
+      const w = f * light;
       weight[j] = (weight[j] ?? 0) + w;
       const k = Math.round(y[j] ?? 0) * size + Math.round(x[j] ?? 0);
       const gap = (depth[k] ?? -Infinity) - (z[j] ?? 0);

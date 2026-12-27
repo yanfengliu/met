@@ -276,8 +276,9 @@ export class Field {
   /**
    * Those of the first `n` masses of `list` that can still matter within `r` of a point, into `out`, which may be `list` itself. A fillet is as wide as the later of its
    * two masses asks, so the list is read from its end. A mass's own distance changes by hardly more than a metre a metre, but for its displacement; tapered ones stay.
+   * If supplied, `distances` must come from evalList for this same list and point.
    */
-  sift(list: Int32Array, n: number, x: number, y: number, z: number, r: number, out: Int32Array): number {
+  sift(list: Int32Array, n: number, x: number, y: number, z: number, r: number, out: Int32Array, distances?: Float64Array): number {
     let first = n;
     let wide = 0;
     for (let q = n - 1; q >= 0; q--) {
@@ -285,7 +286,8 @@ export class Field {
       if (this.op[i] === UNION && this.kind[i] !== HALF && this.tp[i * 6 + 4] === 0) {
         const k = this.k[i] ?? 0;
         const widest = k > wide ? k : wide;
-        if (this.mass(i, x, y, z) > 1.05 * r + 1.45 * widest + 2 * (this.reach[i] ?? 0)) continue;
+        const distance = distances?.[i] ?? this.mass(i, x, y, z);
+        if (distance > 1.05 * r + 1.45 * widest + 2 * (this.reach[i] ?? 0)) continue;
         wide = widest;
       }
       out[--first] = i;
@@ -387,23 +389,26 @@ export class Field {
     return d;
   }
 
-  /** The signed distance at a point, from the masses listed in `list[0..n)` (in their own order). */
-  evalList(list: Int32Array, n: number, x: number, y: number, z: number): number {
+  /** The signed distance at a point, from the masses in `list[0..n)` in order. Optionally retain each joined mass's distance by index for sift. */
+  evalList(list: Int32Array, n: number, x: number, y: number, z: number, distances?: Float64Array): number {
     this.evals++;
     let d = 1e9;
     let body = 1e9;
     let limbs = 1e9;
     for (let q = 0; q < n; q++) {
       const i = list[q] ?? 0;
-      const di = this.mass(i, x, y, z);
       const k = this.k[i] ?? 0;
       const op = this.op[i];
+      // The markers from apart survive every cull. Only actual masses need a distance.
       if (op === UNION) {
+        const di = this.mass(i, x, y, z);
+        if (distances) distances[i] = di;
         if (k > 0) {
           const h = k - Math.abs(d - di);
           d = (d < di ? d : di) - (h > 0 ? (h * h) / (4 * k) : 0);
         } else if (di < d) d = di;
       } else if (op === CARVE || op === CLIP) {
+        const di = this.mass(i, x, y, z);
         const c = op === CARVE ? -di : di;
         if (k > 0) {
           const h = k - Math.abs(d - c);

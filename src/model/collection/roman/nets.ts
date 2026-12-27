@@ -102,6 +102,7 @@ class Piece {
   private readonly cells: number[] = [];
   private readonly list: Int32Array;
   private readonly few: Int32Array;
+  private readonly distances: Float64Array;
   /**
    * Eight cells at a time: where they lie, and the masses that matter there, which their corners and their vertices are read from; and which of them lie near the
    * surface.
@@ -141,6 +142,7 @@ class Piece {
     this.vertexOf = new Int32Array(this.value.length).fill(-1);
     this.list = new Int32Array(field.count);
     this.few = new Int32Array(field.count);
+    this.distances = new Float64Array(field.count);
     // Locks of hair end in steps: a head is searched a little wider.
     const step = clip !== null && cell < 0.012 ? 0.012 : 0;
     this.clear = steep * ((cell * B) / 2) * Math.sqrt(3) + 0.2 * cell + step;
@@ -180,21 +182,27 @@ class Piece {
 
   /** Eight cells of a block, whose masses are the `n` of `list`. */
   private eight(u: number, v: number, w: number, whole: number, n: number): void {
-    const { cell, o, list, few } = this, d = this.point(list, n, u + 1, v + 1, w + 1);
+    // Only the group's middle is odd on all three axes. Read it once and keep each joined mass's distance for sift.
+    const { cell, o, list, few, distances } = this;
+    const x = o[0] + (u + 1) * cell, y = o[1] + (v + 1) * cell, z = o[2] + (w + 1) * cell;
+    const at = ((w + 1) * this.ny + v + 1) * this.nx + u + 1;
+    const d = this.read(list, n, x, y, z, distances);
+    this.value[at] = d;
+    this.exact[at] = 1;
     if (Math.abs(d) >= this.around) {
       // The surface is not likely to pass here, but where the field is steep a neighbour's corners may show that it does.
       this.busy.push(u, v, w, whole, n);
       if (d < 0) this.fill(u, v, w, 2, d);
       return;
     }
-    const m = this.field.sift(list, n, o[0] + (u + 1) * cell, o[1] + (v + 1) * cell, o[2] + (w + 1) * cell, (Math.sqrt(3) + OUT) * cell, few);
+    const m = this.field.sift(list, n, x, y, z, (Math.sqrt(3) + OUT) * cell, few, distances);
     this.near.push(this.busy.length);
     this.busy.push(u, v, w, this.hold(few, m), m);
     for (let r = 0; r < 8; r += 1) this.point(few, m, u + 2 * (r & 1), v + (r & 2), w + ((r & 4) >> 1));
   }
 
-  private read(from: Int32Array, n: number, x: number, y: number, z: number): number {
-    const d = this.field.evalList(from, n, x, y, z);
+  private read(from: Int32Array, n: number, x: number, y: number, z: number, distances?: Float64Array): number {
+    const d = this.field.evalList(from, n, x, y, z, distances);
     return this.clip === null ? d : Math.max(d, this.clip(x, y, z));
   }
 

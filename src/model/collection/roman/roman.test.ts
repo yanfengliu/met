@@ -118,6 +118,23 @@ describe('the works of the two sculpture courts', () => {
     expect(most).toBeLessThan(all.length / 2);
   });
 
+  it('keeps the same masses when the cull reuses the centre distances, including separated groups', () => {
+    const { field } = aphrodite();
+    const list = new Int32Array(field.count), saved = new Float64Array(field.count);
+    const fresh = new Int32Array(field.count), cached = new Int32Array(field.count);
+    let retained = 0;
+    for (let i = 0; i < 100; i++) {
+      const x = ((i % 7) - 3) * 0.037, y = 0.02 * i, z = ((i % 11) - 5) * 0.023;
+      const n = field.cull(x, y, z, 0.12, list);
+      field.evalList(list, n, x, y, z, saved);
+      const a = field.sift(list, n, x, y, z, 0.035, fresh);
+      const b = field.sift(list, n, x, y, z, 0.035, cached, saved);
+      expect(cached.slice(0, b)).toEqual(fresh.slice(0, a));
+      retained += a;
+    }
+    expect(retained).toBeGreaterThan(0);
+  });
+
   it('joins two thighs to their body and not to each other', () => {
     const down = basisFrom([0, -1, 0], [0, 0, 1]);
     const figure = (...sides: number[]): Field => {

@@ -110,12 +110,14 @@ export function noise(x: number, y = 0, z = 0): number {
   const u = fx * fx * (3 - 2 * fx);
   const v = fy * fy * (3 - 2 * fy);
   const w = fz * fz * (3 - 2 * fz);
-  const c = (a: number, b: number, d: number): number => hash(xi + a, yi + b, zi + d);
-  const x00 = c(0, 0, 0) + (c(1, 0, 0) - c(0, 0, 0)) * u;
-  const x10 = c(0, 1, 0) + (c(1, 1, 0) - c(0, 1, 0)) * u;
-  const x01 = c(0, 0, 1) + (c(1, 0, 1) - c(0, 0, 1)) * u;
-  const x11 = c(0, 1, 1) + (c(1, 1, 1) - c(0, 1, 1)) * u;
+  const a = hash(xi, yi, zi), b = hash(xi, yi + 1, zi);
+  const x00 = a + (hash(xi + 1, yi, zi) - a) * u;
+  const x10 = b + (hash(xi + 1, yi + 1, zi) - b) * u;
   const y0 = x00 + (x10 - x00) * v;
+  if (w === 0) return y0 * 2 - 1;
+  const c = hash(xi, yi, zi + 1), d = hash(xi, yi + 1, zi + 1);
+  const x01 = c + (hash(xi + 1, yi, zi + 1) - c) * u;
+  const x11 = d + (hash(xi + 1, yi + 1, zi + 1) - d) * u;
   const y1 = x01 + (x11 - x01) * v;
   return (y0 + (y1 - y0) * w) * 2 - 1;
 }
