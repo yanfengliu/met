@@ -188,8 +188,11 @@ export function tint(x0: number, y: number, z: number, f: Face, grain: number, i
 function brow(x: number, y: number, f: Face, grain: number): number {
   const t = (x - 12.5) / 40;
   if (t < -0.1 || t > 1.1) return 0;
-  const arch = f.browAt + 0.2 + 3.2 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.6) - 3.8 * step(0.62, 1.05, t);
-  const thick = (5.2 - 3.2 * step(0.42, 1, t)) * f.browHair ** 0.6 * (0.8 + 0.2 * step(0, 0.2, t));
-  const inside = Math.exp(-(((y - arch) / thick) ** 4)) * step(-0.06, 0.2, t) * (1 - step(0.84, 1.08, t));
+  // A fuller brow lies flatter. Keep the crest over the outer eye and let the sparse hairs nearest the nose stand a little higher.
+  const rise = 3.8 - 2.6 * f.browHair;
+  const arch = f.browAt + 3.4 - rise * (1 - step(0, 0.62, t)) - 3.8 * step(0.62, 1.05, t);
+  const thick = (5 - 3 * step(0.42, 1, t)) * f.browHair ** 0.6 * (0.5 + 0.5 * step(0, 0.3, t));
+  const d = (y - arch) / thick;
+  const inside = Math.exp(-0.5 * d * d * (1 + d * d)) * step(-0.06, 0.24, t) * (1 - step(0.84, 1.08, t));
   return inside * Math.min(1, 0.55 + 0.25 * f.browHair + 0.5 * grain);
 }
