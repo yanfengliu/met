@@ -120,6 +120,45 @@ describe('the traced field', () => {
     });
     expect(from).toBe(texels.length);
   });
+  it('keeps the plaza and the open courts from lighting strips beside opaque gallery walls', async () => {
+    const read = FieldReader.of(await loadField());
+    const light = new Float32Array(3);
+    const check = (x: number, y: number, z: number, nx: number, ny: number, dx = 0, dz = -1, high = 4): void => {
+      const at = (depth: number): number => {
+        read.irradiance(x + depth * dx, y, z + depth * dz, nx, ny, 0, light);
+        return 0.2126 * (light[0] ?? 0) + 0.7152 * (light[1] ?? 0) + 0.0722 * (light[2] ?? 0);
+      };
+      // A hand's width beside the plaster should stay within two stops of the same surface half a metre into the room.
+      // At 101 the grid stopped 67 cm short. The plaza made parts of this strip over forty times as bright.
+      const strip = [0, 0.04, 0.08].map(at), inset = at(0.5);
+      const where = String([x, y, z]);
+      expect(inset, where).toBeGreaterThan(0);
+      expect.soft(Math.max(...strip), where).toBeLessThan(high * inset);
+      expect.soft(Math.min(...strip), where).toBeGreaterThan(inset / 4);
+    };
+    for (const y of [4.45, 5.1, 5.9, 6.3, 7.8, 9.4]) check(45.2, y, -3.242, -1, 0);
+    for (const x of [33, 35.4, 38.4, 42, 44.4]) {
+      check(x, 4.11, -3.26, 0, 1);
+      check(x, 4.4, -3.24, 0, 1);
+    }
+    // Floor, 4 cm off the wall. The upper passage of the Asian galleries and 526 used to read
+    // 11 to 17 times too bright here. Check both sides of the turn around the Roman court as well.
+    check(110.0367, 10.988, 8.61, 0, 1);
+    check(146.61, 10.988, 8.5149, 0, 1, 1, 0);
+    check(-48.66, 4.128, -136.6629, 0, 1, 1, 0);
+    check(-114.1857, 13.618, -25.84, 0, 1);
+    check(-114.2707, 13.618, -9.36, 0, 1, 0, 1);
+    check(-132.43, 13.618, -18.9626, 0, 1, -1, 0);
+    // The short bright bands under the plaster and around the doorway at 549 were 3½ to 5½ times as bright.
+    // Give daylight a stop of falloff across half a metre. The shadow of the chair in 511 may still run deeper.
+    check(131.82, 10.988, -19.5757, 0, 1, 1, 0, 2);
+    check(-134.26, 4.128, 5.79, 0, 1, 0, -1, 2);
+    check(-150.37, 4.128, -2.1532, 0, 1, 1, 0, 2);
+    check(-49.8369, 13.618, -3.14, 0, 1, 0, -1, 2);
+    check(14.54, 4.128, -136.6642, 0, 1, 1, 0, 2);
+    check(104.44, 14.128, -95.0187, 0, 1, -1, 0, 2);
+    check(-62.29, 4.128, -115.1727, 0, 1, -1, 0, 2);
+  });
   it('is whole, holds no broken number, and keeps the order of the visit: street, vestibule, hall', async () => {
     const read = FieldReader.of(await loadField());
     const out = new Float32Array(3);

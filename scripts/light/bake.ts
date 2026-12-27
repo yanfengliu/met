@@ -58,27 +58,44 @@ const GLOW = Number(option('glow') ?? 1);
 const CEILINGS = [0.059 * GLOW, 0.054 * GLOW, 0.047 * GLOW] as const;
 
 /**
- * Finest first with overlaps at the entrances. The front extends past the projecting cornice. The Great Hall and Grand Staircase,
- * the entrance to the Egyptian galleries, the rest of them in two boxes, the steps and the roof over them, the vaults of the Medieval Sculpture Hall and
- * of the Arms and Armor Court, the Lehman Wing with its court, both gallery floors and their lower rooms, then the whole
+ * Finest first with overlaps at the entrances. The front extends past the projecting cornice. The Great Hall, the brick crypt and the Grand Staircase,
+ * the entrance to the Egyptian galleries, the upper Asian rooms along the avenue, the rest of Egypt in two boxes,
+ * the steps and the roof over them, the vaults of the Medieval Sculpture Hall and
+ * of the Arms and Armor Court, the Lehman Wing with its court, Gallery 526, the upper rooms along the Roman court,
+ * both gallery floors and their lower rooms, then the whole
  * building and the plaza. The gallery floors' step is less than the narrowest room is wide, so that every room has probes of its own. A room's own grid goes
  * a step past its walls and its vault, since a grid gives way to the next over its last step and the next ones reach into the rooms behind. No grid lays
  * a plane of probes on a large face, where they stand half in the stone and leave black marks: the front's pass 5 cm before the arches' recessed rings (Z −0.35),
  * the last one's 1 m before the front of Hunt's flanks (Z −2). The gallery grid reaches over the highest cove, 19.37 m in the American Wing. Over its
  * last step it gives way to the coarse one, whose probes stand on the roofs and lit the coves' corners.
- * Keep existing lines of probes when extending a grid. Only the lower rooms 599, 980 and 981 require an additional layer underground.
+ * The six lamps under the low vaults in the crypt need probes in each bay just below the spring and near the crown.
+ * At 101 carry the grid through the front wall with a row just inside the plaster. Along the courts a coarse cell can
+ * span a tall lit void and an entire corridor. Use the smaller cells on the room side before the general gallery grid.
+ * Across 218, 167–168, 403, 511, 703 and the passage beside Petrie Court a probe beyond a return used to light
+ * a narrow strip along the skirting board. Put rows inside those walls before either the wing or the court answers.
+ * Only the lower rooms 599, 980 and 981 require an additional layer underground.
  */
 const GRIDS: readonly Grid[] = [
   { origin: [-34.2, 3.45, -3.3], spacing: [0.6, 0.6, 0.5], size: [115, 43, 18], below: 0.2 },
   { origin: [-32.8, 4.45, -34.2], spacing: [0.8, 0.75, 0.8], size: [83, 31, 44], below: 0.65 },
+  { origin: [-4.1175, 4.265, -56.53], spacing: [0.305, 0.35, 0.3], size: [28, 10, 35], below: 0.35 },
   { origin: [-10.875, 4.7, -68], spacing: [0.75, 0.85, 0.9], size: [30, 24, 42], below: 0.95 },
-  { origin: [30.7, 4.45, -33.5], spacing: [0.8, 0.75, 0.8], size: [22, 11, 38], below: 0.65 },
+  { origin: [30.7, 4.45, -33.645], spacing: [0.8, 0.75, 0.8], size: [22, 11, 41], below: 0.65 },
+  { origin: [107.93, 11.4, 1.03], spacing: [1.08, 0.83, 1.08], size: [44, 7, 10], below: 0.78 },
+  { origin: [130.13, 11.4, -26], spacing: [0.99, 0.83, 1.03], size: [13, 8, 18], below: 0.78 },
+  { origin: [-152.04, 4.55, -4.083], spacing: [0.98, 0.84, 0.954], size: [23, 8, 16], below: 0.79 },
+  { origin: [-60.72, 14.04, -15.2], spacing: [1.02, 0.64, 0.98], size: [14, 6, 15], below: 0.82 },
+  { origin: [13.24, 4.47, -138.1], spacing: [0.69, 0.71, 0.71], size: [18, 9, 22], below: 0.71 },
+  { origin: [99.32, 14.43, -97.16], spacing: [0.76, 0.69, 0.78], size: [10, 8, 6], below: 0.76 },
+  { origin: [-67.44, 4.57, -128.04], spacing: [0.98, 0.88, 1.02], size: [9, 9, 65], below: 0.79 },
   { origin: [47, 4.7, -40.4], spacing: [1.5, 1.4, 1.5], size: [72, 7, 35], below: 0.9 },
   { origin: [101, 4.7, -54.4], spacing: [1.5, 1.4, 1.5], size: [11, 7, 14], below: 0.9 },
   { origin: [-34.5, 0.4, -34.6], spacing: [1.5, 1.45, 1.5], size: [47, 23, 39], below: 0.75 },
   { origin: [-16.5, 15.1, -121.55], spacing: [1.65, 1.55, 1.65], size: [21, 9, 26], below: 0.7 },
   { origin: [48.9, 14.9, -91.1], spacing: [1.9, 1.6, 1.9], size: [30, 10, 13], below: 0.85 },
   { origin: [-31, -1.71, -181.93], spacing: [1.25, 1.4, 1.25], size: [51, 21, 39], below: 0.97 },
+  { origin: [-52.82, 4.55, -138.6], spacing: [1.08, 0.84, 0.98], size: [10, 6, 9], below: 0.79 },
+  { origin: [-141.14, 14.04, -33.54], spacing: [1.09, 0.83, 1.1], size: [39, 8, 31], below: 0.82 },
   { origin: [-153.775, 4.9, -183.275], spacing: [2.2, 2.2, 2.2], size: [141, 9, 90], below: 1.15 },
   { origin: [-22.4, -1.71, -84.7], spacing: [1.1, 1.1, 1.1], size: [10, 5, 12], below: 1 },
   { origin: [88.25, -1.71, -23.9], spacing: [1.25, 1.1, 1.25], size: [26, 5, 19], below: 1 },
