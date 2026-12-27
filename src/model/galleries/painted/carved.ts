@@ -330,6 +330,71 @@ const tiles: Face = (e, r) => {
 const bust: Face = (e) => { room(e, '#8a93a4', '#8a93a4', 1); e.oval(e.a / 2, 0.5, 0.36, 0.44, rgb('#a9b1be')); sitter(e, { x: e.a / 2, foot: 0.92, tall: 1.9, pose: 'half', look: 0.6, style: 'bun', skin: '#ded8cc', hair: '#c9c3b7', dress: { kind: 'gown', colour: '#d3cdc1', low: true } }); e.lay(0, 0, e.a, 1, (x, y) => (Math.hypot((x - e.a / 2) / 0.36, (y - 0.5) / 0.44) > 1 ? 1 : 0), (x, y) => times(rgb('#8f9ab0'), 1 + 0.1 * drift(x, y, 1))); for (let i = 0; i < 90; i += 1) { const t = (i / 90) * 3.1416, x = e.a / 2 - Math.cos(t) * 0.5 * e.a * 0.9, y = 0.2 + 0.66 * Math.sin(t); e.oval(x + e.near(0, 0.02), y + e.near(0, 0.02), 0.026, 0.024, e.about(e.of([rgb('#e2b3a8'), rgb('#6f8a5a'), rgb('#efe3cc'), rgb('#c98a78')])), 0.95); } };
 const enamel: Face = (e) => { e.wash(rgb('#1f3a78'), rgb('#1a2f66'), 0.04); sitter(e, { x: e.a / 2, foot: 1.03, tall: 2.3, pose: 'half', look: 0.6, beard: true, style: 'cap', hair: '#6d4a30', dress: { kind: 'coat', colour: '#1d1b20', trim: '#efe9da' } }); e.line([[0.02, 0.02], [e.a - 0.02, 0.02], [e.a - 0.02, 0.98], [0.02, 0.98], [0.02, 0.02]], 0.02, rgb('#c9a24a')); };
 
+/** Gallery 302, from the titles in the Met records. The interlace, relief patterns and case mounts are interpretations. */
+const tunic: Face = (e) => {
+  const [w, x] = [e.a, e.a / 2], dark = rgb('#552f34'), flax = rgb('#d6bd90');
+  e.wash(rgb('#645853'), rgb('#403a34'));
+  e.shape([[0, 0.1], [x - 0.06, 0.07], [x, 0.17], [x + 0.06, 0.07], [w, 0.1], [w, 0.31], [w * 0.82, 0.29], [w * 0.88, 0.94], [w * 0.12, 0.94], [w * 0.18, 0.29], [0, 0.31]], (u, v) => times(flax, 1 + 0.08 * Math.sin(83 * u + v) + 0.05 * drift(u, v, 6)));
+  for (const s of [-1, 1]) {
+    const a = x + s * w * 0.18;
+    e.line([[a, 0.09], [a, 0.75]], 0.042, dark);
+    for (const p of [-1, 1]) e.line(Array.from({ length: 60 }, (_, i): V2 => [a + p * 0.012 * Math.sin(i * 0.43), 0.1 + 0.011 * i]), 0.006, flax);
+    e.line([[x + s * w * 0.44, 0.11], [x + s * w * 0.44, 0.3]], 0.026, dark);
+    e.oval(a, 0.77, 0.034, 0.034, dark).oval(a, 0.77, 0.022, 0.022, flax).oval(a, 0.77, 0.013, 0.013, dark);
+  }
+  for (const y of [0.89, 0.916]) e.line([[w * 0.14, y], [w * 0.86, y]], 0.01, dark);
+};
+
+const byzantine: Face = (e, r) => {
+  const b = frame(new Block(e), 0.04), cx = e.a / 2;
+  if (r.id === 456099) {
+    for (const s of [-1, 1]) b.add(rosette(cx + s * e.a * 0.32, 0.5, 0.35));
+    b.each((x, y, z) => Math.max(z, 0.065 * eased(0.065, 0.025, Math.abs(Math.hypot(x - cx, y - 0.5) - 0.4))));
+    b.add([{ a: [cx, 0.19], b: [cx, 0.81], ra: 0.05, colour: STONE }, { a: [cx - 0.27, 0.44], b: [cx + 0.27, 0.44], ra: 0.05, colour: STONE }]);
+    letters(b, cx - 0.86, 0.16, cx - 0.5, 0.85, 4);
+    letters(b, cx + 0.5, 0.16, cx + 0.86, 0.85, 4);
+  } else if (r.id === 454052) {
+    for (const s of [-1, 1]) {
+      const x = cx + s * 0.92;
+      b.add([{ a: [x - s * 0.54, 0.5], b: [x + s * 0.38, 0.5], ra: 0.23, rb: 0.06, colour: STONE, folds: [8, 0.09] }]);
+      for (const t of [-1, 1]) b.add([{ a: [x + s * 0.36, 0.5], b: [x + s * 0.61, 0.5 + t * 0.18], ra: 0.05, rb: 0.11, colour: STONE }]);
+    }
+    for (const y of [0.23, 0.5, 0.77]) b.add([{ a: [cx, y], ra: 0.12, colour: STONE }]);
+  } else if (r.id === 445964 || r.id === 453603 || r.id === 446123) {
+    const n = Math.round(1 / e.a);
+    for (let i = 0; i < n; ++i) {
+      const y = (i + 0.5) / n;
+      b.add(rosette(cx, y, 0.65 * cx, 6));
+      b.cut([[cx, i / n], [e.a - 0.03, y], [cx, (i + 1) / n], [0.03, y], [cx, i / n]], 0.015, 0.04);
+    }
+  } else {
+    scroll(b, 0.09, 0.5, e.a - 0.09, 0.36);
+    if (/arcades/i.test(r.title)) b.each((x, y, z) => Math.max(z, 0.06 * eased(0.07, 0.02, Math.abs(y - 0.42 + 0.28 * Math.abs(Math.sin(4.1 * x))))));
+  }
+  show(b, r);
+};
+
+/** The face of the basket capital and the tiny silver-mounted hematite intaglio, both under glass. */
+const caseStone: Face = (e, r) => {
+  const cx = e.a / 2;
+  if (r.id === 464456) {
+    const silver = rgb('#cac8b9');
+    e.wash(rgb('#807364'), rgb('#5e5446'));
+    e.oval(cx, 0.14, 0.10, 0.12, silver).oval(cx, 0.14, 0.062, 0.075, rgb('#413d36'));
+    e.oval(cx, 0.58, 0.33, 0.4, silver).oval(cx, 0.58, 0.29, 0.36, rgb('#312b29'));
+    for (let i = 0; i < 8; i++) e.dab(cx, 0.58, i * 0.39, 0.38, 0.02, silver, 0.5);
+    return;
+  }
+  const b = frame(new Block(e), 0.04);
+  b.each((x, y, z) => Math.max(z, 0.035 * Math.max(Math.cos((x + y) * 50), Math.cos((x - y) * 50))));
+  for (const s of [-1, 1]) {
+    const x = cx + s * 0.19;
+    b.add([{ a: [x, 0.2], b: [x, 0.4], ra: 0.115, rb: 0.06, colour: STONE }]);
+    for (const t of [-1, 1]) b.add([{ a: [x + t * 0.078, 0.18], b: [x + t * 0.114, 0.27], ra: 0.046, colour: STONE, z: 0.06 }]);
+  }
+  show(b, r);
+};
+
 /** Which face a slab gets: the first line whose words fit its name, title and medium. */
 const FACES: readonly (readonly [RegExp, Face])[] = [
   [/tapestry(?! panels?)|bed hangings/i, tapestry],
@@ -358,6 +423,9 @@ const FACES: readonly (readonly [RegExp, Face])[] = [
 
 /** The face of a slab, for its record. */
 export function face(e: Easel, r: Brief): void {
+  if (r.id === 444376) { tunic(e, r); return; }
+  if (r.id === 464456 || r.id === 456100) { caseStone(e, r); return; }
+  if ([456099, 445964, 445965, 454052, 456082, 445015, 446145, 446123, 453603].includes(r.id)) { byzantine(e, r); return; }
   const words = [r.name, r.title, r.maker, r.medium].join(' ');
   (FACES.find(([word]) => word.test(words))?.[1] ?? scene)(e, r);
 }

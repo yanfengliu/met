@@ -13,6 +13,7 @@ import {
   BACK_Z,
   BELFER_OPENING,
   CROSS_HALL_FRONT_Z,
+  CRYPT,
   EXT_FACE_Z,
   EXT_NORTH_X,
   EXT_SOUTH_X,
@@ -81,6 +82,16 @@ export const gallerySteps: readonly StepDef[] = [
       box(kit, palette.limestoneDark, [-GALLERY_OUTER_X, y0, BACK_Z], [-STAIR_OUTER_X, SECOND, HALL_WEST_WALL_Z]);
       box(kit, palette.limestoneDark, [STAIR_OUTER_X, y0, BACK_Z], [EXT_NORTH_X - SIDE, SECOND, HALL_WEST_WALL_Z]);
       box(kit, palette.limestoneDark, [-STAIR_OUTER_X, y0, BACK_Z], [STAIR_OUTER_X, SECOND, CROSS_HALL_FRONT_Z]);
+      // Back the brickwork below the stair. These jambs support wall works on the crypt side (medieval/crypt.ts).
+      for (const s of [-1, 1]) {
+        const [x0, x1] = s < 0 ? [-STAIR_OUTER_X, -CRYPT.x] : [CRYPT.x, STAIR_OUTER_X];
+        // Two mounting boards at the ends of the outer aisles.
+        put(kit, FABRIC.plaster, 2.44 * s - 1.07, MAIN, CRYPT.lining, 2.44 * s + 1.07, MAIN + 2.55, CRYPT.east);
+        const half = (s < 0 ? CRYPT.south : CRYPT.north) + 0.015;
+        put(kit, FABRIC.plaster, x0, MAIN, CRYPT.west, x1, CRYPT.roof, CRYPT.z - half);
+        put(kit, FABRIC.plaster, x0, MAIN, CRYPT.z + half, x1, CRYPT.roof, CRYPT.east);
+        put(kit, FABRIC.plaster, x0, MAIN + CRYPT.spring + half, CRYPT.z - half, x1, CRYPT.roof, CRYPT.z + half);
+      }
       // Main floor and second floor partitions on the map's room lines.
       const floors: readonly (readonly [number, number])[] = [
         [MAIN, y0],

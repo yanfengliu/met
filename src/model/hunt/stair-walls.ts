@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import type { MeshBuilder} from '../lib/index.js';
 import { ProfilePen, type V2, type V3 } from '../lib/index.js';
 import { sweepInto } from '../lib/sweep.js';
-import { MAIN, SECOND, STAIR_FOOT_Z, STAIR_GOING, STAIR_MID_BACK_Z, STAIR_MID_FRONT_Z, STAIR_RISERS, STAIR_TOP_Z, STAIR_WEST_Z } from './dims.js';
+import { CRYPT, MAIN, SECOND, STAIR_FOOT_Z, STAIR_GOING, STAIR_MID_BACK_Z, STAIR_MID_FRONT_Z, STAIR_RISERS, STAIR_TOP_Z, STAIR_WEST_Z } from './dims.js';
 import { arc, CLEAN, dust, Painted, plate, rectPlan, risen } from './hall-build.js';
 import { at } from './shapes.js';
 import { DISC, FOOT, HALF_LENGTH, LOW_ARCH, MID_Z, RISE, SHELF, TABLET, TABLETS, WALL, WAY_IN } from './stair-dims.js';
@@ -188,7 +188,9 @@ function lowArch(p: Painted): void {
 function body(b: MeshBuilder): void {
   const { half, spring } = LOW_ARCH;
   const [west, east, foot, top] = [STAIR_WEST_Z - 0.54 - MID_Z, HALF_LENGTH + 0.3, FOOT - 0.02, SHELF.foot + 0.02];
-  const cut = (inner: readonly V2[]): V2[] => [[west, foot], ...inner, [east, foot], [east, top], [west, top]];
+  // Below the steps both courses stop at the crypt. The outer part with the two doorways is built in galleries.ts.
+  const [a, c, y] = [CRYPT.west - MID_Z, CRYPT.east - MID_Z, CRYPT.roof - SECOND];
+  const cut = (inner: readonly V2[]): V2[] => [[west, foot], [a, foot], [a, y], [c, y], [c, foot], ...inner, [east, foot], [east, top], [west, top]];
   plate(b, cut([[ARCH_X - half, foot], ...arc(ARCH_X, spring, half, half, Math.PI, 0, 18), [ARCH_X + half, foot]]), [], -SKIN, -WALL.joint);
   const w = half + PANEL.deep;
   plate(b, cut([[ARCH_X - w, foot], [ARCH_X - w, HEAD], [ARCH_X + w, HEAD], [ARCH_X + w, foot]]), [], DEEP, -SKIN + 0.004);
@@ -272,7 +274,7 @@ const STEP = { stone: new THREE.Color('#6f6c67'), riser: new THREE.Color('#6b675
 /** The worn strip along each tread's edge: how far its front lies behind the edge, and its width. */
 const STRIP = { from: 0.035, width: 0.045 } as const;
 
-/** Both flights, the landing and the floor at the head as far as the cross hall, one solid down to the main floor. */
+/** Both flights, the landing and the floor at the head as far as the cross hall, one solid over the crypt. */
 export function steps(): THREE.BufferGeometry {
   const p = new Painted();
   const w = WALL.face + WALL.joint + 0.01;
@@ -303,7 +305,12 @@ export function steps(): THREE.BufferGeometry {
   const end = STAIR_WEST_Z - 0.54;
   p.paint(STEP.stone, (b) => {
     b.polygon([V(w, MAIN, end), V(-w, MAIN, end), V(-w, SECOND, end), V(w, SECOND, end)]);
-    b.polygon([V(-w, MAIN, end), V(w, MAIN, end), V(w, MAIN, STAIR_FOOT_Z), V(-w, MAIN, STAIR_FOOT_Z)]);
+    // Follow the underside west to east, rising above gallery 302. All the treads and risers above keep their surveyed positions.
+    const underside: readonly V2[] = [[end, MAIN], [CRYPT.west, MAIN], [CRYPT.west, CRYPT.roof], [CRYPT.east, CRYPT.roof], [CRYPT.east, MAIN], [STAIR_FOOT_Z, MAIN]];
+    underside.slice(1).forEach(([z, h], i) => {
+      const [z0, h0] = underside[i] ?? [z, h];
+      b.polygon([V(-w, h0, z0), V(w, h0, z0), V(w, h, z), V(-w, h, z)]);
+    });
   });
   return p.build();
 }

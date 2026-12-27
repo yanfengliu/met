@@ -41,7 +41,12 @@ const UP: readonly Lamp[] = [-1, 1].flatMap((s) => [-66.1, -61.6].map((z): Lamp 
 /** The strips under the head of the wall case in the apse. */
 const STRIPS: readonly Lamp[] = [-1.35, -0.7, 0, 0.7, 1.35].map((x): Lamp => ({ x, y: FLOOR + 1.93, z: -60.3, colour: WARM, lumens: 420, radius: 0.03 }));
 
+/** A shallow opal light under each bay of the crypt. Positions and output are estimates. */
+export const CRYPT_LIGHTS: readonly Lamp[] = [-2.44, 0, 2.44].flatMap((x) => [-48.42, -52.36].map((z): Lamp =>
+  ({ x, y: FLOOR + 3.04, z, colour: WARM, lumens: 1850, radius: 0.12 })));
+
 export const MEDIEVAL_LAMPS: readonly Lamp[] = [
+  ...CRYPT_LIGHTS,
   ...LANTERNS.map(([x, z]): Lamp => ({ x, y: LANTERN_Y, z, colour: WARM, lumens: 6000, radius: 0.2 })),
   ...SPOTS, ...UP, ...STRIPS,
 ];

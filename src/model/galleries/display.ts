@@ -13,6 +13,7 @@ import { medievalWork } from '../medieval/cores.js';
 import { facade, PERNEB, TOMB } from './perneb.js';
 import { CHAPEL, RAEMKAI } from './raemkai.js';
 import { wallWork } from './wall-work.js';
+import { cryptCase } from './crypt-cases.js';
 import { BOLTON, boltonWindow } from './bolton.js';
 import { boltonGlass } from './bolton-glass.js';
 import { ceramicOf } from './ceramics.js';
@@ -69,6 +70,18 @@ export function displayOf(entry: PlaceholderEntry): Display {
 export function plainDisplayOf(entry: PlaceholderEntry): Display {
   // Vanderlyn's panorama is 49.5 m round. Hang the museum's reduced view of it at the width the room allows, in its own proportions.
   if (entry.id === 13052 && entry.image) return { entry: { ...entry, size: { ...entry.size, h: entry.size.w * entry.image.height / entry.image.width } } };
+  // The 'figures' of gallery 302 are limestone fragments of friezes and lintels. Mount their reliefs on the sides of the crypt.
+  if (entry.gallery === '302' && entry.kind === 'figure' && /limestone/i.test(entry.medium)) {
+    const size = entry.sizeFrom.d === 'estimate' ? { ...entry.size, d: Math.min(PANEL_THICK, entry.size.d) } : entry.size;
+    return { entry: { ...entry, kind: 'slab', display: 'wall', size } };
+  }
+  // Keep the capital and the amulet in their cases, with the carved face on the outward side.
+  if (entry.id === 456100 || entry.id === 464456) {
+    const size = entry.id === 464456 && entry.sizeFrom.d === 'estimate' ? { ...entry.size, d: 0.012 } : entry.size;
+    return { entry: { ...entry, kind: 'slab', size } };
+  }
+  // A linen tunic on a mounting board. The third dimension in the data is an estimate.
+  if (entry.id === 444376) return { entry: { ...entry, kind: 'slab', display: 'wall', size: { ...entry.size, d: CLOTH_DEPTH } } };
   if (entry.id === SARDIS) {
     const size = { h: entry.size.h + FOOT, w: PLATFORM, d: PLATFORM };
     return { entry: { ...entry, size, display: 'floor' }, form: sardis() };
@@ -107,7 +120,7 @@ export function plainDisplayOf(entry: PlaceholderEntry): Display {
 }
 
 export function piecesOf({ entry, form, parts, bare }: Display, at: Placement): ArtPiece[] {
-  const [work, ...stand] = artworkPieces(entry, at, form);
+  const [work, ...stand] = artworkPieces(entry, at, form ?? cryptCase(entry.id));
   if (!work) return stand;
   return hung([...(parts?.map((part) => ({ ...work, matrix: work.matrix.clone().multiply(part) })) ?? [work]), ...(bare ? [] : stand)]);
 }

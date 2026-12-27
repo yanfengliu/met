@@ -1,12 +1,12 @@
 /**
- * The polished floors of galleries 300, 301, 303 and 304, their tops at `FLOOR` (./stuff.ts). Gallery 304's is laid in large panels of black and white-veined
+ * The polished floors of galleries 300 to 304, their tops at `FLOOR` (./stuff.ts). Gallery 304's is laid in large panels of black and white-veined
  * marble triangles between bands of red slate and black marble (docs/research/interior-images.md #183; "black and white marble and red slate", The Met's
  * 2008 press release); the Byzantine galleries' is a golden-buff terrazzo with rose-brown borders and paler squares (#180). The panels' sizes are read on
  * #183; how they meet the walls, and the terrazzo's borders away from the apse, are estimates.
  */
 import type { P2, Pen } from './pen.js';
 import { INNER_EAST_Z } from '../core/layout.js';
-import { BACK_Z, HALL_WEST_WALL_Z, STAIR_OUTER_X } from '../hunt/dims.js';
+import { BACK_Z, CRYPT, HALL_WEST_WALL_Z, STAIR_OUTER_X } from '../hunt/dims.js';
 import { CLEAR, eastCorridor } from './building.js';
 import { ROOM } from './gallery-304.js';
 import { FLOOR, stuff } from './tones.js';
@@ -102,6 +102,12 @@ function terrazzo(pen: Pen): void {
   const [west, east] = [BACK_Z, HALL_WEST_WALL_Z];
   const [out, inn] = [9.55, STAIR_OUTER_X];
   const wide = 0.42;
+  // A continuous floor below the staircase, flush through each arched opening.
+  pen.use(BUFF);
+  plate(pen, -CRYPT.x, CRYPT.west, CRYPT.x, CRYPT.east);
+  pen.use(RUSSET);
+  plate(pen, -inn, CRYPT.z - CRYPT.south, -CRYPT.x, CRYPT.z + CRYPT.south);
+  plate(pen, CRYPT.x, CRYPT.z - CRYPT.north, inn, CRYPT.z + CRYPT.north);
   for (const s of [-1, 1]) {
     const x = (v: number): number => s * v;
     pen.use(RUSSET);

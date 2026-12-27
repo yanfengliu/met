@@ -1,18 +1,19 @@
 /**
- * Galleries 300, 301 and 303, for Byzantine art, round the foot of the Grand Staircase (docs/research/interior-images.md #180, #181 and #182; docs/research/
+ * Galleries 300 to 303, for Byzantine art, round the foot of the Grand Staircase (docs/research/interior-images.md #180, #181 and #182; docs/research/
  * interior.md, The medieval galleries). The long rooms either side are plastered cream: the outer wall, once the building's outside, keeps the double steps
  * of its old round-headed windows as niches, and the stair's wall has shallow ones opposite, one of them round the brick doorway of the crypt. Between the
  * rooms, against the 1880 front, stands a vaulted bay on limestone piers with a moulded cap, and east of it an apse behind a wooden screen.
  * Estimates: the niches' places and heights (the 2000 press release says there are double-stepped ones, not where), and the vault's rise. The apse stands
- * 4.9 m west of the floor map's, before the solid body of the stair, and is 1.2 m deep where the map's is 2.3: that body fills the crypt and the apse.
+ * 4.9 m west of the floor map's, before the solid body of the stair, and is 1.2 m deep where the map's is 2.3: the crypt follows the map on its own side of the wall.
  */
 import { Matrix4 } from '../collection/armour/vec.js';
-import { BACK_Z, GALLERY_OUTER_X, HALL_WEST_WALL_Z, MAIN, PARTITION_T, SECOND, STAIR_OUTER_X } from '../hunt/dims.js';
+import { BACK_Z, CRYPT, GALLERY_OUTER_X, HALL_WEST_WALL_Z, MAIN, PARTITION_T, SECOND, STAIR_OUTER_X } from '../hunt/dims.js';
 import { HALL_DOOR, LOW_ARCH } from '../hunt/stair-dims.js';
 import { tone } from './pen.js';
 import type { P2, P3, Pen, Tone } from './pen.js';
 import { DOOR_HEAD, eastCorridor, SIDE_DOORS } from './building.js';
-import { arched, band, BRICK, casing, CASE_CREAM, CORNICE, CREAM, DARK_WOOD, DRESSED, field, LIMESTONE, LINING, LIT, PIER_CAP, PIER_FOOT, reveal, square, strip, wallAt, WHITE } from './fabric.js';
+import { arched, band, casing, CASE_CREAM, CORNICE, CREAM, DRESSED, field, LIMESTONE, LINING, LIT, PIER_CAP, PIER_FOOT, reveal, square, strip, wallAt, WHITE } from './fabric.js';
+import { crypt } from './crypt.js';
 import { LANTERN_Y, LANTERNS } from './lamps.js';
 import { FLOOR, stuff } from './tones.js';
 import { boss, hoop, plate } from './work-parts.js';
@@ -32,8 +33,6 @@ const STRIPS = [41.6, 46.2, 50.8, 55.4, 60] as const;
 const THIN = 0.16;
 const STAIR_BACK = -59.74;
 const [WEST, EAST] = [BACK_Z + 0.11, HALL_WEST_WALL_Z - 0.02] as const;
-/** The crypt's doorway, on the map's (Z −51.22 to −49.45), closed: the room behind it is the stair's body in the model. */
-const CRYPT = { z: -50.335, half: 0.885, spring: 1.75 } as const;
 const BLIND = [-54.935, -45.735, -41.1] as const;
 
 /** Gallery 303: its inner faces, the passages to 300 and 301 (the map's, Z −65.85 to −61.85), the piers' cap, the vault, the apse and the screen. */
@@ -103,19 +102,8 @@ function stairWall(pen: Pen): void {
   pen.use(DRESSED);
   band(pen, low, wide, THIN + 0.03);
   reveal(pen, low, 0, THIN + 0.03);
-  // The crypt's way in: bare brick in the arch, a ring of it round two dark leaves.
-  const [door, ring, arch] = [arched(CRYPT.z, CRYPT.half, 0, CRYPT.spring), arched(CRYPT.z, CRYPT.half + 0.24, 0, CRYPT.spring), arched(CRYPT.z, half, 0, spring)];
-  reveal(pen, arch, 0.05, THIN);
-  pen.use(BRICK);
-  field(pen, CRYPT.z - half, 0, CRYPT.z + half, spring, 0.05, [ring]);
-  pen.board([...arch.slice(1, -1)].reverse(), 0.05, 0.05, 'f');
-  band(pen, door, ring, 0.09);
-  reveal(pen, ring, 0.05, 0.09);
-  reveal(pen, door, 0.012, 0.09);
-  pen.use(DARK_WOOD).board([...door].reverse(), 0.012, 0.012, 'f');
-  for (const s of [-1, 1]) for (const [y0, y1] of [[0.16, 0.8], [0.92, 1.72]] as const) strip(pen, Math.min(CRYPT.z + s * 0.1, CRYPT.z + s * 0.78), y0, Math.max(CRYPT.z + s * 0.1, CRYPT.z + s * 0.78), y1, 0.012, 0.03);
-  pen.use(stuff('#9a7a3e', 0.35, 'plaster')).box(CRYPT.z - 0.07, 1.0, 0.012, CRYPT.z - 0.045, 1.24, 0.07, 'z');
-  pen.use(DRESSED);
+  // A plaster niche frames the brick arch. Each opening has its own width (./crypt.ts).
+  reveal(pen, arched(CRYPT.z, half, 0, spring), 0.05, THIN);
   const stops = [from, CRYPT.z - half, CRYPT.z + half, LOW_ARCH.z - LOW_ARCH.half - 0.3, LOW_ARCH.z + LOW_ARCH.half + 0.3, EAST];
   for (let k = 0; k < stops.length; k += 2) pen.run([[stops[k] ?? 0, THIN], [stops[k + 1] ?? 0, THIN]], 0, PIER_FOOT);
   pen.use(WHITE).run([[WEST, THIN], [EAST, THIN]], HIGH, CORNICE);
@@ -393,7 +381,7 @@ function lantern(pen: Pen, x: number, z: number): void {
   pen.box(x - 0.09, FLOOR + HIGH - 0.03, z - 0.09, x + 0.09, FLOOR + HIGH, z + 0.09, 'Y');
 }
 
-/** The fabric of galleries 300, 301 and 303. */
+/** The fabric of galleries 300 to 303. */
 export function byzantineRooms(pen: Pen): void {
   pen.twin(() => {
     outerWall(pen);
@@ -404,6 +392,7 @@ export function byzantineRooms(pen: Pen): void {
     ceiling(pen);
     pen.at(null);
   });
+  crypt(pen, NICHE);
   plainDoorway(pen);
   axisWall(pen);
   vault(pen);

@@ -239,6 +239,12 @@ export const STAIR_RISERS = { lower: 24, upper: 22 } as const;
 export const STAIR_MID_FRONT_Z = -46.87;
 export const STAIR_MID_BACK_Z = -49.88;
 export const STAIR_TOP_Z = -56.89;
+/** The crypt below the landing and upper flight (floor map, gallery 302). The two doorways have the same centre and different widths.
+ * The bare soffit is estimated, 17 cm under the landing. The brick finish stands just inside the cut. */
+export const CRYPT = {
+  east: STAIR_MID_FRONT_Z, west: -56.13, x: 3.66, roof: MAIN + 3.41, lining: -47.28,
+  z: -50.335, south: 0.885, north: 0.835, spring: 1.75,
+} as const;
 /** One tread's depth, in both flights. */
 export const STAIR_GOING = (STAIR_MID_BACK_Z - STAIR_TOP_Z) / (STAIR_RISERS.upper - 1);
 export const STAIR_FOOT_Z = STAIR_MID_FRONT_Z + (STAIR_RISERS.lower - 1) * STAIR_GOING;
