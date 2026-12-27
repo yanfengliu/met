@@ -2,6 +2,19 @@
 
 Defects the owner reported, each with the symptom as they saw it, what the investigation found, the cause, and the check that covers the defect's class from now on. An entry stays after its gate lands: this is the list of what the gates could not see, which is where the next defect comes from.
 
+## The reflected street stretched when the doors swung (2026-12-27)
+
+At 51° open the glass smeared the edge of the street sideways across the upper corners of both leaves. The depth correction carried the ray outside the picture. In the full walk compare the trees and roofline around frame 164. The last row of windows should hold its width and fade as the leaf turns. The fix fades the depth correction before the mirrored continuation of the street and limits it to the far lane.
+
+## The horse's armour flashed at twelve metres (2026-12-27)
+
+The front of 35739 gained 35% in brightness as the simpler plates took over. The coat looked tan and the steel pink. The baked light corrected a picture of the court as if it showed the blue sky outdoors. Scaling that picture by local brightness keeps the etched plate cool. The two finishes now differ by 1.7% in front and 0.5% behind. The old patch for the leg included the floor in 149 of 960 pixels. `tests/e2e/court-tones.spec.ts` still measures that edge and also checks a full patch on the leg. The tests for 22874 and 35739 hold the shapes separately from the colour changes.
+
+## The eye narrowly missed the hall light (2026-12-27)
+
+After the new trace the walk reached only 89.87% of settled light at two seconds. The check for a late dip could not start. Replaying the recorded light targets at both step sizes predicted recovery with a time constant of 0.52 s in place of 0.55 s. The next `npm run visit -- --quick` got to 90% in 1.94 s and stayed above 75%. The held exposure and the run without E remain independent controls.
+
+
 ## A painting appeared through a window after the first frame (2026-12-27)
 
 At 1280 by 720 a blue channel changed at pixel (97, 482) when the driver released the room programs. The opening group lacked the canvas seen through the window. With the canvas in that group the first and last buffers matched at 1280 by 720, 1600 by 900 and 390 by 844. The held-driver comparison in `tests/e2e/opening.spec.ts` catches the difference.

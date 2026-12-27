@@ -1,9 +1,9 @@
 # First steps inside: light, people and the matched front
 
 Status: active
-Owner: Claude on main
+Owner: Codex on main, continuing Claude's work
 Created: 2026-12-22
-Updated: 2026-12-23
+Updated: 2026-12-27
 
 ## Problem and outcome
 
@@ -178,6 +178,24 @@ The front showed a speck of a new painting once the room programs arrived. The f
 
 The [code review](reviews/1_integration.md) at 3bc06c8 covered the build, fallback, early controls, visibility, seeds and shared doors. One reviewer could not inspect the source.
 
+### Rechecking the light in motion
+
+At 70d0293 the new no-gain trace and four 800 by 450 Cycles renders used 224 rays, six bounces and 512 camera samples in Cycles. On smooth patches the median ratio of our light to Cycles was 1.00 at the front, 0.99 on the landing, 1.21 looking north and 1.37 looking back toward the entrance. The shares within a factor of 1.25 were 95%, 93%, 67% and 31%. The grid fills in too much light under the balconies, most clearly around the desk looking into the sun.
+
+The first complete visit missed three speed checks and two exposure checks. At a209e09 the eye's time toward dark changed from .55 to .52 s. In the next short replay the brightness at 250 ms was .534 of the settled reading, it reached .90 at 1.938 s and later fell to .752. At 30 and 60 steps per second the largest gap was .071 stops. Changing the time constant left all 420 sampled crowd positions and door angles unchanged and moved exposure at most .036 stops.
+
+The pulls and both edges of the glass separated in successive frames around 5.4 s. The tree at the left and the windows on both sides had horizontal streaks on frame 164, when the doors had turned 51°. As the sampled ray reached the edge of the picture, a second lookup from the near trees went past it. At db1919c each pane eases out the shift in depth near the edge and looks no nearer than the far lane. The tree and apartment windows keep their outlines. This limits the parallax of the nearer objects. The camera, aim and door angle matched within 1e−10 at all thirteen checks between 2.5 and 5.6 s. Between the leaves, all pixels in the centre 204 columns matched at frame 164 within one level of 255. At 11 to 14 s the desk monitors showed blank panels. At 3416143 the wall and paper guides and four inward screens share a simplified map drawn from the first floor survey. Interior photo P1 places the furniture. Screen contents, keyboard layout and cupboards are estimates. The screens are scenery. The small pieces inside the desk add 672 triangles after the bake.
+
+### The court under the baked skylight
+
+At 78fe93d the new steel shader uses brightness at the place of reflection, keeping 40% of the directional change. Dividing a picture of the court by the colour of the outdoor sky made the plate pink, while using the average alone washed out the turn of the chest. The [review](reviews/2_repairs.md) caught an unwanted change to leather, wood and the saddle. At 8d87b9c the coat and reins have the fully matte finish that only dark recesses had. They return a quarter of the usual highlight, an estimate for fibres. The lining at .97 roughness keeps its own shine. All six independent shape checks on the mounted groups matched.
+
+Read against the wall in the close view of 35739, the breastplate and both sides of the horse's chest armour went from .237, .594 and .105 to .302, .466 and .236. The photograph DP272451 gave .545, .312 and .138 (unit 35). The shoulder guard against the breastplate went from .806 to .632, still too light beside the photograph's .342. The reins went from .291 to .065, then .081 against .076. The coat at its edge went from .290 through .091 to .086, but a false colour render found 149 of the 960 pixels off the leg. A second box 10 pixels to the left covered it completely. There the coat went from .364 through .062 to .054 against .056. From above, 22973's steel recovered from .065 to .112. The 12 m transitions are 1.017 and .995, formerly 1.349 and .972. Each two-camera approach has its own test. The 10% and 15% tolerances are unchanged.
+
+With full shine and roughness 1, the coat still read .116 and the reins .105. The first cut in shine made the bay too red at 3.35 times the wall's red to blue ratio. With a cooler pigment it reads 2.39, and the green to blue ratio reads 1.39. The two photographs (gallery 371 _02 and DP272451) gave 1.53 and 3.24 for red, 1.08 and 1.64 for green. Use their geometric means as targets on the leg. On the reins hold to DP272451's 1.90 and 1.46, against 2.02 and 1.60 now. On the old leg edge also hold today's mix of floor and coat. Keep unit 35's breastplate and shoulder targets of .332 and .573. Both sides of the peytral have moved toward the photograph since unit 35's .495 and .334, so hold them at .466 and .236. There is no matching photograph for 22973 from above. Its old .155 came from the previous lighting, so hold .112 to catch loss of the etching in shadow.
+
+The full run found one old sheet count. Rebuilding only the room step at d59711d, before 1798002 and after it gave 8,428, 8,433 and 8,385 distinct faces. The new ends over the open junctions added five net. Dropping the wall over Petrie Court and refitting its surroundings removed 48 net. The 60 laylights stayed the same.
+
 ## Resuming
 
-The four sets of work on the visitors, carving, rooms and artworks are integrated. The owner approved filling 601 and 602 and the change to the one detailed object count in `src/build/sequence.test.ts`. The first review recognised the photograph in all fifteen choices. Before another review, compare cold launches and repeat the sequence with `npm run visit`. The full gates and publishing are still ahead.
+At db1919c the merged museum has 2,733,645 triangles in 840 meshes. The owner approved filling 601 and 602 and the one count change in `src/build/sequence.test.ts`. The first visual review recognised the photograph in all fifteen choices. Check the full gates on the revised lighting, repeat `npm run visit`, time the cold start and moving frames without other heavy work and review five new pairs before inspecting the reserved views. The first full run after the desk and court changes stopped at two unit failures, fixed at 3b67a15. The local evidence for the next run is under `tmp/delivery/`.
