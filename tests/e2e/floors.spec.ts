@@ -44,38 +44,43 @@ async function cutColourShare(page: Page): Promise<number> {
   }, [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255] as const);
 }
 
-/** The share of the square `half` pixels each side of the canvas centre drawn in the section cut's flat colour, from the drawing buffer. */
-async function cutColourAtCentre(page: Page, half: number): Promise<number> {
+/** Pixel indices in the cut colour in a central square, in WebGL's bottom-up row order. */
+async function centrePixels(page: Page, half: number): Promise<{ size: number; width: number; height: number; hits: number[] }> {
   await settle(page);
   const hex = CUT_COLOUR.getHex();
   return page.evaluate(([cr, cg, cb, n]) => {
     const gl = document.querySelector('canvas')?.getContext('webgl2');
-    if (!gl) throw new Error('cutColourAtCentre: the page has no WebGL2 canvas.');
+    if (!gl) throw new Error('centrePixels: the page has no WebGL2 canvas.');
     const size = 2 * n + 1;
     const px = new Uint8Array(size * size * 4);
     gl.readPixels(Math.floor(gl.drawingBufferWidth / 2) - n, Math.floor(gl.drawingBufferHeight / 2) - n, size, size, gl.RGBA, gl.UNSIGNED_BYTE, px);
-    let hits = 0;
-    for (let i = 0; i < px.length; i += 4) if (Math.abs((px[i] ?? 0) - cr) <= 6 && Math.abs((px[i + 1] ?? 0) - cg) <= 6 && Math.abs((px[i + 2] ?? 0) - cb) <= 6) hits += 1;
-    return hits / (size * size);
+    const hits: number[] = [];
+    for (let i = 0; i < px.length; i += 4) if (Math.abs((px[i] ?? 0) - cr) <= 6 && Math.abs((px[i + 1] ?? 0) - cg) <= 6 && Math.abs((px[i + 2] ?? 0) - cb) <= 6) hits.push(i / 4);
+    return { size, width: gl.drawingBufferWidth, height: gl.drawingBufferHeight, hits };
   }, [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255, half] as const);
 }
 
+/** The share of a central square in the cut colour. */
+async function cutColourAtCentre(page: Page, half: number): Promise<number> {
+  const { size, hits } = await centrePixels(page, half);
+  return hits.length / (size * size);
+}
+
 /**
- * The flights the Main floor view cuts through, each by the middle of its section at the cut (X, Z) and the way it climbs: Wing C's main stair
- * (src/model/core/wings-walls.ts, C_STAIR) and the Engelhard Court's stair to the mezzanine (src/model/roche-north/engelhard.ts), whose undersides lie
- * on the floor under them; the Grand Staircase's lower flight (src/model/hunt/stair.ts), whose top meets its landing and whose sides meet the
- * staircase's walls; and the upper flight of the north Vaux iron U-stair (src/model/core/vaux-shell.ts), whose underside stands over the main floor.
- * Close up, the middle of each of the four flights the Main floor view cuts through is at least 97% cut colour, which the cap pass's depth bias
- * gives.
- * From 50 m above, the Grand flight's top riser, 19 cm over the cut and seen edge on, shows one antialiasing sample of its stone along a row across
- * the square, with or without the cap pass (the clip is tested once per pixel, not per sample), so the Grand flight is framed from 15 m only
- * (`farthest`).
+ * Wing C and Engelhard each have a flight rising from the floor. The Grand Staircase now has 24 of its 46 risers
+ * below the landing (7.689 m). The Main cut crosses its first upper riser at Z −49.88. Probe a metre past that edge.
+ * The upper Vaux flight has a plaster soffit two rises below the nosings. At the cut, 1.44 risers above the landing,
+ * it spans Z −133.24 to −132.80. A 41-pixel square at 15 m and 40° spans about 37 cm along Z at 2160p.
+ * Keep the original cameras over the lower Grand flight and under the middle of the upper Vaux flight as negative
+ * controls. The former looks at an intact tread. The latter looks through empty space. Neither should have a cap.
  */
 const CUT_FLIGHTS = [
-  { name: "Wing C's stair", middle: [31.5, -117.375], climbs: [-1, 0], farthest: 50 },
-  { name: 'the Engelhard mezzanine stair', middle: [54.74, -125.5], climbs: [0, -1], farthest: 50 },
-  { name: "the Grand Staircase's lower flight", middle: [0, -46.445], climbs: [0, -1], farthest: 15 },
-  { name: 'the north Vaux iron stair', middle: [12.55, -131.6], climbs: [0, 1], farthest: 50 },
+  { name: "Wing C's stair", middle: [31.5, -117.375], climbs: [-1, 0], farthest: 50, cut: true },
+  { name: 'the Engelhard mezzanine stair', middle: [54.74, -125.5], climbs: [0, -1], farthest: 50, cut: true },
+  { name: "the Grand Staircase's upper flight", middle: [0, -50.88], climbs: [0, -1], farthest: 50, cut: true },
+  { name: 'the upper Vaux flight over its landing', middle: [12.55, -133.02], climbs: [0, 1], farthest: 50, cut: true, height: 2160 },
+  { name: "the Grand Staircase's uncut lower flight", middle: [0, -46.445], climbs: [0, -1], farthest: 15, cut: false },
+  { name: 'the clear space under the north Vaux stair', middle: [12.55, -131.6], climbs: [0, 1], farthest: 50, cut: false },
 ] as const;
 /**
  * Cameras on a flight's middle at the cut: from above at 50 m and 15 m (from the side of its foot) and down the flight from 15 m over its top, each
@@ -89,10 +94,9 @@ const CLOSE_UPS = [
 /** The small orbit step taken from each close-up, degrees of azimuth and of elevation. */
 const ORBIT_STEP = { azimuth: 1.5, elevation: 0.75 };
 /**
- * The least share of a close-up's square in the cut colour, 97%, which the cap pass's depth bias gives. Measured on 2026-10-22: with the cap's depth
- * bias every view reads 98.8 to 100% (the lowest, the Engelhard stair from 50 m after the step, has 2 of 169 pixels holding one antialiasing sample
- * of the lit floor, the same with a bias of 4, 6 or 8 steps); without it, 11 of the 22 views read 0 to 96% (Wing C's 4, the Engelhard stair's 5, the
- * Grand flight's 2, the Vaux flight's none: its underside stands clear of the floor, so the view checks only that the flight is closed).
+ * The middle of each cut must hold at least 97% cut colour. On 2026-10-22 the previous flights gave 98.8 to 100%
+ * with the bias and 11 of 22 views fell below 97% with it removed. A single multisample of stone can still land on
+ * a pixel at the cut, where the clip is tested once per pixel.
  */
 const FLIGHT_CUT_SHARE = 0.97;
 /**
@@ -100,6 +104,44 @@ const FLIGHT_CUT_SHARE = 0.97;
  * so the near plane is 3 cm and the skin's two faces lie under 3 depth-buffer steps apart (work unit 1, review 3, U10), and from two cameras by it.
  */
 const COARSE_DEPTH_VIEWS = ['30,120,-55,30,119,-55', '35,120,-55,35,119,-55', '30,100,-55,30,99,-55'] as const;
+
+// Across the same lead skin, away from the offices' walls, the entire 81 by 81 square must stay clear.
+const CLEAR_ROOF_VIEWS = ['-22,120,-55,-22,119,-55', '-22,100,-55,-22,99,-55'] as const;
+
+/**
+ * The three original views now include a real section of the west block's north wall (hunt-roofs.ts, westBlock).
+ * Project every pixel centre onto the horizontal cut. The cameras look straight down with +X right and -Z up.
+ * The wall spans X 32.35 to 32.8. Its only recess here is 0.98 m across at Z -56.15 with glass set back 0.19 m
+ * (sheets.ts, facade). Demand a cap on solid stone and none on the roofs or in the open part of the recess.
+ */
+async function roofCutShare(page: Page, { camera, cut }: Facts): Promise<number> {
+  const { size, hits, height, width } = await centrePixels(page, 40);
+  const marked = new Set(hits);
+  const [x, y, z] = camera.position;
+  const metres = (2 * (y - cut.height) * Math.tan((camera.fov * Math.PI) / 360)) / height;
+  const offset = (length: number): number => Math.floor(length / 2) - (size - 1) / 2 + 0.5 - length / 2;
+  let roof = 0;
+  let artifacts = 0;
+  let stone = 0;
+  let missing = 0;
+  for (let i = 0; i < size * size; i += 1) {
+    const u = x + (offset(width) + (i % size)) * metres;
+    const v = z - (offset(height) + Math.floor(i / size)) * metres;
+    const edge = metres / 2;
+    const fromWindow = Math.abs(v + 56.15);
+    if (u < 32.35 || u > 32.8 || (fromWindow < 0.49 - edge && u > 32.61 + edge)) {
+      roof += 1;
+      if (marked.has(i)) artifacts += 1;
+    } else if (u > 32.35 + edge && u < 32.8 - edge && (fromWindow > 0.49 + edge || u < 32.56 - edge)) {
+      // The half-pixel inset keeps partially covered stone and the window edges out of this positive check.
+      stone += 1;
+      if (!marked.has(i)) missing += 1;
+    }
+  }
+  expect(stone, 'solid wall in the cut').toBeGreaterThan(0);
+  expect(missing, 'uncapped pixels on the solid wall').toBe(0);
+  return artifacts / roof;
+}
 
 async function floorFacts(page: Page): Promise<Pick<Facts, 'floor' | 'cut'>> {
   const f = await facts(page);
@@ -276,10 +318,11 @@ test.describe('floor picker', () => {
   // Each flight has its own independent set of camera loads, with the same close-ups and orbit steps. Read the
   // cut from a fresh page for each flight so a failure also identifies the stair and cannot hide later flights.
   for (const flight of CUT_FLIGHTS) {
-    test(`in the Main floor view ${flight.name} shows the cut colour across its section, close up and a small orbit step away`, async ({ page }) => {
+    test(`Main floor, ${flight.name} ${flight.cut ? 'shows a solid section' : 'has no section'} before and after an orbit step`, async ({ page }) => {
       test.setTimeout(120_000);
       const main = (await open(page)).floors.find((fl) => fl.id === 'main');
       if (main === undefined) throw new Error('No main floor in window.__met.floors.');
+      if ('height' in flight) await page.setViewportSize({ width: (flight.height * 16) / 9, height: flight.height });
       const problems: string[] = [];
       for (const view of CLOSE_UPS.filter((v) => v.distance <= flight.farthest)) {
         for (const step of [false, true]) {
@@ -289,7 +332,7 @@ test.describe('floor picker', () => {
           const at = target.clone().addScaledVector(across, view.distance * Math.cos(elevation)).setY(target.y + view.distance * Math.sin(elevation));
           await open(page, `shot=1&noui=1&floor=main&cam=${[at.x, at.y, at.z, target.x, target.y, target.z].map((v) => v.toFixed(4)).join(',')}`);
           const share = await cutColourAtCentre(page, view.half);
-          if (share < FLIGHT_CUT_SHARE) problems.push(`${flight.name}, ${view.name}${step ? ', after a small orbit step' : ''}: ${(share * 100).toFixed(1)}% of the middle of its section in the cut colour`);
+          if (flight.cut ? share < FLIGHT_CUT_SHARE : share !== 0) problems.push(`${flight.name}, ${view.name}${step ? ', after a small orbit step' : ''}: ${(share * 100).toFixed(1)}% of the middle of its section in the cut colour`);
         }
       }
       expect(problems).toEqual([]);
@@ -298,7 +341,19 @@ test.describe('floor picker', () => {
 
   for (const cam of COARSE_DEPTH_VIEWS) {
     test(`a roof wholly under the cut keeps its own colour at coarse depth from ${cam}`, async ({ page }) => {
-      await open(page, `shot=1&noui=1&cut=27.4&cam=${cam}`);
+      const f = await open(page, `shot=1&noui=1&cut=27.4&cam=${cam}`);
+      expect(f.cut).toEqual({ enabled: true, height: 27.4 });
+      expect(f.camera.near).toBeCloseTo(0.03, 5);
+      const share = await roofCutShare(page, f);
+      expect(share, `cam=${cam}: fraction of the roof in the cut colour`).toBe(0);
+    });
+  }
+
+  for (const cam of CLEAR_ROOF_VIEWS) {
+    test(`a roof wholly under the cut keeps its own colour at coarse depth from ${cam}`, async ({ page }) => {
+      const f = await open(page, `shot=1&noui=1&cut=27.4&cam=${cam}`);
+      expect(f.cut).toEqual({ enabled: true, height: 27.4 });
+      expect(f.camera.near).toBeCloseTo(0.03, 5);
       const share = await cutColourAtCentre(page, 40);
       expect(share, `cam=${cam}: fraction of the roof in the cut colour`).toBe(0);
     });

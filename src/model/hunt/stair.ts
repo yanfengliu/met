@@ -11,7 +11,7 @@ import type * as THREE from 'three';
 
 import type { Kit, StepDef } from '../../build/types.js';
 import { palette } from '../palette.js';
-import { CROSS_HALL_FRONT_Z, HALL_WEST_WALL_Z, HALL_WEST_Z, MAIN, SECOND, STAIR_FOOT_Z, STAIR_RISERS } from './dims.js';
+import { CROSS_HALL_FRONT_Z, HALL_WEST_WALL_Z, HALL_WEST_Z, MAIN, SECOND, STAIR_FOOT_Z, STAIR_HALL_OUTER_X, STAIR_RISERS } from './dims.js';
 import { lazy } from './hall-build.js';
 import { hall } from './hall-materials.js';
 import { GALLERY_ROOF_Y } from './roof.js';
@@ -32,7 +32,6 @@ import { STAIR_GABLE_TOP_Y } from './walls.js';
 export const STAIR_LANDING_Y = MAIN + STAIR_RISERS.lower * RISE;
 /** The stair hall's side walls rise past the vault to the pitched roof, and their outer faces over the galleries' roofs. */
 export const STAIR_WALL_TOP_Y = STAIR_GABLE_TOP_Y;
-export const STAIR_HALL_OUTER_X = 5.15;
 
 /** The two sides, north then south: a frame with x along the wall from the room's middle, y from the second floor, z into the stair from `x` off the axis. */
 const side = (s: -1 | 1, x: number): THREE.Matrix4 => at(s * x, SECOND, MID_Z, s > 0 ? -Math.PI / 2 : Math.PI / 2);

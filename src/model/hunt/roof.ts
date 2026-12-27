@@ -5,10 +5,11 @@
  */
 import type { StepDef } from '../../build/types.js';
 import { GREAT_HALL_RIDGE_Y } from '../frame.js';
+import { palette } from '../palette.js';
 import { hallRoof, terraces, westBlock, wingRoofs } from '../roofscape/hunt-roofs.js';
 import { roofed } from '../roofscape/sheets.js';
-import { ATTIC_END_X, BACK_Z, CROSS_HALL_FRONT_Z, EXT_FACE_Z, EXT_NORTH_X, EXT_PARAPET_Y, EXT_SOUTH_X, EXT_WALL_T, HALL_END_WALL_X, HALL_WEST_WALL_Z } from './dims.js';
-import { STAIR_HALL_OUTER_X } from './stair.js';
+import { ATTIC_END_X, BACK_Z, CROSS_HALL_FRONT_Z, EXT_FACE_Z, EXT_NORTH_X, EXT_PARAPET_Y, EXT_SOUTH_X, EXT_WALL_T, HALL_END_WALL_X, HALL_WEST_WALL_Z, STAIR_HALL_OUTER_X } from './dims.js';
+import { box } from './shapes.js';
 
 /** Tops of the slabs over the wings' galleries and over those behind the hall; the roofs stand on them. */
 export const WING_ROOF_Y = EXT_PARAPET_Y - 1.4;
@@ -31,6 +32,11 @@ export const roofSteps: readonly StepDef[] = [
     title: 'Close the roofs and the hall skylights',
     detail: "A low hipped roof closes over the Great Hall's domes round a long skylight, half hips of glass lean on its flanks, and offices with dormers and terraces stand over the galleries behind.",
     build(kit) {
+      // Five centimetres of lead over the plaster behind the hall (galleries.ts), up to the foot of the offices.
+      // Keep each slab separate from the taller walls so a cut through the offices cannot cap the lead below them.
+      for (const [x0, z0, x1, z1, top] of FLAT_ROOFS) {
+        if (top === GALLERY_ROOF_Y) box(kit, palette.roofLead, [x0, top - 0.05, z0], [x1, top, z1]);
+      }
       roofed(kit, 'hunt', (roof) => {
         hallRoof(roof, GREAT_HALL_RIDGE_Y);
       });

@@ -228,6 +228,8 @@ export const BALCONY_RAIL_H = 1.05;
 export const STAIR_HALF = 3.1;
 /** The back of the side walls and of the arcades over them: where the galleries beside the stair begin. */
 export const STAIR_OUTER_X = 4.32;
+/** The stair hall's outside face above the galleries, where their flat roofs meet its side walls. */
+export const STAIR_HALL_OUTER_X = 5.15;
 /** Risers of the two flights: the photographer of interior-images.md #8 stands on the landing 22 risers under the second floor. */
 export const STAIR_RISERS = { lower: 24, upper: 22 } as const;
 /**

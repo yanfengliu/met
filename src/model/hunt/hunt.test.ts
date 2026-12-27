@@ -105,6 +105,17 @@ describe('Hunt steps', () => {
     expect(ids[ids.length - 1], 'the roof is the last step of 1902').toBe('hunt-roof');
   });
 
+  it('keeps a separate 5 cm cover under the office cut in all the coarse-depth roof views', () => {
+    // The widest 81-pixel square in floors.spec.ts spans less than 4.70 m either side of its axis at Y 20.5.
+    // A thicker plaster ceiling alone would pass the pixel checks without testing the cap bias against a thin roof.
+    const roof = boxes(AREA.findIndex((step) => step.id === 'hunt-roof'));
+    const skins = roof.filter((b) => Math.abs(b.min.y - 20.45) < 1e-5 && Math.abs(b.max.y - 20.5) < 1e-5);
+    for (const x of [-22, 30, 35]) {
+      const patch = new Box3(new Vector3(x - 4.7, 20.475, -59.7), new Vector3(x + 4.7, 20.475, -50.3));
+      expect(skins.some((b) => b.containsBox(patch)), `thin roof under X ${String(x)}`).toBe(true);
+    }
+  });
+
   it('keeps every piece inside block hunt-d, the pavilion front below its cornice within Z +3.5', () => {
     const offenders: string[] = [];
     AREA.forEach((step, i) => {
