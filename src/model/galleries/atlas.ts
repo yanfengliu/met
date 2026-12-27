@@ -8,12 +8,16 @@ import { brushedCanvas } from '../collection/brushwork.js';
 import type { PlaceholderEntry } from '../collection/types.js';
 import { drawnOn, rockOf } from '../egypt/works.js';
 import { displayOf, ORGAN } from './display.js';
+import { hasMaker } from './forms/made.js';
+import { LION_CUB } from './lion-cub.js';
 import { ATLAS_SIDE, atlasSlots, canvasMaterial, paintingAtlas, paintingGrids } from './material.js';
 import { GALLERY_OBJECTS } from './objects.js';
 import { briefOf, repainted } from './painted/read.js';
 import type { PaintedRow } from './painted/read.js';
+import { PERNEB } from './perneb.js';
 import { shapedIn } from './picture-window.js';
 import { PLACED } from './placed.js';
+import { SARDIS } from './sardis-plan.js';
 import type { Atlas } from './samples-decode.js';
 
 type Slot = readonly [col: number, row: number];
@@ -21,11 +25,16 @@ const SAMPLED = atlasSlots(GALLERY_OBJECTS);
 /** The first row of the painted works. */
 const FIRST = Math.ceil(SAMPLED.size / ATLAS_SIDE);
 
+// These always have a form of their own in display.ts. Leave their stonework to the display step,
+// after the page has sent the rows of paintings to its helpers.
+const SCULPTED = new Set([ORGAN, LION_CUB, PERNEB, SARDIS]);
+
 /** The works painted anew, as the galleries show them. */
 function anew(): PlaceholderEntry[] {
   const placed = new Set(PLACED.map((at) => at.id)), out: PlaceholderEntry[] = [], seen = new Set<number>();
   for (const entry of GALLERY_OBJECTS) {
-    if (!placed.has(entry.id) || SAMPLED.has(entry.id) || seen.has(entry.id) || entry.id === ORGAN || rockOf(entry) || drawnOn(entry)) continue;
+    if (!placed.has(entry.id) || SAMPLED.has(entry.id) || seen.has(entry.id)) continue;
+    if (SCULPTED.has(entry.id) || hasMaker(entry.id) || rockOf(entry) || drawnOn(entry)) continue;
     const display = displayOf(entry);
     if (display.form !== undefined || !repainted(display.entry)) continue;
     seen.add(entry.id);

@@ -44,13 +44,20 @@ function shapeOf(k: number): BufferGeometry {
 let rows: Map<number, string> | undefined;
 const made = new Map<number, Made>();
 
+function table(): ReadonlyMap<number, string> {
+  return rows ??= new Map(FAR_WORKS.split(/[;\n]+/).filter((r) => r !== '').map((r) => [Number(r.slice(0, r.indexOf(' '))), r]));
+}
+
+/** Whether the work already has a form, without making that form just to rule it out as a painting. */
+export const hasMaker = (id: number): boolean => table().has(id);
+
 /** The work `id` as the makers build it, or undefined where the galleries give it a form of their own. */
 export function madeOf(id: number): Made | undefined {
-  rows ??= new Map(FAR_WORKS.split(/[;\n]+/).filter((r) => r !== '').map((r) => [Number(r.slice(0, r.indexOf(' '))), r]));
-  const known = made.get(id), row = rows.get(id);
+  const known = made.get(id), row = table().get(id);
   if (known || row === undefined) return known;
-  const [, shape = 0, w = 1, h = 1, d = 1, , second = 0, rough = 60, metal = 0, triangles = 1, reach = 4] = row.split(' ').map(Number), size: Size = { w, h, d };
-  const work: Made = { size, form: shapeOf(shape), colour: workColour('#' + (row.split(' ')[5] ?? '888888'), rough, metal, second), detail: { record: { kind: SCULPTURE, id, w, h, d, work: 1 }, triangles, reach } };
+  const fields = row.split(' ');
+  const [, shape = 0, w = 1, h = 1, d = 1, , second = 0, rough = 60, metal = 0, triangles = 1, reach = 4] = fields.map(Number), size: Size = { w, h, d };
+  const work: Made = { size, form: shapeOf(shape), colour: workColour('#' + (fields[5] ?? '888888'), rough, metal, second), detail: { record: { kind: SCULPTURE, id, w, h, d, work: 1 }, triangles, reach } };
   made.set(id, work);
   return work;
 }
