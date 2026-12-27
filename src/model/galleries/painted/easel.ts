@@ -9,9 +9,15 @@ export type Rgb = readonly [number, number, number];
 export type V2 = readonly [number, number];
 export const SIDE = SAMPLE_SIDE;
 
+// A wash or a woven pattern can ask for the same pigment at every cell.
+const pigments = new Map<string, Rgb>();
 export const rgb = (hex: string): Rgb => {
+  const known = pigments.get(hex);
+  if (known) return known;
   const v = Number.parseInt(hex.slice(1), 16);
-  return [(v >>> 16) / 255, ((v >>> 8) & 255) / 255, (v & 255) / 255];
+  const colour: Rgb = [(v >>> 16) / 255, ((v >>> 8) & 255) / 255, (v & 255) / 255];
+  pigments.set(hex, colour);
+  return colour;
 };
 export const mixed = (a: Rgb, b: Rgb, t: number): Rgb => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 export const times = (a: Rgb, k: number): Rgb => [a[0] * k, a[1] * k, a[2] * k];
@@ -45,6 +51,10 @@ export interface Lamp {
   readonly shade: Rgb;
   readonly warm: Rgb;
 }
+interface Light {
+  lit: number;
+  shine: number;
+}
 export const STUDIO: Lamp = { from: [-0.5, -0.55, 0.67], shade: [0.3, 0.25, 0.24], warm: [1.12, 1.06, 0.96] };
 export const DAY: Lamp = { from: [-0.45, -0.7, 0.55], shade: [0.42, 0.45, 0.58], warm: [1.12, 1.07, 0.96] };
 
@@ -73,12 +83,21 @@ const cloud = ((): Float32Array => {
 /** The tile at a place, `f` tiles to a picture's height. */
 export function drift(x: number, y: number, f: number): number {
   const u = x * f * TILE, v = y * f * TILE, i = Math.floor(u), j = Math.floor(v), s = u - i, t = v - j, m = TILE - 1;
-  const at = (p: number, q: number): number => cloud[(q & m) * TILE + (p & m)] ?? 0;
-  return (at(i, j) * (1 - s) + at(i + 1, j) * s) * (1 - t) + (at(i, j + 1) * (1 - s) + at(i + 1, j + 1) * s) * t;
+  const x0 = i & m, x1 = (i + 1) & m, y0 = (j & m) * TILE, y1 = ((j + 1) & m) * TILE;
+  return ((cloud[y0 + x0] ?? 0) * (1 - s) + (cloud[y0 + x1] ?? 0) * s) * (1 - t) + ((cloud[y1 + x0] ?? 0) * (1 - s) + (cloud[y1 + x1] ?? 0) * s) * t;
+}
+
+/** One coat, rounded to the easel's precision only after mixing. */
+function blend(px: Float32Array, at: number, weight: number, r: number, g: number, b: number): void {
+  const red = px[at] ?? 0, green = px[at + 1] ?? 0, blue = px[at + 2] ?? 0;
+  px[at] = red + (r - red) * weight;
+  px[at + 1] = green + (g - green) * weight;
+  px[at + 2] = blue + (b - blue) * weight;
 }
 
 export class Easel {
   readonly px = new Float32Array(SIDE * SIDE * 3);
+  private depth?: { z: Float32Array; who: Uint8Array; cover: Float32Array };
   private s: number;
   /** A cell's width and height, and how soft an edge is. */
   private readonly sx: number;
@@ -90,7 +109,12 @@ export class Easel {
     this.soft = 0.75 * Math.max(this.sx, this.sy);
     this.s = (seed * 7919 + 104729) | 0;
     // A ground coat, so that nothing is left bare.
-    for (let i = 0; i < this.px.length; i += 3) this.px.set(GROUND, i);
+    const { px } = this;
+    for (let i = 0; i < px.length; i += 3) {
+      px[i] = GROUND[0];
+      px[i + 1] = GROUND[1];
+      px[i + 2] = GROUND[2];
+    }
   }
 
   /** The next random number, 0 to 1. */
@@ -115,18 +139,30 @@ export class Easel {
 
   /** Every cell anew. */
   ground(at: (x: number, y: number) => Rgb): this {
+    const { px, sx, sy } = this;
     for (let j = 0, i = 0; j < SIDE; j += 1) {
-      for (let k = 0; k < SIDE; k += 1, i += 3) this.px.set(at((k + 0.5) * this.sx, (j + 0.5) * this.sy), i);
+      for (let k = 0; k < SIDE; k += 1, i += 3) {
+        const c = at((k + 0.5) * sx, (j + 0.5) * sy);
+        px[i] = c[0];
+        px[i + 1] = c[1];
+        px[i + 2] = c[2];
+      }
     }
     return this;
   }
   /** One colour above, another below, clouds of `stir` between. */
   wash(top: Rgb, foot: Rgb, stir = 0.04, f = 0.9, y0 = 0, y1 = 1): this {
-    const o = this.r();
-    return this.lay(0, y0, this.a, y1, () => 1, (x, y) => {
-      const d = drift(x + o, y + o * 3, f), c = mixed(top, foot, held((y - y0) / (y1 - y0) + d * 0.18));
-      return [c[0] + d * stir, c[1] + d * stir, c[2] + d * stir];
-    });
+    const o = this.r(), { sx, sy, px } = this;
+    const r = foot[0] - top[0], g = foot[1] - top[1], b = foot[2] - top[2];
+    const j0 = Math.max(0, Math.floor(y0 / sy)), j1 = Math.min(SIDE - 1, Math.floor(y1 / sy));
+    for (let j = j0; j <= j1; j += 1) {
+      const y = (j + 0.5) * sy, base = (y - y0) / (y1 - y0);
+      for (let k = 0; k < SIDE; k += 1) {
+        const d = drift((k + 0.5) * sx + o, y + o * 3, f), t = held(base + d * 0.18), grain = d * stir;
+        blend(px, 3 * (j * SIDE + k), 1, top[0] + r * t + grain, top[1] + g * t + grain, top[2] + b * t + grain);
+      }
+    }
+    return this;
   }
 
   /** Lays paint in a box: how much of each cell it covers, and its colour there. */
@@ -138,29 +174,42 @@ export class Easel {
       for (let k = k0; k <= k1; k += 1) {
         const x = (k + 0.5) * sx, w = cover(x, y) * alpha;
         if (w <= 0.004) continue;
-        const c = plain ?? (colour as (x: number, y: number) => Rgb)(x, y), i = 3 * (j * SIDE + k), v = w > 1 ? 1 : w;
-        px[i] = (px[i] ?? 0) + (c[0] - (px[i] ?? 0)) * v;
-        px[i + 1] = (px[i + 1] ?? 0) + (c[1] - (px[i + 1] ?? 0)) * v;
-        px[i + 2] = (px[i + 2] ?? 0) + (c[2] - (px[i + 2] ?? 0)) * v;
+        const c = plain ?? (colour as (x: number, y: number) => Rgb)(x, y);
+        blend(px, 3 * (j * SIDE + k), w > 1 ? 1 : w, c[0], c[1], c[2]);
       }
     }
     return this;
   }
 
+  private cell(x: number, y: number): number {
+    const k = held(Math.floor(x / this.sx), 0, SIDE - 1), j = held(Math.floor(y / this.sy), 0, SIDE - 1);
+    return 3 * (j * SIDE + k);
+  }
   /** The colour on the easel at a place. */
   seen(x: number, y: number): Rgb {
-    const k = held(Math.floor(x / this.sx), 0, SIDE - 1), j = held(Math.floor(y / this.sy), 0, SIDE - 1), i = 3 * (j * SIDE + k);
+    const i = this.cell(x, y);
     return [this.px[i] ?? 0, this.px[i + 1] ?? 0, this.px[i + 2] ?? 0];
   }
 
   /** One stroke, `long` and `wide`, its way `turn` from level (down to the right). */
   dab(x: number, y: number, turn: number, long: number, wide: number, colour: Rgb, alpha = 1): this {
-    const c = Math.cos(turn), s = Math.sin(turn), half = Math.max(long / 2, 0.001), w = Math.max(wide / 2, this.soft * 0.6), out = half + w + this.soft;
-    return this.lay(x - out, y - out, x + out, y + out, (u, v) => {
-      const dx = u - x, dy = v - y, along = Math.abs(dx * c + dy * s) - half + w, off = Math.abs(dy * c - dx * s);
-      const d = Math.sqrt((along > 0 ? along : 0) ** 2 + off * off) - w;
-      return held(0.5 - d / (1.4 * this.soft));
-    }, colour, alpha);
+    const { sx, sy, soft, px } = this;
+    const c = Math.cos(turn), s = Math.sin(turn), half = Math.max(long / 2, 0.001), w = Math.max(wide / 2, soft * 0.6);
+    // A stroke fits inside its centre line padded by the bristles and their soft edge. A picture can have thousands.
+    const span = Math.max(0, half - w), across = Math.abs(c) * span + w + soft, down = Math.abs(s) * span + w + soft;
+    const k0 = Math.max(0, Math.floor((x - across) / sx)), k1 = Math.min(SIDE - 1, Math.floor((x + across) / sx));
+    const j0 = Math.max(0, Math.floor((y - down) / sy)), j1 = Math.min(SIDE - 1, Math.floor((y + down) / sy));
+    for (let j = j0; j <= j1; j += 1) {
+      const dy = (j + 0.5) * sy - y;
+      for (let k = k0; k <= k1; k += 1) {
+        const dx = (k + 0.5) * sx - x, along = Math.abs(dx * c + dy * s) - half + w, off = Math.abs(dy * c - dx * s);
+        const d = Math.sqrt((along > 0 ? along : 0) ** 2 + off * off) - w;
+        const v = held(0.5 - d / (1.4 * soft)) * alpha;
+        if (v <= 0.004) continue;
+        blend(px, 3 * (j * SIDE + k), v > 1 ? 1 : v, colour[0], colour[1], colour[2]);
+      }
+    }
+    return this;
   }
 
   oval(x: number, y: number, rx: number, ry: number, colour: Rgb | ((x: number, y: number) => Rgb), alpha = 1, turn = 0, soft = 0): this {
@@ -173,28 +222,67 @@ export class Easel {
 
   /** A line through points, `width` wide, or from one width to another. */
   line(points: readonly V2[], width: number | readonly [number, number], colour: Rgb, alpha = 1): this {
+    const { sx, sy, soft, px } = this;
     const [w0, w1] = typeof width === 'number' ? [width, width] : width, n = points.length - 1;
     for (let i = 0; i < n; i += 1) {
-      const p = points[i] ?? [0, 0], q = points[i + 1] ?? p, r0 = Math.max(this.soft * 0.55, (w0 + ((w1 - w0) * i) / n) / 2), r1 = Math.max(this.soft * 0.55, (w0 + ((w1 - w0) * (i + 1)) / n) / 2);
-      const dx = q[0] - p[0], dy = q[1] - p[1], l = dx * dx + dy * dy || 1e-9, out = Math.max(r0, r1) + this.soft;
-      this.lay(Math.min(p[0], q[0]) - out, Math.min(p[1], q[1]) - out, Math.max(p[0], q[0]) + out, Math.max(p[1], q[1]) + out, (u, v) => {
-        const t = held(((u - p[0]) * dx + (v - p[1]) * dy) / l), ex = u - p[0] - dx * t, ey = v - p[1] - dy * t;
-        return held(0.5 - (Math.sqrt(ex * ex + ey * ey) - r0 - (r1 - r0) * t) / (1.4 * this.soft));
-      }, colour, alpha);
+      const p = points[i] ?? [0, 0], q = points[i + 1] ?? p, r0 = Math.max(soft * 0.55, (w0 + ((w1 - w0) * i) / n) / 2), r1 = Math.max(soft * 0.55, (w0 + ((w1 - w0) * (i + 1)) / n) / 2);
+      const dx = q[0] - p[0], dy = q[1] - p[1], l = dx * dx + dy * dy || 1e-9, out = Math.max(r0, r1) + soft;
+      const j0 = Math.max(0, Math.floor((Math.min(p[1], q[1]) - out) / sy)), j1 = Math.min(SIDE - 1, Math.floor((Math.max(p[1], q[1]) + out) / sy));
+      for (let j = j0; j <= j1; j += 1) {
+        // Clip the centre line to a strip about this row. A diagonal crosses only a few of its cells.
+        const y = (j + 0.5) * sy - p[1];
+        const a = dy === 0 ? p[0] : p[0] + dx * held((y - out) / dy), b = dy === 0 ? q[0] : p[0] + dx * held((y + out) / dy);
+        const k0 = Math.max(0, Math.floor((Math.min(a, b) - out) / sx)), k1 = Math.min(SIDE - 1, Math.floor((Math.max(a, b) + out) / sx));
+        for (let k = k0; k <= k1; k += 1) {
+          const x = (k + 0.5) * sx - p[0], t = held((x * dx + y * dy) / l), ex = x - dx * t, ey = y - dy * t;
+          const v = held(0.5 - (Math.sqrt(ex * ex + ey * ey) - r0 - (r1 - r0) * t) / (1.4 * soft)) * alpha;
+          if (v <= 0.004) continue;
+          blend(px, 3 * (j * SIDE + k), v > 1 ? 1 : v, colour[0], colour[1], colour[2]);
+        }
+      }
     }
     return this;
   }
 
   /** A shape by its corners, filled even and odd; `colour` may change from place to place. */
   shape(points: readonly V2[], colour: Rgb | ((x: number, y: number) => Rgb), alpha = 1): this {
-    const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]), n = points.length, e = 1.4 * this.soft;
-    const flat = points.flat();
-    return this.lay(Math.min(...xs) - e, Math.min(...ys) - e, Math.max(...xs) + e, Math.max(...ys) + e, (u, v) => {
+    const e = 1.4 * this.soft;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    const edges = points.map(([ax, ay], i) => {
+      x0 = Math.min(x0, ax);
+      x1 = Math.max(x1, ax);
+      y0 = Math.min(y0, ay);
+      y1 = Math.max(y1, ay);
+      const [bx, by] = points[i === 0 ? points.length - 1 : i - 1] ?? [ax, ay], dx = bx - ax, dy = by - ay;
+      return { ax, ay, by, dx, dy, l: dx * dx + dy * dy || 1e-9, top: Math.min(ay, by) - e, bottom: Math.max(ay, by) + e, left: Math.min(ax, bx) - e, right: Math.max(ax, bx) + e, crossing: -Infinity };
+    });
+    const near: typeof edges = [];
+    let row = NaN, count = 0;
+    return this.lay(x0 - e, y0 - e, x1 + e, y1 + e, (u, v) => {
+      // An edge affects this row only if it crosses it or lies within the soft fringe. Keep the same even-odd test at each cell.
+      if (v !== row) {
+        row = v;
+        count = 0;
+        for (const edge of edges) {
+          if (v < edge.top || v > edge.bottom) continue;
+          const { ax, ay, by, dx, dy } = edge;
+          edge.crossing = ay > v !== by > v ? (dx * (v - ay)) / dy + ax : -Infinity;
+          if (dy !== 0) {
+            const a = ax + dx * held((v - ay - e) / dy), b = ax + dx * held((v - ay + e) / dy);
+            edge.left = Math.min(a, b) - e;
+            edge.right = Math.max(a, b) + e;
+          }
+          near[count++] = edge;
+        }
+      }
       let inside = false, least = 1e9;
-      for (let i = 0, j = n - 1; i < n; j = i, i += 1) {
-        const ax = flat[2 * i] ?? 0, ay = flat[2 * i + 1] ?? 0, bx = flat[2 * j] ?? 0, by = flat[2 * j + 1] ?? 0, dx = bx - ax, dy = by - ay;
-        if (ay > v !== by > v && u < ((bx - ax) * (v - ay)) / (by - ay) + ax) inside = !inside;
-        const t = held(((u - ax) * dx + (v - ay) * dy) / (dx * dx + dy * dy || 1e-9)), ex = u - ax - dx * t, ey = v - ay - dy * t, d = ex * ex + ey * ey;
+      for (let i = 0; i < count; i += 1) {
+        const edge = near[i];
+        if (!edge) continue;
+        if (u < edge.crossing) inside = !inside;
+        if (u < edge.left || u > edge.right) continue;
+        const x = u - edge.ax, y = v - edge.ay, t = held((x * edge.dx + y * edge.dy) / edge.l);
+        const ex = x - edge.dx * t, ey = y - edge.dy * t, d = ex * ex + ey * ey;
         if (d < least) least = d;
       }
       const d = Math.sqrt(least);
@@ -220,8 +308,8 @@ export class Easel {
   brush(n: number, long: number, wide: number, by = 0.03, alpha = 0.7): this {
     const e = 2 / SIDE;
     const tone = (x: number, y: number): number => {
-      const c = this.seen(x, y);
-      return 0.3 * c[0] + 0.55 * c[1] + 0.15 * c[2];
+      const i = this.cell(x, y);
+      return 0.3 * (this.px[i] ?? 0) + 0.55 * (this.px[i + 1] ?? 0) + 0.15 * (this.px[i + 2] ?? 0);
     };
     for (let i = 0; i < n; i += 1) {
       const x = this.a * this.r(), y = this.r(), gx = tone(x + e, y) - tone(x - e, y), gy = tone(x, y + e) - tone(x, y - e);
@@ -235,13 +323,14 @@ export class Easel {
   model(masses: readonly Mass[], lamp: Lamp = STUDIO, join = 0): this {
     const deep = this.deep(masses, join);
     if (!deep) return this;
-    const { z, who, cover, box: [k0, j0, k1, j1] } = deep, { px, sx, sy } = this, l = Math.hypot(...lamp.from), f = lamp.from.map((v) => v / l) as [number, number, number];
+    const { z, who, cover, box: [k0, j0, k1, j1] } = deep, { px } = this, l = Math.hypot(...lamp.from), f = lamp.from.map((v) => v / l) as [number, number, number];
+    const light = { lit: 0, shine: 0 };
     for (let j = j0; j <= j1; j += 1) {
       for (let k = k0; k <= k1; k += 1) {
         const i = j * SIDE + k, w = cover[i] ?? 0, m = masses[who[i] ?? 0];
         if (w <= 0.004 || !m) continue;
-        const [lit, gleam] = this.lit(z, i, k, j, sx, sy, f);
-        const s = held(lit), shine = (m.shine ?? 0) * gleam;
+        this.illuminate(z, i, k, j, f, m.shine ?? 0, light);
+        const s = held(light.lit), shine = light.shine;
         for (let c = 0; c < 3; c += 1) {
           const own = m.colour[c] ?? 0, tone = own * ((lamp.shade[c] ?? 0.3) + ((lamp.warm[c] ?? 1) - (lamp.shade[c] ?? 0.3)) * s) + shine;
           px[3 * i + c] = (px[3 * i + c] ?? 0) + (tone - (px[3 * i + c] ?? 0)) * w;
@@ -251,21 +340,30 @@ export class Easel {
     return this;
   }
 
-  /** How bright a place of a height map is, and how it gleams. */
-  private lit(z: Float32Array, i: number, k: number, j: number, sx: number, sy: number, f: readonly [number, number, number]): readonly [number, number] {
-    const here = z[i] ?? 0, read = (at: number, ok: boolean): number => (ok ? (z[at] ?? here) : here);
-    const l = read(i - 1, k > 0), r = read(i + 1, k < SIDE - 1), u = read(i - SIDE, j > 0), d = read(i + SIDE, j < SIDE - 1);
+  /** How bright a place of a height map is. Reuse one reading across the surface and calculate the gleam only on polished material. */
+  private illuminate(z: Float32Array, i: number, k: number, j: number, f: readonly [number, number, number], polish: number, light: Light): void {
+    const { sx, sy } = this, here = z[i] ?? 0;
+    const l = k > 0 ? z[i - 1] ?? here : here, r = k < SIDE - 1 ? z[i + 1] ?? here : here;
+    const u = j > 0 ? z[i - SIDE] ?? here : here, d = j < SIDE - 1 ? z[i + SIDE] ?? here : here;
     const most = 3 * Math.max(sx, sy), gx = held(r - l, -most, most) / (2 * sx), gy = held(d - u, -most, most) / (2 * sy), n = 1 / Math.sqrt(1 + gx * gx + gy * gy);
-    const cos = (-gx * f[0] - gy * f[1] + f[2]) * n;
+    const cos = held((-gx * f[0] - gy * f[1] + f[2]) * n);
     // What lies lower than its neighbours is in their shade.
-    const four = 4, far = (read(i - four, k >= four) + read(i + four, k < SIDE - four) + read(i - four * SIDE, j >= four) + read(i + four * SIDE, j < SIDE - four)) / 4;
+    const four = 4;
+    const far = ((k >= four ? z[i - four] ?? here : here) + (k < SIDE - four ? z[i + four] ?? here : here)
+      + (j >= four ? z[i - four * SIDE] ?? here : here) + (j < SIDE - four ? z[i + four * SIDE] ?? here : here)) / 4;
     const hollow = held((far - here) / (5 * Math.max(sx, sy)), -0.25, 1);
-    return [0.12 + 0.88 * held(cos) - 0.4 * hollow, held(cos) ** 18];
+    light.lit = 0.12 + 0.88 * cos - 0.4 * hollow;
+    light.shine = polish === 0 ? 0 : polish * cos ** 18;
   }
 
   /** The masses' heights, whose each cell is, and how much of it is covered. */
   private deep(masses: readonly Mass[], join: number): { readonly z: Float32Array; readonly who: Uint8Array; readonly cover: Float32Array; readonly box: readonly [number, number, number, number] } | null {
-    const { sx, sy } = this, z = new Float32Array(SIDE * SIDE).fill(-0.02), who = new Uint8Array(SIDE * SIDE), cover = new Float32Array(SIDE * SIDE), e = 1.2 * this.soft;
+    // A sitter can be modelled in many passes. Reuse the three maps within this picture.
+    this.depth ??= { z: new Float32Array(SIDE * SIDE), who: new Uint8Array(SIDE * SIDE), cover: new Float32Array(SIDE * SIDE) };
+    const { sx, sy } = this, { z, who, cover } = this.depth, e = 1.2 * this.soft;
+    z.fill(-0.02);
+    who.fill(0);
+    cover.fill(0);
     let k0 = SIDE, j0 = SIDE, k1 = -1, j1 = -1;
     masses.forEach(({ a, b = a, ra, rb = ra, z: up = 0, round = 1, folds, hem = 9 }, at) => {
       const out = Math.max(ra, rb) + e, dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy || 1e-9, long = Math.sqrt(l);
@@ -283,15 +381,16 @@ export class Easel {
           const x = (k + 0.5) * sx - a[0], t = held((x * dx + y * dy) / l), ex = x - dx * t, ey = y - dy * t, d = Math.sqrt(ex * ex + ey * ey), r = ra + (rb - ra) * t;
           const w = held(0.5 - (d - r) / (2 * e));
           if (w <= 0) continue;
-          const i = j * SIDE + k, q = d >= r ? 0 : Math.sqrt(1 - (d / r) * (d / r));
+          const i = j * SIDE + k, had = cover[i] ?? 0;
+          // The rim of a mass that lies on another leaves it alone: a cell is one's or the other's.
+          if (w <= 0.5 && had >= w) continue;
+          const q = d >= r ? 0 : Math.sqrt(1 - (d / r) * (d / r));
           let h = up + round * r * q;
           if (folds) {
             const side = (x * dy - y * dx) / long / r, along = (t * long) / r;
             h += folds[1] * r * Math.sin(folds[0] * (Math.asin(held(side, -1, 1)) + (folds[2] ?? 0) * along)) * held(1.5 * q);
           }
-          const before = z[i] ?? 0, had = cover[i] ?? 0;
-          // The rim of a mass that lies on another leaves it alone: a cell is one's or the other's.
-          if (w <= 0.5 && had >= w) continue;
+          const before = z[i] ?? 0;
           if (had < 0.02) {
             z[i] = h;
             who[i] = at;
@@ -300,7 +399,7 @@ export class Easel {
             z[i] = Math.max(h, before) + 0.25 * join * near * near;
             if (h > before) who[i] = at;
           }
-          cover[i] = Math.max(cover[i] ?? 0, w);
+          cover[i] = Math.max(had, w);
         }
       }
     });
@@ -311,20 +410,26 @@ export class Easel {
   carve(into: Float32Array, masses: readonly Mass[], join = 0.01): void {
     const deep = this.deep(masses, join);
     if (!deep) return;
-    for (let i = 0; i < into.length; i += 1) {
-      const w = deep.cover[i] ?? 0;
-      if (w > 0) into[i] = Math.max(into[i] ?? 0, (into[i] ?? 0) * (1 - w) + Math.max(0, deep.z[i] ?? 0) * w);
+    const [x0, y0, x1, y1] = deep.box;
+    for (let y = y0; y <= y1; y += 1) {
+      for (let i = y * SIDE + x0; i <= y * SIDE + x1; i += 1) {
+        const w = deep.cover[i] ?? 0;
+        if (w > 0) into[i] = Math.max(into[i] ?? 0, (into[i] ?? 0) * (1 - w) + Math.max(0, deep.z[i] ?? 0) * w);
+      }
     }
   }
 
   /** The whole picture as one carved face, `colour` its stone, `dirt` what lies in its hollows. */
   relief(z: Float32Array, colour: (x: number, y: number) => Rgb, dirt: Rgb, lamp: Lamp = DAY, shine = 0): this {
     const { px, sx, sy } = this, l = Math.hypot(...lamp.from), f = lamp.from.map((v) => v / l) as [number, number, number], plain = 0.12 + 0.88 * f[2];
+    const light = { lit: 0, shine: 0 };
     for (let j = 0; j < SIDE; j += 1) {
       for (let k = 0; k < SIDE; k += 1) {
-        const i = j * SIDE + k, [lit, gleam] = this.lit(z, i, k, j, sx, sy, f), s = held(0.62 + 0.62 * (lit - plain) / plain * 1.35, 0.12, 1.12), own = colour((k + 0.5) * sx, (j + 0.5) * sy);
+        const i = j * SIDE + k;
+        this.illuminate(z, i, k, j, f, shine, light);
+        const s = held(0.62 + 0.62 * (light.lit - plain) / plain * 1.35, 0.12, 1.12), own = colour((k + 0.5) * sx, (j + 0.5) * sy);
         const dark = held(1.5 * (0.6 - s));
-        for (let c = 0; c < 3; c += 1) px[3 * i + c] = ((own[c] ?? 0) * (1 - 0.6 * dark) + (dirt[c] ?? 0) * 0.6 * dark) * (0.35 + 0.92 * s) + shine * gleam;
+        for (let c = 0; c < 3; c += 1) px[3 * i + c] = ((own[c] ?? 0) * (1 - 0.6 * dark) + (dirt[c] ?? 0) * 0.6 * dark) * (0.35 + 0.92 * s) + light.shine;
       }
     }
     return this;
@@ -332,10 +437,14 @@ export class Easel {
 
   /** The finished picture as sRGB bytes in a slot of an atlas `stride` texels wide. */
   into(data: Uint8Array, stride: number, col: number, row: number): void {
+    const { px } = this;
     for (let j = 0, i = 0; j < SIDE; j += 1) {
       let at = 4 * ((row * SIDE + j) * stride + col * SIDE);
       for (let k = 0; k < SIDE; k += 1, i += 3, at += 4) {
-        for (let c = 0; c < 3; c += 1) data[at + c] = Math.round(255 * held(this.px[i + c] ?? 0));
+        // Uint8Array truncates, so half a step rounds these non-negative channels to the nearest byte.
+        data[at] = 255 * held(px[i] ?? 0) + 0.5;
+        data[at + 1] = 255 * held(px[i + 1] ?? 0) + 0.5;
+        data[at + 2] = 255 * held(px[i + 2] ?? 0) + 0.5;
         data[at + 3] = 255;
       }
     }
