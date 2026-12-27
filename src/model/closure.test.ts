@@ -162,7 +162,7 @@ const SHEETS: Readonly<Record<string, number>> = {
   'medieval-galleries/medieval.rooms': 1,
   // The numbered rooms' wall faces, reveals, floors, ceilings and light panels, and the labels applied to their walls.
   // The benches have closed seats and legs and go through every solid check.
-  'gallery-rooms/gallery-room': 8179, // The west stair and both balconies in the Arms and Armor Court have their own plaster and ceilings.
+  'gallery-rooms/gallery-room': 8182, // The west stair and both balconies in the Arms and Armor Court have their own plaster and ceilings.
   'gallery-rooms/core.laylight': 60,
   'galleries-objects-fittings/gallery-room': 1188, // 1000 wall cards, 178 introductions and ten labels on the two reading slopes in 303.
 };

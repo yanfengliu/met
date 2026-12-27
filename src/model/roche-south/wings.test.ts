@@ -141,6 +141,22 @@ describe('the Rockefeller glass wall', () => {
 });
 
 describe('walls', () => {
+  it('closes the upper galleries against the double-height Rockefeller hall on both faces', () => {
+    const walls = collectStep(step(rocheSouthSteps, 'rockefeller-walls')).pieces.map((p) => {
+      const mesh = new Mesh(p.geometry, p.material);
+      mesh.matrixWorld.copy(p.matrix);
+      return mesh;
+    });
+    // In 828 the sun through the sloping glass caught the inside of a thin lining at Z −87.25.
+    // Check beside that joint and across the length and height of the slab, from both sides.
+    for (const z of [-95.85, -87.32, -87.19, -75, -58, -42, -38.65]) for (const y of [12.36, 14, 18.95]) {
+      const from = (x: number, dx: number): number | undefined =>
+        new Raycaster(new Vector3(x, y, z), new Vector3(dx, 0, 0), 0, 0.6).intersectObjects(walls, false)[0]?.point.x;
+      expect(from(-145.18, 1), String([y, z])).toBeCloseTo(-144.9, 3);
+      expect(from(-144.45, -1), String([y, z])).toBeCloseTo(-144.72, 3);
+    }
+  });
+
   it('opens the Rockefeller wall only at the five doors to Wallace, including the offset between storeys', () => {
     const boxes = collectStep(step(rocheSouthSteps, 'rockefeller-walls')).pieces
       .filter((p) => p.geometry === UNIT_BOX && p.material === palette.limestone)

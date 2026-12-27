@@ -42,6 +42,7 @@ const FOOTING_Y = GROUND_FLOOR_Y - SLAB - 1.0;
 
 const X0 = -151.6;
 const X1 = -88.1;
+const SECOND_EDGE_X = -144.9;
 const Z_WEST = -97.2;
 const Z_EAST = -38.5;
 const Z_IN = Z_WEST + OUTER_WALL;
@@ -96,12 +97,15 @@ function walls(kit: Kit): void {
   wallWithDoorways(kit, palette.limestone, [X0 + 1.0, Z_WEST], [X1, Z_WEST], GROUND_FLOOR_Y - SLAB, PARAPET_Y, OUTER_WALL, TO_WALLACE);
   // The Kravis Wing's upper storeys stand on the north wall's head.
   wallWithDoorways(kit, palette.limestone, [X1, Z_WEST], [X1, Z_KRAVIS], GROUND_FLOOR_Y - SLAB, RF_ROOF_Y, OUTER_WALL, TO_KRAVIS);
+  // The upper galleries back onto the two-storey hall behind the sloping glass. The floor map puts their boundary at the slab edge.
+  // The plaster wall runs up to the fascia, with its inner face behind the linings of 805 to 830 (../galleries/room-plan.ts).
+  kit.add(UNIT_BOX, palette.plaster, boxAt([SECOND_EDGE_X, ROCHE_SECOND_FLOOR_Y, Z_IN], [-144.72, RF_ROOF_Y - DECK, Z_EAST]));
 }
 
 function floors(kit: Kit): void {
   // Main floor out to the glass; second floor set back 5.5 m from the south face (map: floor 2 starts at X −144.9), leaving the hall behind the glass two storeys high.
   kit.add(UNIT_BOX, palette.stoneFloor, boxAt([X0 + 0.4, MAIN_FLOOR_Y - SLAB, Z_IN], [X1, MAIN_FLOOR_Y, Z_EAST]));
-  kit.add(UNIT_BOX, palette.parquet, boxAt([-144.9, ROCHE_SECOND_FLOOR_Y - SLAB, Z_IN], [X1, ROCHE_SECOND_FLOOR_Y, Z_EAST]));
+  kit.add(UNIT_BOX, palette.parquet, boxAt([SECOND_EDGE_X, ROCHE_SECOND_FLOOR_Y - SLAB, Z_IN], [X1, ROCHE_SECOND_FLOOR_Y, Z_EAST]));
 }
 
 function roof(kit: Kit): void {
