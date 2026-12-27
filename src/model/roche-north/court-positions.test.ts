@@ -52,6 +52,12 @@ it('carries the marble across the ridge and guards both west galleries', () => {
   for (const z of [-115.65, -115.58, -115.535, -115.49, -115.42]) {
     expect(probe.cast(92, 20.83, z, 'x', 1, 1)?.name, String(z)).toBe('rn-bankMarble');
   }
+  // The narrow drop alongside the curtain wall returns at the end of 707.
+  for (const z of [-136.89, -137.55, -138.24]) {
+    expect(probe.cast(89.42, 10.61, z, 'x', -1, 0.8)?.name).toBe('rn-clearGlass');
+    expect(probe.cast(89.42, 11.09, z, 'x', -1, 0.8)?.name).toBe('rn-whiteSteel');
+    expect(probe.cast(89.42, 11.61, z, 'x', -1, 0.8)).toBeNull();
+  }
   for (const y of [10.01, 14.11]) {
     for (const x of [61.4, 78.9, 86.46, 91.67]) {
       for (const [z, sign] of [[-128.3, 1], [-136.15, -1]] as const) {

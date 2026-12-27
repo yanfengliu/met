@@ -147,6 +147,13 @@ function westBalconies(kit: Kit): void {
     glassFront(kit, start, WEST_EDGE - 0.1, end, WEST_EDGE - 0.1, y);
     // A narrow well between the balconies and the park glass.
     glassFront(kit, COURT.southX, rear + 0.1, AW_STAIR.landingX, rear + 0.1, y);
+    if (y === AW_MEZZANINE_Y) {
+      // The wall of 769 closes this corner upstairs. The mezzanine needs
+      // a return over the 1.4 m gap between the rear glass and the park wall.
+      const x = AW_STAIR.landingX;
+      boxAt(kit, areaMaterials.whiteSteel, [x, y, rear + 0.05], [x + 0.1, y + 1.12, rear + 0.15]);
+      glassFront(kit, x + 0.05, AW_WEST_Z_SOUTH, x + 0.05, rear + 0.05, y);
+    }
   }
 }
 

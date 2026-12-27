@@ -124,6 +124,18 @@ describe('the stairs and balconies of Engelhard Court', () => {
       expect(Math.hypot(walker.feet.x - x - dx, walker.feet.z - z - dz), where(walker)).toBeLessThan(0.05);
     });
   }
+  it('stops at the return beside the park window on the mezzanine', () => {
+    // The rear rail stops short of the park wall. Approach the drop from beside it.
+    const walker = standAt(89.68, 10.01, -137.39, -1, 0);
+    expect(walker.feet.x, where(walker)).toBeCloseTo(89.68, 2);
+    expect(walker.feet.y, where(walker)).toBeCloseTo(10.01, 3);
+    hold(walker, 2.2 / MOTION.walk, WALK);
+    hold(walker, 1.2, NO_INPUT);
+    expect(walker.feet.y, where(walker)).toBeCloseTo(10.01, 3);
+    expect(walker.feet.x, where(walker)).toBeGreaterThan(88.8);
+    expect(walker.feet.x).toBeLessThan(89.45);
+  });
+
   it('stops at the café counter and the edge of a table', () => {
     for (const [x, z, dx, dz, distance] of [[58.2, -131.5, -1, 0, 1.68], [60.64, -131.5, 0, -1, 2.03]] as const) {
       const walker = standAt(x, 4.11, z, dx, dz);
