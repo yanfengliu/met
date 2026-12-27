@@ -4,7 +4,7 @@
  * the map, the support and free volume in the old building, the marked walking routes and all the map's door segments.
  * The visitor check begins at the menu's place in each room. It does not prove a path there from the Great Hall.
  */
-import { Box3, Matrix4, Vector3 } from 'three';
+import { Box3, Matrix4, Ray, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { pickerFor } from '../../../scripts/gallery-views.js';
@@ -24,7 +24,7 @@ import { CUBICULUM_VIEW } from './cubiculum.js';
 import { ON_PEDESTALS } from '../egypt/entrance.js';
 import { FLOOR } from '../medieval/tones.js';
 import { DECK, ON_SHELF, ON_TABLE, PASSED, WORKS } from '../medieval/works.js';
-import { displayOf, panelMatrix, piecesOf } from './display.js';
+import { displayOf, ORGAN, panelMatrix, piecesOf } from './display.js';
 import type { GalleryPlacement } from './display.js';
 import { galleries } from './index.js';
 import type { Gallery } from './index.js';
@@ -208,11 +208,35 @@ describe('the hang in numbered galleries', () => {
     expect(edgeOn).toEqual([]);
   });
 
+  const world = new CollisionWorld(new GeometryBvhs());
+  world.build(collisionMeshes(built.steps));
+  const picker = pickerFor(built);
+
+  it('keeps the views through 680 and 683 open above their rails and the walker behind them', () => {
+    // The map outlines the void above the Arms and Armor Court. A wall there used to hide the organ entirely.
+    for (const y of [12.65, 13.9, 15.38]) {
+      const across = (sign: number) => picker.hit(new Ray(new Vector3(74.875, y, -79.25), new Vector3(sign, 0, 0)), { throughTransparent: true, far: 26 });
+      const tag = across(1)?.tag;
+      expect(tag?.kind === 'artwork' && tag.id).toBe(String(ORGAN));
+      expect(across(-1)?.distance).toBeGreaterThan(21);
+    }
+    for (const [edge, sign] of [[57.15, 1], [92.6, -1]] as const) {
+      const ceiling = picker.hit(new Ray(new Vector3(edge - sign * 2, 12.7, -82.25), new Vector3(0, 1, 0)), { throughTransparent: true, far: 14 });
+      expect(ceiling?.distance).toBeGreaterThan(10);
+      const walker = new Walker(world, -10);
+      for (const z of [-82.25, -79.25, -76.25]) {
+        walker.place(edge - sign * 1.13, 10.978, z, -sign * Math.PI / 2);
+        expect(walker.settle(0)).toBe('kept');
+        for (let i = 0; i < 90; i++) walker.update(1 / 60, { forward: 1, right: 0, run: false });
+        expect(walker.onGround).toBe(true);
+        expect(walker.eye().y).toBeCloseTo(12.58, 2);
+        expect(sign * (walker.eye().x - edge)).toBeCloseTo(-0.29, 2);
+      }
+    }
+  });
+
   it('puts the real walker at each gallery view, standing in the room and looking at the named work', () => {
-    const world = new CollisionWorld(new GeometryBvhs());
-    world.build(collisionMeshes(built.steps));
     const walker = new Walker(world, -10);
-    const picker = pickerFor(built);
     const missed: string[] = [];
     for (const v of visits) {
       const spawn = gallerySpawn('gallery-' + v.number);

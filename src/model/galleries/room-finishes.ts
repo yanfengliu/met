@@ -282,8 +282,11 @@ give(arms('#2f5b63'), 379);
 give(arms('#b3a68e'), 370, 372, 380);
 /** Musical instruments, by #215 (684 before its refit): buff yellow walls, a mauve-grey carpet. */
 const music = (wall: string): Finish => ({ ...MODERN, wall, trim: '#cfc6b4', skirting: 0.16, casing: 'moulded', floor: carpet('#7f747b'), height: 4.4 });
-give(music('#dcc68e'), 682, 683, 684);
-give(music('#44606b'), 680, 681); // E
+give(music('#dcc68e'), 682, 684);
+give(music('#44606b'), 681); // E
+// The balconies onto the Arms and Armor Court have its plaster, mouldings and lamps.
+give({ ...music('#dcc68e'), old: true }, 683);
+give({ ...music('#44606b'), old: true }, 680);
 /** Drawings and prints (E): deep paints under low light. */
 give(strong('#e0dcd2', { trim: '#e6e3da', floor: HERRINGBONE }), 690);
 give(strong('#43584c', { trim: '#43584c', floor: HERRINGBONE }), 691, 692);
