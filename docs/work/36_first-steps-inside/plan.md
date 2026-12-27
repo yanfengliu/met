@@ -284,6 +284,14 @@ Run `node scripts/light/bake.ts --rays=224 --bounces=6 --threads=20 --check`. At
 
 At 0525543 and 03f7a67 individual [drawings for 62 works](../../research/painted-works.md) replace unrelated stock subjects. The Rouen portal used to be a gentleman in a dark coat. A chancel could show a street crowd, and Chess showed an instrument. Use the selectors for 692, 819, 828 and 829 for the groupings. The new views preserve the size and hanging of each work.
 
+### The first full run after the new lighting
+
+At 896a954 four of 1,833 checks failed. The test for the startup textures supplied part of the old label interface. At 8c8e6df it uses the real constants and checks that the next program receives the same deck shadow. At 20ffc78 four of the sketches got clearer silhouettes after inspection. [Review 8](reviews/8_implementation.md) covers the light and the inventory.
+
+The Cantor trees shared the park materials and stayed in mid air below the cut. The nearby leaves stayed behind even with the stems fixed. At 9b19619 a plane through the garden at 25.25 m clips both layers and their shadows. At 21.65 m neither remains. The four crowns are loose triangles with no inside. Count them as sheets. Check the branches as solids. The uncut picture matched byte for byte. So did all the in-memory triangle positions, surface codes and lamp records used in the full bake at 7b3b24c.
+
+Gallery 160 had opened on a vase after the test for blank backs disqualified a view from behind the column. Looking straight at the front clipped 43 pixels of the platform and left a single pixel over the carving at 1600 by 900. At cd531ad the eye stands to one side of the doorway. It keeps 20 pixels above the capital and 25 below the platform at 55 degrees. The picker and the walker see the same work. This one position brings 66,732 triangles into the detail layer in 17 calls. Run `npm run met-place -- 160` to rebuild it. The column test projects the stone and support and leaves at least 1.5 percent of the height clear above and below.
+
 ## Resuming
 
 The collection and placement scripts cover the new rooms. The owner approved filling 601 and 602 and the one count change in `src/build/sequence.test.ts`. The first visual review recognised the photograph in all fifteen choices. Complete the timing checks, repeat `npm run visit`, time the cold start and moving frames without other heavy work and review five new pairs before inspecting the reserved views. The local evidence for the next run is under `tmp/delivery/`.
