@@ -71,7 +71,6 @@ export class ModelPicker {
   private readonly sphere = new Sphere();
   private readonly local = new Ray();
   private readonly point = new Vector3();
-  private readonly toCentre = new Vector3();
   private readonly hits: Intersection[] = [];
   /** Meshes registered after the picker was built, each with its tags, and those of them for the hit query alone. */
   private readonly registered = new Map<InstancedMesh, TagOf>();
@@ -153,7 +152,8 @@ export class ModelPicker {
 
   private eachInstance(mesh: InstancedMesh, ray: Ray, limit: () => number, visit: Visit): void {
     if (!mesh.visible || mesh.count === 0 || !mesh.layers.test(this.layers)) return;
-    if (mesh.boundingSphere !== null && !this.reaches(ray, mesh.boundingSphere, limit())) return;
+    let before = limit(); // Only visit can shorten the ray.
+    if (mesh.boundingSphere !== null && !this.reaches(ray, mesh.boundingSphere, before)) return;
     const material = mesh.material;
     // A material three.js does not draw (an armour's walk proxy, src/model/collection/armour/far.ts) is no surface on screen.
     if (Array.isArray(material) || !material.visible) return;
@@ -167,17 +167,41 @@ export class ModelPicker {
       ? this.groupBounds(mesh, geometry.boundingBox) : undefined;
     for (let first = 0; first < mesh.count; first += GROUP) {
       const group = groups?.[first / GROUP];
-      if (group && !this.reaches(ray, group, limit())) continue;
+      if (group && !this.reaches(ray, group, before)) continue;
       const end = Math.min(first + GROUP, mesh.count);
       for (let i = first; i < end; i++) {
-        this.matrix.fromArray(array, i * 16);
-        this.sphere.copy(local).applyMatrix4(this.matrix);
-        const before = limit();
-        if (!this.reaches(ray, this.sphere, before)) continue;
+        const offset = i * 16;
+        if (!this.reachesInstance(ray, local, array, offset, before)) continue;
+        this.matrix.fromArray(array, offset);
         const t = this.castInstance(ray, geometry, clipped, before);
-        if (t < before) visit(mesh, i, t, material);
+        if (t < before) {
+          visit(mesh, i, t, material);
+          before = limit();
+        }
       }
     }
+  }
+
+  /** Sphere.applyMatrix4 for an affine matrix, including the largest axis scale. Read its columns in place so a miss copies no matrix. */
+  private reachesInstance(ray: Ray, local: Sphere, a: ArrayLike<number>, i: number, limit: number): boolean {
+    if (a[i + 3] !== 0 || a[i + 7] !== 0 || a[i + 11] !== 0 || a[i + 15] !== 1) {
+      this.matrix.fromArray(a, i);
+      return this.reaches(ray, this.sphere.copy(local).applyMatrix4(this.matrix), limit);
+    }
+    const { x, y, z } = local.center;
+    const xx = a[i] ?? 0, xy = a[i + 1] ?? 0, xz = a[i + 2] ?? 0;
+    const yx = a[i + 4] ?? 0, yy = a[i + 5] ?? 0, yz = a[i + 6] ?? 0;
+    const zx = a[i + 8] ?? 0, zy = a[i + 9] ?? 0, zz = a[i + 10] ?? 0;
+    const radius = local.radius * Math.sqrt(Math.max(
+      xx * xx + xy * xy + xz * xz,
+      yx * yx + yy * yy + yz * yz,
+      zx * zx + zy * zy + zz * zz,
+    ));
+    return reachesSphere(ray,
+      xx * x + yx * y + zx * z + (a[i + 12] ?? 0),
+      xy * x + yy * y + zy * z + (a[i + 13] ?? 0),
+      xz * x + yz * y + zz * z + (a[i + 14] ?? 0),
+      radius, limit);
   }
 
   private groupBounds(mesh: InstancedMesh, box: Box3): Sphere[] {
@@ -201,9 +225,8 @@ export class ModelPicker {
 
   /** Whether `ray` passes through `sphere` with some of it nearer than `limit`. */
   private reaches(ray: Ray, sphere: Sphere, limit: number): boolean {
-    if (!ray.intersectsSphere(sphere)) return false;
-    const along = this.toCentre.subVectors(sphere.center, ray.origin).dot(ray.direction);
-    return along - sphere.radius <= limit;
+    const { center, radius } = sphere;
+    return reachesSphere(ray, center.x, center.y, center.z, radius, limit);
   }
 
   /** The nearest hit on one instance (matrix in `this.matrix`), or `best` when it has none nearer. */
@@ -238,4 +261,20 @@ export class ModelPicker {
     this.spheres.set(geometry, sphere);
     return sphere;
   }
+}
+
+/** Reject a sphere beyond the limit before finding the closest point, sharing the projection between the tests. */
+function reachesSphere(ray: Ray, cx: number, cy: number, cz: number, radius: number, limit: number): boolean {
+  const { origin, direction } = ray;
+  const dx = cx - origin.x;
+  const dy = cy - origin.y;
+  const dz = cz - origin.z;
+  const along = dx * direction.x + dy * direction.y + dz * direction.z;
+  if (!(radius >= 0 && along - radius <= limit)) return false;
+  if (along < 0) return dx * dx + dy * dy + dz * dz <= radius * radius;
+  // Keep Ray.distanceSqToPoint's arithmetic at a tangent, including the addition before the subtraction.
+  const x = origin.x + direction.x * along - cx;
+  const y = origin.y + direction.y * along - cy;
+  const z = origin.z + direction.z * along - cz;
+  return x * x + y * y + z * z <= radius * radius;
 }

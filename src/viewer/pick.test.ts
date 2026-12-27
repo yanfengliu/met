@@ -65,6 +65,53 @@ describe('ModelPicker.distance, the zoom’s pick', () => {
     expect(picker.hit(ray)?.instance).toBe(36);
   });
 
+  it('uses the full live transform of an off-centre box and keeps the first of two equal hits', () => {
+    const geometry = new BoxGeometry(2, 2, 2).translate(8, -7, 4);
+    geometry.computeBoundingBox();
+    const mesh = new InstancedMesh(geometry, new MeshStandardMaterial(), 3);
+    // Cycle and scale the axes. World centre (3.5, 1, z), half widths (4, 2, 1).
+    const at = (z: number): Matrix4 => new Matrix4().set(
+      0, 0, 4, -12.5,
+      2, 0, 0, -15,
+      0, 1, 0, z + 7,
+      0, 0, 0, 1,
+    );
+    mesh.setMatrixAt(0, at(-5));
+    mesh.setMatrixAt(1, at(-3));
+    mesh.setMatrixAt(2, at(-3));
+    const picker = new ModelPicker([], new GeometryBvhs(), -5, { enabled: false, height: 0 }, new Layers());
+    picker.register([mesh], () => null);
+    const seen: number[] = [];
+    const hit = picker.hit(ray, { accept: (_tag, t) => { seen.push(t); return true; } });
+    expect(seen).toEqual([4, 2]);
+    expect(hit?.instance).toBe(1);
+    expect(picker.hit(ray, { far: 2 })).toBeNull();
+    mesh.setMatrixAt(1, at(-9)); // No version bump on a moving stand-in.
+    expect(picker.hit(ray)?.instance).toBe(2);
+    // The eye is inside slot 0 with its centre behind the eye.
+    expect(picker.distance(new Ray(new Vector3(0, 1, -5.5), ray.direction))).toBe(0.5);
+  });
+
+  it('retains a corner hit tangent to the bounding sphere', () => {
+    const geometry = new BoxGeometry(24, 8, 6);
+    geometry.computeBoundingBox();
+    const mesh = new InstancedMesh(geometry, new MeshStandardMaterial(), 1);
+    mesh.computeBoundingSphere();
+    const picker = new ModelPicker([mesh], new GeometryBvhs(), -100, { enabled: false, height: 0 }, new Layers());
+    // The line touches (12, 4, 3). Subtracting squared lengths would round its squared distance above 13².
+    const direction = new Vector3(0, 0.6, -0.8);
+    const origin = new Vector3(12, 4, 3).addScaledVector(direction, -17);
+    expect(picker.distance(new Ray(origin, direction))).toBeCloseTo(17, 12);
+  });
+
+  it('keeps the homogeneous divide when the matrix is not affine', () => {
+    const mesh = boxAhead();
+    mesh.boundingSphere = null;
+    mesh.setMatrixAt(0, new Matrix4().makeTranslation(0, 1, -4).multiplyScalar(2));
+    const picker = new ModelPicker([mesh], new GeometryBvhs(), -5, { enabled: false, height: 0 }, new Layers());
+    expect(picker.hit(ray, { far: 3.5 })?.distance).toBe(3);
+  });
+
   it('passes through a piece above the section cut, as the eye does', () => {
     const mesh = boxAhead();
     const picker = new ModelPicker([mesh], new GeometryBvhs(), -5, { enabled: true, height: 0.5 }, new Layers());
