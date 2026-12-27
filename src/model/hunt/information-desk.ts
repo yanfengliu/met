@@ -12,8 +12,9 @@ import { surfaced } from '../finishes.js';
 import type { V2 } from '../lib/builder.js';
 import { seededRandom } from '../lib/organic.js';
 import { lathe } from '../lib/sweep.js';
+import { EGYPT, KEYS, ROME } from './desk-map.js';
 import { Painted } from './hall-build.js';
-import { Fittings, GUIDES } from './hall-print.js';
+import { Fittings, GUIDES, PLAN } from './hall-print.js';
 
 const FACE = Math.PI / 8;
 function octagon(points: readonly V2[], closed = true): BufferGeometry {
@@ -62,7 +63,7 @@ export function deskStone(): BufferGeometry {
   return p.build();
 }
 
-/** The guides on the rack, the lip that holds them, and what the staff work with: screens, paper and a drawer front or two. */
+/** The guides on their ledge and what the staff work with, screens and keyboards interleaved with papers. */
 export function deskContents(): BufferGeometry {
   const f = new Fittings();
   const random = seededRandom(1970);
@@ -83,19 +84,35 @@ export function deskContents(): BufferGeometry {
       const lay = new Matrix4().makeRotationZ(slant).setPosition((j - 5) * 0.187 + 0.006 * (random() - 0.5), 0.09 * Math.abs(Math.sin(slant)), 0);
       f.move(from, lay.premultiply(rack));
     }
+    // The cupboard fronts stop short of the floor and the underside of the stone.
+    for (const x of [-0.55, 0, 0.55]) {
+      f.plain('#715641', { rough: 0.55 }, (b) => {
+        b.box([x - 0.269, 0.074, 2.051], [x + 0.269, 0.714, 2.072]);
+      });
+      f.plain('#9a8569', { rough: 0.36, metal: true }, (b) => {
+        b.box([x - 0.069, 0.62, 2.032], [x + 0.069, 0.641, 2.053]);
+      });
+    }
     if (i % 2 === 1) {
       // A screen on the working surface, its face to the staff.
       f.plain('#2a2a2c', { rough: 0.4 }, (b) => {
-        b.box([-0.13, 0.77, 2.12], [0.13, 0.783, 2.3]);
+        b.box([-0.13, 0.77, 2.151], [0.13, 0.783, 2.3]);
         b.box([-0.025, 0.78, 2.2], [0.025, 0.98, 2.225]);
         b.box([-0.27, 0.9, 2.17], [0.27, 1.22, 2.2]);
       });
-      f.glow('#a9c4d6', 0.12, (b) => { b.box([-0.255, 0.915, 2.1655], [0.255, 1.205, 2.171]); });
+      // The same bezel, with the picture turned inward. The keys sit on the lip just clear of the foot.
+      const display = new Matrix4().makeRotationY(Math.PI).setPosition(0, 1.06, 2.1655);
+      f.board(i % 4 === 1 ? EGYPT : ROME, display, 0.51, 0.29, 0.0055, '#22232b', { rough: 0.48 }, new Color(0.079, 0.086, 0.094));
+      const keys = new Matrix4().makeRotationX(Math.PI / 2).multiply(new Matrix4().makeRotationY(Math.PI));
+      f.board(KEYS, keys.setPosition(0, 0.785, 2.085), 0.337, 0.109, 0.015, '#28272a', { rough: 0.76 });
     } else {
       f.plain('#efece4', { rough: 0.8 }, (b) => {
         b.box([-0.62, 0.768, 2.12], [-0.4, 0.81, 2.41]);
         b.box([0.1, 0.768, 2.1], [0.31, 0.782, 2.4]);
       });
+      const sheet = new Matrix4().makeRotationX(Math.PI / 2).multiply(new Matrix4().makeRotationY(Math.PI));
+      sheet.multiply(new Matrix4().makeRotationZ(Math.PI / 2 + Math.cos(i) * 0.03));
+      f.board(PLAN, sheet.setPosition(-0.51, 0.813, 2.26), 0.268, 0.14, 0.003, '#e7dcc0', { rough: 0.8 });
       f.plain('#8d2c2a', { rough: 0.6 }, (b) => { b.box([0.48, 0.768, 2.14], [0.64, 0.87, 2.36]); });
     }
     f.move(mark, new Matrix4().makeRotationY((i * Math.PI) / 4));

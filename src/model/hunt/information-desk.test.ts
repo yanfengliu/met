@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { attributeProblems, boxOf, levelFaces, openAlong, triangles } from '../lib/check.js';
 import { inwardAlong } from '../lib/facing.js';
+import { EGYPT, KEYS, ROME } from './desk-map.js';
 import { cellUv, GUIDES } from './hall-print.js';
 import { DESK, deskContents, deskStone } from './information-desk.js';
 
@@ -26,6 +27,28 @@ describe('the Great Hall information desk', () => {
     expect(triangles(fittings)).toBeLessThan(3000);
     const p = fittings.getAttribute('position');
     for (let n = 0; n < p.count; n++) expect(Math.hypot(p.getX(n), p.getZ(n))).toBeLessThan(3.08);
+  });
+
+  it('faces the screens in toward the staff and rests the keys on the working surface', () => {
+    const g = deskContents();
+    const uv = g.getAttribute('uv'), points = g.getAttribute('position'), normal = g.getAttribute('normal');
+    for (const cell of [EGYPT, ROME, KEYS]) {
+      const [x, y, w, h] = cellUv(cell);
+      const sides = new Set<number>();
+      for (let i = 0; i < points.count; i++) {
+        if (uv.getX(i) <= x || uv.getY(i) <= y || uv.getX(i) >= x + w || uv.getY(i) >= y + h) continue;
+        const p = new Vector3().fromBufferAttribute(points, i);
+        const n = new Vector3().fromBufferAttribute(normal, i);
+        sides.add((Math.round(Math.atan2(p.x, p.z) * 4 / Math.PI) + 8) % 8);
+        if (cell === KEYS) {
+          expect(n.y).toBeCloseTo(1, 5);
+          expect(p.y - 0.015).toBeCloseTo(0.77, 5);
+        } else {
+          expect(n.dot(p)).toBeCloseTo(-2.1655, 5);
+        }
+      }
+      expect(sides).toEqual(new Set(cell === KEYS ? [1, 3, 5, 7] : cell === EGYPT ? [1, 5] : [3, 7]));
+    }
   });
 
   it('stands ten guides on each of the eight ledges, with the print facing outward', () => {

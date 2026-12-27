@@ -10,6 +10,7 @@ import type { BufferGeometry, ColorRepresentation, Material, Matrix4 } from 'thr
 import { MeshBuilder } from '../lib/index.js';
 import { seededRandom } from '../lib/organic.js';
 import { textureUniform } from '../texture-uniform.js';
+import { deskScreens, paperMap } from './desk-map.js';
 import { pruned } from './hall-build.js';
 import { gleaming } from './hall-gleam.js';
 import { pictures, type Cell } from './hall-pictures.js';
@@ -23,8 +24,8 @@ const cell = (x: number, y: number, w: number, h: number): Cell => ({ x, y, w, h
 export const GUIDES: readonly Cell[] = [0, 1, 2, 3].map((k) => cell(224 * k, 0, 224, 384));
 /** The blank corner: from left to right rougher, and in its upper half metal. */
 const PLAIN = cell(896, 0, 128, 384);
-/** Parts with this cell glow. Their vertex colour says how strongly. Its upper half is blank, and its lower half is a case's lit back. */
-const GLOW = cell(1568, 256, 256, 256);
+/** Two monitors at the top, a strip of blank white for plain lights, then the lit case back. */
+const GLOW = cell(1568, 0, 256, 512);
 export const LIT_BACK = cell(1568, 384, 256, 128);
 export const SCREEN = cell(1024, 0, 288, 512);
 export const CLOCK = cell(1312, 0, 256, 256);
@@ -220,34 +221,6 @@ function hangingSigns(ctx: Ink): void {
   }
 }
 
-/** A made-up plan of a building round courts, for the panels on the south wall. */
-function plan(ctx: Ink): void {
-  on(ctx, PLAN, '#f5f3ee', () => {
-    ctx.translate(65, 0);
-    ctx.scale(0.79, 0.79);
-    lines(ctx, `bold 26px ${SANS}`, INK, 28, 48, 0, ['Floor 1']);
-    const rooms: readonly (readonly [number, number, number, number, string])[] = [
-      [150, 250, 320, 54, '#e6cf9f'], [40, 250, 104, 54, '#d9a58b'], [476, 250, 104, 54, '#e3d7b4'], [40, 150, 104, 94, '#d9a58b'], [476, 104, 104, 140, '#c9b4cf'],
-      [150, 196, 96, 48, '#a9c0b4'], [374, 196, 96, 48, '#a9c0b4'], [252, 150, 116, 94, '#b5c7da'], [150, 104, 96, 86, '#dcd3bd'], [374, 104, 96, 86, '#dcd3bd'], [252, 72, 116, 72, '#e5b98f'],
-    ];
-    for (const [x, y, w, h, colour] of rooms) {
-      ctx.fillStyle = colour;
-      ctx.fillRect(x, y, w, h);
-      ctx.strokeStyle = '#8b857c';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(x, y, w, h);
-    }
-    ctx.fillStyle = '#d2232a';
-    ctx.beginPath();
-    ctx.arc(310, 278, 9, 0, 2 * Math.PI);
-    ctx.fill();
-    lines(ctx, `17px ${SANS}`, INK, 326, 284, 0, ['You are here']);
-    lines(ctx, `17px ${SANS}`, INK, 40, 346, 24, ['Great Hall', 'Egyptian Art']);
-    lines(ctx, `17px ${SANS}`, INK, 250, 346, 24, ['Medieval Art', 'Arms and Armor']);
-    lines(ctx, `17px ${SANS}`, INK, 440, 346, 24, ['Greek and Roman Art', 'The American Wing']);
-  });
-}
-
 /** The tablet of names on a centre pier (P1), its lettering too small to read from the floor and drawn as strokes. */
 function tablet(ctx: Ink): void {
   on(ctx, TABLET, '#ece6d8', (w) => {
@@ -344,7 +317,8 @@ function draw(texture: Texture): Texture {
   dishes(ctx, on);
   signs(ctx, on);
   hangingSigns(ctx);
-  plan(ctx);
+  paperMap(ctx, on, PLAN);
+  deskScreens(ctx, on);
   tablet(ctx);
   standSigns(ctx);
   lightType(ctx);
@@ -431,7 +405,7 @@ export class Fittings {
   /** `strength` is the light it sends out, in the scene's units, as a share of white. */
   glow(colour: ColorRepresentation, strength: number, draw: (b: MeshBuilder) => void): this {
     draw(this.builder);
-    this.fill(new Color(colour).multiplyScalar(strength), () => [GLOW.x + GLOW.w / 2, GLOW.y + GLOW.h / 4]);
+    this.fill(new Color(colour).multiplyScalar(strength), () => [GLOW.x + GLOW.w / 2, LIT_BACK.y - 64]);
     return this;
   }
 
