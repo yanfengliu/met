@@ -2,6 +2,10 @@
 
 Defects the owner reported, each with the symptom as they saw it, what the investigation found, the cause, and the check that covers the defect's class from now on. An entry stays after its gate lands: this is the list of what the gates could not see, which is where the next defect comes from.
 
+## Node and Chrome counted the arch differently (2026-12-27)
+
+The first combined front gave Chrome two fewer triangles in each of three arches than Node. The vertex positions matched at drawing precision. A different last bit from `Math.asin` left the ends of an arc just off the vertical sides before triangulation. In Node a corner at X 0.98 arrived at 0.9800000000000005. The new test in `src/model/hunt/hunt.test.ts` failed there. Solve the intersection at the mullion's own X on all three lights. The isolated tympanum now gives 716 nonempty triangles and matching position and index checksums on the main thread and a worker in both engines.
+
 ## An early visit showed holes in the building (2026-12-27)
 
 Choosing the Temple of Dendur just after the opening picture exposed chairs upstairs and a black void for a floor. On a loaded machine the room's walls came in after two seconds and the temple later still. The opening view saw all its materials but the menu could jump to a room whose programs had yet to link. The page now keeps the current picture while a new destination prepares. `opening.spec.ts` withholds the programs and drives the menu and Esc. `first-choice.test.ts` checks replacement, relative floor steps, walk entry and release. `walk-mode.test.ts` checks placement while rooms are loading.

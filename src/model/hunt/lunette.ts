@@ -33,13 +33,20 @@ const LATTICE = { frame: 0.12, foot: 0.2, cell: 0.43, bar: 0.085, ridge: 0.045 }
 export function lightOutline(light: -1 | 0 | 1, inset: number, foot: number, side = inset): V2[] {
   const r = LUNETTE.radius - inset;
   const y0 = LUNETTE.foot + foot;
+  // Meet the straight sides exactly. A last-bit difference in asin between engines used to change which
+  // of the apparently collinear corners the front and back of the tympanum triangulated.
+  const spring = (x: number): V2 => [x, Math.sqrt(r * r - x * x)];
   if (light === 0) {
     const w = LUNETTE.inner - side;
     const half = Math.asin(w / r);
-    return [[-w, y0], [w, y0], ...arc(r, Math.PI / 2 - half, Math.PI / 2 + half, 10)];
+    const head = arc(r, Math.PI / 2 - half, Math.PI / 2 + half, 10);
+    head[0] = spring(w);
+    head[head.length - 1] = spring(-w);
+    return [[-w, y0], [w, y0], ...head];
   }
   const near = LUNETTE.outer + side;
   const right: V2[] = [[near, y0], [r, y0], ...arc(r, 0, Math.acos(near / r), 14)];
+  right[right.length - 1] = spring(near);
   // The left light is the right one mirrored, which turns it clockwise, so it is read backwards.
   return light === 1 ? right : right.map(([x, y]) => [-x, y] as const).reverse();
 }

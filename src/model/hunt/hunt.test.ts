@@ -157,6 +157,17 @@ function outsideOutline(x: number, y: number, outline: readonly (readonly [numbe
 }
 
 describe('lunette lattices', () => {
+  it('ends each arched head exactly over the foot of its mullion, including the hollow surround', () => {
+    for (const [inset, foot, side] of [[-0.13, 0, 0], [0, 0, 0], [0.002, 0.002, 0.002], [0.12, 0.2, 0.12]] as const) {
+      const centre = lightOutline(0, inset, foot, side);
+      expect(centre[2]?.[0]).toBe(LUNETTE.inner - side);
+      expect(centre.at(-1)?.[0]).toBe(side - LUNETTE.inner);
+      expect(centre[2]?.[1]).toBe(centre.at(-1)?.[1]);
+      expect(lightOutline(1, inset, foot, side).at(-1)?.[0]).toBe(LUNETTE.outer + side);
+      expect(lightOutline(-1, inset, foot, side)[0]?.[0]).toBe(-(LUNETTE.outer + side));
+    }
+  });
+
   it('keeps every frame, bar and rosette inside one of the three lights, so none runs into a mullion or the tympanum', () => {
     const position = lunetteLattice().getAttribute('position');
     const lights = ([-1, 0, 1] as const).map((l) => lightOutline(l, 0, 0));
