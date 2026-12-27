@@ -3,7 +3,7 @@
  * line meets above a point, whether a face is one side of a two-sided membrane, and a line's crossings read by their winding.
  * Bound: helpers of that gate, which states their bounds and proves them red; `upright` is checked there on fixtures.
  */
-import { DoubleSide, Ray, Vector3 } from 'three';
+import { Box3, DoubleSide, Ray, Triangle, Vector3 } from 'three';
 import type { BufferGeometry, Matrix4 } from 'three';
 import type { MeshBVH } from 'three-mesh-bvh';
 
@@ -53,12 +53,72 @@ export function faceAcross(geometry: BufferGeometry, vertical: Vector3): boolean
 }
 
 /**
+ * Each upright face calls for fourteen parallel rays. When they run along Y, gather the BVH's triangles once by their XZ bounds. The intersections
+ * still use Three.js's double-sided ray, distance, normal and barycentric tests. A ray through an edge goes back to the full height grouping below.
+ * Limit the index to a linear number of entries. Where many broad triangles overlap one another, fall back to the original BVH.
+ */
+function columnsOf(tree: MeshBVH) {
+  const position = tree.geometry.getAttribute('position'), index = tree.geometry.getIndex();
+  const count = (index?.count ?? position.count) / 3;
+  const size = Math.max(1, Math.min(192, Math.ceil(Math.sqrt(count))));
+  const { min, max } = tree.getBoundingBox(new Box3());
+  const dx = size / Math.max(1e-12, max.x - min.x), dz = size / Math.max(1e-12, max.z - min.z);
+  const cell = (x: number): number => Math.max(0, Math.min(size - 1, Math.floor(x)));
+  const row = (x: number): number => cell((x - min.x) * dx), col = (z: number): number => cell((z - min.z) * dz);
+  interface Face { x0: number; x1: number; z0: number; z1: number; a: number; b: number; c: number; i: number }
+  const cells: Face[][] = Array.from({ length: size * size }, () => []);
+  const corner = (i: number): number => index === null ? i : index.getX(i);
+  let remaining = 128 * count;
+  const gather = {
+    intersectsBounds: () => true,
+    intersectsTriangle({ a, b, c }: Triangle, i: number): boolean {
+      const x0 = Math.min(a.x, b.x, c.x), x1 = Math.max(a.x, b.x, c.x), z0 = Math.min(a.z, b.z, c.z), z1 = Math.max(a.z, b.z, c.z);
+      const lo = row(x0), hi = row(x1), low = col(z0), high = col(z1);
+      remaining -= (hi - lo + 1) * (high - low + 1);
+      if (remaining < 0) return true;
+      const face = { x0, x1, z0, z1, a: corner(3 * i), b: corner(3 * i + 1), c: corner(3 * i + 2), i };
+      for (let r = lo; r <= hi; r += 1) for (let k = low; k <= high; k += 1) cells[r * size + k]?.push(face);
+      return false;
+    },
+  };
+  const overflow = tree.shapecast(gather);
+  const ray = new Ray(), a = new Vector3(), b = new Vector3(), c = new Vector3(), point = new Vector3(), at = new Vector3();
+  const here = (q: Vector3): readonly Face[] => cells[row(q.x) * size + col(q.z)] ?? [];
+  const sum = (q: Vector3, vertical: Vector3, reach: number): number | undefined => {
+    if (overflow) return undefined;
+    ray.origin.copy(q).addScaledVector(vertical, reach);
+    ray.direction.copy(vertical).negate();
+    let winding = 0;
+    for (const f of here(q)) {
+      if (q.x < f.x0 || q.x > f.x1 || q.z < f.z0 || q.z > f.z1) continue;
+      a.fromBufferAttribute(position, f.a);
+      b.fromBufferAttribute(position, f.b);
+      c.fromBufferAttribute(position, f.c);
+      if (!ray.intersectTriangle(a, b, c, false, point) || ray.origin.distanceTo(point) >= reach) continue;
+      Triangle.getBarycoord(point, a, b, c, at);
+      if (Math.min(at.x, at.y, at.z) < 1e-9) return undefined;
+      winding += Math.sign(Triangle.getNormal(a, b, c, at).dot(vertical));
+    }
+    return winding;
+  };
+  return { tree, position, index, sum, here };
+}
+
+// Each immutable shape is read in turn. Retain only the last index.
+let columns: ReturnType<typeof columnsOf> | undefined;
+
+/**
  * The winding at `q`, in a geometry's frame, of the faces that a line along `vertical`, a unit direction, meets above it, from `reach` above it: +1 for
  * each looking up and −1 for each looking down, so 1 inside a closed part wound outward and 0 outside. Hits at one height that lie on edges of their
  * triangles and face one way count once, one surface met through an edge, as the walk's crossing query reads them but for its second reading of a
  * line whose edges there are not one (src/walk/crossing-rule.ts).
  */
 export function windingAbove(bvh: MeshBVH, q: Vector3, vertical: Vector3, reach: number): number {
+  if (vertical.x === 0 && vertical.z === 0) {
+    if (columns?.tree !== bvh) columns = columnsOf(bvh);
+    const count = columns.sum(q, vertical, reach);
+    if (count !== undefined) return count;
+  }
   const ray = new Ray(q.clone().addScaledVector(vertical, reach), vertical.clone().negate());
   const hits = bvh
     .raycast(ray, DoubleSide)
@@ -84,24 +144,27 @@ export function backed(geometry: BufferGeometry, face: number, p: Vector3, norma
   const position = geometry.getAttribute('position');
   const index = geometry.getIndex();
   const [a, b, c, n, r] = [new Vector3(), new Vector3(), new Vector3(), new Vector3(), new Vector3()];
-  for (let k = 0; k + 2 < (index?.count ?? position.count); k += 3) {
-    if (k === face * 3) continue;
+  const behind = (k: number): boolean => {
+    if (k === face * 3) return false;
     const corner = (j: number): number => (index === null ? j : index.getX(j));
     a.fromBufferAttribute(position, corner(k));
     b.fromBufferAttribute(position, corner(k + 1)).sub(a);
     c.fromBufferAttribute(position, corner(k + 2)).sub(a);
     n.crossVectors(b, c);
     const length = n.length();
-    if (length < 1e-12 || n.dot(normal) / length > -0.999) continue;
+    if (length < 1e-12 || n.dot(normal) / length > -0.999) return false;
     r.subVectors(p, a);
-    if (Math.abs(r.dot(n)) / length > 1e-6) continue;
+    if (Math.abs(r.dot(n)) / length > 1e-6) return false;
     // Barycentric coordinates of p in the other face.
     const [bb, bc, cc, rb, rc] = [b.dot(b), b.dot(c), c.dot(c), r.dot(b), r.dot(c)];
     const d = bb * cc - bc * bc;
     const u = (cc * rb - bc * rc) / d;
     const w = (bb * rc - bc * rb) / d;
-    if (u >= -1e-9 && w >= -1e-9 && u + w <= 1 + 1e-9) return true;
-  }
+    return u >= -1e-9 && w >= -1e-9 && u + w <= 1 + 1e-9;
+  };
+  // Try neighbours first. A candidate just beyond the cell edge can still be within tolerance, so keep the complete search on a miss.
+  if (columns?.position === position && columns.index === index && columns.here(p).some((f) => behind(f.i * 3))) return true;
+  for (let k = 0; k + 2 < (index?.count ?? position.count); k += 3) if (behind(k)) return true;
   return false;
 }
 

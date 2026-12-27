@@ -11,7 +11,7 @@
  * seen; of the parts that close only together, one wound inside out among outward ones can pass. `inwardAlong` reads the pockets, on lines.
  */
 import { Vector3 } from 'three';
-import type { BufferGeometry } from 'three';
+import type { BufferAttribute, BufferGeometry } from 'three';
 
 /** Corners nearer than this, in the geometry's own units, are one corner. */
 const WELD = 1e-6;
@@ -173,35 +173,45 @@ export function inwardAlong(geometry: BufferGeometry, vertical: Vector3, cells: 
   for (let k = 0; k < count; k += 1) {
     p.fromBufferAttribute(position, index === null ? k : index.getX(k));
     const [pu, pw] = [p.dot(u), p.dot(w)];
-    coords.set([pu, p.dot(vertical), pw], k * 3);
+    coords[k * 3] = pu;
+    coords[k * 3 + 1] = p.dot(vertical);
+    coords[k * 3 + 2] = pw;
     [u0, u1, w0, w1] = [Math.min(u0, pu), Math.max(u1, pu), Math.min(w0, pw), Math.max(w1, pw)];
   }
   const [du, dw] = [Math.max((u1 - u0) / cells, 1e-12), Math.max((w1 - w0) / cells, 1e-12)];
   const cell = (x: number, origin: number, step: number): number => Math.min(cells - 1, Math.max(0, Math.floor((x - origin) / step)));
   // Each cell's triangles, as offsets into coords: those whose bounds across the lines overlap it, so a line anywhere in it meets only them.
-  const members: number[][] = Array.from({ length: cells * cells }, () => []);
+  // The signed area in plan is the same on every line. Keep it once, leaving edge-on faces for openEdges but out of the cells.
+  const members = new Array<number[]>(cells * cells), areas = new Float64Array(count / 3);
   for (let o = 0; o + 8 < coords.length; o += 9) {
-    const [au = 0, , aw = 0, bu = 0, , bw = 0, cu = 0, , cw = 0] = coords.subarray(o, o + 9);
+    const au = coords[o] ?? 0, aw = coords[o + 2] ?? 0, bu = coords[o + 3] ?? 0, bw = coords[o + 5] ?? 0, cu = coords[o + 6] ?? 0, cw = coords[o + 8] ?? 0;
+    const d = (bw - aw) * (cu - au) - (bu - au) * (cw - aw);
+    if (Math.abs(d) < 1e-14) continue;
+    areas[o / 9] = d;
     const [i0, i1] = [cell(Math.min(au, bu, cu), u0, du), cell(Math.max(au, bu, cu), u0, du)];
     const [j0, j1] = [cell(Math.min(aw, bw, cw), w0, dw), cell(Math.max(aw, bw, cw), w0, dw)];
-    for (let i = i0; i <= i1; i += 1) for (let j = j0; j <= j1; j += 1) members[i * cells + j]?.push(o);
+    for (let i = i0; i <= i1; i += 1) for (let j = j0; j <= j1; j += 1) (members[i * cells + j] ??= []).push(o);
   }
-  // The line through (x, z): its longest stretch wound inside out, that stretch's top and where the line stood.
-  const read = (x: number, z: number): { stretch: number; top: number; x: number; z: number } => {
-    let met: [number, number][] = [];
+  let [found, worst] = [0, 0];
+  let at: Vector3 | null = null;
+  const met: [number, number][] = [];
+  // Read each line as it comes, keeping its longest stretch and the top of that stretch.
+  const read = (x: number, z: number): void => {
     let [px, pz] = [x, z];
     for (let attempt = 0; attempt < 4; attempt += 1) {
       [px, pz] = [x + attempt * ASIDE[0], z + attempt * ASIDE[1]];
-      met = [];
+      met.length = 0;
       let edge = false;
-      for (const o of members[cell(px, u0, du) * cells + cell(pz, w0, dw)] ?? []) {
-        const [au = 0, ah = 0, aw = 0, bu = 0, bh = 0, bw = 0, cu = 0, ch = 0, cw = 0] = coords.subarray(o, o + 9);
-        const d = (bw - aw) * (cu - au) - (bu - au) * (cw - aw);
-        if (Math.abs(d) < 1e-14) continue;
+      const offsets = members[cell(px, u0, du) * cells + cell(pz, w0, dw)];
+      if (!offsets) return;
+      for (const o of offsets) {
+        const au = coords[o] ?? 0, aw = coords[o + 2] ?? 0, bu = coords[o + 3] ?? 0, bw = coords[o + 5] ?? 0, cu = coords[o + 6] ?? 0, cw = coords[o + 8] ?? 0;
+        const d = areas[o / 9] ?? 0;
         const s = ((bw - aw) * (px - au) - (bu - au) * (pz - aw)) / d;
         const r = ((px - au) * (cw - aw) - (pz - aw) * (cu - au)) / -d;
         if (r < -1e-12 || s < -1e-12 || r + s > 1 + 1e-12) continue;
         if (Math.min(r, s, 1 - r - s) < EDGE) edge = true;
+        const ah = coords[o + 1] ?? 0, bh = coords[o + 4] ?? 0, ch = coords[o + 7] ?? 0;
         met.push([ah + r * (bh - ah) + s * (ch - ah), Math.sign(d)]);
       }
       if (!edge) break;
@@ -214,55 +224,57 @@ export function inwardAlong(geometry: BufferGeometry, vertical: Vector3, cells: 
       const next = met[k]?.[0];
       if (next !== undefined && winding < 0 && level - next > stretch) [stretch, top] = [level - next, level];
     }
-    return { stretch, top, x: px, z: pz };
+    if (stretch <= 0) return;
+    found += 1;
+    if (stretch <= worst) return;
+    worst = stretch;
+    at = u.clone().multiplyScalar(px).addScaledVector(w, pz).addScaledVector(vertical, top);
   };
-  const lines: [number, number][] = [];
-  for (let i = 0; i < cells; i += 1) for (let j = 0; j < cells; j += 1) lines.push([u0 + (i + OFF[0]) * du, w0 + (j + OFF[1]) * dw]);
-  for (const [[pu, pw], [qu, qw]] of openEdges(coords)) {
+  for (let i = 0; i < cells; i += 1) for (let j = 0; j < cells; j += 1) read(u0 + (i + OFF[0]) * du, w0 + (j + OFF[1]) * dw);
+  for (const [[pu, pw], [qu, qw]] of openEdges(coords, index, position.count)) {
     const length = Math.hypot(qu - pu, qw - pw);
     if (length < 1e-9) continue;
     const [nu, nw, mu, mw] = [-(qw - pw) / length, (qu - pu) / length, pu + ALONG * (qu - pu), pw + ALONG * (qw - pw)];
-    lines.push([mu + BESIDE * nu, mw + BESIDE * nw], [mu - BESIDE * nu, mw - BESIDE * nw]);
-  }
-  let [found, worst] = [0, 0];
-  let at: Vector3 | null = null;
-  for (const [x, z] of lines) {
-    const line = read(x, z);
-    if (line.stretch <= 0) continue;
-    found += 1;
-    if (line.stretch <= worst) continue;
-    worst = line.stretch;
-    at = u.clone().multiplyScalar(line.x).addScaledVector(w, line.z).addScaledVector(vertical, line.top);
+    read(mu + BESIDE * nu, mw + BESIDE * nw);
+    read(mu - BESIDE * nu, mw - BESIDE * nw);
   }
   return { lines: found, worst, at };
 }
 
 /** The edges borne by an odd number of the triangles in `coords` (nine numbers each, in (u, height, w)), corners joined by position to a micrometre, across the lines. */
-function openEdges(coords: Float64Array): [[number, number], [number, number]][] {
+function openEdges(coords: Float64Array, index: BufferAttribute | null, vertices: number): [[number, number], [number, number]][] {
   const ids = new Map<string, number>();
   const place: [number, number][] = [];
+  // A corner reused by index has already been welded. Distinct indices can still be one corner by position.
+  const known = new Uint32Array(index === null ? 0 : vertices);
   const id = (o: number): number => {
-    const key = [o, o + 1, o + 2].map((k) => String(Math.round((coords[k] ?? 0) / WELD))).join(',');
+    const vertex = index?.getX(o / 3);
+    const seen = vertex === undefined ? 0 : known[vertex] ?? 0;
+    if (seen) return seen - 1;
+    const key = `${String(Math.round((coords[o] ?? 0) / WELD))},${String(Math.round((coords[o + 1] ?? 0) / WELD))},${String(Math.round((coords[o + 2] ?? 0) / WELD))}`;
     let n = ids.get(key);
     if (n === undefined) {
       ids.set(key, (n = ids.size));
       place.push([coords[o] ?? 0, coords[o + 2] ?? 0]);
     }
+    if (vertex !== undefined) known[vertex] = n + 1;
     return n;
   };
-  const borne = new Map<string, [number, number, number]>();
+  // Pair the smaller and larger corner numbers in one exact key. Retain the first direction and insertion order for the two edge probes.
+  const stride = coords.length / 3, numeric = Number.isSafeInteger(stride * stride);
+  const borne = new Map<number | string, [number, number, number]>();
+  const add = (p: number, q: number): void => {
+    const low = Math.min(p, q), high = Math.max(p, q);
+    const key = numeric ? low * stride + high : `${String(low)} ${String(high)}`;
+    const edge = borne.get(key);
+    if (edge === undefined) borne.set(key, [p, q, 1]);
+    else edge[2] += 1;
+  };
   for (let o = 0; o + 8 < coords.length; o += 9) {
     const [a, b, c] = [id(o), id(o + 3), id(o + 6)];
-    for (const [p, q] of [
-      [a, b],
-      [b, c],
-      [c, a],
-    ] as const) {
-      const key = p < q ? `${String(p)} ${String(q)}` : `${String(q)} ${String(p)}`;
-      const edge = borne.get(key);
-      if (edge === undefined) borne.set(key, [p, q, 1]);
-      else edge[2] += 1;
-    }
+    add(a, b);
+    add(b, c);
+    add(c, a);
   }
   const out: [[number, number], [number, number]][] = [];
   for (const [p, q, n] of borne.values()) {
