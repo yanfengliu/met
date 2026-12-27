@@ -31,6 +31,8 @@ export interface Foliage {
   /** Reflectance, linear: leaves deep in the crown and in its shade, and the new growth at its edge. */
   readonly inner: Rgb;
   readonly outer: Rgb;
+  /** Flower clusters in place of some sprays, from the shade to the sun. */
+  readonly bloom?: { readonly inner: Rgb; readonly outer: Rgb };
   /** Joints from a twig's tip that still carry leaves. */
   readonly depth: number;
   /** Twigs thinner than this are drawn with the leaves; the rest stand in the model. */
@@ -449,6 +451,7 @@ export function crown(tree: Branches, f: Foliage, seed: number): CrownMesh {
   const each = (f.whorls?.leaves ?? 2) / 2;
   const writer = new CardWriter(f.sprays * each * (f.whorls ? 8 : CARD_VERTICES) + pieces * 3, f.sprays * each * CARD_INDICES + (pieces - wood.length) * 18);
   const cells = f.cells.map(cellUv);
+  const bloom = f.bloom && { ...f.bloom, cell: cellUv('flowers') };
   const face = new Vector3();
   const side = new Vector3();
   const lean = new Vector3();
@@ -470,14 +473,17 @@ export function crown(tree: Branches, f: Foliage, seed: number): CrownMesh {
     shell.copy(base).sub(heart);
     shell.y *= 0.8;
     shell.normalize().multiplyScalar(0.6).addScaledVector(lean, 0.75).addScaledVector(face, 0.25).normalize();
-    const size = 0.78 + 0.44 * random();
+    // Shorter sprays of blossom, most on the brighter side of the crown.
+    const flower = bloom && random() < 0.36 + 0.56 * sky ? bloom : undefined;
+    const size = (0.78 + 0.44 * random()) * (flower ? 0.7 : 1);
     const l = f.length * size;
     const w = (f.width * size) / 2;
     const rank = (k + 0.5) / f.sprays;
     const phase = random();
     const fresh = Math.min(1, Math.max(0, (sky - 0.25) * 1.5 + (random() - 0.5) * 0.5));
-    const tint = mix(f.inner, f.outer, fresh, 0.86 + 0.28 * random());
-    const cell = cells[Math.floor(random() * cells.length)] ?? { u: 0, v: 0, w: 0, h: 0 };
+    const { inner, outer } = flower ?? f;
+    const tint = mix(inner, outer, fresh, 0.86 + 0.28 * random());
+    const cell = flower?.cell ?? cells[Math.floor(random() * cells.length)] ?? { u: 0, v: 0, w: 0, h: 0 };
     // Grown about its outer part, a far crown keeps its outline.
     writer.card(base, d, side, face, l, w, -f.fold * w, -f.droop * l, 0, shell, cell, random() < 0.5, rank, sky, phase, tint, 0.62);
   }

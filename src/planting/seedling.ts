@@ -9,7 +9,7 @@ import { CARD_INDICES } from './crown.js';
 import type { CrownMesh } from './crown.js';
 import type { Field } from './fields.js';
 import type { Planted } from './grow.js';
-import { LINDENS, MAGNOLIAS, PLANES } from './kinds.js';
+import { CANTOR, LINDENS, MAGNOLIAS, PLANES } from './kinds.js';
 import { PARK_KINDS } from './park-kinds.js';
 import { VEHICLES } from './vehicles.js';
 
@@ -24,7 +24,7 @@ const NOTHING: Field = { count: 0, parts: {}, squares: new Float32Array(0) };
 const crowns = (kinds: readonly unknown[]): CrownMesh[] => kinds.map(() => CROWN);
 
 export const SEEDLING: Planted = {
-  leaves: { planes: crowns(PLANES), lindens: crowns(LINDENS), magnolias: crowns(MAGNOLIAS), park: crowns(PARK_KINDS), beds: Array.from({ length: STRETCHES }, () => CROWN) },
+  leaves: { planes: crowns(PLANES), lindens: crowns(LINDENS), magnolias: crowns(MAGNOLIAS), park: crowns(PARK_KINDS), cantor: crowns(CANTOR), beds: Array.from({ length: STRETCHES }, () => CROWN) },
   round: {
     ground: { land: SPECK, asphalt: SPECK, sidewalk: SPECK, granite: SPECK, wall: SPECK, paint: SPECK },
     trees: NOTHING,

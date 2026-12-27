@@ -5,7 +5,7 @@
 import type { BufferGeometry } from 'three';
 
 import { STRETCHES, stretchMass } from './beds.js';
-import { LINDENS, MAGNOLIAS, PLANES } from './kinds.js';
+import { CANTOR, LINDENS, MAGNOLIAS, PLANES } from './kinds.js';
 import type { Kind } from './kinds.js';
 import { PARK_KINDS } from './park-kinds.js';
 import { massOf, woodOf } from './wood.js';
@@ -26,6 +26,7 @@ const shape = ({ habit, foliage, mass, tree }: Kind): Shape => ({
 export const GROVE_PLANES: readonly Shape[] = PLANES.map(shape);
 export const ALLEE_LINDENS: readonly Shape[] = LINDENS.map(shape);
 export const FRONT_MAGNOLIAS: readonly Shape[] = MAGNOLIAS.map(shape);
+export const CANTOR_TREES: readonly Shape[] = CANTOR.map(shape);
 export const PARK_WOOD: readonly Shape[] = PARK_KINDS.map(shape);
 /** The mass of each stretch of the beds' shrubs. */
 export const BED_SHRUBS: readonly BufferGeometry[] = Array.from({ length: STRETCHES }, (_, k) => stretchMass(k));

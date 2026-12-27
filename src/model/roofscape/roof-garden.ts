@@ -4,11 +4,12 @@
  * some bare and some in purple flower, a round table and blue parasols, the low lift house, and under its south-west corner the lounge's dark glass wall. It stands on a
  * solid body over the galleries' roof. Estimates include the parapets toward the Rockefeller Wing and 80th Street, the seating and what the trees and the lift house hide.
  */
-import { Matrix4, Vector3 } from 'three';
+import { Vector3 } from 'three';
 
+import type { PlantedShape } from '../../planting/plants.js';
 import { ROOF_GARDEN_Y } from '../frame.js';
-import { tree, type V3 } from '../lib/index.js';
-import { COVER, type Cover } from './fabric.js';
+import type { V3 } from '../lib/index.js';
+import { COVER } from './fabric.js';
 import type { Roof } from './sheets.js';
 
 const FLOOR = ROOF_GARDEN_Y;
@@ -81,19 +82,23 @@ function bare(roof: Roof, x: number, z: number, height: number, turn: number): v
   grow(new Vector3(x, FLOOR, z), 0.06, turn, height * 0.36, 0.1, 3);
 }
 
-/** A tree in leaf or in flower, on a stem of its own. */
-function leafy(roof: Roof, cover: Cover, x: number, z: number, height: number, spread: number, seed: number): void {
-  const { trunk, foliage } = tree({ height, spread, seed, detail: 'medium' });
-  const place = new Matrix4().makeTranslation(x, FLOOR, z);
-  roof.add(COVER.bark, trunk, place).add(cover, foliage, place);
+/** The sprays of CANTOR in src/planting/kinds.ts, measured at rest in metres. Quarter turns keep the same spread along both axes. */
+function leafy(shape: 0 | 1, x: number, z: number, height: number, spread: number, turn: number, tint: readonly [number, number, number]): PlantedShape {
+  const [top, across, angle] = shape === 0 ? [4.635, 4.501, 0.5814] as const : [4.791, 4.952, 0.2805] as const;
+  const scale = height / top;
+  return { x, y: FLOOR, z, scale, wide: spread / (scale * across), yaw: angle + turn * Math.PI / 2, shape, tint };
 }
+
+/** Three trees in purple flower and one in yellow leaf. The model and the leaf layer use these same placements. */
+export const CANTOR_PLANTS: readonly PlantedShape[] = [
+  leafy(0, -99.4, -112.2, 5.2, 5.4, 0, [1, 1, 1]),
+  leafy(0, -98.6, -115.4, 4.4, 4.6, 1, [0.91, 0.95, 1]),
+  leafy(0, -116, -107.6, 3.4, 3.2, 3, [1, 0.94, 0.92]),
+  leafy(1, -108.6, -109.4, 4.4, 5, 1, [1, 1, 1]),
+];
 
 function planting(roof: Roof): void {
   for (const [a, b, width] of HEDGES) hedge(roof, a, b, width);
-  leafy(roof, COVER.blossom, -99.4, -112.2, 5.2, 5.4, 21);
-  leafy(roof, COVER.blossom, -98.6, -115.4, 4.4, 4.6, 24);
-  leafy(roof, COVER.blossom, -116, -107.6, 3.4, 3.2, 22);
-  leafy(roof, COVER.leaf, -108.6, -109.4, 4.4, 5, 23);
   bare(roof, -98.3, -123.4, 5.6, 0.4);
   bare(roof, -109.3, -119.4, 5.3, 1.9);
   bare(roof, -113, -122.4, 6.1, 3.4);

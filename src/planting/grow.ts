@@ -20,7 +20,7 @@ import type { FarTree } from './crowns-far.js';
 import { sprayDrops } from './drops.js';
 import { houseField, tankField, treeField } from './fields.js';
 import { foliageTexels } from './foliage-tile.js';
-import { LINDENS, MAGNOLIAS, PLANES } from './kinds.js';
+import { CANTOR, LINDENS, MAGNOLIAS, PLANES } from './kinds.js';
 import type { Kind } from './kinds.js';
 import { outerGround } from './land-ground.js';
 import { landTexels } from './land-map.js';
@@ -83,7 +83,7 @@ export const SHARES = {
     const ground = outerGround();
     const leaves: Leaves = {
       planes: PLANES.map(leavesOf), lindens: LINDENS.map(leavesOf), magnolias: MAGNOLIAS.map(leavesOf), park: PARK_KINDS.map(leavesOf),
-      beds: Array.from({ length: STRETCHES }, (_, k) => stretchLeaves(k)),
+      cantor: CANTOR.map(leavesOf), beds: Array.from({ length: STRETCHES }, (_, k) => stretchLeaves(k)),
     };
     return { leaves, ground, levels: lawnLevels({ position: ground.land.parts.position.array, index: ground.land.index }, grassFaces()), street: streetMeshes(), drops: sprayDrops() };
   },

@@ -2,34 +2,41 @@
  * The trees as they stand (./species.ts, src/model/site): their wood grows as wood does, the leaves drawn outside the model sit on the model's own stems,
  * and no two neighbours are alike. The leaves themselves: grow.test.ts. That the wood is closed: src/model/closure.test.ts.
  */
+import { Box3, Vector3 } from 'three';
 import type { BufferGeometry, Matrix4 } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { collectStep } from '../build/kit.js';
 import type { StepDef } from '../build/types.js';
+import { roofGardenSteps } from '../model/roche-south/wallace-garden.js';
 import { insideFootprint } from '../model/site/footprint.js';
 import { parkTreesStep } from '../model/site/park.js';
+import { CANTOR_PLANTS } from '../model/roofscape/roof-garden.js';
 import { PARK_PLANTS } from '../model/site/park-trees.js';
 import { ALLEE_PLANTS, GROVE_PLANTS, MAGNOLIA_PLANTS, alleesStep, groveTreesStep } from '../model/site/plaza-trees.js';
 import { BED_PLANTS, grovesStep } from '../model/site/plaza.js';
 import { limbs } from './branches.js';
-import { crown } from './crown.js';
-import { LINDENS, MAGNOLIAS, PLANES, topOf } from './kinds.js';
+import { CARD_INDICES, crown } from './crown.js';
+import { CANTOR, LINDENS, MAGNOLIAS, PLANES, topOf } from './kinds.js';
 import type { Kind } from './kinds.js';
 import { PARK_KINDS, PARK_TOPS } from './park-kinds.js';
 import { plantMatrix } from './plants.js';
 import type { PlantedShape } from './plants.js';
-import { ALLEE_LINDENS, BED_SHRUBS, FRONT_MAGNOLIAS, GROVE_PLANES, PARK_WOOD } from './species.js';
+import { ALLEE_LINDENS, BED_SHRUBS, CANTOR_TREES, FRONT_MAGNOLIAS, GROVE_PLANES, PARK_WOOD } from './species.js';
 import type { Shape } from './species.js';
 import { STREET_TREES } from './street-plan.js';
 
 /** A kind's shapes as numbers and as meshes, and where they stand in the model. */
-const KINDS: readonly { readonly name: string; readonly kinds: readonly Kind[]; readonly shapes: readonly Shape[]; readonly plants: readonly PlantedShape[]; readonly step: StepDef }[] = [
+const SITE: readonly { readonly name: string; readonly kinds: readonly Kind[]; readonly shapes: readonly Shape[]; readonly plants: readonly PlantedShape[]; readonly step: StepDef }[] = [
   { name: 'planes', kinds: PLANES, shapes: GROVE_PLANES, plants: GROVE_PLANTS, step: groveTreesStep },
   { name: 'magnolias', kinds: MAGNOLIAS, shapes: FRONT_MAGNOLIAS, plants: MAGNOLIA_PLANTS, step: groveTreesStep },
   { name: 'lindens', kinds: LINDENS, shapes: ALLEE_LINDENS, plants: ALLEE_PLANTS, step: alleesStep },
   { name: 'park trees', kinds: PARK_KINDS, shapes: PARK_WOOD, plants: PARK_PLANTS, step: parkTreesStep },
 ];
+
+const roof = roofGardenSteps.find(({ id }) => id === 'roof-garden');
+if (roof === undefined) throw new Error('The roof garden step is missing.');
+const KINDS = [...SITE, { name: 'Cantor trees', kinds: CANTOR, shapes: CANTOR_TREES, plants: CANTOR_PLANTS, step: roof }];
 
 const highest = (g: BufferGeometry): number => {
   g.computeBoundingBox();
@@ -102,7 +109,23 @@ describe('the trees', () => {
     BED_SHRUBS.forEach((mass, k) => { expect(beds.filter((p) => p.geometry === mass).length, `bed stretch ${String(k)}`).toBe(BED_PLANTS.filter((p) => p.shape === k).length); });
   });
 
-  it('are never the twin of the nearest of their kind, and stand clear of the museum', () => {
+  it('keep the four Cantor trees at their planned heights and spreads with their sprays fully open', () => {
+    const sizes = [[5.2, 5.4], [4.4, 4.6], [3.4, 3.2], [4.4, 5]] as const;
+    const crowns = CANTOR.map(({ tree, foliage, habit }) => crown(tree(), foliage, habit.seed));
+    expect(CANTOR_PLANTS).toHaveLength(sizes.length);
+    CANTOR_PLANTS.forEach((plant, k) => {
+      const mesh = crowns[plant.shape];
+      const size = sizes[k];
+      if (mesh === undefined || size === undefined) throw new Error('Missing a Cantor crown or its size.');
+      const box = new Box3(), vertex = new Vector3(), matrix = plantMatrix(plant);
+      for (const i of mesh.index.subarray(0, mesh.cards * CARD_INDICES)) box.expandByPoint(vertex.fromArray(mesh.parts.position.array, 3 * i).applyMatrix4(matrix));
+      expect(box.max.y - plant.y).toBeCloseTo(size[0], 2);
+      expect(box.max.x - box.min.x).toBeCloseTo(size[1], 2);
+      expect(box.max.z - box.min.z).toBeCloseTo(size[1], 2);
+    });
+  });
+
+  it('are never the twin of the nearest of their kind, and at ground level stand clear of the museum', () => {
     const twins: string[] = [];
     for (const [name, plants] of [...KINDS.map(({ name, plants }) => [name, plants] as const), ['street trees', STREET_TREES] as const]) {
       plants.forEach((p, k) => {
@@ -115,6 +138,7 @@ describe('the trees', () => {
         const tint = Math.max(...[0, 1, 2].map((c) => Math.abs((p.tint?.[c] ?? 1) - (near.tint?.[c] ?? 1))));
         if (p.shape === near.shape && turned < 0.3 && Math.abs(p.scale - near.scale) < 0.03 && tint < 0.03) twins.push(`${name}: ${p.x.toFixed(1)}, ${p.z.toFixed(1)} and ${near.x.toFixed(1)}, ${near.z.toFixed(1)}`);
         if (away < 1.2) twins.push(`${name}: two stems ${away.toFixed(2)} m apart at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`);
+        if (plants === CANTOR_PLANTS) return; // These stand on the building itself.
         // The magnolias stand in the bed's inner end, 1.3 m off the steps' block.
         for (let a = 0; a < 8; a += 1) {
           const [x, z] = [p.x + 1.1 * Math.cos((a * Math.PI) / 4), p.z + 1.1 * Math.sin((a * Math.PI) / 4)];

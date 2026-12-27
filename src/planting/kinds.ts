@@ -1,5 +1,5 @@
 /**
- * The kinds of trees on the plaza, each a few shapes, as numbers: how each grows, what leaves it carries, and the plain mass that stands for its crown in the
+ * The kinds of trees on the plaza and the roof garden, as numbers: how each grows, what leaves it carries, and the plain mass that stands for its crown in the
  * model. The park's: ./park-kinds.ts. Sizes: docs/research/exterior.md [P5] to [P10]; habits are the species' usual ones and choices. Leaf colours are
  * reflectances of living leaves in linear light: about a tenth of the green comes back, a third as much of the blue.
  * Nothing here is a mesh, so a worker can read it (./grow.ts); the meshes in the model: ./species.ts.
@@ -76,3 +76,18 @@ export const MAGNOLIAS: readonly Kind[] = ([[837, 1], [2893, -1]] as const).map(
   cells: ['magnoliaA', 'magnoliaB'], sprays: 3000, length: 0.27, width: 0.135, fold: 0, droop: 0, level: 0.4,
   inner: [0.008, 0.016, 0.007], outer: [0.019, 0.045, 0.013], depth: 3, twig: 0.02, whorls: { flat: 0.62, leaves: 8 },
 }, { fill: 0.86, flat: 0.62, frayed: true }));
+
+/** Small trees on the Cantor terrace (exterior.md section 7). Their habits and the colours of their blossom and yellow-green leaves are estimates. */
+const GARDEN = { clear: 2.29, outline: egg, clumps: 16, points: 270, step: 0.225, girth: 0.102, plump: 0.72 };
+const GARDEN_LEAVES: Foliage = {
+  cells: ['lindenA', 'lindenB'], sprays: 800, length: 0.46, width: 0.46, fold: 0.34, droop: 0.24, level: 0.25,
+  inner: [0.045, 0.067, 0.015], outer: [0.23, 0.222, 0.046], depth: 2, twig: 0.01,
+};
+const GARDEN_MASS = { fill: 0.86, flat: 0.72, frayed: true };
+
+export const CANTOR: readonly Kind[] = [
+  kind({ ...GARDEN, seed: 43, height: 4.3, spread: 4.1, leader: 0.35, lift: 0.32 }, {
+    ...GARDEN_LEAVES, sprays: 1080, outer: [0.095, 0.144, 0.033], bloom: { inner: [0.168, 0.082, 0.192], outer: [0.386, 0.214, 0.477] },
+  }, GARDEN_MASS),
+  kind({ ...GARDEN, seed: 21, height: 4.4, spread: 4.5, leader: 0.5, lift: 0.25 }, GARDEN_LEAVES, GARDEN_MASS),
+];

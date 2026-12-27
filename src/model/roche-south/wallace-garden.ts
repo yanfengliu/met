@@ -3,11 +3,14 @@
  * architects' aerial photograph (exterior.md section 7) and drawn in ../roofscape/roof-garden.ts and ../roofscape/wallace-roofs.ts.
  */
 import type { Kit, StepDef } from '../../build/types.js';
+import { plantMatrix } from '../../planting/plants.js';
+import { CANTOR_TREES } from '../../planting/species.js';
 import { cached } from '../lib/cache.js';
-import { roofGarden } from '../roofscape/roof-garden.js';
+import { CANTOR_PLANTS, roofGarden } from '../roofscape/roof-garden.js';
 import { roofed } from '../roofscape/sheets.js';
 import { panes, skyGlass } from '../roofscape/sky-glass.js';
 import { wallaceGlass, wallaceSteel } from '../roofscape/wallace-roofs.js';
+import { siteMaterials } from '../site/materials.js';
 import { mat } from './materials.js';
 import { at, bar, boxAt, UNIT_BOX } from './shapes.js';
 import { ROOF_LIGHTS, WALLACE_ROOF_Y } from './wallace-plan.js';
@@ -33,6 +36,13 @@ export const roofGardenSteps: readonly StepDef[] = [
     detail: 'The Iris and B. Gerald Cantor Roof Garden on the Wallace Wing: a pale paved terrace over the park with clipped hedges, small trees and a lift house. Closed in 2025.',
     build: (kit) => {
       roofed(kit, 'roof-garden', roofGarden);
+      for (const plant of CANTOR_PLANTS) {
+        const shape = CANTOR_TREES[plant.shape];
+        if (shape === undefined) throw new Error('Missing a Cantor tree shape.');
+        const matrix = plantMatrix(plant);
+        kit.add(shape.wood, siteMaterials.bark, matrix);
+        kit.add(shape.mass, siteMaterials.crownPlane, matrix);
+      }
     },
   },
   {
