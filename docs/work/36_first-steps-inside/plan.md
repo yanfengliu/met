@@ -222,6 +222,14 @@ On the i9-13900KF and RTX 4090 with system Chrome, 1600 × 900, one device pixel
 
 A trial skipped far rooms hidden behind solid walls and used tighter boxes for the other draws. It saved 112 calls to draw the doorway view and another 38 for the mirror, with identical pixels in eight views. Ten alternating bursts of six synchronised draws improved the median in the doorway from 22.49 to 21.16 ms but went from 17.05 to 18.78 ms in the Roman court. This comparison on a shared machine does not establish a benefit.
 
+### Cards, armour and the first swing
+
+In Gallery 822 the writing beside two Van Gogh paintings was a row of heavy grey bars. At b79a8fe each of 999 cards in 171 galleries takes four lines from its own record. The letters share a texture with the cases. I read *Wheat Field with Cypresses* and *Women Picking Olives* up close and checked the case under *Lion Cub* separately. The room shader used 13 of 16 available samplers. The extra type uses 3.9 MiB. Of 168 steps, only the fittings differed, in the row number for the wall labels. Geometry and the reflected colour stayed the same.
+
+The timing gate at 701b47b passed 1,764 unit tests but two ran over ten seconds. The Petrie Court and planting checks took 5.12 and 4.49 seconds in isolation. Three browser checks passed. The first picture took 4.75 s, the swing peaked at 37.8 ms, two walks exceeded 16.7 ms and the full rider missed the approach. At 58f40ae the workers started modelling the rider about five metres sooner on approach. Two real walks both drew it in full detail at X 67.69 m, even with 87% CPU use in the second.
+
+At 40ae125 a detour past a square plinth took 14 line checks with a colonnade at the far end of the room, down from 497. All 450 comparison routes kept their waypoints. At 5f609b4 the page copies visitors into batches during the existing sheet uploads. The checks cover the order of the vertices and indices, the initial hidden instances and each layer of each texture. The [implementation review](reviews/5_implementation.md) covers these changes and the timed walk.
+
 ## Resuming
 
-At 701b47b, 168 steps assemble 39,299 pieces in 841 meshes with 2,733,681 triangles. The owner approved filling 601 and 602 and the one count change in `src/build/sequence.test.ts`. The first visual review recognised the photograph in all fifteen choices. Check the full gates on the revised lighting, repeat `npm run visit`, time the cold start and moving frames without other heavy work and review five new pairs before inspecting the reserved views. The local evidence for the next run is under `tmp/delivery/`.
+At 5f609b4, 168 steps assemble 39,299 pieces in 841 meshes with 2,733,681 triangles. The owner approved filling 601 and 602 and the one count change in `src/build/sequence.test.ts`. The first visual review recognised the photograph in all fifteen choices. Check the full gates on the revised lighting, repeat `npm run visit`, time the cold start and moving frames without other heavy work and review five new pairs before inspecting the reserved views. The local evidence for the next run is under `tmp/delivery/`.

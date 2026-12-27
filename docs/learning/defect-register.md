@@ -2,6 +2,10 @@
 
 Defects the owner reported, each with the symptom as they saw it, what the investigation found, the cause, and the check that covers the defect's class from now on. An entry stays after its gate lands: this is the list of what the gates could not see, which is where the next defect comes from.
 
+## A mounted suit could stay coarse on the approach (2026-12-27)
+
+The full model of 35739 failed to appear during a seven-second walk in the timing gate. On a busy machine an approach with the new scheduling still needed 1.76 seconds from request to receipt, longer than the previous 1.5 seconds of allowance. For large second forms `src/viewer/detail-near.ts` now looks four seconds ahead when a step heads directly towards the work. A test with the placed rider failed before the change. Turning, backing away or jumping to another view leaves the selection alone.
+
 ## The live visit sometimes stopped just inside the doors (2026-12-27)
 
 During timing checks the recorded film arrived under the dome but the live input could reach the hall by barely half a metre. Waiting for Chrome to acknowledge every mouse coordinate also held back the keyboard, delaying E by almost four seconds. The two now use the same deadlines independently. In `scripts/visit/timing.test.ts`, a long delay on every mouse reply must leave every key on time and every coordinate and release in order. `npm run visit` checks the final depth of both walks.
