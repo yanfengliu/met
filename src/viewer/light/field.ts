@@ -44,25 +44,28 @@ export interface Field {
 
 export const probesOf = (grid: Grid): number => grid.size[0] * grid.size[1] * grid.size[2];
 
-/** Where each grid lies in one box of texels that holds them all, side by side in the least room. */
+/** Fit the largest volumes first, keeping the original indices for both the reader and the shader. */
 export function packed(grids: readonly Grid[]): { readonly size: Triple; readonly at: readonly Triple[] } {
   const at: Triple[] = [];
+  const fitted: { p: Triple; span: Triple }[] = [];
+  const order = grids.map((grid, index) => ({ grid, index })).sort((a, b) => probesOf(b.grid) - probesOf(a.grid));
   let size: Triple = [0, 0, 0];
   const apart = (p: Triple, a: Triple, q: Triple, b: Triple): boolean => [0, 1, 2].some((i) => (p[i] ?? 0) + (a[i] ?? 0) <= (q[i] ?? 0) || (q[i] ?? 0) + (b[i] ?? 0) <= (p[i] ?? 0));
-  grids.forEach((grid, n) => {
-    const corners: Triple[] = n === 0 ? [[0, 0, 0]] : at.flatMap((p, i): Triple[] => {
-      const [w, h, d] = grids[i]?.size ?? [0, 0, 0];
+  order.forEach(({ grid, index }, n) => {
+    const corners: Triple[] = n === 0 ? [[0, 0, 0]] : fitted.flatMap(({ p, span }): Triple[] => {
+      const [w, h, d] = span;
       return [[p[0] + w, p[1], p[2]], [p[0], p[1] + h, p[2]], [p[0], p[1], p[2] + d]];
     });
     let best: { readonly p: Triple; readonly size: Triple; readonly volume: number } | null = null;
     for (const p of corners) {
-      if (at.some((q, i) => !apart(p, grid.size, q, grids[i]?.size ?? [0, 0, 0]))) continue;
+      if (fitted.some(({ p: q, span }) => !apart(p, grid.size, q, span))) continue;
       const grown: Triple = [Math.max(size[0], p[0] + grid.size[0]), Math.max(size[1], p[1] + grid.size[1]), Math.max(size[2], p[2] + grid.size[2])];
       const volume = grown[0] * grown[1] * grown[2];
       if (best === null || volume < best.volume) best = { p, size: grown, volume };
     }
     if (best === null) throw new Error('light field: a grid finds no room beside the others.');
-    at.push(best.p);
+    fitted.push({ p: best.p, span: grid.size });
+    at[index] = best.p;
     size = best.size;
   });
   return { size, at };

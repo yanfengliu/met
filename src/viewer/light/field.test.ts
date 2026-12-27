@@ -99,6 +99,27 @@ describe('the traced field', () => {
     expect(Math.max(...size)).toBeLessThanOrEqual(256);
     expect(owner.some((n) => n > 1)).toBe(false);
   });
+  it('uses at least two thirds of the volume and keeps the words of each probe at its own address', async () => {
+    const { grids, texels, laid } = await loadField();
+    if (!laid) throw new Error('Missing light texture');
+    // The old packing left roughly one slot in two empty. Allow half the useful volume again for gaps.
+    expect(laid.length).toBeLessThanOrEqual(texels.length * 1.5);
+    const { size: [width, height], at } = packed(grids);
+    let from = 0;
+    grids.forEach(({ size: [nx, ny, nz] }, i) => {
+      const start = at[i];
+      if (!start) throw new Error('Missing grid');
+      const [ox, oy, oz] = start;
+      for (let z = 0; z < nz; z += 1) for (let y = 0; y < ny; y += 1) for (let x = 0; x < nx; x += 1) {
+        const to = ((z + oz) * height * width + (y + oy) * width + x + ox) * WORDS;
+        for (let j = 0; j < WORDS; j += 1) {
+          if (laid[to + j] !== texels[from + j]) throw new Error('Wrong light at ' + String([i, x, y, z, j]));
+        }
+        from += WORDS;
+      }
+    });
+    expect(from).toBe(texels.length);
+  });
   it('is whole, holds no broken number, and keeps the order of the visit: street, vestibule, hall', async () => {
     const read = FieldReader.of(await loadField());
     const out = new Float32Array(3);
