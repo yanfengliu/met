@@ -16,9 +16,9 @@ import { prepareTextures } from '../model/texture-uniform.js';
 import { detailMaterial } from './detail-material.js';
 import { linkContactPasses } from './startup.js';
 
-vi.mock('../model/galleries/case-labels.js', () => ({
-  caseType: '',
-  typeCase: vi.fn(() => ({ letters: new DataTexture(), lines: new DataTexture() })),
+vi.mock(import('../model/galleries/case-labels.js'), async (original) => ({
+  ...await original(),
+  typeCase: vi.fn(() => ({ letters: new DataTexture(), lines: new DataTexture(), walls: new DataTexture() })),
 }));
 
 vi.mock('../model/roche-north/loggia-glass.js', () => ({
@@ -60,6 +60,8 @@ it('prepares the case alphabet once for both samplers and keeps the same frame r
   expect(typeCase).toHaveBeenCalledTimes(1);
   expect(paper['caseLetters']?.value).toBe(compile(deck)['caseLetters']?.value);
   expect(paper['caseLines']?.value).toBe(compile(deck)['caseLines']?.value);
+  expect(paper['deckShade']?.value).toBeInstanceOf(DataTexture);
+  expect(paper['deckShade']?.value).toBe(compile(deck)['deckShade']?.value);
   expect(frame['frameRelief']?.value).toBe(compile(gilt)['frameRelief']?.value);
   expect(typeCase).toHaveBeenCalledTimes(1);
 });
