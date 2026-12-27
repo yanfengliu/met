@@ -120,7 +120,7 @@ const SHEETS: Readonly<Record<string, number>> = {
   'american-walls/glassDark': 1,
   'astor-court-floor-walls/mmwPavingGrey': 1,
   'engelhard-bank-facade/glassDark': 2,
-  'galleries-objects-on-view/gallery-frame': 1417, // Includes the 14 and 13 painted faces in 601 and 602.
+  'galleries-objects-on-view/gallery-frame': 1418, // Another wall work on the west stair in 521.
   'hunt-windows/glassDark': 14,
   'hunt-windows/huntDoorLeafGlass': 3,
   'hunt-windows/huntLunetteGlass': 3,
@@ -162,9 +162,9 @@ const SHEETS: Readonly<Record<string, number>> = {
   'medieval-galleries/medieval.rooms': 1,
   // The numbered rooms' wall faces, reveals, floors, ceilings and light panels, and the labels applied to their walls.
   // The benches have closed seats and legs and go through every solid check.
-  'gallery-rooms/gallery-room': 8290, // Upper Roman court lost 111 linings. American stairs and gallery returns added 16 net.
+  'gallery-rooms/gallery-room': 8179, // The west stair and both balconies in the Arms and Armor Court have their own plaster and ceilings.
   'gallery-rooms/core.laylight': 60,
-  'galleries-objects-fittings/gallery-room': 1189, // 999 wall cards, 180 introductions and ten labels on the two reading slopes in 303.
+  'galleries-objects-fittings/gallery-room': 1188, // 1000 wall cards, 178 introductions and ten labels on the two reading slopes in 303.
 };
 
 /** Faces tried in each walked shape. */
