@@ -1,0 +1,76 @@
+/** Before these arrangements the portrait at the tea table was a bottle,
+ * and multiple portraits, instruments and collages had the same composition. Read the dispatch by record,
+ * then compare broad patches of a subject with the nearby canvas. No assertion on exact painted bytes. */
+import { expect, it } from 'vitest';
+
+import { paintedRows } from '../atlas.js';
+import type { Rgb } from './easel.js';
+import { paint } from './read.js';
+
+const frames = paintedRows().flatMap((row) => row.briefs).filter((record) => record.framed);
+
+function canvas(id: number) {
+  const entry = frames.find((item) => item.id === id);
+  if (entry === undefined) throw new Error('Missing painting ' + String(id));
+  return paint(entry);
+}
+
+function samples(id: number) {
+  const e = canvas(id);
+  return (x: number, y: number): Rgb => {
+    let r = 0, g = 0, b = 0;
+    for (let i = -2; i <= 2; i++) {
+      for (let j = -2; j <= 2; j++) {
+        const c = e.seen((x + i * 0.012) * e.a, y + j * 0.012);
+        r += c[0]; g += c[1]; b += c[2];
+      }
+    }
+    return [r / 25, g / 25, b / 25];
+  };
+}
+
+it('places the panpipes against the dark ground and the teapot against the black dress', () => {
+  const musician = samples(920555), tea = samples(10391);
+  expect(musician(0.627, 0.403)[1] - musician(0.74, 0.38)[1]).toBeGreaterThan(0.12);
+  expect(tea(0.37, 0.67)[2] - tea(0.687, 0.535)[2]).toBeGreaterThan(0.25);
+});
+
+it('recognises Tiffany drawings that include photographs on the sheet', () => {
+  const doors = samples(17313), chapel = samples(17130), glass = canvas(17187);
+  // Gilt door panels, the white altar below the relief and the blue panes between the flower heads.
+  for (const x of [0.39, 0.61]) {
+    const panel = doors(x, 0.68);
+    expect.soft(panel[0] - panel[2]).toBeGreaterThan(0.19);
+  }
+  expect.soft(chapel(0.5, 0.691)[1] - chapel(0.46, 0.445)[1]).toBeGreaterThan(0.32);
+  // Averages across the tiny panes would include the leading and gold flowers.
+  let blue = 0;
+  for (let y = 40; y < 85; y++) {
+    for (let x = 23; x < 77; x++) {
+      const [r, , b] = glass.seen(x * glass.a / 100, y / 100);
+      if (b - r > 0.12) blue++;
+    }
+  }
+  expect.soft(blue).toBeGreaterThan(100);
+});
+
+it('separates the page from the dress, the pearls from the cheek and the curtain from the arm', () => {
+  const book = samples(500410), mother = samples(490615), raised = samples(500438);
+  expect(book(0.31, 0.799)[2] - book(0.43, 0.545)[2]).toBeGreaterThan(0.21);
+  expect(mother(0.237, 0.387)[1] - mother(0.3, 0.458)[1]).toBeGreaterThan(0.19);
+  expect(raised(0.521, 0.45)[0] - raised(0.887, 0.3)[0]).toBeGreaterThan(0.16);
+});
+
+it('gives the two Léger figures a red pipe and a typographer’s lettering in different places', () => {
+  const smoker = samples(490565), worker = samples(500432);
+  expect(smoker(0.197, 0.46)[1]).toBeLessThan(0.4);
+  expect(worker(0.752, 0.054)[2]).toBeGreaterThan(0.65);
+});
+
+it('shows the knight, the mill, the metronome and the white candle', () => {
+  const board = samples(500444), river = samples(500439), beat = samples(490581), light = samples(490561);
+  expect(board(0.29, 0.34)[1] - board(0.63, 0.42)[1]).toBeGreaterThan(0.35);
+  expect(river(0.19, 0.41)[0] - river(0.075, 0.41)[0]).toBeGreaterThan(0.25);
+  expect(beat(0.195, 0.414)[0] - beat(0.195, 0.49)[0]).toBeGreaterThan(0.2);
+  expect(light(0.774, 0.166)[1] - light(0.84, 0.166)[1]).toBeGreaterThan(0.2);
+});

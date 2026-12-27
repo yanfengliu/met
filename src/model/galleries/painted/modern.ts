@@ -95,7 +95,7 @@ export function cubist(e: Easel, kind: Cubist, tones: readonly string[], accents
 }
 
 /** Tubes, cones and wheels in plain colours with a white light down each. */
-export function tubes(e: Easel, kind: 'figure' | 'town' | 'tree'): void {
+export function tubes(e: Easel, kind: 'figure' | 'smoker' | 'town' | 'tree'): void {
   const [red, blue, yellow, green, white, black] = ['#c5382c', '#2f5a9c', '#e6b53c', '#3f7a4c', '#ece8dc', '#1f1f22'].map(rgb) as [Rgb, Rgb, Rgb, Rgb, Rgb, Rgb];
   const cx = e.a / 2, all = [red, blue, yellow, green, white];
   e.wash(white, rgb('#cfc9b8'), 0.04);
@@ -106,17 +106,50 @@ export function tubes(e: Easel, kind: 'figure' | 'town' | 'tree'): void {
     const n = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ox = (-(b[1] - a[1]) / n) * r * 0.35, oy = ((b[0] - a[0]) / n) * r * 0.35;
     e.line([[a[0] - ox, a[1] - oy], [b[0] - ox, b[1] - oy]], [r * 0.55, r2 * 0.55], white, 0.85);
   };
-  if (kind === 'figure') {
-    tube([cx - 0.13, 0.98], [cx - 0.1, 0.62], 0.08, blue, 0.09);
-    tube([cx + 0.13, 0.98], [cx + 0.1, 0.62], 0.08, times(blue, 0.8), 0.09);
-    tube([cx, 0.64], [cx, 0.36], 0.13, red, 0.16);
-    tube([cx - 0.2, 0.36], [cx - 0.29, 0.58], 0.06, yellow, 0.05);
-    tube([cx - 0.29, 0.58], [cx - 0.08, 0.62], 0.05, white, 0.04);
-    tube([cx + 0.2, 0.36], [cx + 0.31, 0.55], 0.06, green, 0.05);
-    tube([cx + 0.31, 0.55], [cx + 0.1, 0.26], 0.045, white, 0.035);
-    tube([cx, 0.28], [cx, 0.17], 0.05, white, 0.075);
-    tube([cx - 0.02, 0.09], [cx + 0.08, 0.09], 0.045, black);
-  } else {
+  const rim = (x: number, y: number, w: number, h: number, c: Rgb, turn = 0): void => {
+    e.oval(x, y, w, h, black, 1, turn);
+    e.oval(x, y, w - 0.014, h - 0.014, c, 1, turn);
+    e.oval(x - 0.18 * w, y - 0.21 * h, w * 0.65, h * 0.47, mixed(c, white, 0.64), 0.88, turn);
+  };
+  if (kind === 'smoker') {
+    // The red pipe points away from the turned head. Three diminishing coils lead back to the hat.
+    e.wash(rgb('#9b8766'), rgb('#4f5d6b'), 0.13, 2);
+    for (let j = 0; j < 22; j++) {
+      const a: V2 = [e.r() * e.a, 0.52 + 0.46 * e.r()];
+      const b: V2 = [cx + e.near(0, 0.17), a[1] + e.near(0, 0.15)];
+      tube(a, b, 0.038, e.of(all), 0.11);
+    }
+    rim(cx + 0.08, 0.28, 0.185, 0.27, blue, -0.3);
+    tube([cx - 0.06, 0.18], [cx + 0.01, 0.43], 0.14, white, 0.09);
+    tube([cx + 0.125, 0.36], [cx + 0.14, 0.29], 0.065, red);
+    rim(cx - 0.13, 0.28, 0.04, 0.033, black);
+    e.line([[cx - 0.18, 0.24], [cx - 0.065, 0.205]], 0.025, black);
+    tube([cx - 0.15, 0.3], [cx - 0.225, 0.38], 0.025, yellow, 0.045);
+    e.line([[cx - 0.03, 0.42], [cx - 0.275, 0.51]], 0.05, black);
+    e.line([[cx - 0.03, 0.42], [cx - 0.275, 0.51]], 0.033, red);
+    tube([cx - 0.275, 0.5], [cx - 0.31, 0.432], 0.044, red, 0.063);
+    for (const [x, y, r] of [[0.1, 0.33, 0.053], [0.105, 0.22, 0.085], [0.09, 0.077, 0.106]] as const) rim(x, y, r, r * 0.85, white);
+  } else if (kind === 'figure') {
+    // The typesetter turns his back. Letter blocks, a divided cap and the shape of his ear frame his red jacket.
+    e.wash(black, rgb('#293039'), 0.05);
+    e.line([[0.08, 0.48], [0.08, 0.09], [0.29, 0.09]], 0.078, white);
+    e.line([[0.08, 0.29], [0.24, 0.29]], 0.074, red);
+    e.line([[0.38, 0.06], [e.a - 0.06, 0.06]], 0.067, red);
+    e.line([[e.a - 0.18, 0.06], [e.a - 0.18, 0.34]], 0.072, white);
+    tube([cx - 0.22, 0.59], [cx - 0.24, 0.88], 0.093, blue, 0.058);
+    tube([cx - 0.24, 0.88], [cx - 0.31, 0.4], 0.081, yellow, 0.032);
+    tube([cx + 0.18, 0.69], [cx + 0.33, 0.53], 0.12, white, 0.058);
+    tube([cx + 0.32, 0.53], [cx + 0.28, 0.2], 0.076, green, 0.05);
+    tube([cx, 0.99], [cx, 0.71], 0.19, red, 0.23);
+    tube([cx - 0.04, 0.57], [cx + 0.13, 0.57], 0.043, black, 0.072);
+    tube([cx + 0.015, 0.56], [cx + 0.015, 0.36], 0.104, yellow, 0.138);
+    rim(cx + 0.133, 0.457, 0.068, 0.108, rgb('#90989f'), 0.29);
+    rim(cx - 0.012, 0.282, 0.226, 0.145, blue, -0.18);
+    e.shape([[cx - 0.017, 0.285], [cx + 0.042, 0.15], [cx + 0.145, 0.181], [cx + 0.19, 0.26]], yellow);
+    e.shape([[cx - 0.193, 0.293], [cx - 0.107, 0.192], [cx - 0.02, 0.282], [cx - 0.04, 0.395]], red);
+    tube([cx - 0.175, 0.38], [cx + 0.16, 0.31], 0.035, white, 0.026);
+  } else if (kind === 'town') {
+    // The high wall and the church tower break the rhythm of pitched roofs.
     for (let i = 0; i < 8; i += 1) {
       const x = 0.08 + (e.a - 0.16) * ((i * 0.618) % 1), y = 0.35 + 0.07 * i, w = 0.1;
       e.shape([[x - w, y], [x + w, y], [x + w, y + 0.18], [x - w, y + 0.18]], white);
@@ -124,15 +157,33 @@ export function tubes(e: Easel, kind: 'figure' | 'town' | 'tree'): void {
       e.line([[x - w, y], [x + w, y], [x + w, y + 0.18]], 0.008, black);
       e.shape([[x - 0.03, y + 0.06], [x + 0.03, y + 0.06], [x + 0.03, y + 0.18], [x - 0.03, y + 0.18]], black, 0.85);
     }
-    for (let i = 0; i < (kind === 'tree' ? 9 : 5); i += 1) {
-      const x = e.a * (0.1 + 0.8 * e.r()), y = 0.12 + 0.22 * e.r();
-      tube([x, y + 0.45], [x + e.near(0, 0.06), y], 0.022, e.of([black, blue]));
-      e.oval(x, y, 0.1, 0.085, black);
-      e.oval(x, y, 0.09, 0.075, green);
-      e.oval(x - 0.02, y - 0.02, 0.045, 0.035, mixed(green, white, 0.65));
+    tube([0.03, 0.68], [0.68, 0.93], 0.093, blue);
+    tube([0.68, 0.93], [e.a, 0.71], 0.098, red);
+    for (const x of [0.085, 0.24, e.a - 0.17, e.a - 0.02]) rim(x, e.near(0.58, 0.09), 0.123, 0.122, green);
+    e.shape([[cx - 0.09, 0.29], [cx, 0.08], [cx + 0.19, 0.21], [cx + 0.135, 0.65], [cx - 0.11, 0.66]], white);
+    e.shape([[cx, 0.27], [cx + 0.19, 0.21], [cx + 0.135, 0.65], [cx - 0.02, 0.66]], times(blue, 0.68));
+    e.shape([[cx - 0.14, 0.31], [cx + 0.036, 0.01], [cx + 0.23, 0.23]], red);
+    tube([cx - 0.05, 0.37], [cx - 0.06, 0.48], 0.02, black);
+    tube([cx + 0.12, 0.52], [cx + 0.24, 0.71], 0.05, yellow, 0.09);
+    tube([cx - 0.07, 0.54], [cx - 0.18, 0.71], 0.032, white, 0.06);
+  } else {
+    for (const [i, colour] of [red, white, blue, red, white, black].entries()) {
+      const x = 0.19 + (i % 3) * 0.135, y = i < 3 ? 0.31 : 0.57;
+      plane(e, [[x, y], [x + 0.15, y], [x + 0.15, y + 0.3], [x, y + 0.3]], colour, 0.1);
+      e.line([[x, y], [x + 0.15, y], [x + 0.15, y + 0.3]], 0.014, black);
+      e.line([[x + 0.05, y + 0.06], [x + 0.05, y + 0.13]], 0.045, i === 5 ? yellow : black);
+    }
+    for (const side of [-1, 1]) {
+      const x = cx + side * 0.32;
+      tube([x, 0.96], [x - side * 0.06, 0.25], 0.065, black, 0.055);
+      for (let j = 0; j < 5; j++) {
+        const tuck = j === 3 ? 0.22 : e.near(0.018, 0.08);
+        const y = 0.48 - j * 0.1 + (side > 0 ? 0.024 : -0.045);
+        rim(x - side * tuck, y, e.near(0.17, 0.032), e.near(0.119, 0.038), e.of([green, blue, white]), e.near(0, 0.34));
+      }
     }
   }
-  for (let i = 0; i < 5; i += 1) e.oval(e.a * e.r(), e.r(), 0.035, 0.035, e.of(all), 0.9);
+  e.dabs(640, e.in(0, 0, e.a, 1), (x, y) => e.about(e.seen(x, y), 0.1), 0.033, 0.01, 0.74, 0.62);
 }
 
 /** Takes the colour out, as silver does: `warm` toward brown, `grain` for the paper. */

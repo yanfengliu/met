@@ -3,12 +3,20 @@
  * record's own words, its title for the subject, its date, maker and medium for the manner. A visitor sees a picture of the right kind, never a blank board; the
  * card beside it says no more than the record does.
  */
+import { AMERICAN_PICTURES } from './american.js';
+import { CUBIST_SCENES } from './cubist-scenes.js';
+import { CUBIST_TABLES } from './cubist-tables.js';
 import { drift, held, mixed, rgb, times } from './easel.js';
 import type { Easel, V2 } from './easel.js';
 import { cubist, design, ink, OCHRES, photograph, silver, SLATES, tubes } from './modern.js';
 import type { Plan, Shot } from './modern.js';
+import { fourTrees, greenWave, manneporte, monceau } from './monet.js';
+import { PORTRAITS } from './portraits.js';
+import { rouen } from './rouen.js';
 import { bouquet, bridge, field, flag, hillFort, house, land, LEAVES, lilies, ridge, sail, sky, SKIES, SNOW, tree, walker, water, waterfront, wood } from './scenes.js';
 import { chair, room, sitter } from './sitters.js';
+import { SMALL_PAINTINGS } from './small-paintings.js';
+import { tiffanyDrawing } from './tiffany.js';
 import type { Brief } from './read.js';
 
 type Picture = (e: Easel) => void;
@@ -95,6 +103,11 @@ const nurse = (e: Easel, wall: string, gown: string, child: string, o: { read?: 
 
 /** The works a visitor may know, each on its own subject: which way it lies, what fills it, its light. */
 const KNOWN: Readonly<Record<number, Picture>> = {
+  ...AMERICAN_PICTURES,
+  ...CUBIST_SCENES,
+  ...CUBIST_TABLES,
+  ...PORTRAITS,
+  437105: greenWave, 437108: monceau, 437119: manneporte, 437121: fourTrees, 437124: rouen,
   // Monet
   437133: (e) => {
     sky(e, SKIES.bright, 0.27);
@@ -312,10 +325,9 @@ const KNOWN: Readonly<Record<number, Picture>> = {
   482605: (e) => { e.wash(c('#8d9aa0'), c('#6f7a80'), 0.03); sitter(e, { x: e.a * 0.5, foot: 1.02, tall: 2.6, pose: 'half', look: 0.1, style: 'short', hair: '#1d1815', skin: '#6d4530', dress: { kind: 'coat', colour: '#4a4a52', trim: '#e9e2d2' } }); },
   487767: (e) => { sky(e, SKIES.storm, 0.4); ridge(e, [0.3, 0.18, 0.26, 0.14, 0.28, 0.2], 0.5, c('#4f5f8c'), c('#7d6f8c'), 0.04); field(e, 0.46, 1, [c('#c9a24c'), c('#8f8a3f'), c('#b8733c'), c('#6a7a44')], { n: 400 }); for (let i = 0; i < 9; i += 1) tree(e, e.a * e.r(), 0.62 + 0.3 * e.r(), 0.17, 0.12, LEAVES.autumn, { n: 50 }); for (let i = 0; i < 5; i += 1) house(e, e.a * (0.35 + 0.08 * i), 0.6 + 0.02 * (i % 2), 0.08, 0.05, c('#c79a6c'), c('#b5865a'), 1, 0.05); },
   489558: (e) => { room(e, '#3f4a4a', '#3a3230', 1); sitter(e, { x: e.a * 0.5, foot: 1.03, tall: 1.9, pose: 'half', look: 0.3, style: 'bun', hair: '#6a3f22', dress: { kind: 'gown', colour: '#3f6a5a', trim: '#e9dfca' } }); },
-  490627: (e) => { tubes(e, 'tree'); }, 500488: (e) => { tubes(e, 'town'); }, 490565: (e) => { tubes(e, 'figure'); }, 500432: (e) => { tubes(e, 'figure'); },
+  490627: (e) => { tubes(e, 'tree'); }, 500488: (e) => { tubes(e, 'town'); }, 490565: (e) => { tubes(e, 'smoker'); }, 500432: (e) => { tubes(e, 'figure'); },
   500382: (e) => { cubist(e, 'still', ['#4a5f4c', '#7d8a5a', '#b9a878', '#c9b88a', '#3a3f3a', '#8f6f4a'], ['#5a7a4c', '#7a4a78', '#c9b24c']); },
   490563: (e) => { cubist(e, 'cards', SLATES, ['#3f7a5c', '#c23a30', '#3a5a9a', '#e4b84a']); },
-  500194: (e) => { cubist(e, 'figure', ['#8a5a50', '#a88a72', '#6d5a6a', '#e2b898', '#4a3a40', '#b88a5a'], ['#7a4a7a', '#c99a5a']); },
   // Asian painting of the twentieth century
   919562: (e) => { ink(e, 'splash'); }, 919552: (e) => { ink(e, 'splash'); }, 919554: (e) => { ink(e, 'mountain'); }, 919555: (e) => { ink(e, 'forest'); }, 919556: (e) => { ink(e, 'tree'); }, 919560: (e) => { ink(e, 'sitter'); },
   // The Lehman Wing's: Marquet's harbour and sergeant, Van Dongen's Maria, Signac's beach, and Balthus's four.
@@ -326,7 +338,7 @@ const KNOWN: Readonly<Record<number, Picture>> = {
   459182: (e) => { room(e, '#a99a7c', '#7f6a50', 0.86); e.shape([[e.a * 0.3, 0.86], [e.a * 0.3, 0.42], [e.a * 0.92, 0.42], [e.a * 0.92, 0.86]], (x, y) => times(c('#cfc6b4'), y < 0.47 ? 1.08 : 0.9)); e.shape([[e.a * 0.42, 0.86], [e.a * 0.42, 0.53], [e.a * 0.8, 0.53], [e.a * 0.8, 0.86]], c('#3a322c')); e.shape([[e.a * 0.36, 0.4], [e.a * 0.36, 0], [e.a * 0.86, 0], [e.a * 0.86, 0.4]], (x) => times(c('#c2a25c'), x > e.a * 0.82 || x < e.a * 0.4 ? 1 : 0.1)); e.shape([[e.a * 0.4, 0.37], [e.a * 0.4, 0], [e.a * 0.82, 0], [e.a * 0.82, 0.37]], c('#8f9a90')); sitter(e, { x: e.a * 0.36, foot: 0.97, tall: 0.86, look: 0.9, style: 'long', hair: '#7a4a2c', skin: '#d9b08a', dress: { kind: 'smock', colour: '#d9c6a4', sleeves: 'bare' }, hands: [[-0.5, -0.4], [0.6, -0.5]] }); },
   482598: mountain,
   489977: (e) => { seatedGirl(e, '#8d9a8a'); }, 484717: (e) => { seatedGirl(e, '#7d6a52'); },
-  920555: (e) => { ink(e, 'sitter'); },
+  ...SMALL_PAINTINGS,
   452949: (e) => { e.wash(c('#e6d9b8'), c('#d9c79c'), 0.03); land(e, { sky: 'gold', horizon: 0.35, trees: 'deep', many: 1, ground: ['#b9c48a', '#8fa46a'] }); for (const [x, y, k] of [[0.28, 0.62, 1], [0.72, 0.6, -1], [0.3, 0.92, 1], [0.7, 0.93, -1]] as const) sitter(e, { x: e.a * x, foot: y, tall: 0.44, pose: 'sit', look: 0.8 * k, style: 'cloth', hair: '#ece6d4', beard: true, dress: { kind: 'smock', colour: e.of(['#4f7a8c', '#b8623c', '#7a8a4c', '#8a5a7a']) } }); e.line([[0.02, 0.015], [e.a - 0.02, 0.015], [e.a - 0.02, 0.985], [0.02, 0.985], [0.02, 0.015]], 0.022, c('#c69a3c')); },
   313650: bark, 13744: memorial, 13759: (e) => { land(e, { sky: 'fair', horizon: 0.45, trees: 'summer', many: 4, houses: 1, people: 2, ground: ['#b9ad62', '#8f9a50'] }); for (let i = 0; i < 9; i += 1) { const x = e.a * (0.2 + 0.6 * e.r()), y = 0.72 + 0.2 * e.r(); e.oval(x, y, 0.035, 0.022, c('#f0ead9')); e.oval(x + 0.035, y - 0.012, 0.012, 0.012, c('#5a4a3a')); } e.brush(900, 0.03, 0.007, 0.05, 0.7); },
   904964: (e) => { e.wash(c('#e6dfcf'), c('#ddd5c2'), 0.02); e.shape([[e.a * 0.08, 0.86], [e.a * 0.14, 0.46], [e.a * 0.34, 0.3], [e.a * 0.62, 0.36], [e.a * 0.86, 0.62], [e.a * 0.93, 0.88]], c('#1c1a19')); e.oval(e.a * 0.24, 0.42, 0.13, 0.15, c('#e2dac8'), 1, 0.5); e.oval(e.a * 0.53, 0.5, 0.1, 0.09, c('#ded5c2')); for (let i = 0; i < 90; i += 1) e.dab(e.a * (0.12 + 0.76 * e.r()), 0.42 + 0.42 * e.r(), e.near(-0.4, 0.5), 0.08, 0.008, c('#e2dac8'), 0.8); e.line([[e.a * 0.2, 0.41], [e.a * 0.27, 0.44]], 0.014, c('#1c1a19')); },
@@ -432,6 +444,8 @@ const SHOTS: readonly (readonly [RegExp, Shot])[] = [
 
 /** The picture for a record. */
 export function picture(e: Easel, r: Brief): void {
+  // Three drawings include photographic prints in their collages.
+  if (tiffanyDrawing(e, r.id)) return;
   if (/photograph/i.test(r.name) || /gelatin|carbon print|platinum|albumen/i.test(r.medium)) {
     const shot = SHOTS.find(([word]) => word.test(r.title))?.[1] ?? e.of(['street', 'person', 'flat', 'crowd', 'room'] as const);
     photograph(e, /apartment/i.test(r.title) && r.id % 2 === 0 ? 'flat' : shot);
