@@ -34,7 +34,7 @@ function stack(depth: number): DataArrayTexture {
  * No setting of the texture may change on the way: three.js looks a texture up by its settings, and a changed one gets an empty texture of its own that only the pictures still to come reach.
  */
 class Pictures {
-  private readonly stack: DataArrayTexture;
+  readonly stack: DataArrayTexture;
   private sent = 0;
 
   /** `to`: what the materials read, from the first picture on. */
@@ -112,22 +112,36 @@ function geometryOf(m: Mesh): BufferGeometry {
   return g;
 }
 
+/** One part awaiting its place in a batch. */
+interface Pending { readonly size: number; readonly add: () => void }
+
 /** One of the two batches: `each` instances for a person, all hidden at first. */
-function batch(count: number, each: number, meshes: readonly (Mesh | undefined)[], surface: Material, depth: Material, name: string): { mesh: Batch; geometry: number[]; instances: number[] } {
+function batch(count: number, each: number, meshes: readonly (Mesh | undefined)[], surface: Material, depth: Material, name: string, pending?: Pending[]): { mesh: Batch; geometry: number[]; instances: number[] } {
   const own = meshes.filter((m) => m !== undefined), vertices = own.reduce((n, m) => n + m.position.length / 3, 0), indices = own.reduce((n, m) => n + m.index.length, 0);
   const mesh = new Batch(count * each, Math.max(3, vertices), Math.max(3, indices), surface), still = new Matrix4();
   mesh.customDepthMaterial = depth;
   mesh.name = name;
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.frustumCulled = mesh.perObjectFrustumCulled = mesh.sortObjects = false;
-  const geometry = meshes.map((m) => (m === undefined ? -1 : mesh.addGeometry(geometryOf(m)))), first = geometry.find((g) => g >= 0), instances: number[] = [];
-  if (first !== undefined)
+  const geometry = Array<number>(meshes.length).fill(-1), instances: number[] = [];
+  const schedule = (size: number, add: () => void): void => {
+    if (pending) pending.push({ size, add });
+    else add();
+  };
+  meshes.forEach((part, slot) => {
+    if (part) schedule(1 + part.position.length + part.index.length, () => { geometry[slot] = mesh.addGeometry(geometryOf(part)); });
+  });
+  // Keep the matrix writes with the batch they belong to, after copying all its geometry.
+  schedule(1 + 16 * count * each, () => {
+    const first = geometry.find((g) => g >= 0);
+    if (first === undefined) return;
     for (let i = 0; i < count * each; i++) {
       const id = mesh.addInstance(first);
       instances.push(id);
       mesh.setMatrixAt(id, still);
       mesh.setVisibleAt(id, false);
     }
+  });
   return { mesh, geometry, instances };
 }
 
@@ -144,9 +158,11 @@ export class People {
   private readonly inHair: readonly number[];
   private readonly bodies: readonly number[];
   private readonly heads: readonly number[];
+  private readonly pending: Pending[] = [];
+  private readonly portion: number;
 
   /** `hairy[i]`: mesh `i` is somebody's hair. A person has one such part at most. */
-  constructor(readonly count: number, meshes: readonly Mesh[], hairy: readonly boolean[], layers: readonly Picture[], cloths = new Cloths()) {
+  constructor(readonly count: number, meshes: readonly Mesh[], hairy: readonly boolean[], layers: readonly Picture[], cloths = new Cloths(), uploads = 0) {
     this.bonesTable = table(ROW / 4, count);
     const looks = table(LOOK, count);
     this.bones = this.bonesTable.image.data as Float32Array;
@@ -157,15 +173,31 @@ export class People {
     tables.bones.value = this.bonesTable;
     // Everyone's colours are written before the first draw and never change after it.
     tables.looks.value = looks;
-    ({ mesh: this.body, geometry: this.inBody, instances: this.bodies } = batch(count, PARTS, meshes.map((m, i) => (hairy[i] === true ? undefined : m)), cloths.body, cloths.bodyDepth, 'visitors'));
-    ({ mesh: this.hair, geometry: this.inHair, instances: this.heads } = batch(count, 1, meshes.map((m, i) => (hairy[i] === true ? m : undefined)), cloths.hair, cloths.hairDepth, 'visitors-hair'));
+    const pending = uploads > 0 ? this.pending : undefined;
+    ({ mesh: this.body, geometry: this.inBody, instances: this.bodies } = batch(count, PARTS, meshes.map((m, i) => (hairy[i] === true ? undefined : m)), cloths.body, cloths.bodyDepth, 'visitors', pending));
+    ({ mesh: this.hair, geometry: this.inHair, instances: this.heads } = batch(count, 1, meshes.map((m, i) => (hairy[i] === true ? m : undefined)), cloths.hair, cloths.hairDepth, 'visitors-hair', pending));
+    // The existing picture uploads determine how many frames there are to copy vertices and offset indices.
+    this.portion = Math.ceil(this.pending.reduce((n, p) => n + p.size, 0) / Math.max(1, uploads));
+    this.pending.reverse();
+  }
+
+  /** Make at least a frame's share, in the original order. The batches stay off the card until complete. */
+  fit(): boolean {
+    for (let left = this.portion; left > 0;) {
+      const part = this.pending.pop();
+      if (!part) break;
+      part.add();
+      left -= part.size;
+    }
+    return this.pending.length === 0;
   }
 
   /** Sends up to `most` more pictures to the graphics card with the next frame drawn, or all of them; true when there are none left. */
-  send(most = Infinity): boolean {
+  send(most = Infinity, upload?: (picture: DataArrayTexture) => void): boolean {
     let none = true;
     for (const p of this.pictures) {
       if (p.send(most)) continue;
+      upload?.(p.stack);
       none = false;
       if (most < Infinity) break;
     }

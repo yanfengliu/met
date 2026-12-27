@@ -5,7 +5,7 @@
  * The page's first frames are the building's. After them the crowd's start is lived through, the programs are linked and everything is sent to the graphics card, a little with each frame, so that none is held up.
  */
 import { Group, Matrix4, Vector3 } from 'three';
-import type { Camera, Material, Object3D, PerspectiveCamera } from 'three';
+import type { Camera, DataArrayTexture, Material, Object3D, PerspectiveCamera } from 'three';
 import { BAY_X, SCREEN_Z } from '../model/hunt/dims.js';
 import { company } from './cast/company.js';
 import type { Member } from './cast/company.js';
@@ -171,6 +171,7 @@ export class Visitors {
   private birth: Generator<undefined, void> | null;
   private owed: number;
   private linked = false;
+  private uploading = false;
   private sent = false;
   /** What the programs were linked with: three.js keeps one as long as a material that has it. */
   private readonly twins: Group[] = [];
@@ -197,7 +198,7 @@ export class Visitors {
    * `still`: the step a still picture shows, counted from the start, or null for a crowd that lives. `parts`: what `order` promised.
    * `link`: links the programs of what it is given a function for, off the page's thread (src/viewer/viewer.ts `compile`); without it the first frame with people does.
    */
-  constructor(private readonly seed: number, private readonly still: number | null, parts = order(), private link?: (make: () => Object3D) => Promise<unknown>) {
+  constructor(private readonly seed: number, private readonly still: number | null, parts = order(), private link?: (make: () => Object3D) => Promise<unknown>, private readonly upload?: (picture: DataArrayTexture) => void) {
     const { members, parties } = company(), n = members.length;
     this.members = members;
     this.rigOf = members.map((m) => this.rigs[FACES[m.guise.face].figure]);
@@ -306,8 +307,14 @@ export class Visitors {
       if (this.stock === undefined || !this.linked || this.owed > 0) return 'none';
       this.enter(this.stock);
       this.stock = undefined;
-    } else if (people.hair.parent === null) root.add(people.hair, this.ground.mesh);
-    else this.sent = people.send(still ? Infinity : SHEETS) && this.owed === 0;
+    } else {
+      // Start one frame before the first upload. Even the final two batches can reach the card in separate frames before anyone is shown.
+      const fitted = people.fit();
+      if (this.uploading) this.sent = people.send(still ? Infinity : SHEETS, people.body.parent === null ? this.upload : undefined) && fitted && this.owed === 0;
+      this.uploading = true;
+      if (fitted && people.body.parent === null) root.add(people.body);
+      else if (fitted && people.hair.parent === null) root.add(people.hair, this.ground.mesh);
+    }
     return 'seen';
   }
 
@@ -359,12 +366,14 @@ export class Visitors {
       for (const part of list) for (let l = 0; l < 3; l++) this.weight[i * 3 + l] = (this.weight[i * 3 + l] ?? 0) + (stock.meshes[part * 3 + l]?.index.length ?? 0) / 3;
     });
     const hairy = stock.names.flatMap((n) => Array<boolean>(3).fill(n.startsWith('hair.')));
-    const people = this.people = new People(members.length, stock.meshes, hairy, stock.pictures, this.cloths);
+    // Facing and tint each take a run of uploads. A still, or a viewer without direct texture uploads, makes both batches at once.
+    const uploads = this.still === null && this.upload ? 2 * Math.ceil(stock.pictures.length / SHEETS) : 0;
+    const people = this.people = new People(members.length, stock.meshes, hairy, stock.pictures, this.cloths, uploads);
     members.forEach((m, i) => { writeLook(m.guise, people.looks, i * LOOK * 4); });
     // Either batch may come first in a pass; the second finds everything turned already.
     people.body.before = (sun, view, h) => { this.turn(people, sun, true, view, h); };
     people.hair.before = (sun, view, h) => { this.turn(people, sun, false, view, h); };
-    this.root.add(people.body);
+    if (!uploads) this.root.add(people.body);
   }
 
   /** Finds out who is in view, and how large. */

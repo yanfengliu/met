@@ -118,7 +118,7 @@ async function boot({ mount, drawn, surrounded, linked, later }: Boot, helpers: 
   viewer.scene.add(detail.root);
   viewer.attach(detail.materials);
   // The visitors (src/life/visitors.ts): a crowd of its own beside the finished building.
-  const life = parts === null ? null : new Visitors(query.seed, query.shot ? (query.step ?? 0) : null, parts, (make) => viewer.compile(make));
+  const life = parts === null ? null : new Visitors(query.seed, query.shot ? (query.step ?? 0) : null, parts, (make) => viewer.compile(make), (picture) => { viewer.renderer.initTexture(picture); });
   if (life !== null) {
     viewer.env.shadows.movers.add(life.root);
     viewer.attach(life.materials);
