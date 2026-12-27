@@ -5,6 +5,7 @@
  * opens a new tab and is never prefetched; and the CC0 credit for The Met's collection data. While the pointer is locked to the walking view it says how
  * to reach the link. Which artwork shows is src/viewer/art-label.ts's.
  */
+import { plainText } from '../model/collection/plain-text.js';
 import type { CatalogueEntry, SizeSource } from '../model/collection/types.js';
 import { el, setAttr, setText } from './dom.js';
 
@@ -33,15 +34,7 @@ export const ART_CREDIT = 'Object data: The Met Open Access, CC0';
  */
 export const LOCKED_HINT = 'Press Esc, then click the link.';
 
-/**
- * A record's text as the card shows it: plain text on one line. Some titles carry markup and line breaks as the API gives them ("Jousting Armor
- * (<i>Rennzeug</i>) \nand Matching Half-Shaffron"): a line-break tag becomes a space, any other tag-shaped run (`<` and a letter or `/`, up to `>`)
- * goes, keeping the text inside it, and every run of white space becomes one space. The card sets text, never markup, so nothing in a record is ever
- * parsed as HTML.
- */
-export function plainText(text: string): string {
-  return text.replace(/<br\b[^<>]*>/gi, ' ').replace(/<\/?[a-z][a-z0-9]*\b[^<>]*>/gi, '').replace(/\s+/g, ' ').trim();
-}
+export { plainText };
 
 /** Centimetres from metres, to the millimetre the catalogue keeps: 1.64 → "164", 0.245 → "24.5". */
 function centimetres(metres: number): string {

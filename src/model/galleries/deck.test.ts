@@ -10,6 +10,13 @@ import { deck } from './deck.js';
 import { boxed } from './pedestal.js';
 import { galleryObjectSteps } from './steps.js';
 
+it('prints the words on the case, including those in italics, without printing the tags', () => {
+  const helmets = labelled.filter((work) => work.title.includes('<i>Spangenhelm</i>'));
+  expect(helmets.length).toBeGreaterThan(0);
+  for (const helmet of helmets) expect(caseLines(helmet)[0]).toBe('Helmet (Spangenhelm)');
+  expect(labelled.flatMap(caseLines).filter((line) => /<\/?[a-z][^<>]*>/i.test(line))).toEqual([]);
+});
+
 it('matches every glazed gallery deck to its own hood and fits the shadow to the foot of the amphora', () => {
   const timeline = new Timeline(galleryObjectSteps);
   const hoods = new Set<string>(), glazed = new Set<string>();

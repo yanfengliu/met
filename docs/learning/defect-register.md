@@ -2,6 +2,10 @@
 
 Defects the owner reported, each with the symptom as they saw it, what the investigation found, the cause, and the check that covers the defect's class from now on. An entry stays after its gate lands: this is the list of what the gates could not see, which is where the next defect comes from.
 
+## The case in gallery 373 printed catalogue tags (2026-12-27)
+
+The card on the page stripped the italic tags off Spangenhelm. The printed label inside the museum kept them. Case labels, picture labels, sculpture inscriptions and the page now share one plain text function. The deck check reads both helmets and checks every case for tags.
+
 ## A room generator blocked the way to Engelhard Court and moved fixed works (2026-12-27)
 
 The first combined walk stopped at X 54.44, Z −64.70 m from the hall and X 68.95, Z −89.95 m from the court. A threshold had become a solid wall and the generator extended another partition across the passage behind it. The 12 mm floor finish also broke the 10 mm walking tolerance at the Petrie and Lehman crossings. The generator now keeps the threshold and the passage clear, R6 follows the gap shown on the map and the finish is 8 mm. `src/model/hunt/routes.test.ts` walks both directions on the same level.

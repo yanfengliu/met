@@ -1,6 +1,7 @@
 /** Short case labels, facing out on the raked fascia of each vitrine. The full text remains
  * on the object card. Draw the alphabet once, then lay out the text in the catalogue's order. */
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RedFormat, RGFormat } from 'three';
+import { plainText } from '../collection/plain-text.js';
 import type { PlaceholderEntry } from '../collection/types.js';
 import { texelsOf } from '../prepared.js';
 import { ALPHABET, BODY, COLS, LINES, ROWS, setType, SIZE, TITLE, WIDTH } from './case-type.js';
@@ -18,7 +19,7 @@ export function labelCode(id: number): number {
 }
 
 export const caseLines = (work: PlaceholderEntry): string[] =>
-  [work.title, work.date, work.medium, work.accession].map((line) => line.normalize().replace(/\s+/gu, ' ').trim());
+  [work.title, work.date, work.medium, work.accession].map((line) => plainText(line).normalize());
 
 /** The type's name for the page's helpers (../prepared.ts), and what each label says. */
 export const LABELS = 'labels';

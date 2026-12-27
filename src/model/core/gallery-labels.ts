@@ -7,6 +7,7 @@
 import { Color, Matrix4, Vector3 } from 'three';
 
 import type { Kit } from '../../build/types.js';
+import { plainText } from '../collection/plain-text.js';
 import type { PlaceholderEntry } from '../collection/types.js';
 import { L2 } from './constants.js';
 import { HOLDER, PEDESTALS, holderAt } from './gallery-fittings.js';
@@ -36,11 +37,11 @@ const LINES = { plain: 8, story: 17, sure: 200 } as const;
 /** What a card says of its work. */
 function textOf(entry: PlaceholderEntry): CardText {
   const story = STORIES.get(entry.id);
-  const record: CardText['says'] = [['title', entry.maker], ['title', entry.title], ['text', entry.date], ['text', entry.medium]];
+  const record: CardText['says'] = [['title', plainText(entry.maker)], ['title', plainText(entry.title)], ['text', plainText(entry.date)], ['text', plainText(entry.medium)]];
   const says: CardText['says'] = [
     ...record.filter(([, text]) => text !== ''),
     ...(story === undefined ? [] : ([['text', ''], ['text', story], ['text', '']] as const)),
-    ['text', `${entry.creditLine}  ${entry.accession}`],
+    ['text', `${plainText(entry.creditLine)}  ${plainText(entry.accession)}`],
   ];
   if (story !== undefined) return { lines: LINES.story, says };
   const letters = says.reduce((sum, [, text]) => sum + text.length, 0);

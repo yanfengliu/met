@@ -4,6 +4,7 @@ import { BoxGeometry, CanvasTexture, Matrix4, MeshStandardMaterial, SRGBColorSpa
 
 import { COURT } from '../../roche-north/plan.js';
 import type { ArtPiece, Placement } from '../place.js';
+import { plainText } from '../plain-text.js';
 import type { PlaceholderEntry } from '../types.js';
 
 function typeset(entry: PlaceholderEntry): HTMLCanvasElement {
@@ -17,11 +18,11 @@ function typeset(entry: PlaceholderEntry): HTMLCanvasElement {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.fillStyle = '#2c2924';
   ctx.font = '40px Arial, sans-serif';
-  ctx.fillText(entry.maker, 48, 66, 928);
+  ctx.fillText(plainText(entry.maker), 48, 66, 928);
   ctx.font = 'bold 48px Georgia, serif';
   let y = 137, line = '';
   const write = (): void => { ctx.fillText(line, 48, y, 928); y += 51; };
-  for (const word of entry.title.split(/\s+/u)) {
+  for (const word of plainText(entry.title).split(/\s+/u)) {
     if (line && ctx.measureText(line + ' ' + word).width > 920 && y <= 188) {
       write();
       line = '';
@@ -30,13 +31,13 @@ function typeset(entry: PlaceholderEntry): HTMLCanvasElement {
   }
   write();
   ctx.font = '38px Arial, sans-serif';
-  ctx.fillText(entry.date, 48, y + 2, 928);
-  ctx.fillText(entry.medium, 48, y + 48, 928);
+  ctx.fillText(plainText(entry.date), 48, y + 2, 928);
+  ctx.fillText(plainText(entry.medium), 48, y + 48, 928);
   ctx.font = '34px Arial, sans-serif';
   if (folds) {
     // The card against the shallow upper stone is nearly square.
     // The observation is adapted from The Met's catalogue, 03.12.17.
-    ctx.fillText(entry.creditLine, 48, 346, 928);
+    ctx.fillText(plainText(entry.creditLine), 48, 346, 928);
     ctx.font = '42px Arial, sans-serif';
     const lines = [
       'Look at the fine folds of linen across the',
@@ -51,8 +52,8 @@ function typeset(entry: PlaceholderEntry): HTMLCanvasElement {
     ctx.fillStyle = '#f7f2e7';
     ctx.font = 'bold 46px Arial, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(entry.accession, 512, 889, 344);
-  } else ctx.fillText(entry.accession, 48, 385, 928);
+    ctx.fillText(plainText(entry.accession), 512, 889, 344);
+  } else ctx.fillText(plainText(entry.accession), 48, 385, 928);
   return canvas;
 }
 
