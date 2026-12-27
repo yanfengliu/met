@@ -38,10 +38,12 @@ function divider(pen: Pen, x: number): void {
   const mid = (from + to) / 2;
   const way = arched(mid, to - mid, 0, 2.05, 0.57);
   pen.at(wallAt(x, 0, 'south')).use(BRICK);
-  field(pen, WEST, 0, EAST, TOP, thick, [way]);
+  // End both sides inside the curved wall, short of the apse in 303.
+  const back = -54.21;
+  field(pen, back, 0, EAST, TOP, thick, [way]);
   reveal(pen, way, -thick, thick);
   pen.at(wallAt(x, 0, 'north'));
-  field(pen, -EAST, 0, -WEST, TOP, thick, [arched(-mid, to - mid, 0, 2.05, 0.57)]);
+  field(pen, -EAST, 0, -back, TOP, thick, [arched(-mid, to - mid, 0, 2.05, 0.57)]);
 }
 
 export function crypt(pen: Pen, niche: Niche): void {
@@ -51,20 +53,23 @@ export function crypt(pen: Pen, niche: Niche): void {
   }
   pen.at(wallAt(0, EAST, 'west')).use(BRICK);
   field(pen, -X, 0, X, TOP, 0);
-  pen.at(wallAt(0, WEST, 'east'));
-  // The apse projects into the west end, as on the floor map, without shifting the display in 303.
-  const [half, depth] = [2.57, 2.35];
-  field(pen, -X, 0, -half, TOP, 0);
-  field(pen, half, 0, X, TOP, 0);
-  pen.skin(20, 1, (i, j) => {
-    const a = Math.PI * (i / 20 - 0.5);
-    return [half * Math.sin(a), j * TOP, depth * Math.cos(a)];
-  });
   pen.at(null);
-  for (const centre of [-2 * X / 3, 0, 2 * X / 3]) {
-    pen.skin(14, 1, (i, j) => {
-      const a = Math.PI * (i / 14 - 0.5);
-      return [centre + X / 3 * Math.sin(a), FLOOR + SPRING + (CROWN - SPRING) * Math.cos(a), j === 0 ? WEST : EAST];
+  // Trace the back of 303's apse once for the brickwork and the three vaults. Two extra points at each turn
+  // take the curved wall out to its mapped chord at X ±2.57 without a gap in the ceiling.
+  const [half, depth, span] = [2.57, 2.35, X / 3];
+  const arc = (t: number): number => Math.sqrt(Math.max(0, 1 - t * t));
+  for (const centre of [-2 * span, 0, 2 * span]) {
+    const run = Array.from({ length: 15 }, (_, i) => centre + span * Math.sin(Math.PI * (i / 14 - 0.5)));
+    if (centre !== 0) run.push(Math.sign(centre) * half, Math.sign(centre) * (half - 0.03));
+    run.sort((a, b) => a - b);
+    const back = (x: number): number => WEST + depth * arc(x / half);
+    pen.skin(run.length - 1, 1, (i, j) => {
+      const x = run[i] ?? centre;
+      return [x, FLOOR + j * TOP, back(x)];
+    });
+    pen.skin(run.length - 1, 1, (i, j) => {
+      const x = run[i] ?? centre;
+      return [x, FLOOR + SPRING + (CROWN - SPRING) * arc((x - centre) / span), j === 0 ? back(x) : EAST];
     });
   }
   const metal = stuff('#53402e', 0.42, 'plaster');

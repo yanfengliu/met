@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import type { MeshBuilder} from '../lib/index.js';
 import { ProfilePen, type V2, type V3 } from '../lib/index.js';
 import { sweepInto } from '../lib/sweep.js';
-import { CRYPT, MAIN, SECOND, STAIR_FOOT_Z, STAIR_GOING, STAIR_MID_BACK_Z, STAIR_MID_FRONT_Z, STAIR_RISERS, STAIR_TOP_Z, STAIR_WEST_Z } from './dims.js';
+import { CROSS_HALL_FRONT_Z, CRYPT, MAIN, SECOND, STAIR_FOOT_Z, STAIR_GOING, STAIR_MID_BACK_Z, STAIR_MID_FRONT_Z, STAIR_RISERS, STAIR_TOP_Z } from './dims.js';
 import { arc, CLEAN, dust, Painted, plate, rectPlan, risen } from './hall-build.js';
 import { at } from './shapes.js';
 import { DISC, FOOT, HALF_LENGTH, LOW_ARCH, MID_Z, RISE, SHELF, TABLET, TABLETS, WALL, WAY_IN } from './stair-dims.js';
@@ -184,13 +184,23 @@ function lowArch(p: Painted): void {
   });
 }
 
+/**
+ * Underside of the landing and upper flight, west to east in Z and Y. The high vault in 303 ends at its screen (Z −56.30).
+ * The slope clears the half dome beyond it before the flat soffit over the brick crypt. The thicknesses are estimates.
+ */
+const SOFFIT = [
+  [CROSS_HALL_FRONT_Z, SECOND - 0.45], [-56.3, SECOND - 0.58], [-53.96, SECOND - 1.77],
+  [-53.96, CRYPT.roof], [CRYPT.east, CRYPT.roof],
+] as const;
+
 /** The wall behind the joints from the main floor to the shelf and back to the galleries beside the stair: in front with the arch cut out, behind it with the flat-headed passage. */
 function body(b: MeshBuilder): void {
   const { half, spring } = LOW_ARCH;
-  const [west, east, foot, top] = [STAIR_WEST_Z - 0.54 - MID_Z, HALF_LENGTH + 0.3, FOOT - 0.02, SHELF.foot + 0.02];
-  // Below the steps both courses stop at the crypt. The outer part with the two doorways is built in galleries.ts.
+  const [west, east, foot, top] = [CROSS_HALL_FRONT_Z - MID_Z, HALF_LENGTH + 0.3, FOOT - 0.02, SHELF.foot + 0.02];
+  // Above the spring of 303's barrel a strip of wall still carries the shelf. Beside the crypt, galleries.ts builds the jambs.
   const [a, c, y] = [CRYPT.west - MID_Z, CRYPT.east - MID_Z, CRYPT.roof - SECOND];
-  const cut = (inner: readonly V2[]): V2[] => [[west, foot], [a, foot], [a, y], [c, y], [c, foot], ...inner, [east, foot], [east, top], [west, top]];
+  const beam = top - 0.35;
+  const cut = (inner: readonly V2[]): V2[] => [[west, beam], [a, beam], [a, y], [c, y], [c, foot], ...inner, [east, foot], [east, top], [west, top]];
   plate(b, cut([[ARCH_X - half, foot], ...arc(ARCH_X, spring, half, half, Math.PI, 0, 18), [ARCH_X + half, foot]]), [], -SKIN, -WALL.joint);
   const w = half + PANEL.deep;
   plate(b, cut([[ARCH_X - w, foot], [ARCH_X - w, HEAD], [ARCH_X + w, HEAD], [ARCH_X + w, foot]]), [], DEEP, -SKIN + 0.004);
@@ -289,7 +299,7 @@ export function steps(): THREE.BufferGeometry {
   };
   const riser = (z: number, y: number): void => { p.paint(STEP.riser, (b) => { b.polygon([V(-w, y - RISE, z), V(w, y - RISE, z), V(w, y, z), V(-w, y, z)]); }); };
   let y: number = MAIN;
-  for (const [z0, n, end] of [[STAIR_FOOT_Z, STAIR_RISERS.lower, STAIR_MID_BACK_Z], [STAIR_MID_BACK_Z, STAIR_RISERS.upper, STAIR_WEST_Z - 0.54]] as const) {
+  for (const [z0, n, end] of [[STAIR_FOOT_Z, STAIR_RISERS.lower, STAIR_MID_BACK_Z], [STAIR_MID_BACK_Z, STAIR_RISERS.upper, CROSS_HALL_FRONT_Z]] as const) {
     for (let k = 0; k < n; k++) {
       const z = z0 - k * STAIR_GOING;
       y += RISE;
@@ -302,11 +312,10 @@ export function steps(): THREE.BufferGeometry {
       }
     }
   }
-  const end = STAIR_WEST_Z - 0.54;
   p.paint(STEP.stone, (b) => {
-    b.polygon([V(w, MAIN, end), V(-w, MAIN, end), V(-w, SECOND, end), V(w, SECOND, end)]);
-    // Follow the underside west to east, rising above gallery 302. All the treads and risers above keep their surveyed positions.
-    const underside: readonly V2[] = [[end, MAIN], [CRYPT.west, MAIN], [CRYPT.west, CRYPT.roof], [CRYPT.east, CRYPT.roof], [CRYPT.east, MAIN], [STAIR_FOOT_Z, MAIN]];
+    const [end, h] = SOFFIT[0];
+    b.polygon([V(w, h, end), V(-w, h, end), V(-w, SECOND, end), V(w, SECOND, end)]);
+    const underside: readonly V2[] = [...SOFFIT, [CRYPT.east, MAIN], [STAIR_FOOT_Z, MAIN]];
     underside.slice(1).forEach(([z, h], i) => {
       const [z0, h0] = underside[i] ?? [z, h];
       b.polygon([V(-w, h0, z0), V(w, h0, z0), V(w, h, z), V(-w, h, z)]);

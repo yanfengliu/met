@@ -7,7 +7,7 @@
 import type { P2, Pen } from './pen.js';
 import { INNER_EAST_Z } from '../core/layout.js';
 import { BACK_Z, CRYPT, HALL_WEST_WALL_Z, STAIR_OUTER_X } from '../hunt/dims.js';
-import { CLEAR, eastCorridor } from './building.js';
+import { APSE, CLEAR, eastCorridor } from './building.js';
 import { ROOM } from './gallery-304.js';
 import { FLOOR, stuff } from './tones.js';
 
@@ -122,13 +122,14 @@ function terrazzo(pen: Pen): void {
     plate(pen, x(3.74), -61.85, x(a), -60);
   }
   pen.use(RUSSET);
+  const band = APSE.chord - 0.5;
   plate(pen, -3.74, west, 3.74, west + 0.55);
-  plate(pen, -3.74, -61.5, 3.74, -59.9);
+  plate(pen, -3.74, band, 3.74, CRYPT.west);
   pen.use(PALE);
-  for (const s of [-1, 1]) for (const z of [west + 0.55, -62.6]) plate(pen, s * 3.74, z, s * 2.64, z + 1.1);
+  for (const s of [-1, 1]) for (const z of [west + 0.55, band - 1.1]) plate(pen, s * 3.74, z, s * 2.64, z + 1.1);
   pen.use(BUFF);
-  plate(pen, -2.64, west + 0.55, 2.64, -61.5);
-  for (const s of [-1, 1]) plate(pen, s * 2.64, west + 1.65, s * 3.74, -62.6);
+  plate(pen, -2.64, west + 0.55, 2.64, band);
+  for (const s of [-1, 1]) plate(pen, s * 2.64, west + 1.65, s * 3.74, band - 1.1);
   // Through the 1880 front.
   for (const [p, q] of [[-CLEAR / 2, CLEAR / 2], eastCorridor(-1), eastCorridor(1), [12 - CLEAR / 2, 12 + CLEAR / 2], [-12 - CLEAR / 2, -12 + CLEAR / 2]] as const) plate(pen, p, INNER_EAST_Z, q, west);
 }

@@ -18,3 +18,10 @@ export const SIDE_WAY_Z = HALL_PIER_Z[6] + (HALL_PIER_Z[6] - HALL_PIER_Z[0]) / 1
 /** The doors in the long rooms' outer walls, from and to in Z, and their heads over the main floor. */
 export const SIDE_DOORS: readonly P2[] = [[-63.63, -61.85], [-40.33, -38.56], [-36.58, -34.25]];
 export const DOOR_HEAD = 2.75;
+
+/** Inside the shared apse wall. The mapped chord at Z −56.13 is on the crypt side (./crypt.ts). The wall thickness is estimated. */
+export const APSE = { chord: -56.3, half: 2.5, rise: 2.35, deep: 2.2 } as const;
+export const RADIUS = (APSE.half ** 2 + APSE.deep ** 2) / (2 * APSE.deep);
+const HEART = APSE.chord + APSE.deep - RADIUS;
+/** A point in plan on the apse's circular wall or on its curved case. */
+export const onApse = (a: number, r = RADIUS): P2 => [r * Math.sin(a), HEART + r * Math.cos(a)];

@@ -3,15 +3,14 @@
  * interior.md, The medieval galleries). The long rooms either side are plastered cream: the outer wall, once the building's outside, keeps the double steps
  * of its old round-headed windows as niches, and the stair's wall has shallow ones opposite, one of them round the brick doorway of the crypt. Between the
  * rooms, against the 1880 front, stands a vaulted bay on limestone piers with a moulded cap, and east of it an apse behind a wooden screen.
- * Estimates: the niches' places and heights (the 2000 press release says there are double-stepped ones, not where), and the vault's rise. The apse stands
- * 4.9 m west of the floor map's, before the solid body of the stair, and is 1.2 m deep where the map's is 2.3: the crypt follows the map on its own side of the wall.
+ * Estimates include the positions and heights of the niches, the vault's rise, and the thickness of the apse wall shared with 302.
  */
 import { Matrix4 } from '../collection/armour/vec.js';
 import { BACK_Z, CRYPT, GALLERY_OUTER_X, HALL_WEST_WALL_Z, MAIN, PARTITION_T, SECOND, STAIR_OUTER_X } from '../hunt/dims.js';
 import { HALL_DOOR, LOW_ARCH } from '../hunt/stair-dims.js';
 import { tone } from './pen.js';
 import type { P2, P3, Pen, Tone } from './pen.js';
-import { DOOR_HEAD, eastCorridor, SIDE_DOORS } from './building.js';
+import { APSE, DOOR_HEAD, eastCorridor, onApse, RADIUS, SIDE_DOORS } from './building.js';
 import { arched, band, casing, CASE_CREAM, CORNICE, CREAM, DRESSED, field, LIMESTONE, LINING, LIT, PIER_CAP, PIER_FOOT, reveal, square, strip, wallAt, WHITE } from './fabric.js';
 import { crypt } from './crypt.js';
 import { LANTERN_Y, LANTERNS } from './lamps.js';
@@ -36,15 +35,16 @@ const [WEST, EAST] = [BACK_Z + 0.11, HALL_WEST_WALL_Z - 0.02] as const;
 const BLIND = [-54.935, -45.735, -41.1] as const;
 
 /** Gallery 303: its inner faces, the passages to 300 and 301 (the map's, Z −65.85 to −61.85), the piers' cap, the vault, the apse and the screen. */
-export const BAY = { x: 3.74, chord: -61, cap: 3.1, spring: 3.45, rise: 2.7 } as const;
+export const BAY = { x: 3.74, chord: APSE.chord, cap: 3.1, spring: 3.45, rise: 2.7 } as const;
 const PASSAGE = { z: -63.85, half: 2 } as const;
-const MID = (BAY.chord + WEST) / 2;
-const LONG = (BAY.chord - WEST) / 2;
-const APSE = { half: 2.57, rise: 2.35, deep: 1.22 } as const;
+// The cross vault spans the two side openings. Its middle barrel runs on alone below the upper flight.
+const CROSS = -61;
+const MID = (CROSS + WEST) / 2;
+const LONG = (CROSS - WEST) / 2;
 const AXIS = 1.292;
 
 /** A wall of the bay over the piers' cap, `half` wide about `mid`, up to the vault and round an arch's head. */
-const lunette = (mid: number, half: number, way: readonly P2[]): P2[] => [...way.slice(1, -1), ...arched(mid, half, BAY.cap, BAY.spring, BAY.rise, 16).reverse()];
+const lunette = (mid: number, half: number, way: readonly P2[]): P2[] => [...way.slice(1, -1), ...arched(mid, half, BAY.cap, BAY.spring, BAY.rise, 14).reverse()];
 
 /** A patch whose front looks along `toward`. */
 export function facing(pen: Pen, nu: number, nv: number, at: (i: number, j: number) => P3, toward: P3): void {
@@ -132,6 +132,7 @@ function piers(pen: Pen): void {
   field(pen, -z0, 0, -WEST, BAY.cap, 0);
   pen.use(CREAM);
   pen.board(lunette(-MID, LONG, arched(-PASSAGE.z, PASSAGE.half, BAY.cap, BAY.cap)), 0, 0, 'f');
+  field(pen, -BAY.chord, BAY.cap, -CROSS, BAY.spring, 0);
   // Their foot and their cap run round them.
   pen.at(null);
   const ways: readonly (readonly P2[])[] = [
@@ -208,19 +209,21 @@ function vault(pen: Pen): void {
   const steps = 14;
   const over = (t: number): number => FLOOR + BAY.spring + BAY.rise * Math.sqrt(Math.max(0, 1 - t * t));
   const t = (i: number): number => -Math.cos((Math.PI * i) / steps);
+  facing(pen, steps, 1, (i, j) => [BAY.x * t(i), over(t(i)), j === 0 ? CROSS : BAY.chord], [0, -1, 0]);
   for (const s of [-1, 1]) {
     facing(pen, steps, 1, (i, j) => { const u = t(i); return [s * BAY.x * (j === 0 ? 1 : Math.abs(u)), over(u), MID + LONG * u]; }, [0, -1, 0]);
     facing(pen, steps, 1, (i, j) => { const u = t(i); return [BAY.x * u, over(u), MID + s * LONG * (j === 0 ? 1 : Math.abs(u))]; }, [0, -1, 0]);
   }
 }
 
-const RADIUS = (APSE.half ** 2 + APSE.deep ** 2) / (2 * APSE.deep);
-const HEART = BAY.chord + APSE.deep - RADIUS;
-const onApse = (a: number, r = RADIUS): P2 => [r * Math.sin(a), HEART + r * Math.cos(a)];
-
 /** What hangs and stands in that case, small and far off: icons, leaves in white mounts, a board of seals, crosses, and open books on the deck. */
 function smallThings(pen: Pen): void {
-  const hung = (a: number, y: number, draw: () => void, r = RADIUS - 0.112): void => { const [x, z] = onApse(a, r); pen.with(new Matrix4().makeRotationY(Math.PI + a).setPosition(x, FLOOR + y, z), draw); };
+  // Spread the mounts round the tighter curve at the spacing suggested by #180.
+  const hung = (a: number, y: number, draw: () => void, r = RADIUS - 0.112): void => {
+    const angle = a * 1.35;
+    const [x, z] = onApse(angle, r);
+    pen.with(new Matrix4().makeRotationY(Math.PI + angle).setPosition(x, FLOOR + y, z), draw);
+  };
   const mount = (w: number, h: number, outer: Tone, inner: Tone, share: number): void => {
     pen.use(outer); plate(pen, -w / 2, -h / 2, w / 2, h / 2, 0);
     pen.use(inner); plate(pen, (-share * w) / 2, (-share * h) / 2, (share * w) / 2, (share * h) / 2, 0.002);
@@ -259,15 +262,16 @@ function apse(pen: Pen): void {
     return [x, FLOOR + BAY.cap + APSE.rise * Math.sqrt(Math.max(0, 1 - (x / APSE.half) ** 2)) * up, z + (BAY.chord - z) * lean];
   }, [0, -0.3, -1]);
   // The case: a cabinet below, a lit back behind the glass, a deep head.
-  const [front, reach] = [RADIUS - 0.52, 0.62];
-  const b = (i: number): number => reach * (-1 + (2 * i) / 10);
-  const ring = (r0: number, y0: number, r1: number, y1: number, toward: P3): void => { facing(pen, 10, 1, (i, j) => { const [x, z] = onApse(b(i), j === 0 ? r0 : r1); return [x, FLOOR + (j === 0 ? y0 : y1), z]; }, toward); };
+  const [front, reach] = [RADIUS - 0.52, 0.92];
+  const b = (i: number): number => reach * (-1 + (2 * i) / 16);
+  const ring = (r0: number, y0: number, r1: number, y1: number, toward: P3): void => { facing(pen, 16, 1, (i, j) => { const [x, z] = onApse(b(i), j === 0 ? r0 : r1); return [x, FLOOR + (j === 0 ? y0 : y1), z]; }, toward); };
   pen.use(CASE_CREAM);
   ring(front, 0, front, 0.92, [0, 0, -1]);
+  ring(front - 0.04, 0.92, front, 0.92, [0, -1, 0]);
   ring(front - 0.04, 0.92, front - 0.04, 1.0, [0, 0, -1]);
   ring(front - 0.04, 1.0, front, 1.0, [0, 1, 0]);
   ring(front - 0.02, 1.98, front - 0.02, 2.3, [0, 0, -1]);
-  ring(front - 0.02, 1.98, front + 0.06, 1.98, [0, -1, 0]);
+  ring(front - 0.02, 1.98, RADIUS - 0.1, 1.98, [0, -1, 0]);
   pen.use(LINING);
   ring(front - 0.02, 2.3, RADIUS, 2.3, [0, 1, 0]);
   pen.use(LIT('#ffb562', 0.036));
@@ -275,7 +279,7 @@ function apse(pen: Pen): void {
   pen.use(LIT('#ffc878', 0.036));
   ring(front, 1.0, RADIUS - 0.1, 1.0, [0, 1, 0]);
   pen.use(CASE_CREAM);
-  for (const i of [0, 2, 5, 8, 10]) { const [x, z] = onApse(b(i), front - 0.01); pen.box(x - 0.012, FLOOR + 1, z - 0.012, x + 0.012, FLOOR + 1.98, z + 0.012, 'yY'); }
+  for (const i of [0, 3, 8, 13, 16]) { const [x, z] = onApse(b(i), front - 0.01); pen.box(x - 0.012, FLOOR + 1, z - 0.012, x + 0.012, FLOOR + 1.98, z + 0.012, 'yY'); }
   smallThings(pen);
   pen.use(CASE_CREAM);
   for (const s of [-1, 1]) {
@@ -326,11 +330,11 @@ function screen(pen: Pen): void {
   }
   pen.use(PLAQUE);
   for (let k = 0; k < 10; k += 1) strip(pen, -1.27 + k * 0.258, 2.505, -1.27 + k * 0.258 + 0.21, 2.775, 0.1, 0.118);
-  for (const s of [-1, 1]) for (const [x, w] of [[1.56, 0.17], [2.12, 0.42]] as const) strip(pen, s * x - w / 2, 2.58, s * x + w / 2, 2.7, 0.1, 0.115);
+  for (const s of [-1, 1]) for (const [x, w] of [[1.56, 0.17], [2.08, 0.4]] as const) strip(pen, s * x - w / 2, 2.58, s * x + w / 2, 2.7, 0.1, 0.115);
 }
 
 /** The case before the screen (#180): a wide plinth, two cream tables in the glass with sloping boards for their labels. Its size is read on the picture. */
-export const TREASURE = { x: 0, z: -62.65, wide: 2.55, deep: 1.1, plinth: 0.3, high: 2.2 } as const;
+export const TREASURE = { x: 0, z: BAY.chord - 1.65, wide: 2.55, deep: 1.1, plinth: 0.3, high: 2.2 } as const;
 function treasureCase(pen: Pen): void {
   const { x, z, wide, deep, plinth } = TREASURE;
   const [a, b] = [wide / 2, deep / 2];

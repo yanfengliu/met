@@ -6,6 +6,7 @@
 import type { Lamp } from '../lamps.js';
 import type { P3, Pen } from './pen.js';
 import { tone } from './pen.js';
+import { APSE, onApse, RADIUS } from './building.js';
 import { LIT } from './fabric.js';
 import { FLOOR, stuff } from './tones.js';
 
@@ -37,9 +38,15 @@ const SPOTS: readonly Lamp[] = TRACKS.flatMap(([way, line, from, to, high, side]
 });
 
 /** The lamps on the cap of gallery 303's piers, turned up to its vault. */
-const UP: readonly Lamp[] = [-1, 1].flatMap((s) => [-66.1, -61.6].map((z): Lamp => ({ x: s * 3.35, y: FLOOR + 3.32, z, colour: WARM, lumens: 3000, radius: 0.06, aim: [s * 0.6, FLOOR + 6.1, -63.85], angle: 0.8 })));
-/** The strips under the head of the wall case in the apse. */
-const STRIPS: readonly Lamp[] = [-1.35, -0.7, 0, 0.7, 1.35].map((x): Lamp => ({ x, y: FLOOR + 1.93, z: -60.3, colour: WARM, lumens: 420, radius: 0.03 }));
+const UP: readonly Lamp[] = [-1, 1].flatMap((s) => [-66.1, -61.6, APSE.chord - 0.8].map((z): Lamp => ({
+  x: s * 3.58, y: FLOOR + 3.32, z, colour: WARM, lumens: 3000, radius: 0.06,
+  aim: [s * 0.6, FLOOR + 6.1, z + (-61.6 - z) * 0.4], angle: 0.8,
+})));
+/** The strips follow the head of the wall case in the apse. */
+const STRIPS: readonly Lamp[] = [-0.72, -0.36, 0, 0.36, 0.72].map((a): Lamp => {
+  const [x, z] = onApse(a, RADIUS - 0.32);
+  return { x, y: FLOOR + 1.93, z, colour: WARM, lumens: 420, radius: 0.03 };
+});
 
 /** A shallow opal light under each bay of the crypt. Positions and output are estimates. */
 export const CRYPT_LIGHTS: readonly Lamp[] = [-2.44, 0, 2.44].flatMap((x) => [-48.42, -52.36].map((z): Lamp =>

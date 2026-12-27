@@ -128,7 +128,7 @@ export const DETAIL_PLACES: readonly string[] = [
   'gallery 300: 206983 near, 204587 near, 198747 near, 197324 near, 207813 near, 206918 near, 199013 near, 42224 near, 42240 near, 201862 near, 42203 near, 238971 near, 201947 near, 70092 triangles in 13 calls',
   'gallery 301: 854455 near, 48754 near, 205312 near, 199200 near, 200827 near, 202581 near, 42403 near, 49301 near, 205078 near, 52263 near, 30488 triangles in 10 calls',
   'gallery 302: 199013 near, 201947 near, 192717 near, 207813 near, 198644 near, 204806 near, 198764 near, 209466 near, 197324 near, 201885 near, 42222 near, 48711 near, 42254 near, 42207 near, 42203 near, 42221 near, 48616 near, 42205 near, 42224 near, 42239 near, 48754 near, 111525 triangles in 21 calls',
-  'gallery 303: 204587 near, 8660 triangles in 1 call',
+  'gallery 303: 199013 near, 42203 near, 207813 near, 197324 near, 42224 near, 204587 near, 42240 near, 41168 triangles in 7 calls',
   'gallery 304: 206983 near, 193335 near, 5984 triangles in 2 calls',
   'gallery 306: 202995 near, 188555 near, 197338 near, 7487 near, 204569 near, 658675 near, 9726 near, 188954 near, 40866 triangles in 8 calls',
   'gallery 307: 5494 near, 2066 near, 7487 near, 194955 near, 188555 near, 487064 near, 9726 near, 16809 near, 188954 near, 658675 near, 631133 near, 197338 near, 239234 near, 195456 near, 207754 near, 192729 near, 204569 near, 658639 near, 208183 near, 208980 near, 76248 triangles in 20 calls',
