@@ -5,6 +5,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
+import { MAIN_FLOOR_Y } from '../../src/model/frame.js';
 import { lumaGrid, open, settle, watchErrors } from './helpers.js';
 
 async function frameShadow(page: Page): Promise<number> {
@@ -155,7 +156,11 @@ test('both registers of sunk relief survive on the sandstone at Dendur', async (
 test('the angled label under the Lion Cub carries ink on all four lines and opens its own card', async ({ page }) => {
   const errors = watchErrors(page);
   await page.setViewportSize({ width: 1600, height: 900 });
-  await open(page, 'shot=1&cam=37.51,4.978,-6.75,36.991,4.83,-6.75');
+  // Sight the same four lines from 898 mm over the floor. Its surface and the case rose 3 cm together.
+  // At 52 cm from the label a fixed world height would read the shadow below the card as the fourth line.
+  const eye = (MAIN_FLOOR_Y + 0.898).toFixed(3);
+  const aim = (MAIN_FLOOR_Y + 0.75).toFixed(3);
+  await open(page, `shot=1&cam=37.51,${eye},-6.75,36.991,${aim},-6.75`);
   const ink = await page.evaluate(() => {
     const gl = document.querySelector('canvas')?.getContext('webgl2');
     if (!gl) throw new Error('Missing WebGL canvas');
@@ -179,9 +184,9 @@ test('the angled label under the Lion Cub carries ink on all four lines and open
   errors.expectClean();
 });
 
-test('the ground beyond the city fades into the sky over it, whichever way one looks', async ({ page }) => {
-  const errors = watchErrors(page);
-  for (const [side, toward] of Object.entries({ west: '0,900,-1000', north: '1000,900,0', east: '0,900,1000', south: '-1000,900,0' })) {
+for (const [side, toward] of Object.entries({ west: '0,900,-1000', north: '1000,900,0', east: '0,900,1000', south: '-1000,900,0' })) {
+  test(`the ground beyond the city fades into the sky toward the ${side}`, async ({ page }) => {
+    const errors = watchErrors(page);
     const f = await open(page, `shot=1&noui=1&cam=0,900,0,${toward}`);
     // Looking level from 900 m up, the ground some way off lies this share of the picture under its middle, where the sky begins.
     const under = (metres: number): number => -900 / (metres * 2 * Math.tan(f.camera.fov * Math.PI / 360));
@@ -197,9 +202,9 @@ test('the ground beyond the city fades into the sky over it, whichever way one l
     const apart = (one: number[]): number => Math.max(...one.map((v, i) => Math.abs(v - (sky[i] ?? 0))));
     expect(apart(far), `${side}: the ground 24 km off, ${String(far)}, against the sky, ${String(sky)}`).toBeLessThan(4);
     expect(apart(near), `${side}: the ground 3 km off, ${String(near)}, is still ground against ${String(sky)}`).toBeGreaterThan(5);
-  }
-  errors.expectClean();
-});
+    errors.expectClean();
+  });
+}
 
 test('without float colour attachments the museum renders without a half-float reflection target', async ({ page }) => {
   const errors = watchErrors(page);
