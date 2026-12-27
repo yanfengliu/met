@@ -1,7 +1,7 @@
 /**
  * Gallery 302 below the Grand Staircase. The Met describes a bare brick crypt (docs/research/interior.md, The medieval galleries).
  * The map gives the entries, the two rows of piers and the curve round the back of the apse. The shallow vaults, thicknesses and
- * lighting are estimates. Photos #180–182 in interior-images.md show the neighbouring rooms.
+ * lighting are estimates. The views in interior-images.md #180, #181 and #182 show the neighbouring rooms.
  */
 import { CRYPT, STAIR_OUTER_X } from '../hunt/dims.js';
 import { arched, band, BRICK, field, LIT, reveal, wallAt } from './fabric.js';

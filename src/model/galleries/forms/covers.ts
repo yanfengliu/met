@@ -4,6 +4,7 @@ import { vine } from './brush.js';
 import type { Brush } from './brush.js';
 import type { Paint, V2 } from './cast.js';
 import { lobes } from './joint.js';
+import { manises } from './manises.js';
 import { lit, painted } from './palette.js';
 import { leafy, sitter } from './leaves.js';
 import type { Told } from './work.js';
@@ -21,6 +22,7 @@ export interface Cover {
   readonly fine?: number;
   readonly draw?: (b: Brush, seed: number) => void;
   /** The picture in a plate's well, on a field of its own: `u` and `v` from the lower left. */
+  readonly picture?: number;
   readonly well?: (b: Brush, seed: number) => void;
 }
 const CLAY = painted('#c0673a', '#8e4526', 0.34), BLACK = painted('#241c1a', '#5a3324', 0.24), CREAM = painted('#e3d3b0', '#a88a62', 0.5), WHITE = painted('#edeee9', '#c4cac8', 0.14), GOLD = painted('#c9a04a', '#8a6a2a', 0.3), WINE = painted('#6d2f2a', '#4a201c', 0.3), GREEN = painted('#5b8a4a', '#3f6a3a', 0.16), COBALT = painted('#2f4c9c', '#1f3468', 0.14), PALE = painted('#6f8ac4', '#4a62a0', 0.14);
@@ -63,13 +65,14 @@ const TIN = painted('#e8dfc8', '#b8a888', 0.2), AZURE = painted('#2f4f98', '#1f2
 /** Four kinds of painted tin glaze: strapwork about people, a bust on blue, a story in a landscape, a coat of arms. */
 const MAIOLICA: readonly Cover[] = [
   { ground: TIN, draw: (b, seed) => { b.ring(OCHRE, 0.96, 0.999).ring(AZURE, 0.06, 0.075).ring(OCHRE, 0.09, 0.11).ring(AZURE, 0.8, 0.815).ring(OCHRE, 0.83, 0.85).row(AZURE, 'leaf', 0.87, 0.95, 12); vine(b, AZURE, VERD, 0.14, 0.78, 3, seed, OCHRE); people(b, FLESH, AZURE, seed, 0.18, 0.74, seed % 2 ? OCHRE : AZURE); } },
-  { ground: TIN, draw: (b) => { b.ring(OCHRE, 0, 0.03).row(AZURE, 'leaf', 0.05, 0.16, 14).ring(OCHRE, 0.18, 0.2).row(OCHRE, 'tongue', 0.21, 0.31, 26).ring(AZURE, 0.33, 0.999, 40, 6); }, well: (b, seed) => { b.over().over(); sitter(b, 0.5, 0.1, 0.8, seed, seed % 3 > 0, '#e2c096'); b.over().curve(TIN, [[0.12, 0.34], [0.2, 0.62], [0.32, 0.86]], [0.02, 0.07, 0.02], 5); } },
-  { ground: painted('#a8c0c8', '#7a98a8', 0.18), draw: (b) => { b.ring(OCHRE, 0, 0.022).ring(painted('#8a9a52', '#5a6a34', 0.2), 0.4, 0.42); }, well: (b, seed) => { b.stroke(VERD, [[0.02, 0.2], [0.5, 0.17], [0.98, 0.2]], [0.16, 0.2, 0.16]).curve(AZURE, [[0.02, 0.5], [0.25, 0.64], [0.5, 0.52], [0.78, 0.66], [0.98, 0.5]], [0.03, 0.09, 0.03], 5); b.over(); leafy(b, 0.1, 0.18, 0.72, seed); leafy(b, 0.9, 0.2, 0.6, seed + 1); for (let i = 0; i < 4; i += 1) b.over().person(FLESH, painted('#4a3020'), 0.26 + 0.16 * i, 0.2, 0.5, seed + 2 * i + (i % 2), [OCHRE, AZURE, VERD, painted('#a8502f')][(i + seed) % 4]); } },
+  { ground: TIN, picture: 0.58, draw: (b) => { b.ring(OCHRE, 0, 0.03).row(AZURE, 'leaf', 0.05, 0.16, 14).ring(OCHRE, 0.18, 0.2).row(OCHRE, 'tongue', 0.21, 0.31, 26).ring(AZURE, 0.33, 0.999, 40, 6); }, well: (b, seed) => { b.over().over(); sitter(b, 0.5, 0.1, 0.8, seed, seed % 3 > 0, '#e2c096'); b.over().curve(TIN, [[0.12, 0.34], [0.2, 0.62], [0.32, 0.86]], [0.02, 0.07, 0.02], 5); } },
+  { ground: painted('#a8c0c8', '#7a98a8', 0.18), picture: 0.44, draw: (b) => { b.ring(OCHRE, 0, 0.022).ring(painted('#8a9a52', '#5a6a34', 0.2), 0.4, 0.42); }, well: (b, seed) => { b.stroke(VERD, [[0.02, 0.2], [0.5, 0.17], [0.98, 0.2]], [0.16, 0.2, 0.16]).curve(AZURE, [[0.02, 0.5], [0.25, 0.64], [0.5, 0.52], [0.78, 0.66], [0.98, 0.5]], [0.03, 0.09, 0.03], 5); b.over(); leafy(b, 0.1, 0.18, 0.72, seed); leafy(b, 0.9, 0.2, 0.6, seed + 1); for (let i = 0; i < 4; i += 1) b.over().person(FLESH, painted('#4a3020'), 0.26 + 0.16 * i, 0.2, 0.5, seed + 2 * i + (i % 2), [OCHRE, AZURE, VERD, painted('#a8502f')][(i + seed) % 4]); } },
   { ground: TIN, draw: (b) => { b.ring(AZURE, 0, 0.03).row(AZURE, 'leaf', 0.06, 0.2, 16).row(OCHRE, 'dot', 0.215, 0.25, 40).ring(AZURE, 0.28, 0.3).row(VERD, 'leaf', 0.32, 0.42, 14).ring(OCHRE, 0.44, 0.455); }, well: (b, seed) => { b.over().stroke(OCHRE, [[0.5, 0.2], [0.5, 0.34], [0.5, 0.56], [0.5, 0.78]], [0.03, 0.4, 0.56, 0.56]).over().stroke(seed % 2 ? AZURE : painted('#a8432f'), [[0.5, 0.25], [0.5, 0.36], [0.5, 0.56], [0.5, 0.74]], [0.02, 0.34, 0.48, 0.48]).over().stroke(TIN, [[0.34, 0.32], [0.66, 0.68]], 0.09).over().blot(OCHRE, 0.5, 0.52, (a) => 0.08 * (0.8 + 0.2 * Math.cos(5 * a)), 15); } },
 ];
 
 export const COVERS: Readonly<Record<string, (told: Told, main: Paint) => Cover>> = {
   plain: () => ({}),
+  manises: () => ({ ground: painted('#ecd4a6', '#b08452', 0.23), draw: manises }),
   // Figures in black on the clay's red, or left red in the black; tongues, keys and rays about them.
   black: ({ seed }) => ({ ground: CLAY, fittings: BLACK, draw: (b) => { b.ring(BLACK, 0.81, 0.999, 40, 5).ring(BLACK, 0.0, 0.075, 30, 3).row(BLACK, 'tongue', 0.76, 0.8, 34).row(BLACK, 'tongue', 0.08, 0.17, 18).ring(BLACK, 0.2, 0.214).ring(BLACK, 0.222, 0.228); people(b, BLACK, CLAY, seed, 0.24, 0.755, WINE); } }),
   red: ({ seed }) => ({ ground: BLACK, draw: (b) => { b.row(CLAY, 'key', 0.17, 0.2, 26).row(CLAY, 'tongue', 0.765, 0.8, 34).ring(CLAY, 0.152, 0.158).ring(CLAY, 0.212, 0.217); people(b, CLAY, BLACK, seed, 0.222, 0.75, dark(CLAY, 1.12)); } }),

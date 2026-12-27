@@ -135,12 +135,16 @@ const plate: Maker = (cast, w, told) => {
   cast.put([0, 0.5 * oval, 0], rotX(-9), 1, () => {
     cast.use(cover.ground ?? paints.skin);
     // Its middle a shallow well, its rim nearly level; `t` 0 at the middle and 1 at the edge.
-    const at = (t: number, u: number, lift = 0): V3 => { const a = u * 2 * Math.PI, well = t < 0.62 ? 0 : t < 0.72 ? (t - 0.62) * 0.55 : 0.055 + (t - 0.72) * 0.1, r = 0.5 * t * (1 + (w.has('lobed') && t > 0.7 ? 0.03 * Math.cos(12 * a) : 0)); return [r * Math.sin(a), r * Math.cos(a) * oval, well + (cover.relief?.(u, t) ?? 0) * 0.5 + lift]; };
+    // A single slope from the eighth ring keeps the chords of the painted figures above the glaze.
+    const conical = w.has('manises') || w.has('maiolica');
+    const rise = (t: number): number => conical ? 0.083 * Math.max(0, 3 * t - 2) : t < 0.62 ? 0 : t < 0.72 ? (t - 0.62) * 0.55 : 0.055 + (t - 0.72) * 0.1;
+    const at = (t: number, u: number, lift = 0): V3 => { const a = u * 2 * Math.PI, well = rise(t), r = 0.5 * t * (1 + (w.has('lobed') && t > 0.7 ? 0.03 * Math.cos(12 * a) : 0)); return [r * Math.sin(a), r * Math.cos(a) * oval, well + (cover.relief?.(u, t) ?? 0) * 0.5 + lift]; };
     cast.lattice(rows, n, (i, j) => at(i / (rows - 1), j / n), { wrap: true });
     cast.lattice(3, n, (i, j) => { const p = at(i < 1 ? mix(1, 0.7, i) : mix(0.7, 0, i - 1), j / n); return [p[0], p[1], p[2] - mix(0.008, 0.03, Math.min(1, i))]; }, { wrap: true });
     cover.draw?.(new Brush(cast, { at: (u, v, lift) => at(Math.max(0, 1 - v), -u, lift), round: (v) => 2 * Math.PI * Math.max(0.05, 1 - v) }, 0.002), told.seed);
     // What is painted in the well, upright.
-    cover.well?.(new Brush(cast, flat(0.62, 0.62 * oval, -0.31 * oval, 0.004), 0.002), told.seed);
+    const side = cover.picture ?? 0.62;
+    cover.well?.(new Brush(cast, flat(side, side * oval, -side * 0.5 * oval, 0.004), 0.002), told.seed);
   });
   if (!w.has('wall')) cast.as(paints.base ?? painted('#3a2c24'), () => { for (const s of [-1, 1]) cast.stem([[s * 0.16, 0.02, 0.1], [s * 0.16, -0.02, 0.0], [s * 0.14, 0.02, -0.12], [s * 0.1, 0.3, -0.14]], [0.014, 0.014, 0.014, 0.01], 6, {}, 3); });
 };

@@ -4,6 +4,7 @@ import type { M3, V3 } from '../../collection/sculpture/vec.js';
 import { rock } from './bases.js';
 import { birdHead, muzzle } from './beast.js';
 import type { Kind } from './beast.js';
+import { bellLion } from './bell-lion.js';
 import { Brush, flat } from './brush.js';
 import type { Cast, Paint } from './cast.js';
 import { board, scroll, turned } from './joint.js';
@@ -38,9 +39,10 @@ const bird: Maker = (cast, w, told) => {
 
 /** Small creatures and shells. */
 const creature: Maker = (cast, w, told) => {
-  const kind = w.one(['turtle', 'snake', 'lizard', 'fish', 'frog', 'crab', 'shell', 'crocodile'] as const, 'turtle'), p = paintsOf(w, told, 'bronze'), mark = p.gilt ?? cut(p.skin, 0.55);
+  const kind = w.one(['turtle', 'snake', 'lizard', 'fish', 'frog', 'crab', 'shell', 'crocodile', 'bell-lion'] as const, 'turtle'), p = paintsOf(w, told, 'bronze'), mark = p.gilt ?? cut(p.skin, 0.55);
   cast.use(p.skin);
   switch (kind) {
+    case 'bell-lion': bellLion(cast); break;
     case 'turtle': cast.put([0, 0.05, 0], I3, 1, () => { cast.ball([0, 0.03, 0], [0.3, 0.17, 0.38], 22, 12); cast.stem([[0, 0.03, 0.34], [0, 0.08, 0.5], [0, 0.1, 0.56]], [0.07, 0.07, 0.03], 10); for (const s of [-1, 1]) for (const f of [-1, 1]) cast.stem([[s * 0.2, 0.02, f * 0.24], [s * 0.34, 0.0, f * 0.38]], [0.06, 0.05], 8, { flat: 0.6 }); const b = new Brush(cast, { at: (u, v, l) => { const a = u * 2 * Math.PI, r = 1 - v; return [(0.3 + l) * r * Math.sin(a), 0.03 + (0.17 + l) * Math.sqrt(Math.max(0, 1 - r * r)), (0.38 + l) * r * Math.cos(a)]; }, round: (v) => 2 * Math.PI * Math.max(0.05, 1 - v) }, 0.005); for (let i = 0; i < 9; i += 1) b.blot(mark, i / 9, 0.32, () => 0.12, 6); for (let i = 0; i < 5; i += 1) b.blot(mark, i / 5, 0.7, () => 0.14, 6); }); break;
     case 'snake': cast.stem(Array.from({ length: 19 }, (_, i): V3 => { const t = i / 18, a = t * 4 * Math.PI, r = 0.34 * (1 - 0.5 * t); return [r * Math.sin(a), 0.05 + 0.26 * t ** 1.6, r * Math.cos(a)]; }), Array.from({ length: 19 }, (_, i) => mix(0.014, 0.06, Math.sin(Math.min(1, (i / 18) * 1.3) * Math.PI * 0.5)) * (i > 16 ? 0.95 : 1)), 9, {}, 3); cast.ball([0, 0.33, 0.2], [0.055, 0.04, 0.09], 11, 7); break;
     case 'lizard': case 'crocodile': cast.stem([[-0.6, 0.05, 0.12], [-0.34, 0.06, 0], [-0.1, 0.09, -0.02], [0.14, 0.09, 0], [0.32, 0.09, 0.03], [0.5, 0.08, 0.05]], [0.008, 0.04, 0.075, 0.07, 0.045, 0.02], 11, { front: [0, 1, 0], flat: 0.8 }, 4); for (const s of [-1, 1]) for (const x of [-0.12, 0.2]) cast.stem([[x, 0.07, s * 0.05], [x + 0.05, 0.09, s * 0.16], [x + 0.1, 0.015, s * 0.2]], [0.026, 0.02, 0.014], 7); break;

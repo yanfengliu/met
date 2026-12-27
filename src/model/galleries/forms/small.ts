@@ -1,11 +1,12 @@
 /** Small things in cases: jewels on a stand, books, scrolls, boxes, baskets, boats, combs, fans, mirrors, amulets, seals, spoons, tools, tablets and games. Metres. Worker-safe. */
-import { I3, mix, noise, rotX, rotY, rotZ } from '../../collection/sculpture/vec.js';
+import { hash, I3, mix, noise, rotX, rotY, rotZ } from '../../collection/sculpture/vec.js';
 import type { V3 } from '../../collection/sculpture/vec.js';
 import { Brush, flat, vine } from './brush.js';
 import type { Cast, Paint, V2 } from './cast.js';
 import { board, rounded, scroll, turned } from './joint.js';
-import { lit, painted, paintOf } from './palette.js';
+import { between, lit, painted, paintOf } from './palette.js';
 import { dims } from './seats.js';
+import { sauceboat, sugarTongs } from './table-silver.js';
 import { paintsOf } from './work.js';
 import type { Maker } from './work.js';
 
@@ -33,18 +34,141 @@ const jewel: Maker = (cast, w, told) => {
   }
 };
 
+/** Goury and Jones, Alhambra vol. 1. The Court of the Lions section crosses the fold (Met 931373, image 2348610). */
+function goury(cast: Cast, W: number, h: number, page: (u: number) => number): void {
+  // The ruled border follows the sixteen middle intervals of the two leaves, including the valley at the sewing.
+  const k = (0.776 * W) / (0.84 * h);
+  const b = new Brush(cast, { at: (u, v, lift) => {
+    const q = Math.abs(16 * u - 8), i = Math.floor(q);
+    return [(u - 0.5) * 0.776 * W, h * (0.08 + 0.84 * v), mix(page(i / 10), page((i + 1) / 10), q - i) + lift];
+  }, round: () => k }, 0.0014);
+  const wash = painted('#cec1af'), stone = painted('#a1988b'), pen = painted('#51483e'), light = painted('#eee2cc');
+  for (const v of [0.055, 0.94]) b.field(pen, 0, 1, v, v + 0.009, 16, 2);
+  for (const u of [0, 1]) b.stroke(pen, [[u, 0.064], [u, 0.94]], 0.009);
+  const roof = (p: Paint, u: number, span: number, base: number, spring: number, top: number): void => {
+    b.stroke(p, [[u, base], [u, spring], [u, top]], [span * k, span * k, 0.006]);
+  };
+  const hall = (u: number, span: number, spring: number, top: number): void => {
+    roof(wash, u, span + 0.02, 0.21, spring + 0.048, top + 0.048);
+    b.over();
+    roof(stone, u, span, 0.21, spring, top);
+    b.over().stroke(pen, [[u - span / 2, spring], [u, top], [u + span / 2, spring]], 0.013);
+    for (const v of [spring - 0.016, spring - 0.042, 0.421]) b.field(pen, u - span / 2, u + span / 2, v, v + 0.01, 1, 2);
+    for (let i = -3; i <= 3; i += 1) {
+      const x = u + (i * span) / 8;
+      b.stroke(light, [[x, spring + 0.014], [x, top - (top - spring) * Math.abs(i) / 4 - 0.01]], [0.012, 0.003]);
+    }
+    b.bare();
+  };
+  hall(0.264, 0.14, 0.595, 0.768);
+  hall(0.868, 0.103, 0.632, 0.784);
+  roof(stone, 0.085, 0.048, 0.21, 0.39, 0.442);
+  roof(stone, 0.148, 0.064, 0.21, 0.413, 0.521);
+  b.field(wash, 0.394, 0.754, 0.384, 0.565, 6, 2).field(stone, 0.345, 0.802, 0.21, 0.384, 8, 2).over();
+  for (const u of [0.409, 0.738]) roof(stone, u, 0.038, 0.21, 0.505, 0.559);
+  roof(stone, 0.574, 0.09, 0.389, 0.416, 0.469);
+  b.over().field(pen, 0.345, 0.802, 0.369, 0.384, 8, 2);
+  for (const u of [0.439, 0.455, 0.471, 0.487, 0.66, 0.676, 0.692, 0.708]) b.stroke(stone, [[u, 0.411], [u, 0.452]], [0.028, 0.017]);
+  for (const u of [0.085, 0.148]) b.stroke(pen, [[u - 0.022, 0.354], [u + 0.022, 0.354]], 0.012);
+  // Pointed openings in the courtyard, taller pairs at the right and the low vaults below the left hall.
+  const arch = (u: number, span: number, base: number, top: number): void => {
+    const spring = top - span * k * 0.53;
+    if (span < 0.02) { roof(light, u, span, base, spring, top); return; }
+    b.stroke(light, [[u, base], [u, spring], [u, top - (top - spring) * 0.34], [u, top]], [span * k, span * k, span * k * 0.68, 0.005]);
+  };
+  for (let i = 0; i < 11; i += 1) arch(0.444 + i * 0.026, 0.018, 0.21, i === 5 ? 0.358 : 0.335);
+  for (const u of [0.085, 0.368, 0.409, 0.738, 0.78]) arch(u, 0.018, 0.21, 0.303);
+  arch(0.264, 0.05, 0.21, 0.39);
+  for (const u of [0.843, 0.893]) arch(u, 0.04, 0.21, 0.395);
+  b.over();
+  for (const u of [0.264, 0.843, 0.893]) {
+    const span = u === 0.264 ? 0.026 : 0.021;
+    b.stroke(pen, [[u - span, 0.213], [u - span, 0.317], [u, 0.397], [u + span, 0.317], [u + span, 0.213]], 0.009);
+  }
+  b.over().field(pen, 0.06, 0.94, 0.202, 0.212, 16, 2);
+  for (const u of [0.109, 0.197, 0.268]) b.stroke(stone, [[u - 0.03, 0.104], [u - 0.03, 0.165], [u - 0.019, 0.191], [u, 0.198], [u + 0.019, 0.191], [u + 0.03, 0.165], [u + 0.03, 0.104]], 0.008);
+  // The two engraved scales below the border.
+  for (const u of [0.1, 0.74]) {
+    b.stroke(stone, [[u, 0.014], [u + 0.16, 0.014]], 0.006);
+    for (let i = 0; i <= 4; i += 1) {
+      const x = u + i * 0.04;
+      b.stroke(stone, [[x, 0.014], [x, i % 2 ? 0.024 : 0.031]], 0.007);
+    }
+  }
+}
+
 /** Bound books and manuscripts, open or shut; loose leaves; hand scrolls and palm leaves. */
 const book: Maker = (cast, w, told) => {
   const kind = w.one(['open', 'scroll', 'leaf', 'album', 'tablet', 'shut'] as const, 'open'), [W, H, D] = dims(told, { open: 1.3, scroll: 3, leaf: 0.75, album: 1.6, tablet: 0.7, shut: 0.74 }[kind], { open: 0.4, scroll: 0.3, leaf: 0.1, album: 0.3, tablet: 0.3, shut: 0.24 }[kind], 0.3), p = paintsOf(w, told, 'leather');
   cast.use(p.skin);
-  const lines = (b: Brush, u0: number, u1: number, v0: number, v1: number, n: number): void => { for (let i = 0; i < n; i += 1) { const v = mix(v1, v0, (i + 0.5) / n); b.stroke(w.has('gold') ? GOLD : INK, Array.from({ length: 9 }, (_, k): V2 => [mix(u0, u1 - 0.05 * ((i * 7) % 3), k / 8), v + 0.004 * noise(k * 3 + i, told.seed)]), ((v1 - v0) / n) * 0.34); } };
-  const picture = (b: Brush, u0: number, u1: number, v0: number, v1: number): void => { b.field(painted(['#a8473a', '#3f6a94', '#c8a050'][told.seed % 3] ?? '#a8473a'), u0, u1, v0, v1, 3, 2).over().field(painted('#d8c48a'), u0 + 0.02, u1 - 0.02, v0 + 0.02, v1 - 0.02, 3, 2).over(); b.person(painted('#d8b48a'), INK, mix(u0, u1, 0.32), v0 + 0.04, (v1 - v0) * 0.8, told.seed, painted('#8c3a2e')).person(painted('#d8b48a'), INK, mix(u0, u1, 0.68), v0 + 0.04, (v1 - v0) * 0.76, told.seed + 3, painted('#3f6a94')); };
+  // Suggest the rhythm of type or pen strokes without supplying a text. Keep the eight quads of each line.
+  const lines = (b: Brush, u0: number, u1: number, v0: number, v1: number, n: number, side = 0): void => {
+    const pitch = (v1 - v0) / n, seed = told.seed + 53 * side, stop = Math.floor(n * (0.4 + 0.23 * hash(seed)));
+    const pen = w.has('gold') ? GOLD : painted('#503e33', '#382c24', 0.94), dry = { ...pen, hex: lit(pen.hex, 1.25) };
+    for (let i = 0; i < n; i += 1) {
+      const title = i === 0 && n > 4 && side !== 0, columns = !title && n > 4 && b.wall.round(0.5) > 1.4 ? 2 : 1;
+      const v = v1 - pitch * (i + (title ? 0.36 : 0.58)), count = 8 / columns;
+      for (let col = 0; col < columns; col += 1) {
+        const row = 2 * i + col, short = i === n - 1 || (n > 4 && side !== 0 && i === stop + col);
+        const inset = columns === 2 ? 0.05 : 0.02;
+        const length = title ? 0.44 + 0.18 * hash(seed) : short ? 0.49 + 0.28 * hash(seed, row) : 1 - 2 * inset;
+        const start = title ? (1 - length) / 2 : inset;
+        const x = (k: number): number => {
+          const drift = k > 0 && k < count ? 0.62 * (hash(seed, row, k) - 0.5) : 0;
+          return mix(u0, u1, (col + start + length * (k + drift) / count) / columns);
+        };
+        for (let k = 0; k < count;) {
+          const r = hash(seed, row, 12 + k), steps = k + 1 < count && r < 0.46 ? 2 : 1;
+          const a = x(k), z = x(k + steps), gap = (z - a) * (0.045 + 0.09 * hash(seed, row, 24 + k));
+          const rise = steps === 2 && r < 0.23, weight = pitch * (title ? 0.31 : 0.22);
+          const line: V2[] = [[a + gap, v + (rise ? 0.25 * pitch : 0)]];
+          const widths = [weight * (0.36 + r)];
+          if (steps === 2) {
+            line.push([rise ? mix(a, z, 0.27) : x(k + 1), v + (rise ? -0.04 : 0.1) * pitch]);
+            widths.push(weight * 1.18);
+          }
+          line.push([z - gap, v + pitch * 0.13 * (r - 0.5)]);
+          widths.push(weight * (1.28 - r));
+          b.stroke(hash(seed, row, 36 + k) < 0.32 ? dry : pen, line, widths);
+          k += steps;
+        }
+      }
+    }
+  };
+  const picture = (b: Brush, u0: number, u1: number, v0: number, v1: number): void => {
+    b.field(painted(['#a8473a', '#3f6a94', '#c8a050'][told.seed % 3] ?? '#a8473a'), u0, u1, v0, v1, 3, 2).over().field(painted('#d8c48a'), u0 + 0.02, u1 - 0.02, v0 + 0.02, v1 - 0.02, 3, 2);
+    // Brush.person resets the coat, so lift each figure above both fields of the miniature.
+    b.over().person(painted('#d8b48a'), INK, mix(u0, u1, 0.32), v0 + 0.04, (v1 - v0) * 0.8, told.seed, painted('#8c3a2e'));
+    b.over().over().person(painted('#d8b48a'), INK, mix(u0, u1, 0.68), v0 + 0.04, (v1 - v0) * 0.76, told.seed + 3, painted('#3f6a94'));
+  };
   if (kind === 'scroll') { const r = Math.min(0.03, H * 0.12); for (const s of [-1, 1]) { cast.as(PAGE, () => { cast.bar([[s * W * 0.47, H * 0.04, 0], [s * W * 0.47, H * 0.96, 0]], [r, r], 12); }); cast.bar([[s * W * 0.47, 0, 0], [s * W * 0.47, H, 0]], [r * 0.4, r * 0.4], 8); } cast.as(PAGE, () => { cast.grid(2, 14, (i, j) => [mix(-W * 0.46, W * 0.46, j / 13), mix(H * 0.05, H * 0.95, i), r * (0.7 + 0.3 * Math.cos((j / 13) * 2 * Math.PI))]); }); const b = new Brush(cast, flat(W * 0.86, H * 0.8, H * 0.1, r, (u) => -0.3 * r * (1 - Math.cos(u * 2 * Math.PI))), 0.002); if (w.has('text')) for (let i = 0; i < 26; i += 1) for (let k = 0; k < 8; k += 1) b.stroke(INK, [[0.02 + i * 0.037, 0.9 - k * 0.11], [0.03 + i * 0.037 + 0.004 * noise(i, k), 0.86 - k * 0.11], [0.018 + i * 0.037, 0.83 - k * 0.11]], 0.018); else { const hill = painted('#8a9488', '#6a7468', 0.9); for (let i = 0; i < 5; i += 1) b.curve(hill, [[0.02 + i * 0.2, 0.3], [0.1 + i * 0.2, 0.62 + 0.1 * (i % 2)], [0.2 + i * 0.2, 0.28]], [0.02, 0.08, 0.02], 5); b.stroke(INK, [[0.05, 0.12], [0.95, 0.16]], 0.012); for (let i = 0; i < 9; i += 1) { const u = 0.08 + i * 0.1; b.curve(INK, [[u, 0.12], [u + 0.006, 0.26], [u + 0.014, 0.4]], [0.016, 0.01, 0.004], 3); for (let k = 0; k < 4; k += 1) b.leaf(painted('#4f6a50'), u + 0.008, 0.26 + k * 0.04, k * 1.9, 0.09, 0.05); } } return; }
   if (kind === 'leaf') { const at = slope(cast, W, H, D); const o = at(0, 0); cast.put([0, o[1], o[2]], rotX(-14), 1, () => { cast.as(PAGE, () => { board(cast, [-W * 0.44, H * 0.01, 0], [W * 0.44, H * 0.9, 0.002], 0.0008, 0.3); }); const b = new Brush(cast, flat(W * 0.8, H * 0.82, H * 0.05, 0.0022), 0.0015); if (w.has('picture')) { picture(b, 0.06, 0.94, 0.4, 0.96); lines(b, 0.08, 0.92, 0.04, 0.34, 4); } else { b.stroke(GOLD, [[0.03, 0.03], [0.97, 0.03], [0.97, 0.97], [0.03, 0.97], [0.03, 0.03]], 0.02); if (w.has('bold')) for (let i = 0; i < 6; i += 1) { b.stroke(INK, [[0.1, 0.86 - i * 0.15], [0.88, 0.86 - i * 0.15]], 0.022); for (let k = 0; k < 7; k += 1) b.stroke(INK, [[0.13 + k * 0.11, 0.86 - i * 0.15], [0.14 + k * 0.11, (k + i) % 3 ? 0.9 - i * 0.15 : 0.955 - i * 0.15]], 0.02).over(); for (let k = 0; k < 4; k += 1) b.over().blot(k % 2 ? gem(0) : GOLD, 0.2 + k * 0.2, 0.92 - i * 0.15, () => 0.012, 7); } else lines(b, 0.09, 0.91, 0.08, 0.92, 13); } }); return; }
   if (kind === 'tablet') { board(cast, [-W / 2, 0, -D * 0.3], [W / 2, H, D * 0.3], Math.min(W, D) * 0.1, 0.2); const b = new Brush(cast, flat(W * 0.86, H * 0.9, H * 0.05, D * 0.3), 0.001), cut = { ...p.skin, hex: lit(p.skin.hex, 0.55) }; for (let i = 0; i < 11; i += 1) for (let k = 0; k < 11; k += 1) { const u = 0.05 + k * 0.088, v = 0.95 - i * 0.087; b.leaf(cut, u, v, 1.6 + noise(i, k), 0.05, 0.03).leaf(cut, u + 0.03, v + 0.012, 3 + noise(k, i), 0.045, 0.026); } return; }
   if (kind === 'shut' || kind === 'album') { const t = Math.min(D * 0.6, 0.08); cast.put([0, 0, 0], rotX(-8), 1, () => { board(cast, [-W / 2, 0, t * 0.4], [W / 2, H * 0.97, t * 0.5], 0.002, 0.2); board(cast, [-W / 2, 0, -t * 0.5], [W / 2, H * 0.97, -t * 0.4], 0.002, 0.2); cast.stem([[-W / 2, 0, 0], [-W / 2, H * 0.97, 0]], [t * 0.5, t * 0.5], 10); cast.as(PAGE, () => { cast.box([-W * 0.48, H * 0.012, -t * 0.4], [W * 0.475, H * 0.955, t * 0.4], ''); }); const b = new Brush(cast, flat(W * 0.86, H * 0.86, H * 0.055, t * 0.5), 0.002), g = p.gilt ?? GOLD; b.stroke(g, [[0.03, 0.02], [0.97, 0.02], [0.97, 0.98], [0.03, 0.98], [0.03, 0.02]], 0.014).stroke(g, [[0.09, 0.07], [0.91, 0.07], [0.91, 0.93], [0.09, 0.93], [0.09, 0.07]], 0.007); b.over().blot(g, 0.5, 0.5, (a) => (0.2 / Math.hypot(Math.sin(a) * 1.4, Math.cos(a))) * (0.9 + 0.1 * Math.cos(10 * a)), 40).over().blot(p.skin, 0.5, 0.5, (a) => (0.14 / Math.hypot(Math.sin(a) * 1.4, Math.cos(a))) * (0.9 + 0.1 * Math.cos(8 * a)), 32); for (const [u, v, a] of [[0.13, 0.11, 0.8], [0.87, 0.11, -0.8], [0.13, 0.89, 2.3], [0.87, 0.89, -2.3]] as const) for (const q of [-0.4, 0, 0.4]) b.leaf(g, u, v, a + q, 0.12, 0.03); }); return; }
   // Open on a cradle, two swelling leaves of text and picture.
-  const t = Math.min(0.05, D * 0.14), lean = -34; cast.put([0, 0, D * 0.3], rotX(lean), 1, () => { const h = Math.min(H / Math.cos((lean * Math.PI) / 180) * 0.94, D * 1.3 + H * 0.2), page = (s: number, u: number): number => t * (0.3 + 0.8 * Math.sin(Math.min(1, u * 1.5) * Math.PI * 0.6) * (1 - 0.35 * u)) + 0 * s; board(cast, [-W / 2, 0, -0.008], [W / 2, h, 0], 0.002, 0.3); cast.as(PAGE, () => { for (const s of [-1, 1]) { cast.lattice(3, 11, (i, j) => { const u = Math.max(0, Math.min(1, j / 10)); return [s * (s > 0 ? u : 1 - u) * W * 0.485, mix(h * 0.02, h * 0.98, i / 2), page(s, s > 0 ? u : 1 - u)]; }); cast.box([Math.min(0, s * W * 0.485), h * 0.02, 0], [Math.max(0, s * W * 0.485), h * 0.98, t * 0.62], 'bf'); } }); for (const s of [-1, 1]) { const b = new Brush(cast, { at: (u, v, l) => [s > 0 ? mix(W * 0.05, W * 0.44, u) : mix(-W * 0.44, -W * 0.05, u), mix(h * 0.08, h * 0.92, v), page(s, (s > 0 ? mix(0.1, 0.9, u) : mix(0.9, 0.1, u))) + l], round: () => (W * 0.39) / (h * 0.84) }, 0.0018); if (s > 0 && !w.has('text')) { picture(b, 0, 1, 0.36, 1); lines(b, 0, 1, 0, 0.3, 4); } else lines(b, 0, 1, 0, 1, 12); } });
+  const t = Math.min(0.05, D * 0.14), lean = -34;
+  cast.put([0, 0, D * 0.3], rotX(lean), 1, () => {
+    const h = Math.min(H / Math.cos((lean * Math.PI) / 180) * 0.94, D * 1.3 + H * 0.2);
+    const page = (u: number): number => t * (0.3 + 0.8 * Math.sin(Math.min(1, u * 1.5) * Math.PI * 0.6) * (1 - 0.35 * u));
+    board(cast, [-W / 2, 0, -0.008], [W / 2, h, 0], 0.002, 0.3);
+    const paper = { ...PAGE, hex: between(PAGE.hex, told.sample ?? PAGE.hex, 0.1) };
+    cast.as(paper, () => {
+      for (const s of [-1, 1]) {
+        // The hollow at the binding and a duller cut edge, on the existing page grid.
+        cast.lattice(3, 11, (i, j) => {
+          const u = s > 0 ? j / 10 : 1 - j / 10;
+          return [s * u * W * 0.485, mix(h * 0.02, h * 0.98, i / 2), page(u)];
+        }, { shade: (i, j) => j === (s > 0 ? 0 : 10) ? 0.72 : i === 1 && j > 0 && j < 10 ? 1 : 0.94 });
+        cast.box([Math.min(0, s * W * 0.485), h * 0.02, 0], [Math.max(0, s * W * 0.485), h * 0.98, t * 0.62], 'bf');
+      }
+    });
+    if (w.has('goury')) { goury(cast, W, h, page); return; }
+    for (const s of [-1, 1]) {
+      const b = new Brush(cast, { at: (u, v, l) => [s > 0 ? mix(W * 0.05, W * 0.44, u) : mix(-W * 0.44, -W * 0.05, u), mix(h * 0.08, h * 0.92, v), page(s > 0 ? mix(0.1, 0.9, u) : mix(0.9, 0.1, u)) + l], round: () => (W * 0.39) / (h * 0.84) }, 0.0018);
+      if (s > 0 && !w.has('text')) { picture(b, 0, 1, 0.36, 1); lines(b, 0, 1, 0, 0.3, 4, s); }
+      else lines(b, 0, 1, 0, 1, 12, s);
+    }
+  });
 };
 
 const box: Maker = (cast, w, told) => {
@@ -140,4 +264,4 @@ const game: Maker = (cast, w, told) => {
   for (const [row, paint] of [[0, a], [1, a], [6, b], [7, b]] as const) for (let j = 0; j < n; j += w.has('set') ? 1 : 2) cast.as(paint, () => { const h = (H - t) * (row === 1 || row === 6 ? 0.55 : 0.8 + 0.2 * Math.sin(j * 2.1)), r = (x * 0.62) / n; cast.put([mix(-x * 0.88, x * 0.88, (j + 0.5) / n), t, mix(-z * 0.88, z * 0.88, (row + 0.5) / n)], I3, 1, () => { cast.turn([[r, 0], [r * 0.9, h * 0.1, 1], [r * 0.42, h * 0.26], [r * 0.36, h * 0.62], [r * 0.7, h * 0.7, 1], [r * 0.3, h * 0.76], [r * 0.52, h * 0.88], [0, h]], 9); }); });
 };
 
-export const SMALL: Readonly<Record<string, Maker>> = { jewel, book, casket: box, basketry: basket, boat, handled, amulet, sheet, game };
+export const SMALL: Readonly<Record<string, Maker>> = { jewel, book, casket: box, basketry: basket, boat, handled, amulet, sheet, game, sauceboat, 'sugar-tongs': sugarTongs };

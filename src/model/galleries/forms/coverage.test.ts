@@ -33,6 +33,29 @@ function open(position: ArrayLike<number>, index: ArrayLike<number>, height: num
 }
 
 describe('the works in the numbered galleries', () => {
+  it('gives the Contreras relief its upper corners and the two recesses flanking the centre column', () => {
+    const made = madeOf(443170);
+    if (!made) throw new Error('Missing Contreras model 86.15.2.');
+    expect(made.size).toEqual({ w: 0.295, h: 0.419, d: 0.025 });
+    const { position, index } = nearWork(made.detail.record);
+    const point = (i: number): Vector3 => new Vector3().fromArray(position, 3 * (index[i] ?? 0));
+    const front = (x: number, y: number): number => {
+      const ray = new Ray(new Vector3(x, y, 1), new Vector3(0, 0, -1)), hit = new Vector3();
+      let z = -Infinity;
+      for (let i = 0; i < index.length; i += 3) {
+        if (ray.intersectTriangle(point(i), point(i + 1), point(i + 2), true, hit)) z = Math.max(z, hit.z);
+      }
+      expect(Number.isFinite(z)).toBe(true);
+      return z;
+    };
+    // DP-14193-001 shows the two dark bays just above the lower band. The depth is inferred.
+    const column = front(0, 0.126);
+    for (const side of [-1, 1]) {
+      expect(front(side * 0.14, 0.409)).toBeGreaterThan(0);
+      expect(front(side * 0.022, 0.126)).toBeLessThan(column - 0.005);
+    }
+  });
+
   it('gives every placed work a picture, worked surface or form', () => {
     const byId = new Map(GALLERY_OBJECTS.map((e) => [e.id, e]));
     const blank = PLACED.filter(({ id }) => {

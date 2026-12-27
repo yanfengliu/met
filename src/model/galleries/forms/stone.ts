@@ -1,6 +1,8 @@
 /** Stone, terracotta and what is built: columns and capitals, chimneypieces, niches, reliefs and stelai, tiles, mosaics, fountains, altars, crosses and tondi. Metres. Worker-safe. */
 import { I3, mix, noise, rotX, rotY, rotZ } from '../../collection/sculpture/vec.js';
 import type { V3 } from '../../collection/sculpture/vec.js';
+import { alhambra } from './alhambra.js';
+import { artesonado } from './artesonado.js';
 import { Brush, flat, vine } from './brush.js';
 import type { Wall } from './brush.js';
 import type { Cast, Paint, V2 } from './cast.js';
@@ -98,6 +100,8 @@ const lunette: Maker = (cast, w, told) => { const [W, H, D] = dims(told, 2, 0.24
 
 /** Parts of buildings: a doorway, a window, an arch, a corbel, a basin, a niche; tiles in a field. */
 const architecture: Maker = (cast, w, told) => {
+  if (w.has('alhambra')) { alhambra(cast); return; }
+  if (w.has('artesonado')) { artesonado(cast); return; }
   const kind = w.one(['tiles', 'jamb', 'capital', 'base', 'corbel', 'basin', 'arch', 'window', 'mihrab', 'mosaic', 'balustrade'] as const, 'arch');
   if (kind === 'capital' || kind === 'base') { column(cast, w, told); return; }
   const [W, H, D] = dims(told, { tiles: 0.8, jamb: 0.24, corbel: 0.6, basin: 1.4, arch: 0.7, window: 0.6, mihrab: 0.72, mosaic: 1, balustrade: 2 }[kind], { tiles: 0.03, jamb: 0.16, corbel: 1, basin: 1.4, arch: 0.2, window: 0.14, mihrab: 0.16, mosaic: 0.03, balustrade: 0.2 }[kind], 1.4), p = paintsOf(w, told, kind === 'tiles' || kind === 'mihrab' ? 'glaze' : 'limestone'), z = D / 2, hi = cut(p.skin, 1.18), lo = cut(p.skin);

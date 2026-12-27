@@ -11,6 +11,7 @@ import { face, hairline, placed, surfaceOf } from './head.js';
 import type { HeadSpec } from './head.js';
 import { idolHead } from './idol.js';
 import { board } from './joint.js';
+import { latona } from './latona.js';
 import { lit, painted, paintOf } from './palette.js';
 import type { Bones, Limb } from './pose.js';
 import { dims } from './seats.js';
@@ -188,4 +189,4 @@ const eros: Maker = (cast, w, told) => {
   });
 };
 
-export const ICONS: Readonly<Record<string, Maker>> = { iyoba, oba, harper, lowerface, mau, eros };
+export const ICONS: Readonly<Record<string, Maker>> = { iyoba, oba, harper, lowerface, mau, eros, latona };

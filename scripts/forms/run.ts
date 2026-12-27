@@ -23,7 +23,7 @@ import { hexOf, listed, shownOn, tonesOf } from './tones.js';
 import type { Shown } from './tones.js';
 
 /** The most far shapes, each a mesh of its own, and the most triangles all works' may have together (docs/design/spec.md, Budgets). */
-const SHAPES = 66, TRIANGLES = 81_400, LOT = 190;
+const SHAPES = 62, TRIANGLES = 81_400, LOT = 190;
 
 /** One work settled: its words, its size, what the makers are told and how many triangles its near form has. */
 export interface Set { readonly id: number; readonly words: string; readonly size: Size; readonly told: Told; readonly triangles: number; readonly near: FormShape }

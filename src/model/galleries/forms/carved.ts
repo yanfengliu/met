@@ -7,8 +7,8 @@ import { I3, mix, noise, rotX, rotY } from '../../collection/sculpture/vec.js';
 import type { V3 } from '../../collection/sculpture/vec.js';
 import { Brush, flat } from './brush.js';
 import { dial } from './cases.js';
-import type { Paint, V2 } from './cast.js';
-import { board, turned } from './joint.js';
+import type { Cast, Paint, V2 } from './cast.js';
+import { board, rounded, turned } from './joint.js';
 import { lit, painted } from './palette.js';
 import { dims } from './seats.js';
 import { inner, paintsOf } from './work.js';
@@ -69,6 +69,112 @@ const cippus: Maker = (cast, w, told) => {
   signs(new Brush(cast, flat(half * 1.0, half * 0.44, top + half * 0.06, z), 0.0012), cut, 2, 7, told.seed + 11);
 };
 
+/**
+ * Kubachi, 449510 (interior-images.md #220). The horse looks left, one forefoot raised among the stems. The seated figure's boot,
+ * the reins and the swept hem cross the horse in higher relief. Positions and depths estimated in centimetres on the stone face.
+ */
+function horseAndRider(cast: Cast, stone: Paint): void {
+  // A convex ridge returns to the field at both sides and both ends. Each point gives x, height and half breadth.
+  const cut = (depth: number, ...line: V3[]): void => {
+    if (line.some((p) => p[2] > 0.52)) line = rounded(line, 1);
+    const ribs = line.map(([x, y, r], i) => {
+      const a: V3 = line[i - 1] ?? [x, y, r], b: V3 = line[i + 1] ?? [x, y, r];
+      const dx = b[0] - a[0], dy = b[1] - a[1], k = r / Math.hypot(dx, dy);
+      return { x, y, u: dy * k, v: -dx * k, z: depth };
+    });
+    const first = ribs[0], last = ribs[ribs.length - 1];
+    if (!first || !last) return;
+    const end = ({ x, y, u, v }: (typeof ribs)[number], s: number) => ({ x: x - s * v * 0.65, y: y + s * u * 0.65, u: 0.45 * u, v: 0.45 * v, z: 0 });
+    ribs.unshift(end(first, -1));
+    ribs.push(end(last, 1));
+    const across = line.some((p) => p[2] > 4) ? 10 : line.some((p) => p[2] > 1) ? 6 : 4;
+    cast.lattice(ribs.length, across + 1, (i, j) => {
+      const r = Math.floor(i), a = ribs[r] ?? last, b = ribs[r + 1] ?? a, t = i - r, angle = Math.PI * (j / across - 0.5), s = Math.sin(angle);
+      return [mix(a.x, b.x, t) + s * mix(a.u, b.u, t), mix(a.y, b.y, t) + s * mix(a.v, b.v, t), mix(a.z, b.z, t) * Math.cos(angle) - 0.06];
+    });
+  };
+
+  // The two leaves that curl back from the foot of the field.
+  cast.as(toned(stone, 0.94), () => {
+    for (const s of [-1, 1]) {
+      cut(1.23, [s * 35, 8.9, 1.25], [s * 37.2, 13, 1.35], [s * 36.6, 18, 1.48], [s * 33.8, 21, 1.4], [s * 29, 21.5, 1.2], [s * 26, 19, 1.1], [s * 25.2, 15, 1], [s * 27, 12.9, 0.65]);
+      cut(1.38, [s * 26, 13.4, 0.65], [s * 30, 13.6, 2.15], [s * 33.1, 15.4, 1.4], [s * 33.8, 17.7, 0.28]);
+      cut(1.57, [s * 26, 15, 0.38], [s * 28.7, 17, 1.18], [s * 29.6, 19.3, 0.24]);
+      cut(1.2, [s * 35, 20, 0.59], [s * 34.8, 24.6, 1.46], [s * 32.7, 27.6, 1.1], [s * 33, 30.5, 0.26]);
+      cut(1.09, [s * 23.9, 10, 0.25], [s * 24.2, 14, 1.15], [s * 26.6, 19.2, 0.66]);
+      cut(1.43, [s * 36.4, 12.7, 0.43], [s * 32.6, 10.1, 1.58], [s * 29, 10, 0.95], [s * 27.5, 11.1, 0.25]);
+      cut(1.39, [s * 35, 21, 0.42], [s * 31.5, 24.2, 1.15], [s * 28.6, 24.1, 0.19]);
+    }
+  });
+
+  // Far legs and tail, then breast, belly and hindquarters. The planted hooves meet the plinth at 7.3 cm.
+  cut(1.32, [-16, 23.5, 2.6], [-20.4, 20.4, 1.81], [-22, 18.6, 1.21], [-20.3, 16.6, 0.9], [-18.4, 14.9, 0.81]);
+  cut(1.56, [-18.4, 15, 0.92], [-18.1, 13.5, 1.15], [-19.3, 12.4, 0.56]);
+  cut(1.38, [15, 23.8, 2.7], [19, 18, 1.5], [18.7, 15.8, 1.2], [15.7, 12, 0.96], [16.6, 10, 1.1]);
+  cut(1.47, [14.9, 9.4, 0.55], [16, 9.55, 1.09], [17.2, 9.8, 0.89]);
+  cut(1.67, [16, 30.5, 1.35], [21.5, 30.2, 1.76], [24.2, 27.6, 1.87], [24.7, 23.4, 1.7], [22.7, 20.4, 1.23], [21.6, 17.9, 0.3]);
+  cut(1.98, [20, 30.8, 0.37], [24, 30, 0.76], [26, 27.4, 0.72], [27.6, 22.2, 0.25]);
+  cut(2.44, [-20.6, 26.9, 2.6], [-18.4, 26.8, 5.3], [-14, 26.7, 6.3], [-6, 25.8, 6.3], [1, 25.3, 6.55], [9, 25.5, 5.9], [15, 26.2, 6.18], [18.3, 26.6, 4.47], [20, 26.7, 2.25]);
+  cut(2.65, [-17.4, 26, 3.23], [-15, 21, 2.45], [-11.5, 17.9, 1.45], [-11.4, 15.7, 1.04], [-12.5, 10.1, 0.86], [-12.5, 8.95, 1.02]);
+  cut(2.73, [-14.15, 8.09, 0.96], [-12.35, 8.55, 1.4]);
+  cut(2.61, [14.8, 26.1, 4.4], [12.8, 20.7, 3], [13.6, 17.8, 1.53], [14.1, 15.7, 1.14], [12.1, 10.1, 0.94], [12.3, 8.8, 1.1]);
+  cut(2.73, [10.25, 8.1, 1], [12.4, 8.6, 1.43]);
+
+  // The swept neck and mane, ears, brow, long muzzle, noseband and cheek strap.
+  cut(2.61, [-15.1, 25.4, 4.4], [-17, 31, 5.75], [-19.8, 36, 4.92], [-22, 39.8, 3.65], [-24, 41, 1.7]);
+  cut(2.27, [-21.5, 42, 0.6], [-18.7, 41, 1.12], [-16.2, 38.6, 1.36], [-14, 35.1, 1.1], [-10.6, 31, 0.36]);
+  cut(2.31, [-22, 40.2, 1.17], [-20.8, 43.4, 0.86], [-20, 44.9, 0.23]);
+  cut(2.59, [-24.2, 40.6, 1.38], [-25.3, 43.6, 0.87], [-26.9, 43.75, 0.29]);
+  cut(2.84, [-22.9, 39.3, 3.1], [-24.5, 37.8, 3.46], [-27.4, 34.8, 2.39], [-30.3, 32.1, 2.04], [-31.2, 31.2, 1.18]);
+  cut(2.76, [-22.5, 40.8, 0.22], [-20.2, 39.25, 0.72], [-19.2, 37.35, 0.28]);
+  cut(2.76, [-20.4, 40.02, 0.19], [-18.4, 38.7, 0.74], [-17.5, 36.7, 0.26]);
+  cut(2.83, [-27.8, 32, 1.2], [-29.2, 30.47, 1.49], [-30.63, 30.05, 0.55]);
+  cut(3, [-29, 34.8, 0.3], [-26.1, 32.1, 0.46]);
+  cut(3, [-27, 33, 0.38], [-23, 36.8, 0.39], [-22.5, 41.3, 0.35]);
+  cast.as(toned(stone, 0.6), () => {
+    cut(3.07, [-26.63, 37.47, 0.36], [-25.63, 37.86, 0.82], [-24.6, 37.95, 0.26]);
+    cut(3.04, [-31, 32, 0.38], [-30.35, 32.54, 0.52]);
+  });
+
+  // Saddle cloth, chest strap and reins meeting the outstretched hand.
+  cut(2.92, [-7.5, 30.5, 1.4], [-3.6, 28.6, 4.2], [4, 28.2, 5.4], [10, 28.9, 4.35], [12.2, 31, 1.13]);
+  cut(2.77, [-9.1, 29.6, 0.55], [-9.1, 23.7, 0.87], [-8.7, 20.48, 0.5]);
+  cut(3.07, [-4.4, 25.1, 0.67], [1, 23.4, 0.94], [7.2, 23.85, 0.78], [10.6, 26.42, 0.52]);
+  cut(3.15, [7.9, 25, 0.39], [11.9, 26.4, 0.57], [15.25, 29, 0.28]);
+  cut(3.08, [-17.6, 25, 0.62], [-13, 26.3, 0.85], [-9, 30, 0.45]);
+  cut(3.19, [-28.1, 32.2, 0.33], [-22.7, 31.8, 0.45], [-17.3, 32.3, 0.45], [-10.4, 34.7, 0.4]);
+  cut(3.12, [-28.1, 32.9, 0.26], [-22.8, 33.1, 0.3], [-16.5, 34.6, 0.34], [-10.9, 35, 0.33]);
+
+  // Long coat and cloud collar. A bent knee, boot and stirrup sit proud of the horse's flank.
+  cut(3.5, [-5.5, 29.1, 2.3], [0.5, 29.3, 4.92], [6.6, 30, 4.4], [10.4, 31.85, 2.2], [14, 34.6, 0.35]);
+  cut(3.84, [1.5, 29.1, 4.04], [0, 34, 4.65], [0, 38.7, 4.9], [-0.55, 42.3, 3.87], [-1.42, 44.03, 2.3]);
+  cut(4.03, [-4.7, 41.3, 0.48], [-2.8, 40, 1.11], [-0.8, 40.5, 0.92], [1.15, 39.6, 1.05], [3.4, 41, 0.51]);
+  cut(4.05, [-2.3, 30.1, 0.5], [1.8, 28.4, 0.77], [6.8, 28.6, 0.72], [10, 30.2, 0.25]);
+  cut(3.89, [2.6, 33.9, 0.21], [6.8, 32.4, 1.12], [10.9, 33, 0.52], [12.68, 34.5, 0.22]);
+  cut(3.92, [2.8, 31.52, 0.34], [6.46, 30.54, 0.53], [9.64, 31.45, 0.14]);
+  cut(4.08, [-4.2, 33.4, 0.25], [0.6, 32.4, 0.55], [4.5, 32.8, 0.33]);
+  cut(3.77, [-3.9, 30.1, 0.46], [-6, 23, 0.45], [-6.2, 17, 0.47]);
+  cut(4.34, [0.5, 29.25, 2.7], [-3.7, 27.88, 2.44], [-7.34, 25.84, 1.96], [-7.5, 22.48, 1.71], [-5.8, 19.93, 1.4], [-5.45, 17.1, 1.18]);
+  cut(4.43, [-8.54, 22.1, 0.26], [-6.5, 21.51, 0.47], [-5.04, 21.64, 0.31]);
+  cut(4.49, [-5.3, 16.95, 1.15], [-7.7, 16.85, 1.1], [-9.36, 17.6, 0.38]);
+  cut(4.58, [-7.96, 18.1, 0.35], [-8, 15.5, 0.4], [-5.65, 15.2, 0.41], [-5, 17.3, 0.32]);
+  cut(4.21, [0.9, 40.6, 2.04], [-1.9, 37, 1.98], [-5.2, 35.4, 1.68], [-9.3, 35.3, 1.14]);
+  cut(4.47, [-8.15, 36.32, 0.28], [-8.23, 35.04, 0.42], [-7.61, 34.41, 0.22]);
+  cut(4.4, [-9.12, 35.31, 0.94], [-10.54, 35.39, 1.34], [-11.88, 35.15, 0.86]);
+
+  // Low cap and worn profile.
+  cut(3.78, [-1.17, 42.43, 1.9], [-2.49, 44.7, 2.96], [-2.84, 46.7, 3.46], [-2.36, 48.85, 2.8]);
+  cut(3.92, [-4.7, 47.84, 0.79], [-5.06, 46.99, 1.0], [-5.97, 46.22, 0.43]);
+  cut(3.83, [-4.39, 45.96, 1.43], [-4.25, 44.39, 1.41], [-3.29, 43.5, 1.28]);
+  cut(4.07, [-1.03, 47.61, 0.34], [-0.52, 46.64, 0.56], [-0.7, 45.56, 0.37]);
+  cut(3.91, [-5.14, 49.38, 1.07], [-2.6, 50.28, 2.29], [-0.46, 49.68, 1.9], [1.11, 47.56, 0.8]);
+  cut(4.19, [-5.46, 48.7, 0.33], [-2.1, 49.05, 0.45], [0.48, 48.27, 0.32]);
+  cast.as(toned(stone, 0.68), () => {
+    cut(4.25, [-4.53, 47.67, 0.26], [-3.72, 47.84, 0.49], [-3.12, 47.72, 0.15]);
+    cut(4.17, [-5.24, 45.24, 0.19], [-4.25, 45.34, 0.18]);
+  });
+}
+
 const tympanum: Maker = (cast, w, told) => {
   const [W, H, D] = dims(told, 1.77, 0.14, 0.73), p = paintsOf(w, told, 'limestone'), z = D / 2, low = toned(p.skin, 1), high = toned(p.skin, 1.14), n = 30, y0 = 0.16 * H, bend = (k: number, a: number): V2 => [-(W / 2) * k * Math.cos(a), y0 + (H - y0) * k * Math.sin(a)];
   cast.use(p.skin);
@@ -82,9 +188,7 @@ const tympanum: Maker = (cast, w, told) => {
   cast.as(high, () => {
     // A runner of scrolls round the arch, a leaf in each.
     const loops = 11; for (let i = 0; i < loops; i += 1) { const a = ((i + 0.5) / loops) * Math.PI, [x, y] = bend(0.86, a), r = 0.088 * H; cast.bar(Array.from({ length: 13 }, (_, q): V3 => { const t = (q / 12) * TAU; return [x + r * Math.cos(t), y + r * Math.sin(t), z * 0.56]; }), Array.from({ length: 13 }, () => 0.011 * H), 5, { flat: 0.8 }); for (let q = 0; q < 3; q += 1) { const t = a + i + (q * TAU) / 3; cast.bar([[x, y, z * 0.58], [x + r * 0.45 * Math.cos(t), y + r * 0.45 * Math.sin(t), z * 0.72], [x + r * 0.86 * Math.cos(t + 0.3), y + r * 0.86 * Math.sin(t + 0.3), z * 0.56]], [0.008 * H, 0.02 * H, 0.006 * H], 5, { flat: 0.6 }); } }
-    // The two hooked lobes at the foot of the field.
-    for (const s of [-1, 1]) cast.bar(Array.from({ length: 11 }, (_, i): V3 => { const a = Math.PI * (0.05 + i * 0.11), r = 0.13 * H; return [s * (0.235 * W - r * Math.cos(a)), y0 * 0.75 + r * 0.95 * Math.sin(a), z * 0.4]; }), Array.from({ length: 11 }, () => 0.022 * H), 6);
-    const k = (H * 0.74) / 2.2, way = rotY(90); cast.put([-0.02 * W, 0.1 * H, z * 0.35], way, [(z * 1.5) / 0.62, k, k], () => { inner(cast, 'beast horse walk', told); inner(cast, 'ride r:hold l:hold tunic shod @medieval ~short', { ...told, fine: Math.min(told.fine ?? 1, 0.6) }); });
+    cast.put([0, 0, 0], I3, [W / 129.5, H / 73, D / 10.2], () => { horseAndRider(cast, high); });
   });
 };
 
