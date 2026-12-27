@@ -1,17 +1,11 @@
 /**
- * The Arms and Armor Court's relative tones, read in its render from fixed cameras (work unit 35: the court-colour pass set them from the court's
- * photographs, the steel room pass re-pinned them when the steel came to mirror the court as the page draws it, at its own reflectance, and the
- * parade's pass when the court's overhead it mirrors, its skylight and lamps, became the page's own too; the photographs' readings and the
- * render's, before and after, are in docs/work/35_artifacts-and-exhibits/plan.md). Each value is the parade's pass's reading in this browser,
- * held within 15%: the placed armours' steel against the court's wall; the horses' coat and 35739's olive reins
- * against it, in light, warmth (R/B) and green (G/B); and 35739's haute-piece against its breastplate. Two read further from their photographs under the page's overhead than under the photographs' own,
- * 35739's breastplate and its haute-piece over it: the real court's bright clerestory windows and lamps, which the page does not draw, light
- * them there. 35739's far form is held within a tenth of its mid form's tone across the hand-over, 12 m off, where the
- * far form read 14% and 32% lighter before the court-colour pass. And 22973's breastplate seen from above at close range, against the wall, where
- * the plates mirror the floor before them, which no camera at the floor's height reads, its plates there mirroring the walls: it read near black
- * when the court the steel mirrors had a floor far darker than the page draws (docs/learning/defect-register.md).
- * Every box lies wholly inside its part in a render of the same camera that drew each role in a flat colour of its own; a box's reading is its
- * mean linear colour, read from the drawing buffer.
+ * Compare the steel, coat, olive reins and raised shoulder guard with the wall or breastplate in fixed views.
+ * The photographs and earlier readings are in docs/work/35_artifacts-and-exhibits/plan.md. Work unit 36 records
+ * the comparison after the full light bake. The guard stays too bright relative to the breastplate in our light.
+ * Hold the baked readings within 15% and the two handovers within 10% of the same tone at 12 m.
+ * Also check 22973 looking down. A nearly black floor reflection once hid the etched bands from that direction.
+ * Each box averages the linear colour in the drawing buffer. The coat has two readings after a flat-colour check.
+ * Its old box now includes a strip of floor. Keep it to catch movement and also read the leg alone 10 pixels left.
  */
 import { expect, test, type Page } from '@playwright/test';
 
@@ -80,13 +74,18 @@ test('the court’s steel, coat, olive reins and haute-piece keep the tones its 
     peytralLeft: [365, 715, 405, 745],
     peytralRight: [530, 747, 570, 777],
     haute: [319, 374, 331, 382],
-    coat: [347, 950, 371, 990],
+    edge: [347, 950, 371, 990],
+    coat: [337, 950, 361, 990],
     rein: [564, 529, 588, 541],
   });
   const wall = c('wall');
-  for (const [part, want] of [['breast', 0.332], ['peytralLeft', 0.495], ['peytralRight', 0.334]] as const) near(c(part).y / wall.y, want, 0.15, `35739’s ${part} against the wall`);
-  near(c('haute').y / c('breast').y, 0.573, 0.15, 'the haute-piece’s face against the breastplate');
-  for (const [part, light, warmth, green] of [['coat', 0.064, 2.356, 1.349], ['rein', 0.067, 2.276, 1.657]] as const) {
+  for (const [part, want] of [['breast', 0.302], ['peytralLeft', 0.466], ['peytralRight', 0.236]] as const) near(c(part).y / wall.y, want, 0.15, `35739’s ${part} against the wall`);
+  near(c('haute').y / c('breast').y, 0.632, 0.15, 'the haute-piece’s face against the breastplate');
+  for (const [part, light, warmth, green] of [
+    ['edge', 0.091, 1.912, 1.226],
+    ['coat', 0.062, 3.351, 1.61],
+    ['rein', 0.065, 1.806, 1.51],
+  ] as const) {
     near(c(part).y / wall.y, light, 0.15, `the ${part}’s light against the wall`);
     near(c(part).rb / wall.rb, warmth, 0.15, `the ${part}’s warmth against the wall`);
     near(c(part).gb / wall.gb, green, 0.15, `the ${part}’s green against the wall`);
@@ -94,11 +93,14 @@ test('the court’s steel, coat, olive reins and haute-piece keep the tones its 
   errors.expectClean();
 });
 
-test('35739’s far form keeps its mid form’s tone where one gives way to the other, 12 m off, before it and behind', async ({ page }) => {
-  const errors = watchErrors(page);
-  // Cameras at eye height 11.6 m and 12.4 m from its far form's box, as the near set measures, either side of the hand-over at 12 m, all on the box's
-  // middle: the peytral from before it, the crupper from behind, past the riderless horses.
-  const pair = async (mid: string, far: string, midBox: Box, farBox: Box, drawn: readonly number[]): Promise<number> => {
+// Eye height 11.6 and 12.4 m from the box, on opposite sides of the switch at 12 m. Each pair gets its own
+// page and deadline. Keep the two loads in a pair together to check the same approach to the same horse.
+for (const [part, mid, far, midBox, farBox, drawn] of [
+  ['peytral', '59.74,5.71,-84.535', '58.987,5.71,-84.807', [640, 347, 665, 372], [640, 348, 664, 371], [1, 1, 0, 0]],
+  ['crupper', '84.559,5.71,-82.599', '85.344,5.71,-82.752', [632, 340, 650, 364], [632, 341, 649, 364], [3, 3, 2, 2]],
+] as const) {
+  test(`35739’s ${part} keeps its tone where the mid form gives way to the far form at 12 m`, async ({ page }) => {
+    const errors = watchErrors(page);
     const target = '71.896,5.61,-80.138';
     const m = await open(page, `shot=1&noui=1&cam=${mid},${target}`);
     const midTone = (await read(page, { part: midBox }))('part').y;
@@ -106,12 +108,10 @@ test('35739’s far form keeps its mid form’s tone where one gives way to the 
     const farTone = (await read(page, { part: farBox }))('part').y;
     const counts = [m.featured.drawn, m.featured.mid, f.featured.drawn, f.featured.mid];
     expect(counts, 'the armours the detail layer draws from either camera, and those in their mid forms: 35739 mid, then far').toEqual(drawn);
-    return farTone / midTone;
-  };
-  near(await pair('59.74,5.71,-84.535', '58.987,5.71,-84.807', [640, 347, 665, 372], [640, 348, 664, 371], [1, 1, 0, 0]), 1.002, 0.1, 'the peytral, far over mid');
-  near(await pair('84.559,5.71,-82.599', '85.344,5.71,-82.752', [632, 340, 650, 364], [632, 341, 649, 364], [3, 3, 2, 2]), 1.004, 0.1, 'the crupper, far over mid');
-  errors.expectClean();
-});
+    near(farTone / midTone, 1, 0.1, `the ${part}, far over mid`);
+    errors.expectClean();
+  });
+}
 
 test('22973’s steel seen from above at close range keeps its tone against the wall, where its plates mirror the floor', async ({ page }) => {
   const errors = watchErrors(page);
@@ -122,6 +122,6 @@ test('22973’s steel seen from above at close range keeps its tone against the 
   const above = await open(page, 'shot=1&noui=1&cam=79.4,6.03,-81.4,79.4,5.1,-82.6');
   expect([above.featured.drawn, above.featured.mid], 'the armours drawn by the detail layer, and those in their mid forms: 22973 in detail').toEqual([3, 2]);
   const t = await read(page, { wall: [40, 20, 300, 140], breast: [720, 260, 880, 420] });
-  near(t('breast').y / t('wall').y, 0.155, 0.15, '22973’s breastplate from above against the wall');
+  near(t('breast').y / t('wall').y, 0.112, 0.15, '22973’s breastplate from above against the wall');
   errors.expectClean();
 });

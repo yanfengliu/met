@@ -102,6 +102,7 @@ describe('polished steel', () => {
     expect([steel.envMap, other.envMap, steelRoom(steel).steelRoom.value, steelRoom(steel).steelRoomIntensity.value]).toEqual([null, null, null, 0]);
     mirrorSteel(new Set<Material>([steel, other]), light);
     expect(steel.envMap).toBe(light.court);
+    expect([steel.defines?.['MET_COURT'], other.defines?.['MET_COURT']]).toEqual([1, undefined]);
     expect(steelRoom(steel).steelRoom.value).toBe(light.room);
     expect([steel.envMapIntensity, steelRoom(steel).steelRoomIntensity.value, other.envMap, steelRoom(other).steelRoom.value]).toEqual([MIRRORED, 0.35, null, null]);
     expect([steelFacts([steel, other], light, scene), steelFacts([steel], null, { environment: null, environmentIntensity: 1 })], 'once given, and with none').toEqual([{ reflections: true, materials: [''], court: 1, room: 1 }, { reflections: false, materials: [''], court: 0, room: 0 }]);

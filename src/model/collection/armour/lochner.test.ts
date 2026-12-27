@@ -37,7 +37,7 @@ const ID = 35739;
 /** The detailed and mid forms' digests, pinned for Node and Chrome, and the far form's SHA-256 as Node builds it (see the header). */
 const NEAR_DIGEST = NEAR_DIGESTS[ID];
 const MID_DIGEST = MID_DIGESTS[ID];
-const FAR_SHA256 = 'db83ebe026453b45b084b2d8b048ced3cc4bd5182361e6c34dc1e767e3e803de';
+const FAR_SHA256 = 'd739fb2e5f4b36eed5183bd00a8675cd7f04a9eccb134292da1669cf0201dddd';
 
 const SIDES = ['pauldron', 'upper cannon', 'couter', 'lower cannon', 'gauntlet', 'tasset', 'cuisse', 'poleyn', 'greave', 'sabaton'];
 /** Every part an armour for man and horse has. */

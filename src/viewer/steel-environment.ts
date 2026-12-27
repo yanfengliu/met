@@ -42,7 +42,7 @@ const RADIUS = 10;
  */
 export const STEEL_SIZE = 256;
 
-/** The strength at which polished steel mirrors it; the scene's room is mirrored at 0.35 (./environment.ts), and the steel's own shader scales either by its gain, 1 (src/model/collection/armour/metal-light.ts `SURROUNDINGS`). */
+/** Nominal strength. The page normalizes the court to the sky mean for the light field (./environment.ts). */
 export const MIRRORED = 1;
 
 const smooth = (a: number, b: number, x: number): number => {
@@ -123,6 +123,7 @@ export function mirrorSteel(materials: Iterable<Material>, light: SteelLight | n
     if (!isPolishedSteel(material)) continue;
     if (!(material instanceof MeshStandardMaterial)) throw new Error(`Material ${materialName(material)} is polished steel (userData.steel) but no MeshStandardMaterial, the one material that mirrors the steel environment here.`);
     if (light === null) continue;
+    material.defines = { ...material.defines, MET_COURT: 1 };
     material.envMap = light.court;
     material.envMapIntensity = light.courtIntensity;
     const room = steelRoom(material);

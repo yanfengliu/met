@@ -154,15 +154,11 @@ export const MOUNTED: readonly Mounted[] = [
     // wider than 22874's. 3 cm, at 1 cm steps, is the least that keeps it 8 mm clear (9.1 mm, of the sabaton by his stirrup; ./lochner.test.ts holds
     // 5 mm), and the court's photographs show the lance passing by the peytral's rear edge (docs/research/interior-images.md #104).
     grip: [-0.13, 0, -0.03],
-    // Its far form, drawn from 12 m out, keeps no grid lines for its many bands and draws them as their mean tone: 4,021 triangles, against
-    // 22874's 4,325, where its bands as stripes made it 7,221 before a run's rows lay at its lames' boundaries (src/model/mmw/mmw.test.ts holds
-    // the wing's 500,000).
+    // Keep the bands' mean tone in the far form. Separate bands would need finer grids on the lames.
     meanFarBands: true,
-    // Its far peytral and crupper read lighter than its mid form's etched grey at the hand-over, 12 m: each part's tone matched to the mid
-    // form's in the court's render, the light of each within 1%, under the court's overhead as the page draws it (work unit 35, the parade's
-    // pass: far over mid 1.002 and 1.004). Under the photographs' skylight and lamps, brighter than white, 0.645 and 0.765 matched it (the
-    // court-colour pass), and under the page's own they left it at 0.608 and 0.771.
-    farTones: { peytral: 0.94, crupper: 0.95 },
+    // At 12 m, match the etched mid form in the baked court. The old .94 made the coarse breast armour
+    // jump lighter under the skylight. tests/e2e/court-tones.spec.ts measures both ends of the same horse.
+    farTones: { peytral: 0.83, crupper: 0.95 },
     seat: { forward: 0.08, lean: 0.12, pitch: 0.1, yaw: -0.1, twist: 0.3, knee: [0.34, 0.615, 0.1], ankle: [0.32, 0.2, 0.05], reins: [[0.22, 1.06, -0.02], [0.12, 1.0, 0.22], [0.08, 0.98, 0.3]] },
   },
   {

@@ -24,6 +24,12 @@ export const surroundingsLight = (gain: string): string => /* glsl */ `
 /** Last: the light the plate gives back held under its shoulder, and `tone` laid over all of it. */
 export const finishingLight = (tone: string): string => /* glsl */ `
 {
+  // The old satin sheen filled in the folds of 35739's dark bay and olive cloth under the skylight.
+  // Give rough fibres a quarter of the smooth finish's highlight. Keep the steel, mail and polished hides.
+  float matte = (1. - smoothstep(.4, .55, metalnessFactor)) * smoothstep(.62, .82, roughnessFactor);
+  float sheen = 1. - .75 * matte;
+  reflectedLight.indirectSpecular *= sheen;
+  reflectedLight.directSpecular *= sheen;
   vec3 shine = reflectedLight.directSpecular + reflectedLight.indirectSpecular;
   float level = dot(shine, vec3(.2126, .7152, .0722));
   float over = max(level - ${SHOULDER.toFixed(3)}, 0.);

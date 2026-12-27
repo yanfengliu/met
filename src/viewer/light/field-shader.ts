@@ -9,6 +9,7 @@
  */
 import { ShaderChunk } from 'three';
 
+import { METAL_BOUNDS } from '../../build/steel.js';
 import { sunDirection, SUN_AZIMUTH_DEG, SUN_ELEVATION_DEG } from '../sun.js';
 import { ClearSky } from './daylight.js';
 import { FOOT, HIDING, LIFT, REACH, UNSEEN, packed } from './field.js';
@@ -108,6 +109,15 @@ function reader(grids: readonly Grid[], open: readonly number[]): string {
   // and on metal; in a room the light from that side alone.
   vec3 fieldMirrored(vec3 picture, float intensity, vec3 d, float metal) {
     vec3 here = fieldToward(d);
+    #ifdef MET_COURT
+      // This picture already has a pale vault and a dark floor. Dividing each channel by the sky in that direction
+      // made the plate pink and blackened downward reflections. Scale by local brightness instead, keeping 40% of
+      // the directional contrast for turns toward the windows (35739 in DP272451 and 22973 from above).
+      if (metal >= ${METAL_BOUNDS[1].toFixed(2)}) {
+        float level = dot(mix(fieldMean, here, .4), vec3(.2126, .7152, .0722));
+        return picture * (level / ${bright});
+      }
+    #endif
     vec3 map = fieldLobe(max(probesMin, vec3(1e-6)), probesMin * length(probesMax), probesMin * dot(probesMax, d));
     float open = clamp(1.25 * dot(fieldMean, vec3(.2126, .7152, .0722)) / ${bright} - .25, 0., 1.);
     return mix(here * intensity, picture * min(here / max(map, vec3(1e-5)), vec3(24.)), max(open, metal));
@@ -160,7 +170,10 @@ const reflections = (paler: readonly number[]): string => /* glsl */ `
   #endif
   #ifdef USE_LIGHT_PROBES_GRID
     vec3 mirrored = transformNormalByInverseViewMatrix( normalize( mix( reflect( - geometryViewDir, geometryNormal ), geometryNormal, pow4( material.roughness ) ) ), viewMatrix );
-    iblRadiance *= mix( vec3( 1. ), ${vec(paler)}, smoothstep( .2, .7, material.roughness ) * smoothstep( - .5, .5, mirrored.y ) );
+    #ifdef MET_COURT
+      if (metalnessFactor < ${METAL_BOUNDS[1].toFixed(2)})
+    #endif
+    { iblRadiance *= mix( vec3( 1. ), ${vec(paler)}, smoothstep( .2, .7, material.roughness ) * smoothstep( - .5, .5, mirrored.y ) ); }
     iblRadiance = fieldMirrored( iblRadiance, envMapIntensity, mirrored, metalnessFactor );
     #ifdef USE_CLEARCOAT
       glazeRadiance = fieldMirrored( glazeRadiance, envMapIntensity, transformNormalByInverseViewMatrix( reflect( - geometryViewDir, geometryClearcoatNormal ), viewMatrix ), 0. );
