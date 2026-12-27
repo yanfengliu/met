@@ -2,6 +2,14 @@
 
 Defects the owner reported, each with the symptom as they saw it, what the investigation found, the cause, and the check that covers the defect's class from now on. An entry stays after its gate lands: this is the list of what the gates could not see, which is where the next defect comes from.
 
+## A painting appeared through a window after the first frame (2026-12-27)
+
+At 1280 by 720 a blue channel changed at pixel (97, 482) when the driver released the room programs. The opening group lacked the canvas seen through the window. With the canvas in that group the first and last buffers matched at 1280 by 720, 1600 by 900 and 390 by 844. The held-driver comparison in `tests/e2e/opening.spec.ts` catches the difference.
+
+## Two engines made different stonework at Sardis (2026-12-27)
+
+Chrome and Node differed by two triangles. Rounding a sine differently could flip a diagonal in a nearly flat quadrilateral, changing its normals and which vertices survived thinning. The builder now rounds the capital's sections to 0.01 nm and fixes the alternating ridge samples. The test in `src/model/galleries/sardis-precision.test.ts` replays both engines' values. A separate comparison of 16 silhouettes checked the outline.
+
 ## A second wall crossed the openings of Petrie Court (2026-12-27)
 
 A survey of the backs of the piers measured straight stretches of wall, then laid new panels across the shafts and windows. The ceiling in 549 cut off the arches. Six door walks also climbed 8 mm onto the new paving. The survey now leaves the carved limestone visible, and the placement routine reads the eight doors directly from the court. The wall and walk checks in `src/model/roche-south/` cover both rows of openings and all eight return walks. `src/model/galleries/room-joints.test.ts` checks clearance over the crowns and the spans the hang reserves.

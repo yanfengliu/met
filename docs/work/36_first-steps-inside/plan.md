@@ -168,6 +168,16 @@ The whole unit suite first found eleven failures, including the 8 mm step across
 
 The new survey retains 328 plans and has 895 partitions and 938 linings. The arched limestone wall on the south of Petrie Court (interior-images.md #35 and #46 to #48) already has its own reveals. Removing the extra flat panels and lifting 549's ceiling to 5.8 m kept all fourteen openings clear. The eight round trips passed with a maximum rise of 4 mm. Of 1,916 rays at corners and piers, none missed the stone. The placement run kept the same 4,282 objects, including fifteen in 549 and fifteen in 550. Both cameras still face their named works. Gallery 851 swapped five works between opposite walls. Only the end of R7 and those three gallery views changed their starting detail sets. Across 380 starting positions the maximum after the walls hide distant works remains 246,596 triangles in 32 calls.
 
+### Building the same scene in the browser
+
+The last two triangles of a disagreement between Chrome and Node came from the Sardis carving. With fixed section and ridge samples, Node, Chrome, workers and the order used by the page agree on 168 steps, 39,296 pieces, 840 meshes and 2,732,973 triangles. In sixteen views of the carving the change moved 13 outline pixels out of 3,072,222.
+
+In development each worker used to import hundreds of modules while the page was waiting for them too. Serving each worker as one module cut the time to the last helper's answer from 12.8 to 3.2 s on two busy launches. Editing a dependency still changed the answer. Production already ships bundles. On both pages, starting the longest carvings early and preparing the cast reliefs alongside the shadows leaves less work at the end of the queue. In isolated comparisons the banner gradients took 16 instead of 37 ms and the terrazzo 187 instead of 212 ms. All 1,179,648 and 4,194,304 bytes respectively agreed.
+
+The front showed a speck of a new painting once the room programs arrived. The first frame now includes that canvas. The first and last buffers matched at three sizes. In a busy run the test of 23 stair launches exhausted 120 seconds on the tenth. The flights, roof views and independent title loads now run as individual cases with the same input and assertions. The visit times a cold page on its own, then runs the replays two at a time. Each load can start seventeen workers.
+
+The [code review](reviews/1_integration.md) at 3bc06c8 covered the build, fallback, early controls, visibility, seeds and shared doors. One reviewer could not inspect the source.
+
 ## Resuming
 
 The four sets of work on the visitors, carving, rooms and artworks are integrated. The owner approved filling 601 and 602 and the change to the one detailed object count in `src/build/sequence.test.ts`. The first review recognised the photograph in all fifteen choices. Before another review, compare cold launches and repeat the sequence with `npm run visit`. The full gates and publishing are still ahead.
