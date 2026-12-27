@@ -20,6 +20,9 @@ import { greatColumn, greatPilaster } from './column-parts.js';
 import { pedestal } from './pier-parts.js';
 import { at } from './shapes.js';
 
+/** Quarter turns of each column, south to north: the four sides of a capital are worn differently, so no two that are seen together look alike. */
+const QUARTERS = [0, 2, 1, 3, 2, 0, 3, 1] as const;
+
 export const orderSteps: readonly StepDef[] = [
   {
     id: 'hunt-pedestals',
@@ -40,10 +43,10 @@ export const orderSteps: readonly StepDef[] = [
     build(kit) {
       const column = greatColumn(HUNT_COLUMN_DIAMETER_LOWER, HUNT_COLUMN_DIAMETER_UPPER, HUNT_COLUMN_HEIGHT);
       const pilaster = greatPilaster(PILASTER_W, HUNT_COLUMN_HEIGHT, PILASTER_P);
-      for (const x of COLUMN_X) {
-        kit.add(column, palette.limestone, at(x, PEDESTAL_TOP_Y, COLUMN_Z));
+      COLUMN_X.forEach((x, k) => {
+        kit.add(column, palette.limestone, at(x, PEDESTAL_TOP_Y, COLUMN_Z, ((QUARTERS[k] ?? 0) * Math.PI) / 2));
         kit.add(pilaster, palette.limestone, at(x, PEDESTAL_TOP_Y, WALL_Z));
-      }
+      });
     },
   },
 ];

@@ -1,6 +1,8 @@
 /**
  * Derived dimensions of the Hunt wing (block hunt-d), shared by the builders in this folder. Data only: every number another area depends on lives in
  * src/model/frame.ts; the ones here are this area's own reading of the photographs and the floor map, each with its source.
+ * The heights of the courses come from the view on axis (exterior-images.md #1). The capital, the rings of the archivolt and medallions,
+ * and the mouldings of the breaks use the closer view of the inner north pair (exterior-images.md #84).
  * World frame: metres, +X north, +Z east toward Fifth Avenue, +Y up; origin on the entrance axis at sidewalk grade in the plane of the pavilion's main wall face.
  * Plan positions from the floor map are taken in the canonical frame (map Z − 3.1 m, coordinator's frame correction of 2026-10-11).
  */
@@ -23,6 +25,7 @@ import {
   LANDING_Y,
   MAIN_FLOOR_Y,
   HUNT_EXTENSION_PARAPET_Y,
+  HUNT_MEDALLION_CENTRE_Y,
   MMW_CORNICE_Y,
   SECOND_FLOOR_Y,
 } from '../frame.js';
@@ -77,6 +80,12 @@ export const NICHE = { width: 1.6, sill: 6.05, top: 10.07 } as const;
 
 // --- Entablature and attic (S7 at 1:1, depth-corrected) ---------------------------------------
 export const ARCHITRAVE_TOP_Y = COLUMN_TOP_Y + 0.95;
+/**
+ * The two carved runs of a break's architrave, each from its foot to its top over the capitals: long beads parted by pairs of thin reels under the upper band, and
+ * looped leaves under the cap. Both count in the same measure along the break, fourteen to its half, with a dart, and a bead under it, at the middle (Epicgenius
+ * 2023, frame 31, at full size). Their mouldings are in ./cornice-parts.ts, the soot in their grooves in ../finish-carving.ts.
+ */
+export const BREAK_RUNS = { bead: [0.213, 0.285], leaf: [0.672, 0.858], pitch: 0.1986 } as const;
 export const FRIEZE_TOP_Y = ARCHITRAVE_TOP_Y + 0.95;
 export const CORNICE_TOP_Y = HUNT_CORNICE_TOP_Y;
 export const CORNICE_H = CORNICE_TOP_Y - FRIEZE_TOP_Y;
@@ -100,23 +109,25 @@ export const ATTIC_CORNICE_TOP_Y = 25.92;
 /** The course under the cresting: its top, and how far its face stands out from the attic's wall. */
 export const CREST_FOOT_Y = 26.23;
 export const CREST_D = 0.42;
-/** Top of the low parapet behind the crescents. */
-export const CREST_PARAPET_Y = 26.97;
+/** Top of the coping on the low parapet behind the crescents, 0.16 to 0.18 m over them as the avenue sees it (Schneider 2019, zoomed; Haklai 2012, square on). */
+export const CREST_PARAPET_Y = 27.16;
 /**
- * The uncarved blocks: half-widths, heights over the main cornice and front faces out from the wall (front-axis zoomed; the fronts from how far each
- * course's two ends shift with its depth). `stones` is the courses' count of stones and `rough` the share picked rather than dressed.
+ * The uncarved blocks: half-widths, heights over the main cornice and front faces out from the wall, from the lowest course up (front-axis zoomed: the same within
+ * 5 cm on both inner blocks; the fronts from how far each course's two ends shift with its depth). Their stones are in ./blocks.ts.
  */
 export const BLOCK = {
   back: 0.2,
-  foot: { half: 2.74, front: 2.7 },
+  foot: { half: 2.7, front: 2.7 },
   courses: [
-    { half: 2.93, front: 3.42, y0: 0.72, y1: 1.13, stones: 4, rough: 0.2 },
-    { half: 2.92, front: 3.4, y0: 1.13, y1: 1.53, stones: 6, rough: 0.5 },
-    { half: 2.4, front: 2.56, y0: 1.53, y1: 2.66, stones: 4, rough: 0.35 },
-    { half: 2.38, front: 2.52, y0: 2.66, y1: 3.12, stones: 5, rough: 0.7 },
-    { half: 1.73, front: 2.44, y0: 3.12, y1: 3.56, stones: 3, rough: 0.9 },
-    { half: 1.72, front: 2.14, y0: 3.56, y1: 3.98, stones: 3, rough: 0.2 },
-    { half: 0.65, front: 2.04, y0: 3.98, y1: 4.86, stones: 1, rough: 0 },
+    { half: 2.93, front: 3.42, y0: 0.9, y1: 1.32 },
+    { half: 2.92, front: 3.4, y0: 1.32, y1: 1.78 },
+    { half: 2.4, front: 2.52, y0: 1.78, y1: 2.33 },
+    { half: 2.43, front: 2.56, y0: 2.33, y1: 2.81 },
+    { half: 2.42, front: 2.52, y0: 2.81, y1: 3.29 },
+    { half: 1.73, front: 2.44, y0: 3.29, y1: 3.83 },
+    { half: 1.73, front: 2.2, y0: 3.83, y1: 4.09 },
+    { half: 0.69, front: 2.04, y0: 4.09, y1: 4.54 },
+    { half: 0.72, front: 2.06, y0: 4.54, y1: 4.98 },
   ],
 } as const;
 /** The attic wall's back face (the hall's roof meets it), and how far back it runs along the hall's flanks: the orthophoto shows its crest on both, and the architects' aerial photograph its coping within 3 px (exterior.md section 7). */
@@ -131,6 +142,16 @@ export const ARCH_CROWN_Y = HUNT_ARCH_CROWN_Y;
 /** Outer order: the stepped jamb and ring round the inner opening, its face set back from the wall face. */
 export const ARCH_OUTER_SPAN = 10.2;
 export const ARCH_SKIN = 0.35;
+/**
+ * The archivolt round it, outward from that opening's edge: two lines, a string of beads, and leaves under the outer fillet, which ends at `edge`. A leaf looped at
+ * its head stands over each bead and a split one over each pair of reels, `turn` of each to a radian from the crown down, 105.5 to the half circle (Epicgenius
+ * 2023, frame 31, counted over 41 degrees; Schneider 2019, zoomed, for how far off the axis each lies). The moulding is in ./arch-parts.ts, the soot in its cuts in ../finish-carving.ts.
+ */
+export const ARCH_RUNS = { lines: [0.106, 0.546], bead: [0.25, 0.327], leaf: [0.604, 0.748], edge: 0.825, turn: 105.5 / Math.PI } as const;
+/** The three lines cut round the inner order's ring, outward from its opening: a faint one, a black one, and one under the outer fillet; where that ends; and how far over the springing all three stop, on plain jambs (Epicgenius 2023, frame 31, at the central arch's north foot). */
+export const RING_RUNS = { lines: [0.18, 0.222, 0.333], edge: 0.408, foot: 0.49 } as const;
+/** The six portraits in the spandrels: their middles, off each arch's axis (front-axis zoomed) and over the ground; the radius of their string of beads and the foot and head of the ring of hearts round it (Epicgenius 2023, frames 31 and 45). */
+export const PORTRAIT = { off: 4.92, y: HUNT_MEDALLION_CENTRE_Y, string: 0.7, beads: 58, ring: [0.734, 0.877], hearts: 28 } as const;
 /** Half the clear width inside the inner order: its moulded ring and the reveal behind it stand 8 cm in from the wall's own opening. */
 export const ARCH_CLEAR_X = HUNT_ARCH_SPAN / 2 - 0.08;
 /** Doorway and window screens stand in the inner opening at this depth (floor map: piers 1.15 m proud of the bays). */

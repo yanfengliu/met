@@ -1,23 +1,28 @@
 /**
  * The columns of the front: the great order's eight, with the pilasters behind them, the two beside the doors, which a visitor passes within reach, and
  * those behind the side banners, which are seen from the rooms inside those arches.
- * Evidence: Schneider 2019 (front-axis, zoomed): 24 flutes with round ends, a bold astragal at Y 16.5 and a capital 1.53 m high over it, its two rows of
- * eight leaves tipped at 0.52 and 0.69 m, volutes 0.3 m across at its corners, an abacus with hollow sides and a flower on each; dirt lies deep between
- * the leaves. The Attic bases and the Ionic capitals keep the proportions of src/model/lib/column.ts, whose Ionic capital serves here, as do the pilasters'
- * bases and shafts of src/model/lib/pilaster.ts.
- * Every shaft is one unbroken surface from its foot to its astragal, with the round's own normals between the flutes.
+ * The round ends under the fillet show best from the landing (exterior-images.md #4). Four fine joints run round the shaft at different heights
+ * on neighbouring columns (exterior-images.md #84). The finish marks those joints across the flutes.
+ * Evidence: Schneider 2019 (front-axis, zoomed): 24 flutes with round ends, whose heads are dark and fade out over 0.4 m. Epicgenius 2023 (frame 31, square on, 236 px
+ * a metre): the great order's ring at Y 16.67, a round 0.12 m high that stands 0.1 m out over a fillet of 0.045 m, the flutes' heads 2 cm under it, and the
+ * capital 1.36 m high on it (./capitals.ts). The Attic bases and the Ionic capitals keep the proportions of src/model/lib/column.ts, whose Ionic capital serves
+ * here, as do the pilasters' bases and shafts of src/model/lib/pilaster.ts.
+ * Every shaft is one unbroken surface from its foot to its ring, with the round's own normals between the flutes.
  */
 import * as THREE from 'three';
 
 import { spiral } from '../lib/acanthus.js';
 import { cached } from '../lib/cache.js';
 import { CORINTHIAN_HEIGHT } from '../lib/capital-corinthian.js';
-import { columnParts, pilasterParts, ProfilePen } from '../lib/index.js';
+import { capitalInto } from '../lib/column.js';
+import { MeshBuilder, pilasterParts, ProfilePen } from '../lib/index.js';
 import { shaftEnds, shaftRadius, type ShaftSpec } from '../lib/shaft.js';
-import { against, seenAt } from '../lib/shown.js';
+import { against } from '../lib/shown.js';
 import { latheInto } from '../lib/sweep.js';
+import { CAPITAL_H, flatCapitalInto, greatCapitalInto } from './capitals.js';
 import { CarvedBuilder, studInto } from './carve.js';
-import { carvedGridInto, stemInto, STRANDS, voluteInto, type Vec2 } from './relief.js';
+import { shelter } from './hollow.js';
+import { stemInto, type Vec2 } from './relief.js';
 
 const Y = new THREE.Vector3(0, 1, 0);
 const v3 = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
@@ -28,20 +33,29 @@ const v3 = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3
 interface Cut {
   readonly across: number;
   readonly ends: readonly number[];
-  readonly rings: number;
+  /** Where between the flutes' two ends, as shares of the way up. */
+  readonly rings: readonly number[];
   readonly ribs: 1 | 2;
-  /** Steps over the astragal's half round. */
+  /** Steps over the ring's half round. */
   readonly roll: number;
   /** Which flutes are cut, numbered from +Z toward +X; all of them if not given. Where none is, the shaft stays round, in facets two flutes wide. */
   readonly fluted?: (k: number) => boolean;
   /** What widens over the shaft's head, up from its top, in one surface with it. */
   readonly crown?: readonly Ring[];
+  /** The great order's ring: the flutes run up to its fillet, and their heads stay dirty where the capital keeps the rain off them. */
+  readonly bold?: boolean;
 }
 const FLUTES = 24;
 const PITCH = (2 * Math.PI) / FLUTES;
 /** The share of each flute's pitch left as a flat fillet, and a flute's depth over half its width. */
 const FILLET = 0.22;
 const FLUTE_DEPTH = 0.85;
+/**
+ * How a great flute takes the light: how far its sides lean from facing straight out, in radians, held nearly to its middle. In the sun one edge throws a shade
+ * across nearly half of it (Alomía Díaz 2016, from the steps), which is finer than the sun's shadow maps draw; leaning so, that half is dark by itself, and from the
+ * avenue it stays a soft stripe where the true round would draw a hair.
+ */
+const LEAN = { most: 1.15, hold: 0.46 } as const;
 
 /** A ring of a plain round part: radius, height, and the way it faces there (out, up). */
 type Ring = readonly [r: number, y: number, out: number, up: number];
@@ -74,16 +88,20 @@ function rollRings(r: number, y0: number, y1: number, bulge: number, steps: numb
   });
 }
 
-/** A fluted shaft standing on y = `y0`: an apophyge at its foot, flutes with round ends, and the astragal at its head. */
+/** The great order's ring, metres: the height of its round and how far that stands out; the height of the fillet under it, how far that does, and how far under the fillet the flutes end. */
+const RING = { round: 0.115, bulge: 0.095, fillet: 0.045, lift: 0.045, gap: 0.045 } as const;
+
+/** A fluted shaft standing on y = `y0`: an apophyge at its foot, flutes with round ends, and the ring at its head. */
 function shaftInto(b: CarvedBuilder, spec: ShaftSpec, y0: number, cut: Cut): void {
   const [D, H] = [spec.diameter, spec.height];
-  const ends = shaftEnds(spec);
+  const lib = shaftEnds(spec);
+  const ends = cut.bold === true ? { foot: lib.foot, neck: RING.fillet, astragal: RING.round } : lib;
   const [r0, r1] = [shaftRadius(spec, 0), shaftRadius(spec, H)];
   const half = (PITCH * (1 - FILLET)) / 2;
   const reach = r0 * half;
   const start = ends.foot + 0.04 * D;
   const neck = H - ends.astragal - ends.neck;
-  const stop = neck - 0.03 * D;
+  const stop = neck - (cut.bold === true ? RING.gap : 0.03 * D);
   const isCut = (k: number): boolean => cut.fluted?.(k % FLUTES) ?? true;
   // Each flute with the one after it; of those left round, every second gives an angle.
   const kept = Array.from({ length: FLUTES }, (_, k) => k).filter((k) => isCut(k) || k % 2 === 0);
@@ -101,23 +119,27 @@ function shaftInto(b: CarvedBuilder, spec: ShaftSpec, y0: number, cut: Cut): voi
   // The flutes, and the fillets between them.
   const levels: { y: number; q: number; tilt: number }[] = [
     ...cut.ends.map((q) => ({ y: start + q * reach, q, tilt: 1 - q })),
-    ...Array.from({ length: cut.rings }, (_, k) => ({ y: start + reach + (stop - start - 2 * reach) * (0.3 + (0.7 * k) / cut.rings), q: 1, tilt: 0 })),
+    ...cut.rings.map((share) => ({ y: start + reach + (stop - start - 2 * reach) * share, q: 1, tilt: 0 })),
     ...[...cut.ends].reverse().map((q) => ({ y: stop - q * reach, q, tilt: q - 1 })),
   ];
   const rows = levels.map(({ y, q, tilt }) => {
     const r = shaftRadius(spec, y);
     const e = Math.sqrt(Math.max(0, 1 - (1 - q) * (1 - q)));
-    // Dirt settles in a flute's round foot, and hangs in its head, out of the rain.
-    const held = q < 1 || y < start + reach ? (tilt > 0 ? 0.22 : 0.16) : 0.05;
+    // Dirt settles in a flute's round foot, and hangs in its head, out of the rain: under a great capital it fades out over an arm's length.
+    const low = y < start + reach;
+    const held = cut.bold === true && !low && y > stop - reach - 0.01 ? 0.62 - 0.5 * q : low || q < 1 ? (tilt > 0 ? 0.22 : 0.16) : cut.bold === true ? 0.06 : 0.05;
     return { y: y0 + y, r, e, tilt, held, deep: reach * FLUTE_DEPTH * e * (r / r0) };
   });
   const flute = Array.from({ length: cut.across + 1 }, (_, i) => (Math.PI * i) / cut.across);
+  const joints = b.joints;
+  if (cut.bold === true) b.joints = 'drums';
   for (const { k, next, ribs } of sectors) {
     const [middle, after] = [k * PITCH, next * PITCH];
     const hollow = !isCut(k) ? [] : rows.map(({ y, r, e, tilt, held, deep }) => flute.map((phi) => {
       const a = middle - half * e * Math.cos(phi);
       const q = r - deep * Math.sin(phi);
-      const [side, out] = [Math.cos(phi) * e, Math.sin(phi) * e + 1e-6];
+      const lean = cut.bold === true ? LEAN.most * Math.sign(Math.PI / 2 - phi) * Math.abs(Math.cos(phi)) ** LEAN.hold : Math.PI / 2 - phi;
+      const [side, out] = [Math.sin(lean) * e, Math.cos(lean) * e + 1e-6];
       b.soot = held * Math.sin(phi);
       return b.vertex(q * Math.sin(a), y, q * Math.cos(a), out * Math.sin(a) + side * Math.cos(a), tilt, out * Math.cos(a) - side * Math.sin(a));
     }));
@@ -135,6 +157,7 @@ function shaftInto(b: CarvedBuilder, spec: ShaftSpec, y0: number, cut: Cut): voi
       }
     }
   }
+  b.joints = joints;
   // The head: a small fillet under a half round.
   const [bold, middle] = [0.05 * D, neck + ends.neck + ends.astragal / 2];
   if (cut.crown !== undefined) {
@@ -142,6 +165,15 @@ function shaftInto(b: CarvedBuilder, spec: ShaftSpec, y0: number, cut: Cut): voi
     const [r = r1, y = y0 + H] = over.at(-1) ?? [];
     ringsInto(b, turns, [[shaftRadius(spec, stop), y0 + stop, 1, 0], [r1, y0 + neck + ends.neck, 1, 0], ...rollRings(r1, y0 + neck + ends.neck, y0 + H, bold, cut.roll), ...over]);
     discInto(b, turns, r, y, true);
+    return;
+  }
+  if (cut.bold === true) {
+    // The shaft curves out to the fillet, pale from below; the round over it is brown, most under it (PerpetualTraveler 2022, from the landing).
+    const [y1, y2] = [y0 + neck, y0 + neck + RING.fillet];
+    const out = r1 + RING.bulge - RING.round / 2;
+    b.soot = (_x, y) => (y < y1 + 1e-6 ? 0.14 : y < y2 - 1e-6 ? 0.08 : y < y2 + 0.2 * RING.round ? 0.55 : y > y0 + H - 0.01 ? 0.25 : y < y2 + 0.6 * RING.round ? 0.16 : 0.06);
+    ringsInto(b, turns, [[shaftRadius(spec, stop), y0 + stop, 1, 0], [r1 + 0.005, y1 - 0.02, 0.9, -0.4], [r1 + RING.lift, y1, 0.3, -1], [r1 + RING.lift, y1 + 1e-3, 1, 0], [r1 + RING.lift, y2, 1, 0], ...rollRings(out, y2, y0 + H, RING.round / 2, cut.roll)]);
+    discInto(b, turns, out, y0 + H, true);
     return;
   }
   const roll = Array.from({ length: cut.roll + 1 }, (_, k): Ring => {
@@ -157,163 +189,41 @@ function shaftInto(b: CarvedBuilder, spec: ShaftSpec, y0: number, cut: Cut): voi
 /** Profiles turn at most 45 degrees between two strips of a roll or a hollow: under this they are shaded as one round. */
 const ROLL_CREASE = 50;
 
-/** An Attic base for a shaft of diameter `D`, half of it high: a square plinth, two rolls and the hollow between. Closely cut, since it stands at the eye's height. */
+/**
+ * An Attic base for a shaft of diameter `D`, half of it high: a square plinth, two rolls and the hollow between, which is cut in under the upper roll and is
+ * black in every photograph. Closely cut, since it stands at the eye's height.
+ */
 function atticInto(b: CarvedBuilder, D: number, segments: number): void {
   const half = 0.75 * D;
   b.soot = (_x, y) => (y > 0.16 * D ? 0.25 : 0.05);
   b.box([-half, 0, -half], [half, D / 6, half]);
-  const pen = new ProfilePen(0, D / 6).to(0.69 * D, D / 6).half(0, 0.125 * D, 0.06 * D, 5).to(0.66 * D, 0.2917 * D).to(0.66 * D, 0.3125 * D)
-    .half(-0.02 * D, 0.0833 * D, -0.045 * D, 4).to(0.64 * D, 0.4167 * D).to(0.61 * D, 0.4167 * D).half(0, 0.0833 * D, 0.05 * D, 4).to(0, 0.5 * D);
-  // The hollow holds dirt, and the rolls' tops a little; their faces are washed.
-  b.soot = (_x, y) => (y > 0.3 * D && y < 0.41 * D ? 0.4 : y > 0.26 * D && y < 0.3 * D ? 0.25 : 0.06);
-  latheInto(b, pen.close(), { segments, profileCreaseDeg: ROLL_CREASE });
+  const pen = new ProfilePen(0, D / 6).to(0.69 * D, D / 6).half(0, 0.125 * D, 0.06 * D, 5).to(0.665 * D, 0.2917 * D).to(0.665 * D, 0.3125 * D).to(0.645 * D, 0.3125 * D)
+    .half(-0.025 * D, 0.0833 * D, -0.055 * D, 4).to(0.645 * D, 0.3958 * D).to(0.645 * D, 0.4167 * D).to(0.61 * D, 0.4167 * D).half(0, 0.0833 * D, 0.05 * D, 4).to(0, 0.5 * D);
+  const profile = pen.close();
+  // The rolls' tops hold a little dirt; their faces are washed.
+  b.soot = (_x, y) => (y > 0.314 * D && y < 0.394 * D ? 0.6 : y > 0.26 * D && y < 0.3 * D ? 0.2 : 0.03);
+  b.section = shelter(profile, { reach: 0.14 * D, spare: 0.12, gain: 2.2 });
+  latheInto(b, profile, { segments, profileCreaseDeg: ROLL_CREASE });
+  b.section = undefined;
 }
 
 // --- The great order ----------------------------------------------------------------------------
-
-/** A leaf's section from side to side over its ribbed face, then back behind it: shares of its half-width and depth. */
-const LEAF: readonly Vec2[] = [[1, 0], [0.64, 0.75], [0.3, 0.1], [0, 1], [-0.3, 0.1], [-0.64, 0.75], [-1, 0], [-0.45, -0.55], [0.45, -0.55]];
-/** Stations up a leaf and over its curling tip: out from the axis, up from the astragal, half its width, its ribs' depth. */
-type Leaf = readonly (readonly [r: number, y: number, w: number, d: number])[];
-const LOWER: Leaf = [[0.655, 0, 0.235, 0.045], [0.68, 0.2, 0.25, 0.06], [0.705, 0.36, 0.225, 0.06], [0.775, 0.495, 0.215, 0.05], [0.86, 0.53, 0.15, 0.05], [0.9, 0.465, 0.115, 0.045], [0.865, 0.41, 0.04, 0.03]];
-const UPPER: Leaf = [[0.65, 0.28, 0.2, 0.025], [0.7, 0.46, 0.235, 0.06], [0.735, 0.58, 0.215, 0.055], [0.815, 0.685, 0.2, 0.05], [0.905, 0.7, 0.14, 0.05], [0.94, 0.635, 0.105, 0.045], [0.9, 0.575, 0.04, 0.03]];
-
-/** One acanthus leaf that faces the angle `turn`, from +Z toward +X, on a bell whose axis stands at (x, z); `section` is its cut from side to side. */
-function acanthusInto(b: CarvedBuilder, leaf: Leaf, turn: number, x = 0, z = 0, section: readonly Vec2[] = LEAF): void {
-  const [out, side] = [v3(Math.sin(turn), 0, Math.cos(turn)), v3(Math.cos(turn), 0, -Math.sin(turn))];
-  const at = (k: number): THREE.Vector3 => {
-    const [r, y] = leaf[Math.min(leaf.length - 1, Math.max(0, k))] ?? [0, 0];
-    return v3(x, 0, z).addScaledVector(out, r).setY(y);
-  };
-  // Its ends are fans about a point inside the section, off a flat back.
-  const middle = section.reduce((sum, [, h]) => sum + h, 0) * (0.4 / section.length);
-  const middles: THREE.Vector3[] = [];
-  const rows = leaf.map(([, , w, d], k) => {
-    const along = at(k + 1).sub(at(k - 1)).normalize();
-    const face = new THREE.Vector3().crossVectors(side, along);
-    middles.push(at(k).addScaledVector(face, middle * d));
-    return section.map(([u, h]) => at(k).addScaledVector(side, u * w).addScaledVector(face, h * d));
-  });
-  const ring = (p: THREE.Vector3 | undefined): THREE.Vector3[] => section.map(() => (p ?? out).clone());
-  carvedGridInto(b, [ring(middles[0]), ...rows, ring(middles.at(-1))], { wrapU: true, flip: true, soot: 0.07, gain: 1.1 });
-}
-
-/** The abacus seen from above: hollow sides between cut corners, `s` its size. */
-function abacusRow(y: number, s: number): THREE.Vector3[] {
-  const steps = [0.86, 0.5, 0, -0.5, -0.86];
-  return [0, 1, 2, 3].flatMap((q) => steps.map((x) => {
-    const z = 0.77 + 0.17 * (x / 0.86) ** 2;
-    const [c, n] = [Math.cos((q * Math.PI) / 2), Math.sin((q * Math.PI) / 2)];
-    return v3(s * (x * c - z * n), y, s * (z * c + x * n));
-  }));
-}
-
-/** The great order's capital on the astragal at y = 0, for a shaft 0.645 m in radius there. */
-function greatCapitalInto(b: CarvedBuilder): void {
-  // Everything that looks down is brown with soot, and the bell behind the leaves is black with it (entrance-up).
-  const held = [b.grime, b.under] as const;
-  [b.grime, b.under] = [0.2, 0.6];
-  b.soot = (_x, y) => (y < 0.1 ? 0.12 : y < 1 ? 0.7 : 0.45);
-  const bell = new ProfilePen(0, 0).to(0.645, 0).to(0.65, 0.5).to(0.68, 0.85).to(0.75, 1.1).to(0.83, 1.24).to(0.83, 1.27).to(0, 1.27);
-  latheInto(b, bell.close(), { segments: 16, profileCreaseDeg: 40 });
-  for (let k = 0; k < 8; k++) {
-    acanthusInto(b, LOWER, ((k + 0.5) * Math.PI) / 4);
-    acanthusInto(b, UPPER, (k * Math.PI) / 4);
-  }
-  for (let q = 0; q < 4; q++) {
-    const mark = b.vertexCount;
-    for (const s of [1, -1] as const) {
-      // A stem leaves the leaves, leans out and winds into the corner's volute; a smaller one winds inward.
-      stemInto(b, [v3(s * 0.17, 0.72, 0.7), v3(s * 0.23, 0.9, 0.73), v3(s * 0.36, 1.08, 0.75), v3(s * 0.52, 1.225, 0.76), v3(s * 0.67, 1.24, 0.77)], (k) => [0.05, 0.06, 0.055, 0.05, 0.045][k] ?? 0.05, STRANDS);
-      const turned = b.vertexCount;
-      voluteInto(b, 0, 0, 0, 0.165, 0.1, s === 1 ? 1 : -1, { spokes: 10, start: Math.PI / 2, backShows: true });
-      b.transform(turned, new THREE.Matrix4().makeRotationY((s * Math.PI) / 7).setPosition(s * 0.66, 1.115, 0.7));
-      voluteInto(b, s * 0.115, 1.12, 0.74, 0.085, 0.1, s === 1 ? -1 : 1, { spokes: 8, start: Math.PI / 2, backShows: true });
-    }
-    // Between the inner volutes a palmette climbs to the flower on the abacus.
-    b.soot = 0.12;
-    studInto(b, v3(0, 0.92, 0.74), v3(1, 0, 0), Y, 0.1, 0.2, 0.11, 6, { sink: 0.06, backShows: true });
-    b.soot = 0.18;
-    studInto(b, v3(0, 1.38, 0.76), v3(1, 0, 0), Y, 0.14, 0.15, 0.13, 8, { sink: 0.06, lean: 0.5 });
-    studInto(b, v3(0, 1.22, 0.77), v3(1, 0, 0), Y, 0.055, 0.11, 0.09, 6, { sink: 0.06 });
-    b.transform(mark, new THREE.Matrix4().makeRotationY((q * Math.PI) / 2));
-    // Behind the volutes a leaf reaches out under the corner.
-    b.soot = 0.4;
-    const horn = b.vertexCount;
-    b.box([-0.09, 0.98, 0.6], [0.09, 1.27, 0.98]);
-    b.transform(horn, new THREE.Matrix4().makeRotationY(((q + 0.5) * Math.PI) / 2));
-  }
-  b.soot = (_x, y) => (y > 1.52 ? 0.8 : y > 1.38 ? 0.12 : 0.2);
-  const [foot, top] = [abacusRow(1.26, 0.93), abacusRow(1.53, 1)];
-  carvedAbacus(b, [foot, abacusRow(1.3, 0.94), abacusRow(1.4, 0.99), abacusRow(1.41, 1.01), abacusRow(1.52, 1.01), top]);
-  [b.grime, b.under] = held;
-}
-
-function carvedAbacus(b: CarvedBuilder, rows: readonly THREE.Vector3[][]): void {
-  b.grid(rows, { wrapU: true, flat: true, flip: true });
-  const [low, high] = [rows[0] ?? [], rows.at(-1) ?? []];
-  b.planar([...low].map((p) => [p.x, p.z] as const).reverse(), [], v3(0, low[0]?.y ?? 0, 0), v3(1, 0, 0), v3(0, 0, 1));
-  b.planar(high.map((p) => [p.x, -p.z] as const).reverse(), [], v3(0, high[0]?.y ?? 0, 0), v3(1, 0, 0), v3(0, 0, -1));
-}
-
-/** Height of the great capital from the astragal to the abacus's top. */
-const CAPITAL_H = 1.53;
 
 /** A great column, `D` across at its foot, in one piece: base, shaft and capital, `height` in all. Origin at the middle of its plinth's foot. */
 export function greatColumn(D: number, upper: number, height: number): THREE.BufferGeometry {
   return cached('hunt-great-column', { D, upper, height }, () => {
     const b = new CarvedBuilder();
     b.joints = 'none';
-    atticInto(b, D, 48);
+    atticInto(b, D, 40);
     const shaft = height - D / 2 - CAPITAL_H;
-    shaftInto(b, { diameter: D, height: shaft, taper: upper / D, fluted: true, flutes: FLUTES, detail: 'medium' }, D / 2, { across: 3, ends: [0, 0.2, 0.55, 1], rings: 2, ribs: 1, roll: 2 });
+    // The quarters at the two ends of a flute turn 45 degrees at a time. Keep the ring just below the top where the soot fades.
+    shaftInto(b, { diameter: D, height: shaft, taper: upper / D, fluted: true, flutes: FLUTES, detail: 'medium' }, D / 2, { across: 3, ends: [0, 1 - Math.SQRT1_2, 1], rings: [0.55, 0.965], ribs: 1, roll: 4, bold: true });
     const mark = b.vertexCount;
     greatCapitalInto(b);
     b.transform(mark, new THREE.Matrix4().makeTranslation(0, height - CAPITAL_H, 0));
-    // Whole: leaving out what no one sees of it takes 16 ms at the start and spares 2,368 triangles in all.
+    // Keep the column whole. The eight instances share these vertices and the cuts in the leaves depend on their UV coordinates.
     return b.build();
   });
-}
-
-/**
- * The great capital flattened against the wall for a pilaster `half` wide each side and standing `front` out: three leaves under four, the outer two turned
- * to the corners, with the same stems, volutes and hollow abacus. Origin on the wall's face at the neck.
- */
-function flatCapitalInto(b: CarvedBuilder, half: number, front: number): void {
-  const block = (y: number, x: number, z: number): THREE.Vector3[] => [v3(-x, y, 0), v3(-x, y, z), v3(x, y, z), v3(x, y, 0)];
-  const slab = (rows: readonly THREE.Vector3[][]): void => {
-    b.grid(rows, { wrapU: true, flat: true });
-    b.polygon([...(rows[0] ?? [])].reverse());
-    b.polygon(rows.at(-1) ?? []);
-  };
-  b.soot = (_x, y) => (y < 0.1 ? 0.12 : 0.4);
-  slab([block(0, half, front), block(0.85, half + 0.03, front + 0.03), block(1.1, half + 0.1, front + 0.1), block(1.27, half + 0.16, front + 0.16)]);
-  const section = LEAF.slice(0, 7);
-  // The leaves' radii are measured from the round bell's axis; here the bell is flat, its face `front` out.
-  const z = front - 0.645;
-  for (const x of [-0.47, 0, 0.47]) acanthusInto(b, LOWER, 0, x, z, section);
-  for (const s of [-1, 1]) {
-    acanthusInto(b, UPPER, 0, s * 0.24, z, section);
-    acanthusInto(b, UPPER, (s * Math.PI) / 4, s * (half - 0.62 * Math.SQRT1_2), front - 0.62 * Math.SQRT1_2, section);
-  }
-  for (const s of [1, -1] as const) {
-    stemInto(b, [v3(s * 0.2, 0.72, front + 0.08), v3(s * 0.27, 0.9, front + 0.12), v3(s * 0.42, 1.08, front + 0.16), v3(s * 0.6, 1.225, front + 0.19), v3(s * 0.76, 1.24, front + 0.2)], (k) => [0.05, 0.06, 0.055, 0.05, 0.045][k] ?? 0.05, STRANDS);
-    const turned = b.vertexCount;
-    voluteInto(b, 0, 0, 0, 0.165, 0.1, s === 1 ? 1 : -1, { spokes: 10, start: Math.PI / 2, backShows: true });
-    b.transform(turned, new THREE.Matrix4().makeRotationY((s * Math.PI) / 7).setPosition(s * 0.78, 1.115, front + 0.14));
-    voluteInto(b, s * 0.13, 1.12, front + 0.15, 0.085, 0.1, s === 1 ? -1 : 1, { spokes: 8, start: Math.PI / 2, backShows: true });
-  }
-  b.soot = (_x, y) => (y > 1.52 ? 0.8 : y > 1.38 ? 0.12 : 0.2);
-  const cover = (y: number, s: number): THREE.Vector3[] => [v3(-0.95 * s, y, 0), ...[-0.95, -0.55, 0, 0.55, 0.95].map((x) => v3(x * s, y, front + s * (0.19 + 0.17 * (x / 0.95) ** 2))), v3(0.95 * s, y, 0)];
-  const rows = [cover(1.26, 0.93), cover(1.4, 0.99), cover(1.41, 1.01), cover(1.52, 1.01), cover(CAPITAL_H, 1)];
-  b.grid(rows, { wrapU: true, flat: true });
-  for (const [row, up] of [[rows[0] ?? [], false], [rows.at(-1) ?? [], true]] as const) {
-    const [u, w] = [v3(1, 0, 0), v3(0, 0, up ? -1 : 1)];
-    const outline = row.map((p) => [p.x, up ? -p.z : p.z] as const);
-    b.planar(up ? outline : outline.reverse(), [], v3(0, row[0]?.y ?? 0, 0), u, w);
-  }
-  b.soot = 0.18;
-  studInto(b, v3(0, 1.38, front + 0.18), v3(1, 0, 0), Y, 0.14, 0.15, 0.13, 8, { sink: 0.06, lean: 0.5 });
 }
 
 /** The pilaster behind each great column, in one piece, its capital dirty where the column's own shelters it. Origin at its foot on the wall's face. */
@@ -321,7 +231,7 @@ export function greatPilaster(width: number, height: number, projection: number)
   return cached('hunt-great-pilaster', { width, height, projection }, () => {
     const b = new CarvedBuilder();
     b.joints = 'none';
-    // The library's base and shaft, ended where the column's own astragal stands; its capital is a little higher than the front's.
+    // The library's base and shaft, ended where the column's own ring stands; its capital is higher than the front's.
     const parts = pilasterParts({ width, height: height + (CORINTHIAN_HEIGHT * width - CAPITAL_H), projection, detail: 'low' });
     b.soot = 0.04;
     if (parts.base !== undefined) b.append(parts.base);
@@ -343,17 +253,18 @@ export function doorColumn(D: number, height: number): THREE.BufferGeometry {
   return cached('hunt-door-column', { D, height }, () => {
     const b = new CarvedBuilder();
     b.joints = 'none';
-    const lib = columnParts({ order: 'ionic', diameter: D, height, detail: 'medium' });
+    // Only the capital comes from the library. The shaft and base are cut here to match the great order.
+    const capital = new MeshBuilder();
+    capitalInto(capital, 'ionic', D * (5 / 6), D, 'medium', height - 0.36 * D);
     atticInto(b, D, 56);
     const fluted = (k: number): boolean => Math.abs(k - FLUTES / 2) > 1;
-    shaftInto(b, { diameter: D, height: height - 0.86 * D, taper: 5 / 6, fluted: true, flutes: FLUTES, detail: 'medium' }, D / 2, { across: 4, ends: [0, 0.12, 0.4, 1], rings: 2, ribs: 2, roll: 4, fluted });
+    shaftInto(b, { diameter: D, height: height - 0.86 * D, taper: 5 / 6, fluted: true, flutes: FLUTES, detail: 'medium' }, D / 2, { across: 4, ends: [0, 0.12, 0.4, 1], rings: [0.3, 0.65], ribs: 2, roll: 4, fluted });
     b.soot = (x, y, z) => (y < height - 0.1 * D && Math.hypot(x, z) < 0.47 * D ? 0.3 : 0.08);
-    b.append(lib.capital);
+    b.append(capital);
     // The scrolls' and their eyes' flat backs lie in the rolls between them, up to where they rise over the rolls' tops; the abacus's back is on the pier.
     const rolls = [0, height - 0.25 * D] as const;
-    const bare = against(b.build(), ['-z', 0.297 * D, undefined, rolls], ['+z', -0.297 * D, undefined, rolls], ['-z', 0.291 * D], ['+z', -0.291 * D], ['-z', -0.56 * D]);
-    // Visitors walk right past it, on the floor or a step or two lower outside, and look across at its head from the balcony over the hall.
-    return seenAt(bare, { eyes: 1.6, out: 0.3 }, { eyes: 1.1, out: 0.3 }, { eyes: 8.4, out: 6 });
+    // Keep the rest whole. Visitors can pass within a hand's breadth, and thinning the pair saves only 2,268 triangles.
+    return against(b.build(), ['-z', 0.297 * D, undefined, rolls], ['+z', -0.297 * D, undefined, rolls], ['-z', 0.291 * D], ['+z', -0.291 * D], ['-z', -0.56 * D]);
   });
 }
 
@@ -386,7 +297,7 @@ export function hallColumn(D: number, height: number): THREE.BufferGeometry {
       return [neck + 0.1 * D * q, 0.14 * D * (1 - c), q / 0.1, -c / 0.14];
     });
     const fluted = (k: number): boolean => k <= 6 || k >= FLUTES - 6;
-    shaftInto(b, { diameter: D, height: foot - D / 2, taper: 5 / 6, fluted: true, flutes: FLUTES, detail: 'medium' }, D / 2, { across: 3, ends: [0, 0.4, 1], rings: 1, ribs: 1, roll: 3, fluted, crown });
+    shaftInto(b, { diameter: D, height: foot - D / 2, taper: 5 / 6, fluted: true, flutes: FLUTES, detail: 'medium' }, D / 2, { across: 3, ends: [0, 0.4, 1], rings: [0.3], ribs: 1, roll: 3, fluted, crown });
     const mark = b.vertexCount;
     for (const a of [-0.5, 0, 0.5]) {
       const out = v3(Math.sin(a), 0, Math.cos(a));

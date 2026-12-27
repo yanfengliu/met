@@ -2,8 +2,8 @@
  * The dressed stone between and under the paired columns: the pedestals the visitor passes on the landing, the round-headed niches with their arches and
  * impost bands, and the string courses, tablet and framed panel over them; the wall's banded ends beyond the outer pairs; then the bands and frames of the
  * lower flanks.
- * Evidence: Schneider 2019 (front-axis, zoomed), each height and width read at its own depth: a pedestal's base course 6.95 m wide and 0.3 m high, a dark
- * recess and a round moulding, a hollow slope up to a die of two courses, and the course the columns' plinths stand on; niches 1.6 m wide with their floor at
+ * Schneider 2019 (exterior-images.md #1) shows a pedestal's base course 6.94 m wide and 0.33 m high, a dark gap and thin roll, then a slope up to a die
+ * of two courses and the course the columns' plinths stand on. At the plane of the wall the niches are 1.6 m wide with their floor at
  * Y 6.05 and crown at 10.07, an impost band at 8.72 to 9.17 that runs on round the curve; a thin moulding at 12.1, an eared tablet, a string course at 13.05
  * to 13.27, a panel in a frame from 13.5 to 16.35 and a small roll at 16.75. The niches stay empty (docs/research/exterior.md, H13).
  */
@@ -33,6 +33,7 @@ import {
   WALL_END_BAND,
   WALL_END_W,
 } from './dims.js';
+import { sweepSooted } from './hollow.js';
 import { carvedGridInto, stemInto, STRANDS, voluteInto, type Vec2 } from './relief.js';
 
 const v3 = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
@@ -43,22 +44,24 @@ const round = (half: number, front: number, y = 0): V3[] => [[-half, y, 0], [-ha
 /** For a moulding let into what it runs along, with its ends against something: neither shows. Its profile ends where its back starts. */
 const LET_IN = { caps: false, omit: [-1] } as const;
 
-/** One pedestal under a pair of columns. Origin on the landing at the middle of its back, on the wall's face. */
+/**
+ * One pedestal under a pair of columns: a plinth 0.33 m high, over it a black gap, a thin roll and a slope that rises to the die, all of it washed pale by
+ * the rain, a die of two courses, and the course the columns' own plinths stand on, flush with it (Schneider 2019 at full size). Origin on the landing at the
+ * middle of its back, on the wall's face.
+ */
 export function pedestal(): THREE.BufferGeometry {
   return cached('hunt-pedestal', {}, () => {
     const b = new CarvedBuilder();
     const [half, front, top] = [PEDESTAL_DIE_W / 2, PEDESTAL_DIE_FRONT_Z, PEDESTAL_TOP_Y - LANDING];
-    const base = new ProfilePen(-0.06, 0).to(0.32, 0).to(0.32, 0.27).to(0.285, 0.29).to(0.285, 0.33).half(0, 0.1, 0.055, 4).to(0.27, 0.44).quarter(-0.21, 0.13, false, 4).to(0.05, 0.58).to(0.05, 0.6).to(-0.06, 0.6).close();
+    const base = new ProfilePen(-0.06, 0).to(0.32, 0).to(0.32, 0.31).to(0.305, 0.325).to(0.17, 0.325).to(0.17, 0.375).to(0.26, 0.375).half(0, 0.08, 0.04, 4).to(0.255, 0.465)
+      .to(0.12, 0.5).quarter(-0.09, 0.07, false, 3).to(0, 0.6).to(-0.06, 0.6).close();
     b.joints = 'upright';
-    // The hollow slope holds the street's dirt; so do the recess under the roll and the roll's top.
-    b.soot = (_x, y) => (y < 0.26 ? 0.1 : y < 0.34 ? 0.75 : y < 0.45 ? 0.22 : y < 0.57 ? 0.5 : 0.25);
-    // Its roll and hollow turn by 45 degrees a strip at most, and are shaded round. Every moulding's back is in the block it goes round, and its ends on the wall.
-    sweepInto(b, base, round(half, front), { profileCreaseDeg: 50, ...LET_IN });
+    b.soot = (_x, y) => (y < 0.3 ? 0.14 : 0.03);
+    // Its roll and hollow are shaded round. Every moulding's back is in the block it goes round, and its ends on the wall.
+    sweepSooted(b, base, round(half, front), { profileCreaseDeg: 50, line: 0.02, spare: 0.14, ...LET_IN });
     b.joints = 'all';
     b.soot = 0;
-    b.box([-half, 0.02, 0], [half, 1.39, front], ['-z']);
-    // The columns' course stands a little back, so the die's top shows as a pale ledge.
-    b.box([-half + 0.03, 1.35, 0], [half - 0.03, top, front - 0.03], ['-z']);
+    b.box([-half, 0.02, 0], [half, top, front], ['-z']);
     // On the wall between them the pilasters' plinths join.
     b.soot = 0.12;
     b.box([-0.95, top - 0.02, 0], [0.95, top + PILASTER_W / 6, PILASTER_P + PILASTER_W / 4], ['-z']);
@@ -67,12 +70,12 @@ export function pedestal(): THREE.BufferGeometry {
     b.box([-0.6, top - 0.02, 0], [0.6, top + 0.09, 1.2], ['-z']);
     b.soot = 0.04;
     b.box([-0.43, top + 0.08, 0], [0.43, top + 0.95, 1.03], ['-z']);
-    const foot = new ProfilePen(-0.05, 0).to(0.09, 0).to(0.09, 0.03).quarter(-0.06, 0.08, false, 3).to(0.03, 0.13).to(-0.05, 0.13).close();
-    const cap = new ProfilePen(-0.05, 0).to(0.02, 0).half(0, 0.04, 0.012, 2).quarter(0.09, 0.09, false, 3).to(0.13, 0.13).to(0.15, 0.15).to(0.15, 0.24).to(0.1, 0.27).to(-0.05, 0.28).close();
+    const foot = new ProfilePen(-0.05, 0).to(0.09, 0).to(0.09, 0.03).to(0.07, 0.032).to(0.07, 0.045).quarter(-0.04, 0.065, false, 3).to(0.03, 0.13).to(-0.05, 0.13).close();
+    const cap = new ProfilePen(-0.05, 0).to(0.02, 0).half(0, 0.04, 0.012, 2).to(0.005, 0.042).to(0.005, 0.06).quarter(0.1, 0.07, false, 3).to(0.13, 0.13).to(0.115, 0.132).to(0.115, 0.15).to(0.15, 0.155).to(0.15, 0.24).to(0.1, 0.27).to(-0.05, 0.28).close();
     b.soot = (_x, y) => (y > top + 1.1 ? 0.35 : 0.06);
-    sweepInto(b, foot, round(0.43, 1.03, top + 0.09), LET_IN);
+    sweepSooted(b, foot, round(0.43, 1.03, top + 0.09), LET_IN);
     // The cap stands a centimetre over the die's top.
-    sweepInto(b, cap, round(0.43, 1.03, top + 0.87), { caps: false });
+    sweepSooted(b, cap, round(0.43, 1.03, top + 0.87), { caps: false, wall: 0 });
     b.box([-0.45, top + 0.9, 0], [0.45, top + 1.14, 1.05], ['-z']);
     return b.build();
   });
@@ -115,8 +118,8 @@ function nicheShell(b: CarvedBuilder): void {
 
 /** A flat moulded border round a rectangle, from its inner edge out: a fillet, a hollow and a raised outer band. */
 function frameInto(b: CarvedBuilder, x: number, y0: number, y1: number, width: number, height: number): void {
-  const section = new ProfilePen(-0.01, 0).to(width, 0).to(width, height).to(0.62 * width, height).quarter(-0.36 * width, -0.55 * height, false, 2).to(0.12 * width, 0.45 * height).to(-0.01, 0.3 * height).close();
-  sweepInto(b, section, [[x, y0, 0], [x, y1, 0], [-x, y1, 0], [-x, y0, 0]], { up: [0, 0, 1], closed: true, omit: [0] });
+  const section = new ProfilePen(-0.01, 0).to(width, 0).to(width, height).to(0.62 * width, height).to(0.6 * width, 0.35 * height).to(0.46 * width, 0.3 * height).to(0.44 * width, 0.62 * height).quarter(-0.26 * width, -0.4 * height, false, 2).to(0.05 * width, 0.22 * height).to(0.04 * width, 0.05 * height).to(-0.01, 0.05 * height).close();
+  sweepSooted(b, section, [[x, y0, 0], [x, y1, 0], [-x, y1, 0], [-x, y0, 0]], { up: [0, 0, 1], closed: true, omit: [0], floor: 0, reach: 0.15 });
 }
 
 /** All the stone on the wall between two columns, from the niche to the roll under the capitals. Origin on the wall's face at grade, midway. */
@@ -129,16 +132,16 @@ export function pierDressing(): THREE.BufferGeometry {
     const spring = NICHE.top - r;
     const reach = 1.24;
     // The impost band from pilaster to niche, round the curve and out again.
-    const band = new ProfilePen(-0.03, 0).to(0.03, 0).to(0.03, 0.05).to(0.045, 0.06).to(0.045, 0.19).to(0.06, 0.2).quarter(0.05, 0.08, true, 2).to(0.115, 0.3).to(0.115, 0.41).to(0.09, 0.44).to(-0.03, 0.45).close();
+    const band = new ProfilePen(-0.03, 0).to(0.035, 0).to(0.035, 0.05).to(0.015, 0.055).to(0.015, 0.08).to(0.045, 0.085).to(0.045, 0.19).to(0.03, 0.195).to(0.03, 0.225).to(0.06, 0.23).quarter(0.05, 0.06, true, 2).to(0.095, 0.29).to(0.095, 0.31).to(0.125, 0.315).to(0.125, 0.41).to(0.09, 0.44).to(-0.03, 0.45).close();
     const turns = 12;
     const curve = Array.from({ length: turns + 1 }, (_, i): V3 => [-r * Math.cos((Math.PI * i) / turns), 8.72, -r * Math.sin((Math.PI * i) / turns)]);
-    b.soot = (_x, y) => (y > 9.14 ? 0.55 : y > 8.9 ? 0.16 : 0.08);
-    sweepInto(b, band, [[-reach, 8.72, 0], ...curve, [reach, 8.72, 0]], LET_IN);
+    b.soot = (_x, y) => (y > 9.14 ? 0.55 : 0.06);
+    sweepSooted(b, band, [[-reach, 8.72, 0], ...curve, [reach, 8.72, 0]], { ...LET_IN, wall: 0, reach: 0.2 });
     // The arch: a flat ring with a raised edge, standing on the band.
-    const ring = new ProfilePen(-0.02, 0).to(0.36, 0).to(0.36, 0.075).to(0.31, 0.1).to(0.29, 0.06).to(0, 0.055).to(-0.02, 0.04).close();
+    const ring = new ProfilePen(-0.02, 0).to(0.36, 0).to(0.36, 0.085).to(0.32, 0.105).to(0.31, 0.05).to(0.285, 0.04).to(0.28, 0.065).to(0, 0.06).to(-0.02, 0.04).close();
     const mark = b.vertexCount;
-    b.soot = (x, y, z) => (Math.hypot(x, Math.max(0, y)) > r + 0.3 && z > 0.05 && y > 0.4 ? 0.4 : 0.07);
-    sweepInto(b, ring, archPath(r, 9.17 - spring, 20), { up: [0, 0, 1], omit: [0] });
+    b.soot = (x, y, z) => (Math.hypot(x, Math.max(0, y)) > r + 0.3 && z > 0.07 && y > 0.4 ? 0.3 : 0.05);
+    sweepSooted(b, ring, archPath(r, 9.17 - spring, 20), { up: [0, 0, 1], omit: [0], floor: 0, reach: 0.2 });
     b.transform(mark, new THREE.Matrix4().makeTranslation(0, spring, 0));
     // Its key: a bracket that widens upward and curls over into two volutes, a leaf down its face.
     b.soot = 0.08;
@@ -148,9 +151,11 @@ export function pierDressing(): THREE.BufferGeometry {
     // The moulding at 12.1, the eared tablet and the string course.
     b.joints = 'upright';
     const line = (y: number): V3[] => [[-reach, y, 0], [reach, y, 0]];
-    sweepInto(b, new ProfilePen(-0.02, 0).to(0.03, 0).to(0.045, 0.02).to(0.045, 0.05).to(-0.02, 0.07).close(), line(12.06), { omit: [-1] });
-    b.soot = (_x, y) => (y > 13.24 ? 0.7 : 0.1);
-    sweepInto(b, new ProfilePen(-0.02, 0).to(0.03, 0).to(0.03, 0.05).quarter(0.05, 0.06, true, 2).to(0.13, 0.12).to(0.13, 0.2).to(0.1, 0.22).to(-0.02, 0.23).close(), line(13.05), { omit: [-1] });
+    // Each stands out over the wall far enough to draw a dark line under itself.
+    b.soot = 0.04;
+    sweepSooted(b, new ProfilePen(-0.02, -0.02).to(0.02, -0.02).to(0.02, 0.01).to(0.075, 0.012).to(0.075, 0.05).to(-0.02, 0.08).close(), line(12.06), { omit: [-1], wall: 0, reach: 0.15 });
+    b.soot = (_x, y) => (y > 13.24 ? 0.7 : 0.06);
+    sweepSooted(b, new ProfilePen(-0.02, 0).to(0.035, 0).to(0.035, 0.045).to(0.02, 0.05).to(0.02, 0.07).quarter(0.07, 0.05, true, 2).to(0.145, 0.122).to(0.145, 0.2).to(0.1, 0.22).to(-0.02, 0.23).close(), line(13.05), { omit: [-1], wall: 0, reach: 0.2 });
     b.joints = 'none';
     b.soot = 0.07;
     b.box([-0.9, 12.4, -0.02], [0.9, 12.85, 0.035], ['-z']);
@@ -160,7 +165,7 @@ export function pierDressing(): THREE.BufferGeometry {
     frameInto(b, 0.86, -1.21, 1.21, 0.2, 0.07);
     b.transform(up, new THREE.Matrix4().makeTranslation(0, 14.93, 0));
     b.box([-0.78, 13.8, -0.02], [0.78, 16.06, 0.06], ['-z']);
-    sweepInto(b, new ProfilePen(-0.02, 0).to(0.02, 0).half(0, 0.07, 0.03, 3).to(0.02, 0.1).to(-0.02, 0.11).close(), line(16.7), { omit: [-1] });
+    sweepSooted(b, new ProfilePen(-0.02, -0.02).to(0.015, -0.02).to(0.015, 0.005).to(0.03, 0.005).half(0, 0.07, 0.035, 3).to(0.015, 0.078).to(0.015, 0.1).to(-0.02, 0.11).close(), line(16.7), { omit: [-1], wall: 0, reach: 0.15 });
     return b.build();
   });
 }
@@ -192,7 +197,8 @@ export function wallEnd(foot: number): THREE.BufferGeometry {
       b.planar([[0, foot], [w, foot], [w, top], [0, top]], levels.map((y): Vec2[] => [[from, y], [to, y], [to, y + high], [from, y + high]]), at(0, 0, 0), axis, up);
       for (const y of levels) {
         const loop = (into: number): THREE.Vector3[] => [at(from, y, into), at(to, y, into), at(to, y + high, into), at(from, y + high, into)];
-        b.soot = 0.3;
+        // Black in the photograph, as the podium's.
+        b.soot = 0.8;
         b.grid([loop(0), loop(deep)], { wrapU: true, flat: true });
         b.polygon(loop(deep));
         b.soot = 0;
@@ -204,8 +210,8 @@ export function wallEnd(foot: number): THREE.BufferGeometry {
     b.polygon(high4);
     b.joints = 'upright';
     b.soot = (_x, y) => (y > ARCHITRAVE_TOP_Y - 0.04 ? 0.6 : 0.1);
-    const cap = new ProfilePen(-0.03, 0).to(0.03, 0).to(0.035, 0.02).quarter(0.12, 0.09, true, 2).to(0.215, 0.115).to(0.24, 0.13).to(0.24, 0.22).to(0.2, 0.24).to(-0.03, 0.25).close();
-    sweepInto(b, cap, [[-w, ARCHITRAVE_TOP_Y - 0.24, 0], [0, ARCHITRAVE_TOP_Y - 0.24, 0], [0, ARCHITRAVE_TOP_Y - 0.24, -w]], LET_IN);
+    const cap = new ProfilePen(-0.03, 0).to(0.03, 0).to(0.03, 0.02).to(0.015, 0.022).to(0.015, 0.045).quarter(0.13, 0.065, true, 2).to(0.17, 0.112).to(0.17, 0.135).to(0.24, 0.14).to(0.24, 0.22).to(0.2, 0.24).to(-0.03, 0.25).close();
+    sweepSooted(b, cap, [[-w, ARCHITRAVE_TOP_Y - 0.24, 0], [0, ARCHITRAVE_TOP_Y - 0.24, 0], [0, ARCHITRAVE_TOP_Y - 0.24, -w]], { ...LET_IN, wall: 0, reach: 0.2 });
     return b.build();
   });
 }

@@ -6,6 +6,7 @@
  */
 import * as THREE from 'three';
 
+import { LEAF, leafMark, type LeafKind } from '../finish-carving.js';
 import { studInto, type CarvedBuilder } from './carve.js';
 
 export type Vec2 = readonly [number, number];
@@ -72,6 +73,75 @@ export function carvedGridInto(b: CarvedBuilder, rows: Rows, options: CarveOptio
 }
 
 /**
+ * A smooth grid whose dirt is told vertex by vertex, for carving too fine to find its own. Its `pierced` cells were drilled: each is black right up to its edges,
+ * where a vertex shared with its neighbours would only fade.
+ */
+export function stainedGridInto(b: CarvedBuilder, rows: Rows, soot: (i: number, j: number) => number, options: { wrapU?: boolean; flip?: boolean; pierced?: (i: number, j: number) => boolean; mark?: (i: number, j: number) => number } = {}): void {
+  const [nu, wrap, way] = [rows[0]?.length ?? 0, options.wrapU === true, options.flip === true ? -1 : 1];
+  const cells = wrap ? nu : nu - 1;
+  if (nu < 2 || rows.length < 2) return;
+  const points: THREE.Vector3[] = [];
+  for (const row of rows) points.push(...row);
+  const normals = points.map(() => new THREE.Vector3());
+  const [e, f, zero] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  const face = (n: THREE.Vector3, p: number, q: number, r: number): THREE.Vector3 =>
+    n.crossVectors(e.subVectors(points[q] ?? zero, points[p] ?? zero), f.subVectors(points[r] ?? zero, points[p] ?? zero)).multiplyScalar(way);
+  const bend = (m: THREE.Vector3, n: THREE.Vector3): number => m.dot(n) / Math.max(1e-30, m.length() * n.length());
+  const [ac, ag, cd, ca] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  const faces: number[] = [];
+  const add = (p: number, q: number, r: number, n: THREE.Vector3, offset: number): void => {
+    normals[p]?.add(n);
+    normals[q]?.add(n);
+    normals[r]?.add(n);
+    faces.push(offset + p, offset + q, offset + r);
+  };
+  // Keep the two normals on the flatter diagonal. A drilled cell shares the smooth normals but takes its corners from a second, black copy.
+  let drilled = false;
+  for (let j = 0; j + 1 < rows.length; j++) {
+    for (let i = 0; i < cells; i++) {
+      const a = j * nu + i, c = j * nu + ((i + 1) % nu), d = c + nu, g = a + nu;
+      const offset = options.pierced?.(i, j) === true ? points.length : 0;
+      if (offset > 0) drilled = true;
+      if (bend(face(cd, c, d, g), face(ca, c, g, a)) > bend(face(ac, a, c, d), face(ag, a, d, g))) {
+        add(c, d, g, cd, offset);
+        add(c, g, a, ca, offset);
+      } else {
+        add(a, c, d, ac, offset);
+        add(a, d, g, ag, offset);
+      }
+    }
+  }
+  const held = b.soot, mark = b.leaf, base = b.vertexCount;
+  for (let copy = 0; copy < (drilled ? 2 : 1); copy++) {
+    for (let k = 0; k < points.length; k++) {
+      const i = k % nu, j = Math.floor(k / nu);
+      b.soot = copy === 0 ? soot(i, j) : 1;
+      b.leaf = options.mark?.(i, j);
+      b.vertexAt(points[k] ?? zero, normals[k] ?? zero);
+    }
+  }
+  [b.soot, b.leaf] = [held, mark];
+  for (let k = 0; k < faces.length; k += 3) {
+    const p = faces[k] ?? 0, q = faces[k + 1] ?? 0, r = faces[k + 2] ?? 0;
+    b.triangle(base + p, base + (way === 1 ? q : r), base + (way === 1 ? r : q));
+  }
+}
+
+/** A smooth grid of a leaf whose cuts the finish draws (src/model/finish-carving.ts): `place` tells how far across the leaf from its middle each point lies and how far along from its foot, in metres. */
+export function leafGridInto(b: CarvedBuilder, kind: LeafKind, rows: Rows, place: (i: number, j: number) => Vec2, options: { flip?: boolean; wrapU?: boolean } = {}): void {
+  stainedGridInto(b, rows, (i, j) => place(i, j)[1] / LEAF.along, { ...options, mark: (i, j) => leafMark(kind, place(i, j)[0]) });
+}
+
+/** Marks as such a leaf whatever `add` adds, `place` telling how far across and along each point of it lies. */
+export function drawnAs(b: CarvedBuilder, kind: LeafKind, place: (x: number, y: number, z: number) => Vec2, add: () => void): void {
+  const held = b.soot;
+  b.soot = (x, y, z) => place(x, y, z)[1] / LEAF.along;
+  b.leaf = (x, y, z) => leafMark(kind, place(x, y, z)[0]);
+  add();
+  [b.soot, b.leaf] = [held, undefined];
+}
+
+/**
  * A lens: a solid lying in the XY plane, bounded by `rim` (closed, counter-clockwise from the front), whose face rises toward +Z. `face(k, t)` is the
  * point of spoke `k` at `t` from the centre (0) to the rim (1), at each of `rings`; its back is flat at `back`, or `behind(k, t)` when given.
  */
@@ -89,12 +159,24 @@ export function lensInto(b: CarvedBuilder, spokes: number, rings: readonly numbe
   carvedGridInto(b, [behind, ...[...back.rings, 0].map((t) => Array.from({ length: spokes }, (_, k) => back.at(k, t)))], { ...options, wrapU: true, flip: true });
 }
 
+/** The edge of a grid whose rows run left to right from the lowest up, counter-clockwise from the front. */
+function around(rows: Rows): THREE.Vector3[] {
+  const side = (end: 0 | -1): THREE.Vector3[] => rows.slice(1, -1).map((row) => row.at(end) ?? new THREE.Vector3());
+  return [...(rows[0] ?? []), ...side(-1), ...[...(rows.at(-1) ?? [])].reverse(), ...side(0).reverse()];
+}
+
+/** Relief on whatever stands behind it: a stained grid, its rows running left to right from the lowest up, or with `wrapU` round it from the rim to the middle, and what closes it down to the plane z = `back`. */
+export function reliefInto(b: CarvedBuilder, rows: Rows, soot: (i: number, j: number) => number, back: number, options: { pierced?: (i: number, j: number) => boolean; mark?: (i: number, j: number) => number; wrapU?: boolean } = {}): void {
+  stainedGridInto(b, rows, soot, options);
+  const loop = options.wrapU === true ? (rows[0] ?? []) : around(rows);
+  b.soot = 0.8;
+  b.back(() => { b.grid([loop, loop.map((p) => p.clone().setZ(back))], { wrapU: true, flat: true, flip: true }); });
+}
+
 /** A piece of relief: a grid whose rows run left to right from the lowest up, its front toward +Z, closed by a skirt down to a flat back at `back`. */
 export function slabInto(b: CarvedBuilder, rows: Rows, back: number, options: CarveOptions = {}): void {
   carvedGridInto(b, rows, options);
-  const [first, last] = [rows[0] ?? [], rows.at(-1) ?? []];
-  const side = (end: 0 | -1): THREE.Vector3[] => rows.slice(1, -1).map((row) => row.at(end) ?? new THREE.Vector3());
-  const loop = [...first, ...side(-1), ...[...last].reverse(), ...side(0).reverse()];
+  const loop = around(rows);
   const behind = loop.map((p) => p.clone().setZ(back));
   carvedGridInto(b, [loop, behind], { ...options, wrapU: true, flip: true, gain: 0 });
   flatBackInto(b, behind, back, options.backShows === true);
@@ -121,8 +203,8 @@ export function voluteInto(b: CarvedBuilder, x: number, y: number, z0: number, r
 export const ROUND: readonly Vec2[] = Array.from({ length: 6 }, (_, i) => [Math.cos((Math.PI * i) / 3), Math.sin((Math.PI * i) / 3)] as const);
 export const STRANDS: readonly Vec2[] = [[1, 0], [0.72, 0.76], [0.34, 0.5], [0, 1], [-0.34, 0.5], [-0.72, 0.76], [-1, 0]];
 
-/** A stem along a path, closed at both ends: `section` carried along it at the radius given at each point, its front toward `reference`. For arms, scrolls and locks of hair. */
-export function stemInto(b: CarvedBuilder, path: readonly THREE.Vector3[], radius: (k: number) => number, section: readonly Vec2[], options: CarveOptions & { reference?: THREE.Vector3 } = {}): void {
+/** A stem along a path, closed at both ends: `section` carried along it at the radius given at each point, its front toward `reference`. For arms, scrolls and locks of hair; the finish draws the cuts along a `drawn` one. */
+export function stemInto(b: CarvedBuilder, path: readonly THREE.Vector3[], radius: (k: number) => number, section: readonly Vec2[], options: CarveOptions & { reference?: THREE.Vector3; drawn?: LeafKind } = {}): void {
   const reference = options.reference ?? new THREE.Vector3(0, 0, 1);
   const tangent = new THREE.Vector3();
   // Its ends are fans about a point inside the section, off a strap's flat back.
@@ -136,7 +218,14 @@ export function stemInto(b: CarvedBuilder, path: readonly THREE.Vector3[], radiu
     return section.map(([u, w]) => p.clone().addScaledVector(side, radius(k) * u).addScaledVector(out, radius(k) * w));
   });
   const ring = (p: THREE.Vector3 | undefined): THREE.Vector3[] => section.map(() => (p ?? tangent).clone());
-  carvedGridInto(b, [ring(middles[0]), ...rows, ring(middles.at(-1))], { ...options, wrapU: true, flip: true });
+  const all = [ring(middles[0]), ...rows, ring(middles.at(-1))];
+  if (options.drawn === undefined) {
+    carvedGridInto(b, all, { ...options, wrapU: true, flip: true });
+    return;
+  }
+  // How far along it each row lies, from its first end.
+  const come = all.map((_, j) => path.slice(1, j).reduce((sum, p, k) => sum + p.distanceTo(path[k] ?? p), 0));
+  leafGridInto(b, options.drawn, all, (i, j) => [(section[i]?.[0] ?? 0) * radius(Math.min(path.length, Math.max(1, j)) - 1), Math.min(LEAF.along, come[j] ?? 0)], { wrapU: true, flip: true });
 }
 
 /** 0 below `a`, 1 above `c`, smooth between. */
@@ -147,12 +236,15 @@ export function ramp(a: number, c: number, x: number): number {
 
 /** Straight-line interpolation through a table of [t, value] pairs. */
 export function table(points: readonly Vec2[], t: number): number {
-  for (let k = 1; k < points.length; k++) {
-    const [a, u] = points[k - 1] ?? [0, 0];
-    const [c, v] = points[k] ?? [1, 0];
-    if (t <= c) return u + ((v - u) * (t - a)) / Math.max(1e-9, c - a);
+  let lower = 0, upper = points.length;
+  while (lower + 1 < upper) {
+    const mid = (lower + upper) >>> 1;
+    if ((points[mid]?.[0] ?? 0) < t) lower = mid;
+    else upper = mid;
   }
-  return points.at(-1)?.[1] ?? 0;
+  const from = points[lower], to = points[upper];
+  if (from === undefined || to === undefined) return from?.[1] ?? 0;
+  return from[1] + ((to[1] - from[1]) * (t - from[0])) / Math.max(1e-9, to[0] - from[0]);
 }
 
 /** One level of a mask: how high (−1 the chin's underside, 1 the hairline), how wide there, and how far out at each of COLUMNS from the middle to the edge. */

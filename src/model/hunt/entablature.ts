@@ -4,17 +4,22 @@
  * cornice and the cresting of heads and crescents; the four uncarved blocks on the breaks, each crowned by a palmette.
  * Evidence: Schneider 2019 (front-axis and its zoom), every height corrected to its own depth: breaks 3.67 m from the capitals to Y 21.7, heads 1.26 and
  * 3.78 m either side of each arch's axis with a crescent between each two, lions 2 m either side of each arch and pair; Epicgenius 2023 (frame 30) for the
- * breaks' returns and the blocks' depth. The parts are in ./cornice-parts.ts and ./cresting.ts.
+ * breaks' returns and the blocks' depth. The parts are in ./cornice-parts.ts, ./blocks.ts and ./cresting.ts.
  */
 import * as THREE from 'three';
 
 import type { Kit, StepDef } from '../../build/types.js';
 import { palette } from '../palette.js';
 import { corniceRun, MeshBuilder, moulding, type V3 } from '../lib/index.js';
+import { seededRandom } from '../lib/organic.js';
 import { against, offWall } from '../lib/shown.js';
-import { atticCrown, atticCrownInto, bracketPlaces, COFFER_D, cofferRosette, corniceLamp, mainCornice, MODILLION, modillionLeaf, soffitLamp, uncarvedBlocks } from './cornice-parts.js';
+import { antefix } from './antefix.js';
+import { blockCrown } from './block-crown.js';
+import { uncarvedBlocks } from './blocks.js';
+import { bracketPlaces, coffer, modillion } from './brackets.js';
 import { CarvedBuilder } from './carve.js';
-import { antefix, blockCrown, crescent, flankCrestingInto, lionHead } from './cresting.js';
+import { atticCrown, atticCrownInto, COFFER_D, corniceLamp, LAMP_D, mainCornice, MODILLION, soffitLamp } from './cornice-parts.js';
+import { crescent, flankCrestingInto } from './cresting.js';
 import {
   ATTIC_BACK_Z,
   ATTIC_BREAK_HALF,
@@ -45,6 +50,7 @@ import {
   WALL_END_X,
   WALL_Z,
 } from './dims.js';
+import { lionHead } from './lion.js';
 import { hunt } from './materials.js';
 import { at, box } from './shapes.js';
 
@@ -56,49 +62,56 @@ const CORNER_INSET = MODILLION.w / 2 - MODILLION.d;
 
 /** From a break's side to the wall's corner beyond the outer pairs: the cornice that turns each corner reaches as far back as along the front, so one shape serves both ends. */
 const TURN = WALL_END_X - PAIR_X[3] - BREAK_HALF;
-/** Depths of the modillions on a break's sides, from the front corner back; behind them the soffit joins the run's. */
-const RETURN_Z = [BREAK_FACE_Z - CORNER_INSET, BREAK_FACE_Z - CORNER_INSET - MODILLION.pitch] as const;
+/** Depths of the modillions on a break's sides, from the front corner back; the last nearly meets the run's own by its tip (entrance-up; Epicgenius 2023, frame 29). */
+const RETURN_Z = [0, 1, 2].map((k) => BREAK_FACE_Z - CORNER_INSET - k * MODILLION.pitch);
+/** Over an arch their row starts just short of the breaks' own on both sides. */
+const RUN_ROW = 4.7;
 
-/** Lions hang on the gutter and the corona under it, their middles this high (front-axis: Y 21.08), and this far back from its edge. */
-const LION_Y = CORNICE_TOP_Y - 0.61;
+/** Lions hang on the gutter and the corona under it, their middles this high (Epicgenius 2023, frame 31), and this far back from its edge. */
+const LION_Y = CORNICE_TOP_Y - 0.47;
 const LION_BACK = 0.12;
 
 function entablature(kit: Kit): void {
   const stone = palette.limestone;
-  const modillions: THREE.Matrix4[] = [];
-  const rosettes: THREE.Matrix4[] = [];
+  const brackets: THREE.Matrix4[] = [];
+  const panels: THREE.Matrix4[] = [];
   const hang = (origin: V3, t: V3, centres: readonly number[], coffers: readonly number[] = []): void => {
     const places = bracketPlaces(origin, t, centres, coffers);
-    modillions.push(...places.modillions);
-    rosettes.push(...places.rosettes);
+    brackets.push(...places.brackets);
+    panels.push(...places.coffers);
   };
-  const lamp = (x: number, z: number): void => {
-    kit.add(corniceLamp(), hunt.lampGlass, at(x, FRIEZE_TOP_Y + MODILLION.y, z));
+  const lamp = (x: number, z: number, turn = 0): void => {
+    kit.add(corniceLamp(), stone, at(x, FRIEZE_TOP_Y + MODILLION.y, z, turn));
   };
   for (const x of PAIR_X) {
     kit.add(mainCornice([[-BREAK_HALF, 0, WALL_Z], [-BREAK_HALF, 0, BREAK_FACE_Z], [BREAK_HALF, 0, BREAK_FACE_Z], [BREAK_HALF, 0, WALL_Z]], true), stone, at(x, COLUMN_TOP_Y, 0));
     const places = evenly(BREAK_HALF - CORNER_INSET, 6);
     hang([x, FRIEZE_TOP_Y, BREAK_FACE_Z], [1, 0, 0], places);
     const pitch = (places[1] ?? 0) - (places[0] ?? 0);
-    for (const k of [-2.5, -1.5, 1.5, 2.5]) lamp(x + k * pitch, BREAK_FACE_Z + COFFER_D);
+    for (const k of [-2.5, -1.5, 1.5, 2.5]) lamp(x + k * pitch, BREAK_FACE_Z + LAMP_D);
     for (const s of [1, -1]) {
-      hang([x - s * BREAK_HALF, FRIEZE_TOP_Y, 0], [0, 0, s], RETURN_Z.map((z) => s * z), [s * 1.52]);
-      lamp(x - s * (BREAK_HALF + COFFER_D), (RETURN_Z[0] + RETURN_Z[1]) / 2);
+      hang([x - s * BREAK_HALF, FRIEZE_TOP_Y, 0], [0, 0, s], RETURN_Z.map((z) => s * z));
+      // The outer two breaks bear none on the sides they turn to the middle (Marlith's and Alomía Díaz's photographs of the north one).
+      if (s * x < 20) lamp(x - s * (BREAK_HALF + LAMP_D), BREAK_FACE_Z - CORNER_INSET - MODILLION.pitch / 2, (-s * Math.PI) / 2);
+      // One more coffer lies square in the corner between the two rows.
+      hang([x, FRIEZE_TOP_Y, BREAK_FACE_Z], [1, 0, 0], [], [s * (BREAK_HALF + COFFER_D)]);
     }
   }
   for (const s of [-1, 1]) {
     kit.add(mainCornice([[-TURN, 0, 0], [0, 0, 0], [0, 0, -TURN]]), stone, at(s * WALL_END_X, FRIEZE_TOP_Y, WALL_Z, s < 0 ? -Math.PI / 2 : 0));
     const corner = WALL_END_X - CORNER_INSET;
-    hang([0, FRIEZE_TOP_Y, WALL_Z], [1, 0, 0], [s * corner, s * (corner - MODILLION.pitch)], [s * (corner - 1.6 * MODILLION.pitch)]);
+    hang([0, FRIEZE_TOP_Y, WALL_Z], [1, 0, 0], [s * corner, s * (corner - MODILLION.pitch)], [s * (WALL_END_X + COFFER_D)]);
     hang([s * WALL_END_X, FRIEZE_TOP_Y, 0], [0, 0, -s], [0, 1, 2].map((k) => s * (CORNER_INSET + k * MODILLION.pitch)));
   }
   for (const x of BAY_X) {
     kit.add(mainCornice([[-RUN_HALF, 0, WALL_Z], [RUN_HALF, 0, WALL_Z]]), stone, at(x, FRIEZE_TOP_Y, 0));
-    hang([x, FRIEZE_TOP_Y, WALL_Z], [1, 0, 0], evenly(4 * MODILLION.pitch, 8), [-4.5 * MODILLION.pitch, 4.5 * MODILLION.pitch]);
+    hang([x, FRIEZE_TOP_Y, WALL_Z], [1, 0, 0], evenly(RUN_ROW, 10));
   }
   for (const x of PAIR_X) for (const s of [-0.75, 0.75]) kit.add(soffitLamp(), hunt.latticeBronze, at(x + s, COLUMN_TOP_Y, 1));
-  for (const m of modillions) kit.add(modillionLeaf(), stone, m);
-  for (const m of rosettes) kit.add(cofferRosette(), stone, m);
+  // Two of them, worn differently, in no order.
+  const next = seededRandom(1900);
+  for (const m of brackets) kit.add(modillion(next() < 0.5 ? 0 : 1), stone, m);
+  for (const m of panels) kit.add(coffer(), stone, m);
   const lion = (x: number, z: number, turn: number): void => {
     kit.add(lionHead(), stone, at(x, LION_Y, z, turn));
   };
@@ -176,22 +189,25 @@ function atticLine(y: number): V3[] {
 /** Out from the attic's wall: the plane the heads stand on, and the parapet's face the crescents and scrolls lie on. */
 const HEAD_D = 0.34;
 const PARAPET_D = 0.3;
+const CORNER_IN = 0.07;
 
 function cresting(kit: Kit): void {
-  const stone = palette.limestone;
-  const head = (x: number, z: number, turn = 0): void => {
-    kit.add(antefix(), stone, at(x, CREST_FOOT_Y, z, turn));
-  };
+  type Place = readonly [x: number, z: number, turn: number];
+  const [heads, corners, moons]: [Place[], Place[], Place[]] = [[], [], []];
   for (const x of BAY_X) {
-    for (const dx of [-3.78, -1.26, 1.26, 3.78]) head(x + dx, HEAD_D);
-    for (const dx of [-5.04, -2.52, 0, 2.52, 5.04]) kit.add(crescent(), stone, at(x + dx, CREST_FOOT_Y, PARAPET_D));
+    for (const dx of [-3.78, -1.26, 1.26, 3.78]) heads.push([x + dx, HEAD_D, 0]);
+    for (const dx of [-5.04, -2.52, 0, 2.52, 5.04]) moons.push([x + dx, PARAPET_D, 0]);
   }
   const quarter = Math.PI / 4;
-  for (const x of PAIR_X) for (const s of [-1, 1]) head(x + s * (ATTIC_BREAK_HALF + PARAPET_D), ATTIC_BREAK_Z + PARAPET_D, s * quarter);
+  // The corners' heads stand a little in from them: 2.57 m from the middle of the pair.
+  for (const x of PAIR_X) for (const s of [-1, 1]) corners.push([x + s * (ATTIC_BREAK_HALF + CORNER_IN), ATTIC_BREAK_Z + PARAPET_D, s * quarter]);
   for (const s of [-1, 1]) {
-    head(s * (ATTIC_END_X + PARAPET_D), WALL_Z + PARAPET_D, s * quarter);
-    kit.add(crescent(), stone, at(s * ((ATTIC_END_X + PAIR_X[3] + ATTIC_BREAK_HALF) / 2 + PARAPET_D), CREST_FOOT_Y, PARAPET_D));
-    kit.add(crescent(), stone, at(s * (ATTIC_END_X + PARAPET_D), CREST_FOOT_Y, WALL_Z - 0.62, s * 2 * quarter));
+    corners.push([s * (ATTIC_END_X + CORNER_IN), WALL_Z + PARAPET_D, s * quarter]);
+    moons.push([s * ((ATTIC_END_X + PAIR_X[3] + ATTIC_BREAK_HALF) / 2 + PARAPET_D), PARAPET_D, 0], [s * (ATTIC_END_X + PARAPET_D), WALL_Z - 0.62, s * 2 * quarter]);
+  }
+  // From south to north each differs from the one before it.
+  for (const [places, part] of [[heads, (k: number) => antefix(k % 2)], [corners, () => antefix(2)], [moons, (k: number) => crescent(k % 2)]] as const) {
+    [...places].sort((p, q) => p[0] - q[0]).forEach(([x, z, turn], k) => { kit.add(part(k), palette.limestone, at(x, CREST_FOOT_Y, z, turn)); });
   }
 }
 
@@ -231,7 +247,7 @@ export const entablatureSteps: readonly StepDef[] = [
     chapter: 'hunt-1902',
     year: '1901',
     title: 'Build the attic and its cresting',
-    detail: 'A plain attic storey rises to a cornice of eggs and dentils, crowned by women’s heads under scallop shells with crescents between them, and runs back along both flanks of the Great Hall.',
+    detail: 'A plain attic storey rises to a cornice of small dentils, crowned by women’s heads under scallop shells with crescents between them, and runs back along both flanks of the Great Hall.',
     build(kit) {
       box(kit, palette.limestone, [-ATTIC_END_X, CORNICE_TOP_Y, ATTIC_BACK_Z], [ATTIC_END_X, ATTIC_CORNICE_TOP_Y, WALL_Z]);
       for (const x of PAIR_X) box(kit, palette.limestone, [x - ATTIC_BREAK_HALF, CORNICE_TOP_Y, WALL_Z], [x + ATTIC_BREAK_HALF, ATTIC_CORNICE_TOP_Y, ATTIC_BREAK_Z]);
@@ -248,7 +264,7 @@ export const entablatureSteps: readonly StepDef[] = [
     detail: 'Over each column pair a plinth and a stepped pile of rough limestone wait on the breaks: blocks left for sculpture groups of four great periods of art that were never carved.',
     build(kit) {
       kit.add(uncarvedBlocks(PAIR_X), palette.limestone, at(0, CORNICE_TOP_Y, WALL_Z));
-      for (const x of PAIR_X) kit.add(blockCrown([0.67, 0.65]), palette.limestone, at(x, CREST_FOOT_Y, ATTIC_BREAK_Z + PARAPET_D));
+      for (const x of PAIR_X) kit.add(blockCrown(), palette.limestone, at(x, CREST_FOOT_Y, ATTIC_BREAK_Z + PARAPET_D));
     },
   },
 ];

@@ -1,20 +1,19 @@
 /**
  * Hunt facade, Karl Bitter's sculpture and the carved trim (1901–1902): six portrait medallions in the arches' spandrels, a helmeted head of Athena on each
- * keystone, four women who carry the flanks' entablature (./figures.ts), and the niches, bands and panels of the piers between them (./pier-parts.ts).
+ * keystone (./medallions.ts, ./keystone.ts), four women who carry the flanks' entablature (./figures.ts), and the niches, bands and panels of the piers between them (./pier-parts.ts).
  * The niches stay empty (exterior.md H13).
  */
 import * as THREE from 'three';
 
 import type { StepDef } from '../../build/types.js';
 import { palette } from '../palette.js';
-import { HUNT_MEDALLION_CENTRE_Y } from '../frame.js';
-import { ARCH_OUTER_SPAN, ARCH_SPRING_Y, BAY_X, EXT_ARCHITRAVE_H, EXT_FACE_Z, EXT_NORTH_X, EXT_ORDER_BOTTOM_Y, EXT_SOUTH_X, PAIR_X, PAVILION_HALF, WALL_Z } from './dims.js';
-import { athenaKey, caryatid, CARYATID_H, medallions } from './figures.js';
+import { ARCH_OUTER_SPAN, ARCH_SPRING_Y, BAY_X, EXT_ARCHITRAVE_H, EXT_FACE_Z, EXT_NORTH_X, EXT_ORDER_BOTTOM_Y, EXT_SOUTH_X, PAIR_X, PAVILION_HALF, PORTRAIT, WALL_Z } from './dims.js';
+import { caryatid, CARYATID_H } from './figures.js';
+import { athenaKey } from './keystone.js';
+import { medallions } from './medallions.js';
 import { FLANK_WOMAN_X, flankDressing, pierDressing } from './pier-parts.js';
 import { at, scaled } from './shapes.js';
 
-/** How far the medallions' middles stand from each arch's axis (front-axis zoomed). */
-const MEDALLION_X = 4.92;
 /** The keys hang this far below the arches' crowns (front-axis zoomed: Y 18.25). */
 const KEY_DROP = 0.15;
 /** The women stand on the blocks of ./pier-parts.ts and reach the architrave over them. */
@@ -29,7 +28,7 @@ export const sculptureSteps: readonly StepDef[] = [
     detail: "Karl Bitter's six portrait medallions of old masters fill the spandrels, a head of Athena crowns each keystone, and four caryatids stand on the wings for painting, sculpture, architecture and music.",
     build(kit) {
       const stone = palette.limestone;
-      kit.add(medallions(BAY_X.flatMap((x) => [-1, 1].map((s) => [x + s * MEDALLION_X, HUNT_MEDALLION_CENTRE_Y] as const))), stone, at(0, 0, WALL_Z));
+      kit.add(medallions(BAY_X.flatMap((x) => [-1, 1].map((s) => [x + s * PORTRAIT.off, PORTRAIT.y] as const))), stone, at(0, 0, WALL_Z));
       for (const x of BAY_X) kit.add(athenaKey(), stone, at(x, ARCH_SPRING_Y + ARCH_OUTER_SPAN / 2 - KEY_DROP, WALL_Z));
       for (const x of PAIR_X) kit.add(pierDressing(), stone, at(x, 0, WALL_Z));
       kit.add(flankDressing(), stone, new THREE.Matrix4());

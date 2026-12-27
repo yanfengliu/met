@@ -8,11 +8,13 @@
  */
 import * as THREE from 'three';
 
+import { RUN_MARK } from '../finish-carving.js';
 import { SOOT_MARK } from '../finishes.js';
 import { MeshBuilder, type V3 } from '../lib/builder.js';
+import type { ProfilePen } from '../lib/profile.js';
 
-/** How the uv's second number names the joints a stone may show (src/model/finish-weather.ts). */
-const JOINTS = { all: 0, none: 1, upright: 2, split: 3 } as const;
+/** How the uv's second number names the joints a stone may show, or how its face was left rough (src/model/finish-weather.ts), and whether it bears one of the drawn runs of ornament (src/model/finish-carving.ts). */
+const JOINTS = { all: 0, none: 1, upright: 2, split: 3, pecked: 3.04, drums: 4, allRun: RUN_MARK, run: 1 + RUN_MARK, uprightRun: 2 + RUN_MARK } as const;
 type Joints = keyof typeof JOINTS;
 
 /** A MeshBuilder whose vertices hold soot: `soot` is a level, or a level by position in the part's own frame. */
@@ -23,25 +25,47 @@ export class CarvedBuilder extends MeshBuilder {
   under = 0.25;
   /**
    * Which joints the finish may draw across it: all, none on carving cut from one stone, only the upright ones on a running moulding, and none on stone split
-   * and left rough, whose dirt lies in patches. A function names them by the way a face looks.
+   * and left rough, whose dirt lies in patches; `drums` are the beds of the great shafts. An `allRun`, a `run` and an `uprightRun` are the first three, on a moulding
+   * round which ornament is drawn. A function names them by the way a face looks.
    */
   joints: Joints | ((nx: number, ny: number, nz: number) => Joints) = 'all';
+  /** More soot by the length of the line round the section that is being swept or turned (./hollow.ts); its flat ends take none of it. */
+  section: ((along: number) => number) | undefined;
+  /** Moves each point of what is added before anything else is made of it: a worn edge, a course that spreads. Normals stay as they were given. */
+  warp: ((x: number, y: number, z: number) => readonly [number, number, number]) | undefined;
+  /** While something whose cuts the finish draws is added: its mark (src/model/finish-carving.ts `leafMark`), or a mark by position. `soot` then tells how far along it a point lies, as a share of LEAF.along. */
+  leaf: number | ((x: number, y: number, z: number) => number) | undefined;
+  private flat = false;
   private readonly places: number[] = [];
   /** While a finished part is added, its own joints. */
   private kept: number | undefined;
 
-  override vertex(x: number, y: number, z: number, nx: number, ny: number, nz: number): number {
-    const own = typeof this.soot === 'number' ? this.soot : this.soot(x, y, z);
-    const level = this.kept === undefined ? this.grime + (1 - this.grime) * (own + this.under * Math.max(0, -ny / Math.max(1e-9, Math.hypot(nx, ny, nz)))) : own;
+  override vertex(x: number, y: number, z: number, nx: number, ny: number, nz: number, _u?: number, v = 0): number {
+    if (this.warp !== undefined) [x, y, z] = this.warp(x, y, z);
+    const plain = typeof this.soot === 'number' ? this.soot : this.soot(x, y, z);
+    const own = this.section === undefined || this.flat ? plain : 1 - (1 - plain) * (1 - this.section(v));
+    const mark = this.kept ?? (typeof this.leaf === 'function' ? this.leaf(x, y, z) : this.leaf);
+    const down = mark === undefined && ny < 0 ? -ny / Math.max(1e-9, Math.hypot(nx, ny, nz)) : 0;
+    const level = mark === undefined ? this.grime + (1 - this.grime) * (own + this.under * down) : own;
     const joints = typeof this.joints === 'string' ? this.joints : this.joints(nx, ny, nz);
     this.places.push(x, y, z);
-    return super.vertex(x, y, z, nx, ny, nz, SOOT_MARK - Math.min(1, Math.max(0, level)), this.kept ?? JOINTS[joints]);
+    return super.vertex(x, y, z, nx, ny, nz, SOOT_MARK - Math.min(1, Math.max(0, level)), mark ?? JOINTS[joints]);
+  }
+
+  override planar(...face: Parameters<MeshBuilder['planar']>): void {
+    this.flat = true;
+    super.planar(...face);
+    this.flat = false;
+  }
+
+  private apart(i: number, j: number): boolean {
+    const p = this.places;
+    return p[i] !== p[j] || p[i + 1] !== p[j + 1] || p[i + 2] !== p[j + 2];
   }
 
   /** A triangle with two corners in one place draws nothing: the middle of a lens, the tips of a stem and the axis of a lathe leave such ones out. */
   override triangle(a: number, b: number, c: number): void {
-    const apart = (i: number, j: number): boolean => [0, 1, 2].some((k) => this.places[3 * i + k] !== this.places[3 * j + k]);
-    if (apart(a, b) && apart(b, c) && apart(c, a)) super.triangle(a, b, c);
+    if (this.apart(3 * a, 3 * b) && this.apart(3 * b, 3 * c) && this.apart(3 * c, 3 * a)) super.triangle(a, b, c);
   }
 
   override quad(a: number, b: number, c: number, d: number): void {
@@ -80,7 +104,8 @@ export class CarvedBuilder extends MeshBuilder {
       this.kept = uv.getY(k);
       return (uv.getX(k++) - SOOT_MARK) * -1;
     };
-    this.append(part, matrix);
+    // A finished carving has already skipped coincident corners when it made its triangles.
+    super.append(part, matrix);
     this.kept = undefined;
     if (k !== position.count) throw new Error(`CarvedBuilder.include: read soot for ${String(k)} of ${String(position.count)} vertices.`);
     this.soot = held;
@@ -166,4 +191,16 @@ export function clipToConvex(p: readonly [number, number], d: readonly [number, 
     [p[0] + d[0] * lo, p[1] + d[1] * lo],
     [p[0] + d[0] * hi, p[1] + d[1] * hi],
   ];
+}
+
+/** The rest of an ogee that leans out and back without ever lying flat, from where the pen stands: `run` metres along the moulding's own height while it leans over by `lean`; along d and y, or for a moulding swept round an opening the other way about. */
+export function ogee(pen: ProfilePen, run: number, lean: number, round = false, steps = 5): ProfilePen {
+  const [d, y] = [pen.d, pen.y];
+  for (let k = 1; k <= steps; k++) {
+    const t = k / steps;
+    const [along, over] = [run * t, lean * t * t * (3 - 2 * t)];
+    if (round) pen.to(d + along, y + over);
+    else pen.to(d + over, y + along);
+  }
+  return pen;
 }

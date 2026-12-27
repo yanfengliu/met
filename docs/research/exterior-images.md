@@ -13,9 +13,9 @@ Nine primaries for the visual audit. Presets are three.js perspective cameras: p
 | # | id | image | position | target | fov | confidence |
 |---|---|---|---|---|---|---|
 | 1 | `ref-front-axis` | Schneider 2019 frontal | (0, 1.7, 44) | (0, 14, 0) | 50 | high (geotag on the axis at Z +43.7; photo is perspective-corrected, so for an exact match use a level camera with a vertical view offset) |
-| 2 | `ref-front-street` | Haklai 2012 frontal | (2, 1.6, 44.5) | (0, 11.9, 0) | 52 | medium (camera pitched up about 13°, from the horizon at people's eye level) |
+| 2 | `ref-front-street` | Haklai 2012 frontal | (2, 1.6, 44.5) | (0, 11.9, 0) | 52 | The preset is approximate. Matching the stonework puts the camera at (0.82, 2.71, 56.46) with a vertical field of 40.2°. |
 | 3 | `ref-column-pair-north` | Epicgenius 2023 frame 30 | (60, 1.6, 40) | (27, 20, 2) | 14 | low (telephoto from the northeast) |
-| 4 | `ref-entrance-up` | PerpetualTraveler 2022 | (−2, 5.3, 7) | (0, 17, 0) | 70 | medium (on the landing at the central arch) |
+| 4 | `ref-entrance-up` | PerpetualTraveler 2022 | (−2, 5.3, 7) | (0, 17, 0) | 70 | The preset is approximate. Matching the columns and cornice puts the camera at (−2.34, 4.62, 3.65) with a vertical field of 81.1° and a roll of −15°. |
 | 5 | `ref-fountain-north` | Hałun 2023 | (46, 1.4, 21) | (5, 9, 2) | 55 | medium (from the north fountain looking southwest) |
 | 6 | `ref-park-south` | Peel 2024 | (−200, 3, −92) | (−151.6, 9, −68) | 50 | low (from the east end of Wallach Walk, OSM X −265..−192, Z −104..−85) |
 | 7 | `ref-park-northwest` | King of Hearts 2013 | (175, 6, −140) | (140, 12, −125) | 50 | low (park north of the American Wing) |
@@ -28,12 +28,14 @@ Nine primaries for the visual audit. Presets are three.js perspective cameras: p
 - Shows the whole central pavilion square-on: four column pairs, three arches with lunettes, entablature breaks, attic blocks, cresting, the ends of the flanking extensions with pedimented windows, the full flight of steps, the 2014 plaza. Wangechi Mutu's bronzes stand in the four niches (2019 Facade Commission).
 - Viewpoint: east sidewalk of Fifth Avenue on the axis, about (0, 1.7, 44), looking west (−Z).
 - Informs: bay rhythm and all pavilion heights (exterior.md H2–H13), step width, overall silhouette. Main measurement source (S7).
+- In the straightened 1280×720 frame the camera fit gives (−0.288, 5.166, 55.687), a focal length of 1011 px and a principal point at (617, 547). The three exposed bands of the podium measure about 0.5 m each. The dark channels between them are 0.10 to 0.11 m high. A narrow stain follows each jamb beside the inner ring. The red banner has one sagging fold across the top, a shallower one through its middle and shorter creases from the ties at each lower corner.
 
 ### 2. Haklai 2012 — centre of the pavilion and the steps (primary, viewed)
 
 - https://commons.wikimedia.org/wiki/File:Metropolitan_Museum_of_Art_-_Main_Building.jpg — Yair Haklai, 2012-05-26, CC BY-SA 4.0, 3264×2448.
 - Shows the central and inner bays, columns, medallions, keystone heads, doorways, lunettes, pedestals, the landing and the steps before the 2014 plaza; overcast light, good for colour.
-- Viewpoint: east sidewalk just north of the axis, about (2, 1.6, 44.5), looking west and up.
+- The fit to the full image puts the eye at (0.82, 2.71, 56.46), looking west and up. In radians the yaw, pitch and roll are 0.0061, 0.1283 and −0.0079. A focal length of 3345.9 px with radial distortion coefficient −0.1475 leaves a mismatch of at most 5 px.
+- On the skyline the pale coping over its dark line is about 0.105 m high. A small fluted shell hangs below each head, with a scroll to either side. The larger shell over the brow is widest just above the parting of the hair.
 - Informs: column proportions, arch and door heights, step count (H4, H10, H11, P3), limestone and granite colours (C1–C5).
 - Read again at full size for the glass (2026-12-23), 59.7 px a metre at the doors. The light over the middle doors mirrors the bright sky over 82nd Street, cut by the slanting edge of a corner house, twice and a little apart: it has two sheets, the second stopping .2 to .3 m under the head. The middle door's leaf mirrors sky and a tree once. Displayed light: both sheets .75, one sheet .44, sky .98, panes that face houses .006 to .034, bronze .07 to .09, columns .55, soffit .04. A lunette's lattice has squares of .42 m, upright, level and slanting bars alike about .085 m wide, bosses on every second star, a frame of .11 m and a foot plate of .2 m, all dark bronze. Leaves: outer stile .14 m, glass .46 by 2.30 m, the two meeting stiles .31 m together, rails .15 m, dark pulls .30 m long from .74 m up, white lettering on the glass at mid height. The side arches' three openings are walled up in courses of .46 m, each with one window .68 by 1.33 m, its sill at Y 6.56, behind a grille of two lights.
 
@@ -48,7 +50,8 @@ Nine primaries for the visual audit. Presets are three.js perspective cameras: p
 
 - https://commons.wikimedia.org/wiki/File:Entrance_to_The_Met_Fifth_Avenue_(2022).jpg — PerpetualTraveler, 2022-05-28, CC BY-SA 4.0, 4096×3072. Its geotag (X −33, Z +25) is wrong for this view.
 - Shows the central arch's coffered archivolt, the lunette grille, the doorway screen of two small columns and the door entablature with Greek-key frieze, and the colossal columns standing well clear of the piers.
-- Viewpoint: on the landing at the central arch, about (−2, 5.3, 7), looking up and west.
+- Matching the full image from the landing gives (−2.3425, 4.6212, 3.6548), yaw 0.4678, pitch 1.0575 and roll −0.2621 radians, focal length 1795.4 px.
+- Between dentils and gutter the underside of each bracket bears a leaf with a central rib 0.036 m wide. Pairs of slots about 0.05 by 0.018 m divide the lobes at intervals of 0.168 m. The tip curls over two dark hollows. Between brackets a square recess holds an eight-petalled rosette with two rings and a button. Four cream lamp shades hang on the front of the break. The flutes have rounded heads below the pale fillet and the two rows of leaves on the capital cast deep shadows under their scalloped tips.
 - Informs: arch infill (H11), column clearance from the wall (H5).
 
 ### 5. Hałun 2023 — north fountain and the pavilion (primary, viewed)
@@ -93,7 +96,7 @@ Unviewed unless marked. Coordinates are Commons geotags converted to the world f
 ### Hunt pavilion, frontal and oblique
 
 10. https://commons.wikimedia.org/wiki/File:Metropolitan_Museum_of_Art_main_building,_5th_Avenue_entrance_01.jpg — TheCatalyst31, 2025-10-16, CC BY-SA 4.0, 6000×4000. Current facade (2025). Informs: present-day state, niches. Siblings _02, _03, _04 in the same series.
-11. https://commons.wikimedia.org/wiki/File:5_Av_Apr_2023_45.jpg — Epicgenius, 2023-04-14, CC BY-SA 4.0. First frame of a 22-frame series along the facade (frames 24 to 45, same caption); likely covers the wings bay by bay. Informs: MMW bays and windows (W5).
+11. https://commons.wikimedia.org/wiki/File:5_Av_Apr_2023_45.jpg — Epicgenius, 2023-04-14, CC BY-SA 4.0. Viewed at full size. The south arch has reliefs of Raphael in a cap and Michelangelo facing south in profile. Seventeen cords on each side lace the banner to a pale pole. Its bottom edge hangs free, and horizontal creases from folding recur at intervals of about 1.2 m.
 12. https://commons.wikimedia.org/wiki/File:5_Av_Apr_2023_36.jpg and https://commons.wikimedia.org/wiki/File:5_Av_Apr_2023_41.jpg — Epicgenius, 2023, CC BY-SA 4.0. Same series. The second is [E41] below.
 13. https://commons.wikimedia.org/wiki/File:Metropolitan_Museum_of_Art_entrance_NYC.JPG — Arad, 2007-05-11, CC BY-SA 3.0. Entrance facade (geotag wrong).
 14. https://commons.wikimedia.org/wiki/File:MET,_esterno.JPG — sailko, 2010-09-22, CC BY-SA 3.0. Entrance facade.
@@ -107,8 +110,13 @@ Unviewed unless marked. Coordinates are Commons geotags converted to the world f
 
 ### Close-ups
 
-22. https://commons.wikimedia.org/wiki/File:Details_of_the_exterior_of_Metropolitan_Museum_of_Art.jpg — Rodrigo Alomía Díaz, 2016-10-24, CC BY-SA 4.0. Exterior details (capitals, cornice).
-23. https://commons.wikimedia.org/wiki/File:Details_of_the_Met.JPG — Marlith, CC BY-SA 4.0. Front facade details.
+22. https://commons.wikimedia.org/wiki/File:Details_of_the_exterior_of_Metropolitan_Museum_of_Art.jpg — Rodrigo Alomía Díaz, 2016-10-24, CC BY-SA 4.0, 5184×3456. Viewed at full size (2026-12-24). Looking north-west and up from the steps at roughly (2.8, 4.4, 10.7), height uncertain. Shows the inner north capital, the underside of the break, the north arch, its key and Velázquez, the cresting and the south end of the outer block. Each bracket has a plate about 0.50 m wide tapering to 0.38 m, a dark roll with flared ends and a central strap 0.084 m wide. The lamp mouths are about 0.157 m across, set 0.12 to 0.17 m behind the rosettes' centres. The gutter has greenish stains. The lion has a broad forehead, deep eye sockets under sloping brows, a flat bridge, a dark muzzle and two curls at each temple.
+23. https://commons.wikimedia.org/wiki/File:Details_of_the_Met.JPG — Marlith, CC BY-SA 4.0, 2272×1704. Viewed at full size (2026-12-24). A telephoto view looking north along the sunlit front shows the south ends of both north blocks, lamps, lions, capitals and the cresting. On the inner block the first five joints from below fall 48.5%, 70%, 47%, 49% and 56% of the way back from the face. The front halves of the third and fourth courses and the back half of the fifth are pecked. The next two are single stones, dressed then pecked. One lamp is visible on the south return of the inner break and none on the corresponding outer return. The opposite side of the facade is inferred by symmetry.
+
+### The Hunt pavilion's carving, measured in work unit 36
+
+84. https://commons.wikimedia.org/wiki/File:5_Av_Apr_2023_31.jpg — Epicgenius, 2023-04-14, CC BY-SA 4.0, 5184×3456. Viewed at full size (2026-12-23). The inner north pair, both adjacent keys, Rembrandt, Bramante, the block and the skyline. The camera fit gives (9.577, 0.830, 51.731), yaw −0.0117 and pitch 0.371 radians, focal length 12,281 px. At the capital the scale is about 235 px per metre. Its ring ends near Y 16.67 and the capital rises 1.35 to 1.36 m above it. Its leaves have paired slots 0.053 to 0.073 m long and a lobe every 0.125 m. The shaft drums meet near Y 7.85, 10.8, 13.3 and 14.75. Dentils under the soffit have a pitch of 0.196 m. The archivolt has beads and paired reels, a band of leaves and a narrow fillet. The helmeted head rests on a roll with a leafy support below. A medallion has 28 hearts, 58 beads on a radius of 0.70 m, an inscription and a bust over a dark crescent about 0.045 m wide. On the block the pits of the mason's point lie in slanting rows roughly 0.056 m apart. Above it each woman's head sits under five scalloped bowls divided by ribbed bundles. A crescent between the heads has a string of small beads round each boss.
+85. https://commons.wikimedia.org/wiki/File:5_Av_Apr_2023_27.jpg — Epicgenius, 2023-04-14, CC BY-SA 4.0. Viewed at full size. The central and north arches show Dürer facing forward with long parted hair, and Velázquez looking south over a stiff collar. Together with frames 31 and 45 this gives the six busts, the hair and dress of each and the lettering around them. Part of the name on Michelangelo's medallion is uncertain.
 
 ### McKim, Mead & White wings and corners
 

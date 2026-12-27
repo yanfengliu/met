@@ -133,6 +133,8 @@ function carvedHead(kit: Kit, a: number, b: number): void {
  */
 const SMALL_WINDOW = { width: 0.68, height: 1.33, sill: 6.56 } as const;
 const SCREEN_D = 0.5;
+/** The face of the strips beside the banners, behind the sill's moulding and the cloths. */
+const BANNER_WALL_Z = -0.81;
 
 const merged = new Map<string, { metal: THREE.BufferGeometry; glass: THREE.BufferGeometry }>();
 /** A window unit's frame and bars as one metal geometry (they share a material, so one mesh), with its glass. */
@@ -194,6 +196,13 @@ function screen(kit: Kit, x: number, doors: boolean): void {
   if (doors) kit.add(entranceDressing(), palette.limestone, at(x, ARCH_SPRING_Y, WALL_Z));
   else box(kit, palette.limestone, [x - HALF, SCREEN_HEAD_Y, z0 - 0.05], [x + HALF, SCREEN_ENTABLATURE_TOP_Y, z1 + 0.05]);
   box(kit, palette.limestone, [x - HALF, SCREEN_ENTABLATURE_TOP_Y, z0 - 0.1], [x + HALF, SILL_FOOT_Y, z1 - 0.12]);
+  // Beside its banner each arch shows a hand's width of this wall: a plain strip up the jamb, a little before it (Epicgenius 2023, frame 45).
+  for (const s of [-1, 1]) {
+    const [near, far] = [x + s * 3.8, x + s * HALF];
+    for (const [low, high] of doors ? [[SCREEN_ENTABLATURE_TOP_Y - 0.02, SILL_FOOT_Y] as const] : [[MAIN, SCREEN_HEAD_Y] as const, [SCREEN_ENTABLATURE_TOP_Y - 0.02, SILL_FOOT_Y] as const]) {
+      box(kit, palette.limestone, [Math.min(near, far), low, z1 - 0.13], [Math.max(near, far), high, BANNER_WALL_Z]);
+    }
+  }
 }
 
 /**

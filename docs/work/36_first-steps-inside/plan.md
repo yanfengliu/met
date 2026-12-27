@@ -126,6 +126,14 @@ The new crowd has 99 people outside and 66 inside. The paths take the cross wall
 
 The isolated source passed 92 tests, including the plan against the building. At seed 1 over two minutes, none of 1,541,738 standing contacts drifted more than 15 mm. On 27 December a six-burst comparison at 1600 × 900 gave +0.28 ms of graphics time in the hall, −0.06 ms on the plaza and +55 MB on the card, but +1.03 ms at the landing. In the hall the median page-thread cost rose from 1.00 to 1.78 ms and the people arrived about a second later. These exceed the desired changes. Check the cost and the arrival on the integrated page.
 
+Thirty checks across the merged plan, visitors, doors, opening and sun shadows passed. The isolated two-minute foot checks at seeds 1, 2 and 4 found no slip over 15 mm across 4,701,965 standing contacts. A second pass on the cost of posing and making clothes is running separately.
+
+### The entrance stone
+
+On axis, at the foot of the steps and from below the arch, the fluted columns now meet carved capitals and the cornice has leaf brackets, pierced lamp mouths and a rosette in each coffer. The banner cords meet the new steel poles and use the dark metal of the window grilles. The inner front keeps its windows, doors and glass from round 21. The niche to the right of the centre arch has a black patch at its foot under the old light. Check after tracing.
+
+The comparison with Schneider 2019 in the separate build gave a minimum of 71% of the photograph's detail by the fourteen measurements. Thirteen tone checks passed within 7.62%. The exempt niche wall was 27.46% too dark. The detail on the brackets softened at a distance to reduce flicker. The separate build added 44,788 triangles, three meshes and 39.4 ms in the fastest of four cold runs each way. The combined page drew six entrance views without a browser error. Type checking, lint, build and 31 of 32 focused checks passed. The old Hunt allowance of 650,000 triangles was still short at 827,518. Check the share again after fitting the galleries.
+
 ## State inherited on 26 December
 
 Written on 2026-12-26 for whoever takes this up. Rounds 1 to 24 are committed, nothing is pushed, and the museum is not finished: in the first review all three reviewers told the render from the photograph in all five pairs.
