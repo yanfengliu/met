@@ -12,6 +12,8 @@ import { aedicule, BASE_PROFILE, HALL_NICHE } from './hall-niche.js';
 import { at } from './shapes.js';
 
 const over = (h: number): number => SECOND + h;
+/** How far the band between the bed moulding and the dentils stands out from the pier: hardly, so that the corona's shadow fills it (interior-images.md #154, #P1). */
+export const IMPOST_BAND = 0.012;
 /**
  * The impost as (projection, height): an astragal, a plain neck, a bed moulding, a band with dentils under a corona and its cyma, 1.15 m in all
  * (interior-images.md #150, #P1 and #P2: 0.34 m proud at its top).
@@ -20,13 +22,13 @@ export const IMPOST_PROFILE: readonly V2[] = new ProfilePen(0, IMPOST_FOOT)
   .half(0, 0.05, 0.026, 3)
   .to(0, over(1.965)).to(0.028, over(1.965)).to(0.028, over(1.995))
   .cyma(0.065, 0.15, 'reversa', 2)
-  .to(0.11, over(2.145)).to(0.11, over(2.195)).to(0.095, over(2.205)).to(0.095, over(2.6))
+  .to(0.11, over(2.145)).to(0.11, over(2.192)).to(0.1, over(2.2)).to(IMPOST_BAND, over(2.205)).to(IMPOST_BAND, over(2.6))
   .to(0.225, over(2.6)).to(0.225, over(2.7)).to(0.24, over(2.7)).to(0.24, over(2.722))
   .cyma(0.085, 0.11, 'recta', 2)
   .to(0.34, over(2.832)).to(0.34, IMPOST_TOP)
   .open().points;
 /** Its dentils, for `blocks`: 12.5 cm apart, with narrow gaps (interior-images.md #150). */
-export const IMPOST_DENTILS = [0.125, 0.083, 0.075, 0.18, over(2.455), over(2.602)] as const;
+export const IMPOST_DENTILS = [0.125, 0.083, 0, 0.13, over(2.455), over(2.602)] as const;
 
 const T_PLAN: readonly V2[] = [
   [-PIER.nave, PIER.proud], [PIER.nave, PIER.proud], [PIER.nave, 0], [PIER.arm, 0], [PIER.arm, -PIER.depth], [-PIER.arm, -PIER.depth], [-PIER.arm, 0], [-PIER.nave, 0],

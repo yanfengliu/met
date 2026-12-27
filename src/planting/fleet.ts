@@ -10,6 +10,7 @@ import type { BufferGeometry, Material } from 'three';
 
 import { CURB_WEST_Z } from '../model/frame.js';
 import { CURB_REVEAL, TRANSVERSE_MOUTH } from '../model/site/ground.js';
+import { ClearSky, SUN_LIGHT } from '../viewer/light/daylight.js';
 import { geometryOf } from './arrays.js';
 import type { Sight } from './sight.js';
 import type { StreetMeshes } from './street-meshes.js';
@@ -29,8 +30,12 @@ export function onRoad(x: number, z: number, turn: number, level: (x: number, z:
   return out.makeBasis(along, new Vector3().crossVectors(across, along), across).setPosition(x, (back + front) / 2, z);
 }
 
-/** What the ground keeps of its light, by colour, in the sun's shade: the sky's share. Measured in this page's own light, in a wall's shade on the same asphalt. */
-const KEPT = 'vec3(.21, .265, .345)';
+/** What level ground keeps of its light, by colour, in the sun's shade: the sky's share of the day's light. */
+function keptInShade(toSun: Vector3): Vector3 {
+  const whole = new ClearSky([toSun.x, toSun.y, toSun.z]).onGround();
+  const [r, g, b] = [0, 1, 2].map((k) => 1 - ((SUN_LIGHT[k] ?? 0) * toSun.y) / (whole[k] ?? 1));
+  return new Vector3(r, g, b);
+}
 
 /**
  * Shade under and beside a car, which multiplies the light on the ground under it: soft where the sky is hidden, sharp where the sun is, and there no more
@@ -47,8 +52,9 @@ export function shadeMaterial(toSun: Vector3): MeshStandardMaterial {
   const fall = new Vector3(-toSun.x / toSun.y, 0, -toSun.z / toSun.y);
   // The museum's kerb: its line, its height over the road, and the mouth of the transverse road, where there is none.
   const kerb = new Vector4(CURB_WEST_Z, CURB_REVEAL, TRANSVERSE_MOUTH.x0, TRANSVERSE_MOUTH.x1);
+  const kept = keptInShade(toSun);
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { shadeFall: { value: fall }, shadeKerb: { value: kerb } });
+    Object.assign(shader.uniforms, { shadeFall: { value: fall }, shadeKerb: { value: kerb }, shadeKept: { value: kept } });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec4 size;
@@ -79,6 +85,7 @@ export function shadeMaterial(toSun: Vector3): MeshStandardMaterial {
         vShadeFall = fallHere;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
+        uniform vec3 shadeKept;
         varying vec2 vShadeAt;
         flat varying vec4 vShadeSize;
         flat varying vec4 vShadeGlass;
@@ -118,7 +125,7 @@ export function shadeMaterial(toSun: Vector3): MeshStandardMaterial {
           if (receiveShadow) sun *= sunShare();
         #endif
         // The alpha tells the page how much of the light left is soft.
-        gl_FragColor = vec4(mix(vec3(1.), ${KEPT}, sun) * (1. - sky), sun);`);
+        gl_FragColor = vec4(mix(vec3(1.), shadeKept, sun) * (1. - sky), sun);`);
   };
   return material;
 }

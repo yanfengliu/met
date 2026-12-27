@@ -16,7 +16,7 @@ import { BAND, END_BAY, END_CASES, IMPOST_TOP, NAVE_HALF, PIER, PLINTH, SPRING }
 import { ARCH_FACE } from './hall-finish.js';
 import { hall } from './hall-materials.js';
 import { BASE_PROFILE } from './hall-niche.js';
-import { IMPOST_DENTILS, IMPOST_PROFILE } from './hall-piers.js';
+import { IMPOST_BAND, IMPOST_DENTILS, IMPOST_PROFILE } from './hall-piers.js';
 import { print } from './hall-print.js';
 import { FLOODS } from './lamps.js';
 import { at } from './shapes.js';
@@ -76,7 +76,7 @@ const stone = lazy(() => {
   // Along the nave's wall line the impost's cornice runs on from the pier to that wall, a lintel over the way to the side balcony. Its face lies 4 mm proud of
   // the pier's, whose mouldings it meets.
   const [near, far, foot] = [NAVE_HALF - 0.004, NAVE_HALF + PIER.depth, 13.3];
-  const lintel = { points: low([[near - far, foot], [0.095, foot], ...IMPOST_PROFILE.filter(([, y]) => y > foot), [near - far, IMPOST_TOP]]), closed: true };
+  const lintel = { points: low([[near - far, foot], [IMPOST_BAND, foot], ...IMPOST_PROFILE.filter(([, y]) => y > foot), [near - far, IMPOST_TOP]]), closed: true };
   for (const s of [-1, 1]) {
     const [x0, x1] = [s * (OPENING + 0.02), s * (NAVE_HALF + 0.2)].sort((p, q) => p - q) as [number, number];
     against(b, x0, x1, 0, post, SHELL);
