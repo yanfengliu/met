@@ -12,5 +12,6 @@ import { samples9 } from './samples-9.js';
 import { samples10 } from './samples-10.js';
 import { samples11 } from './samples-11.js';
 import { samples12 } from './samples-12.js';
+import { samples13 } from './samples-13.js';
 
-export const PAINTING_SAMPLES = [...samples0, ...samples1, ...samples2, ...samples3, ...samples4, ...samples5, ...samples6, ...samples7, ...samples8, ...samples9, ...samples10, ...samples11, ...samples12];
+export const PAINTING_SAMPLES = [...samples0, ...samples1, ...samples2, ...samples3, ...samples4, ...samples5, ...samples6, ...samples7, ...samples8, ...samples9, ...samples10, ...samples11, ...samples12, ...samples13];

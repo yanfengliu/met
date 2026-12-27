@@ -120,7 +120,7 @@ const SHEETS: Readonly<Record<string, number>> = {
   'american-walls/glassDark': 1,
   'astor-court-floor-walls/mmwPavingGrey': 1,
   'engelhard-bank-facade/glassDark': 2,
-  'galleries-objects-on-view/gallery-frame': 1281,
+  'galleries-objects-on-view/gallery-frame': 1308, // Includes the 14 and 13 painted faces in 601 and 602.
   'hunt-windows/glassDark': 14,
   'hunt-windows/huntDoorLeafGlass': 3,
   'hunt-windows/huntLunetteGlass': 3,

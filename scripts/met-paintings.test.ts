@@ -40,6 +40,30 @@ describe('the paintings’ colour grids', () => {
     expect(() => sampledColours(bins)).toThrow(/empty colour/);
   });
 
+  it.each([[128, 80], [31, 128], [3, 1]])('repeats only the short axes of a %i × %i source', (width, height) => {
+    const sums = new Array<number>(SIDE * SIDE * 3).fill(0);
+    const counts = new Array<number>(SIDE * SIDE).fill(0);
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      const bin = Math.floor(y * SIDE / height) * SIDE + Math.floor(x * SIDE / width);
+      counts[bin] = 1;
+      sums[3 * bin] = x;
+      sums[3 * bin + 1] = y;
+    }
+    const bins = { width, height, n: SIDE, sums, counts };
+    const grid = sampledColours(bins);
+    const want = new Uint8Array(grid.length);
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      const right = Math.floor((x + 1) * SIDE / width);
+      const bottom = Math.floor((y + 1) * SIDE / height);
+      for (let j = Math.floor(y * SIDE / height); j < bottom; j++) {
+        for (let i = Math.floor(x * SIDE / width); i < right; i++) want.set([x, y, 0], 3 * (j * SIDE + i));
+      }
+    }
+    expect(Buffer.compare(grid, want)).toBe(0);
+    counts[0] = 0;
+    expect(() => sampledColours(bins)).toThrow(/empty colour/);
+  });
+
   it('round-trips every cell into only its allotted slot, preserving row and column order', () => {
     expect(SAMPLE_SIDE).toBe(128);
     expect(SIDE).toBe(SAMPLE_SIDE);

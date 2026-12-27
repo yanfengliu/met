@@ -75,6 +75,13 @@ function anchored(walls: readonly Box3[], at: GalleryPlacement, b: Box3): boolea
 }
 
 describe('the hang in numbered galleries', () => {
+  it.each(['601', '602'])('fills the shared gallery %s alongside its hand-picked paintings', (number) => {
+    const additions = GALLERY_OBJECTS.filter((e) => e.gallery === number && (e.kind !== 'frame' || e.grid !== undefined));
+    expect(additions.length).toBeGreaterThanOrEqual(12);
+    expect(additions.filter((e) => !pieces.has(e.id)).map((e) => e.id)).toEqual([]);
+    expect(visits.some((v) => v.number === number)).toBe(true);
+  });
+
   it('accounts for every source object exactly once, without duplicating the existing collection', () => {
     expect(placed.length).toBeGreaterThanOrEqual(4000);
     expect([...placed, ...LEFT].sort((a, b) => a - b)).toEqual([...records.keys()].sort((a, b) => a - b));

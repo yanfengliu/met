@@ -26,14 +26,26 @@ export function verifiedSource(entry: PlaceholderEntry, cached: Cached | null): 
   return cached;
 }
 
+// A narrow panel can be shorter than the grid (437774 is 596 × 80). On that axis only,
+// fill the gaps after each source pixel up to the next, without moving any populated bins.
+// sampleImage puts pixel p in floor(p * SIDE / size), so the last pixel up to this cell is:
+function sourceBin(cell: number, size: number): number {
+  if (size >= SIDE) return cell;
+  const pixel = Math.ceil(((cell + 1) * size) / SIDE) - 1;
+  return Math.floor((pixel * SIDE) / size);
+}
+
 /** Mean sRGB in each bin, in the sampler's order from the upper left. */
 export function sampledColours(bins: Bins): Uint8Array {
   if (bins.n !== SIDE || bins.counts.length !== SIDE * SIDE || bins.sums.length !== SIDE * SIDE * 3) throw new Error('Unexpected painting grid dimensions.');
   const rgb = new Uint8Array(bins.sums.length);
-  for (let i = 0; i < rgb.length; i++) {
-    const value = (bins.sums[i] ?? NaN) / (bins.counts[Math.floor(i / 3)] ?? 0);
-    if (!Number.isFinite(value) || value < 0 || value > 255) throw new Error('Invalid or empty colour sample.');
-    rgb[i] = Math.round(value);
+  for (let i = 0; i < bins.counts.length; i++) {
+    const bin = sourceBin(Math.floor(i / SIDE), bins.height) * SIDE + sourceBin(i % SIDE, bins.width);
+    for (let c = 0; c < 3; c++) {
+      const value = (bins.sums[3 * bin + c] ?? NaN) / (bins.counts[bin] ?? 0);
+      if (!Number.isFinite(value) || value < 0 || value > 255) throw new Error('Invalid or empty colour sample.');
+      rgb[3 * i + c] = Math.round(value);
+    }
   }
   return rgb;
 }
