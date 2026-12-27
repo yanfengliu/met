@@ -73,6 +73,9 @@ const CEILINGS = [0.059 * GLOW, 0.054 * GLOW, 0.047 * GLOW] as const;
  * span a tall lit void and an entire corridor. Use the smaller cells on the room side before the general gallery grid.
  * Across 218, 167–168, 403, 511, 703 and the passage beside Petrie Court a probe beyond a return used to light
  * a narrow strip along the skirting board. Put rows inside those walls before either the wing or the court answers.
+ * The first row in the rooms above the Rockefeller windows is 35 mm in from the plaster. At a step of 435 mm
+ * the most that Stands can move a probe out of a frame is 196 mm along X, short of the 215 mm to the passage.
+ * The step along Z clears all five cross walls. Mirror the finer grid in 511 across the stairs to cover 523.
  * Only the lower rooms 599, 980 and 981 require an additional layer underground.
  */
 const GRIDS: readonly Grid[] = [
@@ -88,6 +91,8 @@ const GRIDS: readonly Grid[] = [
   { origin: [13.24, 4.47, -138.1], spacing: [0.69, 0.71, 0.71], size: [18, 9, 22], below: 0.71 },
   { origin: [99.32, 14.43, -97.16], spacing: [0.76, 0.69, 0.78], size: [10, 8, 6], below: 0.76 },
   { origin: [-67.44, 4.57, -128.04], spacing: [0.98, 0.88, 1.02], size: [9, 9, 65], below: 0.79 },
+  { origin: [-145.12, 12.74, -97.896], spacing: [0.435, 0.79, 1.012], size: [12, 10, 56], below: 0.74 },
+  { origin: [-24.97, 4.47, -138.1], spacing: [0.69, 0.71, 0.71], size: [18, 9, 22], below: 0.71 },
   { origin: [47, 4.7, -40.4], spacing: [1.5, 1.4, 1.5], size: [72, 7, 35], below: 0.9 },
   { origin: [101, 4.7, -54.4], spacing: [1.5, 1.4, 1.5], size: [11, 7, 14], below: 0.9 },
   { origin: [-34.5, 0.4, -34.6], spacing: [1.5, 1.45, 1.5], size: [47, 23, 39], below: 0.75 },
