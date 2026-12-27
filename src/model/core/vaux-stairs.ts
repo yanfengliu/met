@@ -26,6 +26,8 @@ const GREY = skin('paint', '#8c8377');
 const TREAD = skin('paint', '#8d857a');
 const RAIL = skin('paint', '#2d2822');
 const STEEL = skin('paint', '#6f6c67');
+const SATIN = skin('paint', '#bdc6cc');
+const SILVER = skin('paint', '#d7dcdc');
 const FLOOR = skin('paving', '#64564a');
 
 /** A flight: its risers, its treads' depth, its width and its middle |X|, the lower one's and the upper one's. */
@@ -93,9 +95,62 @@ function block(fit: Fit, x0: number, x1: number, z0: number, z1: number, y0: num
   if (grey) fit.box(line, 0, line.length, y0, y1, 0, z1 - z0, GREY, gallery);
 }
 
-/** A steel door 2.15 m high on a wall, along a run whose front the wall faces. */
-function door(fit: Fit, on: Run, y: number): void {
-  fit.box(on, 0, on.length, y, y + 2.15, 0, 0.02, STEEL, ON_WALL);
+/** The map places the lifts. Their construction and the two upper doors are estimates within the 20 mm lining. */
+const JAMB = 0.086;
+const RECESS = 0.003;
+const LEAF = 0.007;
+const RIM = 0.014;
+const BETWEEN = FACE.front | FACE.top | FACE.bottom;
+
+/** Satin steel. Stretch the existing grain vertically and let the edges and foot catch a little less light. */
+function liftLeaf(fit: Fit, on: Run, s0: number, s1: number, low: number, high: number): void {
+  fit.box(on, s0, s1, low, high, RECESS, LEAF, STEEL, ON_WALL & ~FACE.front);
+  const strip = (a: number, b: number, left: number, right: number): void => {
+    fit.face([on.at(a, low, LEAF), on.at(b, low, LEAF), on.at(b, high, LEAF), on.at(a, high, LEAF)],
+      [[3 * a, 0], [3 * b, 0], [3 * b, 0.23], [3 * a, 0.23]], SATIN, [left + 0.16, right + 0.16, right, left]);
+  };
+  strip(s0, s0 + 0.09, 0.31, 0.14);
+  strip(s0 + 0.09, s1 - 0.12, 0.14, 0.04);
+  strip(s1 - 0.12, s1, 0.04, 0.22);
+}
+
+/** Two metal buttons in dark bevels on the jamb nearest the flight. */
+function callPlate(fit: Fit, on: Run, y: number): void {
+  fit.box(on, 0.01, JAMB - 0.01, y + 0.985, y + 1.175, RIM, 0.017, STEEL, ON_WALL);
+  const none: P2 = [0, 0];
+  for (const h of [1.04, 1.12]) {
+    const at = (i: number, radius: number, out: number): V3 => {
+      const a = i * Math.PI / 4;
+      return on.at(JAMB / 2 + radius * Math.cos(a), y + h + radius * Math.sin(a), out);
+    };
+    const cap = Array.from({ length: 8 }, (_, i) => {
+      const p = at(i, 0.012, 0.02);
+      fit.quad(at(i, 0.02, 0.017), at(i + 1, 0.02, 0.017), at(i + 1, 0.012, 0.02), p, RAIL, none, none, none, none);
+      return p;
+    });
+    fit.face(cap, [], SILVER);
+  }
+}
+
+/** A dark bed behind the meeting edges, a projecting sill and a narrow steel frame. */
+function door(fit: Fit, on: Run, y: number, kind: 'lift' | 'landing'): void {
+  const w = on.length, head = y + 2.07, top = y + 2.15, sill = y + 0.018;
+  fit.box(on, 0, w, y, top, 0, RECESS, RAIL, ON_WALL);
+  fit.box(on, 0, w, y, sill, RECESS, 0.02, STEEL, ON_WALL);
+  for (const x of [0, w - JAMB]) fit.box(on, x, x + JAMB, sill, top, RECESS, RIM, SILVER, ON_WALL);
+  fit.box(on, JAMB, w - JAMB, head, top, RECESS, RIM, SILVER, BETWEEN);
+  const edge = JAMB + 0.009;
+  if (kind === 'lift') {
+    liftLeaf(fit, on, edge, w / 2 - 0.005, sill + 0.006, head - 0.009);
+    liftLeaf(fit, on, w / 2 + 0.005, w - edge, sill + 0.006, head - 0.009);
+    callPlate(fit, on, y);
+  } else {
+    fit.box(on, edge, w - edge, sill + 0.006, head - 0.009, RECESS, LEAF, SATIN, ON_WALL);
+    for (const h of [0.26, 1.76]) fit.box(on, JAMB, edge, y + h, y + h + 0.105, RECESS, LEAF, SILVER, BETWEEN);
+    // A lever fixed to its backplate.
+    fit.box(on, w - 0.222, w - 0.16, y + 0.94, y + 1.095, LEAF, 0.012, RAIL, ON_WALL);
+    fit.box(on, w - 0.32, w - 0.175, y + 1.035, y + 1.06, 0.012, 0.02, SILVER);
+  }
 }
 
 /** The upper flight's well over the second floor: its four walls, the ones over the landing and at the flight's head on the slabs' edges, its ceiling and its door. */
@@ -106,7 +161,7 @@ function well(fit: Fit): void {
   block(fit, LINED_X, LINED_X + 0.03, LANDING_Z, z1, CEILING_Y, WELL.y, CREAM);
   block(fit, WELL.x, LINED_X, z1, z1 + 0.1, L2 - FLOOR_FINISH, WELL.y, CREAM);
   block(fit, WELL.x + 0.03, LINED_X, z0, z1, WELL.y, WELL.y + LINING_521, WHITE);
-  door(fit, new Run([13.2, z1], [11.9, z1]), L2);
+  door(fit, new Run([13.2, z1], [11.9, z1]), L2, 'landing');
 }
 
 /** Gallery 521's floor and its ceiling, with the passage behind the windows, and the grey face of the wall it shares with gallery 520, whose door is on the axis. */
@@ -150,6 +205,6 @@ export function westStairs(fit: Fit): void {
   block(fit, LINED_X, LINED_X + 0.03, VAUX_INNER_WEST_Z, BLOCK.z1, L1, CEILING_Y, CREAM);
   well(fit);
   // The lift's door in the closed block's side (map: Z −129.4 to −127.6).
-  door(fit, new Run([BLOCK.x, -129.05], [BLOCK.x, -127.95]), L1);
+  door(fit, new Run([BLOCK.x, -129.05], [BLOCK.x, -127.95]), L1, 'lift');
   fit.mirrored(start, fit.mark);
 }
