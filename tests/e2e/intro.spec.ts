@@ -118,13 +118,16 @@ for (const viewport of VIEWPORTS) {
       await expect(page.getByTestId('page-name'), 'noui=1: the name').toBeHidden();
     });
 
-    test('a load that names a place, by view=, cam=, floor= or walk=1, shows the name alone, clear of every control', async ({ page }) => {
-      for (const query of ['view=aerial-ne', 'cam=36,7,54,-7,13,-2', 'floor=main']) {
+    for (const query of ['view=aerial-ne', 'cam=36,7,54,-7,13,-2', 'floor=main']) {
+      test(`a load with ${query} shows the name alone, clear of every control`, async ({ page }) => {
         await open(page, query);
         await expect(page.getByTestId('intro'), `${query}: the block`).toBeHidden();
         await expect(page.getByTestId('page-name'), `${query}: the name`).toHaveText('The Met Fifth Avenue');
         await expectClear(page, 'page-name', query);
-      }
+      });
+    }
+
+    test('a load in walk mode shows the name alone once the hint is gone', async ({ page }) => {
       await noPointerLock(page);
       await open(page, 'walk=1');
       await walking(page);

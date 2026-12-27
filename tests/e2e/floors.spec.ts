@@ -273,13 +273,14 @@ test.describe('floor picker', () => {
     expect(walk.collision, 'collision after a floor view vs none').toEqual((await walking()).collision);
   });
 
-  test('in the Main floor view each flight cut through shows the cut colour across its section, close up and a small orbit step away', async ({ page }) => {
-    // 23 page loads, each building the model again: about 1.5 s apiece here, twice that on a loaded machine.
-    test.setTimeout(120_000);
-    const main = (await open(page)).floors.find((fl) => fl.id === 'main');
-    if (main === undefined) throw new Error('No main floor in window.__met.floors.');
-    const problems: string[] = [];
-    for (const flight of CUT_FLIGHTS) {
+  // Each flight has its own independent set of camera loads, with the same close-ups and orbit steps. Read the
+  // cut from a fresh page for each flight so a failure also identifies the stair and cannot hide later flights.
+  for (const flight of CUT_FLIGHTS) {
+    test(`in the Main floor view ${flight.name} shows the cut colour across its section, close up and a small orbit step away`, async ({ page }) => {
+      test.setTimeout(120_000);
+      const main = (await open(page)).floors.find((fl) => fl.id === 'main');
+      if (main === undefined) throw new Error('No main floor in window.__met.floors.');
+      const problems: string[] = [];
       for (const view of CLOSE_UPS.filter((v) => v.distance <= flight.farthest)) {
         for (const step of [false, true]) {
           const target = new Vector3(flight.middle[0], main.cut, flight.middle[1]);
@@ -291,19 +292,17 @@ test.describe('floor picker', () => {
           if (share < FLIGHT_CUT_SHARE) problems.push(`${flight.name}, ${view.name}${step ? ', after a small orbit step' : ''}: ${(share * 100).toFixed(1)}% of the middle of its section in the cut colour`);
         }
       }
-    }
-    expect(problems).toEqual([]);
-  });
+      expect(problems).toEqual([]);
+    });
+  }
 
-  test('a roof wholly under the cut keeps its own colour, even where the depth buffer is coarsest', async ({ page }) => {
-    const problems: string[] = [];
-    for (const cam of COARSE_DEPTH_VIEWS) {
+  for (const cam of COARSE_DEPTH_VIEWS) {
+    test(`a roof wholly under the cut keeps its own colour at coarse depth from ${cam}`, async ({ page }) => {
       await open(page, `shot=1&noui=1&cut=27.4&cam=${cam}`);
       const share = await cutColourAtCentre(page, 40);
-      if (share > 0) problems.push(`cam=${cam}: ${(share * 100).toFixed(1)}% of the roof under the camera in the cut colour`);
-    }
-    expect(problems).toEqual([]);
-  });
+      expect(share, `cam=${cam}: fraction of the roof in the cut colour`).toBe(0);
+    });
+  }
 
   test('floor= at load shows that floor framed from above; one that names no floor, or comes with walk=1, is ignored with a warning', async ({ page }) => {
     // Three page loads, about 3 s each here and 10 s each with other worktrees' gates running; the deadline covers the loaded machine.
