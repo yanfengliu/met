@@ -2,6 +2,18 @@
 
 Defects the owner reported, each with the symptom as they saw it, what the investigation found, the cause, and the check that covers the defect's class from now on. An entry stays after its gate lands: this is the list of what the gates could not see, which is where the next defect comes from.
 
+## A late light file could leave the page loading forever (2026-12-27)
+
+On a browser with four logical CPUs and the first light file held until the end of the build, the page still had no viewer eight seconds after release. With no spare worker the unpack job waited for the next drain of the queue, which waited for the unpacked light. Light requests now run directly on the page when that drain is over. The same browser reached a usable frame 1.92 s after release. The helper tests cover jobs on each side of the drain.
+
+## A gallery door opened onto a loose jamb (2026-12-27)
+
+At an end of a partition, two openings can meet at right angles. Drawing both jambs across the full height sealed a strip 40 cm wide across the approach to the Boscoreale bedroom. An opening that runs to the end now has a cap above its head only. `src/model/galleries/rooms.test.ts` casts from both sides of three intersections and `cubiculum.test.ts` checks the whole approach and the view inside.
+
+## A replay could compare a crowd to itself (2026-12-27)
+
+The documented alternative seed was also the comparison seed, so a run with that option would fail its check for changed visitors. The comparison now switches back to the first seed for that case. `scripts/visit/checks.test.ts` checks that the two seeds differ for the documented runs and the accepted limits.
+
 ## Plates of armour and works in cases appeared as plain blocks (2026-12-27)
 
 The original catalogue classified ten armour pieces by their mounting. When the final room dimensions admitted more of the collection, a second check found another 41 works without pictures or individual forms. The makers now read descriptions and the size of each work. `src/model/galleries/forms/coverage.test.ts` checks every placement against the drawing, shape and surface tables, checks the interior of every newly painted image and shoots rays through the four empty frames and a coiled horn. `src/model/galleries/forms/works-testing.ts` compares each near form with its dimensions and a repeat build. The checks establish coverage and fit. The likeness still needs looking at.
