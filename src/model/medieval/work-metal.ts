@@ -31,24 +31,10 @@ export const antioch: Draw = (pen, size) => {
   }
 };
 
-export const goblet = turned(GOLD, [[0, 0], [0.52, 0], [0.13, 0.15], [0.21, 0.23], [0.13, 0.31], [0.7, 0.42], [1, 0.7], [0.97, 1], [0.9, 1], [0.76, 0.55], [0, 0.42]], 12);
 export const bucket: Draw = (pen, size) => {
   turned(SILVER, [[0, 0], [0.62, 0], [0.76, 0.06], [0.96, 0.5], [1, 0.72], [0.93, 0.74], [0.62, 0.12], [0, 0.1]], 12)(pen, size, '');
   pen.tube(Array.from({ length: 8 }, (_, k): P3 => { const a = (Math.PI * k) / 7; return [0.48 * size.w * Math.cos(a), (0.72 + 0.26 * Math.sin(a)) * size.h, 0]; }), 0.004, 3);
 };
-/** A shallow drinking bowl with a flat handle at its side. */
-export const handledBowl = (metal: Tone): Draw => (pen, { w, h, d }) => {
-  const r = Math.min(w, d) / 2;
-  pen.use(metal).lathe([[0, 0], [0.45 * r, 0], [0.92 * r, 0.6 * h], [r, h], [0.94 * r, h], [0.8 * r, 0.5 * h], [0, 0.12 * h]], 12, 40);
-  const s = w >= d ? 0 : Math.PI / 2;
-  pen.with(put(0, 0.8 * h, 0, s), () => {
-    const end = Math.max(w, d) - r;
-    pen.board(round(0, 0, 0.02, 0.026, 8), 0, 0.001, 'f');
-    pen.tube([[0.97 * r, 0, -0.02], [end - 0.006, 0.004, -0.012], [end, 0.004, 0], [end - 0.006, 0.004, 0.012], [0.97 * r, 0, 0.02]], 0.0035, 3);
-    pen.box(0.95 * r, 0, -0.024, 0.95 * r + 0.018, 0.004, 0.024);
-  });
-};
-
 /** A dish set up on its edge to be seen, its middle in relief. */
 export const standingPlate = (metal: Tone, drawn: (pen: Pen, r: number) => void): Draw => (pen, { h, d }) => {
   const r = h / 2;

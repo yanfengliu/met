@@ -7,11 +7,12 @@
 import type { PlaceholderEntry } from '../collection/types.js';
 import { stuff } from './tones.js';
 import { andiron, crib, fireback, foldingTable, ironDoor, ironStand, lectern, spitBracket } from './work-iron.js';
-import { antioch, beaker, bowBrooch, bucket, casket, chasse, clawBeaker, coveredVessel, crossBase, crossbow, davidPlate, diadem, doubleCup, ewer, fishBowl, goblet, handledBowl, horseEwer, jasper, knight, maiolica, pelicanPlate, polycandelon, processionalCross, reliquaryCross, shard, stoneReliquary, strapEnd, sword, tabernacle, torque, yrieix } from './work-metal.js';
+import { antioch, beaker, bowBrooch, bucket, casket, chasse, clawBeaker, coveredVessel, crossBase, crossbow, davidPlate, diadem, doubleCup, ewer, fishBowl, horseEwer, jasper, knight, maiolica, pelicanPlate, polycandelon, processionalCross, reliquaryCross, shard, stoneReliquary, strapEnd, sword, tabernacle, torque, yrieix } from './work-metal.js';
 import { bead, book, christ, crozier, embriachi, folding, gameBoard, hatOrnament, icon, leaf, openingVirgin, plaque, staurotheke, targe, vincent, WINDOW } from './work-panels.js';
-import { BLUE, FLESH, GILT, GOLD, GREEN, IVORY, RED, SILVER } from './work-parts.js';
+import { BLUE, FLESH, GILT, GREEN, IVORY, RED } from './work-parts.js';
 import type { Draw, Size } from './work-parts.js';
 import { carvedSlab, columnKing, constans, david, doorway, DOORWAY, flutedSarcophagus, friezeSarcophagus, george, jonah, keystone, ktisis, majesty, rosebuds, scrollBust, vineColumn } from './work-stone.js';
+import { goblet, handledBowl } from './work-treasure.js';
 
 /** A box in the work's own frame, metres: from its lower corner to its upper. */
 type Core = readonly [number, number, number, number, number, number];
@@ -48,8 +49,8 @@ export const WORKS: Readonly<Record<number, Work>> = {
   477499: { draw: book(3), size: { w: 0.52, h: 0.37, d: 0.34 } },
   437855: { draw: icon(1), display: 'floor', core: [[-0.26, 0, -0.02, 0.26, 0.68, 0.008]] }, 435828: { draw: icon(4), display: 'floor', core: [[-0.2, 0, -0.02, 0.2, 0.43, 0.008]] },
   464428: { draw: plaque(IVORY, [IVORY], IVORY, 1, 3), display: 'floor' }, 466112: { draw: shard },
-  464114: { draw: handledBowl(SILVER), display: 'floor' }, 464117: { draw: handledBowl(GOLD), display: 'floor' }, 464116: { draw: handledBowl(GOLD), display: 'floor' }, 464115: { draw: bucket, display: 'floor' },
-  464113: { draw: ewer, display: 'floor' }, 464119: { draw: goblet, display: 'floor' }, 464121: { draw: goblet, display: 'floor' }, 464120: { draw: goblet, display: 'floor' }, 464084: { draw: strapEnd, display: 'floor' }, 468588: { draw: crossBase, display: 'floor' },
+  464114: { draw: handledBowl('silver'), display: 'floor' }, 464117: { draw: handledBowl('round'), display: 'floor' }, 464116: { draw: handledBowl('wide'), display: 'floor' }, 464115: { draw: bucket, display: 'floor' },
+  464113: { draw: ewer, display: 'floor' }, 464119: { draw: goblet('cities'), display: 'floor' }, 464121: { draw: goblet('open'), display: 'floor' }, 464120: { draw: goblet('covered'), display: 'floor' }, 464084: { draw: strapEnd, display: 'floor' }, 468588: { draw: crossBase, display: 'floor' },
   // Gallery 304. The window in its light box; the tabernacle with its wings open.
   466580: { draw: vincent, display: 'floor', size: { w: WINDOW.box, h: WINDOW.high, d: WINDOW.deep }, core: [[-0.7, 0, -0.11, 0.7, 0.85, 0.11], [-0.7, 0.85, -0.11, 0.7, 4.8, -0.03]] },
   463795: { draw: majesty, core: [[-0.09, 0.05, -0.06, 0.09, 0.62, 0.06]] }, 464604: { draw: tabernacle, size: { w: 0.96, h: 0.838, d: 0.5 }, core: [[-0.2, 0.08, -0.124, 0.2, 0.5, -0.12]] },
