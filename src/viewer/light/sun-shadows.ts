@@ -6,7 +6,7 @@
  * something did, so a swinging door costs two small maps and not the building.
  * three.js gives each shadow map to a light of its own, so five dark lights carry the others, and the shader below reads them all for the one sun.
  */
-import { Box3, Camera, DirectionalLight, Group, ShaderChunk, Vector3 } from 'three';
+import { Box3, Camera, DirectionalLight, Group, ShaderChunk, ShaderLib, Vector3 } from 'three';
 import type { Light, Scene, WebGLRenderer } from 'three';
 
 import { WAITING_LAYER } from '../arrivals.js';
@@ -57,6 +57,9 @@ const sun = /* glsl */ `
 `;
 
 const WITH_MAPS = `defined( USE_SHADOWMAP ) && defined( SHADOWMAP_TYPE_PCF ) && NUM_DIR_LIGHT_SHADOWS == ${String(SUN_MAPS)}`;
+
+// Three can send a single array of floats to the same mat4[] uniform. Its material clones share typed arrays.
+const sunMatrices = new Float32Array(16 * SUN_MAPS);
 
 const share = /* glsl */ `
 #if ${WITH_MAPS}
@@ -129,6 +132,11 @@ export function installSunShadows(): void {
   if (pars.includes('sunShare')) return;
   const lights = chunks['lights_fragment_begin'] ?? '';
   if (!THREE_LOOP.test(lights)) throw new Error("installSunShadows: three.js's lights_fragment_begin has no loop over directional lights to replace.");
+  // Three fills directionalShadowMatrix itself. Give only the six-map path a different uniform name, including the reads in visitor and detail materials.
+  for (const shader of [ShaderLib.standard, ShaderLib.physical]) {
+    shader.uniforms['metSunMatrices'] = { value: sunMatrices };
+    shader.vertexShader = `\n#if ${WITH_MAPS}\n  #define directionalShadowMatrix metSunMatrices\n#endif\n${shader.vertexShader}`;
+  }
   chunks['lights_fragment_begin'] = lights.replace(THREE_LOOP, () => sun);
   chunks['shadowmap_pars_fragment'] = `${pars}\n${share}`;
   // A material's own light function comes before the maps' code in three's shaders; a leaf's asks for the sun behind it (src/planting/leaf-material.ts).
@@ -224,9 +232,7 @@ export class SunShadows {
     // The layers whose shadows fall, which three.js asks the picture's camera for: what waits for its own program throws one already (../arrivals.ts).
     const seen = new Camera();
     seen.layers.enable(WAITING_LAYER);
-    shadowMap.render = (lights: Light[], rendered: Scene): void => {
-      // A picture without the sun in it (the clouds, a reflection map) leaves the maps for the next that has it.
-      if (lights.length === 0 || !(this.stillDirty || this.visitorDirty || this.moversDirty || this.nearDirty)) return;
+    const refresh = (rendered: Scene): void => {
       if (rendered !== scene) scene.updateMatrixWorld();
       const { visible } = this.movers;
       if (this.stillDirty || this.visitorDirty) {
@@ -245,6 +251,18 @@ export class SunShadows {
       this.visitorDirty = false;
       this.moversDirty = false;
       this.nearDirty = false;
+    };
+    shadowMap.render = (lights: Light[], rendered: Scene): void => {
+      // A picture without the sun in it (the clouds, a reflection map) leaves the maps for the next that has it.
+      if (lights.length === 0) return;
+      if (this.stillDirty || this.visitorDirty || this.moversDirty || this.nearDirty) refresh(rendered);
+      // Pack once per picture after any redraw, in the order of the directional lights, including when a mirror draws first.
+      let offset = 0;
+      for (const light of lights) {
+        if (!(light instanceof DirectionalLight)) continue;
+        light.shadow.matrix.toArray(sunMatrices, offset);
+        offset += 16;
+      }
     };
   }
 

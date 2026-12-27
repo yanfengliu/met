@@ -1,11 +1,11 @@
-import { Box3, DirectionalLight, DoubleSide, Layers, Mesh, MeshStandardMaterial, PlaneGeometry, Scene, Vector3 } from 'three';
+import { Box3, DirectionalLight, DoubleSide, Layers, Mesh, MeshStandardMaterial, PlaneGeometry, Scene, ShaderLib, UniformsUtils, Vector3 } from 'three';
 import type { Camera, Light, WebGLRenderer } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { WAITING_LAYER } from '../arrivals.js';
 import { SUN_AZIMUTH_DEG, SUN_ELEVATION_DEG, sunDirection } from '../sun.js';
 import { castShadows } from './glazing.js';
-import { SunShadows } from './sun-shadows.js';
+import { SunShadows, installSunShadows } from './sun-shadows.js';
 
 const toSun = sunDirection(SUN_AZIMUTH_DEG, SUN_ELEVATION_DEG);
 const museum = new Box3(new Vector3(-160, 0, -190), new Vector3(160, 33, 10));
@@ -32,6 +32,38 @@ function maps() {
 }
 
 describe('which shadow maps a frame draws', () => {
+  it('shares all six matrices in draw order, including changes made while redrawing a subset', () => {
+    installSunShadows();
+    installSunShadows();
+    const packed: unknown = UniformsUtils.clone(ShaderLib.physical.uniforms)['metSunMatrices']?.value;
+    if (!(packed instanceof Float32Array)) throw new Error('Missing packed sun matrices.');
+    for (const shader of [ShaderLib.standard, ShaderLib.physical]) {
+      expect(UniformsUtils.clone(shader.uniforms)['metSunMatrices']?.value).toBe(packed);
+      expect(shader.vertexShader.match(/#define directionalShadowMatrix metSunMatrices/g)).toHaveLength(1);
+      expect(shader.vertexShader).toContain('#if defined( USE_SHADOWMAP ) && defined( SHADOWMAP_TYPE_PCF ) && NUM_DIR_LIGHT_SHADOWS == 6\n  #define directionalShadowMatrix metSunMatrices\n#endif');
+    }
+    let serial = 0;
+    const shadowMap = { needsUpdate: false, render: (drawn: DirectionalLight[]): void => {
+      for (const light of drawn) light.shadow.matrix.fromArray(Array.from({ length: 16 }, () => ++serial / 7));
+    } };
+    const scene = new Scene(), sun = new DirectionalLight();
+    sun.castShadow = true;
+    scene.add(sun);
+    const renderer = { capabilities: { maxTextureSize: 16384 }, shadowMap } as unknown as WebGLRenderer;
+    const shadows = new SunShadows(renderer, scene, sun, toSun, museum);
+    const lights = scene.children.filter((child) => child instanceof DirectionalLight);
+    expect(lights).toHaveLength(6);
+    const check = (): void => {
+      renderer.shadowMap.render(lights, scene, sun.shadow.camera);
+      expect(packed).toEqual(new Float32Array(lights.flatMap((light) => light.shadow.matrix.elements)));
+    };
+    check();
+    shadows.moved();
+    check();
+    lights.reverse();
+    check();
+  });
+
   it('draws all at first, then only what changed: nothing at rest, two maps for what moves, and for a visitor who has walked on the one round them, or the two', () => {
     const { shadows, frame } = maps();
     shadows.follow(new Vector3(0, 5.7, 8));
