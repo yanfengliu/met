@@ -71,7 +71,7 @@ function mantle(c: Cast): void {
     const t = i / 8, u = j / 19, sweep = .54 * (1 - t) ** 2 + .1 * t;
     const x = mix(.14, .522, u) - .06 * t - .105 * u * t ** 3, y = .064 + t * mix(.451, .366, u);
     const rim = Math.max(smooth(.14, 0, u), smooth(.86, 1, u));
-    const z = mix(.28, mix(.238, .128, u), t) + .021 * Math.sin(29 * (u + sweep * (.45 - u))) - .105 * rim - .076 * t ** 8;
+    const z = mix(.288, mix(.238, .128, u), t) + .021 * Math.sin(29 * (u + sweep * (.45 - u))) - .105 * rim - .076 * t ** 8;
     return [x, y, z];
   });
 }
@@ -86,7 +86,7 @@ function seated(c: Cast, b: Bones): Bones {
     reach(near, [.106, .488, .371], [.134, .084, .319], [.13, 0, 1]),
   ];
   const arms: Limb[] = [
-    { ...reach(right, [-.183, .627, .328], [-.073, .451, .475], [.44, -.9, .16]), face: [0, 0, -1] },
+    { ...reach(right, [-.145, .686, .414], [-.073, .456, .494], [.42, -.92, .02]), face: [0, 0, -1] },
     { ...reach(left, [.376, .65, -.036], [.32, .35, -.20], [.87, -.145, -.47]), face: [-.15, -1, -.28], grip: 'open' },
   ];
   // The chiton covers both thighs. A continuous taper runs inside each fold to the ankle.
