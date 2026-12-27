@@ -9,6 +9,7 @@ import { MeshStandardMaterial } from 'three';
 import { grainTile } from '../finish-grain.js';
 import { reflects } from '../reflects.js';
 import { textureUniform } from '../texture-uniform.js';
+import { caseType, typeCase } from './case-labels.js';
 import { FLOORS, PLACE, SHARED, WALLS } from './room-paint.js';
 import { reflected, roomTable } from './room-table.js';
 
@@ -32,12 +33,16 @@ const SHEEN = /* glsl */ `
 export const roomFinish: MeshStandardMaterial = (() => {
   const material = new MeshStandardMaterial({ name: 'gallery-room', color: '#ffffff', roughness: 0.9 });
   const table = textureUniform(material, roomTable);
+  const letters = textureUniform(material, () => typeCase().letters);
+  const walls = textureUniform(material, () => typeCase().walls);
   material.customProgramCacheKey = () => 'met-gallery-room';
   material.onBeforeCompile = (shader) => {
     shader.uniforms['roomTable'] = table;
+    shader.uniforms['caseLetters'] = letters;
+    shader.uniforms['caseLines'] = walls;
     shader.uniforms['finishGrain'] = { value: grainTile() };
     shader.vertexShader = `${VARYING}${shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n${PLACE}`)}`;
-    shader.fragmentShader = `${VARYING}uniform sampler2D finishGrain;\n${SHARED}\n${WALLS}\n${FLOORS}\n${shader.fragmentShader
+    shader.fragmentShader = `${VARYING}uniform sampler2D finishGrain;\n${caseType}\n${SHARED}\n${WALLS}\n${FLOORS}\n${shader.fragmentShader
       .replace('#include <color_fragment>', 'diffuseColor.rgb = roomPaint();')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roomRough;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += roomGlow * vec3(1., .94, .84);')

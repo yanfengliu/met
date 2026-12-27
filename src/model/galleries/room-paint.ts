@@ -1,7 +1,9 @@
 /** The shader's words for ./room-material.ts: where a point of a piece lies in its room, and what the room's finish draws there. All lengths are metres. */
+import { WIDTH } from './case-type.js';
 import { ORNAMENT } from './room-ornament.js';
 import { CORNICE, COVE, TEXT } from './room-table.js';
 import { BENCH } from './room-types.js';
+import { CARD } from './wall-cards.js';
 
 /** The lamps' tracks: how far from the walls, how far the second is from the first, from lamp to lamp, and how bright a lamp looks (a choice, by #207, #213 and #214). */
 const TRACK = { wall: 1.4, next: 2.9, pitch: 1.25, glow: 5 } as const;
@@ -393,14 +395,13 @@ vec3 roomPaint() {
     return mix(wall * (1. + .05 * (grain.r - .5) + .07 * (grain.b - .5)), letters, .72 * ink);
   }
   if (what == 5) {
-    // A card: a title over lines of small print, each line as long as its words fall. No text of any label is drawn.
-    vec2 at = vec2(vRoomAt.x - .016, vRoomAt.y - vRoomPiece.z - .012);
-    float line = floor(at.y / .0125), f = max(fwidth(vRoomAt.x) + fwidth(vRoomAt.y), 1e-4);
-    float words = roomSeed(vec2(floor(at.x / .009), line + float(vRoomIs.z))) < .86 ? 1. : 0.;
-    float ends = .188 * (line < 9. ? .55 + .45 * roomSeed(vec2(line, float(vRoomIs.z) + .5)) : .7);
-    float ink = line < 0. || line > 9. || line == 7. ? 0. : roomIn(at.y - line * .0125, .003, line > 7. ? .0095 : .0075, f) * step(0., at.x) * step(at.x, ends) * words;
+    // From the card's upper left, in the typesetter's units. Separate the work's name, date and medium, and accession.
+    vec2 at = vec2(vRoomAt.x, ${CARD.height.toFixed(3)} - vRoomAt.y + vRoomPiece.z) * ${(WIDTH / CARD.width).toFixed(3)};
+    int line = at.y < 88. ? 0 : at.y < 146. ? 1 : at.y < 214. ? 2 : 3;
+    float base = line == 0 ? 62. : line == 1 ? 111. : line == 2 ? 173. : 261.;
+    float ink = printedLine(at, vRoomIs.z, line, base) * step(base - 32., at.y) * step(at.y, base + 10.);
     roomRough = .6;
-    return roomRow(0).rgb * (1. - .72 * ink);
+    return mix(roomRow(0).rgb, vec3(.036, .028, .021), ink);
   }
   return roomWall(what, marks);
 }

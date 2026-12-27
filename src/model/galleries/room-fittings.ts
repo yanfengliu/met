@@ -8,15 +8,13 @@ import type { Kit, StepDef } from '../../build/types.js';
 import { frameBorder } from '../collection/place.js';
 import { core } from '../core/materials.js';
 import { MeshBuilder } from '../lib/index.js';
-import { displayOf } from './display.js';
-import { GALLERY_OBJECTS } from './objects.js';
-import { PLACED } from './placed.js';
 import { GALLERY_BENCHES } from './placements.js';
 import { roomFinish } from './room-material.js';
 import { FACE, turned } from './room-shapes.js';
-import { BUILT, KIND, code, paintRow } from './room-table.js';
+import { KIND, code, paintRow } from './room-table.js';
 import { roomTexts } from './room-texts.js';
 import { BENCH } from './room-types.js';
+import { CARD, wallCards } from './wall-cards.js';
 
 /** A bench along X. The seat and both legs are solids so that a low orbit and a section show the joinery. */
 const BENCH_SHAPE: BufferGeometry = (() => {
@@ -34,20 +32,12 @@ function benches(kit: Kit): void {
   for (const [, x, z, floor, alongX] of GALLERY_BENCHES) kit.add(BENCH_SHAPE, core.galleryOak, turned(x, floor, z, alongX === 1 ? 0 : 1, 1, 1, 1));
 }
 
-/** A card's size, the height of its middle and how far it hangs to the right of the frame: as in the finished picture galleries (../core/gallery-labels.ts). */
-const CARD = { width: 0.22, height: 0.145, middle: 1.36, beside: 0.19, off: 0.006 } as const;
-
 function cards(kit: Kit): void {
-  const records = new Map(GALLERY_OBJECTS.map((e) => [e.id, e]));
-  for (const at of PLACED) {
-    const record = records.get(at.id);
-    if (record === undefined || at.panel === true || !BUILT.has(record.gallery)) continue;
-    const { entry } = displayOf(record);
-    if (entry.display !== 'wall') continue;
+  for (const [row, { at, entry }] of wallCards().entries()) {
     const [sin, cos] = [Math.round(Math.sin(at.facing)), Math.round(Math.cos(at.facing))];
     const out = entry.size.w / 2 + (entry.kind === 'frame' ? frameBorder(entry) : 0) + CARD.beside + CARD.width / 2;
     const quarter = sin > 0 ? 1 : sin < 0 ? 3 : cos > 0 ? 0 : 2;
-    kit.add(FACE, roomFinish, turned(at.x + cos * out + sin * CARD.off, at.floor + CARD.middle - CARD.height / 2, at.z - sin * out + cos * CARD.off, quarter, CARD.width, CARD.height, 1), code(paintRow('white'), KIND.card, at.id % 511, 0));
+    kit.add(FACE, roomFinish, turned(at.x + cos * out + sin * CARD.off, at.floor + CARD.middle - CARD.height / 2, at.z - sin * out + cos * CARD.off, quarter, CARD.width, CARD.height, 1), code(paintRow('white'), KIND.card, row, 0));
   }
 }
 

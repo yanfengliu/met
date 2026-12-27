@@ -1,11 +1,11 @@
-/** Short case labels, facing out on the raked fascia of each vitrine. The full text remains
- * on the object card. Draw the alphabet once, then lay out the text in the catalogue's order. */
+/** Short labels on cases and walls. Set both with the same alphabet, the cases first in catalogue order, then the wall cards in hang order. */
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RedFormat, RGFormat } from 'three';
 import { plainText } from '../collection/plain-text.js';
 import type { PlaceholderEntry } from '../collection/types.js';
 import { texelsOf } from '../prepared.js';
 import { ALPHABET, BODY, COLS, LINES, ROWS, setType, SIZE, TITLE, WIDTH } from './case-type.js';
 import { GALLERY_OBJECTS } from './objects.js';
+import { wallCards, wallLines } from './wall-cards.js';
 
 export const labelled = GALLERY_OBJECTS.filter((work) => work.display === 'vitrine');
 const slot = new Map(labelled.map((work, i) => [work.id, i + 1]));
@@ -23,9 +23,14 @@ export const caseLines = (work: PlaceholderEntry): string[] =>
 
 /** The type's name for the page's helpers (../prepared.ts), and what each label says. */
 export const LABELS = 'labels';
-export const labelText = (): string[][] => labelled.map(caseLines);
+export const labelText = (): string[][] => [...labelled.map(caseLines), ...wallCards().map(({ entry }) => wallLines(entry))];
 
-export function typeCase(): { letters: DataTexture; lines: DataTexture } {
+interface Paper { readonly letters: DataTexture; readonly lines: DataTexture; readonly walls: DataTexture }
+let paper: Paper | undefined;
+
+/** The worker or the page sets the type once. Split the lines into two textures to keep each below 2048 rows. */
+export function typeCase(): Paper {
+  if (paper) return paper;
   const set = texelsOf(LABELS, () => setType(labelText()));
   const letters = new DataTexture(set.subarray(0, ALPHABET), COLS * SIZE, ROWS * SIZE, RedFormat);
   letters.magFilter = LinearFilter;
@@ -33,19 +38,18 @@ export function typeCase(): { letters: DataTexture; lines: DataTexture } {
   letters.generateMipmaps = true;
   letters.anisotropy = 4;
   letters.needsUpdate = true;
-  const lines = new DataTexture(set.subarray(ALPHABET), WIDTH * LINES, labelled.length, RGFormat);
-  lines.needsUpdate = true;
-  return { letters, lines };
+  const split = ALPHABET + 2 * WIDTH * LINES * labelled.length;
+  const lines = new DataTexture(set.subarray(ALPHABET, split), WIDTH * LINES, labelled.length, RGFormat);
+  const walls = new DataTexture(set.subarray(split), WIDTH * LINES, wallCards().length, RGFormat);
+  lines.needsUpdate = walls.needsUpdate = true;
+  return paper = { letters, lines, walls };
 }
 
 export const caseType = /* glsl */ `
   uniform sampler2D caseLetters;
   uniform sampler2D caseLines;
-  float printed(vec2 p, float code) {
-    int line = p.y < 67. ? 0 : p.y < 104. ? 1 : p.y < 145. ? 2 : 3;
-    float base = line == 0 ? 48. : line == 1 ? 88. : line == 2 ? 122. : 174.;
+  float printedLine(vec2 p, int row, int line, float base) {
     float scale = line == 0 ? ${String(TITLE)} : ${String(BODY)};
-    int row = int(round(code * ${String(SLOTS)}.)) - 1;
     int x = clamp(int(floor(p.x)), 0, ${String(WIDTH - 1)});
     vec2 address = round(255. * texelFetch(caseLines, ivec2(x + line * ${String(WIDTH)}, row), 0).rg);
     float glyph = address.r + 256. * floor(address.g / 128.);
@@ -57,5 +61,10 @@ export const caseType = /* glsl */ `
     float coverage = textureGrad(caseLetters, uv, dx / (scale * size), dy / (scale * size)).r;
     float pixel = max(length(dx), length(dy));
     return coverage * (1. - smoothstep(4., 15., pixel));
+  }
+  float printed(vec2 p, float code) {
+    int line = p.y < 67. ? 0 : p.y < 104. ? 1 : p.y < 145. ? 2 : 3;
+    float base = line == 0 ? 48. : line == 1 ? 88. : line == 2 ? 122. : 174.;
+    return printedLine(p, int(round(code * ${String(SLOTS)}.)) - 1, line, base);
   }
 `;
