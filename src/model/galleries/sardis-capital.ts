@@ -76,12 +76,12 @@ function scroll(b: MeshBuilder, broken: boolean): void {
     [-.36, .036], [-.41, .023], [-.53, .012], [-.73, .002], [-.72, -.009]] as const;
   const radius = (t: number) => .383 - .031 * t + .00061 * t * t;
   const sweep = (from: number, to: number) => {
-    // An eighth of a radian apart round the worn outer turn. From there in, as far apart as
-    // leaves the rim within 1.2 mm of its curve, less than a pixel from below.
-    const step = (to - from) / Math.ceil((to - from) * 8);
+    // A sixth of a radian apart round the worn outer turn. From there in, as far apart as
+    // leaves the rim within 1.8 mm of its curve, about a pixel from below.
+    const step = (to - from) / Math.ceil((to - from) * 6);
     const turns = [from];
     for (let t = from; t < to - .001;) {
-      t += t < 4.2 ? step : Math.min(.32, Math.sqrt(.0096 / (radius(t) + .034)));
+      t += t < 4.2 ? step : Math.min(.32, Math.sqrt(.0144 / (radius(t) + .034)));
       turns.push(to - t < .06 ? t = to : t);
     }
     const count = turns.length - 1;
@@ -176,7 +176,7 @@ function crown(b: MeshBuilder): void {
         [.004, .023, .034, .032, .021], front, .99, 8, egg);
       for (const sign of [-1, 1]) {
         rib(b, [at(x, 3.499, .714), at(x + sign * .027, 3.516, .726), at(x + sign * .044, 3.554, .744),
-          at(x + sign * .05, 3.605, .756)], [.005, .007, .008, .008], front, 1.65, 5);
+          at(x + sign * .05, 3.605, .756)], [.005, .007, .008, .008], front, 1.65, 4);
       }
       const root = x - .0555;
       rib(b, [at(root, 3.49, .712), at(root, 3.55, .731), at(root, 3.596, .741)],

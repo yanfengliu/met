@@ -132,7 +132,7 @@ const PEDESTALS = {
   lion: { x: 36.7, z: -14.6, block: [0.76, 0.41, 2.03], step: [0.98, 0.21, 2.2] },
   stela: { x: 37.38, z: -22.16, block: [0.4, 0.72, 0.44], step: [0.58, 0.2, 0.7] },
   striding: { x: 34.6, z: -12.6, block: [0.42, 0.82, 0.42], step: [0.6, 0.2, 0.6] },
-  seated: { x: 34.2, z: -23.3, block: [0.4, 0.95, 0.4], step: [0.6, 0.2, 0.6] },
+  seated: { x: 34.2, z: -23.3, block: [0.42, 0.95, 0.42], step: [0.6, 0.2, 0.6] },
 } as const;
 /** Which works stand on them, and the height of their tops. */
 export const ON_PEDESTALS: ReadonlyMap<number, number> = new Map(([[549541, 'lion'], [545799, 'stela'], [543903, 'striding'], [552339, 'seated']] as const).map(([id, name]) => [id, FLOOR + PEDESTALS[name].step[1] + PEDESTALS[name].block[1]]));

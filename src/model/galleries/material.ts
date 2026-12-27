@@ -8,13 +8,17 @@
  */
 import { DataTexture, LinearFilter, MeshStandardMaterial, RGBAFormat, SRGBColorSpace, UnsignedByteType } from 'three';
 
+import { folds } from '../../build/detail.js';
 import type { InstanceColour } from '../../build/types.js';
-import { reflects } from '../reflects.js';
+import { METAL_SPREAD, reflects } from '../reflects.js';
 import { texelsOf } from '../prepared.js';
 import { textureUniform } from '../texture-uniform.js';
 import { finishOf } from '../collection/material.js';
 import type { PlaceholderEntry } from '../collection/types.js';
 import { tombPainting } from '../egypt/tomb-painting.js';
+import { paintRow } from './painted/read.js';
+import type { PaintedRow } from './painted/read.js';
+import { seconds, TONE_FRAGMENT, TONE_FRAGMENT_HEAD, TONE_VERTEX_HEAD, toneVertex } from './forms/far-material.js';
 import { gild } from './picture-window.js';
 import { drawAtlas, SAMPLE_SIDE } from './samples-decode.js';
 import type { Atlas } from './samples-decode.js';
@@ -33,23 +37,31 @@ export function finishColour(hex: string, medium: string, kind: string): Instanc
 }
 
 /** Draw one batch per object shape across materials. The three.js colour chunk would multiply the
- * diffuse colour by the encoded values. Unpack them first and convert the colour to linear light. */
+ * diffuse colour by the encoded values. Unpack them first and convert the colour to linear light.
+ * Every shape it draws has tones (./forms/far-material.ts `toned`). */
 export const finishMaterial = new MeshStandardMaterial({ name: 'gallery-finish', color: 0xffffff });
+const secondColours = { value: seconds() };
 finishMaterial.onBeforeCompile = (shader) => {
+  shader.uniforms['secondColours'] = secondColours;
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\n' + TONE_VERTEX_HEAD)
+    .replace('#include <project_vertex>', '#include <project_vertex>\n' + toneVertex(folds(finishMaterial)));
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <color_fragment>', `
-      vec2 channels = round(vColor.rg * 65536.);
-      vec2 finish = mod(channels, 256.) * .01;
-      vec3 srgb = vec3(floor(channels / 256.), round(vColor.b * 256.)) / 255.;
-      diffuseColor *= sRGBTransferEOTF(vec4(srgb, 1.));
-    `)
+    .replace('#include <common>', '#include <common>\n' + TONE_FRAGMENT_HEAD)
+    .replace('#include <color_fragment>', TONE_FRAGMENT)
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = finish.x;')
     .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = finish.y;')
     .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + workLight);
 };
 finishMaterial.customProgramCacheKey = () => 'met-gallery-finish-instance';
 const linear = (byte: number): number => (byte <= 10 ? byte / 3294.6 : ((byte / 255 + 0.055) / 1.055) ** 2.4);
-reflects(finishMaterial, ([r, g, b]) => [linear(Math.floor((r * 65536) / 256)), linear(Math.floor((g * 65536) / 256)), linear(Math.round(b * 256))]);
+// As in TONE_FRAGMENT the low green byte holds hundredths of metalness. The bounce uses the main colour,
+// without the far shape's corner shade or enamel accents, and the same metal share as the collection.
+reflects(finishMaterial, ([r, g, b]) => {
+  const spread = Math.round(g * 65536) % 256 > 50 ? METAL_SPREAD : 1;
+  const channel = (c: number): number => spread * linear(Math.floor(c * 256));
+  return [channel(r), channel(g), channel(b)];
+});
 
 const samples = new Map([...PAINTING_SAMPLES, ...WALL_SAMPLES].map((row) => [row[0], row]));
 export const ATLAS_SIDE = 64;
@@ -74,6 +86,8 @@ export function slotColour([col, row]: readonly [number, number], entry?: Placeh
   const ratio = entry?.image && sampledPanel(entry) ? (entry.size.w * entry.image.height) / (entry.size.h * entry.image.width) : 0;
   return [col / ATLAS_SIDE, row / ATLAS_SIDE, ratio / (1 + ratio)];
 }
+/** A slab painted anew: its picture has the slab's own proportions, and its rim takes the picture's edge. */
+export const faceColour = ([col, row]: readonly [number, number]): InstanceColour => [col / ATLAS_SIDE, row / ATLAS_SIDE, 0.5];
 
 /** Each grid holds 128 × 128 sRGB cell means, packed offline by scripts/met-paintings.ts. The GPU decodes sRGB before filtering. */
 export function paintingGrids(entries: readonly PlaceholderEntry[], slots: ReadonlyMap<number, readonly [number, number]>): Atlas {
@@ -94,8 +108,16 @@ export function paintingGrids(entries: readonly PlaceholderEntry[], slots: Reado
 /** The atlas's name for the page's helpers (../prepared.ts). */
 export const PAINTINGS = 'paintings';
 
-export function paintingAtlas(atlas: Atlas): DataTexture {
-  const texture = new DataTexture(texelsOf(PAINTINGS, () => gild(drawAtlas(atlas), atlas.width, atlas.shaped ?? [])), atlas.width, atlas.height, RGBAFormat, UnsignedByteType);
+/** The name of a row of works painted anew; such rows are the atlas's last. */
+export const paintedRow = (row: number): string => `painted/${String(row)}`;
+
+export function paintingAtlas(atlas: Atlas, painted: readonly PaintedRow[] = []): DataTexture {
+  const texels = texelsOf(PAINTINGS, () => gild(drawAtlas(atlas), atlas.width, atlas.shaped ?? []));
+  for (const [k, row] of painted.entries()) {
+    const drawn = texelsOf(paintedRow(k), () => paintRow(row));
+    texels.set(drawn, texels.length - (painted.length - k) * drawn.length);
+  }
+  const texture = new DataTexture(texels, atlas.width, atlas.height, RGBAFormat, UnsignedByteType);
   texture.colorSpace = SRGBColorSpace;
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearFilter;

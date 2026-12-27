@@ -22,8 +22,8 @@ import { cardTexts } from '../model/core/gallery-labels.js';
 import { SHADE } from '../model/core/gallery-shade.js';
 import { CARDS } from '../model/core/gallery-type.js';
 import { LABELS, labelText } from '../model/galleries/case-labels.js';
-import { PAINTINGS } from '../model/galleries/material.js';
-import { paintings } from '../model/galleries/steps.js';
+import { paintedRows, paintings } from '../model/galleries/atlas.js';
+import { paintedRow, PAINTINGS } from '../model/galleries/material.js';
 import { medievalDrawings } from '../model/medieval/index.js';
 import { prepare } from '../model/prepared.js';
 import { dendurWork } from '../model/roche-north/dendur-work.js';
@@ -66,6 +66,10 @@ export function askForCarvings(helpers: Helpers): Promise<unknown> {
   return Promise.all([...works, ...armours].sort((a, b) => b.weight - a.weight).map(({ ask }) => ask()));
 }
 
+/** Asks the helpers for the works that are painted anew: long work, so it is asked for with the carvings. */
+export const askForPainted = (helpers: Helpers): Promise<unknown> =>
+  Promise.all(paintedRows().map((row, k) => helpers.ask('paint', row).then((texels) => { prepare(paintedRow(k), texels); })));
+
 /** Asks the helpers for the pictures that the first frame's materials hold, the longest first. Whatever they have not drawn by then is drawn as it is needed. */
 export function askForPictures(helpers: Helpers): void {
   void helpers.ask('atlas', paintings()).then((texels) => { prepare(PAINTINGS, texels); });
@@ -80,7 +84,7 @@ export function askForPictures(helpers: Helpers): void {
 
 /** Builds `steps`. `collected` hears of each step's pieces as soon as they are there: those that come `first`, if any do, then the others, and those with a helper's work last (./early-links.ts). */
 export async function firstModel(steps: readonly StepDef[], helpers: Helpers, collected: (step: CollectedStep, def: StepDef) => void, first: (step: StepDef) => boolean = () => false): Promise<Timeline> {
-  const made = [askForGlass(helpers), askForDendur(helpers), askForMedieval(helpers), askForCarvings(helpers)];
+  const made = [askForGlass(helpers), askForDendur(helpers), askForMedieval(helpers), askForPainted(helpers), askForCarvings(helpers)];
   const prepared = new Map<StepDef, CollectedStep>();
   let heard = performance.now();
   const collect = async (step: StepDef): Promise<void> => {

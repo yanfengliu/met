@@ -21,7 +21,7 @@ import { inLehman, LEHMAN_LEFT, LEHMAN_PLACEMENTS } from './lehman.js';
 import { LEVELS } from './levels.js';
 import { GALLERY_OBJECTS } from './objects.js';
 import { inside, Site } from './site.js';
-import { galleryObjectSteps } from './steps.js';
+import { galleryDisplaySteps } from './steps.js';
 
 const records = new Map(GALLERY_OBJECTS.filter((e) => inLehman(e.gallery)).map((e) => [e.id, e]));
 const rooms = new Map(galleries().map((g) => [g.number, g]));
@@ -61,7 +61,7 @@ describe('the works of the Robert Lehman Wing', () => {
   });
 
   it('puts each in its gallery, on its floor, case or wall, clear of fabric, doors, routes and other works', () => {
-    const site = new Site(new Timeline(SEQUENCE.filter((s) => !galleryObjectSteps.includes(s))));
+    const site = new Site(new Timeline(SEQUENCE.filter((s) => !galleryDisplaySteps.includes(s))));
     const failures: string[] = [];
     for (const { at, gallery, display, local, place } of works) {
       const flag = (why: string): void => { failures.push(`${gallery.number}/${String(at.id)} ${why}`); };

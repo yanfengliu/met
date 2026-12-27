@@ -15,6 +15,8 @@ import { CHAPEL, RAEMKAI } from './raemkai.js';
 import { wallWork } from './wall-work.js';
 import { ceramicOf } from './ceramics.js';
 import { furnitureOf } from './furniture.js';
+import { madeOf } from './forms/made.js';
+import type { Made } from './forms/made.js';
 import { hung } from './hung.js';
 import { lehmanShown } from './lehman.js';
 import { LION_CUB, lionCub } from './lion-cub.js';
@@ -40,18 +42,36 @@ export interface Display {
   readonly tint?: InstanceColour;
   /** The work alone: its frame, case or stand is part of its room. */
   readonly bare?: boolean;
+  /** Its far shape's colours and its near form, where the makers build it. */
+  readonly made?: Made;
 }
 
 /** The deepest a painting hangs off its wall, metres: some records give the depth of a case, or a third number that is none (437010: 0.69 m). */
 const PICTURE_DEPTH = 0.08;
 
+/** Cloth and paper hang flat, and a carved panel stands out by its boards: the third number of their records is a guess, a case's, or a second piece's (189718: two panels in one record, 2.19 m). */
+const FLAT = /tapestr|wallpaper|carpet|feather|cotton|wool|silk/i, CLOTH_DEPTH = 0.03, PANEL_THICK = 0.08;
+/** Records that name their measures in another order than width, height, depth, read off the museum's pictures of them. */
+const TURNED: Readonly<Record<number, PlaceholderEntry['size']>> = { 255013: { w: 0.67, h: 0.324, d: 0.12 }, 553249: { w: 0.178, h: 0.229, d: 0.022 } };
+
+/** How the galleries show a work: one the makers build (./forms/made.ts) at the size its near form is built at, any other in the plain way below. */
+export function displayOf(entry: PlaceholderEntry): Display {
+  const plain = plainDisplayOf(entry), made = madeOf(entry.id);
+  if (!made) return plain;
+  return { entry: { ...plain.entry, size: made.size }, form: made.form, made, ...(plain.bare ? { bare: true } : {}) };
+}
+
 /** The fallback for an unfamiliar object name in the generated data is a block. Show furniture on its feet
  * and works on paper in frames. An estimated block depth is replaced by the depth of a mounting board. */
-export function displayOf(entry: PlaceholderEntry): Display {
+export function plainDisplayOf(entry: PlaceholderEntry): Display {
+  // Vanderlyn's panorama is 49.5 m round. Hang the museum's reduced view of it at the width the room allows, in its own proportions.
+  if (entry.id === 13052 && entry.image) return { entry: { ...entry, size: { ...entry.size, h: entry.size.w * entry.image.height / entry.image.width } } };
   if (entry.id === SARDIS) {
     const size = { h: entry.size.h + FOOT, w: PLATFORM, d: PLATFORM };
     return { entry: { ...entry, size, display: 'floor' }, form: sardis() };
   }
+  // In the Schastey room a side chair's first height is that of the seat. The full chairs stand on the floor (scripts/forms/things-shaped.ts).
+  if (entry.id === 20498 || entry.id === 20499) return { entry: { ...entry, display: 'floor' } };
   if (entry.id === ORGAN) return { entry: { ...entry, display: 'floor' }, form: (organForm ??= organBody()) };
   if (entry.id === LION_CUB) return { entry, form: lionCub() };
   if (entry.id === RAEMKAI) return { entry, form: canvas(), parts: CHAPEL };
@@ -68,6 +88,12 @@ export function displayOf(entry: PlaceholderEntry): Display {
   }
   // A plaquette is a small relief, cast thin.
   if (/^plaquette$/i.test(entry.objectName)) return { entry: { ...entry, kind: 'slab', size: { ...entry.size, d: 0.02 } } };
+  const turned = TURNED[entry.id];
+  if (turned) return { entry: { ...entry, size: turned } };
+  if (entry.kind === 'slab' && entry.display === 'wall') {
+    const deep = FLAT.test(`${entry.objectName} ${entry.medium}`) ? CLOTH_DEPTH : /^panel$/i.test(entry.objectName) && /oak|wood/i.test(entry.medium) ? PANEL_THICK : Infinity;
+    if (entry.size.d > deep) return { entry: { ...entry, size: { ...entry.size, d: deep } } };
+  }
   if (entry.kind === 'frame' && entry.display === 'wall' && entry.size.d > PICTURE_DEPTH) return { entry: { ...entry, size: { ...entry.size, d: PICTURE_DEPTH } } };
   return { entry };
 }

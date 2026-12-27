@@ -1,0 +1,30 @@
+/** Every family of builders under one roof: import this file for its effect before a line of words is built (./work.ts). Worker-safe. */
+import { ADDITIONS } from './additions.js';
+import { ARMS } from './arms.js';
+import { CARVED } from './carved.js';
+import { CASES } from './cases.js';
+import { CLOTH } from './cloth.js';
+import { EASTERN } from './eastern.js';
+import { EMPTY } from './empty.js';
+import { EXTRAS } from './extras.js';
+import { FLORENTINE } from './florentine.js';
+import { HARNESS } from './harness.js';
+import { HEROES } from './heroes.js';
+import { ICONS } from './icons.js';
+import { LACED } from './laced.js';
+import { LEAVES } from './leaves.js';
+import { LIGHTS } from './lights.js';
+import { MUSIC } from './music.js';
+import { ODD } from './odd.js';
+import { PLATES } from './plates.js';
+import { RARE } from './rare.js';
+import { SEATS } from './seats.js';
+import { SHAPED } from './shaped.js';
+import { SMALL } from './small.js';
+import { STONE } from './stone.js';
+import { TOMB } from './tomb.js';
+import { VESSELS } from './vessels.js';
+import { natural, teach, work } from './work.js';
+
+for (const family of [VESSELS, SEATS, CASES, LIGHTS, ARMS, MUSIC, SMALL, CLOTH, STONE, TOMB, LEAVES, EXTRAS, RARE, ODD, HARNESS, HEROES, ICONS, CARVED, LACED, SHAPED, PLATES, EMPTY, EASTERN, FLORENTINE, ADDITIONS]) teach(family);
+export { natural, work };

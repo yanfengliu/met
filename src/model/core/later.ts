@@ -2,7 +2,7 @@
  * The core area's later steps: the Medieval Sculpture Hall of 1936-39 inside the Vaux building, with the Valladolid choir screen installed in 1956
  * (chapter `mckim-mead-white-1926`; interior.md, "The Medieval Sculpture Hall"), and the European Paintings galleries as they
  * reopened in 2023 under renewed skylights (chapter `koch-plaza-2014`; interior.md and exterior.md [R2]: 30,000 sq ft of laminated insulated glass by
- * Beyer Blinder Belle), then the rooms of the other galleries on the lines of the floor map (../galleries/room-shell.ts).
+ * Beyer Blinder Belle). The full building supplies the other galleries' walls and interiors in ../galleries/steps.ts.
  */
 import { Matrix4 } from 'three';
 
@@ -11,7 +11,6 @@ import { cached } from '../lib/cache.js';
 import { coreRoofs, oldFrontSheet } from '../roofscape/core-roofs.js';
 import { roofed } from '../roofscape/sheets.js';
 import { skyGlass } from '../roofscape/sky-glass.js';
-import { galleryRoomsStep } from '../galleries/room-shell.js';
 import { medievalGalleries } from '../medieval/index.js';
 import { choirScreen } from './choir-screen.js';
 import { europeanPaintingsRooms, laylightsGlass } from './galleries.js';
@@ -87,5 +86,4 @@ export const europeanPaintingsGlazing2023Steps: readonly StepDef[] = [
       kit.add(cached('old-front-glass', {}, oldFrontSheet), skyGlass, new Matrix4());
     },
   },
-  galleryRoomsStep,
 ];

@@ -3,7 +3,7 @@
  * helpers that never come or that fail; and no step outside `needsHelp` asking for one. The helpers here answer as the page's worker does (./help.ts), each
  * question and answer crossing by structured clone with its buffers handed over, as the browser carries them.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { collectStep } from '../build/kit.js';
 import type { CollectedStep } from '../build/kit.js';
@@ -26,8 +26,10 @@ import { galleryCasters } from '../model/core/gallery-hang.js';
 import { shadeMaps } from '../model/core/gallery-shade-maps.js';
 import { SHADE } from '../model/core/gallery-shade.js';
 import { gild } from '../model/galleries/picture-window.js';
+import { paintedRows, paintings } from '../model/galleries/atlas.js';
+import { paintedRow } from '../model/galleries/material.js';
+import { paintRow } from '../model/galleries/painted/read.js';
 import { drawAtlas } from '../model/galleries/samples-decode.js';
-import { paintings } from '../model/galleries/steps.js';
 import { drawMedieval } from '../model/medieval/drawn.js';
 import { medievalDrawings } from '../model/medieval/index.js';
 import * as prepared from '../model/prepared.js';
@@ -54,23 +56,32 @@ describe('the first model', () => {
     expect(armours).not.toHaveBeenCalled();
   });
 
-  it('is the plain build piece for piece, shades the same floors and has the same pictures, however the helpers fare', { timeout: 80_000 }, async () => {
+  function reference() {
     const plain = snapshot(new Timeline(SEQUENCE));
     const shades = FLOOR_ROOMS.map((room) => pavingShade(BOUNDS[room], installations(room)));
     const grids = paintings();
-    const pictures = new Map([['paintings', gild(drawAtlas(grids), grids.width, grids.shaped ?? [])], ['eleusis', eleusisTile()], ['mouldings', cutMouldings()], ['terrazzo', terrazzoTexels()], [SHADE, shadeMaps(galleryCasters())],
+    const pictures = new Map([['paintings', gild(drawAtlas(grids), grids.width, grids.shaped ?? [])], ...paintedRows().map((row, k): [string, Uint8Array] => [paintedRow(k), paintRow(row)]), ['eleusis', eleusisTile()], ['mouldings', cutMouldings()], ['terrazzo', terrazzoTexels()], [SHADE, shadeMaps(galleryCasters())],
       ...dendurWork().map((work): [string, Uint8Array] => [work, doDendurWork(work)]),
       ...medievalDrawings().map((drawing): [string, Uint8Array] => [drawing.mesh, drawMedieval(drawing)]),
       ...[...standShadows()].map(([name, footing]): [string, Uint8Array] => [name, shadowOf(footing)])]);
-    expect(pictures.size, 'the stands of twenty carvings but those on the walls').toBeGreaterThan(19);
-    const laid = vi.spyOn(paving, 'shadeFloor'), hung = vi.spyOn(prepared, 'prepare');
-    let heard = 0;
-    const order: StepDef[] = [];
-    const hear = ({ pieces }: CollectedStep, step: StepDef): void => {
-      heard += pieces.length;
-      order.push(step);
-    };
-    for (const [mode, first] of [['works', opensStep], ['absent', null], ['fails', opensStep], ['none', null]] as const) {
+    return { plain, shades, pictures };
+  }
+
+  let expected: ReturnType<typeof reference>;
+  beforeAll(() => { expected = reference(); });
+
+  // Build a complete timeline per worker mode. A mismatch names that path and each run gets its own time measurement.
+  for (const [mode, first] of [['works', opensStep], ['absent', null], ['fails', opensStep], ['none', null]] as const) {
+    it(`matches the plain build, floor shades and pictures with helper mode ${mode}`, { timeout: 80_000 }, async () => {
+      const { plain, shades, pictures } = expected;
+      expect(pictures.size, 'the stands of twenty carvings but those on the walls').toBeGreaterThan(19);
+      const laid = vi.spyOn(paving, 'shadeFloor'), hung = vi.spyOn(prepared, 'prepare');
+      let heard = 0;
+      const order: StepDef[] = [];
+      const hear = ({ pieces }: CollectedStep, step: StepDef): void => {
+        heard += pieces.length;
+        order.push(step);
+      };
       const byPage: string[] = [];
       const started: LocalHelper[] = [];
       const start = (): LocalHelper => {
@@ -80,27 +91,26 @@ describe('the first model', () => {
         return helper;
       };
       const helpers = new Helpers(3, start, (question: Question) => { byPage.push(question.ask); return help(question); });
-      const model = await firstModel(SEQUENCE, helpers, hear, first === null ? undefined : ({ id }) => first(id));
-      expect(firstDifference(plain, snapshot(model)), mode).toBeNull();
-      expect(heard, `${mode}: every piece is heard of once`).toBe(model.steps.reduce((n, s) => n + s.pieceCount, 0));
-      heard = 0;
-      const opening = SEQUENCE.filter((step) => first?.(step.id) === true && !needsHelp(step));
-      expect(order.slice(0, opening.length).map(({ id }) => id), `${mode}: the opening view's steps come first`).toEqual(opening.map(({ id }) => id));
-      expect(new Set(order).size, `${mode}: each step once`).toBe(SEQUENCE.length);
-      order.length = 0;
-      await helpers.finish();
-      expect(laid.mock.calls.length, `${mode}: each floor's shade is there`).toBe(FLOOR_ROOMS.length);
-      for (const [room, shade] of laid.mock.calls) expect(Buffer.compare(shade, shades[FLOOR_ROOMS.indexOf(room)] ?? new Uint8Array()), `${mode} ${room}`).toBe(0);
-      expect(hung.mock.calls.map(([name]) => name).sort(), `${mode}: each picture is there`).toEqual([...pictures.keys()].sort());
-      for (const [name, texels] of hung.mock.calls) expect(Buffer.compare(texels, pictures.get(name) ?? new Uint8Array()), `${mode} ${name}`).toBe(0);
-      laid.mockClear();
-      hung.mockClear();
-      helpers.dismiss();
+      try {
+        const model = await firstModel(SEQUENCE, helpers, hear, first === null ? undefined : ({ id }) => first(id));
+        expect(firstDifference(plain, snapshot(model)), mode).toBeNull();
+        expect(heard, `${mode}: every piece is heard of once`).toBe(model.steps.reduce((n, s) => n + s.pieceCount, 0));
+        const opening = SEQUENCE.filter((step) => first?.(step.id) === true && !needsHelp(step));
+        expect(order.slice(0, opening.length).map(({ id }) => id), `${mode}: the opening view's steps come first`).toEqual(opening.map(({ id }) => id));
+        expect(new Set(order).size, `${mode}: each step once`).toBe(SEQUENCE.length);
+        await helpers.finish();
+        expect(laid.mock.calls.length, `${mode}: each floor's shade is there`).toBe(FLOOR_ROOMS.length);
+        for (const [room, shade] of laid.mock.calls) expect(Buffer.compare(shade, shades[FLOOR_ROOMS.indexOf(room)] ?? new Uint8Array()), `${mode} ${room}`).toBe(0);
+        expect(hung.mock.calls.map(([name]) => name).sort(), `${mode}: each picture is there`).toEqual([...pictures.keys()].sort());
+        for (const [name, texels] of hung.mock.calls) expect(Buffer.compare(texels, pictures.get(name) ?? new Uint8Array()), `${mode} ${name}`).toBe(0);
+      } finally {
+        helpers.dismiss();
+      }
       expect(started.every((h) => h.ended), `${mode}: every helper is let go`).toBe(true);
       // What the helpers leave, the page does.
       const carvedHere = byPage.filter((ask) => ask === 'carve').length;
       if (mode === 'absent' || mode === 'none') expect(carvedHere, mode).toBe(CARVED);
       if (mode === 'fails') expect(carvedHere, mode).toBeGreaterThan(CARVED - 2 * started.length - 1);
-    }
-  });
+    });
+  }
 });

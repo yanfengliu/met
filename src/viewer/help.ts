@@ -15,6 +15,8 @@ import { carving } from '../model/collection/sculpture/form.js';
 import { pavingShade } from '../model/collection/sculpture/paving-shade.js';
 import type { FloorRect, Installation } from '../model/collection/sculpture/paving-shade.js';
 import { setType } from '../model/galleries/case-type.js';
+import { paintRow } from '../model/galleries/painted/read.js';
+import type { PaintedRow } from '../model/galleries/painted/read.js';
 import { gild } from '../model/galleries/picture-window.js';
 import { drawAtlas } from '../model/galleries/samples-decode.js';
 import type { Atlas } from '../model/galleries/samples-decode.js';
@@ -51,6 +53,8 @@ export interface Work {
   readonly stand: { readonly of: Footing; readonly answer: Uint8Array };
   /** The colours of works on the walls, unpacked into one picture. */
   readonly atlas: { readonly of: Atlas; readonly answer: Uint8Array };
+  /** The works whose records have no image free to use, painted anew: a row of the atlas. */
+  readonly paint: { readonly of: PaintedRow; readonly answer: Uint8Array };
   /** The type of the vitrines' labels. */
   readonly type: { readonly of: readonly (readonly string[])[]; readonly answer: Uint8Array };
   /** The type of the labels in the European Paintings galleries. */
@@ -74,6 +78,7 @@ const HELP: { readonly [K in Kind]: (of: Work[K]['of']) => Work[K]['answer'] | P
   floor: ({ rect, works }) => pavingShade(rect, works),
   stand: shadowOf,
   atlas: (atlas) => gild(drawAtlas(atlas), atlas.width, atlas.shaped ?? []),
+  paint: paintRow,
   type: setType,
   cards: setCards,
   shade: shadeMaps,

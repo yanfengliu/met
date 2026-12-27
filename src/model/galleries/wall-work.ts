@@ -4,8 +4,11 @@ import type { PlaceholderEntry } from '../collection/types.js';
 
 const WALL_WORK = /^(?:drawing|photograph|print|woodblock print|etching|engraving|lithograph|watercolor|pastel|poster|illustrated single work|folio from an illustrated manuscript|carpet|rug|tapestry|quilt|wall hanging|coverlet|hanging|embroidered picture|carte-de-visite)$/i;
 
+/** A carpet whose only picture is of the room it lies in: the makers weave it (./forms/lines.ts). */
+const WOVEN: ReadonlySet<number> = new Set([206492]);
+
 export function wallWork(entry: PlaceholderEntry): boolean {
-  return entry.kind === 'plinth' && WALL_WORK.test(entry.objectName) && (entry.sizeFrom.d === 'estimate' || entry.size.d <= 0.12);
+  return !WOVEN.has(entry.id) && entry.kind === 'plinth' && WALL_WORK.test(entry.objectName) && (entry.sizeFrom.d === 'estimate' || entry.size.d <= 0.12);
 }
 
 /** A relief can carry a grid on its existing raised face. Leave installation photographs out.

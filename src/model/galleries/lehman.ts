@@ -17,7 +17,7 @@ import { HUNG, hungAt, RING_CHESTS, WALLS } from '../roche-south/lehman-hang.js'
 import { ROOM_FLOOR_Y } from '../roche-south/lehman-room-plan.js';
 import type { GalleryPlacement, GalleryView } from './display.js';
 import {
-  chestForm, cistern, coveredGoblet, credenzaForm, dishForm, flask, fountainForm, goblet, horn, italianFrame, leafFrame, mirror, seatedForm, tableForm, tabernacleForm, tapestryForm, toneForm,
+  chestForm, cistern, coveredGoblet, credenzaForm, dishForm, flask, fountainForm, goblet, horn, italianFrame, leafFrame, mirror, seatedForm, tableForm, tabernacleForm, tapestryForm,
 } from './lehman-forms.js';
 
 export const inLehman = (gallery: string | undefined): boolean => /^9(?:5\d|6[0-3])$/.test(gallery ?? '');
@@ -150,21 +150,11 @@ const OWN = new Map<number, Own>([
   // The tint tells the finish which scene to weave.
   [459205, { way: 'wall', form: tapestryForm, plan: [3.5, 0.03], tint: CLEAR }],
   [459227, { way: 'wall', form: tapestryForm, plan: [3.429, 0.03], tint: [0.7, 0.7, 0.7] }],
-  // These pictures have no image in the records: the rooms frame them, and their canvases show what their titles say, broadly. First Marquet's harbour and
-  // Signac's beach, Marquet's sergeant and Van Dongen's Maria, then Balthus's four: a mantel, a mountain, and two empty rooms.
-  [459158, { way: 'wall', form: toneForm, plan: [0.8, 0.05], tint: [1, 1, 1] }],
-  [459118, { way: 'wall', form: toneForm, plan: [0.8, 0.05], tint: [1, 1, 0.2] }],
-  [459159, { way: 'wall', form: toneForm, plan: [0.711, 0.05], tint: [1, 0.2, 1] }],
-  [461689, { way: 'wall', form: toneForm, plan: [0.543, 0.05], tint: [1, 0.2, 0.2] }],
-  [459182, { way: 'wall', form: toneForm, plan: [1.638, 0.05], tint: [0.6, 0.6, 0.6] }],
-  [482598, { way: 'wall', form: toneForm, plan: [3.658, 0.05], tint: [0.6, 0.9, 0.6] }],
-  [489977, { way: 'wall', form: toneForm, plan: [1.295, 0.05], tint: [0.6, 0.3, 0.6] }],
-  [484717, { way: 'wall', form: toneForm, plan: [0.813, 0.05], tint: [0.6, 0.3, 0.3] }],
   [198997, { way: 'floor', form: fountainForm }],
   [830453, { way: 'plinth', form: seatedForm }],
   [830456, { way: 'plinth', form: seatedForm }],
 ]);
-/** Canvases whose frames the rooms build, and two woven hangings that have none. */
+/** Canvases whose frames the rooms build, and two woven hangings that have none. Those whose records have no image are painted anew (./painted/read.ts). */
 const CANVASES = new Set(HUNG.filter((h) => h.by === 'gallery' && !OWN.has(h.id)).map((h) => h.id));
 
 export function lehmanShown(entry: PlaceholderEntry): Shown | undefined {

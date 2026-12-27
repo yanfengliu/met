@@ -5,6 +5,7 @@ import type { FormBuilder, FormShape } from '../../../build/forms.js';
 import type { DetailForm, FormRecord } from '../../../build/types.js';
 import { GALLERY_BUSTS } from '../../core/gallery-busts.js';
 import { KING_FIGURE } from '../../hunt/hall-king.js';
+import { galleryWorks } from '../../galleries/forms/hook.js';
 import type { Size } from '../types.js';
 import { bacchante } from './bacchante.js';
 import { amazon } from './amazon.js';
@@ -142,4 +143,9 @@ export function carving(record: FormRecord, near: boolean): FormShape {
   return shape;
 }
 
-export const sculptureForm: FormBuilder = record => carving(record, true);
+/** A record with a `work` is one of the numbered galleries' works, which makers of their own build (src/model/galleries/forms/near.ts). */
+export const sculptureForm: FormBuilder = record => {
+  if (record['work'] === undefined) return carving(record, true);
+  if (!galleryWorks.build) throw new Error('The makers of the galleries\' works are loaded in the form worker alone: import src/model/galleries/forms/near.ts.');
+  return galleryWorks.build(record);
+};

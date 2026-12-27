@@ -28,6 +28,7 @@
     "met-floormap": "node scripts/met-floormap.ts",
     "met-galleries": "node scripts/met-galleries.ts",
     "met-rooms": "node scripts/met-rooms.ts",
+    "met-forms": "node scripts/met-forms.ts",
     "met-place": "node scripts/met-place.ts",
     "met-paintings": "node scripts/met-paintings.ts",
     "audit:runtime": "npm audit --omit=dev --audit-level=high",

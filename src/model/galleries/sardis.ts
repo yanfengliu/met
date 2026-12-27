@@ -43,7 +43,8 @@ function polishedSupport(b: MeshBuilder): void {
 }
 
 function turned(b: MeshBuilder, profile: readonly Row[]): void {
-  const n = 96;
+  // Its edge strays 0.9 mm from a circle: a pixel at a metre's distance.
+  const n = 72;
   const splits: number[] = [];
   for (const [index, [y, r]] of profile.entries()) {
     const prior = profile[index - 1], next = profile[index + 1];
@@ -76,8 +77,8 @@ function base(b: MeshBuilder): void {
   const rings = [-80, -58, -43, -29.5, -17, -4.3, 8.4, 21.1, 33.8, 46.5, 59.2, 71.9, 84.6].map(degrees => {
     const t = Math.PI * degrees / 180;
     const h = .536 + .116 * Math.sin(t);
-    return Array.from({ length: 3 * leaves }, (_, i) => {
-      const a = tau * i / (3 * leaves);
+    return Array.from({ length: 2 * leaves }, (_, i) => {
+      const a = tau * i / (2 * leaves);
       const r = .738 + Math.cos(t) * (.118 - .0027 * Math.cos(a * leaves + t * 5));
       return new Vector3(r * Math.sin(a), h, r * Math.cos(a));
     });
@@ -93,7 +94,7 @@ function fluted(b: MeshBuilder, upper: boolean): void {
   const row: readonly Row[] = upper
     ? [[1.613, 1], [1.688, 1], [2.748, 1], [2.761, .946], [2.766, .769], [2.771, .517], [2.776, .251], [2.781, 0], [2.888, 0]]
     : [[.734, 0], [.826, 0], [.83, .298], [.835, .582], [.84, .817], [.846, .951], [.86, 1], [1.326, 1], [1.397, 1]];
-  const n = 24, points = 10;
+  const n = 24, points = 7;
   closed(b, row.map(([h, fraction], j) => Array.from({ length: n * points }, (_, i) => {
     const arc = Math.PI * ((i % points) / (points - 1) - .5);
     const flute = Math.floor(i / points);
@@ -129,12 +130,13 @@ function head(b: MeshBuilder): void {
 function create(): BufferGeometry {
   const all = new MeshBuilder();
   polishedSupport(all);
-  // Visitors walk right round its support. The carvings of the head are let into one another; the drums only stand on one another.
-  for (const [part, seen] of [[drums, seenPlain], [head, seenAt]] as const) {
+  // Visitors walk right round its support, the drums 0.6 m from their eyes. The head is over them: what shows from 4 m, where it is seen whole, is kept of it,
+  // two pixels at the nearest. The carvings of the head are let into one another; the drums only stand on one another.
+  for (const [part, seen, out] of [[drums, seenPlain, 0.6], [head, seenAt, 4]] as const) {
     const b = new MeshBuilder();
     part(b);
     b.transform(0, new Matrix4().makeTranslation(0, FOOT, 0));
-    all.append(seen(b.build(), { eyes: 1.6, out: 0.33 }));
+    all.append(seen(b.build(), { eyes: 1.6, out }));
   }
   all.transform(0, new Matrix4().makeScale(1 / PLATFORM, 1 / (HEIGHT + FOOT), 1 / PLATFORM));
   const g = all.build();

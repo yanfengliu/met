@@ -55,7 +55,7 @@ function stone(x: number, y: number, z: number): number {
 }
 
 /** What no one misses of it from the glass, 0.75 m off, where a pixel is 0.7 mm: the mesh has to be fine for the brows, but for them only. */
-const UNMISSED = { move: .0005, turn: .15, tint: 1, size: .0035, under: 0 } as const;
+const UNMISSED = { move: .0007, turn: .24, tint: 1, size: .0035, under: 0 } as const;
 /** A block of three points a side whose middle is further than this from the stone's surface, in mm, has no point beside it: twice across a cell, and a little to spare. */
 const CLEAR = 13;
 

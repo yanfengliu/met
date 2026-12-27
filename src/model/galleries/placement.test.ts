@@ -36,7 +36,7 @@ import { GALLERY_BENCHES } from './placements.js';
 import { galleryFittingsStep } from './room-fittings.js';
 import { BUILT } from './room-table.js';
 import { contains, inside, Site } from './site.js';
-import { galleryObjectSteps } from './steps.js';
+import { galleryDisplaySteps } from './steps.js';
 
 const built = new Timeline(SEQUENCE);
 const rooms = new Map([...galleries(), ...halls()].map((g) => [g.number, g]));
@@ -47,7 +47,7 @@ const partitions = new Map<string, Box3>();
 const benches: Box3[] = [];
 const cards: Box3[] = [];
 const texts: Box3[] = [];
-for (const step of built.steps.filter((s) => galleryObjectSteps.includes(s.def) || s.def.id === 'engelhard-loggia')) {
+for (const step of built.steps.filter((s) => galleryDisplaySteps.includes(s.def) || s.def.id === 'engelhard-loggia')) {
   const indices = step.meshes.map(() => 0);
   for (const p of built.restingPieces(step.index)) {
     const mesh = step.meshes[p.mesh];
@@ -113,13 +113,13 @@ describe('the hang in numbered galleries', () => {
     expect([...required].filter((g) => !populated.has(g)).sort()).toEqual(['302', '705']);
     expect(visits.map((v) => v.number)).toEqual([...populated, '153', '700'].sort());
     expect(partitions.size).toBe(PLACED.filter((p) => p.panel).length);
-    const stats = new Timeline(galleryObjectSteps).stats();
+    const stats = new Timeline(galleryDisplaySteps).stats();
     expect(stats.meshes).toBeLessThanOrEqual(108);
     expect(stats.triangles).toBeLessThanOrEqual(270_000);
   });
 
   it('keeps every display inside its recorded room, supported and clear of the model, doors, routes and other works', () => {
-    const site = new Site(new Timeline(SEQUENCE.filter((s) => !galleryObjectSteps.includes(s))));
+    const site = new Site(new Timeline(SEQUENCE.filter((s) => !galleryDisplaySteps.includes(s))));
     const boxes: { id: number; box: Box3 }[] = [];
     const failures: string[] = [];
     const byRoom = new Map<string, GalleryPlacement[]>();
@@ -167,7 +167,7 @@ describe('the hang in numbered galleries', () => {
   });
 
   it('sets each bench on its room\'s floor, and it and each card clear of the model, the doors, the routes and the works', () => {
-    const site = new Site(new Timeline(SEQUENCE.filter((s) => !galleryObjectSteps.includes(s))));
+    const site = new Site(new Timeline(SEQUENCE.filter((s) => !galleryDisplaySteps.includes(s))));
     const works = [...pieces].map(([id, own]) => ({ id, box: own.reduce((all, p) => all.union(p), new Box3()) }));
     const failures: string[] = [];
     expect(benches).toHaveLength(GALLERY_BENCHES.length);

@@ -35,7 +35,7 @@ import { Timeline } from '../../build/timeline.js';
 import type { Kit, PieceTag, StepDef } from '../../build/types.js';
 import { ORGAN } from '../galleries/display.js';
 import { GALLERY_OBJECTS } from '../galleries/objects.js';
-import { galleryObjectSteps } from '../galleries/steps.js';
+import { galleryDisplaySteps } from '../galleries/steps.js';
 import { NORTHROP } from '../roche-north/plan.js';
 import { ON_VIEW } from './on-view.js';
 import { FIT_OUT, FIT_OUT_PIECES, artworkKit, fitOutEntryOf } from './fit-out.js';
@@ -45,8 +45,8 @@ import { SPACES_B } from './spaces-b.js';
 
 /** Each part, by its object and its step: the materials of the pieces that are the object's, and of the step's pieces no fit-out piece's, by name. */
 const PARTS: Readonly<Record<string, { readonly tagged: readonly string[]; readonly plain: readonly string[] }>> = {
-  // The gate's step lays the old stones of the plinths beside it too, which are no part of the record.
-  '547802 dendur-gate': { tagged: ['sandstone'], plain: ['rn-dendurGranite', 'rn-dendurRail', 'sandstone'] },
+  // The gate's step also lays the old stones beside it and the two modern panes beside the rails.
+  '547802 dendur-gate': { tagged: ['sandstone'], plain: ['rn-clearGlass', 'rn-dendurGranite', 'rn-dendurRail', 'sandstone'] },
   '547802 dendur-temple': { tagged: ['sandstone'], plain: ['rn-dendurGranite', 'rn-dendurSteel'] },
   '11998 engelhard-sculpture': { tagged: ['rn-gilt', 'rn-whiteMarble'], plain: ['rn-clearGlass', 'rn-hunt-bronze', 'rn-hunt-filament'] },
   '133 engelhard-loggia': { tagged: ['rn-loggia-bronze', 'rn-loggia-favrile', 'rn-loggia-lantern', 'rn-loggia-stone'], plain: ['rn-loggia-ashlar', 'rn-loggia-frame'] },
@@ -135,6 +135,8 @@ describe('the fit-out pieces’ tags', () => {
     const count = (step: string, id: number): number => collectStep(stepOf(step)).pieces.filter((p) => artworkOf(p.tag) === String(id)).length;
     expect(count('engelhard-sculpture', FIT_OUT.diana)).toBe(4);
     expect(count('dendur-gate', FIT_OUT.templeOfDendur)).toBe(1);
+    const panes = collectStep(stepOf('dendur-gate')).pieces.filter((p) => p.material.name === 'rn-clearGlass');
+    expect(panes.map((p) => p.tag)).toEqual([null, null]);
     expect(count('dendur-temple', FIT_OUT.templeOfDendur)).toBe(1);
     expect(count('medieval-hall-choir-screen', FIT_OUT.choirScreen)).toBeGreaterThan(200);
     expect(count('armor-court-parade', FIT_OUT.freybergArmour)).toBe(2);
@@ -148,7 +150,7 @@ describe('the fit-out pieces’ tags', () => {
     for (const step of tagged.steps) {
       const ids = new Set(step.tags.flatMap((list) => (list ?? []).flatMap((tag) => artworkOf(tag) ?? [])));
       for (const id of ids) {
-        if (galleryObjectSteps.includes(step.def) || (step.def.id === 'engelhard-loggia' && id === String(NORTHROP)) || (step.def.id === 'armor-court-parade' && id === String(ORGAN))) {
+        if (galleryDisplaySteps.includes(step.def) || (step.def.id === 'engelhard-loggia' && id === String(NORTHROP)) || (step.def.id === 'armor-court-parade' && id === String(ORGAN))) {
           if (!galleryIds.has(id)) problems.push(`${step.def.id}: artwork ${id} has no gallery record`);
           continue;
         }
