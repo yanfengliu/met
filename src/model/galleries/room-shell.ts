@@ -87,11 +87,20 @@ function partitions(joints: RoomJoints): void {
       }
       joints.face(row, axis, plane, side, u, to, floor, top, jamb, [before, 0]);
     }
-    for (const [d0, d1] of openings) doorway(joints, cased, axis, near, far, d0, d1, floor, floor + headAt(d0, d1));
+    // Where an opening runs all the way to the end there is no wall to carry a jamb.
+    // The two passages can meet at right angles, as they do on the way into gallery 165.
+    let startHeight = 0, endHeight = 0;
+    for (const [d0, d1] of openings) {
+      const head = headAt(d0, d1);
+      if (d0 === from) startHeight = head;
+      if (d1 === to) endHeight = head;
+      const open = (d0 === from ? 1 : 0) | (d1 === to ? 2 : 0);
+      doorway(joints, cased, axis, near, far, d0, d1, floor, floor + head, open);
+    }
     const across = axis === 'x' ? 'z' : 'x';
     const ends = [BUILT.get(start), BUILT.get(end)];
-    if (ends[0]) joints.face(ends[0].row, across, from, -1, near, far, floor, least);
-    if (ends[1]) joints.face(ends[1].row, across, to, 1, near, far, floor, least);
+    if (ends[0] || startHeight > 0) joints.face(ends[0]?.row ?? cased, across, from, -1, near, far, floor + startHeight, least);
+    if (ends[1] || endHeight > 0) joints.face(ends[1]?.row ?? cased, across, to, 1, near, far, floor + endHeight, least);
   }
 }
 

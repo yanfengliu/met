@@ -129,6 +129,18 @@ describe('the numbered galleries’ rooms', () => {
     });
   });
 
+  it('leaves a clear crossing wherever two mapped openings meet at a partition end', () => {
+    const probe = new Probe(new Timeline([galleryRoomsStep]));
+    // The two ends of the opening between 166 and 164, and the west end between 912 and 911.
+    // A jamb here would stand unsupported in the other passage.
+    for (const [x, z, axis] of [[-119.31, -2.47, 'z'], [-119.31, 0.11, 'z'], [-97.29, -138.21, 'x']] as const) {
+      for (const sign of [-1, 1] as const) {
+        const hit = probe.cast(x - (axis === 'x' ? sign * 0.05 : 0), 4.11 + 1.1, z - (axis === 'z' ? sign * 0.05 : 0), axis, sign, 0.1);
+        expect(hit, [x, z, sign].join(', ')).toBeNull();
+      }
+    }
+  });
+
   it('leaves each room a way in', () => {
     const entered = new Set<string>();
     for (const [, , , , low, high, , , , doors] of PARTITIONS) if (doors.length > 0) entered.add(low).add(high);
