@@ -3,7 +3,7 @@ import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RedFormat, RGForma
 import { plainText } from '../collection/plain-text.js';
 import type { PlaceholderEntry } from '../collection/types.js';
 import { texelsOf } from '../prepared.js';
-import { ALPHABET, BODY, COLS, LINES, ROWS, setType, SIZE, TITLE, WIDTH } from './case-type.js';
+import { ALPHABET, BODY, COLS, INK_BINS, INK_STEP, LINES, ROWS, setType, SIZE, TITLE, WIDTH } from './case-type.js';
 import { GALLERY_OBJECTS } from './objects.js';
 import { PLACED, VIEWS } from './placed.js';
 import { ROOMS } from './room-plan.js';
@@ -68,7 +68,7 @@ export const caseType = /* glsl */ `
   uniform sampler2D caseLines;
   float printedLine(vec2 p, int row, int line, float base) {
     float scale = line == 0 ? ${String(TITLE)} : ${String(BODY)};
-    int x = clamp(int(floor(p.x)), 0, ${String(WIDTH - 1)});
+    int x = clamp(int(floor(p.x)), ${String(INK_BINS)}, ${String(WIDTH - 1)});
     vec2 address = round(255. * texelFetch(caseLines, ivec2(x + line * ${String(WIDTH)}, row), 0).rg);
     float glyph = address.r + 256. * floor(address.g / 128.);
     vec2 cell = vec2(mod(glyph, ${String(COLS)}.), floor(glyph * ${String(1 / COLS)}));
@@ -78,7 +78,18 @@ export const caseType = /* glsl */ `
     vec2 dx = dFdx(p), dy = dFdy(p);
     float coverage = textureGrad(caseLetters, uv, dx / (scale * size), dy / (scale * size)).r;
     float pixel = max(length(dx), length(dy));
-    return coverage * (1. - smoothstep(4., 15., pixel));
+    if (pixel <= 4.) return coverage;
+
+    // As letters fall below two pixels tall, filter across the whole line. Mipmaps of the
+    // alphabet alone pick up the neighbouring letters in the atlas instead of the words.
+    float bin = clamp((p.x - ${(INK_BINS + 1 - INK_STEP / 2).toFixed(1)}) / ${INK_STEP.toFixed(1)}, 0., ${String(INK_BINS - 1)}.999);
+    vec2 levels = texelFetch(caseLines, ivec2(line * ${String(WIDTH)} + int(bin), row), 0).rg;
+    float ink = mix(levels.r, levels.g, fract(bin));
+    float spread = abs(dx.y) + abs(dy.y) + .001;
+    float bottom = min(p.y + .5 * spread, base + (line == 0 ? 3. : 2.));
+    float top = max(p.y - .5 * spread, base - (line == 0 ? 19. : 14.));
+    float band = ink * max(0., bottom - top) / spread;
+    return mix(coverage, band, smoothstep(4., 13., pixel)) * (1. - smoothstep(27., 51., pixel));
   }
   float printed(vec2 p, float code) {
     int line = p.y < 67. ? 0 : p.y < 104. ? 1 : p.y < 145. ? 2 : 3;

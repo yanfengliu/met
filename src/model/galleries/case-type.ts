@@ -12,6 +12,10 @@ export const BODY = .51;
 export const LINES = 4;
 /** Texels of the alphabet, a byte of coverage each, ahead of the set lines, two bytes a texel. */
 export const ALPHABET = COLS * SIZE * ROWS * SIZE;
+/** At a distance, use the average ink in strips across each line. Keep one empty texel before the first letter. */
+export const INK_BINS = 24;
+export const INK_STEP = 20;
+const MARGIN = INK_BINS + 1;
 interface Glyph { id: number; width: number }
 
 /** The alphabet, then the lines of `labels`, four to a label. */
@@ -45,8 +49,8 @@ export function setType(labels: readonly (readonly string[])[]): Uint8Array {
       // Keep accents with their letters, including stacked marks in Yoruba names.
       const glyphs = Array.from(text.matchAll(/\P{M}\p{M}*/gu), ([c]) => letter(c, title));
       const ellipsis = letter('…', title);
-      const limit = WIDTH - 25;
-      let x = 25;
+      const limit = WIDTH - MARGIN;
+      let x = MARGIN;
       for (let j = 0; j < glyphs.length; j++) {
         const current = glyphs[j];
         if (!current) break;
@@ -65,5 +69,43 @@ export function setType(labels: readonly (readonly string[])[]): Uint8Array {
   });
   const ink = ctx.getImageData(0, 0, width, height).data;
   for (let i = 0; i < ALPHABET; i++) set[i] = ink[4 * i + 3] ?? 0;
+  setInk(set, type.size);
   return set;
+}
+
+/**
+ * Keep the density of ink in strips across each line. The atlas holds letters in arbitrary order, so taking
+ * a smaller mip of a letter would pick up its neighbours there, even on a line with only a word or two.
+ */
+export function setInk(set: Uint8Array, lastGlyph: number): void {
+  const width = COLS * SIZE, run = set.subarray(ALPHABET);
+  // Sum the ink in each column of each letter, then follow the same positions and offsets as the shader.
+  const columns = new Uint16Array((lastGlyph + 1) * SIZE);
+  for (let id = 1; id <= lastGlyph; id++) {
+    const start = Math.floor(id / COLS) * SIZE * width + id % COLS * SIZE;
+    for (let x = 0; x < SIZE; x++) {
+      let amount = 0;
+      for (let y = 0; y < SIZE; y++) amount += set[start + y * width + x] ?? 0;
+      columns[id * SIZE + x] = amount;
+    }
+  }
+  for (let line = 0; line < run.length / (2 * WIDTH); line++) {
+    const start = line * WIDTH * 2, title = line % LINES === 0;
+    const scale = title ? TITLE : BODY;
+    let previous = 0;
+    for (let bin = 0; bin < INK_BINS; bin++) {
+      let amount = 0;
+      for (let k = 0; k < INK_STEP; k++) {
+        const i = start + (MARGIN + bin * INK_STEP + k) * 2;
+        const hi = run[i + 1] ?? 0, id = (run[i] ?? 0) + ((hi & 128) << 1);
+        if (id === 0) continue;
+        const x = Math.min(62, 7 + Math.floor(((hi & 127) + .5) / scale));
+        amount += columns[id * SIZE + x] ?? 0;
+      }
+      // One fetch interpolates the previous strip and this one. Heights match the shader's bands.
+      run[start + bin * 2] = previous;
+      previous = Math.min(255, Math.round(amount * scale / (INK_STEP * (title ? 22 : 16))));
+      run[start + bin * 2 + 1] = previous;
+    }
+  }
 }
