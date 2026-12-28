@@ -95,7 +95,12 @@ test.describe('the View menu', () => {
     await press(page, 'preset-front');
     await page.keyboard.press('Escape');
     await still(page);
-    const uncut = await lumaGrid(page, 32, 18);
+    const crowd = (): Promise<readonly [number, string]> => page.evaluate(() => {
+      const life = window.__met?.life;
+      if (!life?.ready || !life.drawn.some((n) => n > 0)) throw new Error('The plaza is empty.');
+      return [life.step, life.digest] as const;
+    });
+    const before = await crowd(), uncut = await lumaGrid(page, 32, 18);
     await openMenu(page, 'view-menu');
     await press(page, 'cut-toggle');
     await expect(page.getByTestId('cut-toggle')).toHaveAttribute('aria-pressed', 'true');
@@ -133,6 +138,7 @@ test.describe('the View menu', () => {
     await expect(page.getByTestId('cut-value')).toHaveText('off');
     await page.keyboard.press('Escape');
     await still(page);
+    expect(await crowd(), 'the same people at the same instant after the cut').toEqual(before);
     expect(changedCells(uncut, await lumaGrid(page, 32, 18)), 'with the cut off the canvas is as before').toEqual([]);
   });
 });

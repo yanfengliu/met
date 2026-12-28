@@ -26,13 +26,17 @@ export function watchErrors(page: Page): { expectClean: () => void } {
   };
 }
 
-/** Opens the page with `query` (by default none: the finished building in the orbit view at the default preset) and waits for the capture contract's ready flag, at most 20 s times the CPU throttle. */
-export async function open(page: Page, query = ''): Promise<Facts> {
+/**
+ * Opens the page with `query` and waits up to 20 s times the CPU throttle for the capture flag.
+ * A short-lived prompt can appear while the museum is still loading. Observe it alongside the readiness check.
+ */
+export async function open(page: Page, query = '', duringLoad?: (readyTimeout: number) => Promise<void>): Promise<Facts> {
   await page.goto(`/?${query}`);
   const ms = 20_000 * throttleRate();
-  await page.waitForFunction(() => window.__shotReady === true, undefined, { timeout: ms }).catch(() => {
+  const ready = page.waitForFunction(() => window.__shotReady === true, undefined, { timeout: ms }).catch(() => {
     throw new Error(`The page /?${query} never set window.__shotReady within ${String(ms)} ms (src/main.ts sets it once the requested state has drawn 5 frames).`);
   });
+  await Promise.all([ready, duringLoad?.(ms)]);
   return facts(page);
 }
 
@@ -92,8 +96,8 @@ export async function settle(page: Page): Promise<void> {
 }
 
 /**
- * Makes ready for comparing pictures: holds the museum's time (P), so that nothing in it moves by itself, and waits for what settles in the visitor's own time,
- * the clouds' large picture (src/viewer/light/clouds.ts) and the eye (src/viewer/light/eye.ts), which takes some seconds from sun to shade, its white the longest.
+ * Hold the museum clock to compare views of the plaza. The eye and sky settle on their own time.
+ * So do the arriving visitors and the entrance doors they hold. Check that drawing stops after they appear.
  */
 export async function still(page: Page): Promise<void> {
   if (!(await facts(page)).time.held) await page.keyboard.press('KeyP');
@@ -103,6 +107,15 @@ export async function still(page: Page): Promise<void> {
     return met !== undefined && met.time.held && met.sky.whole && met.eye.still;
   }, undefined, { timeout: 12_000 * throttleRate() });
   await settle(page);
+  await page.waitForFunction(() => {
+    const life = window.__met?.life;
+    return life?.ready === true && life.drawn.some((n) => n > 0);
+  });
+  await expect.poll(async () => {
+    const frame = await page.evaluate(() => window.__met?.perf.framesRendered);
+    await settle(page);
+    return (await page.evaluate(() => window.__met?.perf.framesRendered)) === frame;
+  }).toBe(true);
 }
 
 /** Mean luminance (0-255) of each cell of a `cols` x `rows` grid over the canvas, top row first, read from the drawing buffer. */

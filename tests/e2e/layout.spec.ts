@@ -183,15 +183,6 @@ async function openingAtRest(page: Page, query = ''): Promise<Facts> {
   const f = await open(page, query);
   expect(f.time).toEqual({ held: true, step: 0 });
   await still(page);
-  await page.waitForFunction(() => {
-    const life = window.__met?.life;
-    return life?.ready === true && life.drawn.some((n) => n > 0);
-  });
-  await expect.poll(async () => {
-    const frame = await page.evaluate(() => window.__met?.perf.framesRendered);
-    await settle(page);
-    return (await page.evaluate(() => window.__met?.perf.framesRendered)) === frame;
-  }).toBe(true);
   return f;
 }
 

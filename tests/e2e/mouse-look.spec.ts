@@ -27,8 +27,8 @@ import { LOOK_PER_PIXEL } from '../../src/walk/walk-mode.js';
 import { distance, facts, open, openMenu, press, settle, watchErrors } from './helpers.js';
 
 /** Waits until walk mode is on and prepared, and returns the walk facts. */
-async function walking(page: Page): Promise<Awaited<ReturnType<typeof facts>>['walk']> {
-  await page.waitForFunction(() => window.__met?.walk.mode === 'walk' && !window.__met.walk.preparing && window.__met.walk.eye !== null, undefined, { timeout: 15_000 });
+async function walking(page: Page, timeout = 15_000): Promise<Awaited<ReturnType<typeof facts>>['walk']> {
+  await page.waitForFunction(() => window.__met?.walk.mode === 'walk' && !window.__met.walk.preparing && window.__met.walk.eye !== null, undefined, { timeout });
   return (await facts(page)).walk;
 }
 
@@ -118,10 +118,14 @@ test.describe('mouse-look and Esc', () => {
   });
 
   test('entered at load with walk=1 the pointer stays free and a move turns nothing, until a click of the view locks it', async ({ page }) => {
-    await open(page, 'walk=1&spawn=great-hall');
+    await open(page, 'walk=1&spawn=great-hall', async (readyTimeout) => {
+      await walking(page, readyTimeout);
+      const hint = page.getByTestId('walk-status');
+      await expect(hint).toBeVisible();
+      await expect(hint).toHaveText(/^Walk mode\. Click the view to look with the mouse, or drag\./);
+    });
     await walking(page);
     expect((await facts(page)).walk.pointerLocked, 'no gesture at load: the pointer free').toBe(false);
-    await expect(page.getByTestId('walk-status')).toHaveText(/^Walk mode\. Click the view to look with the mouse, or drag\./);
     await page.mouse.move(640, 360);
     const before = await angles(page);
     await page.mouse.move(790, 300);

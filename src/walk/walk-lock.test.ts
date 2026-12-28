@@ -293,6 +293,17 @@ describe('pointer lock in walk mode', () => {
     expect(leaveAfterTurn(hitOf({ kind: 'artwork', id: '11013' }, 3)), 'still looking at it: its card').toBe('11013');
   });
 
+  it('shows instructions on an idle entry for six seconds even if other work continues', () => {
+    walk.enter('great-hall', true);
+    walk.prepareNow();
+    const idle = new Set<string>();
+    expect(walk.hint).toBe(true);
+    for (let i = 0; i < 359; i++) walk.frame(1 / 60, idle);
+    expect(walk.hint).toBe(true);
+    walk.frame(2 / 60, idle);
+    expect(walk.hint).toBe(false);
+  });
+
   it('keeps the status line’s hint through a look and drops it at the first step', () => {
     walk.enter('plaza');
     ready();

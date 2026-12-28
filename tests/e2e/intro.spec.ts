@@ -69,8 +69,8 @@ async function blockLeft(page: Page): Promise<boolean> {
 }
 
 /** Waits until walk mode is on and prepared. */
-async function walking(page: Page): Promise<void> {
-  await page.waitForFunction(() => window.__met?.walk.mode === 'walk' && !window.__met.walk.preparing && window.__met.walk.eye !== null, undefined, { timeout: 15_000 });
+async function walking(page: Page, timeout = 15_000): Promise<void> {
+  await page.waitForFunction(() => window.__met?.walk.mode === 'walk' && !window.__met.walk.preparing && window.__met.walk.eye !== null, undefined, { timeout });
 }
 
 /** Walking with the hint up, the name yields its corner to the status line; held W walks until the hint goes, and the name then stands clear. */
@@ -129,10 +129,13 @@ for (const viewport of VIEWPORTS) {
 
     test('a load in walk mode shows the name alone once the hint is gone', async ({ page }) => {
       await noPointerLock(page);
-      await open(page, 'walk=1');
-      await walking(page);
-      await expect(page.getByTestId('intro'), 'walk=1: the block').toBeHidden();
-      await nameAfterHint(page, 'walk=1');
+      await open(page, 'walk=1', async (readyTimeout) => {
+        await walking(page, readyTimeout);
+        await expect(page.getByTestId('intro'), 'walk=1: the block').toBeHidden();
+        await nameAfterHint(page, 'walk=1');
+      });
+      await expect(page.getByTestId('intro'), 'walk=1: still hidden at ready').toBeHidden();
+      await expectClear(page, 'page-name', 'walk=1 at ready');
     });
 
     test('a real mouse drag that starts on the block turns the view and dismisses it; the name stands in its place, clear of every control', async ({ page }) => {
