@@ -20,6 +20,7 @@ import { chair, room, sitter } from './sitters.js';
 import { SMALL_PAINTINGS } from './small-paintings.js';
 import { booth, motorcar } from './street-scenes.js';
 import { tiffanyDrawing } from './tiffany.js';
+import { wyndham } from './wyndham.js';
 import type { Brief } from './read.js';
 
 type Picture = (e: Easel) => void;
@@ -288,14 +289,7 @@ const KNOWN: Readonly<Record<number, Picture>> = {
   },
   439358: (e) => { land(e, { sky: 'grey', horizon: 0.55, trees: 'deep', many: 1, people: 5, ground: ['#7f7a46', '#a08f58', '#5f6238'], water: '#8f9a9c' }); },
   // Sargent, Beaux and Cassatt
-  12477: (e) => {
-    room(e, '#3f3a34', '#4c3d30', 0.84);
-    e.lay(e.a * 0.1, 0.04, e.a * 0.36, 0.34, () => 1, c('#2d3336'));
-    e.lay(e.a * 0.13, 0.07, e.a * 0.33, 0.31, () => 1, (x, y) => mixed(c('#8d7f68'), c('#4a5458'), held(4 * Math.abs(x - e.a * 0.23) + y)));
-    e.oval(e.a * 0.5, 0.78, 0.36, 0.12, c('#cfc6b4'), 1, 0, 0.3);
-    for (const [x, foot, tall, look, pose] of [[0.6, 0.74, 0.86, -0.4, 'sit'], [0.27, 0.98, 1.0, 0.5, 'sit'], [0.77, 1.0, 0.98, -0.5, 'sit']] as const) sitter(e, { x: e.a * x, foot, tall, look, pose, style: 'bun', hair: '#4b3424', dress: { kind: 'gown', colour: '#f0ebe2', trim: '#fffaf0', low: true, sleeves: 'full' }, hands: [[-0.5, 2.3], [0.7, 2.5]] });
-    for (let i = 0; i < 26; i += 1) e.dab(e.a * 0.8 + e.near(0, 0.09), 0.1 + e.near(0, 0.07), e.near(0, 1), 0.04, 0.025, e.about(c('#e9e2d6')), 0.9);
-  },
+  12477: wyndham,
   12121: (e) => { room(e, '#b6a68e', '#a08c70', 0.86); sitter(e, { x: e.a * 0.5, foot: 0.98, tall: 0.86, look: 0.35, style: 'bun', hair: '#2d1f18', dress: { kind: 'gown', colour: '#1c1a1e', trim: '#d9d2c6', low: true, sleeves: 'bare' }, hands: [[-0.75, 1.9], [0.75, 0.75]] }); e.oval(e.a * 0.5 + 0.115, 0.27, 0.017, 0.015, c('#f6f0e4')); },
   10128: (e) => { room(e, '#6d5f4c', '#6a5136', 0.86, '#5b3a30'); sitter(e, { x: e.a * 0.63, foot: 0.97, tall: 0.88, look: -0.3, style: 'short', beard: true, hair: '#8d8478', dress: { kind: 'coat', colour: '#23222a', trim: '#efeadd' } }); sitter(e, { x: e.a * 0.36, foot: 1.0, tall: 0.92, pose: 'sit', look: 0.35, style: 'bun', hair: '#7c6a58', dress: { kind: 'gown', colour: '#c8bcc9', trim: '#efe6da' } }); },
   16255: (e) => { room(e, '#c7b58b', '#a98d6a', 0.84); e.shape([[e.a * 0.08, 0.98], [e.a * 0.1, 0.42], [e.a * 0.9, 0.38], [e.a * 0.96, 0.95]], (x, y) => times(c('#dcc8a0'), 1.05 - 0.25 * y + 0.06 * Math.sin(x * 30))); sitter(e, { x: e.a * 0.48, foot: 1.0, tall: 1.02, pose: 'sit', look: 0.3, style: 'bun', hair: '#3b271c', dress: { kind: 'gown', colour: '#b03a5a', trim: '#e6c9a0' }, hands: [[-1.2, 2.2], [0.8, 2.4]] }); },

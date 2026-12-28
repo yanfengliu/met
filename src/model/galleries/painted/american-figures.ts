@@ -1,5 +1,5 @@
 /**
- * Three pastels and two oils without free samples. New sketches from the subjects and broad
+ * Three pastels and three oils without free samples. New sketches from the subjects and broad
  * colour groupings in The Met's public records. Distances are in picture heights.
  */
 import { mixed, rgb, times } from './easel.js';
@@ -236,6 +236,68 @@ function mitts(e: Easel): void {
   e.brush(760, 0.048, 0.013, 0.048, 0.49);
 }
 
+/** The bright folds pull away from each temple. Keep the hair dark between the white linen and the cheeks. */
+function linen(e: Easel): void {
+  const hair = c('#321e1d'), brown = c('#77442d'), gold = c('#eba542'), cheek = c('#e37957');
+  const pearl = c('#e7dccb'), white = c('#fff5df'), grey = c('#a39f9b'), blue = c('#777784');
+  e.wash(c('#47382e'), c('#2e2823'), 0.13, 0.8);
+  for (let i = 0; i < 75; i++) {
+    e.dab(e.r() * e.a, e.r(), e.near(-1.32, 0.34), e.near(0.24, 0.12), 0.087, e.of([hair, c('#676047'), brown]), 0.24);
+  }
+
+  // The sleeves and the square neck of the pinafore.
+  e.shape([[0, 1], [0.039, 0.679], [0.112, 0.608], [0.35, 0.519], [0.525, 0.513], [0.73, 0.599], [0.807, 0.91], [0.839, 1]], grey);
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 25; i++) {
+      const t = e.r(), x = 0.416 + side * (0.265 + 0.061 * t);
+      e.dab(e.near(x, 0.054), 0.663 + 0.292 * t, e.near(1.54 - 0.3 * side, 0.3), 0.135, 0.043, e.of([blue, grey, pearl, white]), 0.56);
+    }
+  }
+  e.shape([[0.178, 0.58], [0.317, 0.584], [0.534, 0.592], [0.648, 0.55], [0.714, 1], [0.104, 1]], pearl);
+  for (const x of [0.143, 0.199, 0.234, 0.326, 0.415, 0.51, 0.553, 0.642]) {
+    e.line([[0.41 + 0.76 * (x - 0.41), 0.712], [x, 0.878], [x + 0.019, 1]], [0.011, 0.038], e.of([grey, white, blue]), 0.61);
+  }
+  e.line([[0.202, 0.585], [0.223, 0.691], [0.564, 0.68], [0.598, 0.574]], [0.051, 0.07], white);
+  e.shape([[0.306, 0.427], [0.518, 0.435], [0.532, 0.549], [0.587, 0.581], [0.541, 0.662], [0.318, 0.647], [0.26, 0.589], [0.316, 0.535]], brown);
+  e.dab(0.408, 0.592, -0.114, 0.226, 0.094, cheek, 0.92);
+  e.line([[0.26, 0.551], [0.328, 0.63], [0.515, 0.646], [0.582, 0.541]], [0.025, 0.041], c('#67201b'));
+  e.line([[0.274, 0.528], [0.347, 0.596], [0.488, 0.593], [0.557, 0.518]], 0.012, gold);
+  e.dab(0.372, 0.61, 1.51, 0.066, 0.022, gold);
+
+  e.oval(0.402, 0.303, 0.219, 0.237, hair);
+  face(e, 0.391, 0.359, 0.38, -0.28);
+  e.dab(0.332, 0.418, -0.7, 0.078, 0.046, c('#ffac7a'), 0.75);
+  e.dab(0.453, 0.415, -0.41, 0.089, 0.057, c('#de5942'), 0.69);
+  e.line([[0.339, 0.456], [0.372, 0.466], [0.407, 0.454]], [0.01, 0.016], c('#a73725'));
+  e.dab(0.373, 0.469, 0.03, 0.04, 0.008, c('#fe936a'));
+  for (const side of [-1, 1]) {
+    const x = 0.371 + 0.056 * side;
+    e.dab(x, 0.327, side * 0.16, 0.089, 0.033, c('#ffc291'), 0.84);
+    e.dab(x, 0.326, side * 0.19, 0.061, 0.013, brown);
+    e.dab(x, 0.361, 0, 0.021, 0.027, hair);
+    e.oval(x - 0.005, 0.357, 0.005, 0.004, white);
+    e.dab(0.402 + 0.163 * side, 0.429, 1.67, 0.061, 0.021, gold);
+    e.dab(0.399 + 0.165 * side, 0.439, 1.57, 0.027, 0.011, white);
+  }
+
+  // A high cap with two folded wings, the nearer one turned into the light.
+  e.shape([[0.157, 0.302], [0.192, 0.128], [0.304, 0.069], [0.484, 0.051], [0.625, 0.123], [0.684, 0.334], [0.56, 0.259], [0.343, 0.171]], grey);
+  e.line([[0.207, 0.164], [0.339, 0.112], [0.493, 0.12], [0.57, 0.179]], [0.069, 0.103], pearl);
+  e.dab(0.396, 0.101, -0.15, 0.173, 0.068, white);
+  for (const side of [-1, 1]) {
+    const x = 0.414 + side * 0.194, tip = x + side * 0.158, y = 0.386 - side * 0.034;
+    e.shape([[x - side * 0.031, 0.168], [tip, y - 0.079], [tip - side * 0.048, y + 0.096], [x - side * 0.006, y + 0.043]], grey);
+    e.line([[x, 0.217], [tip - side * 0.021, y - 0.057], [tip - side * 0.035, y + 0.034]], [0.095, 0.044], side === 1 ? white : pearl);
+    e.dab(x + side * 0.058, y - 0.021, 1.5 - side * 0.44, 0.177, 0.041, blue, 0.65);
+    e.dab(x, 0.321, 1.32, 0.097, 0.019, gold);
+  }
+  for (let i = 0; i < 48; i++) {
+    const a = e.near(-1.59, 1.13);
+    e.dab(0.401 + 0.145 * Math.cos(a), 0.324 + 0.121 * Math.sin(a), a + 1.28, 0.094, 0.042, e.about(i % 3 ? hair : brown), 0.78);
+  }
+  e.brush(1250, 0.057, 0.014, 0.05, 0.48);
+}
+
 export const AMERICAN_FIGURES: Readonly<Record<number, (e: Easel) => void>> = {
-  19265: shops, 10688: reclining, 10906: asleep, 19316: baseball, 843724: mitts,
+  19265: shops, 10688: reclining, 10906: asleep, 19303: linen, 19316: baseball, 843724: mitts,
 };

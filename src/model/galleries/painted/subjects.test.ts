@@ -31,7 +31,7 @@ function samples(id: number) {
   };
 }
 
-// These 62 catalogue numbers follow the independently credited inventory in docs/research/painted-works.md.
+// These 71 catalogue numbers follow the independently credited inventory in docs/research/painted-works.md.
 // Use the hung versions here. A new sample can retire the corresponding study and this expectation with it.
 it('carries every credited study through the painting atlas exactly once', () => {
   const studies = [
@@ -39,12 +39,14 @@ it('carries every credited study through the painting atlas exactly once', () =>
     17289, 17130, // 690
     17061, 16386, 17187, // 691
     16762, 16400, 20417, 17131, 17288, 17065, 16980, 17313, // 692
+    16401, 17120, 17108, 17411, 17412, 17499, 17115, // 692
     17098, 16468, 16758, 17363, // 693
     838178, // 756
     19265, 10688, 10906, // 758
     838176, // 765
     10391, 11036, // 766
-    707486, 19316, 19339, 843724, // 772
+    12477, // 771
+    707486, 19303, 19316, 19339, 843724, // 772
     437108, 437105, // 818
     437121, 437124, 437119, // 819
     490586, 500410, 500389, 817649, 490578, 500390, 490581, 500438, 500391, 500439, 490587, // 828
@@ -77,6 +79,15 @@ it('places the panpipes against the dark ground and the teapot against the black
   const musician = samples(920555), tea = samples(10391);
   expect(musician(0.627, 0.403)[1] - musician(0.74, 0.38)[1]).toBeGreaterThan(0.12);
   expect(tea(0.37, 0.67)[2] - tea(0.687, 0.535)[2]).toBeGreaterThan(0.25);
+});
+
+it('separates the paper study from the coloured half and the glass from the wood and velvet', () => {
+  const stars = samples(16401), dome = samples(17120), velvet = samples(17108), ceiling = samples(17115);
+  expect(stars(0.32, 0.185)[0] - stars(0.68, 0.185)[0]).toBeGreaterThan(0.05);
+  expect(dome(0.54, 0.28)[2] - dome(0.24, 0.58)[2]).toBeGreaterThan(0.24);
+  expect(velvet(0.16, 0.43)[0] - velvet(0.43, 0.69)[0]).toBeGreaterThan(0.24);
+  expect(velvet(0.43, 0.69)[2] - velvet(0.16, 0.43)[2]).toBeGreaterThan(0.3);
+  expect(ceiling(0.54, 0.85)[2] - ceiling(0.5, 0.5)[2]).toBeGreaterThan(0.4);
 });
 
 it('recognises Tiffany drawings that include photographs on the sheet', () => {
@@ -121,6 +132,22 @@ it('shows the knight, the mill, the metronome and the white candle', () => {
   expect(river(0.19, 0.41)[0] - river(0.075, 0.41)[0]).toBeGreaterThan(0.25);
   expect(beat(0.195, 0.414)[0] - beat(0.195, 0.49)[0]).toBeGreaterThan(0.2);
   expect(light(0.774, 0.166)[1] - light(0.84, 0.166)[1]).toBeGreaterThan(0.2);
+});
+
+it('sets three faces at different heights above the pale silk in the Wyndham portrait', () => {
+  const sisters = samples(12477);
+  for (const [x, y] of [[0.35, 0.34], [0.5, 0.52], [0.72, 0.44]] as const) {
+    const [red, , blue] = sisters(x, y);
+    expect(red - blue).toBeGreaterThan(0.11);
+  }
+  expect(sisters(0.31, 0.83)[1] - sisters(0.12, 0.16)[1]).toBeGreaterThan(0.32);
+});
+
+it('sets the white cap against the hair and the pinafore against the sleeve', () => {
+  const light = samples(19303);
+  expect(light(0.49, 0.122)[1] - light(0.49, 0.201)[1]).toBeGreaterThan(0.4);
+  expect(light(0.817, 0.279)[2] - light(0.88, 0.165)[2]).toBeGreaterThan(0.35);
+  expect(light(0.44, 0.778)[0] - light(0.102, 0.778)[0]).toBeGreaterThan(0.1);
 });
 
 it('distinguishes the baseball, mittens and brass lamp from three identical dark coats', () => {
