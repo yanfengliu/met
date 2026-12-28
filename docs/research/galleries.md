@@ -102,6 +102,12 @@ The glazed hoods take their exposed green edge, slim base channel and clear fron
 
 In the Egyptian galleries a drawing in the colours of the record stands in for missing samples of facsimiles, square coffins, stelae, carved blocks and papyri (`src/model/egypt/tomb-painting.ts`). Their signs and figures are invented, and no papyrus shows its own text. The spot on every work falls with the room's light where a room is dimmer than most (`src/model/galleries/work-light.ts`): in the draft light most Egyptian galleries have a tenth to a fifth of the light of the others.
 
+### The sandstone block in Gallery 137
+
+The [cornice block from Philae](https://www.metmuseum.org/art/collection/search/547283) belonged to the temple of Harendotes. The Met dates it to 41–68 CE. The figure with the ibis head is Thoth. The other head is part of a Roman emperor shown as pharaoh. The streams represent water in a purification ceremony.
+
+The [front](https://collectionapi.metmuseum.org/api/collection/v1/iiif/547283/2306458/main-image) and [side](https://collectionapi.metmuseum.org/api/collection/v1/iiif/547283/2306457/main-image) photographs show the broken right edge, the gap below the bill, the grooves on the wig and two raised hands. The Met lists the photographs as public domain and credits Anna-Marie Kellen. The model shows the 61 by 44.5 cm face on a 13 cm thick panel. The full block is 53.3 cm deep. The carving is an interpretation. The streams use ankhs alone, the signs along the top are invented and the depths, chipped edge and missing contours are estimates.
+
 ### Three falcons and a portrait in Gallery 138
 
 The Met’s public domain photographs show three different supports. The dimensions below include what survives. The division between bird and support, the turn of the beak and the colours of worn metal are estimates. The two boxes are closed in the model.
