@@ -9,6 +9,7 @@ import { grainTile } from '../model/finish-grain.js';
 
 const PARS = /* glsl */ `
 uniform sampler2D gritGrain;
+uniform bool gritMulch;
 varying vec3 vGrit;
 float gritHigh;
 vec3 gritHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
@@ -66,15 +67,16 @@ export function gritMaterial(name: string, kind: keyof typeof KINDS, bounce: Col
   const material = new MeshStandardMaterial({ name, color: bounce, roughness: 1, metalness: 0 });
   material.userData['castShadow'] = false;
   material.userData['sectionCut'] = false;
-  material.customProgramCacheKey = () => `met-grit-${kind}`;
+  material.customProgramCacheKey = () => 'met-grit';
   material.onBeforeCompile = (shader) => {
     shader.uniforms['gritGrain'] = { value: grainTile() };
+    shader.uniforms['gritMulch'] = { value: kind === 'mulch' };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vGrit;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\nvGrit = (modelMatrix * instanceMatrix * vec4(position, 1.)).xyz;\n#else\nvGrit = (modelMatrix * vec4(position, 1.)).xyz;\n#endif');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${PARS}`)
-      .replace('#include <map_fragment>', `{\nfloat away = distance(cameraPosition, vGrit);\n// Height moves the pattern too, or the upright side of a bed would show it as bars.\nvec2 at = vGrit.xz + vGrit.y * vec2(.71, .7);\n${KINDS[kind]}\ndiffuseColor.rgb = tone;\n}`)
+      .replace('#include <map_fragment>', `{\nfloat away = distance(cameraPosition, vGrit);\n// Height moves the pattern too, or the upright side of a bed would show it as bars.\nvec2 at = vGrit.xz + vGrit.y * vec2(.71, .7);\nif (gritMulch) {${KINDS.mulch} diffuseColor.rgb = tone;} else {${KINDS.gravel} diffuseColor.rgb = tone;}\n}`)
       .replace('#include <normal_fragment_maps>', /* glsl */ `#include <normal_fragment_maps>
         {
           // The relief turns the surface, as a bump map does; a grain narrower than the pixel turns it no farther than about 25 degrees.

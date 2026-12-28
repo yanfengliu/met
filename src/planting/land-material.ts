@@ -273,13 +273,44 @@ function hook(shader: Patched, colour: string, shade: DataTexture | null = null)
     .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.directDiffuse *= landLit;\nreflectedLight.directSpecular *= landLit;\n${shade === null ? '' : 'reflectedLight.indirectDiffuse *= landOpen;\n'}${MIRROR}`);
 }
 
-/** Turns `material` into the site's lawn. Its own colour stays what the traced light bounces off. */
-export function turf<T extends MeshStandardMaterial>(material: T): T {
-  material.customProgramCacheKey = () => 'met-turf';
+/** These four grounds share the same light, textures and projections. Choose the finish once per material draw. */
+const GROUND = /* glsl */ `
+  float away = distance(cameraPosition, vLand);
+  if (landFinish == 0) {
+    landMow(vLand.xz, away);
+    landDull = 1.;
+    diffuseColor.rgb = landGrass(vLand, landAt(vLand.xz), away);
+    landLit = landShade(vLand);
+  } else if (landFinish == 1) {
+    diffuseColor.rgb = landPaint(landTar(vLand.xz, away), vLand.xz, away);
+    landDull = .5;
+    landRough = .8;
+  } else if (landFinish == 2) {
+    diffuseColor.rgb = landTar(vLand.xz, away) * mix(vec3(.62, .6, .57), vec3(.95), landLoose(vLand.xz * vec2(.21, 1.3)).r);
+    landDull = .6;
+    landRough = .9;
+  } else {
+    float court = landCourtIn(vLand.xz);
+    diffuseColor.rgb = court > 0. ? landCourt(vLand.xz, court, away) : landEdge(landPath(vLand.xz, away), landAt(vLand.xz), vLand, away);
+    landDull = max(landDull, .5);
+    landRough = .95;
+    landLit = landShade(vLand);
+  }
+`;
+
+function finish<T extends MeshStandardMaterial>(material: T, id: 0 | 1 | 2 | 3): T {
+  material.customProgramCacheKey = () => 'met-ground';
   material.onBeforeCompile = (shader) => {
-    hook(shader, 'float away = distance(cameraPosition, vLand);\nlandMow(vLand.xz, away);\nlandDull = 1.;\ndiffuseColor.rgb = landGrass(vLand, landAt(vLand.xz), away);\nlandLit = landShade(vLand);');
+    shader.uniforms['landFinish'] = { value: id };
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform int landFinish;');
+    hook(shader, GROUND);
   };
   return material;
+}
+
+/** Turns `material` into the site's lawn. Its own colour stays what the traced light bounces off. */
+export function turf<T extends MeshStandardMaterial>(material: T): T {
+  return finish(material, 0);
 }
 
 /**
@@ -311,29 +342,17 @@ export function tarred<T extends MeshStandardMaterial>(material: T): T {
 
 /** Turns `material` into the paint on the avenue: lane lines and crosswalks. */
 export function painted<T extends MeshStandardMaterial>(material: T): T {
-  material.customProgramCacheKey = () => 'met-road-paint';
-  material.onBeforeCompile = (shader) => {
-    hook(shader, 'float away = distance(cameraPosition, vLand);\ndiffuseColor.rgb = landPaint(landTar(vLand.xz, away), vLand.xz, away);\nlandDull = .5;\nlandRough = .8;');
-  };
-  return material;
+  return finish(material, 1);
 }
 
 /** Turns `material` into the strip of road along a curb: the road's own tar, dark with what the rain leaves there. */
 export function silted<T extends MeshStandardMaterial>(material: T): T {
-  material.customProgramCacheKey = () => 'met-gutter';
-  material.onBeforeCompile = (shader) => {
-    hook(shader, 'float away = distance(cameraPosition, vLand);\ndiffuseColor.rgb = landTar(vLand.xz, away) * mix(vec3(.62, .6, .57), vec3(.95), landLoose(vLand.xz * vec2(.21, 1.3)).r);\nlandDull = .6;\nlandRough = .9;');
-  };
-  return material;
+  return finish(material, 2);
 }
 
 /** Turns `material` into the park's footpaths, old asphalt, paler than a drive, with ragged edges, and the court round Cleopatra's Needle. */
 export function trodden<T extends MeshStandardMaterial>(material: T): T {
-  material.customProgramCacheKey = () => 'met-footpath';
-  material.onBeforeCompile = (shader) => {
-    hook(shader, 'float away = distance(cameraPosition, vLand);\nfloat court = landCourtIn(vLand.xz);\ndiffuseColor.rgb = court > 0. ? landCourt(vLand.xz, court, away) : landEdge(landPath(vLand.xz, away), landAt(vLand.xz), vLand, away);\nlandDull = max(landDull, .5);\nlandRough = .95;\nlandLit = landShade(vLand);');
-  };
-  return material;
+  return finish(material, 3);
 }
 
 /**

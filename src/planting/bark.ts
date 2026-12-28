@@ -21,7 +21,7 @@ const SHADERS = {
     tone = mix(tone, vec3(.21, .185, .145), old);
     tone *= .82 + .5 * (barkAt(p * vec3(5., 2.4, 5.)).b - .5) + .2;
     diffuseColor.rgb *= tone;
-    float barkHeight = .004 * old + .0015 * (1. - bare) + .001 * under.b;
+    barkHeight = .004 * old + .0015 * (1. - bare) + .001 * under.b;
   `,
   ridged: /* glsl */ `
     // Furrows run along the stem and part and join again round long flat ridges: the zeros of a wave round the stem, pushed about by a noise. As many go round a
@@ -44,7 +44,7 @@ const SHADERS = {
     diffuseColor.rgb *= tone * (.2 + .2 * fibre.b + .75 * fibre.r + .55 * rough.r + .3 * far.r) * (.88 + .24 * own * ridge);
     // From afar a park tree's trunk stands in the shade of its own crown, which the coarser shadow maps let go: lit, it would show as a pale post under a dark one.
     diffuseColor.rgb *= mix(1., .22, smoothstep(34., 74., length(vViewPosition)));
-    float barkHeight = .012 * ridge + .006 * fibre.r;
+    barkHeight = .012 * ridge + .006 * fibre.r;
   `,
 } as const;
 
@@ -52,9 +52,10 @@ export function barkMaterial(name: string, kind: keyof typeof SHADERS, tint: Rgb
   const material = new MeshStandardMaterial({ name, color: new Color(tint[0], tint[1], tint[2]), roughness: 0.92, metalness: 0 });
   // Landscape: the section cut leaves it whole. A walker stops at it.
   material.userData['sectionCut'] = false;
-  material.customProgramCacheKey = () => `met-bark-${kind}`;
+  material.customProgramCacheKey = () => 'met-bark';
   material.onBeforeCompile = (shader) => {
     shader.uniforms['barkGrain'] = { value: grainTile() };
+    shader.uniforms['barkPlane'] = { value: kind === 'plane' };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vBark;\nvarying vec3 vBarkFace;\nvarying float vBarkSeed;')
       .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
@@ -70,6 +71,7 @@ export function barkMaterial(name: string, kind: keyof typeof SHADERS, tint: Rgb
       .replace('#include <common>', /* glsl */ `#include <common>
         ${CROWN_REACH}
         uniform sampler2D barkGrain;
+        uniform bool barkPlane;
         varying vec3 vBark;
         varying vec3 vBarkFace;
         varying float vBarkSeed;
@@ -79,7 +81,7 @@ export function barkMaterial(name: string, kind: keyof typeof SHADERS, tint: Rgb
           // Each side reads a part of the tile of its own: with the same part, the corner between two sides would mirror one in the other.
           return w.x * texture2D(barkGrain, q.zy + vec2(.37, .59)) + w.y * texture2D(barkGrain, q.xz + .21) + w.z * texture2D(barkGrain, q.xy);
         }`)
-      .replace('#include <map_fragment>', `vec3 p = vBark;\nvec3 barkSeed = vec3(vBarkSeed);\n${SHADERS[kind]}`)
+      .replace('#include <map_fragment>', `vec3 p = vBark;\nvec3 barkSeed = vec3(vBarkSeed);\nfloat barkHeight;\nif (barkPlane) {${SHADERS.plane}} else {${SHADERS.ridged}}`)
       .replace('#include <normal_fragment_maps>', /* glsl */ `#include <normal_fragment_maps>
         // The relief turns the surface, as a bump map does, the less the wider the pixel: under a crown the light comes from one side, and a plate's edge
         // that turned from it would show as a black speck.

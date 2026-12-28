@@ -90,3 +90,37 @@ it('selects finishes with one draw-wide uniform and shares the same metre scale 
   expect([...programs.keys()].sort()).toEqual(['met-surface', 'met-surface-weathered']);
   expect(programs.get('met-surface-weathered')).toEqual(new Set([kind(limestone), kind(granite)]));
 });
+
+it('shares each landscape program and keeps the finish on the material that draws it', () => {
+  const keys = new Set<string>();
+  function program(selector: string, grain: string, variants: [MeshStandardMaterial, number | boolean][]): string {
+    const draws = variants.map(([material, value]) => ({ material, value, shader: shaderOf(material) }));
+    const first = draws[0];
+    if (!first) throw new Error('No materials for ' + selector);
+    keys.add(first.material.customProgramCacheKey());
+    // Read the bindings after all the hooks ran. A shared selector would now hold the last material's finish.
+    expect(new Set(draws.map(({ shader }) => shader.uniforms[selector])).size, selector).toBe(draws.length);
+    for (const { material, value, shader } of draws) {
+      expect(material.customProgramCacheKey()).toBe(first.material.customProgramCacheKey());
+      expect(shader.vertexShader, material.name).toBe(first.shader.vertexShader);
+      expect(shader.fragmentShader, material.name).toBe(first.shader.fragmentShader);
+      expect(shader.uniforms[selector]?.value, material.name).toBe(value);
+      expect(shader.uniforms[grain]?.value, material.name).toBe(grainTile());
+      expect(material.userData['sectionCut'], material.name).toBe(false);
+    }
+    expect(first.shader.vertexShader).toContain('instanceMatrix');
+    return first.shader.fragmentShader.replace(/\s+/g, '');
+  }
+
+  // Identify a branch by the work it does, leaving the colours and scales free to change.
+  const { grass, paint, gutter, pathAsphalt, barkPlane, bark, barkMagnolia, mulch, gravel } = siteMaterials;
+  const ground = program('landFinish', 'landGrain', [[grass, 0], [paint, 1], [gutter, 2], [pathAsphalt, 3]]);
+  expect(ground).toMatch(/if\(landFinish==0\)\{[^}]*landGrass\(/);
+  expect(ground).toMatch(/if\(landFinish==1\)\{[^}]*landPaint\(/);
+  expect(ground).toMatch(/if\(landFinish==2\)\{[^}]*landLoose\([^}]*\}else\{[^}]*landPath\(/);
+  const stems = program('barkPlane', 'barkGrain', [[barkPlane, true], [bark, false], [barkMagnolia, false]]);
+  expect(stems).toMatch(/if\(barkPlane\)\{[^}]*barkHeight=[^;]*old[^}]*\}else\{[^}]*barkHeight=[^;]*ridge/);
+  const beds = program('gritMulch', 'gritGrain', [[mulch, true], [gravel, false]]);
+  expect(beds).toMatch(/if\(gritMulch\)\{[^}]*gritHigh=[^;]*top\.x[^}]*\}else\{[^}]*gritHigh=[^;]*pebble\.x/);
+  expect(keys.size).toBe(3);
+});
