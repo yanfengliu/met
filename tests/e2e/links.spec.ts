@@ -38,6 +38,9 @@ test('the first frame finds its programs asked for while the model was built, ea
     const at = (mark: string): number => performance.getEntriesByName(mark)[0]?.startTime ?? Number.NaN;
     return { linked: (window as Watched).__linked ?? [], built: at('met:build-end'), ready: at('met:ready') };
   });
+  expect(Number.isFinite(built), 'met:build-end').toBe(true);
+  expect(Number.isFinite(ready), 'met:ready').toBe(true);
+  expect(ready, 'the model must be built before the first picture').toBeGreaterThan(built);
   expect(linked.length, 'the programs the page linked').toBeGreaterThan(40);
   const twice = linked.filter(({ key }, i) => linked.findIndex((other) => other.key === key) < i).map(({ name }) => name);
   expect(twice, 'programs linked again though they were there').toEqual([]);

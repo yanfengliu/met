@@ -5,6 +5,7 @@ import type { WebGLProgramParametersWithUniforms } from 'three';
 import { expect, it } from 'vitest';
 import { collectStep } from '../../../build/kit.js';
 import { noRenderer } from '../../../build/testing.js';
+import { palette } from '../../palette.js';
 import { installDiana } from '../../roche-north/figures.js';
 import { COURT_AXIS_Z } from '../../roche-north/plan.js';
 import { MAIN_FLOOR_Y } from '../../frame.js';
@@ -204,6 +205,10 @@ it('uses the same shader source for all stands that share a program and keeps pl
     sources.set(key, code);
     const kind: unknown = shader.uniforms['finishKind']?.value;
     expect(typeof kind).toBe('number');
+    const reference = { ...ShaderLib.standard, uniforms: {} } as WebGLProgramParametersWithUniforms;
+    const finish = id === 247004 ? palette.plaster : palette.granite;
+    finish.onBeforeCompile(reference, noRenderer);
+    expect(kind, String(id)).toBe(reference.uniforms['finishKind']?.value);
     stands.set(id, { key, kind });
     const inscribed: unknown = shader.uniforms['inscribed']?.value;
     expect(inscribed, String(id)).toBe(id === 12004 ? true : id === 11951 ? false : undefined);
