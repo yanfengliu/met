@@ -340,9 +340,15 @@ At 0dbe14a the indoor limestone keeps its grain and joints without the carving a
 
 In a cold browser the four changes together cut the programs requested for opening from 103 to 92 and the later ones from 73 to 72. The counts include the shadows and sky. One later program for the Bolton window often held back the rest of the visit by several seconds. At 463c785 the three lancets have separate programs. Selecting any of them still opens the record for *Jubal and Miriam*, object 7874. The 16.6 m cut crossed all three and their posts. The seven before and after views agreed within one level. [Review 12](reviews/12_implementation.md) covers the tests and an unresolved pause when moving.
 
+### Gallery 138 from the aisle
+
+The three double crowns at 7a56390 belong to a gilded bird over a shrine, another over a sealed box, and a free bronze resting on its feet and tail. The ends of the brow band now cover the whole crown. The earlier wedges still showed from the aisle when a case was only a few metres away. At ede7d8e the eleven case figures keep their detailed forms until their longest sides cover about twelve pixels at 1080p or the visitor is 18 m away. Four gallery viewpoints gained detailed objects. No viewpoint lost any. From five starts in the Great Hall, the two extra figures were both behind the wall. All nine rays to each figure stopped at a pier or wall. Check the wall separately before the next lighting run.
+
+The portrait on torn linen replaces a general pattern. Its card gives two sets of measurements. Both the new drawing and its 384 × 384 close view use the same torn outline. Seven views include a close look at the eye, an aisle view and both sides of the stand. The four helper modes, the cases and their neighbours passed 111 focused tests, strict type checking and lint. [Review 13](reviews/13_implementation.md) covers the revisions and their limits. The catalogue lists 96 objects in the ten older spaces and another six fit-out records. A loan in Gallery 153 makes 97 objects placed there.
+
 ## Outcome
 
-The five changes in [review 12](reviews/12_implementation.md) are on main. The window split needs another lighting calculation. The published version is 8fbe2b3. Verification of the next release is open. The daylit arch and the first usable frame still miss their original targets.
+The window, cases and mounted portrait through 3ede629 are on main. [Review 12](reviews/12_implementation.md) and [review 13](reviews/13_implementation.md) cover these changes. The lighting calculation and verification of this release are open. The published version is 8fbe2b3. The daylit arch and the first usable frame still miss their original targets.
 
 ## Resuming
 
