@@ -4,7 +4,9 @@
 import { expect, it } from 'vitest';
 
 import { paintedRows } from '../atlas.js';
+import { Easel } from './easel.js';
 import type { Rgb } from './easel.js';
+import { picture } from './pictures.js';
 import { paint } from './read.js';
 
 const frames = paintedRows().flatMap((row) => row.briefs).filter((record) => record.framed);
@@ -52,8 +54,23 @@ it('carries every credited study through the painting atlas exactly once', () =>
   ];
   const expected = new Set(studies);
   expect(expected.size).toBe(studies.length);
-  const actual = frames.map((item) => item.id).filter((id) => expected.has(id));
+  const rows = frames.filter((item) => expected.has(item.id));
+  const actual = rows.map((item) => item.id);
   expect(actual.sort((a, b) => a - b)).toEqual(studies.sort((a, b) => a - b));
+
+  // The catalogue can keep a row even when its drawing is missing. Ask the
+  // same painter for an uncatalogued work with the same seed and description.
+  // A multiple of six also preserves the generic recipes' choices by id % 2 and id % 3.
+  for (const row of rows) {
+    const study = paint(row);
+    const fallback = new Easel(study.a, row.id);
+    picture(fallback, { ...row, id: row.id + 6_000_000 });
+    let changed = 0;
+    for (let i = 0; i < study.px.length; i++) {
+      if (Math.abs((study.px[i] ?? 0) - (fallback.px[i] ?? 0)) > 0.05) changed++;
+    }
+    expect(changed / study.px.length, 'independent drawing ' + String(row.id)).toBeGreaterThan(0.1);
+  }
 });
 
 it('places the panpipes against the dark ground and the teapot against the black dress', () => {
