@@ -10,7 +10,7 @@ import { Box3, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { random } from '../build/testing.js';
-import { FACADE_PLANE_Z, GRADE_Y, HUNT_ACROTERION_TOP_Y, HUNT_PAVILION_HALF_WIDTH_BASE, HUNT_PEDESTAL_FRONT_Z } from '../model/frame.js';
+import { CURB_EAST_Z, CURB_WEST_Z, FACADE_PLANE_Z, GRADE_Y, HUNT_ACROTERION_TOP_Y, HUNT_PAVILION_HALF_WIDTH_BASE, HUNT_PEDESTAL_FRONT_Z } from '../model/frame.js';
 import { DEFAULT_FOV, DEFAULT_PRESET, PRESETS, fitBox, presetById, resolvePreset } from './presets.js';
 import type { CameraPose } from './presets.js';
 
@@ -208,6 +208,26 @@ describe('resolvePreset', () => {
 });
 
 describe('the opening view', () => {
+  it('keeps the phone view between the plaza and the far curb, clear of the street signals on the far side', () => {
+    const preset = presetById(DEFAULT_PRESET);
+    if (preset === undefined) throw new Error('No entrance preset.');
+    for (const aspect of [390 / 844, 9 / 16, 2 / 3, 3 / 4]) {
+      const { position } = resolvePreset(preset, SITE, aspect);
+      expect(position.z).toBeGreaterThan(CURB_WEST_Z);
+      expect(position.z).toBeLessThan(CURB_EAST_Z);
+    }
+  });
+
+  it('passes in front of the street lamp during a resize from a phone to a desktop', () => {
+    const preset = presetById(DEFAULT_PRESET);
+    if (preset === undefined) throw new Error('No entrance preset.');
+    // The east lamp at X 30 reaches 2.95 m into the road from 0.8 m behind the curb.
+    for (const aspect of [710 / 844, 1, 990 / 844, 1030 / 844, 4 / 3]) {
+      const { position } = resolvePreset(preset, SITE, aspect);
+      expect(position.z).toBeLessThan(CURB_EAST_Z + 0.8 - 2.95);
+    }
+  });
+
   it('frames the entrance front from Fifth Avenue: across at least 80% of the width at 1280 by 720, and over at least a third of the height at 390 by 844', () => {
     const preset = presetById(DEFAULT_PRESET);
     if (preset === undefined) throw new Error(`DEFAULT_PRESET "${DEFAULT_PRESET}" names no preset.`);

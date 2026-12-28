@@ -7,7 +7,7 @@
  * "Primary images and camera presets"; docs/research/interior-images.md, "Primary images"), to be nudged until renders line up with the photographs.
  * World frame: +X north (up Fifth Avenue), +Z east (toward Fifth Avenue; the main facade faces +Z), +Y up.
  */
-import { Box3, MathUtils, Matrix4, Sphere, Vector3 } from 'three';
+import { Box3, MathUtils, Matrix4, QuadraticBezierCurve3, Sphere, Vector3 } from 'three';
 
 import type { Vec3 } from '../build/types.js';
 import {
@@ -42,7 +42,9 @@ export type PresetCamera =
       readonly max: Vec3;
       /** The framing at the wide shape and at the tall one; see `resolvePreset`. */
       readonly wide: Framing;
-      readonly tall: Framing;
+      /** Hold the portrait position through this aspect and arc over the road to the wide framing. */
+      readonly tall: Framing & { readonly through: number };
+      readonly control: Vec3;
     }
   | {
       readonly kind: 'look';
@@ -85,14 +87,18 @@ const MAP_Z_SHIFT = -3.1;
 const mapLook = (p: Vec3, t: Vec3, fov: number): PresetCamera => look([p[0], p[1], p[2] + MAP_Z_SHIFT], [t[0], t[1], t[2] + MAP_Z_SHIFT], fov);
 
 export const PRESETS: readonly ViewPreset[] = [
-  // The entrance front from across Fifth Avenue, north of the axis and a little under the front's middle, where the sun on the south-east picks out the
-  // column pairs: at 16:9 from 25° round, the front across 81% of the width; at 390 by 844 from 60° round and nearer than the fit, where the front,
-  // foreshortened, fills 45% of the height, which no view along the axis can do on so tall a canvas. Each chosen from renders (docs/design/spec.md, First load).
+  // North of the axis the sun picks out the columns. On phones the eye stands over the avenue, clear of the East 83rd Street signal.
+  // Move between those two positions, so the camera never swings into the trees or the windows of the opposite row.
   {
     id: 'entrance',
     label: 'Entrance, from across Fifth Avenue',
     group: 'exterior',
-    camera: { kind: 'box', ...ENTRANCE_FRONT, wide: { aspect: 16 / 9, direction: bearing(25, -6), margin: 1 }, tall: { aspect: 390 / 844, direction: bearing(60, -4), margin: 0.9 } },
+    camera: {
+      kind: 'box', ...ENTRANCE_FRONT,
+      wide: { aspect: 16 / 9, direction: bearing(25, -6), margin: 1 },
+      tall: { aspect: 3 / 8, direction: bearing(49, -5), margin: 0.382, through: 3 / 4 },
+      control: [34, 8.8, 31],
+    },
   },
   { id: 'front', label: 'Front, from Fifth Avenue', group: 'exterior', camera: { kind: 'fit', direction: [0, 0.16, 1], margin: 1 } },
   { id: 'aerial-ne', label: 'Aerial from north-east', group: 'exterior', camera: { kind: 'fit', direction: [1, 0.85, 1] } },
@@ -173,8 +179,8 @@ export function fitBox(box: Box3, direction: Vector3, fovDeg: number, aspect: nu
 /**
  * Where a preset puts the camera for a model with `bounds`, seen at `aspect`. The orbit controls keep +Y up, so a straight-down or straight-up view
  * with another `up` is taken from a hair beside the axis, on the side that turns that `up` to the top of the screen (the same image).
- * A `box` preset takes its wide framing at the wide one's shape or wider and its tall framing at the tall one's or taller; between the two shapes its
- * direction and margin blend by where the logarithm of `aspect` lies between theirs, so a resize from one shape to the other turns the view without a jump.
+ * At the two framing shapes or beyond them a box uses the corresponding fit. Hold the phone pose through the portrait range.
+ * Interpolate the eye between the two positions on a logarithmic scale, keeping the box centre fixed.
  */
 export function resolvePreset(preset: ViewPreset, bounds: Box3, aspect: number): CameraPose {
   const camera = preset.camera;
@@ -186,9 +192,14 @@ export function resolvePreset(preset: ViewPreset, bounds: Box3, aspect: number):
   }
   if (camera.kind === 'box') {
     const { wide, tall } = camera;
-    const t = MathUtils.clamp(Math.log(aspect / tall.aspect) / Math.log(wide.aspect / tall.aspect), 0, 1);
-    const direction = new Vector3(...tall.direction).normalize().lerp(new Vector3(...wide.direction).normalize(), t);
-    return fitBox(new Box3(new Vector3(...camera.min), new Vector3(...camera.max)), direction, DEFAULT_FOV, aspect, MathUtils.lerp(tall.margin, wide.margin, t));
+    const box = new Box3(new Vector3(...camera.min), new Vector3(...camera.max));
+    const phone = fitBox(box, new Vector3(...tall.direction), DEFAULT_FOV, Math.min(aspect, tall.aspect), tall.margin);
+    if (aspect <= tall.through) return phone;
+    const landscape = fitBox(box, new Vector3(...wide.direction), DEFAULT_FOV, Math.max(aspect, wide.aspect), wide.margin);
+    if (aspect >= wide.aspect) return landscape;
+    const t = Math.log(aspect / tall.through) / Math.log(wide.aspect / tall.through);
+    const arc = new QuadraticBezierCurve3(phone.position, new Vector3(...camera.control), landscape.position);
+    return { ...phone, position: arc.getPoint(t) };
   }
   const box = bounds.isEmpty() ? new Sphere(new Vector3(), 50).getBoundingBox(bounds.clone()) : bounds;
   return fitBox(box, new Vector3(...camera.direction), DEFAULT_FOV, aspect, camera.margin ?? 1.05);

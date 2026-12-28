@@ -96,7 +96,8 @@ describe('the opening view', () => {
     const seen = new Set<string>();
     const preset = presetById(DEFAULT_PRESET);
     if (preset === undefined) throw new Error('No preset is the default one.');
-    for (const aspect of [21 / 9, 16 / 9, 4 / 3, 1, 9 / 19.5]) {
+    // Include a phone held upright and the turn over the avenue on the way to a wide view.
+    for (const aspect of [21 / 9, 16 / 9, 4 / 3, 1, 0.9, 3 / 4, 9 / 19.5]) {
       const { position, target, fov } = resolvePreset(preset, timeline.bounds, aspect);
       for (const batch of met(position, target, fov, aspect, 135).flat()) {
         seen.add(told(batch));
