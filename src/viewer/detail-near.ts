@@ -52,7 +52,7 @@ export interface NearObject extends NearForm {
 }
 
 /** True only if a whole exhibit lies behind an opaque partition. */
-export type Screened = (box: NearObject['box'], eye: Point) => boolean;
+export type Screened = (box: NearObject['box'], eye: Point, radius?: number) => boolean;
 
 /** Which form of an object the layer draws: 'near' its detailed form, 'mid' its mid form. */
 export type NearTier = 'mid' | 'near';
@@ -144,7 +144,7 @@ function closing(object: NearObject, eye: Point, previous: Point | undefined, di
 }
 
 /** The near set of `objects` for `eye`, with `drawn` the form each object drawn by the layer now is drawn in, and `cut` the section cut's height, or null. */
-export function nearSet(objects: readonly NearObject[], eye: Point, drawn: ReadonlyMap<number, NearTier>, cut: number | null, rule: NearRule = NEAR, forward?: Point, screened?: Screened, previous?: Point): NearSet {
+export function nearSet(objects: readonly NearObject[], eye: Point, drawn: ReadonlyMap<number, NearTier>, cut: number | null, rule: NearRule = NEAR, forward?: Point, screened?: Screened, previous?: Point, radius = 0): NearSet {
   interface Ranked {
     readonly index: number;
     readonly rank: number;
@@ -164,7 +164,7 @@ export function nearSet(objects: readonly NearObject[], eye: Point, drawn: Reado
     const isNear = distance <= outer * (held ? rule.hold : 1);
     if (!isNear && distance > lead) return;
     // A cut can expose a work behind a partition. On the whole building, let the walls hide it, even from the prefetch queue.
-    if (object.exhibit && cut === null && screened?.(object.box, eye)) return;
+    if (object.exhibit && cut === null && screened?.(object.box, eye, radius)) return;
     const penalty = forward && object.sculpture ? gazePenalty(object.box, eye, forward) : 0;
     const ranked = { index, rank: (object.exhibit ? 1 : 0) + (distance / outer + penalty) * (held ? rule.keep : 1), distance };
     if (isNear) near.push(ranked);

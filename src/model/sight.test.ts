@@ -227,6 +227,14 @@ describe('the finished model’s sight distances', () => {
     }
   });
 
+  it('let a long orbit look past a north wall clipped by the camera', () => {
+    const eye = new Vector3(30.2, 5.4, -25.75);
+    const box = nearObjects[names.indexOf('552855')]?.box;
+    if (!box) throw new Error('Missing figure in the first Egyptian gallery.');
+    expect(screened(box, eye, .08)).toBe(true);
+    expect(screened(box, eye, 1.5)).toBe(false); // The wall is 1.4 m away.
+  });
+
   it('keep the Great Hall’s three ways into Egypt clear, including the approach to a jamb', () => {
     const y = MAIN + BODY.eye;
     const covered = (z: number, reverse = false): boolean => {

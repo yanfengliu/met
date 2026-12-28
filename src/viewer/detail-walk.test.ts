@@ -5,6 +5,7 @@
  * drawn. Every frame is drawn with the forms of the camera it is drawn from:
  * - walking towards the vessel, it is drawn in detail from the first frame whose eye is within its reach, the frame the layer says changed;
  * - set down by it as capture mode starts (still), the page is not ready until its form is drawn, and the first ready frame has it;
+ * - widening an orbit view exposes a work behind a wall clipped by the near plane, with the eye and direction unchanged.
  * - the last test reads the page as src/main.ts writes it: the layer built from the timeline's objects and the page's pool, its root in the scene and
  *   its material given the cut, and in the frame those calls, each once, in that order, its answer drawing the frame, and readiness waiting for it.
  * Red proofs: docs/learning/gate-proofs.md, under this file's name.
@@ -15,6 +16,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { Vector3 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TEST_FORMS } from '../build/forms-testing.js';
@@ -26,6 +28,7 @@ import { CameraRig } from './camera-rig.js';
 import { DetailLayer } from './detail-layer.js';
 import { distanceTo } from './detail-near.js';
 import { galleryTimeline, localPool } from './detail-testing.js';
+import { nearRadius, screensOf } from './gallery-screens.js';
 
 /** A canvas as far as walk mode, OrbitControls and the zoom's input read one (as src/viewer/sight-walk.test.ts's). */
 class StandIn extends EventTarget {
@@ -74,7 +77,8 @@ function page(still: boolean, answering = 0) {
     // src/main.ts, the frame loop: walk mode's frame while it is on, the rig's update, the detail layer, the render, and the ready check.
     if (walk.active) walk.frame(still ? 0 : 1 / 60, new Set(keys));
     rig.update();
-    const changed = layer.frame(rig.camera.position, null, still);
+    const forward = new Vector3(0, 0, -1).applyQuaternion(rig.camera.quaternion);
+    const changed = layer.frame(rig.camera.position, null, still, forward, nearRadius(rig.camera));
     frames += 1;
     const drawn = layer.root.children.length === 1 && layer.state?.image.data?.[0] === 255;
     const within = distanceTo(box, rig.camera.position) <= REACH;
@@ -139,6 +143,34 @@ describe('the detail layer in the page’s frame, on the real walk mode and came
     ]);
   });
 
+  it('requests a work when widening the same orbit view clips the wall in front of it', () => {
+    const rig = new CameraRig(new StandIn() as unknown as HTMLCanvasElement, 0);
+    rig.setPose({ position: new Vector3(0, EYE_Y, 0), target: new Vector3(0, EYE_Y, -80), fov: 45 });
+    // The vessel spans X 3.1 to 3.5, at depths 1.8 to 2.2 m. In the wide view it fits on screen, but rays to it meet
+    // the wall at depths 1.8 / 3.5 to 2.2 / 3.1 m, all clipped by the near plane at 0.8 m.
+    const { details } = galleryTimeline([{ at: [3.3, 1.3, -2], seed: 1, reach: REACH }]);
+    const works = details.map((o) => ({ ...o, detail: { ...o.detail, record: { ...o.detail.record, work: 1 } } }));
+    const bounds = { min: { x: 1, y: 0, z: -5 }, max: { x: 1, y: 4, z: 1 } };
+    const screened = screensOf([{ bounds, axis: 'x', positive: false }]);
+    const { pool, flush } = localPool(TEST_FORMS);
+    const layer = new DetailLayer(works, pool, { registry: TEST_FORMS, screened });
+    const frame = (width: number): void => {
+      rig.resize(width, 1000);
+      rig.update();
+      expect(rig.camera.near).toBeCloseTo(.8);
+      const forward = new Vector3(0, 0, -1).applyQuaternion(rig.camera.quaternion);
+      layer.frame(rig.camera.position, null, true, forward, nearRadius(rig.camera));
+    };
+    // Only the projection changes between these frames. No worker answer can invalidate the cached set.
+    frame(1000);
+    expect(layer.facts).toMatchObject({ wanted: 0, building: 0 });
+    frame(5000);
+    expect(layer.facts).toMatchObject({ wanted: 1, building: 1 });
+    expect(flush()).toBe(1);
+    frame(5000);
+    expect(layer.facts).toMatchObject({ drawn: 1, failed: 0 });
+  });
+
   it('is the page as src/main.ts writes it: the layer from the timeline’s objects in the scene and the cut, its call after the filter’s, its answer drawing the frame, and readiness waiting for it', () => {
     const { boot, frame } = pageSource();
     const once = (text: string, source: string, call: string): string[] => {
@@ -152,7 +184,7 @@ describe('the detail layer in the page’s frame, on the real walk mode and came
       'walk.frame(',
       'rig.update()',
       'if (sight.frame(walk, rig.camera.position)) needsRender = true;',
-      'if (detail.frame(rig.camera.position, viewer.cut.enabled ? viewer.cut.height : null, query.shot, forward)) needsRender = true;',
+      'if (detail.frame(rig.camera.position, viewer.cut.enabled ? viewer.cut.height : null, query.shot, forward, nearRadius(rig.camera))) needsRender = true;',
       'artLabel.frame(',
       'viewer.render(detail.blends)',
       'if (readyMs === null && frames >= READY_FRAMES && detail.settled && ',

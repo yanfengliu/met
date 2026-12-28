@@ -43,7 +43,7 @@ import { ALL_FLOORS, FLOORS, floorById, floorPose, startFloor } from './viewer/f
 import { FirstChoice } from './viewer/first-choice.js';
 import { pageModel } from './viewer/page-model.js';
 import { galleryById, galleryOptions, gallerySpawn } from './viewer/gallery-views.js';
-import { galleryScreens } from './viewer/gallery-screens.js';
+import { galleryScreens, nearRadius } from './viewer/gallery-screens.js';
 import { orbitKeyMove, orbitKeys } from './viewer/orbit-keys.js';
 import { ModelPicker } from './viewer/pick.js';
 import { DEFAULT_FOV, DEFAULT_PRESET, PRESETS, presetById, resolvePreset } from './viewer/presets.js';
@@ -407,7 +407,7 @@ async function boot({ mount, drawn, surrounded, linked, later }: Boot, helpers: 
     if (sight.frame(walk, rig.camera.position)) needsRender = true;
     // The detail layer for the same camera and cut: forms enter and leave before the frame is drawn, all at once when still (Detail layer).
     forward.set(0, 0, -1).applyQuaternion(rig.camera.quaternion);
-    if (detail.frame(rig.camera.position, viewer.cut.enabled ? viewer.cut.height : null, query.shot, forward)) needsRender = true;
+    if (detail.frame(rig.camera.position, viewer.cut.enabled ? viewer.cut.height : null, query.shot, forward, nearRadius(rig.camera))) needsRender = true;
     const lived = living.frame(query.shot || readyMs === null ? 0 : seconds, rig.camera, viewer.cut.enabled ? viewer.cut.height : null);
     if (lived === 'shadows') viewer.markMoved();
     if (lived !== 'none') needsRender = true;

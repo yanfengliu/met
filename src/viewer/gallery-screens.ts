@@ -3,6 +3,7 @@
  * every corner, with a margin at the opening so the detail worker can start before the eye rounds a jamb. The ordinary distance rule handles
  * anything missed here, including works further behind the partition than the local search reaches. Kept forms stay in the normal cache.
  */
+import type { PerspectiveCamera } from 'three';
 import type { Timeline } from '../build/timeline.js';
 import { FLOOR as EGYPT_FLOOR, ROOM } from '../model/egypt/dims.js';
 import { fabric } from '../model/egypt/fabric.js';
@@ -20,6 +21,12 @@ export interface Screen {
   readonly positive: boolean;
 }
 
+/** Farthest point on the rig's centred near plane. A face beyond this radius survives clipping even at a corner of a wide view. */
+export function nearRadius(camera: PerspectiveCamera): number {
+  const p = camera.projectionMatrix.elements;
+  return camera.near * Math.hypot(1, 1 / p[0], 1 / p[5]);
+}
+
 const MARGIN = 0.35;
 const CELL = 8;
 const BESIDE = 4;
@@ -32,7 +39,7 @@ function fits(lo: number, hi: number, eye: number, a: number, b: number, t0: num
 }
 
 // Use fixed coordinates for the wall, floor and ceiling tests. Each candidate projects an entire box, so repeated string lookups here dominate crowded rooms.
-function behind({ bounds, axis, positive }: Screen, box: Bounds, eye: Point): boolean {
+function behind({ bounds, axis, positive }: Screen, box: Bounds, eye: Point, clearance: number): boolean {
   const { min, max } = box, lo = bounds.min, hi = bounds.max;
   let at: number, e: number, a: number, b: number;
   if (axis === 'x') {
@@ -42,7 +49,7 @@ function behind({ bounds, axis, positive }: Screen, box: Bounds, eye: Point): bo
   } else {
     at = lo.z; e = eye.z; a = min.z; b = max.z;
   }
-  if (positive ? e <= at + MARGIN || b >= at : e >= at - MARGIN || a <= at) return false;
+  if (positive ? e <= at + clearance || b >= at : e >= at - clearance || a <= at) return false;
   const t0 = (at - e) / (a - e), t1 = (at - e) / (b - e);
   const u = axis === 'x'
     ? fits(lo.z, hi.z, eye.z, min.z, max.z, t0, t1)
@@ -67,9 +74,10 @@ export function screensOf(screens: readonly Screen[]): Screened {
       }
     }
   }
-  return (box, eye) => {
+  return (box, eye, radius = 0) => {
+    const clearance = Math.max(MARGIN, radius);
     const group = cells.get(cell((box.min.x + box.max.x) / 2) * 1024 + cell((box.min.z + box.max.z) / 2));
-    if (group) for (const screen of group) if (behind(screen, box, eye)) return true;
+    if (group) for (const screen of group) if (behind(screen, box, eye, clearance)) return true;
     return false;
   };
 }
