@@ -44,6 +44,7 @@ it('identifies the loan in its card without fabricating an Open Access record', 
   expect(work.accession).toBe('L.2023.5');
   expect(cardContent(work)).toMatchObject({
     title: 'Statue of the Capitoline Aphrodite', gallery: 'Gallery 153 · On loan',
+    credit: 'Object data: The Met object page',
     url: 'https://www.metmuseum.org/art/collection/search/856959', size: 'H 198 × W 68 × D 68 cm',
   });
 });

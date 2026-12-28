@@ -23,6 +23,7 @@ describe('the artwork’s card', () => {
     for (const entry of CATALOGUE) {
       const card = cardContent(entry);
       const at = `${String(entry.id)} (${entry.title.slice(0, 40)})`;
+      if (card.credit !== ART_CREDIT) problems.push(`${at}: ${card.credit}`);
       if (card.id !== String(entry.id)) problems.push(`${at}: id ${card.id}`);
       for (const [field, value] of [['title', card.title], ['date', card.date], ['medium', card.medium]] as const) {
         if (value === '' || value !== plainText(entry[field])) problems.push(`${at}: ${field} "${value}"`);

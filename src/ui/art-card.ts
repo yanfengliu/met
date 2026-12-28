@@ -2,7 +2,7 @@
  * The artwork's card (docs/design/spec.md, Collection: Labels): the label of the placeholder the walking eye looks at, or the one clicked in the orbit
  * view, from its catalogue entry (src/model/collection/catalogue.ts): its title; its maker (the artist or the culture, as the record gives it) and its
  * date; its medium; its gallery and its size, the values the record does not measure named as estimated; its page on metmuseum.org, as a plain link that
- * opens a new tab and is never prefetched; and the CC0 credit for The Met's collection data. While the pointer is locked to the walking view it says how
+ * opens a new tab and is never prefetched; and the source of the record. While the pointer is locked to the walking view it says how
  * to reach the link. Which artwork shows is src/viewer/art-label.ts's.
  */
 import { plainText } from '../model/collection/plain-text.js';
@@ -23,11 +23,13 @@ export interface ArtCardContent {
   readonly gallery: string;
   /** Height by width by depth in centimetres, followed by the axes the record does not measure: "H 164 × W 103 × D 343 cm, width estimated". */
   readonly size: string;
+  /** Source of the catalogue data, including a separately transcribed loan. */
+  readonly credit: string;
   /** The object's page on metmuseum.org. */
   readonly url: string;
 }
 
-/** The credit for the data every card shows (docs/research/collection.md, Source and licence). */
+/** Credit for records from the Open Access collection (docs/research/collection.md, Source and licence). */
 export const ART_CREDIT = 'Object data: The Met Open Access, CC0';
 /**
  * What the card says while the pointer is locked to the walking view, where the link cannot be clicked: Esc leaves walk mode, and the card of the
@@ -69,6 +71,7 @@ export function cardContent(entry: CatalogueEntry): ArtCardContent {
     size: entry.id === SHROUD
       ? `H ${centimetres(LINEN.h)} × W ${centimetres(LINEN.w)} cm, framed H ${centimetres(MOUNT.h)} × W ${centimetres(MOUNT.w)} × D ${centimetres(MOUNT.d)} cm`
       : sizeText(entry),
+    credit: 'publication' in entry.source ? 'Object data: The Met object page' : ART_CREDIT,
     url: entry.url,
   });
 }
@@ -84,6 +87,7 @@ export class ArtCard {
   private readonly gallery: HTMLElement;
   private readonly size: HTMLElement;
   private readonly link: HTMLAnchorElement;
+  private readonly credit: HTMLElement;
   private readonly hint: HTMLElement;
   private shown: ArtCardContent | null = null;
 
@@ -97,6 +101,7 @@ export class ArtCard {
     this.size = el('p', { className: 'met-art-line met-art-dim', testid: 'art-size' });
     // A plain anchor: the browser opens it in a new tab when it is clicked, and nothing fetches it before (no prefetch or preload hint).
     this.link = el('a', { className: 'met-art-link', testid: 'art-link', text: 'View on metmuseum.org', attrs: { target: '_blank', rel: 'noopener noreferrer' } });
+    this.credit = el('span', { className: 'met-art-credit', testid: 'art-credit' });
     this.hint = el('p', { className: 'met-art-hint', testid: 'art-hint', text: LOCKED_HINT });
     this.hint.hidden = true;
     this.element = el('section', { className: 'met-art-card', testid: 'art-card', attrs: { 'aria-label': 'Artwork label' } }, [
@@ -104,7 +109,7 @@ export class ArtCard {
       el('p', { className: 'met-art-line' }, [this.maker, this.sep, this.date]),
       el('p', { className: 'met-art-line met-art-dim' }, [this.medium, el('span', { text: ' · ', attrs: { 'aria-hidden': 'true' } }), this.gallery]),
       this.size,
-      el('p', { className: 'met-art-foot' }, [this.link, el('span', { className: 'met-art-credit', testid: 'art-credit', text: ART_CREDIT })]),
+      el('p', { className: 'met-art-foot' }, [this.link, this.credit]),
       this.hint,
     ]);
     this.element.hidden = true;
@@ -129,6 +134,7 @@ export class ArtCard {
     setText(this.date, c.date);
     setText(this.medium, c.medium);
     setText(this.gallery, c.gallery);
+    setText(this.credit, c.credit);
     setText(this.size, c.size);
     setAttr(this.link, 'href', c.url);
     setAttr(this.link, 'aria-label', `${c.title} on metmuseum.org (opens in a new tab)`);
