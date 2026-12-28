@@ -92,28 +92,94 @@ const rounded: Maker = (cast, w, told) => {
 const thoth: Maker = (cast, w, told) => {
   const [W, H, D] = dims(told, 0.61, 0.13, 0.445), p = paintsOf(w, told, 'sandstone'), z = D / 2 - 0.02 * H, hi = toned(p.skin, 1.1), lo = toned(p.skin, 0.52), P = (u: number, v: number, l = 0): V3 => [(u - 0.5) * W, v * H, z + l * H];
   cast.use(p.skin);
-  // A rough block: its right edge is broken away.
-  const edge = (y: number): number => 0.5 - 0.035 * Math.max(0, noise(y * 23, 1.7) + 0.4) - (y > 0.84 ? 0 : 0.012); cast.lattice(15, 27, (i, j) => { const v = Math.min(1, i / 14), u = Math.min(1, j / 26), x1 = edge(v); return [mix(-0.5, x1, u) * W, v * H, z - (v > 0.83 ? -0.012 * H : 0) + 0.004 * H * noise(u * 14, v * 11)]; });
-  cast.box([-W / 2, 0, -D / 2], [W * 0.465, H, z - 0.01 * H], 'f'); const b = new Brush(cast, flat(W, H, 0, z + 0.014 * H), 0.003);
-  for (const v of [0.845, 0.995]) b.stroke(hi, [[0.0, v], [0.965, v]], 0.018); for (const u of [0.0, 0.1, 0.2, 0.31, 0.42, 0.55, 0.67, 0.965]) b.stroke(lo, [[u + 0.004, 0.86], [u + 0.004, 0.985]], 0.012);
+  // Return the broken front edge to the back on all four sides. Reuse the face's
+  // boundary samples, including the step at the cornice, so the raking view stays closed.
+  const rows = 12, cols = 24;
+  const stone = (u: number, v: number): V3 => {
+    const chip = 0.035 * Math.max(0, noise(v * 23, 1.7) + 0.4) + (v > 0.84 ? 0 : 0.012);
+    return P(u * (1 - chip), v, (v >= 0.83 ? 0.012 : 0) + 0.004 * noise(u * 14, v * 11));
+  };
+  const back = (u: number, v: number): V3 => [mix(-0.5, 0.465, u) * W, v * H, -D / 2];
+  cast.lattice(rows + 1, cols + 1, (i, j) => stone(j / cols, i / rows), {
+    shade: (i, j) => 0.91 + 0.11 * noise(i * 0.8, j * 0.6) + 0.09 * noise(j * 3.4, i * 1.7),
+  });
+  for (const end of [0, 1]) {
+    cast.grid(2, cols + 1, (i, j) => {
+      const a = stone(j / cols, end), b = back(j / cols, end), t = end ? i : 1 - i;
+      return [mix(a[0], b[0], t), a[1], mix(a[2], b[2], t)];
+    });
+    cast.grid(rows + 1, 2, (i, j) => {
+      const a = stone(end, i / rows), b = back(end, i / rows), t = end ? j : 1 - j;
+      return [mix(a[0], b[0], t), a[1], mix(a[2], b[2], t)];
+    });
+  }
+  cast.box(back(0, 0), [W * 0.465, H, z], 'flrtd');
+  const b = new Brush(cast, flat(W, H, 0, z + 0.014 * H), 0.0012);
+  for (const v of [0.845, 0.995]) b.stroke(hi, [[0.005, v], [0.95, v]], 0.014); for (const u of [0.006, 0.1, 0.2, 0.31, 0.42, 0.55, 0.67, 0.941]) b.stroke(lo, [[u + 0.004, 0.86], [u + 0.004, 0.985]], 0.012);
   // Signs: an ankh, water, a reed, a bird, a boat, a disc.
   const sign = (u: number, kind: number): void => { const v = 0.92; switch (kind) { case 0: b.stroke(lo, [[u, 0.87], [u, 0.925]], 0.016).stroke(lo, [[u - 0.018, 0.925], [u + 0.018, 0.925]], 0.014).curve(lo, [[u, 0.928], [u - 0.014, 0.955], [u, 0.975], [u + 0.014, 0.955], [u, 0.928]], 0.01, 3); break; case 1: for (const q of [-0.03, 0, 0.03]) b.stroke(lo, Array.from({ length: 9 }, (_, i): V2 => [u - 0.032 + 0.008 * i, v + q + (i % 2 ? 0.011 : -0.005)]), 0.01); break; case 2: b.leaf(lo, u - 0.012, 0.87, 0.05, 0.11, 0.03).stroke(lo, [[u + 0.018, 0.87], [u + 0.018, 0.965]], 0.014); break; case 3: b.blot(lo, u, v - 0.005, (a) => 0.028 * (1 + 0.5 * Math.max(0, Math.cos(a - 1.9))), 12).blot(lo, u - 0.02, v + 0.035, () => 0.016, 8).stroke(lo, [[u, 0.895], [u, 0.868]], 0.01); break; default: b.curve(lo, [[u - 0.05, v + 0.015], [u - 0.02, v - 0.022], [u + 0.03, v - 0.022], [u + 0.06, v + 0.018]], [0.008, 0.02, 0.008], 4).stroke(lo, [[u, v - 0.01], [u, v + 0.045]], 0.012); } };
-  [[0.05, 0], [0.14, 2], [0.17, 0], [0.255, 1], [0.35, 3], [0.39, 2], [0.485, 3], [0.6, 1], [0.76, 4], [0.89, 4]].forEach(([u, k]) => { sign(u ?? 0, k ?? 0); });
+  [[0.05, 0], [0.14, 2], [0.17, 0], [0.255, 1], [0.35, 3], [0.39, 2], [0.485, 3], [0.6, 1], [0.74, 4], [0.872, 4]].forEach(([u, k]) => { sign(u ?? 0, k ?? 0); });
   // Thoth: the striped wig, the bird's round head and its long bent bill.
-  cast.stem([P(0.08, 0.02), P(0.07, 0.2), P(0.1, 0.4), P(0.16, 0.5)], [0.1 * H, 0.09 * H, 0.09 * H, 0.08 * H], 12, { flat: 0.34 }, 4); for (let i = 0; i < 7; i += 1) b.curve(lo, [[0.015 + 0.022 * i, 0.12 + 0.012 * i], [0.03 + 0.022 * i, 0.3 + 0.012 * i], [0.075 + 0.02 * i, 0.44 + 0.012 * i]], 0.008, 4);
-  cast.ball(P(0.18, 0.535, 0.01), [0.085 * H, 0.075 * H, 0.032 * H], 16, 9); cast.stem([P(0.21, 0.545, 0.01), P(0.27, 0.53, 0.012), P(0.33, 0.47, 0.012), P(0.365, 0.4, 0.01)], [0.03 * H, 0.024 * H, 0.017 * H, 0.008 * H], 9, { flat: 0.8 }, 5); cast.as(lo, () => { cast.ball(P(0.185, 0.55, 0.036), [0.012 * H, 0.01 * H, 0.008 * H], 8, 5); });
-  // Two arms raised over the king, cuffs at the wrists; one hand open, the other round the vase.
-  const arm = (line: readonly (readonly [number, number])[], r: readonly number[]): void => { cast.stem(line.map(([u, v]) => P(u, v, 0.008)), r.map((q) => q * H), 11, { flat: 0.62 }, 5); };
-  cast.stem([P(0.04, 0.04), P(0.16, 0.12), P(0.26, 0.06)], [0.1 * H, 0.12 * H, 0.08 * H], 12, { flat: 0.3 }, 4);
-  arm([[0.1, 0.16], [0.22, 0.13], [0.3, 0.19], [0.36, 0.4], [0.415, 0.6]], [0.06, 0.055, 0.052, 0.045, 0.032]); arm([[0.2, 0.1], [0.38, 0.12], [0.55, 0.2], [0.63, 0.4], [0.7, 0.62]], [0.06, 0.056, 0.056, 0.047, 0.032]);
-  for (const [u, v, a] of [[0.4, 0.54, -20], [0.68, 0.56, -18]] as const) for (const q of [0, 0.03]) b.stroke(lo, [[u - 0.028 + q * 0.4, v + q * 1.2 + a * 0.0002], [u + 0.034 + q * 0.4, v + q * 1.2 - 0.012]], 0.007);
-  for (const [u, v, lean] of [[0.43, 0.66, 0.02], [0.715, 0.67, -0.02]] as const) { cast.ball(P(u, v, 0.008), [0.036 * H, 0.055 * H, 0.022 * H], 10, 6); for (let i = 0; i < 4; i += 1) cast.bar([P(u - 0.014 + 0.011 * i, v + 0.05, 0.01), P(u - 0.018 + lean + 0.014 * i, v + 0.13 - 0.008 * Math.abs(i - 1.5), 0.01)], [0.0125 * H, 0.009 * H], 6); cast.bar([P(u + 0.02, v, 0.01), P(u + 0.046, v + 0.06, 0.01)], [0.013 * H, 0.009 * H], 6); }
+  cast.stem([P(0.085, 0.092), P(0.082, 0.2), P(0.1, 0.4), P(0.16, 0.5)],
+    [0.1 * H, 0.097 * H, 0.09 * H, 0.08 * H], 12, { flat: 0.29 }, 4);
+  const wig = new Brush(cast, flat(W, H, 0, z + 0.029 * H), 0.0003);
+  for (let i = 0; i < 7; i++) {
+    const x = 0.044 + 0.013 * i;
+    wig.curve(toned(p.skin, 0.79), [[x, 0.16], [x + 0.002, 0.314], [x + 0.046, 0.454]], 0.004, 4);
+  }
+  cast.ball(P(0.18, 0.535, 0.01), [0.09 * H, 0.062 * H, 0.022 * H], 16, 9);
+  // A strip of flat stone remains visible between the curved bill and the raised arm.
+  cast.stem([P(0.21, 0.545, 0.01), P(0.259, 0.53, 0.012), P(0.292, 0.475, 0.012), P(0.31, 0.408, 0.008)],
+    [0.029 * H, 0.023 * H, 0.015 * H, 0.006 * H], 9, { flat: 0.75 }, 5);
+  cast.as(lo, () => { cast.ball(P(0.185, 0.55, 0.029), [0.012 * H, 0.01 * H, 0.005 * H], 8, 5); });
+  const lid = new Brush(cast, flat(W, H, 0, z + 0.032 * H), 0.0002);
+  for (const sign of [-1, 1]) {
+    lid.curve(toned(p.skin, 0.67), [[0.159, 0.547], [0.185, 0.55 + sign * 0.015], [0.206, 0.55]], 0.004, 2);
+  }
+
+  // Bury the ends of both wrists in the palms. The open hand fans out, the other holds the tilted vessel.
+  const arm = (line: readonly V2[], r: readonly number[]): void => {
+    cast.stem(line.map(([u, v]) => P(u, v, 0.008)), r.map((q) => q * H), 11, { flat: 0.62 }, 5);
+  };
+  cast.stem([P(0.06, 0.106), P(0.16, 0.13), P(0.253, 0.095)], [0.1 * H, 0.12 * H, 0.08 * H], 12, { flat: 0.3 }, 4);
+  arm([[0.1, 0.16], [0.22, 0.13], [0.3, 0.19], [0.36, 0.4], [0.423, 0.64]], [0.06, 0.055, 0.052, 0.045, 0.032]);
+  arm([[0.2, 0.1], [0.38, 0.12], [0.55, 0.2], [0.63, 0.4], [0.707, 0.65]], [0.06, 0.056, 0.056, 0.047, 0.032]);
+  const cuff = new Brush(cast, flat(W, H, 0, z + 0.032 * H), 0.0003);
+  for (const [u, v, slope] of [[0.397, 0.54, 0.27], [0.682, 0.56, 0.3]] as const) {
+    for (const rise of [0, 0.026]) {
+      const x = u + rise * slope, y = v + rise;
+      cuff.stroke(toned(p.skin, 0.72), [[x - 0.018, y + 0.009], [x + 0.018, y - 0.009]], 0.005);
+    }
+  }
+  for (const [u, v, lean] of [[0.43, 0.66, 0.02], [0.715, 0.67, -0.02]] as const) {
+    cast.ball(P(u, v, 0.008), [0.039 * H, 0.055 * H, 0.022 * H], 10, 6);
+    for (let i = 0; i < 4; i++) {
+      const offset = i - 1.5, tip = 0.131 - 0.009 * Math.abs(offset) - (i === 0 ? 0.007 : 0);
+      cast.bar([P(u + 0.011 * offset, v + 0.03, 0.011), P(u + lean + 0.014 * offset, v + tip, 0.007)],
+        [0.008 * H, 0.006 * H], 6);
+    }
+    cast.bar([P(u + 0.016, v, 0.01), P(u + 0.047, v + 0.053, 0.009)], [0.012 * H, 0.008 * H], 6);
+  }
   cast.stem([P(0.62, 0.815, 0.014), P(0.7, 0.775, 0.016), P(0.8, 0.72, 0.018), P(0.87, 0.68, 0.014), P(0.9, 0.665, 0.012)], [0.016 * H, 0.03 * H, 0.055 * H, 0.028 * H, 0.034 * H], 11, { flat: 0.7 }, 4);
   // Life runs from it in a chain of ankhs.
-  const ankh = (u: number, v: number, a: number): void => { cast.put(P(u, v, 0.012), [[Math.cos(a), Math.sin(a), 0], [-Math.sin(a), Math.cos(a), 0], [0, 0, 1]], H, () => { cast.bar([[0, -0.036, 0], [0, 0.006, 0]], [0.007, 0.007], 5); cast.bar([[-0.02, 0.006, 0], [0.02, 0.006, 0]], [0.007, 0.007], 5); cast.bar(Array.from({ length: 9 }, (_, i): V3 => [0.014 * Math.sin((i / 8) * TAU), 0.026 - 0.019 * Math.cos((i / 8) * TAU), 0]), Array.from({ length: 9 }, () => 0.0055), 4); }); };
-  for (let i = 0; i < 8; i += 1) { const t = i / 7; ankh(mix(0.86, 0.59, t), mix(0.62, 0.07, t ** 0.85), -0.6); } for (let i = 0; i < 5; i += 1) { const t = i / 4; ankh(mix(0.9, 0.955, t), mix(0.6, 0.38, t), 0.25); }
+  const ankh = (u: number, v: number, a: number, scale: number): void => {
+    cast.put(P(u, v, 0.002), [[Math.cos(a), Math.sin(a), 0], [-Math.sin(a), Math.cos(a), 0], [0, 0, 1]], H * scale, () => {
+      cast.bar([[0, -0.036, 0], [0, 0.006, 0]], [0.007, 0.007], 5);
+      cast.bar([[-0.02, 0.006, 0], [0.02, 0.006, 0]], [0.007, 0.007], 5);
+      cast.bar(Array.from({ length: 9 }, (_, i): V3 => [0.014 * Math.sin((i / 8) * TAU), 0.026 - 0.019 * Math.cos((i / 8) * TAU), 0]),
+        Array.from({ length: 9 }, () => 0.0055), 4);
+    });
+  };
+  for (let i = 0; i < 8; i += 1) {
+    const t = i / 7;
+    ankh(mix(0.86, 0.611, t ** 0.65), mix(0.62, 0.065, t), -0.68 + t * 0.27, 0.96);
+  }
+  for (let i = 0; i < 5; i += 1) {
+    const t = i / 4;
+    ankh(mix(0.898, 0.936, t), mix(0.621, 0.406, t), 0.25, 0.69);
+  }
   // The king under it, a close cap on his head.
-  cast.put(P(0.865, 0.27, 0.0), rotY(90), [0.0011 * H * 0.8, 0.0018 * H, 0.0018 * H], () => { inner(cast, 'head @egypt ~bald on:none', told); });
+  cast.put(P(0.839, 0.278), rotY(90), [0.00046 * H, 0.00149 * H, 0.00156 * H], () => { inner(cast, 'head @egypt ~bald on:none', told); });
 };
 
 /** A mat of reeds standing in a half round, dark teeth woven across it. */
