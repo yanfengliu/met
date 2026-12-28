@@ -4,8 +4,11 @@
  * anything missed here, including works further behind the partition than the local search reaches. Kept forms stay in the normal cache.
  */
 import type { Timeline } from '../build/timeline.js';
+import { FLOOR as EGYPT_FLOOR, ROOM } from '../model/egypt/dims.js';
+import { fabric } from '../model/egypt/fabric.js';
 import { CEILING, FACE, FLOOR } from '../model/galleries/room-shapes.js';
 import { ROOMS_STEP } from '../model/galleries/room-types.js';
+import { UNIT_BOX } from '../model/mmw/shapes.js';
 import type { NearObject, Screened } from './detail-near.js';
 
 type Bounds = NearObject['box'];
@@ -71,6 +74,24 @@ export function screensOf(screens: readonly Screen[]): Screened {
   };
 }
 
+/** The Egyptian side of the Great Hall's north wall (egypt/entrance.ts, hallSide). Each painted box has its own complete
+ * face toward the hall at min.x. Keep the gaps between boxes, even where two finishes almost meet under the soffit. */
+function northWall(timeline: Timeline, screens: Screen[]): void {
+  const wing = timeline.steps.find((s) => s.def.id === 'hunt-galleries');
+  if (!wing || fabric.transparent || fabric.opacity !== 1 || fabric.alphaTest > 0 || fabric.wireframe) return;
+  for (const { mesh, matrix, box } of timeline.restingPieces(wing.index)) {
+    const batch = wing.meshes[mesh];
+    if (batch?.geometry !== UNIT_BOX || batch.material !== fabric) continue;
+    const { min, max } = box;
+    if (Math.abs(min.x - ROOM.x0) > 1e-6 || Math.abs(min.y - EGYPT_FLOOR) > 1e-6) continue;
+    if (max.y - min.y <= 2 * MARGIN || max.z - min.z <= 2 * MARGIN) continue;
+    if (wing.tags[mesh]?.some((tag) => tag?.kind === 'door')) continue;
+    // A turned or sheared box need not fill its bounds.
+    if (matrix[1] !== 0 || matrix[2] !== 0 || matrix[4] !== 0 || matrix[6] !== 0 || matrix[8] !== 0 || matrix[9] !== 0) continue;
+    screens.push({ bounds: box, axis: 'x', positive: false });
+  }
+}
+
 /** Only the front faces of complete, axis-aligned, opaque rectangles. Never infer a wall from a room's outline. */
 export function galleryScreens(timeline: Timeline): Screened {
   const rooms = timeline.steps.find((s) => s.def.id === ROOMS_STEP);
@@ -88,5 +109,6 @@ export function galleryScreens(timeline: Timeline): Screened {
       screens.push({ bounds: box, axis: 'y', positive: geometry === FLOOR });
     }
   }
+  northWall(timeline, screens);
   return screensOf(screens);
 }

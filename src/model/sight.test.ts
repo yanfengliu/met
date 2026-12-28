@@ -13,6 +13,8 @@
  * - The detail layer's drawn cost from the same places (Page: Detail layer; src/viewer/detail-near.ts `nearSet`, nothing yet drawn, no cut): from
  *   none over its budget of triangles and calls, and from exactly the places `DETAIL_PLACES` states, with their objects, forms, triangles and calls,
  *   so a new detailed object, or one moved, is seen here.
+ * - From the Great Hall's spawn, its north wall keeps two works in gallery 138 out of the detail layer and the worker queue until a cut.
+ *   Check the three ways through the wall, a jamb, the joints under the soffit and the view back from the gallery.
  * - The detail layer over the Arms and Armor Court's floor, at every point of a 0.25 m grid over the court's whole plan, the eye 1.6 m over the
  *   paving and again over the parade's platform, nothing yet drawn. Check the tiers, triangle and call budgets with and without the Main floor cut.
  *   Keep the same armour on either side of that choice even where a cut exposes other exhibits. It passes through the lances of 22874 and 35739,
@@ -40,6 +42,8 @@ import { drawnCost, SightView } from '../viewer/sight-view.js';
 import type { DrawnCost } from '../viewer/sight-view.js';
 import { DEFAULT_SPAWN, SPAWNS } from '../walk/spawns.js';
 import { BODY } from '../walk/walker.js';
+import { SOFFIT } from './egypt/dims.js';
+import { END_WAYS, HALL_END_WALL_X, HALL_X, MAIN, NAVE_MID_Z } from './hunt/dims.js';
 import * as routeModule from './hunt/routes.js';
 import type { Route } from './hunt/routes.js';
 import { FREYBERG } from './mmw/armor-court.js';
@@ -207,6 +211,37 @@ describe('the finished model’s sight distances', () => {
     const sets = places.map((p) => ({ name: p.name, set: nearSet(nearObjects, p.eye, new Map(), null, NEAR, p.forward, screened) }));
     expect(sets.filter((s) => s.set.triangles > NEAR.triangles || s.set.calls > NEAR.calls).map((s) => s.name)).toEqual([]);
     expect(sets.filter((s) => s.set.wanted.length > 0).map((s) => `${s.name}: ${told(s.set)}`)).toEqual(DETAIL_PLACES);
+  });
+
+  it('leave the two works behind the Great Hall’s north wall out of both detail queues until a cut', () => {
+    const eye = spawnPlaces.find((p) => p.name === 'spawn great-hall')?.eye;
+    if (!eye) throw new Error('Missing Great Hall spawn.');
+    const whole = nearSet(nearObjects, eye, new Map(), null, NEAR, undefined, screened);
+    const cut = nearSet(nearObjects, eye, new Map(), MAIN_CUT, NEAR, undefined, screened);
+    for (const id of ['552436', '552855']) {
+      const index = names.indexOf(id);
+      expect(index, id).toBeGreaterThanOrEqual(0);
+      expect(cut.wanted, id).toContain(index);
+      expect(whole.wanted, id).not.toContain(index);
+      expect(whole.ahead.map((step) => step.index), id).not.toContain(index);
+    }
+  });
+
+  it('keep the Great Hall’s three ways into Egypt clear, including the approach to a jamb', () => {
+    const y = MAIN + BODY.eye;
+    const covered = (z: number, reverse = false): boolean => {
+      const hall = HALL_X - 1, gallery = HALL_END_WALL_X + .5;
+      const x = reverse ? hall : gallery;
+      const box = { min: { x, y: y - .1, z: z - .1 }, max: { x: x + .1, y: y + .1, z: z + .1 } };
+      return screened(box, { x: reverse ? gallery : hall, y, z });
+    };
+    for (const offset of END_WAYS.at) expect(covered(NAVE_MID_Z + offset)).toBe(false);
+    const jamb = NAVE_MID_Z + END_WAYS.at[0] - END_WAYS.half;
+    expect(covered(jamb - .4)).toBe(false); // The centre clears the 35 cm margin, the nearer corner does not.
+    expect(covered(jamb - .6)).toBe(true);
+    expect(covered(jamb - .6, true)).toBe(false);
+    expect(covered(SOFFIT.z0)).toBe(false);
+    expect(covered(SOFFIT.z1)).toBe(false);
   });
 
   it(`draw in their forms by the tier rule from every place of the Arms and Armor Court, each within reach of some, the worst ${COURT_WORST}, the same with the Main floor chosen`, () => {
