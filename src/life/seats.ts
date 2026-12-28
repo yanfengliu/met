@@ -26,7 +26,7 @@ const LEGS: Readonly<Record<Legs, readonly [readonly [number, number, 1 | 2, num
 };
 
 /** A place for hips at x on the edge of tread `k`, turned by `yaw`, with the legs as given or as their mirror image. */
-function place(list: readonly Tread[], x: number, k: number, yaw: number, legs: Legs, mirrored: boolean): Seat | undefined {
+function place(list: readonly Tread[], x: number, k: number, yaw: number, legs: Legs, mirrored: boolean, group: readonly { x: number; k: number }[]): Seat | undefined {
   const under = [list[k + 1], list[k + 2]], y = k < 0 ? LANDING_Y : list[k]?.y, edge = under[0]?.from;
   if (y === undefined || edge === undefined || under.some((t) => t === undefined || t.to - t.from > 0.7)) return undefined;
   // Past the mitre the steps turn to the end; the rails stand at ±4.2.
@@ -36,9 +36,24 @@ function place(list: readonly Tread[], x: number, k: number, yaw: number, legs: 
     const feet = LEGS[way].map(([left, turn, below, along]) => {
       const z = STEPS_TOP_Z + (under[below - 1]?.from ?? 0) + along, m = mirrored ? -1 : 1;
       // Straight ahead of the hip that the leg hangs from, wherever the body has turned to.
-      return { x: x + c * left * m + Math.tan(yaw) * (z - restZ) * 0.8, z, turn: turn * m };
+      return { x: x + c * left * m + Math.tan(yaw) * (z - restZ) * 0.8, z, below, turn: turn * m };
     });
     if (mirrored) feet.reverse();
+    // Leave half the space between companions for each shoe on a shared tread. A large shoe
+    // reaches 27 cm ahead of the ankle, 8 cm behind and 7 cm to either side.
+    for (const other of group) {
+      const dx = other.x - x, side = Math.sign(dx), room = Math.abs(dx) / 2 - 0.07;
+      if (dx === 0) continue;
+      const shared = feet.filter((f) => k + f.below > other.k && k + f.below <= other.k + 2 && side * (f.x - x) > 0);
+      const reach = Math.max(...shared.map((f) => side * (f.x - x) + 0.27 * Math.abs(yaw + f.turn)));
+      if (reach <= room) continue;
+      // When both feet lean that way, ease them back together so one cannot land on the other.
+      const draw = (reach - room) / (reach - 0.08);
+      for (const f of shared) {
+        f.x += draw * (x + (f === feet[0] ? 0.08 : -0.08) - f.x);
+        f.turn -= draw * (yaw + f.turn);
+      }
+    }
     const at = { x: feet.reduce((sum, f) => sum + f.x / 2, 0), z: feet.reduce((sum, f) => sum + f.z / 2, 0) };
     return { ...at, restX: x, restZ, y, yaw, feet: feet.flatMap((f) => [c * (f.x - at.x) - s * (f.z - at.z), s * (f.x - at.x) + c * (f.z - at.z), f.turn]) };
   };
@@ -48,7 +63,7 @@ function place(list: readonly Tread[], x: number, k: number, yaw: number, legs: 
 /** Sets of seats on the steps for one to four. */
 export function stepSeats(list: readonly Tread[]): Seat[][] {
   const dice = new Dice(1902), out: Seat[][] = [];
-  const seat = (x: number, k: number, yaw: number): Seat | undefined => place(list, x, k, yaw + dice.range(-0.2, 0.2), dice.pick(['easy', 'easy', 'wide', 'together', 'aside', 'drawn', 'drawn'] as const), dice.chance(0.5));
+  const seat = (x: number, k: number, yaw: number) => ({ x, k, yaw: yaw + dice.range(-0.2, 0.2), legs: dice.pick(['easy', 'easy', 'wide', 'together', 'aside', 'drawn', 'drawn'] as const), mirrored: dice.chance(0.5) });
   for (const [cx, top, wide, rows] of KNOTS)
     for (const n of SETS) {
       const x = cx + dice.range(-wide, wide), k = top + dice.below(rows), apart = dice.range(0.56, 0.68), side = dice.chance(0.5) ? 1 : -1;
@@ -59,7 +74,7 @@ export function stepSeats(list: readonly Tread[]): Seat[][] {
             : n === 3 && dice.chance(0.45) ? [-1, 0, 1].map((i) => seat(x + i * apart, k, -0.2 * i))
               : n === 3 ? [seat(x - apart / 2, k, 0.12), seat(x + apart / 2, k, -0.12), seat(x + side * 0.98, k + 1, -0.5 * side)]
                 : [seat(x - apart, k, 0.25), seat(x, k, 0), seat(x + apart, k, -0.2), seat(x - side * (apart + 0.66), k + 1, 0.5 * side)];
-      const whole = set.filter((s) => s !== undefined);
+      const whole = set.map(({ x, k, yaw, legs, mirrored }) => place(list, x, k, yaw, legs, mirrored, set)).filter((s) => s !== undefined);
       if (whole.length === set.length) out.push(whole);
     }
   return out;

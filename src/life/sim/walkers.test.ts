@@ -102,6 +102,29 @@ describe('one person', () => {
 });
 
 describe('a crowd', () => {
+  it('walks all the way round the legs of a sitter from either side', () => {
+    for (const side of [1, -1]) {
+      const { walkers, people } = crowd(2, open(), 20);
+      const sitter = people[side === 1 ? 0 : 1], walker = people[side === 1 ? 1 : 0];
+      if (!sitter || !walker) throw new Error('Expected two people.');
+      walkers.put(sitter, 0, 0.6, 0);
+      walkers.put(walker, -2 * side, 0.56, side * Math.PI / 2);
+      walkers.sitDown(sitter, 0, 0, 0.35);
+      for (let tick = 0; tick < 120; tick++) walkers.step();
+      expect(sitter.sit).toBe(1);
+      expect(sitter.rise.z - sitter.z).toBeGreaterThan(0.5);
+      walkers.send(walker, 2 * side, 0.56, side * Math.PI / 2);
+      let closest = Infinity;
+      for (let tick = 0; tick < 600 && walker.going; tick++) {
+        walkers.step();
+        const z = Math.max(sitter.z, Math.min(sitter.rise.z, walker.z));
+        closest = Math.min(closest, Math.hypot(walker.x, walker.z - z));
+      }
+      expect(closest).toBeGreaterThan(sitter.radius + walker.radius - 0.001);
+      expect(walker.going).toBe(false);
+      expect(Math.hypot(walker.x - 2 * side, walker.z - 0.56)).toBeLessThan(0.07);
+    }
+  });
   it('passes sixty people through one door 1.8 m wide', () => {
     const wall: Solid[] = [{ x0: -20, x1: -0.9, z0: -0.2, z1: 0.2 }, { x0: 0.9, x1: 20, z0: -0.2, z1: 0.2 }];
     const { people, walkers, dice } = crowd(60, open(wall), 5, (i) => ({ speed: 1 + (i % 5) * 0.09 }));

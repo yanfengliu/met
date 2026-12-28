@@ -1,6 +1,6 @@
 /**
  * How people keep out of each other's way. Each looks a few seconds ahead: two who would touch veer off sooner the closer in time that is
- * (the power law of pedestrians' interaction, Karamouzas, Skinner and Guy, Physical Review Letters 113, 2014). What that leaves is settled by contact: bodies are discs that push each other and the walls apart.
+ * (the power law of pedestrians' interaction, Karamouzas, Skinner and Guy, Physical Review Letters 113, 2014). What that leaves is settled by contact: each body takes up a disc that stretches from hips to feet for a sitter.
  */
 import { away } from './shapes.js';
 import type { Away } from './shapes.js';
@@ -24,6 +24,8 @@ const HORIZON = 4, FADE = 2.2, STRENGTH = 1.15;
 const HARD = 3.2;
 /** Fastest that someone gives way: standing, m/s, and the share of their pace that comes to it when they walk. */
 const EASY = 0.12, SIDESTEP = 0.55;
+/** Seconds to close a gap and the extra time left for a stride when following in file. */
+const CATCH_UP = 0.55, FOLLOW = 0.4;
 
 const near: Away = { d: 0, nx: 0, nz: 0 };
 
@@ -43,6 +45,22 @@ function meeting(wx: number, wz: number, vx: number, vz: number, r: number, k: n
 export class Steering {
   private readonly push: [number, number] = [0, 0];
   private readonly pairs: number[] = [];
+  private readonly contact = { x: 0, z: 0 };
+
+  /** Offset from p to q, measured to the nearest part of a seated person's legs. Their feet stay at
+   * the spot where they stood up to two treads ahead of their hips. The same shape guides steering and contact. */
+  private offset(p: Person, q: Person): void {
+    let x = q.x - p.x, z = q.z - p.z;
+    if (q.sit > 0 || p.sit > 0) {
+      const sitter = q.sit > 0 ? q : p, sign = sitter === q ? 1 : -1;
+      const dx = sign * (sitter.rise.x - sitter.x), dz = sign * (sitter.rise.z - sitter.z);
+      const t = Math.min(1, Math.max(0, -(x * dx + z * dz) / Math.max(1e-8, dx * dx + dz * dz)));
+      x += t * dx;
+      z += t * dz;
+    }
+    this.contact.x = x;
+    this.contact.z = z;
+  }
   /** The first person in each square, and after each person the next one in theirs. */
   private readonly first = new Int16Array(ACROSS * DEEP);
   private readonly next: Int16Array;
@@ -86,7 +104,8 @@ export class Steering {
       for (let at = 0; at < 9; at++) for (let j = first[square(cx + (at % 3) - 1, cz + Math.floor(at / 3) - 1)] ?? -1; j >= 0; j = next[j] ?? -1) {
         const q = people[j];
         if (q === undefined || i === j) continue;
-        const wx = q.x - p.x, wz = q.z - p.z, far = wx * wx + wz * wz;
+        this.offset(p, q);
+        const { x: wx, z: wz } = this.contact, far = wx * wx + wz * wz;
         if (far > reach) continue;
         if (far < 1.4 && (j > i || asleep(q))) pairs.push(Math.min(i, j), Math.max(i, j));
         if (!walks) continue;
@@ -99,9 +118,14 @@ export class Steering {
         if (far >= 1.7 * 1.7) continue;
         const l = Math.sqrt(far) + 1e-6, room = together ? 0.58 : 0.55 + 0.4 * easy, ahead = wx * ax + wz * az;
         if (ahead > 0.6 * l && l < 1.7) {
-          const gap = Math.max(0, l - p.radius - q.radius - 0.12) / 0.55;
+          const gap = Math.max(0, l - p.radius - q.radius - 0.12) / CATCH_UP;
           if (q.going && !q.waiting) {
-            p.cap = Math.min(p.cap, Math.max(0, q.vx * ax + q.vz * az) + gap);
+            // Matching pace at arm's length still lets a toe catch the other person's heel.
+            // Drop back while their paths overlap, leaving room for longer steps at speed.
+            const forward = Math.max(0, q.vx * ax + q.vz * az), across = Math.abs(wx * az - wz * ax);
+            const file = q.settled ? 0 : Math.max(0, Math.min(1, 2 * (1 - across / (p.radius + q.radius))));
+            const stride = FOLLOW * Math.min(p.pace, forward) * file;
+            p.cap = Math.min(p.cap, forward + gap - stride / CATCH_UP);
             // The party with the lower number goes first.
             if (gap < 1 && other < party && Math.sin(q.way) * ax + Math.cos(q.way) * az < -0.3) p.yields = true;
           } else {
@@ -198,7 +222,8 @@ export class Steering {
       for (let k = 0; k < pairs.length; k += 2) {
         const p = people[pairs[k] ?? 0], q = people[pairs[k + 1] ?? 0];
         if (p === undefined || q === undefined) continue;
-        const dx = q.x - p.x, dz = q.z - p.z, r = p.radius + q.radius, d2 = dx * dx + dz * dz;
+        this.offset(p, q);
+        const { x: dx, z: dz } = this.contact, r = p.radius + q.radius, d2 = dx * dx + dz * dz;
         if (d2 >= r * r) continue;
         const d = Math.sqrt(d2), a = weight(p), b = weight(q);
         if (a + b === 0) continue;

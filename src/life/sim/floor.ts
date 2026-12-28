@@ -202,7 +202,7 @@ export class Floor {
       return i >= 0 ? i : u < (list[0]?.from ?? 0) ? -1 : count;
     };
     // How far the toes point down the flight says how much tread the foot needs on either side of the ankle.
-    const u = f.down(at.x, at.z), facing = Math.sin(at.yaw) * dx + Math.cos(at.yaw) * dz, moves = Math.abs(travel) > 0.15;
+    const u = f.down(at.x, at.z), sx = Math.sin(at.yaw), sz = Math.cos(at.yaw), facing = sx * dx + sz * dz, moves = Math.abs(travel) > 0.15;
     const above = 0.065 + 0.12 * Math.max(0, -facing), below = 0.065 + 0.13 * Math.max(0, facing);
     const place = (k: number): number => {
       const t = list[k], from = k < 0 ? -Infinity : (t?.from ?? list[count - 1]?.to ?? 0) + above, to = k >= count ? Infinity : (t?.to ?? list[0]?.from ?? 0) - below, play = to - from - 0.05;
@@ -218,6 +218,18 @@ export class Floor {
     const v = place(k);
     at.x += dx * (v - u);
     at.z += dz * (v - u);
+    // At a corner the next tread wraps round the side as well. The ankle and toe must clear both edges.
+    if (k < count) {
+      const edge = (list[k]?.to ?? list[0]?.from ?? 0) - 0.065;
+      for (const length of [0, 0.13]) {
+        const x = at.x + length * sx, z = at.z + length * sz, past = f.down(x, z) - edge;
+        if (past <= 1e-9) continue;
+        const [ax, az] = f.way(x, z);
+        if (ax === dx && az === dz) continue;
+        at.x -= ax * past;
+        at.z -= az * past;
+      }
+    }
     at.y = k >= 0 && k < count ? (list[k]?.y ?? 0) : this.level(at.x, at.z);
   }
 }

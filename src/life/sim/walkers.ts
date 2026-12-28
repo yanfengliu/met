@@ -1,10 +1,11 @@
 /**
  * Moves people over the floors: along their routes, out of each other's way, up and down steps, into and out of a seat. What they want to do is the matter of ../crowd.ts, ./group.ts and ./manners.ts.
- * Limits: people are upright discs, so nobody turns sideways to slip through a gap or steps over anything; a route is planned round solids, and round standing people only by someone they hold up; and heights matter only for the feet, so a floor has one level at each place.
+ * Limits: walkers take up a disc, seated people a capsule from hips to feet. Nobody turns sideways to slip through a gap or steps over anything. Only a walker held up by stationary people plans a route round them, and heights matter only for the feet, so a floor has one level at each place.
  */
 import { treadStep } from '../rig/gait.js';
 import { near } from './feet.js';
 import type { Floor } from './floor.js';
+import type { Permits } from './permits.js';
 import { SLOW_DOWN, SPEED_UP, ease, wrap } from './person.js';
 import type { Person } from './person.js';
 import { ROOM } from './routes.js';
@@ -31,7 +32,7 @@ export class Walkers {
   readonly steering: Steering;
   ticks = 0;
 
-  constructor(readonly people: readonly Person[], readonly floors: readonly Floor[], groupOf: (person: number) => number) {
+  constructor(readonly people: readonly Person[], readonly floors: readonly Floor[], groupOf: (person: number) => number, private readonly permits?: Permits) {
     this.steering = new Steering(people, groupOf, floors);
   }
 
@@ -91,7 +92,13 @@ export class Walkers {
       else this.rest(p, dt, visitor);
     }
     steering.settle(visitor);
-    for (const p of people) this.follow(p, dt);
+    // A walker held at the edge may still touch the person who pushed them there.
+    if (this.permits !== undefined) {
+      let held = false;
+      for (const p of people) if (this.permits.limit(p, visitor)) held = true;
+      if (held) steering.settle(visitor);
+    }
+    for (const p of people) this.follow(p, dt, visitor);
     this.ticks++;
   }
 
@@ -190,7 +197,9 @@ export class Walkers {
   private goRound(p: Person, floor: Floor): void {
     const still = this.people.filter((q) => q !== p && !q.going && Math.hypot(q.x - p.x, q.z - p.z) < AROUND);
     // Whoever they already touch is a little slimmer, or there would be no first step.
-    const bodies = still.map((q) => ({ x: q.x, z: q.z, r: Math.max(0, Math.min(q.radius, Math.hypot(q.x - p.x, q.z - p.z) - 0.21)) }));
+    const around = (x: number, z: number, radius: number) => ({ x, z, r: Math.max(0, Math.min(radius, Math.hypot(x - p.x, z - p.z) - 0.21)) });
+    const bodies = still.map((q) => around(q.x, q.z, q.radius));
+    for (const q of still) if (q.sit > 0) bodies.push(around(q.rise.x, q.rise.z, q.radius));
     const routes = floor.routes.round(bodies, p.x, p.z, AROUND, 0.3), ahead: (Point & { next: number })[] = [];
     // Places along the way, half a metre apart.
     for (let next = p.corner, { x, z } = p; next < p.route.length; next++) {
@@ -263,7 +272,7 @@ export class Walkers {
   }
 
   /** Whatever the body did, the way it faces, the feet, the height and the record follow. */
-  private follow(p: Person, dt: number): void {
+  private follow(p: Person, dt: number, visitor: Visitor | undefined): void {
     const floor = this.floorOf(p), moved = p.x !== p.lastX || p.z !== p.lastZ;
     // At rest, facing the way they mean to: as in the last step.
     if (!moved && p.feet.calm && p.vx === 0 && p.vz === 0 && p.turn === 0 && (p.settled || (!p.going && wrap(p.face - p.yaw) === 0))) {
@@ -271,7 +280,11 @@ export class Walkers {
       p.record();
       return;
     }
-    if (!p.settled && moved) p.feet.hold(p, p.lastX, p.lastZ, floor);
+    if (!p.settled && moved) {
+      p.feet.hold(p, p.lastX, p.lastZ, floor);
+      // Contact and even the pull of a planted foot can change the final direction.
+      this.permits?.limit(p, visitor);
+    }
     const k = Math.min(1, dt * 14);
     p.vx = near(p.vx, (p.x - p.lastX) / dt, k);
     p.vz = near(p.vz, (p.z - p.lastZ) / dt, k);

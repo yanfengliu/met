@@ -268,8 +268,13 @@ describe('the crowd', () => {
     const crowd = new Crowd(plan, [2, 1, 2, 1, 3, 1, 2, 1].map((n, i) => ({ habit: 'visit' as const, members: Array.from({ length: n }, (_, k) => frame(i * 3 + k)) })), 1);
     let into = 0, out = 0, open = 0;
     for (const seed of [1, 2, 3]) {
-      crowd.reset(seed);
+      // Reset shuts both leaves. The two seconds before the first picture let the first party reach a door.
+      const start = crowd.begin(seed);
+      start.next();
       expect([...crowd.gates.open]).toEqual([0, 0]);
+      crowd.reset(seed);
+      // In the first crowd a pair has just come out through the south door.
+      expect([...crowd.gates.open]).toEqual(seed === 1 ? [-1, 0] : [0, 0]);
       const z0 = crowd.people.map((p) => p.z);
       run(crowd, 100, (tick) => {
         if (crowd.gates.open.some((v) => v !== 0)) open++;

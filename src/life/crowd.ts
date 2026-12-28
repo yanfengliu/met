@@ -11,6 +11,7 @@ import { FIELDS, Person, wrap } from './sim/person.js';
 import { nextAct, talk, together } from './sim/group.js';
 import type { Group, Habit, Party } from './sim/group.js';
 import { Line } from './sim/line.js';
+import { Permits } from './sim/permits.js';
 import type { Plan, Seat, Use } from './sim/plan.js';
 import { Places } from './sim/places.js';
 import type { Visitor } from './sim/steer.js';
@@ -48,6 +49,7 @@ export class Crowd {
   private readonly groups: readonly Group[];
   private readonly groupOf: Int32Array;
   private readonly line: Line;
+  private readonly permits: Permits;
   private readonly places: Places;
   private dice = new Dice(0);
 
@@ -67,9 +69,10 @@ export class Crowd {
       groups.push({ id, habit: party.habit, members, state: 'there', until: 0, spot: undefined, seats: undefined, way: 1, word: 0, wordFor: 0 });
     }
     this.people = people;
+    this.permits = new Permits(plan.lanes, people);
     this.groups = groups;
     this.groupOf = Int32Array.from(groupOf);
-    this.walkers = new Walkers(people, plan.floors, (i) => this.groupOf[i] ?? -1);
+    this.walkers = new Walkers(people, plan.floors, (i) => this.groupOf[i] ?? -1, this.permits);
     this.line = new Line(plan, people, (i) => this.groupOf[i] ?? -1, (p, x, z, face) => {
       this.walkers.send(p, x, z, face);
     });
@@ -94,6 +97,7 @@ export class Crowd {
     this.walkers.ticks = -BEFORE;
     const dice = this.dice = new Dice(seed);
     this.line.clear(dice);
+    this.permits.clear();
     this.gates.shut();
     for (const g of this.groups) {
       g.spot = g.seats = undefined;
@@ -186,15 +190,37 @@ export class Crowd {
     // Those who cross are already somewhere on their way.
     if (walking) {
       this.leave(g);
-      for (let i = 0, share = dice.range(0.1, 0.8); i < 9 && !g.members.every((p) => this.along(p, share)); i++) share = 0.1 + ((share + 0.13) % 0.7);
+      // Try nine points spread over the middle of the journey. Where paths merge, let them walk in file.
+      const start = dice.range(0, 0.7);
+      for (let i = 0; i < 9; i++) {
+        const share = 0.1 + ((start + i * (4 / 9) * 0.7) % 0.7);
+        if (this.along(g, share, 0) || (g.members.length > 1 && this.along(g, share, 0.85))) break;
+      }
       for (const p of g.members) this.onTheWay(p);
     }
   }
 
-  /** Moves someone who has just set out a share of the way to where they go, if there is room. */
-  private along(p: Person, share: number): boolean {
-    const { route } = p, floor = this.walkers.floorOf(p), home = { x: p.homeX, z: p.homeZ, face: p.face };
-    let x = p.x, z = p.z, corner = 0, left = share * route.reduce((sum, q, i) => sum + Math.hypot(q.x - (route[i - 1] ?? p).x, q.z - (route[i - 1] ?? p).z), 0);
+  /** Try a share of the way for the whole party. If a place is taken, try again from the original routes. */
+  private along(g: Group, share: number, spacing: number): boolean {
+    const places = g.members.map((p, i) => this.partWay(p, share, spacing * ((g.members.length - 1) / 2 - i)));
+    if (!places.every((q) => q !== undefined)) return false;
+    for (const a of places) for (const b of places) {
+      if (a === b) continue;
+      const apart = Math.hypot(a.x - b.x, a.z - b.z);
+      if (apart < 0.62 || apart > 3) return false;
+    }
+    for (const { p, x, z, yaw } of places) {
+      const { homeX, homeZ, face } = p;
+      this.walkers.put(p, x, z, yaw);
+      this.walkers.send(p, homeX, homeZ, face);
+    }
+    return true;
+  }
+
+  private partWay(p: Person, share: number, ahead: number): { p: Person; x: number; z: number; yaw: number } | undefined {
+    const { route } = p, floor = this.walkers.floorOf(p);
+    let x = p.x, z = p.z, corner = 0, left = ahead + share * route.reduce((sum, q, i) => sum + Math.hypot(q.x - (route[i - 1] ?? p).x, q.z - (route[i - 1] ?? p).z), 0);
+    if (left < 0) return undefined;
     for (; corner < route.length; corner++) {
       const q = route[corner];
       if (q === undefined) break;
@@ -209,11 +235,9 @@ export class Crowd {
       z = q.z;
     }
     const next = route[corner];
-    if (next === undefined || !floor.routes.open(x, z, 0.3) || this.places.laneAt(x, z, 0.5) >= 0) return false;
-    if (this.people.some((q) => q !== p && q.floor === p.floor && Math.hypot(q.x - x, q.z - z) < (q.sit > 0 ? 1.1 : 0.62))) return false;
-    this.walkers.put(p, x, z, Math.atan2(next.x - x, next.z - z));
-    this.walkers.send(p, home.x, home.z, home.face);
-    return true;
+    if (next === undefined || !floor.routes.open(x, z, 0.3) || this.places.laneAt(x, z, 0.5) >= 0) return undefined;
+    if (this.people.some((q) => this.groupOf[q.id] !== this.groupOf[p.id] && Math.hypot(q.x - x, q.z - z) < (q.sit > 0 ? 1.1 : 0.62))) return undefined;
+    return { p, x, z, yaw: Math.atan2(next.x - x, next.z - z) };
   }
 
   /** Someone already walking has their speed and swing. */
@@ -228,11 +252,8 @@ export class Crowd {
     for (const g of this.groups) this.live(g, dice);
     const served = this.line.step(dice, AROUND), done = served === undefined ? undefined : this.groups[this.groupOf[served.id] ?? -1];
     if (done !== undefined) this.leaveLine(done);
-    for (const p of this.people) {
-      p.waiting = p.going && this.mustWait(p, visitor);
-      if (!p.going) p.pass = -1;
-      carry(p, this.people, visitor, dice, p.floor === this.plan.lineFloor ? AROUND : undefined);
-    }
+    this.permits.step(this.ticks, visitor);
+    for (const p of this.people) carry(p, this.people, visitor, dice, p.floor === this.plan.lineFloor ? AROUND : undefined);
     this.walkers.step(visitor);
     this.gates.step(this.people, STEP);
   }
@@ -399,12 +420,16 @@ export class Crowd {
   /** Picks a place nobody has taken. */
   private choose(g: Group, dice: Dice): void {
     const floor = g.members[0]?.floor, likes = LIKES[g.habit] ?? (g.habit === 'desk' ? LIKES.look : LIKES.plaza) ?? {}, was = g.spot;
-    const list = this.plan.spots.filter((s) => s.floor === floor && s !== was && s.room >= g.members.length && (likes[s.use] ?? 0) > 0
+    const climbs = UP_AND_DOWN.includes(g.habit);
+    const places = (high: boolean) => this.plan.spots.filter((s) => s.floor === floor && s !== was && s.room >= g.members.length && (likes[s.use] ?? 0) > 0
       && (s.use !== 'portrait' || g.members.length === 2)
-      && (UP_AND_DOWN.includes(g.habit) ? (s.high === true) !== (was?.high === true) : s.high !== true || g.habit === 'sit')
+      && (climbs ? (s.high === true) === high : s.high !== true || g.habit === 'sit')
       // Tickets bought, they go and look at something; and come back for more of them.
       && (g.habit !== 'ticket' || (s.use === 'ticket') !== (was?.use === 'ticket'))
       && !this.groups.some((other) => other !== g && other.spot === s));
+    let list = places(was?.high !== true);
+    // When a party cannot start together on the crowded landing, give them a place at the foot of the steps.
+    if (list.length === 0 && climbs && !was) list = places(false);
     let sum = list.reduce((a, s) => a + (likes[s.use] ?? 0), 0) * dice.next();
     g.spot = list.find((s) => (sum -= likes[s.use] ?? 0) < 0) ?? list[list.length - 1] ?? was;
   }
@@ -422,32 +447,6 @@ export class Crowd {
   /** What there is to look at for whoever has no place of their own to tell. */
   private sights(p: Person): Plan['sights'] {
     return p.floor === this.plan.seatFloor ? this.plan.sights : AROUND;
-  }
-
-  /** Before a lane: two may cross at a time, and nobody sets out across it close before the visitor. */
-  private mustWait(p: Person, visitor: Visitor | undefined): boolean {
-    const s = Math.sin(p.way), c = Math.cos(p.way), ahead = 0.35 + p.pace * p.pace * 0.24 + p.pace * 0.1, inside = this.places.laneAt(p.x, p.z);
-    let next = inside;
-    for (const d of [ahead, ahead + 0.35]) if (next < 0 && p.left > d) next = this.places.laneAt(p.x + s * d, p.z + c * d);
-    if (next < 0) {
-      p.pass = -1;
-      return false;
-    }
-    if (inside >= 0 || p.pass === next) {
-      p.pass = next;
-      return false;
-    }
-    let others = 0;
-    for (const q of this.people) if (q.pass === next) others++;
-    if (others >= 2) return true;
-    const lane = this.plan.lanes[next];
-    if (visitor !== undefined && lane !== undefined && visitor.floor === lane.floor && visitor.x > lane.x0 - 0.6 && visitor.x < lane.x1 + 0.6) {
-      // Time to be across against the time the visitor needs to come here.
-      const gap = Math.abs(visitor.z - (p.z + c * ahead)), toward = Math.max(1.2, Math.abs(visitor.vz)), across = (lane.x1 - lane.x0 + 0.8) / Math.max(0.5, p.speed);
-      if (gap < 1.4 + toward * (across + 0.6)) return true;
-    }
-    p.pass = next;
-    return false;
   }
 
   /** A fingerprint of everyone's state: FNV-1a over the bytes of what is drawn. */

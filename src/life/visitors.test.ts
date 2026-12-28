@@ -20,22 +20,26 @@ function marks(life: Visitors): Float32Array {
 const parts = Promise.resolve({ names: [], pictures: [], meshes: [] });
 
 describe('visitors in the frame', () => {
-  it('waits for the first posed picture after uploading, including doors needed by a passer-by', async () => {
-    const life = new Visitors(1, 70, parts), m = scene();
-    await parts;
-    for (let k = 0; !life.facts.ready && k < 10; k++) life.frame(m);
-    expect(life.facts.ready).toBe(true);
-    expect(life.settled).toBe(false);
-    expect(life.facts.drawn).toEqual([0, 0, 0]);
-    const doors = new Map<string, number>();
-    life.hold({ attend: (id, way) => { doors.set(id, way); return true; } });
-    expect(doors.get('hunt-entrance-north')).toBe(1);
-    expect([...doors.keys()].sort()).toEqual(['hunt-entrance-north', 'hunt-entrance-south']);
-    life.frame(m);
-    expect(life.settled).toBe(true);
-    expect(marks(life).length).toBeGreaterThan(0);
-    expect(life.frame(m)).toBe('none');
-  });
+  // At step 70 a north-door party is leaving in the first crowd and arriving in the second.
+  it.each([{ seed: 1, north: -1, south: 0 }, { seed: 4, north: 1, south: 1 }])(
+    'waits for the first posed picture after uploading, including both doors for seed $seed', async ({ seed, north, south }) => {
+      const life = new Visitors(seed, 70, parts), m = scene();
+      await parts;
+      for (let k = 0; !life.facts.ready && k < 10; k++) life.frame(m);
+      expect(life.facts.ready).toBe(true);
+      expect(life.settled).toBe(false);
+      expect(life.facts.drawn).toEqual([0, 0, 0]);
+      const doors = new Map<string, number>();
+      life.hold({ attend: (id, way) => { doors.set(id, way); return true; } });
+      expect(doors.get('hunt-entrance-north')).toBe(north);
+      expect(doors.get('hunt-entrance-south')).toBe(south);
+      expect([...doors.keys()].sort()).toEqual(['hunt-entrance-north', 'hunt-entrance-south']);
+      life.frame(m);
+      expect(life.settled).toBe(true);
+      expect(marks(life).length).toBeGreaterThan(0);
+      expect(life.frame(m)).toBe('none');
+    },
+  );
 
   it('poses even the distant feet on a single step and restores the first picture on restart', async () => {
     const life = new Visitors(1, null, parts), m = scene();

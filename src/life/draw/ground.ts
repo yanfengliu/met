@@ -287,6 +287,8 @@ export class Ground {
     rows[o + 9] = what;
     rows[o + 10] = radius;
     rows[o + 11] = size;
+    // A second tread can put a foot here one frame and a body here the next. Keep a fresh pose independent of the previous marks.
+    if (what !== FEET) rows.fill(0, o + 12, o + 28);
     rows[o + 28] = on.tilt[0];
     rows[o + 29] = on.tilt[1];
     rows[o + 30] = on.over;

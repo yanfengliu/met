@@ -335,7 +335,8 @@ export class Feet {
   private bend(to: number, more: number, dt: number): void {
     const dip = this.crouch - this.bent;
     this.bent = near(this.bent, to, Math.min(1, dt * 5));
-    this.crouch = this.bent + near(dip, Math.max(0, more - this.bent), Math.min(1, dt * 9));
+    // Anticipate a lower tread by up to 20 mm per tick. A planted foot can draw the hips down further in draw().
+    this.crouch = this.bent + Math.min(dip + 1.2 * dt, near(dip, Math.max(0, more - this.bent), Math.min(1, dt * 9)));
   }
 
   /** How far the hips will have to come down for the foot that is on its way, when it lands, beyond what a step on the level takes; and in a stand for the one that is down, so that they come up again slowly once it leaves. */
