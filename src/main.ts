@@ -285,11 +285,7 @@ async function boot({ mount, drawn, surrounded, linked, later }: Boot, helpers: 
         const pose = presetPose(id);
         if (pose === null) return;
         // A preset is a new view: the card of an artwork clicked in the last one goes with it (docs/design/spec.md, Collection: Labels).
-        if (galleryById.has(id)) {
-          floors.leaveForCut();
-          viewer.cut.set(false, viewer.cut.height);
-          cutChanged();
-        }
+        if (galleryById.has(id) && floors.enterGallery()) cutChanged();
         artLabel.dismiss();
         rig.setPose(pose);
         view = id;

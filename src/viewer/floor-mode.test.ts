@@ -90,6 +90,31 @@ describe('FloorMode', () => {
     expect(filter.heights).toEqual([floor('second').cut, null]);
   });
 
+  it('signals a change on entering a gallery from a cut or a floor, then none between galleries', () => {
+    const cut = new SectionCut();
+    cut.set(false, 9.5);
+    const filter = recorder();
+    const mode = new FloorMode(cut, () => filter);
+    expect(mode.enterGallery()).toBe(false);
+    expect(setting(cut)).toEqual({ enabled: false, height: 9.5 });
+    cut.set(true, 7.5);
+    expect(mode.enterGallery()).toBe(true);
+    expect(setting(cut)).toEqual({ enabled: false, height: 7.5 });
+    expect(mode.enterGallery()).toBe(false);
+    expect(filter.heights).toEqual([]);
+
+    cut.set(true, 4.2);
+    const second = floor('second');
+    mode.show(second);
+    expect(mode.enterGallery()).toBe(true);
+    expect(mode.id).toBe('all');
+    expect(mode.hidden).toBe(0);
+    expect(mode.ownCut).toBeNull();
+    expect(setting(cut)).toEqual({ enabled: false, height: second.cut });
+    expect(mode.enterGallery()).toBe(false);
+    expect(filter.heights).toEqual([second.cut, null]);
+  });
+
   it('builds the landscape filter only once a floor is chosen', () => {
     let built = 0;
     const mode = new FloorMode(new SectionCut(), () => {

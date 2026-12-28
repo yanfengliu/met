@@ -70,6 +70,17 @@ export class FloorMode {
     return true;
   }
 
+  /**
+   * A gallery shows the uncut museum. Leave a floor and its saved setting behind even if the cut is already off.
+   * Only the return from a floor or a cut changes the building's shadow maps. The others follow the camera.
+   */
+  enterGallery(): boolean {
+    const leftFloor = this.leaveForCut();
+    if (!leftFloor && !this.cut.enabled) return false;
+    this.cut.set(false, this.cut.height);
+    return true;
+  }
+
   /** Ends the floor view because the user set the cut by hand: the landscape shows again and the cut stays for the caller to set. Returns whether a floor was in view. */
   leaveForCut(): boolean {
     if (this.current === null) return false;
