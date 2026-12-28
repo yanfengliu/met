@@ -21,7 +21,7 @@ import { gritMaterial } from '../../planting/grit-material.js';
 import { massMaterial } from '../../planting/mass-material.js';
 import { inscribed } from '../../planting/needle-material.js';
 import { flagged, slabbed } from '../../planting/pave-material.js';
-import { givesWay } from '../../planting/presence.js';
+import { givesWay, LEAVES } from '../../planting/presence.js';
 import { surfaced } from '../finishes.js';
 import { palette } from '../palette.js';
 import { poolMaterial, streamMaterial } from './water.js';
@@ -121,8 +121,8 @@ export const siteMaterials = Object.freeze({
   crownPlane: massMaterial('siteFoliagePlane', [0.07, 0.125, 0.034]),
   /** The clipped lindens' masses. */
   crownLinden: massMaterial('siteFoliageLinden', [0.06, 0.115, 0.027]),
-  /** The park trees' masses. Where the page draws leaves they only throw shade: the bodies of src/planting/far-trees.ts stand for them from afar. */
-  crownPark: massMaterial('siteFoliagePark', [0.058, 0.09, 0.016], 0, 0),
+  /** The park trees' masses. Where the page draws the bodies of src/planting/far-trees.ts they only throw shade. In a cut they fill in behind the leaves. */
+  crownPark: massMaterial('siteFoliagePark', [0.058, 0.09, 0.016], 0, LEAVES.parkFar),
   /** The magnolias' masses, which stay near by too: the dark inside of a dense evergreen. */
   crownMagnolia: massMaterial('siteFoliageMagnolia', [0.02, 0.036, 0.013], 0.56, 0.72, 0.7, true),
   /** The beds' shrubs, dark inside in the same way. */

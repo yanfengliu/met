@@ -6,7 +6,11 @@
  */
 import type { Material } from 'three';
 
-export const LEAVES = { shown: { value: 0 } };
+export const LEAVES = {
+  shown: { value: 0 },
+  /** Size the park crowns grow back to at a distance, where there are no far trees to stand for them. */
+  parkFar: { value: 0 },
+};
 
 /** Turns `material` into one whose picture gives way where the page draws something finer in its place; its shadow, and what walks into it, stay. */
 export function givesWay<T extends Material>(material: T): T {

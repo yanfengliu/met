@@ -14,6 +14,7 @@ import { grow } from '../planting/grow.js';
 import type { Grown } from '../planting/grow.js';
 import { avenueRoadY, avenueWalkEastY } from '../planting/land.js';
 import { indoors, outlook } from '../planting/outlook.js';
+import { LEAVES } from '../planting/presence.js';
 import { GROVE_PLANES } from '../planting/species.js';
 import { Avenue } from './avenue.js';
 import { SectionCut } from './section-cut.js';
@@ -149,8 +150,12 @@ describe('what the layer draws', () => {
     const avenue = new Avenue(new SectionCut(), grown);
     const view = camera(new Vector3(-9, 200, 60), new Vector3(-9, 0, -20), 45);
     const whole = names(drawn(avenue, view));
+    expect(LEAVES.parkFar.value).toBe(0);
     for (const name of ['land', 'houses', 'far-trees', 'cars-shade']) expect(whole).toContain(name);
     const left = drawn(avenue, view, true);
+    // Where the cards fade out, the model's own park trees need their crowns back.
+    expect(LEAVES.parkFar.value).toBe(1);
+    expect(LEAVES.shown.value).toBe(1);
     expect(names(left)).toContain('land');
     expect(names(left).filter((n) => /^(houses|water-tanks|far-|cars-|signal|street-stems|ring-stems|lawn)/.test(n))).toEqual([]);
     GROVE_PLANES.forEach((_, k) => {
@@ -158,6 +163,8 @@ describe('what the layer draws', () => {
       expect(crowns, `planes of shape ${String(k)}`).toBeGreaterThan(0);
       expect(crowns, `planes of shape ${String(k)}`).toBeLessThanOrEqual(GROVE_PLANTS.filter((p) => p.shape === k).length);
     });
+    drawn(avenue, view);
+    expect(LEAVES.parkFar.value).toBe(0);
   });
 
   it('clips the Cantor leaves with the roof without trimming the plaza trees', () => {

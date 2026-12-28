@@ -18,7 +18,7 @@ import { Planting } from '../planting/planting.js';
 import { indoors, outlook } from '../planting/outlook.js';
 import { PICTURES } from '../planting/pictures.js';
 import type { PictureName } from '../planting/pictures.js';
-import { FOUNTAINS_AT } from '../planting/presence.js';
+import { FOUNTAINS_AT, LEAVES } from '../planting/presence.js';
 import { Sight } from '../planting/sight.js';
 import { Spray } from '../planting/spray.js';
 import { STREET_TREES } from '../planting/street-plan.js';
@@ -79,6 +79,7 @@ export class Avenue extends Group {
     this.street.visible = this.open && !cut;
     this.street.shade.visible = !cut;
     this.outskirts.show(!cut);
+    LEAVES.parkFar.value = cut ? 1 : 0;
     this.sight.standing = !cut;
   }
 

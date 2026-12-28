@@ -26,7 +26,7 @@ const DENSE_AT = 130;
  * afar; `dark` what is left of its colour under the leaves near by. `loose` for a mass whose faces stand apart (`frayed` in ./wood.ts): they throw their
  * shade whichever way they lean.
  */
-export function massMaterial(name: string, colour: Rgb, near = 0, far = 0.72, dark = near > 0 ? 0.08 : 0.58, loose = near === 0): MeshStandardMaterial {
+export function massMaterial(name: string, colour: Rgb, near = 0, far: number | { value: number } = 0.72, dark = near > 0 ? 0.08 : 0.58, loose = near === 0): MeshStandardMaterial {
   const material = new MeshStandardMaterial({ name, color: new Color(colour[0], colour[1], colour[2]), roughness: 0.95, metalness: 0, alphaMap: loose ? frayedTile() : shadeTile(), alphaTest: 0.5, side: loose ? DoubleSide : FrontSide });
   // Landscape: the section cut leaves it whole, and a walker passes through leaves.
   material.userData['sectionCut'] = false;
@@ -35,17 +35,19 @@ export function massMaterial(name: string, colour: Rgb, near = 0, far = 0.72, da
   material.onBeforeCompile = (shader) => {
     shader.uniforms['leavesShown'] = LEAVES.shown;
     shader.uniforms['massNear'] = { value: near };
-    shader.uniforms['massFar'] = { value: far };
+    shader.uniforms['massFar'] = typeof far === 'number' ? { value: far } : far;
+    // In a cut the park has no far trees. Bring its own masses back by 93 m, halfway through the fade of PARK_LEAVES.
+    shader.uniforms['massScale'] = { value: far === LEAVES.parkFar ? BACK_AT / 93 : 1 };
     shader.uniforms['massDark'] = { value: dark };
     shader.uniforms['massLoose'] = { value: loose ? 1 : 0 };
     shader.uniforms['massGrain'] = { value: grainTile() };
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 anchor;\nuniform float leavesShown;\nuniform float massNear;\nuniform float massFar;\nvarying vec3 vMass;\nvarying vec3 vMassOut;\nvarying vec3 vMassReach;\nvarying float vMassDark;')
+      .replace('#include <common>', '#include <common>\nattribute vec3 anchor;\nuniform float leavesShown;\nuniform float massNear;\nuniform float massFar;\nuniform float massScale;\nvarying vec3 vMass;\nvarying vec3 vMassOut;\nvarying vec3 vMassReach;\nvarying float vMassDark;')
       .replace('#include <begin_vertex>', /* glsl */ `
         vec3 transformed = vec3(position);
         vMassDark = 0.;
         #ifdef USE_INSTANCING
-          float massAway = distance(cameraPosition, (modelMatrix * instanceMatrix * vec4(anchor, 1.)).xyz);
+          float massAway = massScale * distance(cameraPosition, (modelMatrix * instanceMatrix * vec4(anchor, 1.)).xyz);
           float massBack = mix(1., max(massNear, massFar * smoothstep(${BACK_FROM.toFixed(1)}, ${BACK_AT.toFixed(1)}, massAway)), leavesShown);
           transformed = anchor + (transformed - anchor) * massBack;
           vMassDark = leavesShown * (massNear > 0. ? 1. - .82 * smoothstep(${DENSE_FROM.toFixed(1)}, ${DENSE_AT.toFixed(1)}, massAway) : 1. - .7 * smoothstep(${LIGHT_FROM.toFixed(1)}, ${LIGHT_AT.toFixed(1)}, massAway));
