@@ -56,7 +56,7 @@ export function buildExhibit(kit: Kit, { at, entry }: Exhibit): void {
   const slot = SLOTS.get(entry.id);
   if (at.panel) kit.add(unitBox(), panels, panelMatrix(display, at));
   const pieces = piecesOf(display, at);
-  for (const { role, geometry, matrix, colour } of pieces) {
+  for (const { role, geometry, matrix, colour, material } of pieces) {
     if (role === 'object') {
       if (display.made) kit.addDetailed(geometry, finishMaterial, matrix, tag, display.made.detail, display.made.colour);
       else if (entry.id === MUSICIAN) kit.addTagged(geometry, amphora, matrix, tag);
@@ -66,7 +66,7 @@ export function buildExhibit(kit: Kit, { at, entry }: Exhibit): void {
       else if (entry.id === RAEMKAI) kit.addTagged(geometry, canvas(), matrix, tag, RELIEFS);
       else if (entry.id === PERNEB) kit.addTagged(geometry, limestoneBlocks, matrix, tag);
       else if (rockOf(entry)) kit.addTagged(geometry, statuary, matrix, tag, rockOf(entry));
-      else if (display.finish) kit.addTagged(geometry, display.finish, matrix, tag, display.tint);
+      else if (display.finish) kit.addTagged(geometry, material ?? display.finish, matrix, tag, display.tint);
       else if (slot !== undefined && isPainted(entry.id) && display.entry.kind === 'slab') kit.addTagged(geometry, canvas(), matrix, tag, faceColour(slot));
       else if (slot !== undefined) kit.addTagged(geometry, canvas(), matrix, tag, pictureMarks(slotColour(slot, entry), display.entry));
       else if (drawnOn(entry)) kit.addTagged(geometry, canvas(), matrix, tag, drawnOn(entry));

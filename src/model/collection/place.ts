@@ -63,7 +63,7 @@ export interface ArtPiece {
   readonly matrix: Matrix4;
   readonly detail?: DetailForm;
   readonly colour?: InstanceColour;
-  /** A profiled support with its work's projected shadow and inscription. */
+  /** The finish for a profiled support with a shadow and inscription, or for a painted lancet of the Bolton window. */
   readonly material?: Material;
 }
 

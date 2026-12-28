@@ -1,16 +1,28 @@
 /** Gallery 704. The framed window and its support, the lights on each side of the tracery, and
  * the open air at its shoulders. Real input and the appearance of the enamels still need the viewer. */
-import { Mesh, Raycaster, Vector3 } from 'three';
+import { InstancedMesh, Mesh, Raycaster, ShaderLib, Vector3 } from 'three';
+import type { WebGLProgramParametersWithUniforms } from 'three';
 import { describe, expect, it } from 'vitest';
 
+import { collectStep } from '../../build/kit.js';
+import { noRenderer } from '../../build/testing.js';
+import { CapPass } from '../../viewer/cap-pass.js';
+import { capsMesh, SectionCut } from '../../viewer/section-cut.js';
+import { reflectsOf } from '../reflects.js';
 import { BOLTON, boltonWindow } from './bolton.js';
-import { boltonGlass } from './bolton-glass.js';
+import { boltonGlass, jubalGlass, miriamGlass } from './bolton-glass.js';
 import { displayOf, extent, piecesOf } from './display.js';
 import { GALLERY_OBJECTS } from './objects.js';
+import { buildExhibit } from './steps.js';
 
 const record = GALLERY_OBJECTS.find((e) => e.id === BOLTON);
 if (!record) throw new Error('Missing Jubal and Miriam');
 const display = displayOf(record);
+const at = { x: 0, z: 0, floor: 0, facing: 0, id: BOLTON };
+const { pieces } = collectStep({
+  id: 'bolton', title: 'Jubal and Miriam', chapter: 'koch-plaza-2014',
+  build(kit) { buildExhibit(kit, { entry: record, at }); },
+});
 
 describe('the Boltons’ organ window', () => {
   it('replaces the generic block depth with the estimated frame depth and rests the sill on its stand', () => {
@@ -22,11 +34,48 @@ describe('the Boltons’ organ window', () => {
     expect(box.min.y).toBeCloseTo(0, 6);
     expect(box.max.y).toBeCloseTo(6.017, 6);
     expect(box.max.z - box.min.z).toBeCloseTo(.45, 6);
-    const [body, stand] = piecesOf(display, { x: 0, z: 0, floor: 0, facing: 0, id: BOLTON });
+    const [body, , , stand] = piecesOf(display, at);
     if (!stand || !body) throw new Error('Missing the window or its plinth.');
     expect(body.matrix.elements[13]).toBeCloseTo(.2, 6);
     expect(stand.role).toBe('plinth');
     expect(stand.matrix.elements[5]).toBeCloseTo(body.matrix.elements[13], 6);
+  });
+
+  it('draws each triangle once in pane order and caps the whole solid under one artwork tag', () => {
+    const whole = display.form;
+    if (!whole?.index) throw new Error('Missing window triangles.');
+    const uv = whole.getAttribute('uv');
+    const original = Array.from(whole.index.array);
+    expect(pieces).toHaveLength(4);
+    for (const piece of pieces) expect(piece.tag).toEqual({ kind: 'artwork', id: String(BOLTON) });
+    const meshes = pieces.slice(0, 3).map(({ geometry, material, matrix, detail }, i) => {
+      expect(detail).toBeNull();
+      expect(matrix).toEqual(pieces[0]?.matrix);
+      expect(material).toBe([boltonGlass, jubalGlass, miriamGlass][i]);
+      expect(reflectsOf(material)).toEqual([.105, .065, .042]);
+      for (const key of ['position', 'normal', 'uv']) expect(geometry.getAttribute(key)).toBe(whole.getAttribute(key));
+      const corners = original.filter(v => i === 0 ? uv.getX(v) !== 1 && uv.getX(v) !== 3 : uv.getX(v) === (i === 1 ? 1 : 3));
+      expect(corners.length).toBeGreaterThan(0);
+      expect(Array.from(geometry.index?.array ?? [])).toEqual(corners);
+      return new InstancedMesh(geometry, material, 1);
+    });
+    const pass = new CapPass(meshes.filter(capsMesh), new SectionCut().capMaterial);
+    expect(pass.update(.3)).toBe(1);
+    const proxy = pass.scene.children[0];
+    expect(proxy instanceof InstancedMesh && proxy.geometry === whole).toBe(true);
+  });
+
+  it('links the instruments and each singer separately', () => {
+    const materials = [boltonGlass, jubalGlass, miriamGlass];
+    expect(new Set(materials.map(m => m.customProgramCacheKey())).size).toBe(3);
+    materials.forEach((material, index) => {
+      const shader = { ...ShaderLib.standard, uniforms: {} } as WebGLProgramParametersWithUniforms;
+      material.onBeforeCompile(shader, noRenderer);
+      expect(shader.fragmentShader).toContain('jLancet(at.x');
+      ['jMusic', 'jJubal', 'jMiriam'].forEach((name, i) => {
+        expect(shader.fragmentShader.includes(name + '(')).toBe(i === index);
+      });
+    });
   });
 
   it('puts recessed glass inside the tracery and leaves the two shoulders open from both sides', () => {

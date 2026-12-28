@@ -1,6 +1,6 @@
 /** The three lights. The crown and inscription panels have the same borders, with a red and green
  * diaper between the figures. The A, B and U in the short titles are reconstructed. */
-export const lancets = /* glsl */ `
+export const lancets = (panel: 1 | 2 | 3): string => /* glsl */ `
 void jCanopy(float x, float y, bool centre) {
   float a = abs(x);
   if (y < 228.) {
@@ -136,7 +136,8 @@ void jPredella(float x, float y, float id) {
   }
 }
 
-void jLancet(float x, float y, float id) {
+void jLancet(float x, float y) {
+  const float id = ${String(panel)}.;
   float a = abs(x);
   jPaint = id == 2. ? jLead : mix(jBlue, jSky, .1 + .23 * sin(.26 * x + .18 * y));
   if (y >= 390.) {
@@ -156,7 +157,7 @@ void jLancet(float x, float y, float id) {
       jPaint = mod(pavement, 2.) == 0. ? jTaupe : jIvory;
     }
   }
-  if (id != 2. && y > 233. && y < 388.) jSinger(x, y, id == 1.);
+  ${panel === 2 ? '' : 'if (y > 233. && y < 388.) jSinger(x, y);'}
   if (a > 22. && y > 254.) jPier(a, y);
   float bar = y < 281. ? y - 261. : jRepeat(y - 288., 22.5);
   if (y > 255.) jLine(jLead, bar, .96);

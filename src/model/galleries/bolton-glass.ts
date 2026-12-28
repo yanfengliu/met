@@ -50,7 +50,9 @@ void jPane(vec3 c, float d) {
   jWash(c, d);
   jLine(jLead, d, .57);
 }
+`;
 
+const music = /* glsl */ `
 // The two harps in the vesicas below the open score, with long ivory strings.
 void jHarp(float x, float y, bool left) {
   float a = x - 26., b = y - 51.;
@@ -163,7 +165,7 @@ void jMusic(float x, float y, float id) {
 `;
 
 const varying = 'varying vec4 vBolton;\n';
-const finish = /* glsl */ `
+const finish = (centre: boolean): string => /* glsl */ `
   vec2 q = vBolton.xy;
   float panel = round(vBolton.w);
   jPitch = max(.11, length(fwidth(q)) * .74);
@@ -172,18 +174,20 @@ const finish = /* glsl */ `
   float wave = sin(q.x * .44 + .81 * sin(.33 * q.y)) * cos(.49 * q.y);
   float ripple = clear * sin(3.61 * q.x + 4.22 * wave) * cos(q.y * 3.16 - 2.57 * drift);
   float glassRough = .48;
-  if (panel > .5) {
+  ${centre ? 'if (panel > .5)' : ''} {
     // Rolled streaks change the thickness of the colour. The grain and the paint stay fixed to the glass.
     vec2 at = q + .12 * vec2(wave + drift, wave - drift) + .052 * ripple;
-    if (panel < 3.5) jLancet(at.x - 78. * (panel - 2.), at.y, panel);
-    else jMusic(at.x, at.y, panel);
+    ${centre ? 'if (panel < 3.5)' : ''} jLancet(at.x - 78. * (panel - 2.), at.y);
+    ${centre ? 'else jMusic(at.x, at.y, panel);' : ''}
     float cloud = .92 + .12 * wave + .11 * drift + .12 * ripple + .08 * sin(.375 * q.x + .09 * q.y);
     vec3 light = sRGBTransferEOTF(vec4(jPaint, 1.)).rgb * cloud;
     // One opal backing. The case is lit from within, with less light reaching its reverse.
     totalEmissiveRadiance += light * (vBolton.z > 0. ? .49 : .29);
     diffuseColor.rgb *= light * .29;
     glassRough = .34 + .041 * ripple;
-  } else {
+  }
+` + (centre ? /* glsl */ `
+  else {
     float bead = jRepeat(abs(q.x) - 39., 78.);
     float depth = abs(vBolton.z);
     float tint = .82 + .09 * wave + ripple * .07;
@@ -203,15 +207,24 @@ const finish = /* glsl */ `
     }
     diffuseColor.rgb *= vec3(.093, .043, .027) * tint;
   }
-`;
+` : '');
 
-export const boltonGlass = reflects(new MeshStandardMaterial({ name: 'gallery-bolton' }), [.105, .065, .042]);
-boltonGlass.customProgramCacheKey = () => 'met-bolton-window';
-boltonGlass.onBeforeCompile = (shader) => {
-  shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>', `
-    #include <begin_vertex>
-    vBolton = vec4(position.x * 240., (1. - position.y) * 432., position.z, uv.x);`);
-  shader.fragmentShader = varying + vitreous + singers + lancets + shader.fragmentShader
-    .replace('#include <color_fragment>', finish)
-    .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = glassRough;');
-};
+/** The pigments and rolled glass are common. Link the frame, instruments and middle light together,
+ * and each flanking light with just its own singer, so none waits for one program containing all three. */
+function light(name: string, panel: 1 | 2 | 3): MeshStandardMaterial {
+  const material = reflects(new MeshStandardMaterial({ name }), [.105, .065, .042]);
+  material.customProgramCacheKey = () => 'met-bolton-window-' + String(panel);
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      vBolton = vec4(position.x * 240., (1. - position.y) * 432., position.z, uv.x);`);
+    shader.fragmentShader = varying + vitreous + (panel === 2 ? music : singers(panel === 1)) + lancets(panel) + shader.fragmentShader
+      .replace('#include <color_fragment>', finish(panel === 2))
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = glassRough;');
+  };
+  return material;
+}
+
+export const boltonGlass = light('gallery-bolton', 2);
+export const jubalGlass = light('gallery-bolton-jubal', 1);
+export const miriamGlass = light('gallery-bolton-miriam', 3);

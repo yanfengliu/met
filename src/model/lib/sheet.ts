@@ -18,3 +18,15 @@ export function sheet<T extends BufferGeometry>(geometry: T): T {
 export function isSheet(geometry: BufferGeometry): boolean {
   return geometry.userData['sheet'] === true;
 }
+
+const closed = new WeakMap<BufferGeometry, BufferGeometry>();
+
+/** A solid whose upright faces are drawn as sheets in other finishes at the same matrix.
+ * Keep the original closed shape for the cut, including its far faces at an oblique view. */
+export function capWithSheets(body: BufferGeometry, whole: BufferGeometry): void {
+  closed.set(body, whole);
+}
+
+export function capGeometry(body: BufferGeometry): BufferGeometry {
+  return closed.get(body) ?? body;
+}

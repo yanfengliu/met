@@ -14,8 +14,8 @@ import { facade, PERNEB, TOMB } from './perneb.js';
 import { CHAPEL, RAEMKAI } from './raemkai.js';
 import { wallWork } from './wall-work.js';
 import { cryptCase } from './crypt-cases.js';
-import { BOLTON, boltonWindow } from './bolton.js';
-import { boltonGlass } from './bolton-glass.js';
+import { BOLTON, boltonPanels } from './bolton.js';
+import { boltonGlass, jubalGlass, miriamGlass } from './bolton-glass.js';
 import { ceramicOf } from './ceramics.js';
 import { furnitureOf } from './furniture.js';
 import { madeOf } from './forms/made.js';
@@ -30,7 +30,8 @@ import { FOOT, PLATFORM, SARDIS } from './sardis-plan.js';
 /** Appleton's organ on the Arms and Armor Court's balcony, which mmw/armor-organ.ts draws round this step's block of its body. */
 export const ORGAN = 503670;
 let organForm: BufferGeometry | undefined;
-let boltonForm: BufferGeometry | undefined;
+let boltonForm: ReturnType<typeof boltonPanels> | undefined;
+const bolton = (): ReturnType<typeof boltonPanels> => boltonForm ??= boltonPanels();
 const organBody = (): BufferGeometry => {
   const b = new MeshBuilder();
   b.box([-0.5, 0, -0.5], [0.5, 0.74, 0.5]);
@@ -94,7 +95,7 @@ export function plainDisplayOf(entry: PlaceholderEntry): Display {
   // The Boltons' window keeps the recorded height and width. Estimate only the depth of the tracery and glazing.
   if (entry.id === BOLTON) {
     const size = entry.sizeFrom.d === 'estimate' ? { ...entry.size, d: .16 } : entry.size;
-    return { entry: { ...entry, size }, form: boltonForm ??= boltonWindow(), finish: boltonGlass };
+    return { entry: { ...entry, size }, form: bolton().whole, finish: boltonGlass };
   }
   if (entry.id === LION_CUB) return { entry, form: lionCub() };
   if (entry.id === RAEMKAI) return { entry, form: canvas(), parts: CHAPEL };
@@ -124,6 +125,10 @@ export function plainDisplayOf(entry: PlaceholderEntry): Display {
 export function piecesOf({ entry, form, parts, bare }: Display, at: Placement): ArtPiece[] {
   const [work, ...stand] = artworkPieces(entry, at, form ?? cryptCase(entry.id));
   if (!work) return stand;
+  if (entry.id === BOLTON) {
+    const { frame, jubal, miriam } = bolton();
+    return [{ ...work, geometry: frame }, { ...work, geometry: jubal, material: jubalGlass }, { ...work, geometry: miriam, material: miriamGlass }, ...stand];
+  }
   return hung([...(parts?.map((part) => ({ ...work, matrix: work.matrix.clone().multiply(part) })) ?? [work]), ...(bare ? [] : stand)]);
 }
 

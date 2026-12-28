@@ -1,6 +1,6 @@
 /**
  * The section cut's cap pass (src/viewer/section-cut.ts): the back faces, in the cut colour, of the pieces the cut passes through, and of no other.
- * Each capped mesh has a stand-in in the pass's own scene that shares its geometry and holds only the instances whose current bounds the plane
+ * Each capped mesh has a stand-in in the pass's own scene that uses its complete geometry and holds only the instances whose current bounds the plane
  * crosses (bottom under it, top over it), chosen again before each draw, so a door's moving leaf is judged where it is. A piece wholly under
  * the cut keeps its own colour however close its faces lie, which the cap's depth bias would otherwise let its back faces beat where the depth
  * buffer is coarse (work unit 1, review 3, U10: the Hunt galleries' 5 cm lead roof under a 27.4 m cut, seen with a near plane of 3 cm).
@@ -9,6 +9,8 @@
  */
 import { InstancedMesh, Scene } from 'three';
 import type { Box3, Material, Object3D } from 'three';
+
+import { capGeometry } from '../model/lib/sheet.js';
 
 /** Whether `object` and every parent it hangs from are visible. */
 function shown(object: Object3D): boolean {
@@ -38,7 +40,7 @@ export class CapPass {
   constructor(capped: readonly InstancedMesh[], private readonly material: Material) {
     this.pairs = capped.map((source) => {
       if (source.geometry.boundingBox === null) source.geometry.computeBoundingBox();
-      const proxy = new InstancedMesh(source.geometry, material, Math.max(1, source.instanceMatrix.count));
+      const proxy = new InstancedMesh(capGeometry(source.geometry), material, Math.max(1, source.instanceMatrix.count));
       proxy.name = `cap:${source.name}`;
       proxy.matrixAutoUpdate = false;
       proxy.renderOrder = Number.MAX_SAFE_INTEGER;

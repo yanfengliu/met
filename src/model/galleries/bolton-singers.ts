@@ -1,6 +1,6 @@
 /** Vitreous paint and silver stain. Jubal pipes in the left light. Miriam inclines her head towards
  * her raised hand and holds a timbrel against the folds of her white gown. Coordinates in bolton.ts. */
-export const singers = /* glsl */ `
+const common = /* glsl */ `
 void jHead(float x, float y, bool man) {
   // Both profiles turn toward the middle light. The veil falls past the curls at Miriam's nape.
   float u = man ? x + 1. + .07 * (y - 249.) : -x - 7. + .31 * (y - 249.);
@@ -65,6 +65,9 @@ void jFold(float a, float shift, bool silk) {
   jLine(silk ? jInk : jLead, pleat, .33);
   jLine(silk ? jPearl : jRose, pleat - 1.34, .65);
 }
+`;
+
+const jubal = /* glsl */ `
 void jBoot(float x, float y, bool nearLeg) {
   float shin = nearLeg ? jStroke(x, y, 7.8, 347., 5.6, 375.) : jStroke(x, y, -10., 344., -19., 378.);
   float thigh = nearLeg ? jStroke(x, y, 10., 318., 8., 349.) : jStroke(x, y, -5., 317., -10., 344.);
@@ -138,7 +141,9 @@ void jPipe(float x, float y) {
     if (grip < 0.) jLine(jInk, jRepeat(y + .31 * u, 2.42), .4);
   }
 }
+`;
 
+const miriam = /* glsl */ `
 void jMiriam(float x, float y) {
   if (y > 367.) {
     jPane(jRuby, jStroke(x, y, -10., 374., -16., 379.) - 2.68);
@@ -197,13 +202,12 @@ void jMiriam(float x, float y) {
   jPane(jSkin, jDisc(x - 11., y - 296., 3.8, 3.48));
   jLine(jUmber, jStroke(x, y, 8., 296., 11.3, 296.), .58);
 }
+`;
 
-void jSinger(float x, float y, bool man) {
-  if (y > 251.) {
-    if (man) jJubal(x, y);
-    else jMiriam(x, y);
-  }
-  if (y < 272.) jHead(x, y, man);
-  if (man && y > 251. && y < 297.) jPipe(x, y);
+export const singers = (man: boolean): string => common + (man ? jubal : miriam) + /* glsl */ `
+void jSinger(float x, float y) {
+  if (y > 251.) ${man ? 'jJubal' : 'jMiriam'}(x, y);
+  if (y < 272.) jHead(x, y, ${String(man)});
+  ${man ? 'if (y > 251. && y < 297.) jPipe(x, y);' : ''}
 }
 `;

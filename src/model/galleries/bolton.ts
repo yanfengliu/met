@@ -3,11 +3,11 @@
  * into the tracery round the instruments. Coordinates read from DP214425, straightened to 240 by 432, down from
  * the apex and across from the centre. The recorded metres are applied by piecesOf. See docs/research/galleries.md.
  */
-import { Vector3 } from 'three';
-import type { BufferGeometry } from 'three';
+import { BufferGeometry, Vector3 } from 'three';
 
 import { MeshBuilder } from '../lib/builder.js';
 import type { V2 } from '../lib/builder.js';
+import { capWithSheets, sheet } from '../lib/sheet.js';
 
 export const BOLTON = 7874;
 type Loop = readonly V2[];
@@ -64,4 +64,27 @@ export function boltonWindow(): BufferGeometry {
   const uv = form.getAttribute('uv');
   tags.forEach((part, i) => uv.setXY(i, part, 0));
   return form;
+}
+
+/** Only the two upright painted faces of each outer lancet stand apart. Keep the reveals in the
+ * frame, whose crossings along vertical lines are unchanged. All three share the original vertices. */
+export function boltonPanels(): Record<'whole' | 'frame' | 'jubal' | 'miriam', BufferGeometry> {
+  const whole = boltonWindow();
+  const { index } = whole;
+  if (!index) throw new Error('Missing window triangles.');
+  const pane = whole.getAttribute('uv');
+  const part = (panel: 1 | 2 | 3): BufferGeometry => {
+    const form = new BufferGeometry();
+    form.name = whole.name + '-' + String(panel);
+    for (const key of ['position', 'normal', 'uv']) form.setAttribute(key, whole.getAttribute(key));
+    const corners: number[] = [];
+    for (let i = 0; i < index.count; i += 3) {
+      const id = pane.getX(index.getX(i));
+      if ((id === 1 || id === 3 ? id : 2) === panel) corners.push(index.getX(i), index.getX(i + 1), index.getX(i + 2));
+    }
+    return form.setIndex(corners);
+  };
+  const frame = part(2);
+  capWithSheets(frame, whole);
+  return { whole, frame, jubal: sheet(part(1)), miriam: sheet(part(3)) };
 }
