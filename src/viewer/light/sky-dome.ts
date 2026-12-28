@@ -61,7 +61,9 @@ export function skyDome(clear: Texture | null, clouds: Texture | null, toSun: Ve
     toneMapped: true,
     uniforms: {
       clear: { value: clear },
-      clouds: { value: clouds },
+      cloudPreview: { value: clouds },
+      clouds: { value: null },
+      cloudShare: { value: 0 },
       covered: { value: clouds === null ? 0 : 1 },
       sunColour: { value: new Color(...SUN_LIGHT) },
       toSun: { value: toSun.clone().normalize() },
@@ -77,7 +79,9 @@ export function skyDome(clear: Texture | null, clouds: Texture | null, toSun: Ve
       }`,
     fragmentShader: /* glsl */ `
       uniform sampler2D clear;
+      uniform sampler2D cloudPreview;
       uniform sampler2D clouds;
+      uniform float cloudShare;
       uniform float covered;
       uniform vec3 sunColour;
       uniform vec3 toSun;
@@ -86,6 +90,21 @@ export function skyDome(clear: Texture | null, clouds: Texture | null, toSun: Ve
       varying vec3 vDirection;
       #include <fog_pars_fragment>
       ${skyPlace}
+      vec4 previewAt(vec2 at) {
+        // The reflection maps and mirrors keep the original small picture (./frame-shader.ts).
+        if (toneMappingExposure == 0.) return textureLod(cloudPreview, at, 0.);
+        vec2 a = .3 / vec2(textureSize(cloudPreview, 0));
+        vec2 b = vec2(a.x, -a.y);
+        return .25 * (textureLod(cloudPreview, at + a, 0.) + textureLod(cloudPreview, at - a, 0.)
+                    + textureLod(cloudPreview, at + b, 0.) + textureLod(cloudPreview, at - b, 0.));
+      }
+      vec4 cloudAt(vec2 at) {
+        if (cloudShare >= 1.) return textureLod(clouds, at, 0.);
+        vec4 small = previewAt(at);
+        if (cloudShare <= 0.) return small;
+        // Both pictures carry premultiplied light and opacity along the same ray.
+        return mix(small, textureLod(clouds, at, 0.), cloudShare);
+      }
       void main() {
         vec3 d = normalize(vDirection);
         vec2 at = skyPlace(d);
@@ -94,7 +113,7 @@ export function skyDome(clear: Texture | null, clouds: Texture | null, toSun: Ve
         float toward = max(dot(d, toSun), 0.);
         vec3 disc = sunColour * (${DISC.toFixed(1)} * smoothstep(.99996, .99999, toward) + .35 * pow(toward, 1800.) + .05 * pow(toward, 90.));
         if (covered > .5) {
-          vec4 cloud = textureLod(clouds, at, 0.);
+          vec4 cloud = cloudAt(at);
           light = light * (1. - cloud.a) + cloud.rgb;
           disc *= 1. - cloud.a;
         }
@@ -120,10 +139,12 @@ export function skyDome(clear: Texture | null, clouds: Texture | null, toSun: Ve
   return dome;
 }
 
-/** Gives the dome another picture of the clouds. */
-export function showClouds(dome: Mesh, clouds: Texture): void {
+/** Gives the dome the completed picture and its share of the sky. Release the preview with its target. */
+export function showClouds(dome: Mesh, clouds: Texture, share: number): void {
   const { uniforms } = dome.material as ShaderMaterial;
   if (uniforms['clouds']) uniforms['clouds'].value = clouds;
+  if (uniforms['cloudShare']) uniforms['cloudShare'].value = share;
+  if (share === 1 && uniforms['cloudPreview']) uniforms['cloudPreview'].value = null;
 }
 
 /** A scene of the sky over the plain ground, for the reflection map: `dome`'s own material, asked for its ground while `draw` runs. */

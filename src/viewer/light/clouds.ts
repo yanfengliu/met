@@ -4,7 +4,7 @@
  * sky (./daylight.ts). A small picture comes first and the large one follows in slices, so that no frame waits. Limits: they stand still, as they would seem to over a
  * visit's first minute, and throw no shadow on the ground. Compared with the skies of exterior-images.md #1 and #70.
  */
-import { ClampToEdgeWrapping, GLSL3, HalfFloatType, LinearFilter, Mesh, NoBlending, OrthographicCamera, PlaneGeometry, RGBAFormat, RepeatWrapping, Scene, ShaderMaterial, Vector2, Vector3, WebGLRenderTarget } from 'three';
+import { ClampToEdgeWrapping, GLSL3, HalfFloatType, LinearFilter, MathUtils, Mesh, NoBlending, OrthographicCamera, PlaneGeometry, RGBAFormat, RepeatWrapping, Scene, ShaderMaterial, Vector2, Vector3, WebGLRenderTarget } from 'three';
 import type { Texture, WebGLRenderer } from 'three';
 
 import { SUN_LIGHT } from './daylight.js';
@@ -13,6 +13,8 @@ const QUICK = [1024, 256] as const;
 const WHOLE = [4096, 1024] as const;
 /** The large picture is painted in this many upright slices, one a frame: some 50 ms in all on an RTX 4090, so a card forty times slower still draws on. */
 const SLICES = 64;
+/** Bring in the fine edges over these frames, starting with the last slice. */
+const FADE_FRAMES = 10;
 /** Where in the endless field of heaps the museum stands, in kilometres: chosen by eye among some thirty, with blue behind the front's cresting and heaps to either side. */
 const SHIFT = [-30.1, -22.1] as const;
 
@@ -245,6 +247,7 @@ export class Clouds {
   private readonly quick = target(QUICK);
   private readonly whole = target(WHOLE);
   private slice = 0;
+  private fade = 0;
 
   constructor(toSun: Vector3) {
     this.material = new ShaderMaterial({
@@ -258,7 +261,8 @@ export class Clouds {
     this.scene.add(sheet);
   }
 
-  get done(): boolean { return this.slice >= SLICES; }
+  get done(): boolean { return this.fade === FADE_FRAMES; }
+  get share(): number { return MathUtils.smoothstep(this.fade, 0, FADE_FRAMES); }
 
   /** Has the graphics card start linking the painter's program, the page's slowest, for the target bound now (../startup.ts). */
   link(renderer: Pick<WebGLRenderer, 'compile'>): void {
@@ -277,16 +281,19 @@ export class Clouds {
     return this.quick.texture;
   }
 
-  /** Paints the next slice of the large picture, or all that is left; returns the picture once it is whole, and null until then. */
+  /** Paints one slice, then returns the complete picture each frame its share changes. A still picture finishes both at once. */
   next(renderer: WebGLRenderer, all = false): Texture | null {
     if (this.done) return null;
-    const last = all ? SLICES : this.slice + 1;
-    const [width] = WHOLE;
-    this.paint(renderer, this.whole, Math.floor((this.slice * width) / SLICES), Math.floor((last * width) / SLICES));
-    this.slice = last;
-    if (last < SLICES) return null;
-    this.material.dispose();
-    this.quick.dispose();
+    if (this.slice < SLICES) {
+      const last = all ? SLICES : this.slice + 1;
+      const [width] = WHOLE;
+      this.paint(renderer, this.whole, Math.floor((this.slice * width) / SLICES), Math.floor((last * width) / SLICES));
+      this.slice = last;
+      if (last < SLICES) return null;
+      this.material.dispose();
+    }
+    this.fade = all ? FADE_FRAMES : this.fade + 1;
+    if (this.fade === FADE_FRAMES) this.quick.dispose();
     return this.whole.texture;
   }
 

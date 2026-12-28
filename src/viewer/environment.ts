@@ -74,7 +74,7 @@ export interface Environment {
   readonly field: LightField;
   /** Paints more of the clouds, or all the rest of them; says whether the sky now looks different. */
   readonly paintClouds: (all: boolean) => boolean;
-  /** Whether the clouds are painted to the end; the sky shows a small picture of them until then. */
+  /** Whether the large picture has fully replaced the small one, ready for the avenue mirror. */
   readonly skyWhole: () => boolean;
   readonly groundY: number;
   /**
@@ -146,8 +146,9 @@ export function createEnvironment(renderer: WebGLRenderer, scene: Scene, bounds:
   ground.receiveShadow = true;
   scene.add(ground);
   const paintClouds = (all: boolean): boolean => {
-    const whole = clouds?.next(renderer, all) ?? null;
-    if (whole !== null) showClouds(sky, whole);
+    if (!clouds) return false;
+    const whole = clouds.next(renderer, all);
+    if (whole !== null) showClouds(sky, whole, clouds.share);
     return whole !== null;
   };
   return { sky, clearSky, ground, sun, shadows, field, paintClouds, skyWhole: () => clouds?.done ?? true, groundY, steel };
