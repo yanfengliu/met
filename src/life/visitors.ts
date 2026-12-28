@@ -22,6 +22,7 @@ import { LIVE, RODS, ROW } from './draw/material.js';
 import { Cloths, People } from './draw/people.js';
 import { girthsOf, writeShade } from './draw/shade.js';
 import type { Girths } from './draw/shade.js';
+import { showReaches } from './draw/tickets.js';
 import { Meeting } from './meeting.js';
 import { museumPlan } from './plan.js';
 import { Poser } from './rig/pose.js';
@@ -253,6 +254,7 @@ export class Visitors {
     this.wasHeld = m.held === true;
     this.lastShare = share;
     if (!this.turned(m) && !moved) return 'none';
+    showReaches(crowd.people, share);
     const had = this.drawn.some((v) => v > 0), any = this.look(m, share), { level } = this.levels;
     this.triangles = this.levels.choose(this.size);
     this.drawn.fill(0);

@@ -12,6 +12,7 @@ import { seededRandom } from '../lib/organic.js';
 import { textureUniform } from '../texture-uniform.js';
 import { deskScreens, paperMap } from './desk-map.js';
 import { pruned } from './hall-build.js';
+import { TICKETS } from './hall-dims.js';
 import { gleaming } from './hall-gleam.js';
 import { pictures, type Cell } from './hall-pictures.js';
 import { dishes } from './stair-dishes.js';
@@ -138,26 +139,28 @@ function guides(ctx: Ink): void {
   });
 }
 
-/** A kiosk's screen: white type on magenta (P1). */
+/** P1 shows five magenta screens. On the one in use a darker strip sits above a light panel. The actual ticket prompts are our own. */
 function screen(ctx: Ink): void {
-  on(ctx, SCREEN, '#a832d6', (w, h) => {
-    const wash = ctx.createLinearGradient(0, 0, w * 0.4, h);
-    wash.addColorStop(0, '#7a22cf');
-    wash.addColorStop(0.55, '#bb22c4');
-    wash.addColorStop(1, '#d62f92');
+  on(ctx, SCREEN, '#b024c0', (w, h) => {
+    const wash = ctx.createLinearGradient(0, 0, w * .25, h);
+    wash.addColorStop(0, '#9c21bd');
+    wash.addColorStop(.5, '#b818ba');
+    wash.addColorStop(1, '#d02387');
     ctx.fillStyle = wash;
     ctx.fillRect(0, 0, w, h);
-    lines(ctx, `bold 46px ${SANS}`, '#ffffff', 26, 92, 0, ['Tickets']);
-    lines(ctx, `21px ${SANS}`, '#ffffff', 28, 134, 28, ['Welcome.', 'Touch to begin.']);
-    ['Adults', 'Seniors', 'Students', 'Members'].forEach((text, k) => {
-      const y = 206 + 50 * k;
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
-      ctx.fillRect(26, y, w - 52, 40);
-      lines(ctx, `20px ${SANS}`, '#ffffff', 40, y + 27, 0, [text]);
+    lines(ctx, `bold 17px ${SANS}`, '#ffffff', 24, 42, 0, ['THE MET']);
+    lines(ctx, `bold 46px ${SANS}`, '#ffffff', 21, 103, 0, ['Tickets']);
+    lines(ctx, `21px ${SANS}`, '#ffffff', 23, 144, 27, ['Welcome to the museum']);
+    ['Get tickets', 'Members', 'Groups'].forEach((text, k) => {
+      const y = 237 + 63 * k;
+      ctx.fillStyle = 'rgba(68, 0, 94, 0.32)';
+      ctx.fillRect(22, y, w - 44, 56);
+      lines(ctx, `bold 21px ${SANS}`, '#ffffff', 39, y + 34, 0, [text]);
+      lines(ctx, `26px ${SANS}`, '#ffffff', w - 54, y + 35, 0, ['›']);
     });
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(26, 430, w - 52, 46);
-    lines(ctx, `bold 22px ${SANS}`, '#a02fc0', w / 2 - 28, 460, 0, ['Start']);
+    ctx.fillRect(22, 444, w - 44, 2);
+    lines(ctx, `18px ${SANS}`, '#ffffff', 24, 478, 0, ['The Met Fifth Avenue']);
   });
 }
 
@@ -347,8 +350,11 @@ const inside = (c: Cell): string => `all(greaterThan(vMapUv, ${uv(c.x, c.y + c.h
  * half matt: what a whole one mirrors on this page is the sky (src/viewer/light/field-shader.ts), and a brass foot in the hall sees none.
  */
 export const print = withSheet(new MeshStandardMaterial({ name: 'huntHallPrint', map: sheet, vertexColors: true, roughness: 0.55 }));
+/** For each screen, how far a hand has reached and whether a fingertip is on it. The sheet stays fixed through every change. */
+export const atScreen = new Float32Array(2 * TICKETS.count);
 print.onBeforeCompile = (shader) => {
-  shader.fragmentShader = shader.fragmentShader
+  shader.uniforms['atScreen'] = { value: atScreen };
+  shader.fragmentShader = `uniform vec2 atScreen[${String(TICKETS.count)}];\n` + shader.fragmentShader
     .replace('#include <metalnessmap_fragment>', /* glsl */ `
       #include <metalnessmap_fragment>
       #ifdef USE_MAP
@@ -365,8 +371,19 @@ print.onBeforeCompile = (shader) => {
           totalEmissiveRadiance += diffuseColor.rgb;
           diffuseColor.rgb *= .2;
         } else if (${inside(SCREEN)}) {
-          totalEmissiveRadiance += diffuseColor.rgb * .13;
-          diffuseColor.rgb *= .25;
+          // The dark heading and light controls on the screen in use (P1). The top button lights at contact.
+          int kiosk = int(round((vHallPlace.x - ${TICKETS.first.toFixed(2)}) / ${TICKETS.spacing.toFixed(2)}));
+          vec2 held = atScreen[clamp(kiosk, 0, ${String(TICKETS.count - 1)})];
+          vec2 sheet = (vec2(vMapUv.x, 1. - vMapUv.y) * vec2(${SHEET.width.toFixed(1)}, ${SHEET.height.toFixed(1)})) - vec2(${SCREEN.x.toFixed(1)}, ${SCREEN.y.toFixed(1)});
+          float ink = smoothstep(.07, .9, diffuseColor.g);
+          bool heading = sheet.y < 166.;
+          bool button = sheet.x > 22. && sheet.x < ${(SCREEN.w - 22).toFixed(1)} && sheet.y > 237. && sheet.y < 293.;
+          vec3 panel = heading ? vec3(.012, .018, .09) : (button ? vec3(.29, .01, .4) : vec3(.46, .52, .68));
+          if (button) panel = mix(panel, vec3(.68, .007, .098), held.y);
+          vec3 readout = mix(panel, heading || button ? vec3(1.) : vec3(.018, .012, .045), ink);
+          diffuseColor.rgb = mix(diffuseColor.rgb, readout, held.x);
+          totalEmissiveRadiance += diffuseColor.rgb * .055;
+          diffuseColor.rgb *= .20;
         }
       #endif`);
 };
