@@ -334,9 +334,15 @@ At 84702ac each small case card keeps the tone of its actual print when seen acr
 
 The stands in the American Wing could borrow another stone's surface according to draw order. At 1184af7 plaster and granite share the same program and use different settings on each draw. The grain is visible on the granite under Ruth and the two memorials. Across 12 comparisons the Greek works and Nydia held their previous appearance. Other stands can change behind them. At c135c85 the page requests the sky and both missing kinds of shadow in advance. Three late requests fell to zero. The program trials, including an alternate request order on the two smaller screens, covered 1600 by 900, 1280 by 720 and 390 by 844. With moving visitors off, all three kept the opening still across an early choice of Dendur, its cancellation and the arrival of the programs held back for the test. In a separate run the fountain varied by one level in two pixels before any of those programs arrived. [Review 11](reviews/11_implementation.md) covers these changes. At 7560618 the tests check the named finishes and both timing marks.
 
+### Finishes and the American Wing window
+
+At 0dbe14a the indoor limestone keeps its grain and joints without the carving and weathering of the front. At dcfcb02 the bronze doors and their frames share a program, as do the dark windows and fanlights. At 3879c7e the trees, paths and planting beds share programs within each family. At c3a300b the two granite finishes at Dendur reflect the temple and gate. Only the floor reflects the rest of the room. The traces of the two trial builds gave identical positions, colours and lamps for the lighting calculation. On 15 comparisons after the second change and 24 after the fourth, seven pixels in the first set and 25 in the second differed by one level in a channel.
+
+In a cold browser the four changes together cut the programs requested for opening from 103 to 92 and the later ones from 73 to 72. The counts include the shadows and sky. One later program for the Bolton window often held back the rest of the visit by several seconds. At 463c785 the three lancets have separate programs. Selecting any of them still opens the record for *Jubal and Miriam*, object 7874. The 16.6 m cut crossed all three and their posts. The seven before and after views agreed within one level. [Review 12](reviews/12_implementation.md) covers the tests and an unresolved pause when moving.
+
 ## Outcome
 
-The merged model and rebaked light are on main. [Review 10](reviews/10_implementation.md) and [review 11](reviews/11_implementation.md) cover the latest corrections. The published version is 8fbe2b3. Verification of the next release is open. The daylit arch and the first usable frame still miss their original targets.
+The five changes in [review 12](reviews/12_implementation.md) are on main. The window split needs another lighting calculation. The published version is 8fbe2b3. Verification of the next release is open. The daylit arch and the first usable frame still miss their original targets.
 
 ## Resuming
 
