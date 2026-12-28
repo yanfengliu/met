@@ -80,5 +80,6 @@ export function meetEyes(bones: Float32Array, at: number, row: number, figure: F
   const u = bones[at] ?? 0, v = bones[at + 1] ?? 0;
   bones[at] = u + weight * (limit(mm * toward(bones, a, x, y, z), -4.6, 4.6) - u);
   bones[at + 1] = v + weight * (limit(mm * toward(bones, a + 1, x, y, z), -4.1, 3.5) - v);
-  bones[at + 4] = weight * (figure === 'man' ? 0.0315 : 0.0315 * 0.945) * scale * mm;
+  const prior = bones[at + 4] ?? 0;
+  bones[at + 4] = prior + weight * ((figure === 'man' ? 0.0315 : 0.0315 * 0.945) * scale * mm - prior);
 }

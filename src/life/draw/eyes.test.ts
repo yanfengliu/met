@@ -185,3 +185,22 @@ it('follows the face after the listener leans forward on the steps', () => {
   expect(look.angleTo(friend.mid.sub(person.mid))).toBeLessThan(0.06);
   expect(pair[SKIN + 4]).toBeGreaterThan(0.5);
 });
+
+it('blends a near gaze toward a face without dropping convergence at the edge of a glance', () => {
+  // Identical head frames 0.6 m apart. A passer-by moves through the edge of the gaze.
+  const data = new Float32Array(2 * SKIN + 8), at = 2 * SKIN, separation = 0.6;
+  const first = B.head * 12, second = SKIN + first;
+  for (const a of [first, second]) data[a] = data[a + 5] = data[a + 10] = 1;
+  const trace: number[] = [];
+  for (let k = 0; k <= 50; k++) {
+    const toward = 0.5 + k * 0.008;
+    data[second + 3] = separation * Math.sqrt(1 - toward * toward);
+    data[second + 11] = separation * toward;
+    data[at + 4] = 0.95;
+    meetEyes(data, at, 0, 'man', SKIN, 'man');
+    trace.push(data[at + 4] ?? 0);
+  }
+  expect(trace[0]).toBeCloseTo(0.95);
+  expect(trace.at(-1)).toBeCloseTo(12 * 0.0315 / separation);
+  for (let k = 1; k < trace.length; k++) expect(Math.abs((trace[k] ?? 0) - (trace[k - 1] ?? 0))).toBeLessThan(0.025);
+});

@@ -1,7 +1,15 @@
 /** Exercise the page's crowd without a graphics context. Mesh data is immaterial here, but the poses, doors and ground marks are real. */
-import { InstancedBufferGeometry, Mesh, PerspectiveCamera } from 'three';
+import { DataTexture, InstancedBufferGeometry, Matrix4, Mesh, PerspectiveCamera, ShaderLib, Vector3 } from 'three';
+import type { WebGLProgramParametersWithUniforms } from 'three';
 import { describe, expect, it, vi } from 'vitest';
+import { noRenderer } from '../build/testing.js';
+import { headFrame } from './body/head.js';
+import { company } from './cast/company.js';
+import { FACES } from './cast/faces.js';
+import { LIVE, ROW } from './draw/material.js';
+import { B } from './rig/skeleton.js';
 import { Visitors } from './visitors.js';
+import { figureOf } from './wear/figures.js';
 
 function scene(): { camera: PerspectiveCamera; steps: number; share: number; height: number; cut: null } {
   const camera = new PerspectiveCamera(45, 16 / 9, 0.1, 500);
@@ -18,6 +26,16 @@ function marks(life: Visitors): Float32Array {
 }
 
 const parts = Promise.resolve({ names: [], pictures: [], meshes: [] });
+
+/** Read what the body shader receives after the frame has posed both visitors. */
+function boneTable(life: Visitors): Float32Array {
+  const body = life.materials.find((m) => m.name === 'visitors');
+  const shader = { ...ShaderLib.standard, uniforms: {} } as WebGLProgramParametersWithUniforms;
+  body?.onBeforeCompile(shader, noRenderer);
+  const texture: unknown = shader.uniforms.uBones?.value;
+  if (!(texture instanceof DataTexture) || !(texture.image.data instanceof Float32Array)) throw new Error('Missing visitor bone table');
+  return texture.image.data;
+}
 
 describe('visitors in the frame', () => {
   // At step 70 a north-door party is leaving in the first crowd and arriving in the second.
@@ -40,6 +58,57 @@ describe('visitors in the frame', () => {
       expect(life.frame(m)).toBe('none');
     },
   );
+
+  it('keeps sight of a seated companion in the drawn pose, on hold and after restart', async () => {
+    const life = new Visitors(31, null, parts), { members } = company();
+    const near = { ...scene(), height: 2304, held: true, share: 1 };
+    await parts;
+    let time = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => time);
+    try {
+      // Let the entrance fade finish below the section cut without posing the whole crowd on every frame.
+      for (let k = 0; k < 50; k++) {
+        time += 50;
+        life.frame({ ...near, cut: -1 });
+      }
+      expect(life.settled).toBe(true);
+      const bones = boneTable(life), live = 42 * ROW + LIVE * 4;
+      const head = (id: number): Matrix4 => {
+        const at = id * ROW + B.head * 12;
+        return new Matrix4().fromArray([...bones.subarray(at, at + 12), 0, 0, 0, 1]).transpose();
+      };
+      const eyes = (id: number): Vector3 => {
+        const member = members[id];
+        if (!member) throw new Error('Missing seated visitor');
+        const { eyes: centre, scale } = headFrame(figureOf(FACES[member.guise.face].figure).body);
+        return new Vector3().fromArray(centre).add(new Vector3(0, 0, 0.056 * scale)).applyMatrix4(head(id));
+      };
+      // At step 381 visitor 41 leans forward. The gaze should pass within 6 cm of the bridge of the nose.
+      life.frame({ ...near, steps: 381 });
+      const target = eyes(41).sub(eyes(42)), x = (bones[live] ?? 0) / 12, y = (bones[live + 1] ?? 0) / 12;
+      const gaze = new Vector3(x, y, Math.sqrt(1 - x * x - y * y)).transformDirection(head(42));
+      expect(target.length()).toBeGreaterThan(0.3);
+      expect(gaze.angleTo(target)).toBeLessThan(Math.atan2(0.06, target.length()));
+      expect(bones[live + 4]).toBeGreaterThan(0.5);
+      const pair = (): number[][] => [41, 42].map((id) => {
+        const at = id * ROW + LIVE * 4;
+        return [...head(id).elements, ...bones.subarray(at, at + 5)];
+      });
+      const held = pair();
+      expect(life.frame(near)).toBe('none');
+      life.frame({ ...near, height: near.height + 1 });
+      expect(pair()).toEqual(held);
+
+      // At 26–52 pixels per metre these neighbours take turns to move. One head must keep its drawn pose.
+      life.frame({ ...near, height: 1260, held: false, steps: 1 });
+      expect(pair().filter((pose, i) => pose.every((v, j) => v === held[i]?.[j]))).toHaveLength(1);
+      life.restart();
+      life.frame({ ...near, steps: 381 });
+      expect(pair()).toEqual(held);
+    } finally {
+      clock.mockRestore();
+    }
+  });
 
   it('poses even the distant feet on a single step and restores the first picture on restart', async () => {
     const life = new Visitors(1, null, parts), m = scene();
