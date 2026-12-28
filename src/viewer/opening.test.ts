@@ -7,15 +7,20 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, Matrix4, Ray, Vector3 } from 'three';
 import type { InstancedMesh, Material } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { folds } from '../build/detail.js';
 import { SEQUENCE } from '../build/sequence.js';
 import { random } from '../build/testing.js';
 import { Timeline } from '../build/timeline.js';
+import { Loading } from '../ui/loading.js';
+import * as builder from './first-model.js';
+import { Helpers } from './helpers.js';
 import { opens, opensStep } from './opening.js';
-import { windowPrograms } from './page-model.js';
+import { pageModel } from './page-model.js';
 import { DEFAULT_PRESET, presetById, resolvePreset } from './presets.js';
+import { parseQuery } from './query.js';
+import type { Boot } from './viewer.js';
 
 interface Batch { readonly step: string; readonly mesh: InstancedMesh; readonly material: Material }
 
@@ -80,8 +85,23 @@ const late = ({ step, material }: Batch): boolean => !opens(step, material);
 const told = ({ step, material }: Batch): string => `${material.name} of ${step}`;
 
 describe('the opening view', () => {
-  it('links the actual room and canvas programs behind the windows, with the right instance colours', () => {
-    const programs = windowPrograms();
+  it('requests the room and canvas programs with the right instance colours before building any step', async () => {
+    // Stop at the start of step collection and reuse the timeline built for the rays.
+    const build = vi.spyOn(builder, 'firstModel').mockResolvedValue(timeline);
+    const drawn = vi.fn<Boot['drawn']>();
+    const unused = (): never => { throw new Error('Unexpected work before the first step'); };
+    const helpers = new Helpers(0, unused, unused);
+    vi.stubGlobal('document', { getElementById: () => null });
+    try {
+      await pageModel(SEQUENCE, parseQuery(''), helpers, drawn, new Loading());
+      expect(drawn).toHaveBeenCalledBefore(build);
+    } finally {
+      build.mockRestore();
+      vi.unstubAllGlobals();
+      helpers.dismiss();
+    }
+    const [pieces = [], waits] = drawn.mock.calls[0] ?? [];
+    const programs = [...pieces].filter((piece) => !waits?.(piece));
     expect(programs.map((p) => p.material.name).sort()).toEqual(['gallery-canvas', 'gallery-room']);
     for (const { material, colour } of programs) {
       const behind = batches.filter((b) => b.material === material && !opensStep(b.step));

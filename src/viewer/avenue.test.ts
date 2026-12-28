@@ -2,12 +2,15 @@
  * The museum's surroundings as the page draws them (./avenue.ts), without a page: what the layer costs from the dearest places, what it leaves out for a
  * section, a floor's plan and a room without a window, and when it asks for a new picture. How it looks: the shots. Its plans: the tests in src/planting/.
  */
-import { Frustum, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh, PerspectiveCamera, Scene, Sphere, Vector3 } from 'three';
-import type { Material, Object3D } from 'three';
+import { Frustum, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh, PerspectiveCamera, Scene, ShaderLib, Sphere, Vector3 } from 'three';
+import type { Material, Object3D, WebGLProgramParametersWithUniforms } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { noRenderer } from '../build/testing.js';
 import { Timeline } from '../build/timeline.js';
 import { CROSS_STREETS_X, CROSS_STREET_HALF_WIDTH, EAST_LINE_Z, roadY, walkEastY } from '../model/site/ground.js';
 import { plaza2014Steps } from '../model/site/index.js';
+import { siteMaterials } from '../model/site/materials.js';
+import { parkTreesStep } from '../model/site/park.js';
 import { GROVE_PLANTS } from '../model/site/plaza-trees.js';
 import { FRONTS, cityPlan } from '../planting/city-plan.js';
 import { grow } from '../planting/grow.js';
@@ -17,6 +20,9 @@ import { indoors, outlook } from '../planting/outlook.js';
 import { LEAVES } from '../planting/presence.js';
 import { GROVE_PLANES } from '../planting/species.js';
 import { Avenue } from './avenue.js';
+import { FloorMode } from './floor-mode.js';
+import { FloorView } from './floor-view.js';
+import { floorById } from './floors.js';
 import { SectionCut } from './section-cut.js';
 
 /** The brief for the layer: at most this much drawn from any one place. */
@@ -147,14 +153,26 @@ describe('what the layer draws', () => {
   });
 
   it('leaves the ground and the model’s own trees in a section, without the city, the street and the trees outside the model', () => {
-    const avenue = new Avenue(new SectionCut(), grown);
+    const cut = new SectionCut();
+    const avenue = new Avenue(cut, grown);
+    const park = new Timeline([parkTreesStep]);
+    new Scene().add(park.root, avenue);
+    const floors = new FloorMode(cut, () => new FloorView(park.steps, (i) => park.restingPieces(i)));
     const view = camera(new Vector3(-9, 200, 60), new Vector3(-9, 0, -20), 45);
-    const whole = names(drawn(avenue, view));
-    expect(LEAVES.parkFar.value).toBe(0);
+    // Link once, as the page does. Updating LEAVES alone cannot bring back a crown whose shader took a constant.
+    expect(park.materials.has(siteMaterials.crownPark)).toBe(true);
+    const shader = { ...ShaderLib.standard, uniforms: {} } as WebGLProgramParametersWithUniforms;
+    siteMaterials.crownPark.onBeforeCompile(shader, noRenderer);
+    const massFar = shader.uniforms['massFar'];
+    expect(massFar).toBe(LEAVES.parkFar);
+    expect(shader.uniforms['leavesShown']).toBe(LEAVES.shown);
+    const whole = names(drawn(avenue, view, cut.enabled));
+    expect(massFar?.value).toBe(0);
     for (const name of ['land', 'houses', 'far-trees', 'cars-shade']) expect(whole).toContain(name);
-    const left = drawn(avenue, view, true);
+    cut.set(true, 24);
+    const left = drawn(avenue, view, cut.enabled);
     // Where the cards fade out, the model's own park trees need their crowns back.
-    expect(LEAVES.parkFar.value).toBe(1);
+    expect(massFar?.value).toBe(1);
     expect(LEAVES.shown.value).toBe(1);
     expect(names(left)).toContain('land');
     expect(names(left).filter((n) => /^(houses|water-tanks|far-|cars-|signal|street-stems|ring-stems|lawn)/.test(n))).toEqual([]);
@@ -163,8 +181,20 @@ describe('what the layer draws', () => {
       expect(crowns, `planes of shape ${String(k)}`).toBeGreaterThan(0);
       expect(crowns, `planes of shape ${String(k)}`).toBeLessThanOrEqual(GROVE_PLANTS.filter((p) => p.shape === k).length);
     });
-    drawn(avenue, view);
-    expect(LEAVES.parkFar.value).toBe(0);
+    cut.set(false, 24);
+    drawn(avenue, view, cut.enabled);
+    expect(massFar?.value).toBe(0);
+
+    // The roof garden's cut clears every park crown. All restores the far trees and the uncut view.
+    const roof = floorById('roof-garden');
+    if (!roof) throw new Error('Missing roof garden floor');
+    floors.show(roof);
+    expect(floors.hidden).toBe(0);
+    expect(names(drawn(avenue, view, cut.enabled))).not.toContain('far-trees');
+    expect(massFar?.value).toBe(1);
+    floors.show(null);
+    expect(names(drawn(avenue, view, cut.enabled))).toContain('far-trees');
+    expect(massFar?.value).toBe(0);
   });
 
   it('clips the Cantor leaves with the roof without trimming the plaza trees', () => {
