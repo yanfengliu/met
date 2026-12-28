@@ -352,9 +352,19 @@ Two works in cases behind the Great Hall’s north wall cost 11,499 detailed tri
 
 At 96f9d66 the bill of Thoth in [Gallery 137](../../research/galleries.md#the-sandstone-block-in-gallery-137) clears the arm, the fingers meet the palms, and the sides reach the chipped edge. The first attempt to hide a split beneath the emperor’s neck made it too short. The shorter taper at 6e498a8 keeps the raised profile. All 81 focused tests, type checking and lint passed. The regenerated tables keep 81,328 distant triangles. In other rooms the root mean square colour change before lighting was 0.48 of a level out of 255. The automatic placement would have removed the shears, so the six arranged by hand remain. [Review 14](reviews/14_implementation.md) covers the gallery and the sight lines.
 
+### Lighting and the development server
+
+The field at 0ebb165 uses 224 rays, six bounces and twenty threads. At three points on the route with the doors closed the drops are 2.22 and 10.21. [Review 15](reviews/15_implementation.md) covers the ratios, camera and entrance. [Review 16](reviews/16_implementation.md) covers the wait for the first picture. [Review 17](reviews/17_implementation.md) records why the smaller count of requests did not justify changing the development server. The last full check of 18de9e2 passed the unit tests, typecheck, lint and production build and 183 of the 186 browser cases. All three timeouts passed in a separate group. The time limits stand.
+
+### Visitors on the steps and in the Great Hall
+
+The owner asked for more realistic people and named SF, Airport and Night City. The comparison was with their local renders. SF showed eyelid coverage and faces turned to one another. In the Airport cabin, hats, glasses, bags and hair keep the passengers distinct even between rows of seats. In Night City a reader leans toward the book and a pair of friends stand at different angles. These are visual references. The museum still makes its figures in code.
+
+Use seed 31 and step 381, camera `5.65,2.10,21.06,5.52,1.39,17.36` looking down at the family or `5.62,1.73,25.60,4.84,1.4,26.95` looking across to the photographer. At 6a78ead the eyes and phone agree, the free palm meets the step, hair follows the head and the sleeves bend from the seam. The crowd test checks braking and fairness at the crossing. See [review 18](reviews/18_implementation.md) for the paired measurements and remaining problems. The conversation on the steps, the fingers at rest and a patch of grey hair above the ear deserve closer inspection.
+
 ## Outcome
 
-The windows, cases, mounted portrait, relief and camera correction through 6e498a8 are on main. [Review 12](reviews/12_implementation.md), [review 13](reviews/13_implementation.md) and [review 14](reviews/14_implementation.md) cover these changes. The lighting calculation and verification of this release are open. The published version is 8fbe2b3. The daylit arch and the first usable frame still miss their original targets.
+The windows, cases, portrait, relief, camera, bake, plaza and first visitor changes through 6a78ead are on main. The published version is 8fbe2b3. The final lighting and verification of this release are open. The daylit arch and the first usable frame still miss their original targets.
 
 ## Resuming
 
