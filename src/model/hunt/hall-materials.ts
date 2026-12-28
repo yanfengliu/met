@@ -69,7 +69,7 @@ export const hall = Object.freeze({
   /** The domes' eyes. */
   oculus,
   /** The coursed stone again, in the wall that carries the light type. */
-  title: withSheet(lightType(fineJoints(surfaced(matt('huntHallTitle', '#c8bca4', STONE_ROUGHNESS), 'ashlar')), sheet)),
+  title: withSheet(lightType(fineJoints(surfaced(matt('huntHallTitle', '#c8bca4', STONE_ROUGHNESS), 'indoorAshlar')), sheet)),
   /** Floor mats, each in a colour of its own; a walker steps over them as over the floor. */
   mat: matRibs(surfaced(flat(Object.assign(matt('huntHallMat', '#ffffff', 1), { vertexColors: true })), 'plaster')),
   /** The floor. */

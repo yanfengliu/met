@@ -12,7 +12,7 @@
  * with dark joints about 2 m apart. Against the attic's sunlit wall, the film curve taken back out of both pictures, it shows the shafts and the wall by the
  * doors at 0.59, the links at 0.56, the rough blocks and the pedestals at 0.46, the podium at 0.43, the steps at 0.31, the plaza at 0.28 and the gutters at
  * 0.15. The reflectances that give that are estimates: sound limestone 0.45 to 0.5, blackened stone 0.03, treads 0.17, their edges 0.19 and the risers 0.1.
- * All limestone and granite in the museum links this code, indoors too, and the page cannot start before it is linked (./finishes.ts), so it is written
+ * The front's limestone and granite share a shader. The page cannot start before it is linked (./finishes.ts), so it is written
  * short: straight ramps where a curve would not show, choices instead of products of steps, and one sum for each ledge.
  */
 import { carvingFunctions } from './finish-carving.js';
@@ -52,15 +52,19 @@ const landingsAbove = LANDING_ROWS.map((k) => `step(${f(k + 0.5)}, row)`).join('
 /** A span as its middle and half its length. */
 const span = (from: number, to: number): string => `${f((from + to) / 2)}, ${f((to - from) / 2)}`;
 
+export const stoneRamp = /* glsl */ `
+  /** 0 at a, 1 at b and straight between them. */
+  float ramp(float a, float b, float x) {
+    return clamp((x - a) / (b - a), 0., 1.);
+  }
+`;
+
 export const weatherFunctions = /* glsl */ `
   // Blackened stone, a brown black that dyes the stone brown where it is thin, and the buff that a century gives clean Indiana limestone, both linear.
   const vec3 CRUST = vec3(.0462, .0384, .0284);
   const vec3 PATINA = vec3(.965, .93, .865);
 
-  /** 0 at a, 1 at b and straight between them. */
-  float ramp(float a, float b, float x) {
-    return clamp((x - a) / (b - a), 0., 1.);
-  }
+  ${stoneRamp}
 
   /** Whether x lies within a span, given as its middle and half its length. */
   bool amid(float x, vec2 span) {
@@ -143,13 +147,7 @@ export const weatherFunctions = /* glsl */ `
   ${carvingFunctions}
 `;
 
-/**
- * Dressed limestone. Indoors and on the building's other sides it is laid in one plain course; on the avenue front it takes the pavilion's own courses,
- * its arches' voussoirs and the weather.
- */
-export const weatheredAshlar = /* glsl */ `
-  float front = avenueFront(p);
-  vec3 course = front > 0. ? bond(p) : vec3(.53, 0., 1.34);
+const stoneRows = /* glsl */ `
   vec2 blockSize = course.zx;
   // Joints are read along whatever runs level there, so those of a running moulding cross it along its run, however its face leans.
   bool alongZ = axis.x > axis.z;
@@ -158,6 +156,50 @@ export const weatheredAshlar = /* glsl */ `
   vec2 q = vec2(level, p.y - course.y) / blockSize;
   q.x += fract(.5 * floor(q.y));
   float close = ramp(.6, .15, pitch / blockSize.y);
+`;
+
+const direction = /* glsl */ `
+  vec2 turning = axis.xz + fwidth(vBuildingNormal.xz);
+  float along = split > .5 ? level : turning.x < .002 ? p.x : turning.y < .002 ? p.z : p.x + p.z;
+`;
+
+const patchesOnStone = /* glsl */ `
+  float top = ramp(.45, .75, vBuildingNormal.y);
+  float patches = texture(finishGrain, (top > .5 ? p.xz : vec2(along, p.y)) * .061 + .2).r - .5;
+`;
+
+const plainStone = /* glsl */ `
+  // Indoors: the plain course, as it was laid. Its joints are filled here and open there (#160).
+  vec3 plain = diffuseColor.rgb * (1. + cloud * .17 + fleck * .16 + stone.x * .11 - seam * clamp(.3 + 1.6 * patches, .08, .55));
+`;
+
+/**
+ * The wall, its projection and the Grand Staircase stay behind the weather line with no carved marks.
+ * In the shared expression below that gives zero front, no ring and unbroken courses. Leave the rain,
+ * granite and arch carving out of the two programs these surfaces already need (hunt/hall-finish.ts).
+ */
+export const indoorAshlar = /* glsl */ `
+  vec3 course = vec3(.53, 0., 1.34);
+  ${stoneRows}
+  vec2 cover = jointCover(q, blockSize, vec2(alongZ ? reach.z : reach.x, reach.y), .005);
+  float whole = ramp(.9998, 1., max(axis.x, axis.z)) * close;
+  float seam = whole * max(cover.x, cover.y);
+  vec2 stone = vec2(whole * (stoneSeed(floor(q)) - .5), 0.);
+  float split = 0.;
+  ${direction}
+  ${patchesOnStone}
+  ${plainStone}
+  diffuseColor.rgb = plain;
+`;
+
+/**
+ * Dressed limestone. Indoors and on the building's other sides it is laid in one plain course; on the avenue front it takes the pavilion's own courses,
+ * its arches' voussoirs and the weather.
+ */
+export const weatheredAshlar = /* glsl */ `
+  float front = avenueFront(p);
+  vec3 course = front > 0. ? bond(p) : vec3(.53, 0., 1.34);
+  ${stoneRows}
 
   // Round the great arches the stones are voussoirs: nineteen to the half circle, with the key at the crown.
   vec2 spoke = vec2(p.x - ${f(HUNT_BAY)} * clamp(floor(p.x / ${f(HUNT_BAY)} + .5), -1., 1.), p.y - ${f(ARCH_SPRING_Y)});
@@ -188,8 +230,7 @@ export const weatheredAshlar = /* glsl */ `
 
   // On the front: the strands are read along whatever runs level there, a wall or a moulding, and round a shaft along both its directions. A rough stone
   // leans a little everywhere, so its face is read along the way it mostly runs.
-  vec2 turning = axis.xz + fwidth(vBuildingNormal.xz);
-  float along = split > .5 ? level : turning.x < .002 ? p.x : turning.y < .002 ? p.z : p.x + p.z;
+  ${direction}
   // Each storey of the front has its own strands: water that left one ledge falls clear of the next. The heights lie just off the level faces there.
   float storey = dot(step(vec4(5.31, 13.29, 18.01, 21.69), vec4(p.y)), vec4(1.));
   // Little runs down the podium, under its broad coping.
@@ -199,8 +240,7 @@ export const weatheredAshlar = /* glsl */ `
   // On stone left rough half of it lies in patches, a little longer than high. Nothing runs along a soffit or a top: there it lies in clouds.
   run = mix(run, .4 * run + .6 * ramp(.27, .73, texture(finishGrain, vec2(along, 1.6 * p.y) * .29 + .4).r), split);
   run = mix(run, .1 + .75 * texture(finishGrain, p.xz * .37 + .11).r, ramp(.66, .9, axis.y));
-  float top = ramp(.45, .75, vBuildingNormal.y);
-  float patches = texture(finishGrain, (top > .5 ? p.xz : vec2(along, p.y)) * .061 + .2).r - .5;
+  ${patchesOnStone}
   float grit = texture(finishGrain, uv * 4.3).b - .5;
   // Split faces are all ripples, a hand or two long and two fingers high, and the soot lies between them; pecked ones are pitted all over (Epicgenius 2023, frame 31).
   float chips = 0., pits = 0.;
@@ -214,8 +254,7 @@ export const weatheredAshlar = /* glsl */ `
   }
   float uneven = 1.2 * patches + .3 * cloud + split * (.8 * cloud + 2.8 * chips + .7 * grit);
 
-  // Indoors: the plain course, as it was laid. Its joints are filled here and open there (#160).
-  vec3 plain = diffuseColor.rgb * (1. + cloud * .17 + fleck * .16 + stone.x * .11 - seam * clamp(.3 + 1.6 * patches, .08, .55));
+  ${plainStone}
 
   // The pedestals' stones are the most unlike: replaced ones pale, old ones brown.
   bool pavilion = abs(p.x) < 32.;

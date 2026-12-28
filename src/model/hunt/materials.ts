@@ -52,7 +52,7 @@ const DOOR_PANE = { key: 'met-door-pane', film: true, tilt: `.005 * vec3(sin(41.
 
 export const hunt = Object.freeze({
   /** Warm-toned Indiana limestone of the Great Hall's walls and piers (suggested base #c8bca4). */
-  hallStone: surfaced(stone('huntHallStone', '#c8bca4', 0.84), 'ashlar'),
+  hallStone: surfaced(stone('huntHallStone', '#c8bca4', 0.84), 'indoorAshlar'),
   /** Pendentives and the saucer domes (suggested base #c4b9a0). */
   domeStone: surfaced(stone('huntDomeStone', '#cdc2a8', 0.88), 'plaster'),
   /** The painted half-domes over the end bays (suggested base #b0663a). */

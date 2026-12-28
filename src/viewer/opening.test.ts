@@ -4,15 +4,19 @@
  * plaza, where an early drag may take the eye: there a window or a doorway may show a room that is still on its way, but hardly any ray may find one.
  * Bound: a ray in every eighth pixel of a 1080 lines high picture. tests/e2e/opening.spec.ts compares the page's own pictures.
  */
-import { BufferAttribute, BufferGeometry, DoubleSide, Matrix4, Ray, Vector3 } from 'three';
-import type { InstancedMesh, Material } from 'three';
+import { BufferAttribute, BufferGeometry, DoubleSide, Matrix4, Ray, ShaderLib, Vector3 } from 'three';
+import type { InstancedMesh, Material, WebGLProgramParametersWithUniforms } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { folds } from '../build/detail.js';
 import { SEQUENCE } from '../build/sequence.js';
-import { random } from '../build/testing.js';
+import { noRenderer, random } from '../build/testing.js';
 import { Timeline } from '../build/timeline.js';
+import { SOOT_MARK } from '../model/finishes.js';
+import { CREST_FOOT_Y } from '../model/hunt/dims.js';
+import { hall } from '../model/hunt/hall-materials.js';
+import { stair } from '../model/hunt/stair-materials.js';
 import { Loading } from '../ui/loading.js';
 import * as builder from './first-model.js';
 import { Helpers } from './helpers.js';
@@ -85,6 +89,34 @@ const late = ({ step, material }: Batch): boolean => !opens(step, material);
 const told = ({ step, material }: Batch): string => `${material.name} of ${step}`;
 
 describe('the opening view', () => {
+  it('keeps the two indoor ashlar programs free of exterior carving and weather', () => {
+    expect(stair.wall.customProgramCacheKey()).toBe(hall.wall.customProgramCacheKey());
+    expect(hall.title.customProgramCacheKey()).not.toBe(hall.wall.customProgramCacheKey());
+    for (const material of [hall.wall, hall.title, stair.wall]) {
+      const shader = { ...ShaderLib.standard, uniforms: {} } as WebGLProgramParametersWithUniforms;
+      material.onBeforeCompile(shader, noRenderer);
+      // Every finish declares jointCover. Only the chosen course should call it here.
+      const kind: unknown = shader.uniforms['finishKind']?.value;
+      const chosen = shader.fragmentShader.split(`if (finishKind == ${String(kind)}) {`)[1]?.split('}')[0];
+      expect(chosen, material.name).toContain('jointCover(q, blockSize,');
+      expect(chosen, material.name).toContain('diffuseColor.rgb = plain;');
+      expect(shader.fragmentShader, material.name).not.toContain('avenueFront(');
+      expect(shader.fragmentShader, material.name).not.toContain('leafCuts(');
+      const stone = batches.filter((b) => b.material === material);
+      expect(stone.length, material.name).toBeGreaterThan(0);
+      for (const { mesh, step } of stone) {
+        // The rearmost cut in avenueFront is at Z -2.7 below the attic. The rings end at Z -1.32.
+        expect(mesh.boundingBox?.max.z, step).toBeLessThan(-2.7);
+        expect(mesh.boundingBox?.max.y, step).toBeLessThan(CREST_FOOT_Y - 0.02);
+        if (!mesh.geometry.hasAttribute('uv')) continue;
+        const uv = mesh.geometry.getAttribute('uv');
+        let left = Infinity;
+        for (let i = 0; i < uv.count; i++) left = Math.min(left, uv.getX(i));
+        expect(left, step).toBeGreaterThanOrEqual(SOOT_MARK / 2);
+      }
+    }
+  });
+
   it('requests the room and canvas programs with the right instance colours before building any step', async () => {
     // Stop at the start of step collection and reuse the timeline built for the rays.
     const build = vi.spyOn(builder, 'firstModel').mockResolvedValue(timeline);

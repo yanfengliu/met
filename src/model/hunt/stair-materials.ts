@@ -17,7 +17,7 @@ const tinted = (material: MeshStandardMaterial): MeshStandardMaterial => Object.
 
 export const stair = Object.freeze({
   /** Coursed ashlar with fine joints: the arcades' piers and the end walls. */
-  wall: fineJoints(surfaced(matt('stairWall', STONE, 0.8), 'ashlar')),
+  wall: fineJoints(surfaced(matt('stairWall', STONE, 0.8), 'indoorAshlar')),
   /** The same stone in one piece, its geometry tinted: the rusticated stones, each a little apart from its neighbours, and the dust in carving. */
   carved: surfaced(tinted(matt('stairCarved', STONE, 0.8)), 'plaster'),
   /** The columns, of a cooler and greyer stone than the walls (P3: 96, 93, 91 beside 108, 99, 91 on the pier behind). */

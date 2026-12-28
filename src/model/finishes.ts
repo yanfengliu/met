@@ -7,7 +7,7 @@
 import type { MeshStandardMaterial } from 'three';
 
 import { grainTile, terrazzoTile } from './finish-grain.js';
-import { graniteGrain, weatheredAshlar, weatheredGranite, weatherFunctions } from './finish-weather.js';
+import { graniteGrain, indoorAshlar, stoneRamp, weatheredAshlar, weatheredGranite, weatherFunctions } from './finish-weather.js';
 import { pressedBrick } from './pressed-brick.js';
 import { textureUniform } from './texture-uniform.js';
 
@@ -215,6 +215,7 @@ const finish = {
   `,
   // The first building's smooth face brick, on upright faces (pressed-brick.ts).
   pressed: `if (axis.y < .65) diffuseColor.rgb *= pressedBrick(uv, dFdx(uv), dFdy(uv));`,
+  indoorAshlar,
 } as const;
 
 export type Finish = keyof typeof finish;
@@ -226,11 +227,12 @@ const kinds = Object.keys(finish) as Finish[];
 const WEATHERED: readonly Finish[] = ['ashlar', 'granite'];
 const chooseAmong = (names: readonly Finish[]): string => names.map((name) => `if (finishKind == ${String(kinds.indexOf(name))}) {\n${finish[name]}\n}`).join(' else ');
 const weathered = { key: 'met-surface-weathered', functions: functions + weatherFunctions, choose: chooseAmong(WEATHERED) };
-const plain = { key: 'met-surface', functions: functions + pressedBrick('finishGrain'), choose: chooseAmong(kinds.filter((name) => !WEATHERED.includes(name))) };
+const sheltered = { key: 'met-surface-indoors', functions: functions + stoneRamp, choose: chooseAmong(['indoorAshlar']) };
+const plain = { key: 'met-surface', functions: functions + pressedBrick('finishGrain'), choose: chooseAmong(kinds.filter((name) => name !== 'indoorAshlar' && !WEATHERED.includes(name))) };
 
-/** Attach only at creation. The finishes share two programs and one mipmapped tile; terrazzo has a tile of its own in its place. */
+/** Attach only at creation. The finishes share one mipmapped tile except for terrazzo, which has its own. */
 export function surfaced<T extends MeshStandardMaterial>(material: T, kind: Finish): T {
-  return coat(material, kind, WEATHERED.includes(kind) ? weathered : plain);
+  return coat(material, kind, kind === 'indoorAshlar' ? sheltered : WEATHERED.includes(kind) ? weathered : plain);
 }
 
 /** Stands with the same program key can be either plaster or granite. Indoors only the grain of the granite reaches them. */
