@@ -3,11 +3,31 @@
  * then compare broad patches of a subject with the nearby canvas. No assertion on exact painted bytes. */
 import { expect, it } from 'vitest';
 
+import { LINEN, SHROUD } from '../../egypt/shroud.js';
 import { paintedRows } from '../atlas.js';
 import { Easel } from './easel.js';
-import type { Rgb } from './easel.js';
+import type { Rgb, V2 } from './easel.js';
 import { picture } from './pictures.js';
 import { paint } from './read.js';
+import { shroud } from './shroud.js';
+
+it('keeps the same torn edges at both resolutions of the painted linen', () => {
+  const tears = (side: number) => {
+    const cloth = new Easel(LINEN.w / LINEN.h, SHROUD, side);
+    const paths: (readonly V2[])[] = [];
+    const shape = cloth.shape.bind(cloth);
+    cloth.shape = (points, colour, alpha) => {
+      // The three longest polygons follow the frayed outside edge.
+      if (points.length > 100) paths.push(points);
+      return shape(points, colour, alpha);
+    };
+    shroud(cloth);
+    return paths;
+  };
+  const plain = tears(128);
+  expect(plain.length).toBeGreaterThan(2);
+  expect(tears(384)).toEqual(plain);
+});
 
 const frames = paintedRows().flatMap((row) => row.briefs).filter((record) => record.framed);
 
@@ -31,10 +51,11 @@ function samples(id: number) {
   };
 }
 
-// These 71 catalogue numbers follow the independently credited inventory in docs/research/painted-works.md.
+// These 72 catalogue numbers follow the independently credited inventory in docs/research/painted-works.md.
 // Use the hung versions here. A new sample can retire the corresponding study and this expectation with it.
 it('carries every credited study through the painting atlas exactly once', () => {
   const studies = [
+    547287, // 138
     920555, // 209
     17289, 17130, // 690
     17061, 16386, 17187, // 691

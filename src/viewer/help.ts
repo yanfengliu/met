@@ -15,6 +15,7 @@ import { carving } from '../model/collection/sculpture/form.js';
 import { pavingShade } from '../model/collection/sculpture/paving-shade.js';
 import type { FloorRect, Installation } from '../model/collection/sculpture/paving-shade.js';
 import { setType } from '../model/galleries/case-type.js';
+import { linenStudy } from '../model/galleries/painted/linen.js';
 import { paintRow } from '../model/galleries/painted/read.js';
 import type { PaintedRow } from '../model/galleries/painted/read.js';
 import { gild } from '../model/galleries/picture-window.js';
@@ -53,7 +54,9 @@ export interface Work {
   readonly stand: { readonly of: Footing; readonly answer: Uint8Array };
   /** The colours of works on the walls, unpacked into one picture. */
   readonly atlas: { readonly of: Atlas; readonly answer: Uint8Array };
-  /** The works whose records have no image free to use, painted anew: a row of the atlas. */
+  /** The standing shroud for the close studies. The question gives the number of cells to a side. */
+  readonly linen: { readonly of: number; readonly answer: Uint8Array };
+  /** One row of drawings for the ordinary painting atlas. */
   readonly paint: { readonly of: PaintedRow; readonly answer: Uint8Array };
   /** The type of the vitrines' labels. */
   readonly type: { readonly of: readonly (readonly string[])[]; readonly answer: Uint8Array };
@@ -79,6 +82,7 @@ const HELP: { readonly [K in Kind]: (of: Work[K]['of']) => Work[K]['answer'] | P
   stand: shadowOf,
   atlas: (atlas) => gild(drawAtlas(atlas), atlas.width, atlas.shaped ?? []),
   paint: paintRow,
+  linen: linenStudy,
   type: setType,
   cards: setCards,
   shade: shadeMaps,

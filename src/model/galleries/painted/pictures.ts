@@ -3,6 +3,7 @@
  * record's own words, its title for the subject, its date, maker and medium for the manner. A visitor sees a picture of the right kind, never a blank board; the
  * card beside it says no more than the record does.
  */
+import { SHROUD } from '../../egypt/shroud.js';
 import { AMERICAN_PICTURES } from './american.js';
 import { AMERICAN_FIGURES } from './american-figures.js';
 import { CHANCELS } from './chancels.js';
@@ -13,6 +14,7 @@ import type { Easel, V2 } from './easel.js';
 import { cubist, design, ink, OCHRES, photograph, silver, SLATES, tubes } from './modern.js';
 import type { Plan, Shot } from './modern.js';
 import { fourTrees, greenWave, manneporte, monceau } from './monet.js';
+import { mountedPortrait } from './linen.js';
 import { PORTRAITS } from './portraits.js';
 import { rouen } from './rouen.js';
 import { bouquet, bridge, field, flag, hillFort, house, land, LEAVES, lilies, ridge, sail, sky, SKIES, SNOW, tree, walker, water, waterfront, wood } from './scenes.js';
@@ -443,6 +445,7 @@ const SHOTS: readonly (readonly [RegExp, Shot])[] = [
 
 /** The picture for a record. */
 export function picture(e: Easel, r: Brief): void {
+  if (r.id === SHROUD) { mountedPortrait(e, r.id); return; }
   // Three drawings include photographic prints in their collages.
   if (tiffanyDrawing(e, r.id)) return;
   if (/photograph/i.test(r.name) || /gelatin|carbon print|platinum|albumen/i.test(r.medium)) {

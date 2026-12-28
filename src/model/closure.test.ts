@@ -6,7 +6,7 @@
  * Pieces: every piece of every mesh the walk collides with (src/walk/collision.ts `collisionMeshes`, the doors' closed leaves among them) or the cut caps
  * (src/viewer/section-cut.ts `capsMesh`, as src/main.ts picks them), as its step's mesh draws it, and each door's leaves apart, as the door layer's
  * stand-ins draw them (src/model/lib/window.ts `doorLeavesOf`), but the sheets their builders declare (src/model/lib/sheet.ts), which SHEETS counts by
- * step and material so that a new one is seen (11,870 sheet pieces in 77 pairs: glass, paving, roads, paths, the terrain, the pad, the upright
+ * step and material so that a new one is seen (11,871 sheet pieces in 77 pairs: glass, paving, roads, paths, the terrain, the pad, the upright
  * surfaces, the four Cantor crowns, the armours' open plates, and the Arms and Armor Court and the Medieval Sculpture Hall, drawn as skins seen from inside). The walk reads no inside in a sheet, whatever its crossings (`LineCrossings.sheet`, from `build` and `buildPieces` alike), and the cut
  * leaves it out. Pieces read alike form a shape: one geometry with one direction of world vertical in its frame. Counted at dc1a7dc: 870 shapes of
  * 16,766 pieces.
@@ -123,7 +123,7 @@ const SHEETS: Readonly<Record<string, number>> = {
   // The two outer lights of the Bolton window, each a pair of upright faces in its own finish.
   'galleries-objects-on-view/gallery-bolton-jubal': 1,
   'galleries-objects-on-view/gallery-bolton-miriam': 1,
-  'galleries-objects-on-view/gallery-frame': 1418, // Another wall work on the west stair in 521.
+  'galleries-objects-on-view/gallery-frame': 1419, // Includes the back of the standing shroud in 138.
   'hunt-windows/glassDark': 14,
   'hunt-windows/huntDoorLeafGlass': 3,
   'hunt-windows/huntLunetteGlass': 3,

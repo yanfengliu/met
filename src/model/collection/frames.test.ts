@@ -6,6 +6,9 @@ import { Matrix4, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { Timeline } from '../../build/timeline.js';
+import { deck } from '../galleries/deck.js';
+import { boxed } from '../galleries/pedestal.js';
+import { SHROUD } from '../egypt/shroud.js';
 import { displayOf } from '../galleries/display.js';
 import { GALLERY_OBJECTS } from '../galleries/objects.js';
 import { PLACED } from '../galleries/placed.js';
@@ -41,10 +44,19 @@ describe('the mounts of the works on the walls', () => {
       const display = objects.has(at.id) ? displayOf(record(at.id)) : undefined;
       if (display?.bare || framed.has(at.id)) continue;
       const entry = display?.entry ?? record(at.id);
-      if (entry.kind === 'frame' && entry.display === 'wall') expected.set(entry.id, entry);
+      if (entry.kind === 'frame' && (entry.display === 'wall' || entry.id === SHROUD)) expected.set(entry.id, entry);
     }
     expect(expected.size).toBeGreaterThan(1200);
+    expect(expected.get(SHROUD)?.display).toBe('plinth');
     const model = new Timeline([...spaces.map(collectionStep), ...galleryObjectSteps]);
+    const base = [];
+    for (const step of model.steps) for (const mesh of step.meshes) {
+      if (!mesh.instanceColor || (mesh.material !== boxed && mesh.material !== deck)) continue;
+      for (let i = 0; i < mesh.count; i++) {
+        if (Number(model.tagOf(mesh, i)?.id) === SHROUD) base.push(new Vector3().fromBufferAttribute(mesh.instanceColor, i).toArray());
+      }
+    }
+    expect(base).toEqual([[Math.fround(.4065 / 1.013), Math.fround(.016 / .45), 0]]);
     const rails = new Map<number, Matrix4[]>();
     const shaped = new Set<number>();
     const sides = ['top', 'bottom', 'left', 'right'] as const;

@@ -3,31 +3,38 @@ import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpac
 
 import type { InstanceColour } from '../../build/types.js';
 import type { PlaceholderEntry } from '../collection/types.js';
+import { SHROUD } from '../egypt/shroud.js';
+import { texelsOf } from '../prepared.js';
+import { linenStudy } from './painted/linen.js';
 import { SAMPLE_SIDE, writeSamples } from './samples-decode.js';
 import { STUDIES } from './studies.js';
 
+// The last layer is a drawing. The others are all checked against their sources.
+const layers = STUDIES.length + 1;
 const index = new Map(STUDIES.map(([id], i) => [id, i]));
 export const STUDY_SIDE = SAMPLE_SIDE * 3;
 
 /** Blue = 1 is reserved. In this case red encodes the layer and green marks the oval mount. */
 export function studySlot(entry: PlaceholderEntry): InstanceColour | undefined {
+  if (entry.id === SHROUD) return [STUDIES.length / layers, 0, 1];
   const i = index.get(entry.id);
   if (i === undefined) return;
   if (!entry.publicDomain || !entry.grid || !entry.image || entry.image.sha256 !== STUDIES[i]?.[1]) {
     throw new Error('Stale or ineligible study ' + String(entry.id));
   }
-  return [i / STUDIES.length, entry.id === 439405 ? 1 : 0, 1];
+  return [i / layers, entry.id === 439405 ? 1 : 0, 1];
 }
 
 export function studyAtlas(): DataArrayTexture {
   const stride = STUDY_SIDE * STUDY_SIDE * 4;
-  const data = new Uint8Array(stride * STUDIES.length);
+  const data = new Uint8Array(stride * layers);
   STUDIES.forEach(([, , , tiles], layer) => {
     if (tiles.length !== 9) throw new Error('Incomplete colour study');
     const view = new DataView(data.buffer, layer * stride, stride);
     tiles.forEach((packed, i) => { writeSamples(packed, view, STUDY_SIDE, i % 3, Math.floor(i / 3)); });
   });
-  const atlas = new DataArrayTexture(data, STUDY_SIDE, STUDY_SIDE, STUDIES.length);
+  data.set(texelsOf('linen', () => linenStudy(STUDY_SIDE)), stride * STUDIES.length);
+  const atlas = new DataArrayTexture(data, STUDY_SIDE, STUDY_SIDE, layers);
   atlas.colorSpace = SRGBColorSpace;
   atlas.magFilter = LinearFilter;
   atlas.minFilter = LinearMipmapLinearFilter;
@@ -38,7 +45,7 @@ export function studyAtlas(): DataArrayTexture {
 }
 
 export const studyColour = /* glsl */ `
-  float layer = round(vColor.r * ${STUDIES.length.toFixed(1)});
+  float layer = round(vColor.r * ${layers.toFixed(1)});
   vec3 paint = texture(studyAtlas, vec3(pos + .5, layer)).rgb;
   if (vColor.g > .5) {
     // The pastel 439405 is oval. Its photographed surround is outside the work.

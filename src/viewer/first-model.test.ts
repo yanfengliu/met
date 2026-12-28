@@ -28,6 +28,8 @@ import { SHADE } from '../model/core/gallery-shade.js';
 import { gild } from '../model/galleries/picture-window.js';
 import { paintedRows, paintings } from '../model/galleries/atlas.js';
 import { paintedRow } from '../model/galleries/material.js';
+import { linenStudy } from '../model/galleries/painted/linen.js';
+import { STUDY_SIDE } from '../model/galleries/study-atlas.js';
 import { paintRow } from '../model/galleries/painted/read.js';
 import { drawAtlas } from '../model/galleries/samples-decode.js';
 import { drawMedieval } from '../model/medieval/drawn.js';
@@ -61,6 +63,7 @@ describe('the first model', () => {
     const shades = FLOOR_ROOMS.map((room) => pavingShade(BOUNDS[room], installations(room)));
     const grids = paintings();
     const pictures = new Map([['paintings', gild(drawAtlas(grids), grids.width, grids.shaped ?? [])], ...paintedRows().map((row, k): [string, Uint8Array] => [paintedRow(k), paintRow(row)]), ['eleusis', eleusisTile()], ['mouldings', cutMouldings()], ['terrazzo', terrazzoTexels()], [SHADE, shadeMaps(galleryCasters())],
+      ['linen', linenStudy(STUDY_SIDE)],
       ...dendurWork().map((work): [string, Uint8Array] => [work, doDendurWork(work)]),
       ...medievalDrawings().map((drawing): [string, Uint8Array] => [drawing.mesh, drawMedieval(drawing)]),
       ...[...standShadows()].map(([name, footing]): [string, Uint8Array] => [name, shadowOf(footing)])]);

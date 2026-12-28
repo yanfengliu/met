@@ -9,6 +9,11 @@ import { worldTriangles } from '../../lib/check.js';
 import { madeOf } from './made.js';
 import './near.js';
 
+it('retains the figures behind the portrait across the open aisle', () => {
+  // Cat, block statue and head, 25, 44 and 18 pixels tall from the two ends of the aisle.
+  expect([570740, 547800, 552855].map((id) => madeOf(id)?.detail.reach)).toEqual([17.2, 18, 16.3]);
+});
+
 for (const [id, w, h, d, support, metal] of [
   [570717, 38, 132, 91, 'none', 'dark'],
   [552456, 45, 122, 124, 'tapered', 'green'],

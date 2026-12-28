@@ -14,6 +14,7 @@ import { statueOf } from './figures.js';
 import { LION, LION_SIZE, lionForm } from './lion.js';
 import { KING, kingForm, MENTUHOTEP } from './mentuhotep.js';
 import { COLUMN, palmColumn, SAHURE } from './palm-column.js';
+import { OPENING, SHROUD } from './shroud.js';
 import { RANEB, STELA_SIZE, stelaForm } from './stela.js';
 import { ROCK, rock } from './statuary.js';
 import { facsimileColour, FRAMED, isFacsimile, SHEET, sheet } from './tomb-painting.js';
@@ -49,8 +50,6 @@ const SHEETS = new Map([[553673, 0.769], [552247, 0.698]]);
 const LION_HEAD = 591138;
 /** Carved blocks the records do not call slabs: door jambs of Amenemhat I and Ramesses II, and Akhenaten's small building blocks. */
 const CARVED = new Map<number, number>([[576912, SHEET.registers], [544142, SHEET.registers], [544718, SHEET.registers], [544060, SHEET.stela], [544893, SHEET.stela], [544056, SHEET.stela], [544682, SHEET.stela]]);
-/** A painted linen shroud, which the record makes a block of, stretched on a board. */
-const SHROUD = 547287;
 /** Papyri, blocks in their records too: books of the dead with their pictures, and letters and accounts. They stand under glass, a finger thick. */
 const isPapyrus = ({ kind, medium, department }: PlaceholderEntry): boolean => kind === 'plinth' && department === 'Egyptian Art' && /^papyrus/i.test(medium);
 const GLAZED = 0.02;
@@ -105,7 +104,6 @@ export function rockOf(entry: PlaceholderEntry): InstanceColour | undefined {
 export function drawnOn(entry: PlaceholderEntry): InstanceColour | undefined {
   if (isFacsimile(entry)) return facsimileColour(entry);
   if (SHEETS.has(entry.id)) return sheet(entry.colour, SHEET.gods, 0, entry.id);
-  if (entry.id === SHROUD) return sheet(entry.colour, SHEET.figures, 0, entry.id);
   if (isPapyrus(entry)) return /funerary|book of the dead/i.test(entry.objectName) ? sheet(entry.colour, SHEET.gods, 0, entry.id) : sheet(entry.colour, SHEET.relief, SHEET.spells, 1 + (entry.id % 7));
   const carved = CARVED.get(entry.id);
   if (carved !== undefined) return sheet(entry.colour, SHEET.relief, carved, entry.id);
@@ -129,7 +127,8 @@ export function egyptianWork(entry: PlaceholderEntry): Work | null {
   if (entry.id === LION_HEAD) return { entry: { ...entry, size: { ...entry.size, d: 0.06 } }, form: canvas() };
   if (CHESTS.has(entry.id)) return { entry: { ...entry, kind: 'frame' } };
   if (CARVED.has(entry.id)) return { entry, form: canvas() };
-  if (entry.id === SHROUD) return { entry: { ...entry, kind: 'slab', size: { ...entry.size, d: 0.05 } }, form: canvas() };
+  // The opening in the standing frame, including the plain linen border around the fragment.
+  if (entry.id === SHROUD) return { entry: { ...entry, kind: 'frame', size: OPENING } };
   if (isPapyrus(entry)) {
     const { h, w, d } = entry.size;
     // A long roll's record gives its length as a depth.

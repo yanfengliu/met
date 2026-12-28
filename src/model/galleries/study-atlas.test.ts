@@ -3,20 +3,31 @@
 import { LinearMipmapLinearFilter, SRGBColorSpace } from 'three';
 import { expect, it } from 'vitest';
 
+import { linenStudy } from './painted/linen.js';
 import { slotColour } from './material.js';
 import { GALLERY_OBJECTS } from './objects.js';
 import { STUDIES } from './studies.js';
 import { STUDY_SIDE, studyAtlas, studySlot } from './study-atlas.js';
 
-it('binds six distinct studies to their works with correct reading order, crop and minification', () => {
+it('binds six sampled works and one new drawing to separate layers with correct reading order, crop and minification', () => {
   expect(STUDIES.map((s) => s[0])).toEqual([436535, 437394, 437397, 437881, 439405, 456949]);
   const texture = studyAtlas();
   expect(texture.colorSpace).toBe(SRGBColorSpace);
   expect(texture.minFilter).toBe(LinearMipmapLinearFilter);
   expect(texture.generateMipmaps).toBe(true);
   const { data, depth, width, height } = texture.image;
-  expect([depth, width, height]).toEqual([6, 384, 384]);
+  expect([depth, width, height]).toEqual([7, 384, 384]);
   if (!(data instanceof Uint8Array)) throw new Error('Missing study data');
+  const shroud = GALLERY_OBJECTS.find((e) => e.id === 547287);
+  if (!shroud) throw new Error('Missing shroud');
+  expect(slotColour([1, 2], shroud)).toEqual([6 / depth, 0, 1]);
+  expect(Buffer.compare(data.subarray(6 * width * height * 4), linenStudy(STUDY_SIDE))).toBe(0);
+  // The highlight inside the pupil is smaller than a cell of the usual atlas. Read the real seventh layer.
+  const red = (x: number, y: number): number => data[4 * ((6 * height + y) * width + x)] ?? NaN;
+  const glint = Math.max(red(229, 85), red(229, 86), red(229, 87));
+  expect(glint).toBeGreaterThan(160);
+  expect(glint - red(227, 86)).toBeGreaterThan(115);
+  expect(glint - red(231, 86)).toBeGreaterThan(95);
   STUDIES.forEach(([id], layer) => {
     const entry = GALLERY_OBJECTS.find((e) => e.id === id);
     if (!entry?.grid) throw new Error('Missing catalogue grid');

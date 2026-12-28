@@ -64,11 +64,12 @@ const HEED: Readonly<Record<string, number>> = { being: 3.4, piece: 1.3, pot: 1,
 /** Pixels to a metre at a metre, on a page 1080 high. */
 const PIXELS = 1304;
 
-/** A falcon reads as a wedge without its high crown and thin legs. Keep the double crowns until the longest side
- * is about twelve pixels high or wide at 1080p, subject to the same room limit. */
+/** Across the open cases in 138 the small figures lose their heads and crowns while still
+ * large enough to see. Keep the form down to about twelve pixels at 1080p, with the usual room limit. */
+const openCases = new Set(GALLERY_OBJECTS.filter((e) => e.gallery === '138').map((e) => e.id));
 function drawingDistance(s: Set): number {
   const reach = reachOf(s.size);
-  if (!s.words.startsWith('bird falcon double-crown ')) return reach;
+  if (!openCases.has(s.id)) return reach;
   const { w, h, d } = s.size;
   return Math.min(18, Math.max(reach, Math.round(10 * PIXELS * Math.max(w, h, d) / 12) / 10));
 }

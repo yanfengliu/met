@@ -7,6 +7,7 @@
  */
 import { plainText } from '../model/collection/plain-text.js';
 import type { CatalogueEntry, SizeSource } from '../model/collection/types.js';
+import { LINEN, MOUNT, SHROUD } from '../model/egypt/shroud.js';
 import { el, setAttr, setText } from './dom.js';
 
 /** What the card shows for one artwork. */
@@ -64,7 +65,10 @@ export function cardContent(entry: CatalogueEntry): ArtCardContent {
     date: plainText(entry.date),
     medium: plainText(entry.medium),
     gallery: `Gallery ${entry.gallery}${'publication' in entry.source ? ' · On loan' : ''}`,
-    size: sizeText(entry),
+    // In 138 the picture fills the opening around the surviving fragment. Give both published sizes.
+    size: entry.id === SHROUD
+      ? `H ${centimetres(LINEN.h)} × W ${centimetres(LINEN.w)} cm, framed H ${centimetres(MOUNT.h)} × W ${centimetres(MOUNT.w)} × D ${centimetres(MOUNT.d)} cm`
+      : sizeText(entry),
     url: entry.url,
   });
 }

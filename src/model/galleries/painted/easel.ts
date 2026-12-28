@@ -1,5 +1,5 @@
 /**
- * An easel of 128 × 128 cells, for the works whose records come without a picture that is free to sample (./read.ts): paint is laid on it by plain
+ * An easel for original drawings (./read.ts). Use 128 cells to a side in the gallery atlas and 384 for a close study. Paint is laid on it by plain
  * arithmetic, so a page's helper draws it (src/viewer/help.ts) and a test in Node can look at it. Places are measured in the picture's own height, x from its
  * left edge and y down from its top; `a` is its width in the same measure. Colours are sRGB, 0 to 1, mixed as a painter mixes them.
  */
@@ -96,18 +96,20 @@ function blend(px: Float32Array, at: number, weight: number, r: number, g: numbe
 }
 
 export class Easel {
-  readonly px = new Float32Array(SIDE * SIDE * 3);
+  readonly px: Float32Array;
   private depth?: { z: Float32Array; who: Uint8Array; cover: Float32Array };
-  private s: number;
+  private s = 0;
   /** A cell's width and height, and how soft an edge is. */
   private readonly sx: number;
-  private readonly sy = 1 / SIDE;
+  private readonly sy: number;
   readonly soft: number;
 
-  constructor(readonly a: number, seed: number) {
-    this.sx = a / SIDE;
+  constructor(readonly a: number, seed: number, readonly side: number = SIDE) {
+    this.px = new Float32Array(side * side * 3);
+    this.sy = 1 / side;
+    this.sx = a / this.side;
     this.soft = 0.75 * Math.max(this.sx, this.sy);
-    this.s = (seed * 7919 + 104729) | 0;
+    this.reseed(seed);
     // A ground coat, so that nothing is left bare.
     const { px } = this;
     for (let i = 0; i < px.length; i += 3) {
@@ -115,6 +117,11 @@ export class Easel {
       px[i + 1] = GROUND[1];
       px[i + 2] = GROUND[2];
     }
+  }
+
+  /** Start a separate sequence for marks that must agree across canvas sizes. */
+  reseed(seed: number): void {
+    this.s = (seed * 7919 + 104729) | 0;
   }
 
   /** The next random number, 0 to 1. */
@@ -140,8 +147,8 @@ export class Easel {
   /** Every cell anew. */
   ground(at: (x: number, y: number) => Rgb): this {
     const { px, sx, sy } = this;
-    for (let j = 0, i = 0; j < SIDE; j += 1) {
-      for (let k = 0; k < SIDE; k += 1, i += 3) {
+    for (let j = 0, i = 0; j < this.side; j += 1) {
+      for (let k = 0; k < this.side; k += 1, i += 3) {
         const c = at((k + 0.5) * sx, (j + 0.5) * sy);
         px[i] = c[0];
         px[i + 1] = c[1];
@@ -154,12 +161,12 @@ export class Easel {
   wash(top: Rgb, foot: Rgb, stir = 0.04, f = 0.9, y0 = 0, y1 = 1): this {
     const o = this.r(), { sx, sy, px } = this;
     const r = foot[0] - top[0], g = foot[1] - top[1], b = foot[2] - top[2];
-    const j0 = Math.max(0, Math.floor(y0 / sy)), j1 = Math.min(SIDE - 1, Math.floor(y1 / sy));
+    const j0 = Math.max(0, Math.floor(y0 / sy)), j1 = Math.min(this.side - 1, Math.floor(y1 / sy));
     for (let j = j0; j <= j1; j += 1) {
       const y = (j + 0.5) * sy, base = (y - y0) / (y1 - y0);
-      for (let k = 0; k < SIDE; k += 1) {
+      for (let k = 0; k < this.side; k += 1) {
         const d = drift((k + 0.5) * sx + o, y + o * 3, f), t = held(base + d * 0.18), grain = d * stir;
-        blend(px, 3 * (j * SIDE + k), 1, top[0] + r * t + grain, top[1] + g * t + grain, top[2] + b * t + grain);
+        blend(px, 3 * (j * this.side + k), 1, top[0] + r * t + grain, top[1] + g * t + grain, top[2] + b * t + grain);
       }
     }
     return this;
@@ -168,22 +175,22 @@ export class Easel {
   /** Lays paint in a box: how much of each cell it covers, and its colour there. */
   lay(x0: number, y0: number, x1: number, y1: number, cover: (x: number, y: number) => number, colour: Rgb | ((x: number, y: number) => Rgb), alpha = 1): this {
     const { sx, sy, px } = this, plain = typeof colour === 'function' ? null : colour;
-    const k0 = Math.max(0, Math.floor(x0 / sx)), k1 = Math.min(SIDE - 1, Math.floor(x1 / sx)), j0 = Math.max(0, Math.floor(y0 / sy)), j1 = Math.min(SIDE - 1, Math.floor(y1 / sy));
+    const k0 = Math.max(0, Math.floor(x0 / sx)), k1 = Math.min(this.side - 1, Math.floor(x1 / sx)), j0 = Math.max(0, Math.floor(y0 / sy)), j1 = Math.min(this.side - 1, Math.floor(y1 / sy));
     for (let j = j0; j <= j1; j += 1) {
       const y = (j + 0.5) * sy;
       for (let k = k0; k <= k1; k += 1) {
         const x = (k + 0.5) * sx, w = cover(x, y) * alpha;
         if (w <= 0.004) continue;
         const c = plain ?? (colour as (x: number, y: number) => Rgb)(x, y);
-        blend(px, 3 * (j * SIDE + k), w > 1 ? 1 : w, c[0], c[1], c[2]);
+        blend(px, 3 * (j * this.side + k), w > 1 ? 1 : w, c[0], c[1], c[2]);
       }
     }
     return this;
   }
 
   private cell(x: number, y: number): number {
-    const k = held(Math.floor(x / this.sx), 0, SIDE - 1), j = held(Math.floor(y / this.sy), 0, SIDE - 1);
-    return 3 * (j * SIDE + k);
+    const k = held(Math.floor(x / this.sx), 0, this.side - 1), j = held(Math.floor(y / this.sy), 0, this.side - 1);
+    return 3 * (j * this.side + k);
   }
   /** The colour on the easel at a place. */
   seen(x: number, y: number): Rgb {
@@ -197,8 +204,8 @@ export class Easel {
     const c = Math.cos(turn), s = Math.sin(turn), half = Math.max(long / 2, 0.001), w = Math.max(wide / 2, soft * 0.6);
     // A stroke fits inside its centre line padded by the bristles and their soft edge. A picture can have thousands.
     const span = Math.max(0, half - w), across = Math.abs(c) * span + w + soft, down = Math.abs(s) * span + w + soft;
-    const k0 = Math.max(0, Math.floor((x - across) / sx)), k1 = Math.min(SIDE - 1, Math.floor((x + across) / sx));
-    const j0 = Math.max(0, Math.floor((y - down) / sy)), j1 = Math.min(SIDE - 1, Math.floor((y + down) / sy));
+    const k0 = Math.max(0, Math.floor((x - across) / sx)), k1 = Math.min(this.side - 1, Math.floor((x + across) / sx));
+    const j0 = Math.max(0, Math.floor((y - down) / sy)), j1 = Math.min(this.side - 1, Math.floor((y + down) / sy));
     for (let j = j0; j <= j1; j += 1) {
       const dy = (j + 0.5) * sy - y;
       for (let k = k0; k <= k1; k += 1) {
@@ -206,7 +213,7 @@ export class Easel {
         const d = Math.sqrt((along > 0 ? along : 0) ** 2 + off * off) - w;
         const v = held(0.5 - d / (1.4 * soft)) * alpha;
         if (v <= 0.004) continue;
-        blend(px, 3 * (j * SIDE + k), v > 1 ? 1 : v, colour[0], colour[1], colour[2]);
+        blend(px, 3 * (j * this.side + k), v > 1 ? 1 : v, colour[0], colour[1], colour[2]);
       }
     }
     return this;
@@ -227,17 +234,17 @@ export class Easel {
     for (let i = 0; i < n; i += 1) {
       const p = points[i] ?? [0, 0], q = points[i + 1] ?? p, r0 = Math.max(soft * 0.55, (w0 + ((w1 - w0) * i) / n) / 2), r1 = Math.max(soft * 0.55, (w0 + ((w1 - w0) * (i + 1)) / n) / 2);
       const dx = q[0] - p[0], dy = q[1] - p[1], l = dx * dx + dy * dy || 1e-9, out = Math.max(r0, r1) + soft;
-      const j0 = Math.max(0, Math.floor((Math.min(p[1], q[1]) - out) / sy)), j1 = Math.min(SIDE - 1, Math.floor((Math.max(p[1], q[1]) + out) / sy));
+      const j0 = Math.max(0, Math.floor((Math.min(p[1], q[1]) - out) / sy)), j1 = Math.min(this.side - 1, Math.floor((Math.max(p[1], q[1]) + out) / sy));
       for (let j = j0; j <= j1; j += 1) {
         // Clip the centre line to a strip about this row. A diagonal crosses only a few of its cells.
         const y = (j + 0.5) * sy - p[1];
         const a = dy === 0 ? p[0] : p[0] + dx * held((y - out) / dy), b = dy === 0 ? q[0] : p[0] + dx * held((y + out) / dy);
-        const k0 = Math.max(0, Math.floor((Math.min(a, b) - out) / sx)), k1 = Math.min(SIDE - 1, Math.floor((Math.max(a, b) + out) / sx));
+        const k0 = Math.max(0, Math.floor((Math.min(a, b) - out) / sx)), k1 = Math.min(this.side - 1, Math.floor((Math.max(a, b) + out) / sx));
         for (let k = k0; k <= k1; k += 1) {
           const x = (k + 0.5) * sx - p[0], t = held((x * dx + y * dy) / l), ex = x - dx * t, ey = y - dy * t;
           const v = held(0.5 - (Math.sqrt(ex * ex + ey * ey) - r0 - (r1 - r0) * t) / (1.4 * soft)) * alpha;
           if (v <= 0.004) continue;
-          blend(px, 3 * (j * SIDE + k), v > 1 ? 1 : v, colour[0], colour[1], colour[2]);
+          blend(px, 3 * (j * this.side + k), v > 1 ? 1 : v, colour[0], colour[1], colour[2]);
         }
       }
     }
@@ -306,7 +313,7 @@ export class Easel {
 
   /** Goes over the whole picture with a brush that takes up its own colours: `n` strokes along the forms, `by` how far their tones stray. */
   brush(n: number, long: number, wide: number, by = 0.03, alpha = 0.7): this {
-    const e = 2 / SIDE;
+    const e = 2 / this.side;
     const tone = (x: number, y: number): number => {
       const i = this.cell(x, y);
       return 0.3 * (this.px[i] ?? 0) + 0.55 * (this.px[i + 1] ?? 0) + 0.15 * (this.px[i + 2] ?? 0);
@@ -327,7 +334,7 @@ export class Easel {
     const light = { lit: 0, shine: 0 };
     for (let j = j0; j <= j1; j += 1) {
       for (let k = k0; k <= k1; k += 1) {
-        const i = j * SIDE + k, w = cover[i] ?? 0, m = masses[who[i] ?? 0];
+        const i = j * this.side + k, w = cover[i] ?? 0, m = masses[who[i] ?? 0];
         if (w <= 0.004 || !m) continue;
         this.illuminate(z, i, k, j, f, m.shine ?? 0, light);
         const s = held(light.lit), shine = light.shine;
@@ -343,14 +350,14 @@ export class Easel {
   /** How bright a place of a height map is. Reuse one reading across the surface and calculate the gleam only on polished material. */
   private illuminate(z: Float32Array, i: number, k: number, j: number, f: readonly [number, number, number], polish: number, light: Light): void {
     const { sx, sy } = this, here = z[i] ?? 0;
-    const l = k > 0 ? z[i - 1] ?? here : here, r = k < SIDE - 1 ? z[i + 1] ?? here : here;
-    const u = j > 0 ? z[i - SIDE] ?? here : here, d = j < SIDE - 1 ? z[i + SIDE] ?? here : here;
+    const l = k > 0 ? z[i - 1] ?? here : here, r = k < this.side - 1 ? z[i + 1] ?? here : here;
+    const u = j > 0 ? z[i - this.side] ?? here : here, d = j < this.side - 1 ? z[i + this.side] ?? here : here;
     const most = 3 * Math.max(sx, sy), gx = held(r - l, -most, most) / (2 * sx), gy = held(d - u, -most, most) / (2 * sy), n = 1 / Math.sqrt(1 + gx * gx + gy * gy);
     const cos = held((-gx * f[0] - gy * f[1] + f[2]) * n);
     // What lies lower than its neighbours is in their shade.
     const four = 4;
-    const far = ((k >= four ? z[i - four] ?? here : here) + (k < SIDE - four ? z[i + four] ?? here : here)
-      + (j >= four ? z[i - four * SIDE] ?? here : here) + (j < SIDE - four ? z[i + four * SIDE] ?? here : here)) / 4;
+    const far = ((k >= four ? z[i - four] ?? here : here) + (k < this.side - four ? z[i + four] ?? here : here)
+      + (j >= four ? z[i - four * this.side] ?? here : here) + (j < this.side - four ? z[i + four * this.side] ?? here : here)) / 4;
     const hollow = held((far - here) / (5 * Math.max(sx, sy)), -0.25, 1);
     light.lit = 0.12 + 0.88 * cos - 0.4 * hollow;
     light.shine = polish === 0 ? 0 : polish * cos ** 18;
@@ -359,16 +366,16 @@ export class Easel {
   /** The masses' heights, whose each cell is, and how much of it is covered. */
   private deep(masses: readonly Mass[], join: number): { readonly z: Float32Array; readonly who: Uint8Array; readonly cover: Float32Array; readonly box: readonly [number, number, number, number] } | null {
     // A sitter can be modelled in many passes. Reuse the three maps within this picture.
-    this.depth ??= { z: new Float32Array(SIDE * SIDE), who: new Uint8Array(SIDE * SIDE), cover: new Float32Array(SIDE * SIDE) };
+    this.depth ??= { z: new Float32Array(this.side * this.side), who: new Uint8Array(this.side * this.side), cover: new Float32Array(this.side * this.side) };
     const { sx, sy } = this, { z, who, cover } = this.depth, e = 1.2 * this.soft;
     z.fill(-0.02);
     who.fill(0);
     cover.fill(0);
-    let k0 = SIDE, j0 = SIDE, k1 = -1, j1 = -1;
+    let k0 = this.side, j0 = this.side, k1 = -1, j1 = -1;
     masses.forEach(({ a, b = a, ra, rb = ra, z: up = 0, round = 1, folds, hem = 9 }, at) => {
       const out = Math.max(ra, rb) + e, dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy || 1e-9, long = Math.sqrt(l);
-      const kk0 = Math.max(0, Math.floor((Math.min(a[0], b[0]) - out) / sx)), kk1 = Math.min(SIDE - 1, Math.floor((Math.max(a[0], b[0]) + out) / sx));
-      const jj0 = Math.max(0, Math.floor((Math.min(a[1], b[1]) - out) / sy)), jj1 = Math.min(SIDE - 1, Math.floor((Math.max(a[1], b[1]) + out) / sy));
+      const kk0 = Math.max(0, Math.floor((Math.min(a[0], b[0]) - out) / sx)), kk1 = Math.min(this.side - 1, Math.floor((Math.max(a[0], b[0]) + out) / sx));
+      const jj0 = Math.max(0, Math.floor((Math.min(a[1], b[1]) - out) / sy)), jj1 = Math.min(this.side - 1, Math.floor((Math.max(a[1], b[1]) + out) / sy));
       if (kk0 > kk1 || jj0 > jj1) return;
       k0 = Math.min(k0, kk0);
       k1 = Math.max(k1, kk1);
@@ -381,7 +388,7 @@ export class Easel {
           const x = (k + 0.5) * sx - a[0], t = held((x * dx + y * dy) / l), ex = x - dx * t, ey = y - dy * t, d = Math.sqrt(ex * ex + ey * ey), r = ra + (rb - ra) * t;
           const w = held(0.5 - (d - r) / (2 * e));
           if (w <= 0) continue;
-          const i = j * SIDE + k, had = cover[i] ?? 0;
+          const i = j * this.side + k, had = cover[i] ?? 0;
           // The rim of a mass that lies on another leaves it alone: a cell is one's or the other's.
           if (w <= 0.5 && had >= w) continue;
           const q = d >= r ? 0 : Math.sqrt(1 - (d / r) * (d / r));
@@ -412,7 +419,7 @@ export class Easel {
     if (!deep) return;
     const [x0, y0, x1, y1] = deep.box;
     for (let y = y0; y <= y1; y += 1) {
-      for (let i = y * SIDE + x0; i <= y * SIDE + x1; i += 1) {
+      for (let i = y * this.side + x0; i <= y * this.side + x1; i += 1) {
         const w = deep.cover[i] ?? 0;
         if (w > 0) into[i] = Math.max(into[i] ?? 0, (into[i] ?? 0) * (1 - w) + Math.max(0, deep.z[i] ?? 0) * w);
       }
@@ -423,9 +430,9 @@ export class Easel {
   relief(z: Float32Array, colour: (x: number, y: number) => Rgb, dirt: Rgb, lamp: Lamp = DAY, shine = 0): this {
     const { px, sx, sy } = this, l = Math.hypot(...lamp.from), f = lamp.from.map((v) => v / l) as [number, number, number], plain = 0.12 + 0.88 * f[2];
     const light = { lit: 0, shine: 0 };
-    for (let j = 0; j < SIDE; j += 1) {
-      for (let k = 0; k < SIDE; k += 1) {
-        const i = j * SIDE + k;
+    for (let j = 0; j < this.side; j += 1) {
+      for (let k = 0; k < this.side; k += 1) {
+        const i = j * this.side + k;
         this.illuminate(z, i, k, j, f, shine, light);
         const s = held(0.62 + 0.62 * (light.lit - plain) / plain * 1.35, 0.12, 1.12), own = colour((k + 0.5) * sx, (j + 0.5) * sy);
         const dark = held(1.5 * (0.6 - s));
@@ -438,9 +445,9 @@ export class Easel {
   /** The finished picture as sRGB bytes in a slot of an atlas `stride` texels wide. */
   into(data: Uint8Array, stride: number, col: number, row: number): void {
     const { px } = this;
-    for (let j = 0, i = 0; j < SIDE; j += 1) {
-      let at = 4 * ((row * SIDE + j) * stride + col * SIDE);
-      for (let k = 0; k < SIDE; k += 1, i += 3, at += 4) {
+    for (let j = 0, i = 0; j < this.side; j += 1) {
+      let at = 4 * ((row * this.side + j) * stride + col * this.side);
+      for (let k = 0; k < this.side; k += 1, i += 3, at += 4) {
         // Uint8Array truncates, so half a step rounds these non-negative channels to the nearest byte.
         data[at] = 255 * held(px[i] ?? 0) + 0.5;
         data[at + 1] = 255 * held(px[i + 1] ?? 0) + 0.5;

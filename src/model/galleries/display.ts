@@ -7,6 +7,7 @@ import { canvas } from '../collection/kinds.js';
 import { artworkPieces } from '../collection/place.js';
 import type { ArtPiece, Placement } from '../collection/place.js';
 import type { PlaceholderEntry } from '../collection/types.js';
+import { SHROUD } from '../egypt/shroud.js';
 import { egyptianWork } from '../egypt/works.js';
 import { MeshBuilder } from '../lib/builder.js';
 import { medievalWork } from '../medieval/cores.js';
@@ -26,6 +27,7 @@ import { LINTEL, lintel, lintelStone } from './lintel.js';
 import { LION_CUB, lionCub } from './lion-cub.js';
 import { sardis } from './sardis.js';
 import { FOOT, PLATFORM, SARDIS } from './sardis-plan.js';
+import { mountedShroud } from './shroud-frame.js';
 
 /** Appleton's organ on the Arms and Armor Court's balcony, which mmw/armor-organ.ts draws round this step's block of its body. */
 export const ORGAN = 503670;
@@ -123,6 +125,7 @@ export function plainDisplayOf(entry: PlaceholderEntry): Display {
 }
 
 export function piecesOf({ entry, form, parts, bare }: Display, at: Placement): ArtPiece[] {
+  if (entry.id === SHROUD) return mountedShroud(entry, at);
   const [work, ...stand] = artworkPieces(entry, at, form ?? cryptCase(entry.id));
   if (!work) return stand;
   if (entry.id === BOLTON) {

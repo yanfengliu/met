@@ -11,6 +11,7 @@ import { unitBox } from '../collection/kinds.js';
 import { giltMaterial, vitrineGlass } from '../collection/material.js';
 import { artworkTag } from '../collection/place.js';
 import type { PlaceholderEntry } from '../collection/types.js';
+import { SHROUD } from '../egypt/shroud.js';
 import { statuary } from '../egypt/statuary.js';
 import { limestoneBlocks } from '../egypt/stone.js';
 import { drawnOn, rockOf } from '../egypt/works.js';
@@ -72,8 +73,9 @@ export function buildExhibit(kit: Kit, { at, entry }: Exhibit): void {
       else if (drawnOn(entry)) kit.addTagged(geometry, canvas(), matrix, tag, drawnOn(entry));
       else kit.addTagged(toned(geometry), finishMaterial, matrix, tag, finishColour(entry.colour, entry.medium, display.entry.kind));
     } else if (role === 'plinth') {
-      const work = pieces[0];
-      if (work?.role !== 'object') throw new Error('Missing object on gallery pedestal.');
+      // In 138 the shroud bears on its frame. The back covers the whole footprint of the rails.
+      const work = entry.id === SHROUD ? pieces.at(-1) : pieces[0];
+      if (work?.role !== (entry.id === SHROUD ? 'gilt' : 'object')) throw new Error('Missing object on gallery pedestal.');
       const glazed = display.entry.display === 'vitrine';
       const code = glazed ? labelCode(entry.id) : 0;
       const footing = contact(work.geometry, work.matrix, matrix, code);

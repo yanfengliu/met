@@ -24,6 +24,7 @@ import { SHADE } from '../model/core/gallery-shade.js';
 import { CARDS } from '../model/core/gallery-type.js';
 import { LABELS, printedText } from '../model/galleries/case-labels.js';
 import { paintedRows, paintings } from '../model/galleries/atlas.js';
+import { STUDY_SIDE } from '../model/galleries/study-atlas.js';
 import { paintedRow, PAINTINGS } from '../model/galleries/material.js';
 import { KING_FIGURE } from '../model/hunt/hall-king.js';
 import { medievalDrawings } from '../model/medieval/index.js';
@@ -76,7 +77,10 @@ export function askForCarvings(helpers: Helpers): Promise<unknown> {
 
 /** Asks the helpers for the works that are painted anew: long work, so it is asked for with the carvings. */
 export const askForPainted = (helpers: Helpers): Promise<unknown> =>
-  Promise.all(paintedRows().map((row, k) => helpers.ask('paint', row).then((texels) => { prepare(paintedRow(k), texels); })));
+  Promise.all([
+    ...paintedRows().map((row, k) => helpers.ask('paint', row).then((texels) => { prepare(paintedRow(k), texels); })),
+    helpers.ask('linen', STUDY_SIDE).then((texels) => { prepare('linen', texels); }),
+  ]);
 
 /** Asks the helpers for the pictures that the first frame's materials hold, the longest first. Whatever they have not drawn by then is drawn as it is needed. */
 export function askForPictures(helpers: Helpers): void {

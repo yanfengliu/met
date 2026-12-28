@@ -26,7 +26,7 @@ const layer = (name: Moulding): string => String(MOULDINGS.indexOf(name));
 export function mouldingOf(entry: PlaceholderEntry): Moulding {
   const { objectName: name, classification, medium, department, date, gallery } = entry;
   if (/scroll|screen/i.test(name) || /scroll|folding screen/i.test(medium)) return 'scroll';
-  if (/^textiles/i.test(classification) || /^(carpet|rug|quilt|tapestry|coverlet|hanging|wall hanging|embroidered picture)$/i.test(name)) return 'cloth';
+  if (/^shroud fragment\b/i.test(name) || /^textiles/i.test(classification) || /^(carpet|rug|quilt|tapestry|coverlet|hanging|wall hanging|embroidered picture)$/i.test(name)) return 'cloth';
   if (/^(drawing|photograph|print|woodblock print|etching|engraving|lithograph|watercolor|pastel|poster|illustrated single work|folio|carte-de-visite|album)\b/i.test(name)
     || /^(photographs|drawings|prints|codices)$/i.test(classification) || (/paper/i.test(medium) && !/oil/i.test(medium))) return 'paper';
   if (/fresco/i.test(medium) || /wall painting|ceiling painting|^mural/i.test(name) || department === 'Modern and Contemporary Art') return 'plain';
@@ -42,7 +42,9 @@ export function railColour(entry: PlaceholderEntry, side: Side): InstanceColour 
   const kind = mouldingOf(entry);
   // The photograph galleries have narrower black rails and cooler mats than Drawings and Prints.
   const variation = kind === 'paper' ? (/photograph|carte-de-visite/i.test(entry.objectName) ? 0 : 1) : (entry.id * 47 % 101) / 100;
-  return [MOULDINGS.indexOf(kind) / MOULDINGS.length, sides.indexOf(side) / sides.length, variation];
+  // Normal finishes use hundredths. Halfway between 0 and .01 marks the exposed timber backing.
+  const standing = kind === 'cloth' && entry.display === 'plinth';
+  return [MOULDINGS.indexOf(kind) / MOULDINGS.length, sides.indexOf(side) / sides.length, standing ? .005 : variation];
 }
 
 /** The colour of a frame in one piece round a shaped canvas: its place in the frame is the code after the four sides'. */
@@ -92,6 +94,7 @@ const surface = /* glsl */ `
   float repeatScale = run > 1.5 ? 2. * round(.5 * run) / run : 1.;
   float along = max(end, across) + (repeatScale - 1.) * max(0., end - 1.);
   vec2 uv = vec2(.5 * along, min(end, across));
+  bool standing = kind == ${layer('cloth')} && abs(vColor.b - .005) < .0025;
   bool photo = kind == ${layer('paper')} && vColor.b < .5;
   if (photo) uv.y = min(1.6 * uv.y, 1. - .9 * (1. - uv.y));
   vec2 alongAxis = horizontal ? vec2(-sign(p.x), 0.) : vec2(0., -sign(p.y));
@@ -132,10 +135,10 @@ const surface = /* glsl */ `
     frameRough = mix(.46, .87, trim);
     seam *= 1. - trim;
   } else if (kind == ${layer('scroll')} || kind == ${layer('cloth')}) {
-    frameColour = mix(wood, lining * mix(.47, .89, vColor.b), trim);
+    frameColour = standing ? mix(wood, vec3(.145, .093, .049) * (1. + .35 * wear), trim) : mix(wood, lining * mix(.47, .89, vColor.b), trim);
     frameMetal = 0.;
     frameRough = .83;
-    seam = 0.;
+    if (!standing) seam = 0.;
   }
   vec2 tilt = vec2(0.);
   if (shaped) {
@@ -172,6 +175,13 @@ const surface = /* glsl */ `
     // The sides: gilt frames' are painted ochre, darker toward the wall. A side seen edge-on is sampled past its ends, where the depth would run far below nought.
     float forward = clamp(vRail.z, 0., 1.);
     vec3 edge = gilded ? vec3(.135, .072, .03) * (.55 + .6 * forward) * (1. + .5 * wear) : wood;
+    // The back is exposed on standing textiles. A fitted board sits inside the dark timber rails.
+    if (standing && vRailFace.z < -.5) {
+      vec2 rim = min(vRail.xy, 1. - vRail.xy) * vRailSize;
+      float gap = min(rim.x, rim.y);
+      float face = smoothstep(.017, .023, gap);
+      edge = mix(wood, vec3(.21, .166, .115) * (1. + .15 * wear), face);
+    }
     diffuseColor.rgb *= mix(edge, leaf * .72, frameMetal * smoothstep(.45, .82, forward));
   }
 `.replace(/HOLLOW_(\d)/g, (_, k: string) => (HOLLOW_ACROSS[Number(k)] ?? 0).toFixed(4)).replace(/CREST/g, CREST_ACROSS.toFixed(4)).replace(/INNER_END/g, INNER_ACROSS.toFixed(4)).replace('RIPPLE', layer('ripple')).replace(/GILDED_(\d)/g, (_, k: string) => layer((['palmette', 'bead', 'cove'] as const)[Number(k)] ?? 'cove'));
