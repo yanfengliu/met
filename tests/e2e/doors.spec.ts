@@ -6,7 +6,7 @@
  * on the plaza before the north link door, looking at its leaves, it says "Locked" and stays shut by E and by a locked click; `doors=open` and `doors=closed`
  * under `shot=1` stand at their angle in the first frame drawn, as its render drew them, the doors set before the walker is placed and that before
  * the first frame (the page's marks `met:doors-set` and `met:walk-placed`, read beside a probe of the first drawn frame that writes nothing), and the
- * captures stay still after ready; `doors=ajar` warns; the prompt keeps to its band under the crosshair (x = centre ± 160 px, y = centre − 8 to +
+ * captures stay still after ready; `doors=ajar` warns and leaves the doors to the crowd; the prompt keeps to its band under the crosshair (x = centre ± 160 px, y = centre − 8 to +
  * 80 px) at 1280×720 and 390×844; and with the look target on, facing into the Great Hall from before the doors while the doorway opens and closes,
  * standing and then walking to and fro before it through two full open and close cycles (W and S held in turn, the eye moving), and in the entrance bay
  * behind them, its doors standing open (`doors=open`), facing out while it closes and opens, the slowest frame of each swing, and of the walk, takes
@@ -359,11 +359,30 @@ test.describe('the doors', () => {
     errors.expectClean();
   });
 
-  test('shot=1 warns about an unknown door state and leaves the doors closed', async ({ page }) => {
-    const bad = await open(page, 'shot=1&doors=ajar');
-    expect(bad.warnings).toContain('Query parameter doors="ajar" is not a door state; use doors=open or doors=closed. It is ignored.');
-    expect(bad.doors.every((d) => d.state === 'closed')).toBe(true);
-  });
+  // The initial door state is closed in both stills. At step zero visitors 57 and 58 straddle the north threshold in seed 1.
+  // With no explicit state they hold it outward. In seed 2 both thresholds are clear.
+  for (const seed of [1, 2]) {
+    test(`shot=1 warns about an unknown door state and lets the visitors hold doors for seed ${String(seed)}`, async ({ page }) => {
+      const { firstFrame, angles, lastDrawn } = await watchFirst(page);
+      const bad = await open(page, seed === 1 ? 'shot=1&doors=ajar' : 'shot=1&doors=ajar&seed=2');
+      expect(bad.warnings).toContain('Query parameter doors="ajar" is not a door state; use doors=open or doors=closed. It is ignored.');
+      expect(bad.life).toMatchObject({ seed, step: 0, ready: true });
+      const first = await firstFrame(), ids = bad.doors.map((d) => d.id);
+      expect(first.frame).toBe(1);
+      expect(ids).toContain('hunt-entrance-north');
+      expect(first.doors.map((d) => d.id)).toEqual(ids);
+      expect(angles(first.doors)).toEqual(bad.doors.map((d) => d.locked ? null : 0));
+
+      const drawn = await lastDrawn();
+      expect(drawn.map((d) => d.id)).toEqual(ids);
+      if (seed === 2) expect(bad.doors.every((d) => d.state === 'closed')).toBe(true);
+      for (const d of bad.doors) {
+        const held = seed === 1 && d.id === 'hunt-entrance-north';
+        expect([d.state, d.angle], d.id).toEqual(held ? ['open', -90] : ['closed', 0]);
+      }
+      expect(angles(drawn)).toEqual(bad.doors.map((d) => d.locked ? null : d.angle));
+    });
+  }
 
   test.describe('at 390×844', () => {
     test.use({ viewport: { width: 390, height: 844 } });
