@@ -189,7 +189,7 @@ it('draws both fountain groups at full resolution together from the pool edge', 
 
 it('uses the same shader source for all stands that share a program and keeps plaster distinct from granite', () => {
   const sources = new Map<string, string>();
-  const finishes = new Set<unknown>();
+  const stands = new Map<number, { key: string; kind: unknown }>();
   for (const id of [247004, 10912, 11951, 12004]) {
     const where = [...engelhardSpace.placements, ...greekGalleriesSpace.placements].find((p) => p.id === id);
     if (!where) throw new Error('No such installation');
@@ -204,9 +204,15 @@ it('uses the same shader source for all stands that share a program and keeps pl
     sources.set(key, code);
     const kind: unknown = shader.uniforms['finishKind']?.value;
     expect(typeof kind).toBe('number');
-    finishes.add(kind);
+    stands.set(id, { key, kind });
+    const inscribed: unknown = shader.uniforms['inscribed']?.value;
+    expect(inscribed, String(id)).toBe(id === 12004 ? true : id === 11951 ? false : undefined);
   }
-  expect(finishes.size).toBe(2);
+  const plaster = stands.get(247004), granite = stands.get(10912);
+  expect(plaster?.key).toBe(granite?.key);
+  expect(plaster?.kind).not.toBe(granite?.kind);
+  expect(stands.get(11951)?.key).toBe(stands.get(12004)?.key);
+  for (const id of [11951, 12004]) expect(stands.get(id)?.kind).toBe(granite?.kind);
 });
 
 it('uses a fixed, normalized shadow tent in the standard shader', () => {
