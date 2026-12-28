@@ -346,9 +346,15 @@ The three double crowns at 7a56390 belong to a gilded bird over a shrine, anothe
 
 The portrait on torn linen replaces a general pattern. Its card gives two sets of measurements. Both the new drawing and its 384 × 384 close view use the same torn outline. Seven views include a close look at the eye, an aisle view and both sides of the stand. The four helper modes, the cases and their neighbours passed 111 focused tests, strict type checking and lint. [Review 13](reviews/13_implementation.md) covers the revisions and their limits. The catalogue lists 96 objects in the ten older spaces and another six fit-out records. A loan in Gallery 153 makes 97 objects placed there.
 
+### The Egyptian side of the north wall
+
+Two works in cases behind the Great Hall’s north wall cost 11,499 detailed triangles and two draws at five starting places. At 41984b8 the six painted rectangles hide them until the eye can see through a door or a cut. All 361 gallery cameras kept the same selections. A long orbit showed the wall disappearing while the works stayed coarse. At 4164d47 the camera’s near plane decides whether the wall can hide anything. The same view now shows 18 detailed objects against seven. The layer also allows for a millimetre of movement between checks at 81f8fc7.
+
+At 96f9d66 the bill of Thoth in [Gallery 137](../../research/galleries.md#the-sandstone-block-in-gallery-137) clears the arm, the fingers meet the palms, and the sides reach the chipped edge. The first attempt to hide a split beneath the emperor’s neck made it too short. The shorter taper at 6e498a8 keeps the raised profile. All 81 focused tests, type checking and lint passed. The regenerated tables keep 81,328 distant triangles. In other rooms the root mean square colour change before lighting was 0.48 of a level out of 255. The automatic placement would have removed the shears, so the six arranged by hand remain. [Review 14](reviews/14_implementation.md) covers the gallery and the sight lines.
+
 ## Outcome
 
-The window, cases and mounted portrait through 3ede629 are on main. [Review 12](reviews/12_implementation.md) and [review 13](reviews/13_implementation.md) cover these changes. The lighting calculation and verification of this release are open. The published version is 8fbe2b3. The daylit arch and the first usable frame still miss their original targets.
+The windows, cases, mounted portrait, relief and camera correction through 6e498a8 are on main. [Review 12](reviews/12_implementation.md), [review 13](reviews/13_implementation.md) and [review 14](reviews/14_implementation.md) cover these changes. The lighting calculation and verification of this release are open. The published version is 8fbe2b3. The daylit arch and the first usable frame still miss their original targets.
 
 ## Resuming
 
