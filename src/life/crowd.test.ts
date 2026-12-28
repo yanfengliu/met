@@ -6,6 +6,8 @@ import { Meeting } from './meeting.js';
 import { FRONT, HALL, OUTSIDE, museumPlan } from './plan.js';
 import { GATES, WAY } from './way.js';
 import { Dice } from './sim/dice.js';
+import { talk } from './sim/group.js';
+import type { Group } from './sim/group.js';
 import { carry } from './sim/manners.js';
 import { Person } from './sim/person.js';
 import type { Frame } from './sim/person.js';
@@ -35,6 +37,41 @@ const run = (crowd: Crowd, seconds: number, each: (tick: number) => void = () =>
 const apart = (p: Person, q: Person): number => Math.hypot(p.x - q.x, p.z - q.z) - p.radius - q.radius;
 
 describe('the crowd', () => {
+  it('keeps the conversation going while a companion looks up, without redrawing the next turn', () => {
+    const person = (id: number): Person => new Person(id, HALL, frame(id), () => 0.5);
+    const a = person(129), b = person(130), c = person(131);
+    const group: Group = {
+      id: 70, habit: 'talk', members: [a, b, c], state: 'there', until: 30, way: 0, word: 0, wordFor: 2.1, seats: undefined,
+      spot: { floor: HALL, x: 0, z: 0, use: 'talk', see: [], room: 3 },
+    };
+    a.act = 'look';
+    a.see = [0, 21, -17.6];
+    b.act = c.act = 'talk';
+    c.arms = 'folded';
+    for (const word of [0, 1, 2]) {
+      group.word = word;
+      talk(group);
+      expect([a.talking, b.talking, c.talking]).toEqual([false, true, false]);
+      expect([a.who, b.who, c.who]).toEqual([-1, c.id, b.id]);
+      expect([group.word, group.wordFor]).toEqual([word, 2.1]);
+    }
+    a.act = 'talk';
+    group.word = 0;
+    talk(group);
+    expect([a.talking, b.who, c.who]).toEqual([true, a.id, a.id]);
+    // The pair kneeling and looking back at each other have their own targets.
+    a.act = 'kneel';
+    a.who = b.id;
+    b.act = 'look';
+    b.who = a.id;
+    talk(group);
+    expect([a.who, b.who, a.talking]).toEqual([b.id, a.id, false]);
+    a.act = 'look';
+    b.act = 'talk';
+    talk({ ...group, state: 'sitting' });
+    expect([b.who, c.who]).toEqual([a.id, a.id]);
+  });
+
   it('does the same for the same seed and something else for another', () => {
     const a = new Crowd(plan, company(), 7), b = new Crowd(plan, company(), 8);
     run(a, 20);

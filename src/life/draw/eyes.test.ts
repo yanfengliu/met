@@ -78,6 +78,19 @@ it('looks up at the approaching visitor and leaves other poses free to look arou
   }
 });
 
+it('keeps the same listener when a conversation continues past the end of a gesture', () => {
+  const { parties } = company(), crowd = new Crowd(museumPlan(), parties, 31), p = crowd.people[32];
+  if (!p) throw new Error('Missing companion');
+  for (let i = 0; i < 378; i++) crowd.step();
+  const left = p.until;
+  for (let i = 0; i < 3; i++) {
+    expect(p.act).toBe('talk');
+    expect(p.who).toBe(31);
+    if (i < 2) crowd.step();
+  }
+  expect(p.until).toBeGreaterThan(left);
+});
+
 it('keeps sight of a listener while talking, seated or standing', () => {
   const { members, parties } = company(), crowd = new Crowd(museumPlan(), parties, 31);
   const poser = new Poser(), bones = new Float32Array(SKIN), live = new Float32Array(4);

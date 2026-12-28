@@ -1,6 +1,10 @@
 /** Follow a map or a phone with the eyes, using the same pose as the surface in the hand. */
 import { headFrame } from '../body/head.js';
 import type { Doing } from '../rig/pose.js';
+import type { Rig } from '../rig/skin.js';
+import { F } from '../sim/person.js';
+import type { Person } from '../sim/person.js';
+import { LIVE, ROW } from './material.js';
 import { B, RIGHT_ARM } from '../rig/skeleton.js';
 import type { V3 } from '../rig/skeleton.js';
 import type { Stance } from '../rig/stance-names.js';
@@ -83,3 +87,40 @@ export function meetEyes(bones: Float32Array, at: number, row: number, figure: F
   const prior = bones[at + 4] ?? 0;
   bones[at + 4] = prior + weight * ((figure === 'man' ? 0.0315 : 0.0315 * 0.945) * scale * mm - prior);
 }
+
+/**
+ * Moving the eyes between faces takes about four steps. At each end of a step the four
+ * most recent choices contribute in the ratio 1, 3, 3, 1. Blend their effects on the
+ * current pose, independent of how many pictures the display has drawn.
+ */
+export function follow(bones: Float32Array, p: Person, rigs: readonly Rig[], seen: Uint8Array, share: number): void {
+  const { now, was, id } = p, r = rigs[id], start = F.partner;
+  if (!r) return;
+  const row = id * ROW, live = row + LIVE * 4, first = now[start] ?? 0;
+  if (first === now[start + 1] && first === now[start + 2] && first === now[start + 3] && first === was[start + 3]) {
+    if (first === 0) return;
+    const target = first - 1, other = rigs[target];
+    if (other && seen[target]) meetEyes(bones, live, row, r.figure.name, target * ROW, other.figure.name);
+    return;
+  }
+  const x = bones[live] ?? 0, y = bones[live + 1] ?? 0, inward = bones[live + 4] ?? 0;
+  let dx = 0, dy = 0, depth = 0;
+  for (let i = 0; i <= 4; i++) {
+    const target = ((i === 4 ? was[start + 3] : now[start + i]) ?? 0) - 1;
+    if (target < 0 || !seen[target]) continue;
+    const other = rigs[target];
+    if (!other) continue;
+    const weight = ((weights[i + 1] ?? 0) * share + (weights[i] ?? 0) * (1 - share)) / 8;
+    bones[live] = x;
+    bones[live + 1] = y;
+    bones[live + 4] = inward;
+    meetEyes(bones, live, row, r.figure.name, target * ROW, other.figure.name);
+    dx += weight * ((bones[live] ?? 0) - x);
+    dy += weight * ((bones[live + 1] ?? 0) - y);
+    depth += weight * ((bones[live + 4] ?? 0) - inward);
+  }
+  bones[live] = x + dx;
+  bones[live + 1] = y + dy;
+  bones[live + 4] = inward + depth;
+}
+const weights = [0, 1, 3, 3, 1, 0];

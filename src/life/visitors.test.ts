@@ -41,7 +41,7 @@ function boneTable(life: Visitors): Float32Array {
 describe('visitors in the frame', () => {
   it('keeps a full outfit and its hair in their own slots through a turn', async () => {
     const { members } = company(), names = [...new Set(members.flatMap((m) => m.guise.parts))];
-    const clothes = names.filter((n) => !n.startsWith('hair.'));
+    const clothes = names.filter((n) => !n.startsWith('hair.')), styles = names.filter((n) => n.startsWith('hair.'));
     // Give every part a distinct geometry id at each of the three distances.
     const stock = Promise.resolve({ names, pictures: [], meshes: Array.from({ length: names.length * 3 }, () => ({
       position: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
@@ -53,7 +53,7 @@ describe('visitors in the frame', () => {
     m.camera.position.set(0, 1.7, 44);
     await stock;
     for (let k = 0; !life.facts.ready && k < 10; k++) life.frame(m);
-    let full = 0;
+    const dressed: number[][] = [];
     for (const z of [0, 100, 0]) {
       m.camera.lookAt(0, 14, z);
       m.camera.updateMatrixWorld();
@@ -62,17 +62,26 @@ describe('visitors in the frame', () => {
       const hair = life.root.children.find((o) => o.name === 'visitors-hair') as People['hair'];
       body.before?.(undefined, m.camera, m.height);
       hair.before?.(undefined, m.camera, m.height);
+      const full: number[] = [];
       members.forEach((member, i) => {
         const want = hair.getVisibleAt(i) ? member.guise.parts.filter((n) => !n.startsWith('hair.')) : [];
+        const style = hair.getGeometryIdAt(i);
+        if (hair.getVisibleAt(i)) expect(styles[Math.floor(style / 3)]).toBe(member.guise.parts.find((n) => n.startsWith('hair.')));
         const drawn: (string | undefined)[] = [];
         for (let id = i * PARTS; id < (i + 1) * PARTS; id++) {
-          if (body.getVisibleAt(id)) drawn.push(clothes[Math.floor(body.getGeometryIdAt(id) / 3)]);
+          if (!body.getVisibleAt(id)) continue;
+          const geometry = body.getGeometryIdAt(id);
+          expect(geometry % 3).toBe(style % 3);
+          drawn.push(clothes[Math.floor(geometry / 3)]);
         }
         expect(drawn, 'visitor ' + String(i)).toEqual(want);
-        if (want.length === PARTS) full++;
+        if (want.length === PARTS) full.push(i);
       });
+      dressed.push(full);
     }
-    expect(full).toBeGreaterThanOrEqual(2);
+    expect(dressed[0]?.length).toBeGreaterThan(0);
+    expect(dressed[1]).toEqual([]);
+    expect(dressed[2]).toEqual(dressed[0]);
   });
 
   // At step 70 a north-door party is leaving in the first crowd and arriving in the second.
@@ -95,6 +104,39 @@ describe('visitors in the frame', () => {
       expect(life.frame(m)).toBe('none');
     },
   );
+
+  it.each([
+    // Changing listeners, raising a phone, then continuing a conversation through a new gesture.
+    { seed: 31, tick: 385, id: 131, x: -6.2, y: 5.7, z: -15.9 },
+    { seed: 1, tick: 378, id: 79, x: -13.5, y: 1.6, z: 22.9 },
+    { seed: 31, tick: 378, id: 32, x: -33.45, y: 1.54, z: 24.99 },
+  ])('keeps the same gaze on both sides of step $tick for visitor $id', async ({ seed, tick, id, x, y, z }) => {
+    const life = new Visitors(seed, tick, parts), m = { ...scene(), share: 1 };
+    m.camera.position.set(x, y, z + 5);
+    m.camera.lookAt(x, y, z);
+    m.camera.updateMatrixWorld();
+    await parts;
+    for (let k = 0; !life.settled && k < 12; k++) life.frame(m);
+    expect(life.settled).toBe(true);
+    const bones = boneTable(life), live = id * ROW + LIVE * 4;
+    const gaze = (): Vector3 => new Vector3(bones[live], bones[live + 1], bones[live + 4]);
+    let prior = gaze();
+    expect(prior.z).toBeGreaterThan(0.4);
+    for (let k = 0; k < 4; k++) {
+      // The same instant, seen as the end of one interval and as the start of the next.
+      life.frame({ ...m, steps: 1, share: 0 });
+      expect(gaze().distanceTo(prior)).toBeLessThan(0.001);
+      life.frame({ ...m, share: 0.5 });
+      const halfway = gaze();
+      life.frame(m);
+      const next = gaze();
+      // No more than a third of the full lateral sweep in half a step.
+      expect(Math.max(halfway.distanceTo(prior), halfway.distanceTo(next))).toBeLessThan(3);
+      if (id === 32) expect(next.z).toBeGreaterThan(0.4);
+      prior = next;
+    }
+    if (id !== 32) expect(prior.x).toBeLessThan(-3);
+  });
 
   it('keeps sight of a seated companion in the drawn pose, on hold and after restart', async () => {
     const life = new Visitors(31, null, parts), { members } = company();
@@ -139,6 +181,27 @@ describe('visitors in the frame', () => {
       // At 26–52 pixels per metre these neighbours take turns to move. One head must keep its drawn pose.
       life.frame({ ...near, height: 1260, held: false, steps: 1 });
       expect(pair().filter((pose, i) => pose.every((v, j) => v === held[i]?.[j]))).toHaveLength(1);
+      life.restart();
+      life.frame({ ...near, steps: 381 });
+      expect(pair()).toEqual(held);
+
+      // Move just far enough that only the listener is posed every other picture.
+      let skipped = false;
+      for (let k = 0; k < 3; k++) {
+        const [listener, speaker] = pair();
+        life.frame({ ...near, height: 1876, held: false, steps: 1 });
+        const [other, current] = pair();
+        expect(current).not.toEqual(speaker);
+        if (other?.every((v, j) => v === listener?.[j])) {
+          skipped = true;
+          const u = (bones[live] ?? 0) / 12, v = (bones[live + 1] ?? 0) / 12;
+          const ray = new Vector3(u, v, Math.sqrt(1 - u * u - v * v)).transformDirection(head(42));
+          const face = eyes(41).sub(eyes(42));
+          expect(ray.angleTo(face)).toBeLessThan(Math.atan2(0.06, face.length()));
+          expect(bones[live + 4]).toBeGreaterThan(0.5);
+        }
+      }
+      expect(skipped).toBe(true);
       life.restart();
       life.frame({ ...near, steps: 381 });
       expect(pair()).toEqual(held);

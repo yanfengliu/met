@@ -16,7 +16,7 @@ import { LOOK, shoeOf, writeLook } from './cast/guise.js';
 import { Crowd } from './crowd.js';
 import { blank, doing } from './draw/doing.js';
 import { expression, own } from './draw/expression.js';
-import { meetEyes, writeEyes } from './draw/eyes.js';
+import { follow, writeEyes } from './draw/eyes.js';
 import { Ground } from './draw/ground.js';
 import type { Leg, Spread } from './draw/ground.js';
 import { HIDDEN, Levels, reflectedLevel } from './draw/level.js';
@@ -272,9 +272,7 @@ export class Visitors {
     for (let i = 0; any && i < crowd.people.length; i++) {
       if (this.posed[i] !== this.pictures || (this.size[i] ?? 0) < NEAR) continue;
       const p = crowd.people[i];
-      if (p === undefined || p.act !== 'talk' || p.who < 0 || p.glance > 0 || (this.seen[p.who] ?? 0) === 0) continue;
-      const f = this.rigOf[i], other = this.rigOf[p.who];
-      if (f && other) meetEyes(people.bones, i * ROW + LIVE * 4, i * ROW, f.figure.name, p.who * ROW, other.figure.name);
+      if (p) follow(people.bones, p, this.rigOf, this.seen, share);
     }
     this.pictures++;
     this.ground.update();

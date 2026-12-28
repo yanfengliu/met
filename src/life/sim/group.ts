@@ -56,19 +56,47 @@ export function together(g: Group, ticks: number): void {
   });
 }
 
-/** The one who has the word looks from one to the next; the others look at them. */
-export function talk(g: Group, dice: Dice): void {
+/** Choose before anyone draws a new act, to keep the order of the dice. */
+export function chooseSpeaker(g: Group, dice: Dice): void {
   if (g.members.length < 2) return;
   g.wordFor -= STEP;
   if (g.wordFor <= 0) {
     g.word = (g.word + 1 + dice.below(g.members.length - 1)) % g.members.length;
     g.wordFor = dice.range(2.5, 9);
   }
-  const speaker = g.members[g.word];
-  g.members.forEach((p, i) => {
-    p.talking = i === g.word && p.act === 'talk';
-    if (p.act === 'talk') p.who = i === g.word ? g.members[(i + 1 + (Math.floor(g.wordFor / 1.8) % (g.members.length - 1))) % g.members.length]?.id ?? -1 : speaker?.id ?? -1;
-  });
+}
+
+/** Find the next speaker or, given a speaker, someone to answer. Folded arms hold the listening pose. */
+function engaged(members: Group['members'], start: number, speaker?: Person): Person | undefined {
+  let quiet: Person | undefined;
+  for (let j = 0; j < members.length; j++) {
+    const p = members[(start + j) % members.length];
+    if (!p || p === speaker || p.act !== 'talk') continue;
+    if (speaker || p.arms !== 'folded') return p;
+    quiet ??= p;
+  }
+  return quiet;
+}
+
+/** Aim after the acts have changed. Even another stretch of talking starts with a fresh choice of pose. */
+export function talk(g: Group): void {
+  const { members, word, wordFor } = g, n = members.length;
+  if (n < 2) return;
+  // Friends stood in a conversation can carry on with each other while one looks away.
+  // Keep the timed turn. Someone returning to the conversation can take it back.
+  const offset = 1 + Math.floor(wordFor / 1.8) % (n - 1);
+  let speaker = members[word], listener = members[(word + offset) % n];
+  if (n > 2 && g.state === 'there' && g.spot?.use === 'talk' && members.some((p) => p.act !== 'talk')) {
+    const speaking = engaged(members, word), listening = engaged(members, word + offset, speaking);
+    if (speaking && listening) {
+      speaker = speaking;
+      listener = listening;
+    }
+  }
+  for (const p of members) {
+    p.talking = p === speaker && p.act === 'talk';
+    if (p.act === 'talk') p.who = (p === speaker ? listener : speaker)?.id ?? -1;
+  }
 }
 
 /** Sights that can be looked at without throwing the head back: at most 41 degrees up. Someone under a dome looks at the next one. */

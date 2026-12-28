@@ -27,8 +27,10 @@ export interface Frame {
 export const F = {
   x: 0, y: 1, z: 2, yaw: 3, phase: 4, walk: 5, amount: 6, sit: 7, seat: 8, shift: 9, lookYaw: 10, lookPitch: 11, gazeX: 12, gazeY: 13,
   holdA: 14, holdB: 15, talk: 16, clip: 17, left: 18, right: 24, crouch: 30, low: 31, air: 32, drawn: 34,
+  // The last four choices of whom to look at. Zero for no face and one plus the visitor number otherwise.
+  partner: 35,
 } as const;
-export const FIELDS = 35;
+export const FIELDS = F.partner + 4;
 
 /** What someone at rest is up to. */
 export type Act = 'rest' | 'look' | 'photo' | 'phone' | 'map' | 'call' | 'pose' | 'talk' | 'serve' | 'wait' | 'touch' | 'kneel';
@@ -189,6 +191,8 @@ export class Person implements Mover {
     this.holdA = this.holdB = this.talk = this.glance = this.until = 0;
     this.clip = 60 * chance();
     this.who = this.pass = -1;
+    this.now.fill(0, F.partner);
+    this.was.fill(0, F.partner);
     this.act = 'rest';
     this.low = 0;
     this.waiting = this.glanced = this.talking = this.fixed = this.lowering = false;
@@ -240,6 +244,8 @@ export class Person implements Mover {
     n[F.crouch] = this.feet.crouch;
     n[F.low] = this.low;
     n[F.drawn] = this.feet.drawn;
+    n[F.partner] = this.act === 'talk' && this.glance <= 0 ? this.who + 1 : 0;
+    for (let i = F.partner + 1; i < FIELDS; i++) n[i] = this.was[i - 1] ?? 0;
     for (const k of [0, 1] as const) {
       const a = this.feet.ankle[k], o = k === 0 ? F.left : F.right;
       n[o] = a.x;
@@ -258,7 +264,8 @@ export class Person implements Mover {
 /** Puts a person a share `t` of the way from the last step to this one. Turns go the short way round. */
 export function between(p: Person, t: number, out: Float64Array): void {
   const { was, now } = p;
-  for (let i = 0; i < FIELDS; i++) {
+  // Visitor numbers stay discrete. draw/eyes blends directions, never identities.
+  for (let i = 0; i < F.partner; i++) {
     const a = was[i] ?? 0, b = now[i] ?? 0;
     out[i] = i === F.yaw || i === F.left + 3 || i === F.right + 3 ? a + wrap(b - a) * t : a + (b - a) * t;
   }

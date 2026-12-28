@@ -8,7 +8,7 @@ import { Dice } from './sim/dice.js';
 import { Gates } from './sim/gates.js';
 import { begin, carry, inPlace } from './sim/manners.js';
 import { FIELDS, Person, wrap } from './sim/person.js';
-import { nextAct, talk, together } from './sim/group.js';
+import { chooseSpeaker, nextAct, talk, together } from './sim/group.js';
 import type { Group, Habit, Party } from './sim/group.js';
 import { Line } from './sim/line.js';
 import { Permits } from './sim/permits.js';
@@ -296,12 +296,13 @@ export class Crowd {
         return;
       }
     }
-    talk(g, dice);
+    chooseSpeaker(g, dice);
     for (const p of g.members) {
       p.until -= dt;
       if (p.act === 'kneel') this.kneels(p);
       else if (p.until <= 0) nextAct(g, p, false, this.sights(p), dice);
     }
+    talk(g);
   }
 
   /** Turned to the child, down on one knee; up again when that is over, and only then on to something else. */
