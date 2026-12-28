@@ -24,7 +24,7 @@ import {
 import { LOW_STRETCH, STRETCH } from '../../planting/beds.js';
 import { BED_SHRUBS } from '../../planting/species.js';
 import { PLAZA_LIGHT, assembleBare } from '../../planting/street-pieces.js';
-import { WEST_SIDE, coreOf } from '../../planting/street-plan.js';
+import { WEST_SIDE, coresOf } from '../../planting/street-plan.js';
 import { FRONTAGE, PAVING_GAP, walkWestY } from './ground.js';
 import { plates } from './grid.js';
 import { BENCH, CHAIR, PARASOL_CANOPY, PARASOL_MAST, POLE_LENS, TABLE } from './furniture.js';
@@ -270,10 +270,7 @@ export const furnitureStep: StepDef = {
     for (const m of TABLE_SPOTS) kit.add(TABLE, siteMaterials.seat, m);
     for (const m of CHAIR_SPOTS) kit.add(CHAIR, siteMaterials.seat, m);
     kit.add(CURBSIDE, siteMaterials.street, new Matrix4());
-    for (const thing of CURB_THINGS) {
-      const core = coreOf(thing);
-      if (core !== null) kit.add(UNIT_BLOCK, siteMaterials.seat, core);
-    }
+    for (const thing of CURB_THINGS) for (const core of coresOf(thing)) kit.add(UNIT_BLOCK, siteMaterials.seat, core);
     for (const [x, z] of POLES) {
       kit.add(POLE_LENS, siteMaterials.glass, new Matrix4().makeTranslation(x, plazaY(x, z), z));
     }

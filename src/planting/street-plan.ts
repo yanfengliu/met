@@ -7,7 +7,7 @@
 import { Matrix4, Vector3 } from 'three';
 
 import { CURB_EAST_Z, CURB_WEST_Z, SITE_MAX_X, SITE_MIN_X } from '../model/frame.js';
-import { CROSS_STREETS_X, CROSS_STREET_HALF_WIDTH } from '../model/site/ground.js';
+import { CROSS_STREETS_X, CROSS_STREET_HALF_WIDTH, PAVING_GAP } from '../model/site/ground.js';
 import { seeded } from '../model/site/random.js';
 import { CANOPY_OVER, FRONTS, doorOf } from './city-plan.js';
 import type { Rgb } from './crown.js';
@@ -49,7 +49,11 @@ export const WEST_SIDE: readonly Placed[] = [
   ...WEST_SIGNALS_SOUTH.map((x) => west(SIGNAL_SOUTH, x, 28.3)),
   ...WEST_SIGNALS_NORTH.map((x) => west(SIGNAL_NORTH, x, 28.3)),
   ...[-141, -118, -66, -39, 40, 61, 106, 135].map((x) => west(STREET_LAMP, x, WEST_Z, Math.PI)),
-  ...VENDORS.map(([piece, x]) => west(piece, x, 27.5, Math.PI)),
+  ...VENDORS.map(([piece, x]) => {
+    const spot = west(piece, x, 27.5, Math.PI);
+    // Set the cart and its walk block on the finished granite.
+    return piece === CART_RED || piece === CART_BLUE ? { ...spot, y: spot.y + PAVING_GAP } : spot;
+  }),
   ...[-56.5, 49.8, 128].map((x) => west(HYDRANT, x)),
   ...[-91.4, -69.3, -12.2, 11.6, 69.8, 92].map((x) => west(BASKET, x)),
   ...[-20.5, 100.5].map((x) => west(BUS_STOP, x, WEST_Z, Math.PI / 2)),
@@ -57,7 +61,7 @@ export const WEST_SIDE: readonly Placed[] = [
   ...[-150.2, 150.6].flatMap((x) => [22.6, 24.1, 25.6, 27.1, 28.4].map((z) => west(BOLLARD, x, z))),
 ];
 
-/** The block a walker meets inside each piece's faces, which are drawn only: half its width, its foot, its top and half its depth, metres. */
+/** The main block a walker meets inside each piece's faces, which are drawn only: half its width, its foot, its top and half its depth, metres. */
 const CORES: ReadonlyMap<Piece, readonly [number, number, number, number]> = new Map([
   [SIGNAL_SOUTH, [0.05, 0, 2.3, 0.05]], [SIGNAL_NORTH, [0.05, 0, 2.3, 0.05]], [STREET_LAMP, [0.07, 0, 2.3, 0.07]], [PLAZA_LIGHT, [0.04, 0, 2.3, 0.04]], [BUS_STOP, [0.024, 0, 2.3, 0.024]],
   [HYDRANT, [0.075, 0, 0.68, 0.075]], [BASKET, [0.16, 0, 0.58, 0.16]], [BOLLARD, [0.055, 0, 0.88, 0.055]],
@@ -70,6 +74,20 @@ export function coreOf({ piece, x, y, z, turn }: Placed): Matrix4 | null {
   if (core === undefined) return null;
   const [wide, foot, top, deep] = core;
   return new Matrix4().makeRotationY(turn).scale(new Vector3(2 * wide, top - foot, 2 * deep)).setPosition(x, y + foot, z);
+}
+
+/** The carts also stop a walker at the grip and bottle. Keep each block inside its fitting so the corners of the cart stay open. */
+export function coresOf(thing: Placed): Matrix4[] {
+  const body = coreOf(thing);
+  if (body === null) return [];
+  const { piece, x, y, z, turn } = thing;
+  if (piece !== CART_RED && piece !== CART_BLUE) return [body];
+  const at = new Matrix4().makeRotationY(turn).setPosition(x, y, z);
+  return [
+    body,
+    at.clone().multiply(new Matrix4().makeScale(0.044, 0.024, 0.572).setPosition(-1.39, 0.838, 0)),
+    at.multiply(new Matrix4().makeScale(0.2, 0.29, 0.18).setPosition(1.13, 0.225, -0.12)),
+  ];
 }
 
 // ---------------------------------------------------------------- the far side

@@ -5,16 +5,18 @@
  */
 import { Matrix4 } from 'three';
 
+import { CROSS_FALL } from '../model/site/ground.js';
 import { FINISH, coat } from './coat.js';
 import type { Coat, CoatBuilder, P3 } from './coat.js';
 import type { Piece } from './street-pieces.js';
 
 const STEEL = coat(0.55, 0.56, 0.57, FINISH.metal);
 /** Brushed sheet, a shade darker than the frame it hangs in. */
-const SHEET = coat(0.4, 0.41, 0.42, FINISH.metal);
+const SHEET = coat(0.31, 0.34, 0.37, FINISH.metal);
+const DARK_STEEL = coat(0.09, 0.105, 0.12, FINISH.metal);
 const BLACK = coat(0.018, 0.018, 0.02);
 const WHITE = coat(0.68, 0.68, 0.66);
-const RUBBER = coat(0.02, 0.02, 0.021);
+const RUBBER = coat(0.012, 0.012, 0.014);
 const RED = coat(0.46, 0.018, 0.016);
 const BLUE = coat(0.016, 0.075, 0.36);
 const YELLOW = coat(0.62, 0.33, 0.015);
@@ -28,14 +30,86 @@ function placed(b: CoatBuilder, x: number, y: number, z: number, turn: number, m
   b.at = keep;
 }
 
-/** A sunshade 2.3 m across on a pole, eight panels in turns of two colours, open below, on eight thin ribs. */
+/** Eight fabric panels dip between ribs. The hem hangs clear of the frame. */
 function umbrella(b: CoatBuilder, one: Coat, two: Coat, tall: number): void {
-  b.bar([0, 0.9, 0], [0, tall + 0.45, 0], 0.022, 6, STEEL);
-  b.turned([[0, tall + 0.4], [1.14, tall - 0.16], [1.15, tall - 0.34], [1.165, tall - 0.34], [1.16, tall - 0.14], [0, tall + 0.44]], 16, (side) => cloth(Math.floor(side / 2) % 2 === 0 ? one : two));
+  b.bar([0, 0.9, 0], [0, tall + 0.49, 0], 0.022, 6, STEEL);
+  const edge = (k: number) => {
+    const angle = (k * Math.PI) / 8, mid = k % 2;
+    const point = (r: number, h: number): P3 => [r * Math.cos(angle), tall + h, -r * Math.sin(angle)];
+    const radius = 1.16 - 0.04 * mid, drop = -0.32 - 0.045 * mid;
+    return {
+      shoulder: point(0.52 * radius, 0.2 - 0.02 * mid), eave: point(radius, -0.14 - 0.018 * mid),
+      hem: point(radius + 0.012, drop), inside: point(radius - 0.002, drop), rib: point(radius - 0.016, -0.155 - 0.018 * mid),
+    };
+  };
+  for (let k = 0; k < 16; k += 1) {
+    const a = edge(k), d = edge(k + 1), canvas = cloth(k % 4 < 2 ? one : two);
+    b.face([a.shoulder, d.shoulder, [0, tall + 0.44, 0]], canvas);
+    b.face([a.eave, d.eave, d.shoulder, a.shoulder], canvas);
+    b.face([a.hem, d.hem, d.eave, a.eave], canvas);
+    b.face([a.inside, d.inside, d.hem, a.hem], canvas);
+    b.face([a.rib, d.rib, d.inside, a.inside], canvas);
+    b.face([[0, tall + 0.4, 0], d.rib, a.rib], canvas);
+    if (k % 2 === 0) b.bar([0, tall + 0.4, 0], a.rib, 0.009, 4, STEEL);
+  }
 }
 
-/** A frankfurter seller's cart: a steel box on two wheels with a boxed counter, a lid, drinks and mustard, and its shade. The seller stands at −Z. */
-const cart = (one: Coat, two: Coat, panel: Coat): Piece => (b) => {
+/** A folded steel door or drawer and its pull, seen from the seller's side. */
+function door(b: CoatBuilder, x: number, low: number, high: number): void {
+  const panel = (inset: number) => {
+    const l = x - 0.427 + inset, r = x + 0.427 - inset, y = low + inset, top = high - inset, z = -0.425 - inset;
+    return { bl: [l, y, z], tl: [l, top, z], tr: [r, top, z], br: [r, y, z] } as const;
+  };
+  const rim = panel(0), face = panel(0.018);
+  for (const [p, q] of [['bl', 'tl'], ['tl', 'tr'], ['tr', 'br'], ['br', 'bl']] as const) b.face([rim[p], rim[q], face[q], face[p]], STEEL);
+  b.face([face.bl, face.tl, face.tr, face.br], SHEET);
+  b.box(x - 0.12, high - 0.115, -0.456, x + 0.12, high - 0.045, -0.443, BLACK);
+  b.box(x - 0.125, high - 0.07, -0.487, x + 0.125, high - 0.044, -0.456, STEEL);
+}
+
+/** A square axle housing, pneumatic tyres and pressed rims. +Z faces up the crossfall, towards the museum. */
+function wheels(b: CoatBuilder): void {
+  b.box(-0.405, 0.26, -0.448, -0.295, 0.34, 0.448, DARK_STEEL);
+  for (const side of [-1, 1]) {
+    const z = 0.438 * side;
+    placed(b, -0.35, 0.3 + z * CROSS_FALL, z, 0, () => {
+      b.at.multiply(new Matrix4().makeRotationX((side * Math.PI) / 2 - Math.atan(CROSS_FALL)));
+      b.turned([[0.274, 0], [0.3, 0.015], [0.3, 0.05], [0.274, 0.069], [0.205, 0.069], [0.18, 0.079], [0.148, 0.047]], 20,
+        (_, ring) => ring < 4 ? RUBBER : ring === 4 ? STEEL : DARK_STEEL);
+      for (let k = 0; k < 5; k += 1) {
+        const a = ((2 * k + 0.5) * Math.PI) / 5;
+        b.bar([0, 0.066, 0], [0.175 * Math.cos(a), 0.059, 0.175 * Math.sin(a)], 0.019, 4, SHEET);
+      }
+      b.turned([[0.055, 0.045], [0.045, 0.094]], 8, STEEL);
+    });
+  }
+}
+
+/** A rail clip grips the top seal. The two sides of the wrapper meet along all four edges. */
+function crisps(b: CoatBuilder, x: number, k: number, colour: Coat): void {
+  const foil = { rgb: colour.rgb, finish: FINISH.paint };
+  const length = 0.24 - 0.017 * (k % 3);
+  placed(b, x, 1.85, 0.4, 0.16 * Math.sin(2.3 * k + 1), () => {
+    b.box(-0.01, -0.032, -0.013, 0.01, 0.013, 0.013, DARK_STEEL);
+    b.at.multiply(new Matrix4().makeRotationZ(0.06 * Math.cos(1.7 * k)));
+    for (const side of [-1, 1]) {
+      // Work upwards, left to right as seen from either side. A short stripe follows the bulge.
+      const row = (drop: number, half: number, depth: number, tilt = 0): P3[] => [
+        [-side * half, -drop, 0], [-side * 0.034, -drop - tilt, side * depth],
+        [side * 0.034, -drop + tilt, side * depth], [side * half, -drop, 0],
+      ];
+      b.skin([
+        row(length, 0.073, 0), row(length - 0.015, 0.07, 0.002),
+        row(0.74 * length, 0.061, 0.03), row(0.54 * length, 0.058, 0.036, 0.006), row(0.39 * length, 0.061, 0.029, 0.006),
+        row(0.035, 0.07, 0.002), row(0.02, 0.073, 0),
+      ], (i, j) => j === 0 || j === 5 ? colour : i === 1 && j === 3 ? WHITE : foil);
+    }
+  });
+}
+
+/** A frankfurter seller's cart. The seller stands at −Z. */
+const cart = (colour: 'red' | 'blue'): Piece => (b) => {
+  const blue = colour === 'blue', panel = blue ? BLUE : RED, stripe = blue ? coat(0.62, 0.4, 0.03) : WHITE;
   b.box(-0.95, 0.34, -0.42, 0.95, 1.02, 0.42, STEEL);
   b.box(-0.86, 0.46, 0.42, 0.86, 0.94, 0.432, panel);
   b.box(-0.8, 0.62, 0.432, 0.8, 0.78, 0.44, WHITE);
@@ -49,9 +123,11 @@ const cart = (one: Coat, two: Coat, panel: Coat): Piece => (b) => {
   b.box(-0.3, 1.06, -0.3, 0.45, 1.17, 0.3, STEEL);
   for (const x of [-0.28, 0.09]) {
     b.box(x, 1.17, -0.26, x + 0.33, 1.195, 0.24, SHEET);
-    b.bar([x + 0.11, 1.22, -0.01], [x + 0.22, 1.22, -0.01], 0.012, 5, BLACK);
+    b.box(x + 0.11, 1.195, -0.023, x + 0.22, 1.225, 0.003, BLACK);
   }
   b.box(-0.92, 1.06, -0.36, -0.42, 1.5, 0.1, SHEET);
+  b.box(-0.93, 1.5, -0.375, -0.41, 1.525, 0.11, STEEL);
+  for (const h of [1.17, 1.23, 1.29]) b.box(-0.84, h, -0.37, -0.5, h + 0.018, -0.36, DARK_STEEL);
   b.box(-0.88, 1.1, 0.1, -0.46, 1.46, 0.102, coat(0.1, 0.05, 0.02));
   for (let k = 0; k < 6; k += 1) placed(b, -0.8 + 0.13 * (k % 3), k < 3 ? 1.17 : 1.33, 0.102, 0, () => {
     const keep = b.at;
@@ -59,33 +135,41 @@ const cart = (one: Coat, two: Coat, panel: Coat): Piece => (b) => {
     b.turned([[0.055, 0], [0.05, 0.012], [0.022, 0.014], [0.02, 0.004], [0, 0.004]], 9, coat(0.24, 0.1, 0.03));
     b.at = keep;
   });
-  // The seller's side: two doors and their pulls; the gas that heats it all stands at the end.
-  for (const x of [-0.84, 0.03]) {
-    b.box(x, 0.42, -0.428, x + 0.81, 0.96, -0.42, SHEET);
-    b.box(x + 0.32, 0.86, -0.45, x + 0.5, 0.885, -0.428, BLACK);
-  }
-  placed(b, 1.13, 0.1, -0.12, 0, () => { b.turned([[0.12, 0], [0.145, 0.04], [0.145, 0.34], [0.09, 0.42], [0.04, 0.44], [0.04, 0.5], [0, 0.5]], 10, WHITE); });
-  b.box(0.95, 0.06, -0.3, 1.3, 0.1, 0.06, STEEL);
+  // The short door clears the wheel. The other bay takes a cupboard or two drawers.
+  b.box(-0.9, 0.39, -0.425, 0.9, 0.995, -0.42, DARK_STEEL);
+  door(b, -0.444, 0.64, 0.978);
+  if (blue) {
+    door(b, 0.444, 0.41, 0.681);
+    door(b, 0.444, 0.705, 0.978);
+  } else door(b, 0.444, 0.41, 0.978);
+  // The gas bottle sits on a bracket bolted to the end wall, strapped to its upright.
+  b.box(0.91, 0.134, -0.3, 1.31, 0.18, 0.06, DARK_STEEL);
+  b.box(0.913, 0.18, -0.196, 0.997, 0.454, -0.044, DARK_STEEL);
+  placed(b, 1.13, 0.18, -0.12, 0, () => {
+    const enamel = coat(0.48, 0.49, 0.46);
+    b.turned([[0.12, 0], [0.145, 0.04], [0.145, 0.185], [0.145, 0.22], [0.145, 0.34], [0.09, 0.42], [0.04, 0.44], [0.04, 0.5], [0, 0.5]], 10,
+      (_, ring) => ring === 2 || ring >= 6 ? DARK_STEEL : enamel);
+  });
   // Bags of crisps along a rail over the counter.
   for (const x of [-0.96, 0.96]) b.bar([x, 1.06, 0.4], [x, 1.86, 0.4], 0.011, 5, STEEL);
   b.bar([-0.97, 1.85, 0.4], [0.97, 1.85, 0.4], 0.011, 5, STEEL);
-  for (let k = 0; k < 9; k += 1) b.box(-0.83 + 0.19 * k, 1.63 + 0.01 * (k % 2), 0.385, -0.69 + 0.19 * k, 1.83, 0.415, [RED, YELLOW, BLUE, coat(0.04, 0.2, 0.07), YELLOW][(k * 3) % 5] ?? RED);
+  for (let k = 0; k < 9; k += 1) {
+    if (blue && k === 5) continue;
+    const packet = [RED, YELLOW, BLUE, coat(0.04, 0.2, 0.07), YELLOW][(k * 3 + (blue ? 1 : 0)) % 5] ?? RED;
+    crisps(b, -0.76 + 0.19 * k, k, packet);
+  }
   for (let k = 0; k < 5; k += 1) placed(b, -0.86 + 0.09 * k, 0, 0.26, 0, () => { b.turned([[0.033, 1.06], [0.033, 1.18], [0, 1.2]], 6, k % 2 === 0 ? RED : BLUE); });
   for (let k = 0; k < 4; k += 1) placed(b, 0.6 + 0.09 * k, 0, 0.25, 0, () => { b.turned([[0.032, 1.06], [0.032, 1.24], [0.012, 1.28], [0, 1.28]], 6, k % 2 === 0 ? YELLOW : RED); });
-  for (const z of [-0.5, 0.44]) placed(b, -0.35, 0.3, z, 0, () => {
-    const keep = b.at;
-    b.at = keep.clone().multiply(new Matrix4().makeRotationX(Math.PI / 2));
-    b.turned([[0.285, 0], [0.3, 0.012], [0.3, 0.048], [0.285, 0.06]], 24, RUBBER);
-    b.turned([[0.19, -0.004], [0.19, 0.064]], 18, SHEET);
-    b.turned([[0.045, -0.012], [0.045, 0.072]], 8, BLACK);
-    b.at = keep;
-  });
-  b.box(0.72, 0, -0.05, 0.8, 0.34, 0.05, STEEL);
-  b.box(-1.5, 0.5, -0.03, -0.95, 0.56, 0.03, STEEL);
-  placed(b, 0.5, 0, -0.1, 0, () => { umbrella(b, one, two, 2.45); });
+  wheels(b);
+  // The downhill foot reaches 20 mm below the origin to meet the steepest stand (2.225%).
+  b.box(0.725, 0.035, -0.045, 0.795, 0.34, 0.045, STEEL);
+  b.box(0.697, -0.02, -0.08, 0.823, 0.035, 0.08, RUBBER);
+  for (const z of [-0.26, 0.26]) b.box(-1.4, 0.83, z - 0.02, -0.95, 0.87, z + 0.02, STEEL);
+  b.bar([-1.39, 0.85, -0.29], [-1.39, 0.85, 0.29], 0.032, 6, BLACK);
+  placed(b, blue ? 0.59 : 0.5, 0, -0.1, blue ? Math.PI / 8 : 0, () => { umbrella(b, panel, stripe, blue ? 2.55 : 2.43); });
 };
-export const CART_RED: Piece = cart(RED, WHITE, RED);
-export const CART_BLUE: Piece = cart(BLUE, coat(0.62, 0.4, 0.03), BLUE);
+export const CART_RED: Piece = cart('red');
+export const CART_BLUE: Piece = cart('blue');
 
 /** Colours of the prints: skies, then what stands before them. */
 const SKIES: readonly Coat[] = [coat(0.3, 0.42, 0.55), coat(0.62, 0.36, 0.2), coat(0.05, 0.07, 0.16), coat(0.55, 0.55, 0.53), coat(0.58, 0.47, 0.3), coat(0.42, 0.5, 0.52)];

@@ -10,7 +10,7 @@ import { PAVING_GAP, walkWestY } from '../model/site/ground.js';
 import { FACADE_BEDS, FOUNTAINS, GROVES } from '../model/site/plaza.js';
 import { alleeTrees } from '../model/site/plaza-trees.js';
 import { LANDING_HALF_WIDTH, STEPS_BACK_Z, stepRows } from '../model/site/steps.js';
-import { WEST_SIDE, coreOf } from '../planting/street-plan.js';
+import { WEST_SIDE, coresOf } from '../planting/street-plan.js';
 import { Floor } from './sim/floor.js';
 import type { Cover, Flight, Tread } from './sim/floor.js';
 import type { Lane, Plan, Spot } from './sim/plan.js';
@@ -44,11 +44,9 @@ export const FRONT: Flight = {
 };
 
 /** The vendors, lamps, bins and posts at the curb: the blocks a walker meets (src/planting/street-plan.ts), and a hand's breadth round them for what is drawn beyond those. */
-const CURB: readonly Solid[] = WEST_SIDE.flatMap((piece): Solid[] => {
-  const e = coreOf(piece)?.elements;
-  if (e === undefined || Math.abs(piece.x) > FAR_X + 5) return [];
+const CURB: readonly Solid[] = WEST_SIDE.filter((piece) => Math.abs(piece.x) <= FAR_X + 5).flatMap(coresOf).map(({ elements: e }) => {
   const wide = (Math.abs(e[0]) + Math.abs(e[8])) / 2 + 0.12, deep = (Math.abs(e[2]) + Math.abs(e[10])) / 2 + 0.12;
-  return [{ x0: piece.x - wide, x1: piece.x + wide, z0: piece.z - deep, z1: piece.z + deep }];
+  return { x0: e[12] - wide, x1: e[12] + wide, z0: e[14] - deep, z1: e[14] + deep };
 });
 
 const pavement = (x: number, z: number): number => walkWestY(x, z) + PAVING_GAP;
