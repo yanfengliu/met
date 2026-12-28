@@ -10,7 +10,7 @@ const smooth = (t: number): number => t * t * (3 - 2 * t);
 
 export const blank = (): Doing => ({
   x: 0, y: 0, z: 0, yaw: 0, walk: 0, ankles: [ankle(), ankle()], air: [0, 0], drawn: 0, phase: 0, amount: 0, crouch: 0, clip: 0, motion: 'talking', talk: 0,
-  stanceA: undefined, holdA: 0, stanceB: undefined, holdB: 0, lookYaw: 0, lookPitch: 0, shift: 0, sit: 0, seat: 0, low: 0,
+  stanceA: undefined, holdA: 0, stanceB: undefined, holdB: 0, lookYaw: 0, lookPitch: 0, gazeX: 0, gazeY: 0, shift: 0, sit: 0, seat: 0, low: 0,
 });
 
 /** Fills `into` with a person as they are a share `t` of the way from the last step to this one. */
@@ -32,6 +32,8 @@ export function doing(p: Person, t: number, into: Doing): Doing {
   into.shift = f(F.shift);
   into.lookYaw = f(F.lookYaw);
   into.lookPitch = f(F.lookPitch);
+  into.gazeX = f(F.gazeX);
+  into.gazeY = f(F.gazeY);
   into.clip = f(F.clip);
   into.motion = p.motion;
   into.talk = f(F.talk);

@@ -20,6 +20,8 @@ export interface Face {
   readonly browHair: number;
   readonly nose: number;
   readonly noseWide: number;
+  /** Slight left or right bias of the nose and cheeks, from −1 to 1. */
+  readonly balance?: number;
   /** A bump on the bridge, millimetres. */
   readonly hump: number;
   readonly lips: number;
@@ -99,7 +101,7 @@ export function facePoint(row: number, turn: number, f: Face, into: Float64Array
     y = yS + (yF - yS) * k;
     z = zS + (zF - zS) * c ** e;
     const on = step(0.03, 0.42, c) * (1 - step(50, 53.5, row));
-    if (on > 0) z += relief(Math.abs(x), y, f) * on;
+    if (on > 0) z += relief(x, y, f) * on;
     if (row > 40 && row < 54) {
       const chin = bell((row - 49.5) / 4) * c ** 6;
       z += f.chin * chin;

@@ -31,11 +31,12 @@ function lids(x: number, f: Face): readonly [upper: number, lower: number, open:
 const LIP_Y = -70;
 /** A child's nose is shorter and its mouth nearer to it, millimetres. */
 const NOSE_UP = 6, MOUTH_UP = 4.5;
+export const lipHeight = (f: Face): number => LIP_Y + MOUTH_UP * f.young;
 /** The line between the lips, how much of it is mouth at `x`, and the height of the red above and below it. */
 function lipLine(x: number, f: Face): readonly [y: number, share: number, upper: number, lower: number] {
   const half = 26 * f.mouthWide, u = x / half;
   const share = 1 - step(0.84, 1.03, u);
-  const y = LIP_Y + MOUTH_UP * f.young + (f.smile - 1) * 3 * u * u - 0.7 * bell((x - 4) / 5) + 0.35 * bell((x - 14) / 6);
+  const y = lipHeight(f) + (f.smile - 1) * 3 * u * u - 0.7 * bell((x - 4) / 5) + 0.35 * bell((x - 14) / 6);
   const thin = 1 - 0.35 * f.age, taper = Math.max(0, 1 - u * u) ** 0.6;
   // The bow dips in the middle and peaks beside it.
   const upper = 6.3 * f.lips * thin * taper * (1 - 0.17 * bell(x / 3.4) + 0.08 * bell((x - 6.5) / 4));
@@ -44,47 +45,53 @@ function lipLine(x: number, f: Face): readonly [y: number, share: number, upper:
 }
 
 /** The nose's height over the face along its ridge, and its half width at half that height, by y. */
-const RIDGE_Y = [-54, -51, -48.5, -46, -43, -39, -35, -30, -20, -10, 0, 8, 16, 26];
-const RIDGE = curl(RIDGE_Y, [0, 5.5, 12, 17.5, 21.6, 23.6, 22.4, 19.6, 14.8, 10.6, 7.4, 5.4, 3.4, 0]);
-const BREADTH = curl(RIDGE_Y, [9, 9.4, 10, 10.4, 10.8, 11, 10.4, 9.3, 8, 7.2, 7.5, 9.4, 12.5, 15]);
+const RIDGE_Y = [-61, -57, -54, -51, -48, -45, -42, -38, -34, -28, -19, -10, 0, 8, 16, 26];
+const RIDGE = curl(RIDGE_Y, [0, 0.45, 1.6, 5.2, 10.8, 16.2, 19.5, 20.4, 19.4, 16.6, 12.7, 9, 6.2, 4, 2, 0]);
+const BREADTH = curl(RIDGE_Y, [7, 7.4, 7.8, 8.2, 9.5, 10.8, 11.5, 11.7, 11.1, 10.1, 9.4, 8.8, 8.9, 10.2, 12.5, 15]);
 
-function nose(x: number, y: number, f: Face): number {
-  if (y > 26 || y < -58 || x > 34) return 0;
+/** The bridge starts between the eyes. Only the cartilage and the wings
+ * drift sideways, by at most a millimetre or so. */
+function noseAxis(x: number, y: number, f: Face): number {
+  return Math.abs(x - 1.3 * (f.balance ?? 0) * bell((y + 38 - NOSE_UP * f.young) / 19));
+}
+
+function nose(signed: number, y: number, f: Face): number {
+  if (y > 26 || y < -61 || Math.abs(signed) > 38) return 0;
+  const x = noseAxis(signed, y, f);
   const small = 1 - 0.34 * f.young, tip = bell((y + 40) / 9);
   // A smaller nose is also shorter: its tip sits higher. Its underside rises from the tip to the wings.
-  const at = y - NOSE_UP * f.young * step(2, -30, y) - 2.6 * step(2, 13, x) * step(-38, -47, y);
+  const at = y - NOSE_UP * f.young * step(2, -30, y) - 2.1 * step(2, 14, x) * step(-36, -49, y);
   const high = spline(RIDGE, at) * (1 + (f.nose - 1) * (0.6 + 0.4 * tip)) * small + f.hump * bell((y + 8) / 9) - 1.6 * f.young * bell((y + 12) / 14);
   const half = spline(BREADTH, at) * (1 + (f.noseWide - 1) * step(8, -30, y));
-  // Its back is round over some five millimetres.
-  const steep = 1.72 + 0.35 * tip * (1 - f.young);
-  let z = high * Math.exp(-0.693 * (((x / half) ** 2 + 0.16) ** (steep / 2) - 0.16 ** (steep / 2)));
-  const wx = 13.2 * f.noseWide * (1 - 0.1 * f.young);
-  // The ball of the tip, the wings and the crease behind them.
-  z += 1.1 * spot(x / 6.5, (at + 39.5) / 5.5) * f.nose;
-  const soft = 1 - 0.6 * f.young;
-  z += 5.6 * f.nose * small * spot((x - wx) / 4.9, (at + 41) / 6);
-  z -= 2.1 * soft * spot((x - wx - 6.2) / 2.5, (at + 40.5) / 6.4);
-  z -= 0.9 * soft * spot((x - wx + 2.2) / 3.4, (at + 33) / 3);
-  z -= 2.4 * spot((x - 7.4 * f.noseWide) / 3.2, (at + 48.4) / 2);
-  return z;
+  // Spread the tip across more than the central column of the mesh. Its
+  // two lobes merge above the small plane between the nostrils.
+  const a = (x / half) ** 2, round = bell((at + 39) / 10);
+  let z = high * Math.exp(-0.693 * a * (1 + 0.38 * round * (a - 1)));
+  z += 0.85 * f.nose * small * spot(x / 8, (at + 40) / 6) * (1 - 0.32 * bell(x / 2.8));
+  const wx = 13.5 * f.noseWide * (1 - 0.1 * f.young), soft = 1 - 0.6 * f.young;
+  z += 5.8 * f.nose * small * spot((x - wx) / 5.4, (at + 42) / 6.8);
+  z -= 1.15 * soft * spot((x - wx - 6.8) / 3.5, (at + 41) / 6.9);
+  z -= 0.6 * soft * spot((x - wx + 2.2) / 4, (at + 33) / 3.8);
+  z -= 1.75 * small * spot((x - 7.5 * f.noseWide) / 3.6, (at + 48.8) / 2.4);
+  return z * (1 - step(31, 38, x));
 }
 
 function eye(x: number, y: number, f: Face): number {
   if (y < -44 || y > 48 || x > 74) return 0;
-  let z = -7.2 * spot((x - 30) / 19, (y - 1) / 14.5) * (1 + 0.2 * f.age - 0.25 * f.young - 0.2 * f.fine);
-  z -= (3.6 - 1.4 * Math.max(f.young, f.fine)) * spot((x - 16.5) / 7, (y - 1) / 9.5);
-  z -= 1.6 * spot((x - 48) / 8, (y - 1) / 9);
+  let z = -5.4 * spot((x - 30) / 20, (y - 1) / 16) * (1 + 0.2 * f.age - 0.25 * f.young - 0.2 * f.fine);
+  z -= (2.25 - 0.9 * Math.max(f.young, f.fine)) * spot((x - 16.5) / 8, (y - 1) / 11);
+  z -= 1.1 * spot((x - 48) / 9, (y - 1) / 10);
   z += 4 * spot((x - EYE_X) / 14.5, (y - 0.4) / 9.6);
   const [upper, lower, open] = lids(x, f), u = (x - EYE_X) / EYE_HALF, edge = 1 - step(0.86, 1.18, Math.abs(u));
   if (edge > 0) {
     // Upper lid: its rolled edge over the globe, the crease and the soft fold under the brow.
-    z += edge * 1.45 * bell((y - upper - 1.2) / 1.6);
-    z -= edge * (1.35 + 0.5 * f.age) * bell((y - upper - 4.8) / 1.7);
-    z += edge * (1.5 + 1.2 * f.age) * bell((y - upper - 9) / 3.8);
-    z += edge * 0.95 * bell((y - lower + 1.1) / 1.4);
-    z -= edge * (0.5 + 1.5 * f.age) * bell((y - lower + 6.6) / 2.6);
-    z += edge * (0.5 + 1.8 * f.age) * bell((y - lower + 11.5) / 4.6);
-    if (open === 1 && y < upper && y > lower) z -= 1.25 * Math.min(1, Math.min(upper - y, y - lower) / 1.1);
+    z += edge * 1.05 * bell((y - upper - 1.2) / 1.9);
+    z -= edge * (0.78 + 0.45 * f.age) * bell((y - upper - 4.8) / 2);
+    z += edge * (1.1 + 1.1 * f.age) * bell((y - upper - 9) / 4.5);
+    z += edge * 0.65 * bell((y - lower + 1.1) / 1.8);
+    z -= edge * (0.35 + 1.2 * f.age) * bell((y - lower + 6.6) / 3.2);
+    z += edge * (0.4 + 1.45 * f.age) * bell((y - lower + 11.5) / 5.2);
+    if (open === 1 && y < upper && y > lower) z -= 0.85 * step(0, 1.8, Math.min(upper - y, y - lower));
   }
   return z;
 }
@@ -92,44 +99,41 @@ function eye(x: number, y: number, f: Face): number {
 function mouth(x: number, y: number, f: Face): number {
   if (y > -38 || y < -128) return 0;
   const [line, share, up, low] = lipLine(x, f), d = y - line;
-  // The teeth push the lips forward, most in the middle.
-  let z = 3.4 * spot(x / 27, (y + 69) / 16) * step(-38, -54, y);
-  if (d >= 0) {
-    const t = up > 0.5 ? d / up : 2;
-    z += share * ((0.9 + 1.2 * f.lips) * bell((t - 0.5) / 0.65) + 0.4 * bell((t - 1.02) / 0.3));
-  } else {
-    const t = low > 0.5 ? -d / low : 2;
-    z += share * (1.2 + 1.3 * f.lips) * bell((t - 0.52) / 0.6);
-  }
-  z -= share * 1.4 * bell(d / 1.9);
-  // The corners tuck in.
-  z -= 1.3 * spot((x - 29 * f.mouthWide) / 4.4, (d - f.smile * 0.6) / 4.6);
-  z += 0.7 * spot((x - 4.6) / 2.2, (y + 57) / 6) - 0.7 * spot(x / 2.6, (y + 56.5) / 6.5);
-  z -= (2.6 - 1.2 * f.young) * spot(x / 21, (y + 86.5) / 5);
-  z += 4.6 * spot(x / 19, (y + 102) / 10.5);
+  // The dental arch supports the whole area from the philtrum to the
+  // corners. Both lip rolls meet at the same depth on the contact line.
+  const arch = 5.7 - 0.55 * f.age, shift = MOUTH_UP * f.young;
+  let z = arch * spot(x / (30 * f.mouthWide), (y + 68 - shift) / 19) * step(-38, -55, y);
+  const t = Math.abs(d) / Math.max(0.7, d >= 0 ? up : low);
+  const roll = (0.8 + 0.95 * f.lips) * bell((t - 0.51) / 0.73);
+  const lower = d < 0 ? 0.35 * step(0, 0.46, t) * bell((t - 0.52) / 0.58) : 0;
+  z += share * ((roll + lower) * step(0, 3, up + low) - 0.8 * bell(d / 2.25));
+  z -= 0.8 * spot((x - 27 * f.mouthWide) / 5.2, (d - f.smile * 0.6) / 5.2);
+  z += 0.52 * spot((x - 4.6) / 2.9, (y + 57 - shift) / 6.8) - 0.5 * spot(x / 3.2, (y + 56.5 - shift) / 7.1);
+  z -= (1.7 - 0.95 * f.young) * spot(x / 21, (y + 86.5 - shift) / 6.7);
+  z += 4.1 * spot(x / 21, (y + 102) / 11.3);
   return z;
 }
 
-/** Relief over the bare head, millimetres ahead. `x` is the distance from the middle. */
-export function relief(x: number, y: number, f: Face): number {
-  const young = f.young;
+/** Relief over the bare head in millimetres. The wearer's left is positive. */
+export function relief(signed: number, y: number, f: Face): number {
+  const young = f.young, x = Math.abs(signed), side = (f.balance ?? 0) * signed / 42;
   // Brow ridge, the dent of the temple and the forehead's two faint swellings.
-  let z = (0.6 + 2.2 * f.brow) * spot((x - 22) / 17, (y - 17) / 8) + 0.9 * f.brow * spot(x / 12, (y - 17) / 9) + 1.5 * spot(x / 12, (y - 21) / 9);
+  let z = (0.45 + 1.4 * f.brow) * spot((x - 24) / 21, (y - 18 - side) / 12) + (0.4 + 0.45 * f.brow) * spot(x / 16, (y - 21) / 13);
   z += (0.8 + young) * spot((x - 27) / 24, (y - 52) / 20) - 2 * spot((x - 62) / 13, (y - 26) / 24);
   // The root of the nose fills the dip between the brows.
-  z += (1.4 + 1.8 * f.fine) * spot(x / 15, (y - 9) / 9);
-  z += eye(x, y, f) + nose(x, y, f) + mouth(x, y, f);
+  z += (0.85 + 1.1 * f.fine) * spot(x / 16, (y - 7) / 11);
+  z += eye(x, y, f) + nose(signed, y, f) + mouth(x, y, f);
   // Cheekbone, the flesh in front of it, the hollow below and the side of the chin.
-  z += (4.6 * f.cheek + 1.5 * young) * spot((x - 47) / 19, (y + 23) / 15);
-  z += (3.4 + 4.5 * young) * spot((x - 32) / 17, (y + 40) / 18);
-  z -= (2.2 * f.cheek - 3.2 * young) * spot((x - 50) / 14, (y + 60) / 17);
-  z += (1.2 + 3 * f.age) * spot((x - 42) / 14, (y + 88) / 13);
+  z += (3.6 * f.cheek + 1.15 * young) * spot((x - 45) / 21, (y + 24 - side) / 18);
+  z += (4 + 3.5 * young + 0.65 * side) * spot((x - 33) / 21, (y + 43 - 1.5 * side) / 23);
+  z -= (0.5 * f.cheek + 1.15 * f.age - 1.8 * young) * spot((x - 51) / 16, (y + 62) / 19);
+  z += (1.35 + 2.7 * f.age) * spot((x - 42) / 17, (y + 85) / 16);
   // From the wing of the nose down past the mouth.
   const t = (y + 36) / -44, run = step(-0.1, 0.25, t) * (1 - step(0.7, 1.3, t));
   if (run > 0) {
-    const line = 20 + 13 * t - 2 * t * t, soft = 5 - 2.6 * f.age;
-    z -= run * (0.3 + 2.2 * f.age + 0.3 * f.smile) * bell((x - line) / soft);
-    z += run * (0.35 + 1.8 * f.age + 0.3 * f.smile) * bell((x - line - 7) / 7);
+    const line = 20 + 13 * t - 2 * t * t + side, soft = 6.2 - 2.5 * f.age;
+    z -= run * (0.15 + 1.9 * f.age + 0.2 * f.smile) * bell((x - line) / soft);
+    z += run * (0.25 + 1.4 * f.age + 0.2 * f.smile) * bell((x - line - 7) / 8);
   }
   return z;
 }
@@ -170,11 +174,12 @@ export function tint(x0: number, y: number, z: number, f: Face, grain: number, i
     const inside = d >= 0 ? 1 - step(0.84, 1.14, d / Math.max(0.5, up)) : 1 - step(0.84, 1.12, -d / Math.max(0.5, low));
     into.blood = Math.max(into.blood, share * inside * (0.86 - 0.3 * f.young));
     into.shine = Math.max(into.shine, 0.95 * share * inside);
-    into.shade = 1 - 0.66 * share * bell(d / 1.25);
+    into.shade = 1 - 0.51 * share * bell(d / 1.2);
   }
   // The eyes lie in their sockets, out of what comes from above.
-  into.shade *= 1 - 0.3 * (1 - 0.5 * f.young) * spot((x - 28) / 17, (y - 3) / 10);
-  into.shade = Math.min(into.shade, 1 - (0.72 - 0.25 * f.young) * spot((x - 7.4 * f.noseWide) / 3.5, (y + 48 - NOSE_UP * f.young) / 2.2), 1 - 0.3 * f.age * bell(y / 20) * bell((x - 30) / 18));
+  into.shade *= 1 - 0.22 * (1 - 0.5 * f.young) * spot((x - 28) / 18, (y - 3) / 11);
+  const nostril = spot((noseAxis(x0, y, f) - 7.5 * f.noseWide) / 3.6, (y + 48 - NOSE_UP * f.young) / 2.3);
+  into.shade = Math.min(into.shade, 1 - (0.72 - 0.25 * f.young) * nostril, 1 - 0.26 * f.age * bell(y / 20) * bell((x - 30) / 18));
   if (f.beard > 0 && y < 40) {
     // Whiskers: upper lip, chin, along the jaw and up before the ear to the hair, and a little of the throat. Not the lips.
     const lipFree = 1 - step(0.2, 0.7, into.blood), top = -66 + 20 * step(34, 62, x) + 72 * step(0.6, 0.9, f.beard) * step(57, 71, x);

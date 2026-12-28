@@ -10,6 +10,7 @@ import { between, fromAxes, multiply, normalize, setAxis, within } from './quat.
 import { B, JOINTS, PARENT, RIGHT_ARM, RIGHT_LEG } from './skeleton.js';
 import type { Build, Rig } from './skin.js';
 import type { Motion } from '../motions/names.js';
+import { framePhone, grip } from './framing.js';
 import { armsOf } from './stance.js';
 import type { Stance } from './stance-names.js';
 
@@ -35,6 +36,8 @@ export interface Manner {
   readonly toeOut: number;
   /** Metres from the bone of the thigh to the outside of the trousers over it, at the hip and at the knee. */
   readonly lap: readonly [number, number];
+  /** The right thumb curls in when the hand is shaped for a strap or a cup. */
+  readonly roundGrip?: boolean;
   /** Which hand is free to use the screen. */
   readonly ticket?: 'left' | 'right';
 }
@@ -69,6 +72,9 @@ export interface Doing {
   /** Where the head looks against the body, radians: to the left and up. */
   lookYaw: number;
   lookPitch: number;
+  /** The part of the subject's direction that the head leaves to the eyes. */
+  gazeX: number;
+  gazeY: number;
   /** Weight on the left leg (1), the right one (−1) or both (0). */
   shift: number;
   /** How far down a person has sat (0 to 1), and the height of the seat. */
@@ -80,7 +86,9 @@ export interface Doing {
 
 const RAD = Math.PI / 180;
 /** Where the wrists of someone 1.76 m tall lie who leans back on their hands: metres out from the hips, behind them (the right one farther) and over the seat; and the way the fingers point, out and back, and how steeply the back of the hand falls. A tread is 40 cm deep. */
-const PROP = { out: 0.265, back: 0.15, apart: 0.035, up: 0.034, fingers: [0.93, -0.36], slope: 0.24 } as const;
+const PROP = { out: 0.237, back: 0.13, apart: 0.018, fingers: [0.38, 0.925], slope: 0.24 } as const;
+/** Sitting upright to read a phone, the left hand reaches the seat closer to the hip. Fingers point ahead into the space beside the thigh. */
+const BESIDE = { back: 0.08, fingers: [0.32, 0.947] } as const;
 
 /** How high the joint of a knee that kneels lies over the floor for someone 1.76 m tall, metres, and the pitch of the foot behind it. */
 const KNEE = 0.062, HEEL_UP = -1.08;
@@ -204,14 +212,18 @@ export class Poser {
     }
     this.root[1] -= lower * (1 - d.sit) * (1 - d.low);
     // The head first: the upper back turns with it, and the arms with that.
-    this.head(d);
+    const camera = grip(d, 'photo'), read = grip(d, 'phoneTwo');
+    this.head(d, camera);
     const tap = kioskReach(d);
-    this.stand(rig, build, d.sit > 0 || tap > 0);
+    this.stand(rig, build, d.sit > 0 || tap > 0 || camera + read > 0);
+    if (camera + read > 0) framePhone(this.world, this.place, local, t, rig, size, d, camera, read);
     if (tap > 0) this.ticket(rig, size, manner.ticket, kioskX(kioskAt(d.x)), tap, fromScreen(d.clip, tap));
     const leaning = d.stanceB === 'leanBack' ? d.holdB : d.stanceA === 'leanBack' ? d.holdA * (1 - d.holdB) : 0;
     if (leaning * d.sit > 0) this.prop(rig, d, size, build.wide, leaning * d.sit);
+    const phone = d.stanceB === 'phone' ? d.holdB : d.stanceA === 'phone' ? d.holdA * (1 - d.holdB) : 0;
+    if (phone * d.sit > 0) this.prop(rig, d, size, build.wide, phone * d.sit, true);
     this.legs(d, thigh, shin);
-    if (d.sit > 0) this.lap.rest(this.world, this.place, local, rig, d, size, manner.lap);
+    if (d.sit > 0) this.lap.rest(this.world, this.place, local, rig, d, size, manner.lap, manner.roundGrip === true);
   }
 
   /** A vector turned by the local turn at `i`. */
@@ -341,17 +353,22 @@ export class Poser {
     }
   }
 
-  /** Hands that a seated person leans on lie flat on the seat, out beside the hips and a little behind. */
-  private prop(rig: Rig, d: Doing, size: number, wide: number, share: number): void {
-    const { world, place, local, root, t } = this, s = Math.sin(d.yaw), c = Math.cos(d.yaw);
+  /** Lean on both hands, or only the left while the right holds a phone. */
+  private prop(rig: Rig, d: Doing, size: number, wide: number, share: number, phone = false): void {
+    // The seat faces along Z on the steps and in both bench bays. Plant the hands along its edge even when the torso turns.
+    const { world, place, local, root, t } = this, c = Math.cos(d.yaw) < 0 ? -1 : 1;
     const upper = Math.abs(rig.offsets[B.forearm * 3] ?? 0.3) * size, fore = Math.abs(rig.offsets[B.hand * 3] ?? 0.26) * size;
     for (const k of [0, 1] as const) {
+      if (phone && k === 1) continue;
       const sign = k === 0 ? 1 : -1, a = B.arm + k * RIGHT_ARM, p = a * 3;
-      const out = sign * (PROP.out + (wide - 1) * 0.15) * size, back = -(PROP.back + PROP.apart * k) * size;
-      const ex = sign * 0.35, ez = -0.93, fx = sign * PROP.fingers[0], fz = PROP.fingers[1];
-      arm(world, a * 4, (a + 1) * 4, sign, place[p] ?? 0, place[p + 1] ?? 0, place[p + 2] ?? 0, (root[0] ?? 0) + c * out + s * back, d.seat + PROP.up * size, (root[2] ?? 0) - s * out + c * back, upper, fore, c * ex + s * ez, 0.05, -s * ex + c * ez);
+      const rest = phone ? BESIDE : PROP;
+      const out = sign * (PROP.out + (wide - 1) * 0.15) * size, back = -(rest.back + PROP.apart * k) * size;
+      // Relaxed fingers curl 38 mm below the wrist at this angle on the larger hand (../body/hand.ts).
+      const up = rig.figure.name === 'man' ? 0.038 : 0.034;
+      const ex = sign * 0.35, ez = -0.93, fx = sign * rest.fingers[0], fz = rest.fingers[1];
+      arm(world, a * 4, (a + 1) * 4, sign, place[p] ?? 0, place[p + 1] ?? 0, place[p + 2] ?? 0, (root[0] ?? 0) + c * out, d.seat + up * size, (root[2] ?? 0) + c * back, upper, fore, c * ex, 0.05, c * ez);
       // The hand's X runs along the fingers and its Y away from the palm: up, but for the slope that brings the tips of loosely bent fingers down to the stone.
-      const fl = Math.hypot(fx, fz), x = (sign * (c * fx + s * fz)) / fl, z = (sign * (-s * fx + c * fz)) / fl, cs = Math.cos(PROP.slope), sn = sign * Math.sin(PROP.slope);
+      const fl = Math.hypot(fx, fz), x = (sign * c * fx) / fl, z = (sign * c * fz) / fl, cs = Math.cos(PROP.slope), sn = sign * Math.sin(PROP.slope);
       fromAxes(world, (a + 2) * 4, x * cs, sn, z * cs, -x * sn, cs, -z * sn, -z, 0, x);
       for (let j = a; j < a + 3; j++) {
         within(world, (j - 1) * 4, world, j * 4, t, 0);
@@ -384,10 +401,12 @@ export class Poser {
   }
 
   /** The head turns to what is looked at, the neck and upper back helping. */
-  private head(d: Doing): void {
+  private head(d: Doing, camera: number): void {
     const { local, t } = this;
     const yaw = Math.max(-1.2, Math.min(1.2, d.lookYaw)), pitch = Math.max(-0.7, Math.min(0.95, d.lookPitch));
-    for (const [j, share] of TURNS) {
+    for (const [j, base] of TURNS) {
+      // A photographer turns the shoulders toward the subject to bring both hands round.
+      const share = base + (j === B.spine2 ? 0.19 : j === B.neck ? -0.05 : -0.14) * camera;
       setAxis(t, 0, 0, 1, 0, yaw * share);
       setAxis(t, 4, 1, 0, 0, -pitch * share);
       multiply(t, 0, t, 4, t, 8);

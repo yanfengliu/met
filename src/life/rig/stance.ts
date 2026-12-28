@@ -31,10 +31,10 @@ const both = (a: Arm): Spec => ({ left: a, right: a });
 
 const SPECS = {
   // A phone lies slantwise across the palm (../wear/held.ts), so the fingers point aslant when it stands upright.
-  phone: { right: { wrist: [0.088, 1.152, 0.252], elbow: [0.45, -0.85, -0.25], fingers: [-0.71, 0.35, 0.61], palm: [0.03, 0.76, -0.64] } },
+  phone: { right: { wrist: [0.068, 1.297, 0.383], elbow: [0.45, -0.85, -0.25], fingers: [-0.79, 0.45, 0.41], palm: [0.02, 0.67, -0.74] } },
   phoneTwo: {
-    right: { wrist: [0.084, 1.152, 0.25], elbow: [0.45, -0.85, -0.25], fingers: [-0.71, 0.35, 0.61], palm: [0.03, 0.76, -0.64] },
-    left: { wrist: [0.088, 1.128, 0.238], elbow: [0.5, -0.85, -0.2], fingers: [-0.74, 0.35, 0.57], palm: [0.03, 0.74, -0.67] },
+    right: { wrist: [0.07, 1.286, 0.392], elbow: [0.45, -0.85, -0.25], fingers: [-0.79, 0.45, 0.41], palm: [0.02, 0.67, -0.74] },
+    left: { wrist: [0.08, 1.264, 0.378], elbow: [0.5, -0.85, -0.2], fingers: [-0.78, 0.45, 0.42], palm: [0.02, 0.67, -0.74] },
   },
   photo: {
     right: { wrist: [0.084, 1.519, 0.4], elbow: [0.6, -0.8, 0.05], fingers: [-0.78, 0.6, 0.1], palm: [-0.05, 0.12, -0.99], lift: 7 },
@@ -55,7 +55,7 @@ const SPECS = {
   behind: both({ wrist: [0.055, 0.955, -0.175], elbow: [0.85, 0.1, -0.5], fingers: [-0.75, -0.65, -0.05], palm: [-0.1, 0.2, -0.95] }),
   strap: { right: { wrist: [0.166, 1.225, 0.152], elbow: [0.5, -0.85, -0.1], fingers: [-0.14, 0.95, 0.2], palm: [-0.5, 0.1, -0.85] } },
   hip: { left: { wrist: [0.222, 1.035, -0.005], elbow: [0.8, 0.1, -0.6], fingers: [-0.45, -0.4, 0.75], palm: [-0.75, -0.35, -0.6] } },
-  map: both({ wrist: [0.118, 1.13, 0.255], elbow: [0.5, -0.85, -0.2], fingers: [-0.9, 0.22, 0.38], palm: [0.03, 0.78, -0.62] }),
+  map: both({ wrist: [0.103, 1.264, 0.414], elbow: [0.5, -0.85, -0.2], fingers: [-0.93, 0.25, 0.25], palm: [0.01, 0.68, -0.73] }),
   point: { right: { wrist: [0.27, 1.5, 0.44], elbow: [0.45, -0.85, 0], fingers: [0.15, 0.32, 0.93], palm: [-0.75, -0.6, 0.25] } },
   /** The shoulder leans in. The reach itself is set from the glass in ./pose.ts. */
   touch: { lean: 5 },

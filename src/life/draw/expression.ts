@@ -1,0 +1,39 @@
+/** A talking visitor's jaw and cheeks use the same clip clock as the upper body. No state is advanced by drawing. */
+import { SHORT } from '../body/face.js';
+import type { Face } from '../body/face.js';
+import { lipHeight } from '../body/features.js';
+import { headFrame } from '../body/head.js';
+import type { Doing } from '../rig/pose.js';
+import { figureOf } from '../wear/figures.js';
+import type { FigureName } from '../wear/figures.js';
+
+/** A number from 0 to 1 for a person, and which one. */
+export const own = (i: number, which: number): number => {
+  const v = Math.sin(i * 127.1 + which * 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+
+const frame = { man: headFrame(figureOf('man').body), woman: headFrame(figureOf('woman').body) };
+
+/** How far a person's lids are down: a blink every few seconds. */
+function lids(i: number, time: number): number {
+  const every = 2.8 + 3.4 * own(i, 1), t = (time / every + own(i, 2)) % 1 * every;
+  return t < 0.17 ? Math.sin((t / 0.17) * Math.PI) : 0;
+}
+
+/** The live face row ends with the jaw opening, corner lift and line of the mouth in the build pose.
+ * Visitors form short phrases with quiet intervals. The rhythm is a visual estimate, with no soundtrack.
+ */
+export function expression(out: Float32Array, live: number, face: Face, figure: FigureName, d: Doing, i: number, time: number): void {
+  const { eyes, scale } = frame[figure], talk = d.talk * (1 - d.walk);
+  let syllable = 0;
+  if (talk > 0) {
+    const t = d.clip + 13 * own(i, 4), stress = Math.sin(3.8 * t) + 0.45 * Math.sin(6.3 * t);
+    const beat = Math.sin((17 + 5 * own(i, 5)) * t + Math.sin(4.3 * t));
+    syllable = talk * Math.min(1, Math.max(0, 0.7 + stress)) * Math.max(0, 0.54 + 0.48 * beat + 0.12 * Math.sin(10 * t));
+  }
+  out[live + 2] = lids(i, time);
+  out[live + 5] = syllable;
+  out[live + 6] = Math.min(1, 0.17 * own(i, 6) + talk * (0.48 + 0.32 * Math.sin(d.clip * 2.6)));
+  out[live + 7] = eyes[1] + 0.001 * scale * lipHeight(face) * (1 - SHORT * face.young);
+}

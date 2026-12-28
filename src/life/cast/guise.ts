@@ -64,8 +64,8 @@ export function writeLook(g: Guise, out: Float32Array, at: number): void {
   put('skin', [skin, 0.5, blood, 'skin']);
   put('hair', [hair, 0.48, tips, 'hair']);
   const { eyes, scale } = headFrame(figureOf(FACES[g.face].figure).body);
-  // Where the pupils are, and how far the lids stand over and under them.
-  out.set([...light(IRISES[g.iris]), (EYE_X * scale) / 1000, ...opening(FACES[g.face].face), eyes[1], 0], at + SLOTS * 8);
+  // Where the pupils are, how far the lids stand over and under them, and the rise of the lip corners.
+  out.set([...light(IRISES[g.iris]), (EYE_X * scale) / 1000, ...opening(FACES[g.face].face), eyes[1], (FACES[g.face].face.smile - 1) * 3], at + SLOTS * 8);
 }
 
 /** What the walk needs of these legs and shoes. */

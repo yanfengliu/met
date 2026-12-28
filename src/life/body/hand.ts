@@ -24,12 +24,15 @@ export interface Grip {
   readonly thumb: readonly [across: number, out: number, bend: number];
 }
 export const RELAXED: Grip = { fingers: [[27, 32, 14], [30, 34, 15], [31, 36, 16], [32, 38, 17]], thumb: [20, -4, 12] };
-/** Round a cup, and flat behind a phone or a folder with the thumb over its edge. */
+/** Round a cup, and flat behind a folder with the thumb over its edge. */
 export const ROUND: Grip = { fingers: [[30, 46, 26], [32, 48, 28], [33, 50, 28], [34, 52, 30]], thumb: [62, 14, 30] };
 export const FLAT: Grip = { fingers: [[10, 22, 38], [12, 24, 40], [13, 26, 42], [15, 30, 44]], thumb: [8, -22, 6] };
+/** Two fingers curl around the far edge, the shorter ones support the back. The same handset takes up more of a smaller hand. */
+const PHONE: Grip = { fingers: [[4.5, 8.5, 20], [1, 34, 66], [1, 38, 57], [4, 12, 25]], thumb: [13, -20, -24] };
+const SMALL_HAND: Grip['fingers'] = [[2, 9, 15], [3, 20, 65], [1, 29, 56], [3, 10, 15]];
 /** A loose index finger for reaching a ticket button. With the phone in the right hand the left one taps. */
 const TAP: Grip = { fingers: [[9, 17, 10], [36, 51, 23], [40, 52, 25], [42, 55, 27]], thumb: [32, 9, 15] };
-export const GRIPS = { relaxed: RELAXED, round: ROUND, flat: FLAT, tap: TAP, tapLeft: FLAT } as const;
+export const GRIPS = { relaxed: RELAXED, round: ROUND, flat: FLAT, phone: PHONE, tap: TAP, tapLeft: PHONE } as const;
 export type GripName = keyof typeof GRIPS;
 
 const add = (a: V3, b: V3, s = 1): V3 => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
@@ -86,13 +89,14 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
   const at = (a: number, t: number, b: number): V3 => add(add(add(wrist, along, a * k), thumb, t * k), back, b * k);
   const flat: Bone[] = [];
   const chains: Bone[][] = [];
+  const fingers = grip === PHONE && k < 1 ? SMALL_HAND : grip.fingers;
   FINGERS.forEach((f, i) => {
     const knuckle = at(f.along, f.across, 0.003 + f.back);
     flat.push({ a: at(0.004, f.across * 0.52, 0.001), b: knuckle, ra: 0.0132 * k, rb: f.thick * 1.17 * k });
     let turn = 0, p = knuckle;
     const chain: Bone[] = [];
     f.bones.forEach((l, n) => {
-      turn += ((grip.fingers[i]?.[n] ?? 0) * Math.PI) / 180;
+      turn += ((fingers[i]?.[n] ?? 0) * Math.PI) / 180;
       // Fingers curl toward the palm and close up toward the middle one.
       const d = unit(add(add([0, 0, 0], along, Math.cos(turn)), back, -Math.sin(turn)));
       const q = add(add(p, d, l * k), thumb, -Math.sign(f.across) * 0.0017 * (n + 1) * (i === 0 || i === 3 ? 1 : 0.4) * k);
@@ -109,7 +113,9 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
     const a = Math.cos(turn) * Math.cos(open), t = Math.sin(open), b = -Math.sin(turn) * Math.cos(open);
     return unit(add(add(add([0, 0, 0], along, a), thumb, t), back, b));
   };
-  const joint = add(root, unit(add(add(add([0, 0, 0], along, 0.86), thumb, 0.42), back, -0.32)), 0.046 * k);
+  // Oppose the thumb at its base to clear the near edge of the phone, then let the pad come down onto the glass.
+  const direction = grip === PHONE ? add(add(add([0, 0, 0], along, 0.75), thumb, 0.4), back, -0.54) : add(add(add([0, 0, 0], along, 0.86), thumb, 0.42), back, -0.32);
+  const joint = add(root, unit(direction), 0.046 * k);
   const mid = add(joint, dir(across), 0.034 * k), tip = add(mid, dir(across + fold), 0.026 * k);
   const ball: Bone = { a: root, b: joint, ra: 0.0165 * k, rb: 0.0114 * k };
   const thumbChain: Bone[] = [{ a: joint, b: mid, ra: 0.0114 * k, rb: 0.0098 * k }, { a: mid, b: tip, ra: 0.0101 * k, rb: 0.0078 * k }];
@@ -213,7 +219,9 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
     // From far off the fingers are one soft shape.
     const a = chains[1]?.[0], b = chains[1]?.[1], c = chains[2]?.[2];
     if (a !== undefined && b !== undefined && c !== undefined) tube([a.a, a.b, c.a], 6, all, true);
-    tube([ball.b, tip], 4, [...flat, ...thumbChain], false);
+    // Keep the bend over the rim. Trace just the thumb so a ray through the gap cannot find the palm behind the glass.
+    if (grip === PHONE) tube([ball.b, mid, tip], 4, [ball, ...thumbChain], false);
+    else tube([ball.b, tip], 4, [...flat, ...thumbChain], false);
   }
 }
 

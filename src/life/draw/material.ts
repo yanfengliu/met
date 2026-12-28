@@ -8,15 +8,16 @@ import { cornered } from '../../planting/corner-share.js';
 import { SKIN } from '../rig/skin.js';
 import { glsl } from './glsl.js';
 import { SHADE } from './shade.js';
+import { SLOT } from './slots.js';
 import { COAT, EDGE, FRAGMENT, IN_THE_AIR, KEPT, LIT, PARTLY, SURFACE } from './surface-shader.js';
 
 /** Instances of the bodies' batch that belong to one person, one after another. */
 export const PARTS = 10;
 /** The texel after a person's bones: where the eyes turn (millimetres to the left and up), how far the lids are down, and how much of the person is there at all. */
 export const LIVE = SKIN / 4;
-/** The texel after that, where what throws shade begins (./shade.ts), and all the numbers in a person's row. */
-export const RODS = LIVE + 1;
-export const ROW = SKIN + 4 + SHADE * 4;
+/** A second texel holds the eyes' convergence, the opening of the jaw, the smile and the height of the mouth. The rods that throw shade (./shade.ts) follow it. */
+export const RODS = LIVE + 2;
+export const ROW = (RODS + SHADE) * 4;
 /** Share of the page's own corner shading (src/viewer/contact-shading.ts) that the visitors take: their sheets already hold what folds and limbs keep out, and it cannot tell a shallow fold from a corner. */
 const CORNERS = 0.4;
 /**
@@ -51,6 +52,23 @@ mat4 bend(int person) {
   return m;
 }
 int whose() { return int(getIndirectIndex(gl_DrawID) + 0.5) / EACH; }
+// In both the visible mesh and its shadow, the chin follows the lower lip. Positions are in the build pose.
+vec3 speaking(vec3 p, int person, vec4 kind) {
+  #if EACH != 1
+  if (kind.x == ${SLOT.skin.toFixed(1)} && kind.w > .5 && kind.w < 2.5 && p.z > .04 && abs(p.x) < .063) {
+    vec4 face = texelFetch(uBones, ivec2(${LIVE + 1}, person), 0);
+    vec2 q = vec2(abs(p.x), p.y - face.w) * 1000.;
+    float front = smoothstep(.041, .068, p.z);
+    float lower = (1. - smoothstep(-.004, .003, p.y - face.w)) * smoothstep(-66., -32., q.y) * (1. - smoothstep(13., 49., q.x));
+    float jaw = front * face.y * lower;
+    float cheek = front * face.z * smoothstep(7., 25., q.x) * (1. - smoothstep(31., 58., q.x)) * (1. - smoothstep(7., 37., abs(q.y - 4.)));
+    p.y += .0031 * cheek - .0064 * jaw;
+    p.x += sign(p.x) * .0011 * cheek;
+    p.z -= .0019 * jaw + .0008 * cheek;
+  }
+  #endif
+  return p;
+}
 `;
 
 function bend(shader: WebGLProgramParametersWithUniforms, tables: Tables): void {
@@ -81,7 +99,7 @@ export function visitorMaterial(tables: Tables, hair: boolean): MeshStandardMate
         vShade = aKind.z / 255.;
         vLive = texelFetch(uBones, ivec2(${LIVE}, person), 0);
         vKind = ivec4(int(aKind.x + 0.5), int(aKind.y + 0.5), int(aKind.w + 0.5), person);`)
-      .replace('#include <begin_vertex>', 'vec3 transformed = (bones * vec4(position, 1.)).xyz;')
+      .replace('#include <begin_vertex>', 'vec3 transformed = (bones * vec4(speaking(position, person, aKind), 1.)).xyz;')
       .replace('#include <shadowmap_vertex>', `#include <shadowmap_vertex>
         #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
           for (int i = 0; i < NUM_DIR_LIGHT_SHADOWS; i++) {
@@ -124,7 +142,7 @@ export function visitorDepth(tables: Tables, hair: boolean): MeshDepthMaterial {
         int person = whose();
         vThere = texelFetch(uBones, ivec2(${LIVE}, person), 0).w;
         // Loose hairs are too thin to throw a shadow.
-        vec3 transformed = (bend(person) * vec4(aKind.w > 4.5 ? vec3(0.) : position, 1.)).xyz;`);
+        vec3 transformed = (bend(person) * vec4(aKind.w > 4.5 ? vec3(0.) : speaking(position, person, aKind), 1.)).xyz;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nflat varying float vThere;\n${PARTLY}`)
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (away(vThere)) discard;');

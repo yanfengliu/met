@@ -15,6 +15,8 @@ import type { Stock } from './cast/factory.js';
 import { LOOK, shoeOf, writeLook } from './cast/guise.js';
 import { Crowd } from './crowd.js';
 import { blank, doing } from './draw/doing.js';
+import { expression, own } from './draw/expression.js';
+import { writeEyes } from './draw/eyes.js';
 import { Ground } from './draw/ground.js';
 import type { Leg, Spread } from './draw/ground.js';
 import { HIDDEN, Levels, reflectedLevel } from './draw/level.js';
@@ -85,12 +87,6 @@ const smooth = (a: number, b: number, v: number): number => {
   const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
-/** A number from 0 to 1 for a person, and which one. */
-const own = (i: number, which: number): number => {
-  const v = Math.sin(i * 127.1 + which * 311.7) * 43758.5453;
-  return v - Math.floor(v);
-};
-
 const leg = (): Leg => ({ x: 0, z: 0, yaw: 0, sole: 0, kneeX: 0, kneeY: 0, kneeZ: 0 });
 
 /** The six sides of what a camera sees, facing in. */
@@ -418,11 +414,9 @@ export class Visitors {
     poser.pose(rig, build, shoe, manner, d);
     rig.pose(poser.local, poser.root[0] ?? 0, poser.root[1] ?? 0, poser.root[2] ?? 0, build, bones, row);
     writeShade(rig, member.guise, girths, bones, row + RODS * 4);
-    // An iris is 12 mm from the middle of its eye: turned that far it moves by the sine.
-    const at = (f: number): number => (p.was[f] ?? 0) + ((p.now[f] ?? 0) - (p.was[f] ?? 0)) * share;
-    bones[live] = Math.max(-3, Math.min(3, 12 * Math.sin(at(F.gazeX))));
-    bones[live + 1] = Math.max(-2, Math.min(2, 12 * Math.sin(at(F.gazeY))));
-    bones[live + 2] = lids(i, (this.crowd.ticks + share) / 60);
+    const time = (this.crowd.ticks + share) / 60;
+    bones[live + 4] = writeEyes(bones, live, bones, row, d, rig.figure.name, time, i, member.wearing.held);
+    expression(bones, live, FACES[member.guise.face].face, rig.figure.name, d, i, time);
     const gap = Math.hypot(eye.x - d.x, eye.y - Math.min(d.y + p.height, Math.max(d.y, eye.y)), eye.z - d.z);
     const here = this.still === null ? smooth(TOUCH[0], TOUCH[1], gap) * smooth(0, 1, (this.age - own(i, 3) * APART) / COMING) : gap < TOUCH[1] ? 0 : 1;
     bones[live + 3] = here;
@@ -490,10 +484,4 @@ export class Visitors {
   private there(people: People, i: number): boolean {
     return (people.bones[i * ROW + LIVE * 4 + 3] ?? 0) > 0;
   }
-}
-
-/** How far a person's lids are down: a blink every few seconds. */
-function lids(i: number, time: number): number {
-  const every = 2.8 + 3.4 * own(i, 1), t = (time / every + own(i, 2)) % 1 * every;
-  return t < 0.17 ? Math.sin((t / 0.17) * Math.PI) : 0;
 }
