@@ -3,7 +3,7 @@
 Status: active
 Owner: Codex on main, continuing Claude's work
 Created: 2026-12-22
-Updated: 2026-12-27
+Updated: 2026-12-28
 
 ## Problem and outcome
 
@@ -297,6 +297,22 @@ Gallery 160 had opened on a vase after the test for blank backs disqualified a v
 At 8fbe2b3 all 1,835 checks in 269 files, type checking, lint, the build and all 186 browser tests passed. The latter took 36 minutes. The finished model has 39,828 pieces, 855 meshes and 2,779,979 triangles. Walk collision took 198.5 ms over 2,455,069 triangles. The development server opened in 4.37 s, outside the 4 s target. The slowest callbacks in the first swing, two walked cycles, closing from inside and reopening there took 20.5, 19.0, 23.2 and 18.1 ms. [Review 9](reviews/9_implementation.md) covers this revision. The owner approved pushing after verification with timing work outstanding. The [Pages run](https://github.com/yanfengliu/met/actions/runs/52189495230) passed. Of the 39 responses checked the only differences from the local build were line breaks in the parts page and icon.
 
 On two fresh production launches, after host CPU readings of 9.4% and 11.9%, a usable entrance took 7.65 and 7.71 s. The first A changed the drawn camera in 102 and 74 ms, while other rooms were still arriving. The last arrivals came at 16.79 and 16.88 s. In the first 240 moving frames after warmup, medians were 8.3 and 8.4 ms and 95th percentiles 16.6 and 25.0 ms. A separate production walk with both hands on the controls ended at Z −11.45 m with all 165 visitors and the door at 90 degrees. The 812 moving frames took 16.6 ms at the median and 25 ms at the 95th percentile. Outside alone the 95th percentile was 16.8 ms. The inside took 25 ms. These runs used Chrome on the i9-13900KF and RTX 4090, 1600 × 900 at device ratio one.
+
+### From the avenue to the ticket counter
+
+The opening already includes a room wall and a framed canvas behind the windows. At af6a065 the page asks for their programs before collecting the building. Cold production runs in A B B A order gave 7.65 and 7.71 s before, 7.15 and 7.16 s after. The opening, the full scene, the cancelled and completed moves to Dendur and eight more views matched pixel for pixel. This is still over four seconds.
+
+In the former phone view a signal mast crossed Hunt's entrance. A high path cleared a cornice at 761 by 844 but exposed materials behind the glass that arrived after the first picture. The straight path put a tree across the doorway at 710 pixels and a street lamp over the door at 990. At d6789b2 the eye moves along a low curve over the road. The 16∶9 and wider views stay in place. At 844 pixels high 34 widths from 320 to 1,500 plus the first and return pictures all kept the entrance clear. The test measures the position against both curbs and the arm of the lamp. A separate sweep through the windows at 47 shapes found no material still waiting.
+
+At seed 1 the tall visitor reached 60 mm through the ticket machine. The other two stopped between 36 and 53 mm short. At ef9c15f the wrist and elbow follow the screen plane. The phone stays in one hand and the other index finger taps the button. At 7f30c1e the display follows it. Over 18 seconds at 60 steps a second with seeds 1, 2 and 4 the taps ended 0.54 to 0.66 mm from the glass. In seed 1 there were 13 taps. The arm, the screen and the clock stopped and reset together. The photographs show the bright screen. The button layout and the gestures are estimates.
+
+### Silhouettes and small details
+
+At 62a099d the park keeps its distant crowns when the section and floor controls hide the city's background. A canopy drawn only by nearby leaf cards used to lose its colour while keeping its shadow. In the uncut view nothing changes. At 68dde0a the pairs of shells and faces turn onto the sides of the pavilion. The front follows photographs. The sides follow the rhythm of the front. The original carving cost 830,690 Hunt triangles. Simpler shoulders and crescents brought that down to 829,802 under the existing limit.
+
+At f42acc9 the full bake covers 2,707,413 triangles and 984 lights with 224 rays and six bounces per probe. The medians of the field over checked rays were 1.04 at the front, 1.07 in the vestibule and Great Hall and 1.06 in the galleries. The drops through the closed doors are 2.22 and 10.45 at the three test points and 2.20 and 10.54 over squares 60 cm wide. Neither bound changed.
+
+At 84702ac each small case card keeps the tone of its actual print when seen across the room. At 8150b38 seven Tiffany drawings take the place of repeated arches, a landscape and two identical wheels. The Allentown wall and the Charleston chancel now differ on the left in Gallery 692. The three figures in Gallery 771 sit at different heights under a fourth portrait. In 772 a white cap and blouse replace the dark dress. All 71 [individual studies](../../research/painted-works.md) have a check against a generic drawing of the same subject. No photograph went into the model.
 
 ## Resuming
 
