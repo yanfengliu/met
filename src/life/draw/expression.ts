@@ -26,14 +26,16 @@ function lids(i: number, time: number): number {
  */
 export function expression(out: Float32Array, live: number, face: Face, figure: FigureName, d: Doing, i: number, time: number): void {
   const { eyes, scale } = frame[figure], talk = d.talk * (1 - d.walk);
-  let syllable = 0;
+  let syllable = 0, smile = 0.15 * own(i, 6);
   if (talk > 0) {
     const t = d.clip + 13 * own(i, 4), stress = Math.sin(3.8 * t) + 0.45 * Math.sin(6.3 * t);
     const beat = Math.sin((17 + 5 * own(i, 5)) * t + Math.sin(4.3 * t));
+    // Phrases last longer than syllables. The corners of the mouth rise and settle with the cheeks.
+    smile += talk * (0.54 + 0.36 * Math.sin(2.55 * t) + 0.076 * stress);
     syllable = talk * Math.min(1, Math.max(0, 0.7 + stress)) * Math.max(0, 0.54 + 0.48 * beat + 0.12 * Math.sin(10 * t));
   }
   out[live + 2] = lids(i, time);
   out[live + 5] = syllable;
-  out[live + 6] = Math.min(1, 0.17 * own(i, 6) + talk * (0.48 + 0.32 * Math.sin(d.clip * 2.6)));
+  out[live + 6] = Math.min(1, smile);
   out[live + 7] = eyes[1] + 0.001 * scale * lipHeight(face) * (1 - SHORT * face.young);
 }

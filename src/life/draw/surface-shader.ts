@@ -179,9 +179,14 @@ export const SURFACE = glsl`
       place = (vec2(abs(vRest.x), vRest.y) - vec2(eyes.w, gaze.z)) * (${EYE_X.toFixed(1)} / eyes.w);
       mood = texelFetch(uBones, ivec2(EXPRESSION, person), 0);
       // Even at rest the upper lid partly covers the iris. Each face has its own opening.
-      float rest = .18 + .09 * fract(float(person) * .618) + .07 * mood.z;
-      float u = place.x / ${EYE_HALF.toFixed(1)}, k = max(0., 1. - u * u), axis = .3 + 1.2 * u, down = mix(rest + .077 * max(0., -vLive.y), 1., vLive.z);
+      float rest = .18 + .09 * fract(float(person) * .618) + .055 * mood.z;
+      float u = place.x / ${EYE_HALF.toFixed(1)}, k = max(0., 1. - u * u), axis = .3 + 1.2 * u, down = mix(rest + .063 * max(0., -vLive.y), 1., vLive.z);
       float upper = axis + gaze.x * (1. - .137 * u) * pow(k, .6), lower = axis - gaze.y * (1. + .14 * u) * pow(k, .72);
+      // The lower lid rises with the cheek. It follows a downward gaze by up to .8 mm.
+      // The edge in the feature sheet spans 2.4 mm (body/features.ts).
+      float rise = k * (1.08 * smoothstep(.14, .85, mood.z) - .8 * smoothstep(.45, 5., -vLive.y));
+      tint.b -= rise * (.5 / 1.2) * smoothstep(-.5, 1.5, axis - place.y) * smoothstep(.035, .2, tint.b);
+      lower += rise;
       rim = lower;
       if (down > 0. && abs(u) < 1.16) {
         // Its lashes go down with it, from where the sheet has them.
@@ -212,7 +217,7 @@ export const SURFACE = glsl`
       c *= 1. + .19 * pores + .13 * mottle;
       c *= 1. - vec3(.31, .43, .48) * cheeks * scatter;
       // Let the corners of a smile carry a little of the colour of the lips up to the cheeks.
-      c = mix(c, colourB.rgb, .12 * cheeks * max(0., .5 + .4 * mood.z + mottle));
+      c = mix(c, colourB.rgb, .12 * cheeks * max(0., .5 + .66 * mood.z + mottle));
       gFacing.xy += vec2(mottle - .4 * pores, .48 * pores + .45 * blotch) * .047;
     }
     gHairy = clamp(tint.r * (1. + 1.5 * GRAIN(vRest * vec3(1100., 420., 1100.), .0012)), 0., 1.);

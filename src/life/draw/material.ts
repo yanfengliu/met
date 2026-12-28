@@ -62,9 +62,12 @@ vec3 speaking(vec3 p, int person, vec4 kind) {
     float lower = (1. - smoothstep(-.004, .003, p.y - face.w)) * smoothstep(-66., -32., q.y) * (1. - smoothstep(13., 49., q.x));
     float jaw = front * face.y * lower;
     float cheek = front * face.z * smoothstep(7., 25., q.x) * (1. - smoothstep(31., 58., q.x)) * (1. - smoothstep(7., 37., abs(q.y - 4.)));
-    p.y += .0031 * cheek - .0064 * jaw;
-    p.x += sign(p.x) * .0011 * cheek;
-    p.z -= .0019 * jaw + .0008 * cheek;
+    // One corner of a smile leads the other. The lift fades up toward the lower lid.
+    float side = sign(p.x) * (fract(float(person + 1) * .618034) - .5);
+    float lift = front * face.z * smoothstep(11., 29., q.x) * (1. - smoothstep(37., 56., q.x)) * smoothstep(5., 32., q.y) * (1. - smoothstep(34., 65., q.y));
+    p.y += (.0048 + .0022 * side) * cheek + .0026 * lift - .0064 * jaw;
+    p.x += sign(p.x) * (.0018 * cheek + .0005 * lift);
+    p.z += .0013 * lift - .0019 * jaw - .0008 * cheek;
   }
   #endif
   return p;
