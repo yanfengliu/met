@@ -7,7 +7,7 @@
 import type { MeshStandardMaterial } from 'three';
 
 import { grainTile, terrazzoTile } from './finish-grain.js';
-import { weatheredAshlar, weatheredGranite, weatherFunctions } from './finish-weather.js';
+import { graniteGrain, weatheredAshlar, weatheredGranite, weatherFunctions } from './finish-weather.js';
 import { pressedBrick } from './pressed-brick.js';
 import { textureUniform } from './texture-uniform.js';
 
@@ -230,7 +230,16 @@ const plain = { key: 'met-surface', functions: functions + pressedBrick('finishG
 
 /** Attach only at creation. The finishes share two programs and one mipmapped tile; terrazzo has a tile of its own in its place. */
 export function surfaced<T extends MeshStandardMaterial>(material: T, kind: Finish): T {
-  const program = WEATHERED.includes(kind) ? weathered : plain;
+  return coat(material, kind, WEATHERED.includes(kind) ? weathered : plain);
+}
+
+/** Stands with the same program key can be either plaster or granite. Indoors only the grain of the granite reaches them. */
+export function standFinish<T extends MeshStandardMaterial>(material: T, kind: 'granite' | 'plaster'): T {
+  const choose = `if (finishKind == ${String(kinds.indexOf('granite'))}) {${graniteGrain}} else {${finish.plaster}}`;
+  return coat(material, kind, { key: 'met-surface-stand', functions, choose });
+}
+
+function coat<T extends MeshStandardMaterial>(material: T, kind: Finish, program: typeof plain): T {
   material.customProgramCacheKey = () => program.key;
   material.onBeforeCompile = (shader) => {
     shader.uniforms['finishGrain'] = kind === 'terrazzo' ? textureUniform(material, terrazzoTile) : { value: grainTile() };

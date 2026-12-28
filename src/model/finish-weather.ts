@@ -272,8 +272,10 @@ export const weatheredAshlar = /* glsl */ `
 `;
 
 /** Granite; on the front steps, laid in slabs with joints, worn at the nosings and dirty in the corners, the risers darker than the treads. */
-export const weatheredGranite = /* glsl */ `
-  diffuseColor.rgb *= 1. + .15 * cloud + .42 * fleck + .23 * (texture(finishGrain, 1.8 * uv).b - .5);
+export const graniteGrain = /* glsl */ `
+  diffuseColor.rgb *= 1. + .15 * cloud + .42 * fleck + .23 * (texture(finishGrain, 1.8 * uv).b - .5);`;
+
+export const weatheredGranite = graniteGrain + /* glsl */ `
   vec2 past = vec2(p.z - ${f(STEPS_TOP_Z)}, abs(p.x) - ${f(LANDING_HALF_WIDTH)});
   float outward = max(past.x, past.y);
   bool flight = p.z > 3.49 && outward < 11.06 && amid(p.y, vec2(${span(-0.2, LANDING_Y + 0.01)}));

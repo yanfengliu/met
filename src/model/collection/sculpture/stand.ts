@@ -3,7 +3,7 @@
  * original bearing plane and all profiles stay inside the catalogue's walk box. */
 import { BufferAttribute, BufferGeometry, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, RedFormat } from 'three';
 import type { Material, Matrix4 } from 'three';
-import { surfaced } from '../../finishes.js';
+import { standFinish } from '../../finishes.js';
 import { COURT_WATER, DUCK_BASE, FROG_BASE, POOL_CAP_LIP } from '../../roche-north/plan.js';
 import { texelsOf } from '../../prepared.js';
 import { textureUniform } from '../../texture-uniform.js';
@@ -162,39 +162,53 @@ const poolStone = /* glsl */ `
   diffuseColor.rgb *= (1. + .18 * (dampGrain.g - .5)) * (1. - .53 * underCap);
 `;
 
+// Both use the same grain, lighting and shadows. The choice is constant across a draw.
+const carvedStone = /* glsl */ `
+  if (inscribed) {
+    ${plinthStone}
+  } else {
+    ${nydiaStone}
+  }
+`;
+
 function surface(entry: PlaceholderEntry, base: Size, form: BufferGeometry, card: boolean): MeshStandardMaterial {
   const court = entry.space === 'engelhard-court', glass = entry.display === 'vitrine';
   const pool = entry.id === DUCK_BASE.id || entry.id === FROG_BASE.id;
-  const material = surfaced(new MeshStandardMaterial({
+  const poem = entry.id === 12004, nydia = entry.id === 11951, loan = entry.id === 856959;
+  const material = new MeshStandardMaterial({
     color: entry.id === 250556 ? 0x53535b : entry.id === 251929 || entry.id === 247173 ? 0x504f4b : entry.id === 253373 ? 0x878782 : court ? entry.id === 11952 ? 0xc7bba1 : entry.id === 11476 ? 0xd1c5aa : entry.id === 10105 ? 0x99968b : 0xb7b0a7 : 0xd3cfc6,
     roughness: pool ? .54 : glass ? .8 : .69,
     name: 'sculpture-stand',
-  }), pool ? 'plaster' : court ? 'granite' : 'plaster');
+  });
+  standFinish(material, court && !pool ? 'granite' : 'plaster');
   if (pool) material.color.set(0xb9b6a4);
   const name = 'stand-' + String(entry.id), on = footing(form, installedSize(entry.id, entry.size), base, offsetOf(entry.id), standAngle(entry.id));
   footings.set(name, on);
   const shadow = textureUniform(material, () => shadowTile(name, on));
   const finish = material.onBeforeCompile.bind(material);
   const label = textureUniform(material, () => card ? inscription(entry) : shadow.value);
-  const poem = entry.id === 12004, nydia = entry.id === 11951, loan = entry.id === 856959;
-  const tablet = poem ? textureUniform(material, plinthScript) : null;
-  material.customProgramCacheKey = () => pool ? 'met-sculpture-pool' : poem ? 'met-sculpture-tablet' : nydia ? 'met-sculpture-nydia' : loan ? 'met-sculpture-hamilton' : 'met-sculpture-stand';
+  // Nydia needs a bound sampler for the shared program, but never reads the inscription.
+  const tablet = poem ? textureUniform(material, plinthScript) : nydia ? shadow : null;
+  material.customProgramCacheKey = () => pool ? 'met-sculpture-pool' : tablet ? 'met-sculpture-carved-stand' : loan ? 'met-sculpture-hamilton' : 'met-sculpture-stand';
   material.onBeforeCompile = (shader, renderer) => {
     finish(shader, renderer);
     sculptureShadow(shader);
     shader.uniforms['ledgeY'] = { value: entry.id === 247004 ? .485 / base.h : -1 };
     shader.uniforms['castShadowTile'] = shadow;
     shader.uniforms['readingLabel'] = label;
-    if (tablet) shader.uniforms['verse'] = tablet;
+    if (tablet) {
+      shader.uniforms['verse'] = tablet;
+      shader.uniforms['inscribed'] = { value: poem };
+    }
     const vary = 'varying vec3 standPoint; varying vec2 cardAddress;\n';
     shader.vertexShader = vary + shader.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
       standPoint = position;
       cardAddress = uv;`);
-    shader.fragmentShader = vary + (poem ? 'uniform sampler2D verse;\n' : '') +
+    shader.fragmentShader = vary + (tablet ? 'uniform bool inscribed; uniform sampler2D verse;\n' : '') +
       'uniform float ledgeY; uniform sampler2D castShadowTile; uniform sampler2D readingLabel;\n' + shader.fragmentShader
       .replace('#include <roughnessmap_fragment>', `
-        ${pool ? poolStone : poem ? plinthStone : nydia ? nydiaStone : loan ? hamiltonStone : ''}
+        ${pool ? poolStone : tablet ? carvedStone : loan ? hamiltonStone : ''}
         if (ledgeY > 0.) {
           float lower = 1. - smoothstep(ledgeY, ledgeY + .004, standPoint.y);
           diffuseColor.rgb *= mix(vec3(1., .93, .86), vec3(.075, .077, .087), lower);

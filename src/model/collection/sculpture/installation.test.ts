@@ -1,8 +1,10 @@
 /** The floor is the same at both distances. Test the bearings of the installed
  * works, including turns, rather than treating a bounding box as their support. */
 import { Box3, DoubleSide, Mesh, MeshBasicMaterial, Raycaster, ShaderLib, Vector3 } from 'three';
+import type { WebGLProgramParametersWithUniforms } from 'three';
 import { expect, it } from 'vitest';
 import { collectStep } from '../../../build/kit.js';
+import { noRenderer } from '../../../build/testing.js';
 import { installDiana } from '../../roche-north/figures.js';
 import { COURT_AXIS_Z } from '../../roche-north/plan.js';
 import { MAIN_FLOOR_Y } from '../../frame.js';
@@ -183,6 +185,28 @@ it('draws both fountain groups at full resolution together from the pool edge', 
   expect([...selection.wanted].sort((a, b) => a - b)).toEqual([0, 1]);
   expect(selection.tiers).toEqual(['near', 'near']);
   expect(selection.triangles).toBeLessThanOrEqual(NEAR.triangles);
+});
+
+it('uses the same shader source for all stands that share a program and keeps plaster distinct from granite', () => {
+  const sources = new Map<string, string>();
+  const finishes = new Set<unknown>();
+  for (const id of [247004, 10912, 11951, 12004]) {
+    const where = [...engelhardSpace.placements, ...greekGalleriesSpace.placements].find((p) => p.id === id);
+    if (!where) throw new Error('No such installation');
+    const [, stand] = artworkPieces(entryOf(id), where);
+    if (!stand?.material || stand.role !== 'plinth') throw new Error('Missing stand');
+    const shader = { ...ShaderLib.standard, uniforms: {} } as WebGLProgramParametersWithUniforms;
+    stand.material.onBeforeCompile(shader, noRenderer);
+    const key = stand.material.customProgramCacheKey();
+    const code = shader.vertexShader + '\n' + shader.fragmentShader;
+    const prior = sources.get(key);
+    if (prior !== undefined) expect(code === prior, key + ' must be independent of draw order').toBe(true);
+    sources.set(key, code);
+    const kind: unknown = shader.uniforms['finishKind']?.value;
+    expect(typeof kind).toBe('number');
+    finishes.add(kind);
+  }
+  expect(finishes.size).toBe(2);
 });
 
 it('uses a fixed, normalized shadow tent in the standard shader', () => {

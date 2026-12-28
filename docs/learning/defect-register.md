@@ -2,6 +2,12 @@
 
 Defects the owner reported, each with the symptom as they saw it, what the investigation found, the cause, and the check that covers the defect's class from now on. An entry stays after its gate lands: this is the list of what the gates could not see, which is where the next defect comes from.
 
+## Five granite stands could be drawn as plaster (2026-12-28)
+
+Eight plaster stands and five granite stands asked for the same program with two different shaders. The one the camera or the opening requested first won. In the ordinary opening this left the base of the Milmore Memorial and the stand of *Ruth Gleaning* with almost flat faces. The stand shader now chooses the finish from the material. The indoor granite has its grain, without the joints or weathering of the front steps.
+
+**Check.** The installation test in `src/model/collection/sculpture/` injects the actual vertex and fragment code for stands from both courts. Before the change two stands with the same program key gave different source. The test also covers the shared program for the inscribed base and Nydia. Look across Engelhard Court and check the face of Ruth's stand close up. The cards, inscriptions and floor shadows should stay in place.
+
 ## A mounted suit could stay coarse on the approach (2026-12-27)
 
 The full model of 35739 failed to appear during a seven-second walk in the timing gate. On a busy machine an approach with the new scheduling still needed 1.76 seconds from request to receipt, longer than the previous 1.5 seconds of allowance. For large second forms `src/viewer/detail-near.ts` now looks four seconds ahead when a step heads directly towards the work. A test with the placed rider failed before the change. Turning, backing away or jumping to another view leaves the selection alone.
