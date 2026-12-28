@@ -129,7 +129,7 @@ const WALK_NEAR = 0.85;
  * door, and at each turn after the door has come to rest where the last E sent it, E sends it on: open, closed, open, closed. Returns the page's clock when
  * it first tries E and when the door was seen closed at the last, the walk facts of every frame between, the page's drawn frames over that time and the turns
  * at which the door stood at rest out of sight; the walker then walks on to where it began and lets go. Bound: the line must pass through the closed leaf
- * and the open leaf it looks at, which the caller chooses. E is pressed only while the look target is the door, so slow frames, which carry the walker
+ * and the open leaf it looks at, which the caller chooses. Try E only if the middle door was seen within WALK_REACH, so slow frames, which carry the walker
  * past its turns, delay the cycles and leave the verdict to the frames' times; after 60 turns it fails, saying at how many the door was out of sight.
  */
 async function doorCycles(page: Page, front: number): Promise<{ from: number; to: number; frames: Sample[]; drawn: number; unseen: number }> {
@@ -140,13 +140,16 @@ async function doorCycles(page: Page, front: number): Promise<{ from: number; to
   const swings = ['open', 'closed', 'open', 'closed'] as const;
   let next = 0;
   let unseen = 0;
-  /** E, if the look target is the middle door: the door starts its next swing at once. Counts a turn where it is not (`unseen`). */
+  /** Press E for the middle door with room to coast. Count a turn with the middle door out of sight (`unseen`). */
   const use = async (): Promise<void> => {
     const target = await page.evaluate(() => window.__met?.walk.target ?? null);
     if (target?.kind !== 'door' || target.id !== MIDDLE) {
       unseen += 1;
       return;
     }
+    // A press comes after the target read. At 1.93 m a walker backing up at 2 m/s can lose the prompt in 35 ms.
+    // Keep the same margin as the turn, even while coasting after a reversal. Otherwise use the next turn.
+    if (target.distance > WALK_REACH) return;
     await page.keyboard.press('KeyE');
     await doorIs(page, MIDDLE, swings[next] === 'open' ? 'opening' : 'closing', 1000);
     next += 1;
