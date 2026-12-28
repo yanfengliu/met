@@ -2,6 +2,7 @@
 import { idAt } from './pattern.js';
 import type { Sheet } from '../draw/atlas.js';
 import { SLOT } from '../draw/mesh.js';
+import { B, MAN } from '../rig/skeleton.js';
 import type { V3 } from '../rig/skeleton.js';
 import type { Weights } from '../rig/weights.js';
 import { trousers } from './bottom.js';
@@ -33,6 +34,8 @@ interface TopRecipe {
   readonly prints?: Readonly<Record<string, Print>>;
 }
 
+// A ribbed cuff goes with the forearm. End it 8 mm before the wrist, over the first ring of the hand.
+const RIBBED_SLEEVE = (MAN.offsets[B.forearm]?.[0] ?? 0) + (MAN.offsets[B.hand]?.[0] ?? 0) - 0.008;
 const MAN_NECK = { neckFront: 1.434, neckSide: 1.482, neckBack: 1.5, neckWide: 0.067 }, WOMAN_NECK = { neckFront: 1.325, neckSide: 1.383, neckBack: 1.402, neckWide: 0.07 };
 
 export const TOPS = {
@@ -51,14 +54,14 @@ export const TOPS = {
   },
   sweatM: {
     body: 'man', cut: {
-      chest: 0.036, hem: 0.03, bottom: 0.85, ...MAN_NECK, neckWide: 0.07, sleeve: 0.6, sleeveEase: 0.027, cuffEase: 0.022, grip: [0.055, 0.05], slack: 0.05, over: 0.004, seed: 7, creased: 0.05, fabric: FLEECE,
+      chest: 0.036, hem: 0.03, bottom: 0.85, ...MAN_NECK, neckWide: 0.07, sleeve: RIBBED_SLEEVE, sleeveEase: 0.027, cuffEase: 0.022, grip: [0.055, 0.05], slack: 0.05, over: 0.004, seed: 7, creased: 0.05, fabric: FLEECE,
     },
     look: { slot: 'top', style: { armhole: 0.18, hem: 0.058, cuff: 0.055, rib: true }, band: { wide: 0.024, proud: 0.0032, gap: 0.003 } },
     prints: { badge: badge(1.265, 0.06) },
   },
   hoodieM: {
     body: 'man', cut: {
-      chest: 0.038, hem: 0.032, bottom: 0.845, ...MAN_NECK, neckFront: 1.425, neckWide: 0.073, sleeve: 0.6, sleeveEase: 0.028, cuffEase: 0.023, grip: [0.055, 0.05], slack: 0.055, over: 0.004, seed: 8, creased: 0.05, fabric: FLEECE,
+      chest: 0.038, hem: 0.032, bottom: 0.845, ...MAN_NECK, neckFront: 1.425, neckWide: 0.073, sleeve: RIBBED_SLEEVE, sleeveEase: 0.028, cuffEase: 0.023, grip: [0.055, 0.05], slack: 0.055, over: 0.004, seed: 8, creased: 0.05, fabric: FLEECE,
     },
     look: { slot: 'top', style: { armhole: 0.18, hem: 0.058, cuff: 0.055, rib: true, hipPocket: 1.12 }, hood: 3 },
   },

@@ -19,6 +19,7 @@ import { grown, shoulder, smooth } from './cut.js';
 import { idAt } from './pattern.js';
 import { RING, TRUNK, YOKE_ROWS } from './top.js';
 import type { Hung, TopCut } from './top.js';
+import { tensionPaint } from './tension.js';
 import { neckband, turnEdges, turnIn } from './trim.js';
 
 export interface TopLook {
@@ -44,10 +45,12 @@ const NECK_ROWS = 6;
 export function finishTop(body: Body, w: Weights, hung: Hung, cut: TopCut, look: TopLook, layer: number, print?: Print, like?: Sheet): Part {
   if (look.under !== undefined) for (const x of [hung.x, hung.folds.settled]) recede(hung, x, body);
   const { yoke, trunk, sleeves, x, garment } = hung, slot = SLOT[look.slot];
-  const paint = topPaint(hung, {
+  const base = topPaint(hung, {
     ...look.style, armpit: body.armpit, ...(print === undefined ? {} : { print }),
     ...(cut.open === undefined ? {} : { edge: [cut.open[2], cut.open[1], cut.bottom] as const }),
   });
+  // The first sheet supplies the facings and shade of every print.
+  const paint = like === undefined ? tensionPaint(base, hung, body, cut, look.style) : base;
   // What arms and trunk keep from each other changes as they move: the shader sees to that (../draw/shade.ts).
   const sky = (...solids: Solid[]): ((p: V3, n: V3) => number) => {
     const around = solids.map((s) => grown(s, cut.over * 0.5));

@@ -94,9 +94,8 @@ export function top(body: Body, cut: TopCut, spare: TopFolds): Hung {
     const ease = (s: number): number => cut.sleeveEase + (cut.cuffEase - cut.sleeveEase) * smooth(0.1, total, s);
     const a = limb(at(B.arm + o), at(B.forearm + o), side, [0, 0.06, 0.12, 0.2, upperLength + 0.05].map((s) => reach(upper, s, ease(s), HANGS)));
     const b = limb(at(B.forearm + o), at(B.hand + o), side, [-0.05, 0.03, 0.1, 0.17, 0.3].map((s) => moved(reach(lower, Math.min(0.26, s), ease(upperLength + s), HANGS), s)));
-    // A gripping cuff follows the wrist.
-    const tight = limb(at(B.forearm + o), at(B.hand + o), side, [0, 0.1, 0.17, 0.3].map((s) => moved(reach(lower, Math.min(0.26, s), 0.004 + cut.over), s)));
-    return { tube: bent(a, b, upperLength, 0.05), tight: (s: number, angle: number): V3 => tight.point(s - upperLength, angle) };
+    // The ribbing sits one thickness of knit outside the layers underneath. Follow the actual forearm taper right up to the wrist.
+    return { tube: bent(a, b, upperLength, 0.05), tight: (s: number, angle: number): V3 => lower.point(s - upperLength, angle, cut.over + 0.002) };
   });
 
   const shoulders = body.upperArm.map(shoulder), solids: readonly Solid[] = [torso, body.neck, ...shoulders];
