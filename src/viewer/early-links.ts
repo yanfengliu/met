@@ -141,12 +141,14 @@ export class EarlyLinks implements Links {
     if (!mesh.castShadow) return null;
     const own = mesh.customDepthMaterial as MeshDepthMaterial | undefined;
     const { map = null, alphaMap = null } = material as { map?: Texture | null; alphaMap?: Texture | null };
-    const has = [coloured, material.clippingPlanes !== null, map !== null, alphaMap !== null, material.alphaTest > 0];
+    // WebGLShadowMap gives alpha-to-coverage materials (the boxed pedestals) a fixed cutoff in the depth pass.
+    const alphaTest = material.alphaToCoverage ? 0.5 : material.alphaTest;
+    const has = [coloured, material.clippingPlanes !== null, map !== null, alphaMap !== null, alphaTest > 0];
     if (!this.first(`depth ${own?.name ?? ''} ${has.join()}`)) return null;
     // Never disposed: three.js drops a program with the last material disposed of that has it.
     const depth = own ?? new MeshDepthMaterial();
     depth.side = DoubleSide;
-    depth.alphaTest = material.alphaTest;
+    depth.alphaTest = alphaTest;
     depth.map = map;
     depth.alphaMap = alphaMap;
     depth.clipShadows = material.clipShadows;

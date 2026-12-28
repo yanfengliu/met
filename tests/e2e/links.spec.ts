@@ -14,9 +14,6 @@ type Watched = Window & { __linked?: Linked[] };
 
 test.use({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1 });
 
-/** What the page adds to the model and draws in shaders of its own: the sky, and the Avenue's shadows. */
-const LATE = 3;
-
 test('the first frame finds its programs asked for while the model was built, each once', async ({ page }) => {
   const errors = watchErrors(page);
   await page.addInitScript(() => {
@@ -45,7 +42,7 @@ test('the first frame finds its programs asked for while the model was built, ea
   const twice = linked.filter(({ key }, i) => linked.findIndex((other) => other.key === key) < i).map(({ name }) => name);
   expect(twice, 'programs linked again though they were there').toEqual([]);
   const late = linked.filter(({ at }) => at > built && at < ready).map(({ name }) => name);
-  expect(late.length, `programs asked for between the build and the first picture: ${late.join(', ')}`).toBeLessThanOrEqual(LATE);
+  expect(late, 'programs asked for between the build and the first picture').toEqual([]);
   expect(linked.filter(({ at }) => at >= ready).length, 'programs asked for once the first picture was there').toBeGreaterThan(30);
   await openMenu(page, 'view-menu');
   const count = await page.evaluate(() => (window as Watched).__linked?.length ?? 0);

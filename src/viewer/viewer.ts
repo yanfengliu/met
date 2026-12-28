@@ -3,8 +3,8 @@
  * Renderer: WebGL2, MSAA, `preserveDrawingBuffer: true` (headless capture reads a blank canvas without it), the page's own film curve (./light/film.ts), sRGB output,
  * the sun's shadows in three maps, the still ones drawn again only when the model or the cut changed (./light/sun-shadows.ts), and local clipping for the section cut.
  */
-import { CustomToneMapping, Mesh, PCFShadowMap, PlaneGeometry, SRGBColorSpace, Scene, Vector3, WebGLRenderer } from 'three';
-import type { Box3, InstancedMesh, Material, Object3D, Ray } from 'three';
+import { BackSide, Color, CustomToneMapping, Group, InstancedMesh, Mesh, MeshDepthMaterial, PCFShadowMap, PlaneGeometry, SRGBColorSpace, Scene, Vector3, WebGLRenderer } from 'three';
+import type { Box3, Material, Object3D, Ray } from 'three';
 
 import { configureStage, resizeViewport } from '../simu/render.js';
 import type { BuiltStep } from '../build/timeline.js';
@@ -32,6 +32,7 @@ import { FIELD_GRIDS, FIELD_OPEN } from './light/field-shape.js';
 import { installFrame } from './light/frame-shader.js';
 import { FieldUniforms, LightField } from './light/light-field.js';
 import type { LoadedField } from './light/light-field.js';
+import { skyDome } from './light/sky-dome.js';
 import { installSunShadows } from './light/sun-shadows.js';
 import { MAX_PIXELS, pixelRatio } from './pixel-ratio.js';
 import { ProgramCheck } from './program-check.js';
@@ -127,11 +128,18 @@ export class Viewer {
       const contacts = supportsContactShading(renderer) ? new ContactShading() : null;
       contacts?.link(renderer);
       const early = contacts === null ? null : new EarlyLinks(renderer, cut);
-      early?.link(new Mesh(new PlaneGeometry(), groundMaterial()));
+      // The sky here sees the sun's maps. The reflection pass in withSkyPrograms links a different program and releases its stand-in before the first frame.
+      early?.link(new Group().add(new Mesh(new PlaneGeometry(), groundMaterial()), skyDome(null, null, new Vector3(0, 1, 0), [0, 0, 0])));
       await withSkyPrograms(renderer, () => boot({
         mount: (container, model) => new Viewer(container, model, renderer, cut, contacts, uniforms, programs),
         drawn: (pieces, waits) => { early?.take(pieces, waits); },
-        surrounded: () => { early?.link(new Avenue(cut, SEEDLING)); },
+        surrounded: () => {
+          if (!early) return;
+          // The street stems and far curb have instance colours and cast from their back faces (../planting/street-shade.ts). The model casts from both.
+          const shadow = new InstancedMesh(new PlaneGeometry(), new MeshDepthMaterial({ side: BackSide }), 1);
+          shadow.setColorAt(0, new Color());
+          early.link(new Avenue(cut, SEEDLING).add(shadow));
+        },
         linked: (tell) => early?.linked(tell) ?? Promise.resolve(),
         later: (steps) => (early === null ? null : new Arrivals(steps, early, atOnce(navigator.hardwareConcurrency))),
       }));
