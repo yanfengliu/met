@@ -13,6 +13,10 @@ What main shows at `d29eee4` (31 views, `tmp/finish/before/`): the forms are mea
 
 Outcome: walking in from Fifth Avenue feels like it. The rest of the museum keeps every feature it has and takes the same light.
 
+## Scope
+
+The walk starts on Fifth Avenue and ends in the Great Hall. The rest of the building, the galleries, their real objects and all camera controls have to keep working. The main integrator owns the light, the performance checks and the release. Separate contributors work on the front, hall, visitors, planting and galleries. The page builds its meshes here and uses no photographs at runtime.
+
 ## The moment
 
 - Start: the landing at the head of the front steps in late-morning sun, the middle doors shut ahead, banners in the arches, visitors on the steps.
@@ -69,6 +73,16 @@ Artistic choices: a clear late morning with a few cumulus clouds, foliage in ful
 5. Planting and street (worker): crowns, magnolias, umbrellas, traffic, no void round the site.
 
 Views: `ref-front-axis` (wide) and `door-landing` (close, `cam=2.2,5.6,8,0,6.2,-1.2`) are the two fixed views, with `int-great-hall-floor-north` for the hall. Kept out of tuning until the end: the hall from the west balcony's south bay toward the doors (`cam=-17.3,12.57,-27.2,4,7,-2`), the walk back out from the hall to the steps, and a new crowd seed. (`int-great-hall-balcony-south` was on this list until 2026-12-23, when the hall was modelled against its photograph.)
+
+## Acceptance criteria
+
+Check the three [success signs](#success-signs) against the photographs and the timed walk. Test the [giveaways](#likely-giveaways) at normal viewing distance. Report cold startup and moving frames against the [performance target](#performance-target). Keep the model below three million triangles. Confirm the full building and its controls in headless Chrome and compare the five matched views with three fresh readers before the reserved inspection.
+
+## Implementation steps
+
+1. Match the measured public spaces and visitor actions in the [sequence](#the-moment). Test replay and compare successive corrections at the fixed cameras.
+2. Merge the contributors' changes, check placements, reduce the triangle count and trace the light on the combined model.
+3. Verify, measure the visit and inspect the release. Reviewers judge the images independently. The integrator checks the reserved views, addresses findings, deploys verified work and refreshes the gallery.
 
 ## Rounds
 
@@ -313,6 +327,16 @@ At 62a099d the park keeps its distant crowns when the section and floor controls
 At f42acc9 the full bake covers 2,707,413 triangles and 984 lights with 224 rays and six bounces per probe. The medians of the field over checked rays were 1.04 at the front, 1.07 in the vestibule and Great Hall and 1.06 in the galleries. The drops through the closed doors are 2.22 and 10.45 at the three test points and 2.20 and 10.54 over squares 60 cm wide. Neither bound changed.
 
 At 84702ac each small case card keeps the tone of its actual print when seen across the room. At 8150b38 seven Tiffany drawings take the place of repeated arches, a landscape and two identical wheels. The Allentown wall and the Charleston chancel now differ on the left in Gallery 692. The three figures in Gallery 771 sit at different heights under a fourth portrait. In 772 a white cap and blouse replace the dark dress. All 71 [individual studies](../../research/painted-works.md) have a check against a generic drawing of the same subject. No photograph went into the model.
+
+### Sculpture stands and first light
+
+[Review 10](reviews/10_implementation.md) covered the park, the controls, the ticket machines and the avenue. At 6b842f0 the tests follow the button that the fingertip reaches and the material that each view actually uses. The first verification had 1,844 unit tests pass and three browser failures. A network change interrupted one page load. The gallery run reached 349 of 361 rooms in its 150 seconds. The opening check timed out waiting for all rooms. The next run passed 185 of 186, including the staircase and galleries. The opening timed out again before the test could count any programs. Host CPU use reached 95 to 100 percent. The 20 second wait remains unchanged.
+
+The stands in the American Wing could borrow another stone's surface according to draw order. At 1184af7 plaster and granite share the same program and use different settings on each draw. The grain is visible on the granite under Ruth and the two memorials. Across 12 comparisons the Greek works and Nydia held their previous appearance. Other stands can change behind them. At c135c85 the page requests the sky and both missing kinds of shadow in advance. Three late requests fell to zero. The program trials, including an alternate request order on the two smaller screens, covered 1600 by 900, 1280 by 720 and 390 by 844. With moving visitors off, all three kept the opening still across an early choice of Dendur, its cancellation and the arrival of the programs held back for the test. In a separate run the fountain varied by one level in two pixels before any of those programs arrived. [Review 11](reviews/11_implementation.md) covers these changes. At 7560618 the tests check the named finishes and both timing marks.
+
+## Outcome
+
+The merged model and rebaked light are on main. [Review 10](reviews/10_implementation.md) and [review 11](reviews/11_implementation.md) cover the latest corrections. The published version is 8fbe2b3. Verification of the next release is open. The daylit arch and the first usable frame still miss their original targets.
 
 ## Resuming
 
