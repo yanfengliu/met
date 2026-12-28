@@ -2,6 +2,7 @@
  * across can separate a loose tip from the rest of the fringe. */
 import { describe, expect, it } from 'vitest';
 import { FACES } from '../cast/faces.js';
+import { SHEET_H, SHEET_W } from '../draw/atlas.js';
 import { B } from '../rig/skeleton.js';
 import { rigid } from '../rig/weights.js';
 import { strands } from './locks.js';
@@ -19,6 +20,34 @@ function shells(style: Style): readonly Shell[] {
 const sample = () => ({ high: 0, tone: 0, shade: 0, scalp: 0, cover: 0, own: 0 });
 
 describe('visitor hair', () => {
+  it('keeps the receding hair in one band, without detached locks above the ears', () => {
+    const { sheet } = hairPart(shells(HAIR.ring), HAIR.ring.seed, [0, 0, 0], 1, 0);
+    // Check the whole sheet. Each column runs from the bare crown down to
+    // the cut, and its covered span must overlap the one beside it.
+    for (const threshold of [64, 128, 192]) {
+      let count = 0, broken = 0, previous = -1, top = 0, bottom = 0;
+      for (let x = 0; x < SHEET_W; x++) {
+        let first = SHEET_H, last = -1, filled = 0;
+        for (let y = 0; y < SHEET_H; y++) {
+          if ((sheet.tint[(y * SHEET_W + x) * 4 + 3] ?? 0) < threshold) continue;
+          first = Math.min(first, y);
+          last = y;
+          filled++;
+        }
+        if (!filled) continue;
+        if (filled !== last - first + 1 || (count > 0 && (x !== previous + 1 || first > bottom || last < top))) broken++;
+        previous = x;
+        top = first;
+        bottom = last;
+        count++;
+      }
+      // From one temple to the other around the back, about half the head.
+      expect(count).toBeGreaterThan(SHEET_W * 0.4);
+      expect(count).toBeLessThan(SHEET_W * 0.6);
+      expect(broken).toBe(0);
+    }
+  });
+
   it('keeps both halves joined and covered to the brow along the whole part', () => {
     for (const style of [HAIR.bob, HAIR.long, HAIR.wavy]) {
       const [shell] = shells(style);

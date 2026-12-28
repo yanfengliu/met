@@ -80,10 +80,19 @@ function comb(axis: V3, d: V3, turn: number): V3 {
   ];
 }
 
+/** The first hairs of a receding cut. The hairline rises over the ear in uneven groups.
+ * Its finer variations diminish at the sideburn, where the hair is only a few millimetres long. */
+function ringStart(turn: number): number {
+  const t = Math.abs(turn), u = turn + 0.5;
+  const wave = (n: number, seed: number): number => field(seed, u * n, 0.35, n) - 0.5;
+  const groups = 0.065 * wave(13, 18) + 0.058 * wave(51, 19) + 0.046 * wave(179, 20);
+  return 0.55 + 0.58 * (1 - step(0.225, 0.3, t)) + groups * step(0.25, 0.285, t);
+}
+
 /** Hair that stays on the head: from the crown (or a tie) out to its edge. */
 function cap({ skull, edge }: Under, o: Short, share = 256): Shell {
   const from = unit(o.crown ?? [0.1, 0.93, -0.36]), outer = around(edge), angle = (d: V3): number => Math.acos(Math.min(1, Math.max(-1, from[0] * d[0] + from[1] * d[1] + from[2] * d[2])));
-  interface Path { to: V3; combed: V3; way: number; end: number }
+  interface Path { to: V3; combed: V3; way: number; end: number; start: number }
   const ways = new Map<number, Path>();
   const wayOf = (turn: number): Path => {
     let w = ways.get(turn);
@@ -93,23 +102,24 @@ function cap({ skull, edge }: Under, o: Short, share = 256): Shell {
       // the same rounded surface first, then separate them near their ends.
       const blend = o.flush >= 0.9 ? 0 : step(0.105, 0.185, t) * (1 - step(0.32, 0.39, t));
       const combed = blend === 0 ? to : skull.toward(outer(t) + 0.25 * blend * (outer(t - 0.06) - 2 * outer(t) + outer(t + 0.06)), turn);
-      ways.set(turn, (w = { to, combed, way: way * 95, end: Math.min(1, angle(skull.toward(edge(t), turn)) / way) }));
+      const start = o.bald === undefined ? 0 : ringStart(turn);
+      ways.set(turn, (w = { to, combed, way: way * 95, start, end: Math.min(1, angle(skull.toward(edge(t), turn)) / way) }));
     }
     return w;
   };
   return {
     // Short hair is cut clean beside the ear. Ends that thinned out there would open the shell at the head's outline, where the sky would show between hair and skin.
     rows: 28, cols: 48, locks: { ...o.locks, end: (turn) => wayOf(turn).end, ...(o.flush < 0.9 ? {} : { fringe: (turn: number) => 1 - 0.85 * step(0.19, 0.26, Math.abs(turn)) * (1 - step(0.4, 0.46, Math.abs(turn))) }) }, rough: o.rough, share, pole: from,
-    // At the temples a ring of hair starts with single hairs.
-    ...(o.bald === undefined ? {} : { bald: o.bald, thin: (v: number, turn: number) => step(0.2, 0.32, Math.abs(turn)) * step(0.37, 0.79, v) }),
+    // One root per column, shared by the thickness of the cut and its coverage.
+    ...(o.bald === undefined ? {} : { bald: o.bald, thin: (v: number, turn: number) => step(-0.03, 0.03, v - wayOf(turn).start) }),
     at: (v, turn) => {
-      const { to, combed, way, end } = wayOf(turn), settle = step(0.48, 0.96, v);
+      const { to, combed, way, start, end } = wayOf(turn), settle = step(0.48, 0.96, v);
       const aim = combed === to || settle === 1 ? to : unit([combed[0] + settle * (to[0] - combed[0]), combed[1] + settle * (to[1] - combed[1]), combed[2] + settle * (to[2] - combed[2])]);
       const plain = along(from, aim, v);
       const d = o.twist === undefined ? plain : comb(from, plain, o.twist * (1 - v) ** 2);
       // High on top, close at the sides and the nape; the height of a place decides, not its row.
       const up = step(0.38, 0.96, d[1]), ahead = step(-0.15, 0.75, d[2]) * step(0.3, 0.75, d[1]), full = o.sides + (o.top - o.sides) * up + o.quiff * ahead;
-      const grows = o.bald?.(turn), thin = grows === undefined ? 1 : step(grows - 0.05, grows + 0.3, v) * (0.2 + 0.8 * step(0.22, 0.36, Math.abs(turn)));
+      const thin = start === 0 ? 1 : step(-0.035, 0.17, v - start) * (0.3 + 0.7 * step(0.235, 0.36, Math.abs(turn)));
       const left = Math.max(0, end - v) * way, round = Math.max(9, full * 1.9), flush = Math.max(o.flush, 1 - step(0.15, 0.4, d[1]));
       // Hair rises out of the skin over some centimetres: an edge that curled down all at once would look like a cap's.
       const t = Math.min(1, left / round), rim = 0.35 * Math.sqrt(1 - (1 - t) ** 2) + 0.65 * t * (2 - t);
@@ -249,7 +259,7 @@ export const HAIR = {
   crew: { on: 'even', seed: 5, shells: (u) => [cap(u, { top: 8, sides: 2.2, quiff: 2, flush: 1, locks: { wide: 5, long: 13, lift: 0.9, fray: 6 }, rough: 0.8 })] },
   curls: { on: 'even', seed: 6, shells: (u) => [cap(u, { top: 27, sides: 11, quiff: 3, flush: 1, locks: { wide: 9, long: 9, lift: 3.4, fray: 5, curl: 7.5 }, rough: 4.5 })] },
   tousled: { on: 'even', seed: 7, shells: (u) => [cap({ ...u, edge: lower(3.2, u.edge) }, { top: 25, sides: 12, quiff: 5, flush: 0.35, part: 5, ahead: 6, twist: 0.53, locks: { wide: 11, long: 61, lift: 1.1, fray: 25, fringe, lean: (v, t) => 16 * Math.sin(v * 4.7 + t * 4 * Math.PI) }, rough: 3.3 })] },
-  ring: { on: 'elder', seed: 8, shells: (u) => [cap(u, { top: 3, sides: 5, quiff: 0, flush: 1, locks: { ...SHORT, wide: 5, long: 23, lift: 0.8 }, rough: 1.2, bald: (t) => 0.35 + 0.9 * (1 - step(0.19, 0.3, Math.abs(t))) })] },
+  ring: { on: 'elder', seed: 8, shells: (u) => [cap(u, { top: 3, sides: 5, quiff: 0, flush: 1, locks: { ...SHORT, wide: 4.3, long: 33, lift: 0.45 }, rough: 0.52, bald: (t) => 0.35 + 0.9 * (1 - step(0.19, 0.3, Math.abs(t))) })] },
   /** Lies flat under a cap or a hat. */
   pressed: { on: 'even', seed: 9, shells: (u) => [cap(u, { top: 3, sides: 5, quiff: 0, flush: 1, locks: SHORT, rough: 1 })] },
   /** Women. */

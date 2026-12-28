@@ -72,9 +72,17 @@ export function hairPart(shells: readonly Shell[], seed: number, eyes: V3, scale
         const o = (row * web.across + col) * 3;
         return [from[o] ?? 0, from[o + 1] ?? 0, from[o + 2] ?? 0];
       };
+      // A coarser triangle spans more of the rounded temple and can sink into it.
+      // Allow 1 or 3 mm for that chord, under half a pixel at the change of mesh.
+      const position = (a: number, b: number): V3 => {
+        const p = read(web.points, a, b);
+        if (bald === undefined || every === 1) return p;
+        const n = read(web.normals, a, b), gap = (every - 1) * k;
+        return [p[0] + n[0] * gap, p[1] + n[1] * gap, p[2] + n[2] * gap];
+      };
       addGrid(out, {
         rows: shell.rows + 1, cols: web.across, closed: shell.open !== true, flip: false, slot: SLOT.hair, sheet: layer, rect,
-        position: (a, b) => read(web.points, a, b), normal: (a, b) => read(web.normals, a, b), hold: (a, b) => shell.hold?.(read(web.points, a, b)) ?? skull, shade: () => 1,
+        position, normal: (a, b) => read(web.normals, a, b), hold: (a, b) => shell.hold?.(read(web.points, a, b)) ?? skull, shade: () => 1,
         ...(bald === undefined ? {} : { skip: (a: number, b: number) => (a + every) / shell.rows < Math.min(bald(turnOf(shell, b)), bald(turnOf(shell, b + every))) }),
       }, every);
       // Hairs that have come loose stand over the rest and break its outline.
@@ -203,9 +211,10 @@ function bakeLocks(sheet: Sheet, { shell, rect }: Layer, web: Web, seed: number)
       into.shade = 0.79 + (s.shade - 0.79) * spread;
       // Curls are too small to shine as one.
       into.tint[2] = shell.locks.curl === undefined ? 0 : 1;
-      const from = shell.bald?.(turn);
       const dense = shell.thin?.(v, turn) ?? 1;
-      into.tint[3] = s.cover * (from === undefined ? 1 : step(from, from + 0.12, v + 0.1 * (s.high - 0.5))) * step(-0.12, 0.12, dense * 1.2 - 0.12 - s.own);
+      // Where the crown is bare, let each lock grow continuously from its root.
+      // Using its changing relief as a cutout breaks a single lock into separate islands.
+      into.tint[3] = s.cover * (shell.bald === undefined ? step(-0.12, 0.12, dense * 1.2 - 0.12 - s.own) : dense);
     },
   }, 0, SEAMS);
 }
