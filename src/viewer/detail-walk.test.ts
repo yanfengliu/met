@@ -52,6 +52,12 @@ class StandIn extends EventTarget {
 const EYE_Y = 1.6;
 const REACH = 6;
 
+// Mark the fixture as one of the gallery works subject to wall coverage.
+function exhibitAt(x: number, z: number) {
+  const { details } = galleryTimeline([{ at: [x, 1.3, z], seed: 1, reach: REACH }]);
+  return details.map((o) => ({ ...o, detail: { ...o.detail, record: { ...o.detail.record, work: 1 } } }));
+}
+
 function place(text: string): Spawn {
   const spawn = placeOf(text);
   if (spawn === null) throw new Error(`placeOf refused "${text}".`);
@@ -143,13 +149,35 @@ describe('the detail layer in the page’s frame, on the real walk mode and came
     ]);
   });
 
+  it('allows for the last millimetre of camera travel when a corner grazes a wall', () => {
+    const rig = new CameraRig(new StandIn() as unknown as HTMLCanvasElement, 0);
+    // Aim the upper right corner of the near plane along +X.
+    const q = Math.tan(Math.PI / 8), pitch = -Math.atan(q), yaw = Math.atan(q * Math.cos(pitch));
+    const forward = new Vector3(Math.cos(pitch) * Math.cos(yaw), Math.sin(pitch), -Math.cos(pitch) * Math.sin(yaw));
+    const eye = new Vector3(0, EYE_Y, 0);
+    rig.resize(1000, 1000);
+    rig.setPose({ position: eye.clone(), target: eye.clone().addScaledVector(forward, 35), fov: 45 });
+    rig.update();
+    const radius = nearRadius(rig.camera), wall = radius + .0001;
+    const pixel = new Vector3(.999, .999, -1).applyMatrix4(rig.camera.projectionMatrixInverse).applyQuaternion(rig.camera.quaternion);
+    expect(pixel.x).toBeLessThan(wall);
+    expect(pixel.x + .00095).toBeGreaterThan(wall);
+    const bounds = { min: { x: wall, y: 0, z: -2 }, max: { x: wall, y: 4, z: 2 } };
+    const screened = screensOf([{ bounds, axis: 'x', positive: false }]);
+    const works = exhibitAt(2, 0);
+    const layer = new DetailLayer(works, localPool(TEST_FORMS).pool, { registry: TEST_FORMS, screened });
+    layer.frame(eye, null, true, forward, radius);
+    eye.x += .00095;
+    layer.frame(eye, null, true, forward, radius);
+    expect(layer.facts.wanted).toBe(1);
+  });
+
   it('requests a work when widening the same orbit view clips the wall in front of it', () => {
     const rig = new CameraRig(new StandIn() as unknown as HTMLCanvasElement, 0);
     rig.setPose({ position: new Vector3(0, EYE_Y, 0), target: new Vector3(0, EYE_Y, -80), fov: 45 });
     // The vessel spans X 3.1 to 3.5, at depths 1.8 to 2.2 m. In the wide view it fits on screen, but rays to it meet
     // the wall at depths 1.8 / 3.5 to 2.2 / 3.1 m, all clipped by the near plane at 0.8 m.
-    const { details } = galleryTimeline([{ at: [3.3, 1.3, -2], seed: 1, reach: REACH }]);
-    const works = details.map((o) => ({ ...o, detail: { ...o.detail, record: { ...o.detail.record, work: 1 } } }));
+    const works = exhibitAt(3.3, -2);
     const bounds = { min: { x: 1, y: 0, z: -5 }, max: { x: 1, y: 4, z: 1 } };
     const screened = screensOf([{ bounds, axis: 'x', positive: false }]);
     const { pool, flush } = localPool(TEST_FORMS);

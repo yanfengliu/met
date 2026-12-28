@@ -81,6 +81,8 @@ interface Kept {
 }
 
 const EMPTY: NearSet = { wanted: [], tiers: [], ahead: [], triangles: 0, calls: 0 };
+// Allow for the distance the eye can move before the near set is computed again.
+const EYE_TOLERANCE = .001;
 
 export class DetailLayer {
   readonly root = new Group();
@@ -255,8 +257,8 @@ export class DetailLayer {
     }
     if (this.kept.size > 0) this.startLinking();
     const turned = forward ? forward.distanceToSquared(this.lastLook) > 1e-6 : this.lastLook.lengthSq() > 0;
-    if (this.stale || turned || cut !== this.lastCut || radius !== this.lastRadius || !(eye.distanceToSquared(this.lastEye) <= 1e-6)) {
-      this.chosen = nearSet(this.near, eye, this.drawn, cut, this.rule, forward, this.screened, still ? undefined : this.lastEye, radius);
+    if (this.stale || turned || cut !== this.lastCut || radius !== this.lastRadius || !(eye.distanceToSquared(this.lastEye) <= EYE_TOLERANCE * EYE_TOLERANCE)) {
+      this.chosen = nearSet(this.near, eye, this.drawn, cut, this.rule, forward, this.screened, still ? undefined : this.lastEye, radius + EYE_TOLERANCE);
       if (forward) this.lastLook.copy(forward);
       else this.lastLook.set(0, 0, 0);
       this.lastEye.copy(eye);
