@@ -14,6 +14,15 @@ function profile(row: number, face: Face): number {
 }
 
 describe('visitor face contours', () => {
+  it('lets the ridge meet the forehead without a sharp cutoff just above the eyebrows', () => {
+    for (const { face } of Object.values(FACES)) {
+      const at = (y: number) => relief(0, y, face);
+      // Adjacent slopes over a 2 mm patch may turn by about four degrees.
+      const bend = Math.abs(at(25) - 2 * at(26) + at(27));
+      expect(bend).toBeLessThan(0.07);
+    }
+  });
+
   it('rounds the nose tip across the two columns beside the ridge', () => {
     // About 5 mm from the ridge to the next column here. A pointed tip
     // lost more than 3 mm of height within this first interval alone.

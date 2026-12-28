@@ -45,9 +45,9 @@ function lipLine(x: number, f: Face): readonly [y: number, share: number, upper:
 }
 
 /** The nose's height over the face along its ridge, and its half width at half that height, by y. */
-const RIDGE_Y = [-61, -57, -54, -51, -48, -45, -42, -38, -34, -28, -19, -10, 0, 8, 16, 26];
-const RIDGE = curl(RIDGE_Y, [0, 0.45, 1.6, 5.2, 10.8, 16.2, 19.5, 20.4, 19.4, 16.6, 12.7, 9, 6.2, 4, 2, 0]);
-const BREADTH = curl(RIDGE_Y, [7, 7.4, 7.8, 8.2, 9.5, 10.8, 11.5, 11.7, 11.1, 10.1, 9.4, 8.8, 8.9, 10.2, 12.5, 15]);
+const RIDGE_Y = [-61, -57, -54, -51, -48, -45, -42, -38, -34, -28, -19, -10, 0, 8, 16, 23, 30, 38];
+const RIDGE = curl(RIDGE_Y, [0, 0.45, 1.6, 5.2, 10.8, 16.2, 19.5, 20.4, 19.4, 16.6, 12.7, 9, 6.2, 4, 2.15, 1.21, 0.37, 0]);
+const BREADTH = curl(RIDGE_Y, [7, 7.4, 7.8, 8.2, 9.5, 10.8, 11.5, 11.7, 11.1, 10.1, 9.4, 8.8, 8.9, 10.2, 12.5, 14.6, 16, 17]);
 
 /** The bridge starts between the eyes. Only the cartilage and the wings
  * drift sideways, by at most a millimetre or so. */
@@ -56,7 +56,7 @@ function noseAxis(x: number, y: number, f: Face): number {
 }
 
 function nose(signed: number, y: number, f: Face): number {
-  if (y > 26 || y < -61 || Math.abs(signed) > 38) return 0;
+  if (y > 38 || y < -61 || Math.abs(signed) > 38) return 0;
   const x = noseAxis(signed, y, f);
   const small = 1 - 0.34 * f.young, tip = bell((y + 40) / 9);
   // A smaller nose is also shorter: its tip sits higher. Its underside rises from the tip to the wings.
@@ -121,11 +121,11 @@ export function relief(signed: number, y: number, f: Face): number {
   let z = (0.45 + 1.4 * f.brow) * spot((x - 24) / 21, (y - 18 - side) / 12) + (0.4 + 0.45 * f.brow) * spot(x / 16, (y - 21) / 13);
   z += (0.8 + young) * spot((x - 27) / 24, (y - 52) / 20) - 2 * spot((x - 62) / 13, (y - 26) / 24);
   // The root of the nose fills the dip between the brows.
-  z += (0.85 + 1.1 * f.fine) * spot(x / 16, (y - 7) / 11);
+  z += (0.85 + 0.95 * f.fine) * spot(x / 16, (y - 8) / 15);
   z += eye(x, y, f) + nose(signed, y, f) + mouth(x, y, f);
   // Cheekbone, the flesh in front of it, the hollow below and the side of the chin.
-  z += (3.6 * f.cheek + 1.15 * young) * spot((x - 45) / 21, (y + 24 - side) / 18);
-  z += (4 + 3.5 * young + 0.65 * side) * spot((x - 33) / 21, (y + 43 - 1.5 * side) / 23);
+  z += (4.35 * f.cheek + 1.15 * young) * spot((x - 44) / 21, (y + 22 - side) / 17);
+  z += (4.4 + 3.35 * young + 0.65 * side) * spot((x - 32) / 21, (y + 41 - 1.5 * side) / 24);
   z -= (0.5 * f.cheek + 1.15 * f.age - 1.8 * young) * spot((x - 51) / 16, (y + 62) / 19);
   z += (1.35 + 2.7 * f.age) * spot((x - 42) / 17, (y + 85) / 16);
   // From the wing of the nose down past the mouth.
@@ -178,8 +178,11 @@ export function tint(x0: number, y: number, z: number, f: Face, grain: number, i
   }
   // The eyes lie in their sockets, out of what comes from above.
   into.shade *= 1 - 0.22 * (1 - 0.5 * f.young) * spot((x - 28) / 18, (y - 3) / 11);
-  const nostril = spot((noseAxis(x0, y, f) - 7.5 * f.noseWide) / 3.6, (y + 48 - NOSE_UP * f.young) / 2.3);
-  into.shade = Math.min(into.shade, 1 - (0.72 - 0.25 * f.young) * nostril, 1 - 0.26 * f.age * bell(y / 20) * bell((x - 30) / 18));
+  // The underside rolls up to meet the wing. Give the opening a little more contrast than the fold round it.
+  const nx = noseAxis(x0, y, f), dy = y + 47.5 - NOSE_UP * f.young;
+  const nostril = spot((nx - 7.5 * f.noseWide) / 4.3, (dy - 0.24 * (nx - 8)) / 2.65);
+  into.shade = Math.min(into.shade, 1 - (0.8 - 0.3 * f.young) * nostril, 1 - 0.26 * f.age * bell(y / 20) * bell((x - 30) / 18));
+  if (f.age > 0) into.shade *= creases(x0, y, z, f, grain);
   if (f.beard > 0 && y < 40) {
     // Whiskers: upper lip, chin, along the jaw and up before the ear to the hair, and a little of the throat. Not the lips.
     const lipFree = 1 - step(0.2, 0.7, into.blood), top = -66 + 20 * step(34, 62, x) + 72 * step(0.6, 0.9, f.beard) * step(57, 71, x);
@@ -187,6 +190,28 @@ export function tint(x0: number, y: number, z: number, f: Face, grain: number, i
     into.hair = Math.max(into.hair, f.beard * area * lipFree * (0.72 + 0.28 * grain));
   }
   return into;
+}
+
+/** Fine lines in the shade sheet, in millimetres. They fade at both ends and do not change the skull. */
+function creases(signed: number, y: number, z: number, f: Face, grain: number): number {
+  const x = Math.abs(signed);
+  if (z <= 8 || y < -45 || y > 74) return 1;
+  const shift = 0.7 * grain + (f.balance ?? 0) * signed / 36;
+  let dent = 0;
+  if (y > 26) {
+    // Two uneven creases follow the arch of the brow.
+    const u = y - shift - 1.7 * Math.cos((x - 25) / 11);
+    dent = bell((u - 40) / 1.45) * bell((x - 14) / 24) + 0.67 * bell((u - 49 + x * 0.08) / 1.6) * bell((x - 21) / 19);
+  } else if (x > 45) {
+    // A fan of fine folds beside each eye. Leave the opening itself alone.
+    const a = x - 45, b = y - shift;
+    dent = (bell((b + 0.2 * a) / 1.25) + 0.65 * bell((b + 0.5 * a + 2) / 1.45) + 0.45 * bell((b - 0.21 * a) / 1.4))
+      * step(0, 8, a) * (1 - step(9, 21, a));
+  } else if (y < -6) {
+    const h = (x - 31) / 15;
+    dent = bell((y - shift + 15 - 5 * h * h) / 1.8) * bell(h) * step(-6, -10, y);
+  }
+  return 1 - 0.22 * f.age * step(8, 39, z) * dent;
 }
 
 /** Brow hair: from over the inner corner, rising to its peak and tapering away. */
