@@ -202,6 +202,11 @@ try {
       const list = judge({ film, twin, shut, held, settled, crowd, stays });
       for (const [name, { photo, least = 0, most = 9 }] of Object.entries(PHOTOGRAPHS)) list.push(within(`${name}, share of the view's first patch (photograph ${String(photo)})`, patches[name] ?? null, least, most));
       if (timing) {
+        // Keep the samples behind the summary. A callback with no change in pose contributes no interval.
+        save('visit-frames.json', JSON.stringify({
+          units: 'Milliseconds from the preceding animation callback when the pose changed. Samples grouped by side of the doors.',
+          doorZ: DOOR_Z, outside: timing.outside, inside: timing.inside,
+        }));
         const moving = [...timing.outside, ...timing.inside];
         list.push(
           within('first usable frame, ms', timing.readyMs, 0, 4000), within('moving frames timed', moving.length, 150, 1e6),

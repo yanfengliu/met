@@ -35,7 +35,11 @@ The dev server listens on `http://127.0.0.1:5310/`. Set `MET_PORT` to a whole nu
 
 To start at the landing, visit [the entrance in walk mode](http://127.0.0.1:5310/?walk=1&spawn=0,3.63,6.45,0,5.54,-1.65). Walk forward with **W**, look at the middle doors, press **E** and continue to the flower urn. Turn around to see Fifth Avenue.
 
-With Chrome installed, `npm run visit` builds the production site and records a 14-second walk from the front steps to the central dome. It compares the same keys and drags at 60 and 30 steps a second. Further runs leave the doors shut, hold the exposure, let the eye adjust instantly, change the crowd or keep the walker still. Open `output/visit/index.html` for the film. That folder also holds full-size stills, inputs, camera poses, exposures, door angles, frame times and the pass or fail record. `npm run visit -- --seed=9509 --out=output/another-visit` exchanges the two crowds and keeps the first film.
+For the same starting view as the film, open [the filmed entrance](http://127.0.0.1:5310/?walk=1&noui=1&spawn=0,3.63,6.45,0,5.54,-1.65&seed=71629) at 1600 × 900. The controls are hidden and the crowd uses seed 71629. **R** restarts the museum clock. Reload the link to return the walker and doors to their starting positions.
+
+Stop the dev server first or choose a separate `MET_PORT` for the recorder. With Chrome installed, `npm run visit` builds the production site and records a 14-second walk from the front steps to the central dome. It compares the same keys and drags at 60 and 30 steps a second. Further runs leave the doors shut, hold the exposure, let the eye adjust instantly, change the crowd or keep the walker still.
+
+Open `output/visit/index.html` for the film. See `output/visit/visit.json` for the timed inputs, frame statistics and check results. `visit-frames.json` gives the individual moving-frame intervals on either side of the doors. The same folder holds full-size stills, camera poses, exposures and door angles. `npm run visit -- --seed=9509 --out=output/another-visit` exchanges the two crowds and keeps the first film.
 
 The opening view faces the Fifth Avenue entrance. You can steer as soon as it appears. Visitors and rooms behind the front may take a few more seconds to load. If you choose a view during this time, the page shows “Preparing this view…” until the room is ready. Press **Esc** to cancel.
 
@@ -231,12 +235,13 @@ The backdrop across Fifth Avenue uses NYC Office of Technology and Innovation Bu
 - NYC Open Data: Building Footprints (dataset 5zhs-2jue, BIN 1083810) for the photogrammetric outline, and the NYC Planimetric Database: Curbs (dataset 5xvt-8cbk) for the curb lines and the Manhattan grid's bearing.
 - Ground levels: the USGS 3DEP 1 m bare-earth DEM (project NY_CMPG_2013, NAVD88), read through the Elevation Point Query Service.
 - NYC orthophotos of 2018, from the NYC Office of Technology and Innovation map service, viewed to check plans. No imagery is stored here.
-- The Met's floor map (the Living Map at maps.metmuseum.org): its room, wall, column, stair and void outlines, read from its vector tiles, are a modelling reference for interior plan positions. It is the Met's data, used for reference only, and the decoded copy stays in an ignored folder.
+- The Met’s [Living Map](https://maps.metmuseum.org/) supplied the outlines for rooms, walls, columns, stairs and voids. The [floor map notes](docs/research/galleries.md) describe how the project converts the tiles into room polygons, walls and door lines. The generated geometry is in `src/model/galleries/floormap-*.ts`. The raw tiles stay local.
 - Dimensions and dates also come from published sources named in `docs/research/`, among them the NYC Landmarks Preservation Commission designation reports and Morrison H. Heckscher, "The Metropolitan Museum of Art: An Architectural History" (Metropolitan Museum of Art Bulletin, Summer 1995).
 - The Met’s [Open Access collection](https://www.metmuseum.org/hubs/open-access) supplies CC0 records through its API and [CSV release](https://github.com/metmuseum/openaccess). The procedural works use colour samples from eligible public-domain images. Where no eligible image is available, the materials, shapes and painted marks are interpretations.
+- The [Hamilton Aphrodite in Gallery 153](docs/research/aphrodite.md) is a loan from the Xike Jiulu Collection. Its record comes from [The Met’s object page](https://www.metmuseum.org/art/collection/search/856959).
 - The [motion credits](src/life/motions/CREDITS.md) identify the CC0 clips by Quaternius, retargeted by PolyFork. Code here builds the bodies and clothes.
 - Photographs: authors and licences are listed per image in `docs/research/`, mostly Wikimedia Commons under Creative Commons licences, with some Mapillary and public-domain images.
-- Rendering uses [three.js](https://threejs.org/).
+- [three.js](https://threejs.org/) renders the museum. Garrett Johnson’s [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) handles spatial queries for walking and zooming.
 
 ## Licence
 
