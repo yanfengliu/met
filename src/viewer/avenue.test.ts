@@ -114,7 +114,7 @@ describe('what the layer draws', () => {
       // The plaza as a visitor finds it, and the grove's middle.
       camera(new Vector3(0, 1.7, 25), new Vector3(0, 6, 0)), camera(new Vector3(66, 1.7, 20), new Vector3(57, 2.2, 11)),
     ];
-    const avenue = new Avenue(grown);
+    const avenue = new Avenue(new SectionCut(), grown);
     const over: string[] = [];
     let [most, calls] = [0, 0];
     for (const seconds of [0, 21, 28, 77, 126]) {
@@ -133,7 +133,7 @@ describe('what the layer draws', () => {
   });
 
   it('is nothing at all in a room without a window, and at a window only what that window faces', () => {
-    const avenue = new Avenue(grown);
+    const avenue = new Avenue(new SectionCut(), grown);
     // The main floor behind the Great Hall's west wall, and the balcony's middle window over the doors.
     const [room, window] = [walker(-60, -60, 0, 5.7), walker(0, -4.5, 90, 12.6)];
     expect(indoors(-60, 5.7, -60) && outlook(-60, 5.7, -60) === 0).toBe(true);
@@ -146,7 +146,7 @@ describe('what the layer draws', () => {
   });
 
   it('leaves the ground and the model’s own trees in a section, without the city, the street and the trees outside the model', () => {
-    const avenue = new Avenue(grown);
+    const avenue = new Avenue(new SectionCut(), grown);
     const view = camera(new Vector3(-9, 200, 60), new Vector3(-9, 0, -20), 45);
     const whole = names(drawn(avenue, view));
     for (const name of ['land', 'houses', 'far-trees', 'cars-shade']) expect(whole).toContain(name);
@@ -162,7 +162,7 @@ describe('what the layer draws', () => {
 
   it('clips the Cantor leaves with the roof without trimming the plaza trees', () => {
     const cut = new SectionCut();
-    const avenue = new Avenue(grown, cut);
+    const avenue = new Avenue(cut, grown);
     const roof = new Set<Material>(), plaza = new Set<Material>();
     avenue.traverse((o) => {
       if (!isMesh(o)) return;
@@ -184,7 +184,7 @@ describe('what the layer draws', () => {
 
   it('throws the far curb’s shade wherever the visitor is, and draws none of it in the picture', () => {
     // The sun's maps are drawn once: from the scene as it is then, even if the visit starts in a room without a window.
-    const avenue = new Avenue(grown);
+    const avenue = new Avenue(new SectionCut(), grown);
     const casting = (cut: boolean): Mesh[] => {
       drawn(avenue, walker(-60, -60, 0, 5.7), cut);
       const out: Mesh[] = [];
@@ -207,7 +207,7 @@ describe('what the layer draws', () => {
   });
 
   it('takes a crown’s leaves off with the model’s own crown, as a floor’s plan does', () => {
-    const [avenue, scene, model] = [new Avenue(grown), new Scene(), new Timeline(plaza2014Steps)];
+    const [avenue, scene, model] = [new Avenue(new SectionCut(), grown), new Scene(), new Timeline(plaza2014Steps)];
     scene.add(model.root, avenue);
     const view = camera(new Vector3(-9, 200, 60), new Vector3(-9, 0, -20), 45);
     const planes = (): string[] => names(drawn(avenue, view, true)).filter((n) => n.startsWith('grove-planes-0'));
@@ -232,7 +232,7 @@ describe('the layer’s clock', () => {
   };
 
   it('asks for a new picture only when its time changes and what moves could be in sight', () => {
-    const avenue = new Avenue(grown);
+    const avenue = new Avenue(new SectionCut(), grown);
     drawn(avenue, walker(0, 47, 200));
     expect(avenue.animate(0)).toBe(false);
     expect(avenue.animate(0.5)).toBe(true);
@@ -244,7 +244,7 @@ describe('the layer’s clock', () => {
   });
 
   it('shows the same at the same second however it got there, and begins again at 0', () => {
-    const [straight, steps] = [new Avenue(grown), new Avenue(grown)];
+    const [straight, steps] = [new Avenue(new SectionCut(), grown), new Avenue(new SectionCut(), grown)];
     const first = standing(straight);
     expect(first.length).toBeGreaterThan(16 * 10);
     straight.animate(21.3);

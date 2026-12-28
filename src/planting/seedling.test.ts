@@ -7,12 +7,14 @@ import type { Material } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { Avenue } from '../viewer/avenue.js';
+import { SectionCut } from '../viewer/section-cut.js';
 import { SEEDLING } from './seedling.js';
 
 function kindOf({ geometry, material, ...mesh }: Mesh, instanced: InstancedMesh | null): string {
-  const { name, type, side, transparent, alphaTest } = material as Material;
+  const { name, type, side, transparent, alphaTest, clippingPlanes, clipShadows } = material as Material;
   const { attributes, morphAttributes } = geometry;
-  return JSON.stringify({ name, type, side, transparent, alphaTest, key: (material as Material).customProgramCacheKey(), instanced: instanced !== null, coloured: instanced?.instanceColor != null,
+  return JSON.stringify({ name, type, side, transparent, alphaTest, planes: clippingPlanes?.length ?? 0, clipShadows,
+    key: (material as Material).customProgramCacheKey(), instanced: instanced !== null, coloured: instanced?.instanceColor != null,
     normal: 'normal' in attributes, tangent: 'tangent' in attributes, alpha: attributes['color']?.itemSize === 4, morphs: Object.keys(morphAttributes), depth: mesh.customDepthMaterial?.name });
 }
 
@@ -24,8 +26,9 @@ function programs(layer: Avenue): string[] {
 
 describe('the planting layer before it has grown', () => {
   it('is drawn with every program of the grown one, and no other', () => {
-    const grown = programs(new Avenue());
+    const cut = new SectionCut();
+    const grown = programs(new Avenue(cut));
     expect(grown.length).toBeGreaterThan(15);
-    expect(programs(new Avenue(SEEDLING))).toEqual(grown);
+    expect(programs(new Avenue(cut, SEEDLING))).toEqual(grown);
   }, 60_000);
 });

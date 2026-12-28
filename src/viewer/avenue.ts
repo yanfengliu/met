@@ -41,7 +41,7 @@ export class Avenue extends Group {
    * `grown` comes from the workers that grew it (src/planting/grow-worker.ts); without it, it is grown here and now, which takes over a second. Built round
    * `SEEDLING` (src/planting/seedling.ts) it has every material on every kind of mesh, to link their programs by, and nothing to show.
    */
-  constructor(grown: Grown | Planted = grow(), cut?: SectionCut) {
+  constructor(cut: SectionCut, grown: Grown | Planted = grow()) {
     super();
     this.name = 'fifth-avenue-environment';
     if ('pictures' in grown) for (const name of Object.keys(PICTURES) as PictureName[]) PICTURES[name].give(grown.pictures[name]);
@@ -49,7 +49,7 @@ export class Avenue extends Group {
     const toSun = sunDirection(SUN_AZIMUTH_DEG, SUN_ELEVATION_DEG);
     this.outskirts = new Outskirts(this.sight, toSun, round);
     this.planting = new Planting(this.sight, leaves, ring, STREET_TREES);
-    cut?.attach([this.planting.cantorLeaves]);
+    cut.attach([this.planting.cantorLeaves]);
     this.lawn = new Lawn(this.sight, this.planting.clock, levels);
     this.street = new Street(this.sight, toSun, street);
     this.spray = new Spray(this.sight, FOUNTAIN_FRAMES, drops);
