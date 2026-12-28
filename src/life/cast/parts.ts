@@ -3,7 +3,7 @@
  * A name is its kind, the piece and what varies, with dots between: `top.shirtM.checks`. Making one takes a tenth of a second or more, so workers do it (./factory.ts).
  */
 import { head, headFrame } from '../body/head.js';
-import { GRIPS, RELAXED, bareArm, hand } from '../body/hand.js';
+import { GRIPS, RELAXED, SUPPORT, bareArm, hand } from '../body/hand.js';
 import type { GripName } from '../body/hand.js';
 import { INTO_SHOE, bareLeg } from '../body/leg.js';
 import { MeshBuilder } from '../draw/mesh.js';
@@ -96,12 +96,12 @@ export function makeParts(names: readonly string[], layerOf: (sheet: string) => 
     for (const name of names) {
       // `arms.man.flat.0.1`: skin from 0.1 m below the shoulder, with that grip in the right hand.
       const [, figure = 'man', grip = 'relaxed', ...from] = name.split('.'), { body, weights } = figureOf(figure as 'man' | 'woman'), start = Number(from.join('.'));
+      const left = grip === 'tapLeft' ? GRIPS.tap : grip === 'relaxed' ? RELAXED : SUPPORT;
       made.set(name, {
         meshes: three((out, step) => {
           for (const side of [0, 1] as const) {
             bareArm(out, body, weights, side, start, 0, step);
-            const hold = side === 1 ? GRIPS[grip as GripName] : grip === 'tapLeft' ? GRIPS.tap : RELAXED;
-            hand(out, body, weights, side, hold, 0, step);
+            hand(out, body, weights, side, side === 1 ? GRIPS[grip as GripName] : left, 0, step);
           }
         }),
       });

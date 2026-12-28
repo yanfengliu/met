@@ -1,6 +1,6 @@
 /** On a step or bench, check both the wrist position and the skin while a hand turns over. */
 import { expect, it } from 'vitest';
-import { GRIPS, hand } from '../body/hand.js';
+import { GRIPS, SUPPORT, hand } from '../body/hand.js';
 import { company } from '../cast/company.js';
 import { FACES } from '../cast/faces.js';
 import { shoeOf } from '../cast/guise.js';
@@ -35,10 +35,11 @@ it('rests the free hand beside the phone reader and clears the stone on the way 
     if (!member || p.sit < 1 || member.habit !== 'sit') continue;
     const { guise } = member, name = FACES[guise.face].figure;
     if (tested.has(name)) continue;
-    const { body, weights } = figureOf(name), rig = new Rig(body.figure), left = new MeshBuilder();
-    hand(left, body, weights, 0, GRIPS.relaxed, 0, 1);
-    const mesh = left.done(), d = doing(p, 0, blank());
+    const { body, weights } = figureOf(name), rig = new Rig(body.figure), d = doing(p, 0, blank());
     for (const stance of ['phone', 'leanBack'] as const) {
+      const left = new MeshBuilder();
+      hand(left, body, weights, 0, stance === 'phone' ? SUPPORT : GRIPS.relaxed, 0, 1);
+      const mesh = left.done();
       let lowest = Infinity;
       for (let k = 0; k <= 30; k++) {
         poser.pose(rig, guise.build, shoeOf(guise), guise.manner, { ...d, talk: 0, stanceA: stance, holdA: 1, stanceB: 'lap', holdB: k / 30 });

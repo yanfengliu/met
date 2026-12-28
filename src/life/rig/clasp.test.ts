@@ -44,7 +44,8 @@ describe.each([MAN, WOMAN])('seated hands, $name', (figure) => {
 
   it('lets the middle fingers hang near one another without passing through the opposite palm', () => {
     const rig = seated(figure, 'elbows');
-    const left = point(rig, 0, 0.154, -0.068, 0.004), right = point(rig, 1, 0.154, -0.068, 0.004);
+    // Distal points on the two bent middle fingers, in each hand's frame.
+    const left = point(rig, 0, 0.1386, -0.0652, 0.0046), right = point(rig, 1, 0.1382, -0.064, 0.0046);
     expect(left[0] - right[0]).toBeGreaterThan(-0.01);
     expect(left[0] - right[0]).toBeLessThan(0.05);
     expect(Math.hypot(left[0] - right[0], left[1] - right[1], left[2] - right[2])).toBeGreaterThan(0.012);

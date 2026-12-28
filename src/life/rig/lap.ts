@@ -27,9 +27,10 @@ interface Hand {
 
 /** Choices, checked by eye. */
 const RESTS: Readonly<Partial<Record<Stance, Rest>>> = {
+  // The hand lies nearly parallel to the thigh. Its curled fingertips reach 6–7 cm below that line.
   lap: {
     own: true, elbow: [0.6, -0.35, -0.7],
-    left: { at: [0.44, -0.008, 0.036], fingers: [-0.3, -0.19, 0.93], back: [0.08, 0.97, 0.2] }, right: { at: [0.5, -0.008, 0.036], fingers: [-0.25, -0.19, 0.94], back: [0.08, 0.97, 0.2] },
+    left: { at: [0.44, -0.008, 0.042], fingers: [-0.3, 0, 0.93], back: [0.08, 0.97, 0.2] }, right: { at: [0.5, -0.008, 0.042], fingers: [-0.25, 0, 0.94], back: [0.08, 0.97, 0.2] },
   },
   /** The left thumb rests on the back of the right hand. Only the right hand changes grip to hold a phone or a cup. */
   clasped: {
@@ -87,9 +88,12 @@ export class Lap {
     }
     const upper = Math.abs(at(rig.offsets, B.forearm * 3)) * size, fore = Math.abs(at(rig.offsets, B.hand * 3)) * size;
     const first = d.stanceA === undefined ? undefined : RESTS[d.stanceA], second = d.stanceB === undefined ? undefined : RESTS[d.stanceB];
-    const handSize = rig.figure.name === 'man' ? size : 0.9 * size;
-    if (first !== undefined) this.lay(first, d.holdA * d.sit * (second === undefined ? 1 - d.holdB : 1), world, place, local, d.yaw, first.own ? size : handSize, upper, fore);
-    if (second !== undefined) this.lay(second, d.holdB * d.sit, world, place, local, d.yaw, second.own ? size : handSize, upper, fore);
+    const small = rig.figure.name === 'woman', handSize = small ? 0.9 * size : size;
+    // Slope of the hand over the thigh, measured against the settled cloth. Wide trousers
+    // and shorts grow fuller at the knee. The two hand sizes reach different folds.
+    const pitch = this.far > this.near ? (small ? 0.11 : 0.01) : (small ? -0.03 : 0.07);
+    if (first !== undefined) this.lay(first, d.holdA * d.sit * (second === undefined ? 1 - d.holdB : 1), world, place, local, d.yaw, first.own ? size : handSize, upper, fore, pitch, round);
+    if (second !== undefined) this.lay(second, d.holdB * d.sit, world, place, local, d.yaw, second.own ? size : handSize, upper, fore, pitch, round);
     // Between the seat behind and the lap a hand goes over the thigh in a wide arc.
     const lean = d.stanceB === 'leanBack' ? d.holdB : d.stanceA === 'leanBack' ? d.holdA * (1 - d.holdB) : 0, arc = 4 * lean * (1 - lean) * ARC * size;
     for (const k of [0, 1] as const) this.clearance(k, world, place, local, size, upper, fore, d.sit, arc, d.seat, handSize, k === 1 && round);
@@ -106,7 +110,7 @@ export class Lap {
   }
 
   /** Brings both arms a share of the way to where they rest. */
-  private lay(r: Rest, share: number, world: Float32Array, place: Float32Array, local: Float32Array, yaw: number, size: number, upper: number, fore: number): void {
+  private lay(r: Rest, share: number, world: Float32Array, place: Float32Array, local: Float32Array, yaw: number, size: number, upper: number, fore: number, pitch: number, round: boolean): void {
     if (share <= 0) return;
     const { hip, along, up, t } = this, s = Math.sin(yaw), c = Math.cos(yaw);
     // Ahead along both thighs in the body's own upright plane.
@@ -126,10 +130,12 @@ export class Lap {
       const side = k === 0 ? r.left : r.right, u = side.at[0] + 0.4 * Math.max(0, ay), far = u * this.long * (r.own ? 1 : l), out = sign * side.at[1] * size, over = this.thick(u) + side.at[2] * size;
       const hx = r.own ? at(hip, o) : (at(hip, 0) + at(hip, 3)) / 2, hy = r.own ? at(hip, o + 1) : (at(hip, 1) + at(hip, 4)) / 2, hz = r.own ? at(hip, o + 2) : (at(hip, 2) + at(hip, 5)) / 2;
       arm(world, a * 4, (a + 1) * 4, sign, at(place, p), at(place, p + 1), at(place, p + 2), hx + ax * far + lx * out + ux * over, hy + ay * far + ly * out + uy * over, hz + az * far + lz * out + uz * over, upper, fore, c * sign * ex + s * ez, ey, -s * sign * ex + c * ez);
-      // Beside a knee that is drawn up the fingers lie straight along their own thigh, and always along its cloth.
-      const inward = r.own ? 1 - Math.min(1, 3.5 * Math.max(0, at(along, 4 - o) - ay)) : 1, lies = r.own ? (this.far - this.near) / this.long : 0;
+      // Beside a raised knee the fingers turn to lie along the top of their own thigh.
+      // They sit higher there than on its inner slope. A closed grip needs a little more room.
+      const inward = r.own ? 1 - Math.min(1, 3.5 * Math.max(0, at(along, 4 - o) - ay)) : 1;
+      const lift = r.own ? pitch + 0.075 * (1 - inward) + (round && k === 1 ? 0.055 : 0) : 0;
       const turned = (v: V3): V3 => [lx * sign * v[0] + ux * v[1] + ax * v[2], ly * sign * v[0] + uy * v[1] + ay * v[2], lz * sign * v[0] + uz * v[1] + az * v[2]];
-      hand(world, (a + 2) * 4, sign, turned([side.fingers[0] * inward, side.fingers[1] + lies, side.fingers[2]]), turned(side.back));
+      hand(world, (a + 2) * 4, sign, turned([side.fingers[0] * inward, side.fingers[1] + lift, side.fingers[2]]), turned(side.back));
       for (let j = a; j < a + 3; j++) {
         within(world, (j - 1) * 4, world, j * 4, t, 0);
         between(local, j * 4, t, 0, share, local, j * 4);

@@ -23,7 +23,11 @@ export interface Grip {
   readonly fingers: readonly (readonly [number, number, number])[];
   readonly thumb: readonly [across: number, out: number, bend: number];
 }
-export const RELAXED: Grip = { fingers: [[27, 32, 14], [30, 34, 15], [31, 36, 16], [32, 38, 17]], thumb: [20, -4, 12] };
+/** The off hand, including the support against the corner of a phone (../rig/framing.ts). */
+export const SUPPORT: Grip = { fingers: [[27, 32, 14], [30, 34, 15], [31, 36, 16], [32, 38, 17]], thumb: [20, -4, 12] };
+/** Without a prop the fingers curl farther at the outer joints. The right index rests a little more open. */
+export const RELAXED: Grip = { fingers: [[33, 34, 14], [34, 39, 18], [35, 41, 21], [34, 42, 22]], thumb: SUPPORT.thumb };
+const FREE_RIGHT: Grip['fingers'] = [[29, 39, 17], [32, 42, 19], [34, 43, 22], [35, 42, 22]];
 /** Round a cup, and flat behind a folder with the thumb over its edge. */
 export const ROUND: Grip = { fingers: [[30, 46, 26], [32, 48, 28], [33, 50, 28], [34, 52, 30]], thumb: [62, 14, 30] };
 export const FLAT: Grip = { fingers: [[10, 22, 38], [12, 24, 40], [13, 26, 42], [15, 30, 44]], thumb: [8, -22, 6] };
@@ -49,10 +53,10 @@ const hit: Hit = { d: 0, nx: 0, ny: 0, nz: 0 };
 
 /** Knuckles across the hand (toward the thumb), along it, and each finger's lengths and thickness, for a man's hand; metres. */
 const FINGERS = [
-  { across: 0.0285, along: 0.093, back: 0, bones: [0.043, 0.026, 0.022], thick: 0.0088 },
-  { across: 0.0085, along: 0.096, back: 0.002, bones: [0.047, 0.03, 0.023], thick: 0.009 },
-  { across: -0.0115, along: 0.091, back: 0.001, bones: [0.044, 0.028, 0.023], thick: 0.0085 },
-  { across: -0.0295, along: 0.082, back: -0.003, bones: [0.034, 0.02, 0.021], thick: 0.0075 },
+  { across: 0.0285, along: 0.093, back: 0, bones: [0.043, 0.026, 0.022], thick: 0.0088, drift: -0.0013 },
+  { across: 0.0085, along: 0.096, back: 0.002, bones: [0.047, 0.03, 0.023], thick: 0.009, drift: -0.00065 },
+  { across: -0.0115, along: 0.091, back: 0.001, bones: [0.044, 0.028, 0.023], thick: 0.0085, drift: 0.00095 },
+  { across: -0.0295, along: 0.082, back: -0.003, bones: [0.034, 0.02, 0.021], thick: 0.0075, drift: 0.00225 },
 ] as const;
 
 /** Signed distance to a round bone whose thickness changes along it. */
@@ -89,9 +93,12 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
   const at = (a: number, t: number, b: number): V3 => add(add(add(wrist, along, a * k), thumb, t * k), back, b * k);
   const flat: Bone[] = [];
   const chains: Bone[][] = [];
-  const fingers = grip === PHONE && k < 1 ? SMALL_HAND : grip.fingers;
+  const free = grip === RELAXED;
+  const fingers = free && side === 1 ? FREE_RIGHT : grip === PHONE && k < 1 ? SMALL_HAND : grip.fingers;
   FINGERS.forEach((f, i) => {
-    const knuckle = at(f.along, f.across, 0.003 + f.back);
+    // A shorter reach and a gentler arc across the knuckles bring the three long fingers closer to the little one.
+    const little = free && i === 3, span = free && !little ? 0.9 : 1;
+    const knuckle = at(f.along + (little ? 0.004 : 0), f.across, (little ? 0.004 : 0.003) + f.back);
     flat.push({ a: at(0.004, f.across * 0.52, 0.001), b: knuckle, ra: 0.0132 * k, rb: f.thick * 1.17 * k });
     let turn = 0, p = knuckle;
     const chain: Bone[] = [];
@@ -99,10 +106,11 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
       turn += ((fingers[i]?.[n] ?? 0) * Math.PI) / 180;
       // Fingers curl toward the palm and close up toward the middle one.
       const d = unit(add(add([0, 0, 0], along, Math.cos(turn)), back, -Math.sin(turn)));
-      const q = add(add(p, d, l * k), thumb, -Math.sign(f.across) * 0.0017 * (n + 1) * (i === 0 || i === 3 ? 1 : 0.4) * k);
+      const drift = free ? f.drift * (n + 1) : -Math.sign(f.across) * 0.0017 * (n + 1) * (i === 0 || i === 3 ? 1 : 0.4);
+      const q = add(add(p, d, l * k * span), thumb, drift * k);
       const r = f.thick * k * (1 - 0.09 * n);
       // The first grows out of the knuckle as thick as that is; the middle joints are the thickest places after it.
-      chain.push({ a: p, b: q, ra: r * (n === 0 ? 1.17 : 1.03), rb: r * (n === 2 ? 0.86 : 0.95) });
+      chain.push({ a: p, b: q, ra: r * (n === 0 ? 1.17 : 1.03), rb: r * (n === 2 && !free ? 0.86 : 0.95) });
       p = q;
     });
     chains.push(chain);
@@ -123,7 +131,8 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
   const all = [...flat, ...chains.flat(), ...thumbChain];
   /** Distance to the skin over the bones of the palm and one finger: neighbours touch but do not web together. */
   const skin = (p: V3, bones: readonly Bone[]): number => {
-    const soft = 0.0075 * k;
+    // A finger has its root in the palm and three bones. Less rounding at these joints keeps adjacent fingers apart.
+    const soft = (free && bones.length === 4 ? 0.0045 : 0.0075) * k;
     let d = 1;
     for (const b of bones) {
       const e = boneAt(p, b), h = Math.max(soft - Math.abs(d - e), 0) / soft;
@@ -165,10 +174,13 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
   /** A tube of skin along a line of points, closed at its end. */
   const tube = (line: readonly V3[], cols: number, bones: readonly Bone[], closing: boolean, cuff = false, finger = false): void => {
     const rows = line.length + (closing ? 2 : 0);
+    // Carry the nail around the bend. Projecting the back of the hand onto a finger flips it past a right angle.
+    const axis = free && finger && bones[0] !== ball ? cross(along, back) : undefined;
     const grid: V3[][] = [];
     for (let i = 0; i < rows; i++) {
       const j = Math.min(line.length - 1, i), p = line[j] ?? wrist, a = line[Math.max(0, j - 1)] ?? p, b = line[Math.min(line.length - 1, j + 1)] ?? p;
-      const d = unit(sub(b, a)), u = unit(sub(back, [d[0] * dot(back, d), d[1] * dot(back, d), d[2] * dot(back, d)])), v = cross(d, u);
+      const d = unit(sub(b, a));
+      const u = axis ? unit(cross(axis, d)) : unit(sub(back, [d[0] * dot(back, d), d[1] * dot(back, d), d[2] * dot(back, d)])), v = cross(d, u);
       const lift = i < line.length ? 0 : i === line.length ? 0.72 : 1.5;
       grid.push(Array.from({ length: cols }, (_, c) => {
         const t = (c / cols) * 2 * Math.PI, across2 = add([Math.cos(t) * u[0], Math.cos(t) * u[1], Math.cos(t) * u[2]], v, Math.sin(t));
