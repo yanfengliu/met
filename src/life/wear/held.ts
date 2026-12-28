@@ -1,7 +1,7 @@
 /** What people carry: a phone, a museum map or a paper cup in the right hand, a coat over the left arm (./coat.ts). Places are along the fingers, toward the thumb and out of the palm, millimetres for a man's hand. */
 import { B, RIGHT_ARM } from '../rig/skeleton.js';
 import type { V3 } from '../rig/skeleton.js';
-import { rigid } from '../rig/weights.js';
+import { rigid, type Hold } from '../rig/weights.js';
 import type { Body } from '../body/form.js';
 import { handFrame } from '../body/hand.js';
 import { MeshBuilder, SLOT } from '../draw/mesh.js';
@@ -23,6 +23,43 @@ export function readingPoint(name: 'phone' | 'map', body: Body): V3 {
   return add(add(add(wrist, along, a * k), thumb, t * k), back, -(name === 'phone' ? p : p + 13) * k);
 }
 
+/** The two cameras sit above the fingers on the back. The earpiece faces the reader. Dimensions in millimetres. */
+function fittings(out: MeshBuilder, every: number, hold: Hold, centre: V3, glass: V3, wide: V3, tall: V3, back: V3): void {
+  const at = (c: V3, x: number, y: number, z: number): V3 => add(add(add(c, wide, x / 1000), tall, y / 1000), back, z / 1000);
+  // A fitting starts on the actual flat facets of the four-row, twelve-sided pillow. From the middle to the next row is 45 degrees, to the next column 30.
+  const taper = 2 ** (1 / 9) - 1, slope = (power: number): number => (1 - Math.cos(Math.PI / 6) ** (2 / power)) * 2 ** (2 / power);
+  const shell = slope(5), screen = slope(9);
+  // From the foot of a bezel over its lip to the recessed glass: radius as a fraction, rise and light left.
+  const rings = (profile: readonly V3[], count: number, point: (u: number, v: number, rise: number) => V3, normal: V3 = back, front = false): void => {
+    const last = profile.length - 1, shade = (i: number): number => profile[i]?.[2] ?? 1;
+    const rows = profile.slice(0, last).map(([r, rise]) => Array.from({ length: count }, (_, j) => {
+      const a = 2 * Math.PI * j / count;
+      return point(r * Math.cos(a), r * Math.sin(a), rise);
+    }));
+    ribbon(out, rows, true, true, { slot: SLOT.prop, sheet: 0, second: front, hold: () => hold, shade }, every);
+    // Close the centre with one fan. The glass has its own facing, independent of the sloping inner wall.
+    const face = (p: V3, i: number): number => out.vertex(p, normal, hold, SLOT.prop, 0, undefined, shade(i), front ? 3 : 0);
+    const mid = face(point(0, 0, profile[last]?.[1] ?? 0), last);
+    const edge = (rows[last - 1] ?? []).filter((_, j) => j % every === 0).map((p) => face(p, last - 1));
+    edge.forEach((v, j) => { out.triangle(mid, v, edge[(j + 1) % edge.length] ?? v); });
+  };
+  for (const [top, radius] of [[56, 8.5], [37, 7.8]] as const) {
+    rings([[1, 0, 0.25], [0.9, 1.8, 1], [0.76, 2, 1], [0.68, 1.4, 0.21], [0, 1.7, 0.48]], 12, (u, v, rise) => {
+      const x = -16.5 + u * radius, y = top + v * radius;
+      return at(centre, x, y, 4.2 * (1 - taper * y / 74 - shell * Math.abs(x) / 36) + rise);
+    });
+  }
+  if (every !== 1) return;
+  rings([[1, 0, 0.5], [0.86, 0.3, 0.16], [0, 0.3, 0.08]], 8, (u, v, rise) => {
+    const x = -8 * u, y = 62 + v;
+    return at(glass, x, y, -0.7 * (1 - taper * y / 70 - screen * Math.abs(x) / 33) - rise);
+  }, [-back[0], -back[1], -back[2]], true);
+  rings([[1, 0, 0.23], [0.85, 0.65, 1], [0, 0.75, 0.8]], 8, (u, v, rise) => {
+    const z = 1.35 * u, y = 33 + 10 * v;
+    return at(centre, -36 * (1 - taper * y / 74 - shell * Math.abs(z) / 4.2) - rise, y, z);
+  }, [-wide[0], -wide[1], -wide[2]]);
+}
+
 export function heldPart(name: HeldName, body: Body): Mesh[] {
   if (name === 'coat') return coatOver(body);
   const { wrist, along, thumb, back } = handFrame(body, 1), k = (body.figure.name === 'man' ? 1 : 0.9) / 1000, palm: V3 = [-back[0], -back[1], -back[2]];
@@ -34,8 +71,11 @@ export function heldPart(name: HeldName, body: Body): Mesh[] {
     if (name === 'phone') {
       // 148 by 72 by 8 mm with a glass front, slantwise across the palm.
       const tall = add([0.8 * thumb[0], 0.8 * thumb[1], 0.8 * thumb[2]], along, 0.6), wide = add([0.8 * along[0], 0.8 * along[1], 0.8 * along[2]], thumb, -0.6);
-      pillow(out, { c: at(...PHONE), axes: [wide, tall, palm], r: [real(36), real(74), real(4.2)], square: [9, 5], slot: SLOT.prop, hold, rows: 4, cols: 12 }, every === 4 ? 2 : 1);
-      pillow(out, { c: at(PHONE[0], PHONE[1], PHONE[2] + 4.1), axes: [wide, tall, palm], r: [real(33), real(70), real(0.7)], square: [9, 9], slot: SLOT.prop, second: true, hold, rows: 4, cols: 12 }, every === 4 ? 2 : 1);
+      const centre = at(...PHONE), glass = at(PHONE[0], PHONE[1], PHONE[2] + 4.1);
+      pillow(out, { c: centre, axes: [wide, tall, palm], r: [real(36), real(74), real(4.2)], square: [9, 5], slot: SLOT.prop, hold, rows: 4, cols: 12 }, every === 4 ? 2 : 1);
+      // Keep the reflection of the room or sky strongest at the top, away from the gripping hand.
+      pillow(out, { c: glass, axes: [wide, tall, palm], r: [real(33), real(70), real(0.7)], square: [9, 9], slot: SLOT.prop, second: true, hold, rows: 4, cols: 12, shade: (up, face) => 0.62 + 0.2 * up + 0.18 * face }, every === 4 ? 2 : 1);
+      if (every < 4) fittings(out, every, hold, centre, glass, wide, tall, back);
     } else if (name === 'map') {
       // A folder half open: two leaves of 100 by 210 mm with a coloured head and pictures.
       const leaf = (u: number, v: number, lift: number): V3 => at(PAGE[0] + u * 98, PAGE[1] + v * 105, PAGE[2] + 26 * Math.abs(u) + lift);
