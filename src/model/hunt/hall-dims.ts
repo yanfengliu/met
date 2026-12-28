@@ -5,6 +5,7 @@
  * (src/model/frame.ts): what is over the balcony stands here at its height over the balcony's floor, and the storey under it keeps the model's heights. Plan
  * lines that the floor map gives stay in ./dims.ts. World metres, +X north, +Z east. "Behind" a wall line is away from the nave.
  */
+import { MAIN_FLOOR_Y } from '../frame.js';
 import { HALL_WEST_Z, HALL_X, NAVE_MID_Z, PIER_X, SECOND, WALL_BACK_Z } from './dims.js';
 
 /** The line that every arch and vault of the hall is drawn about, 3.2 m over the balcony. */
@@ -84,6 +85,14 @@ export const CURTAIN = { x: 26.19, z: -14.07, end: EAST.z - PIER.proud, height: 
  * alike (P1 on both sides, P2 at the north end).
  */
 export const EDGE_SET = 0.51;
+/** The five kiosks along the west wall. The glass leans back by five centimetres in ninety. */
+const base = WEST.z + WEST.out * EDGE_SET + .62, slope = .05 / .9, centre = 1.42;
+export const TICKETS = {
+  first: 13.65, spacing: .84, count: 5, line: WEST.z + .78, base, centre, slope, width: .352, height: .626,
+  y: MAIN_FLOOR_Y + centre, z: base + .12 - (centre - .93) * slope + .0095,
+} as const;
+export const kioskX = (i: number): number => TICKETS.first + i * TICKETS.spacing;
+export const kioskAt = (x: number): number => Math.round((x - TICKETS.first) / TICKETS.spacing);
 export const END_EDGE_X = 25.07;
 /** The Ionic columns that carry it: their axes behind the long walls' lines and across the ends, and their tops. */
 export const COLUMN_SET = 0.94;

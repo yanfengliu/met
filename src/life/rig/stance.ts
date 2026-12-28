@@ -57,8 +57,8 @@ const SPECS = {
   hip: { left: { wrist: [0.222, 1.035, -0.005], elbow: [0.8, 0.1, -0.6], fingers: [-0.45, -0.4, 0.75], palm: [-0.75, -0.35, -0.6] } },
   map: both({ wrist: [0.118, 1.13, 0.255], elbow: [0.5, -0.85, -0.2], fingers: [-0.9, 0.22, 0.38], palm: [0.03, 0.78, -0.62] }),
   point: { right: { wrist: [0.27, 1.5, 0.44], elbow: [0.45, -0.85, 0], fingers: [0.15, 0.32, 0.93], palm: [-0.75, -0.6, 0.25] } },
-  /** A finger on a ticket machine's screen, two thirds of a metre ahead and as high as the shoulder. */
-  touch: { right: { wrist: [0.1, 1.34, 0.405], elbow: [0.5, -0.85, -0.1], fingers: [-0.14, 0.3, 0.94], palm: [-0.2, -0.93, 0.27] } },
+  /** The shoulder leans in. The reach itself is set from the glass in ./pose.ts. */
+  touch: { lean: 5 },
   cup: { right: { wrist: [0.15, 1.105, 0.25], elbow: [0.4, -0.85, -0.35], fingers: [-0.35, 0.1, 0.93], palm: [-0.93, 0.05, -0.35] } },
   /** A coat lies over the forearm (../wear/coat.ts), so that is nearly level. */
   coat: { left: { wrist: [0.105, 1.125, 0.255], elbow: [0.5, -0.85, -0.25], fingers: [-0.62, 0.05, 0.78], palm: [-0.8, -0.12, -0.6] } },

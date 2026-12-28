@@ -17,7 +17,7 @@ import { ENTRANCE_DOOR_Z } from './arches.js';
 import { HALL_X, MAIN, NAVE_MID_Z, PIER_X } from './dims.js';
 import { dust, lazy, Painted, plate, risen } from './hall-build.js';
 import { tube } from './hall-carving.js';
-import { COLUMN_TOP, CROSS, CURTAIN, EAST, EDGE_SET, END_COLUMN_X, END_COLUMNS, PIER, WEST } from './hall-dims.js';
+import { COLUMN_TOP, CROSS, CURTAIN, EAST, EDGE_SET, END_COLUMN_X, END_COLUMNS, kioskX, PIER, TICKETS, WEST } from './hall-dims.js';
 import { hall } from './hall-materials.js';
 import { pharaoh } from './hall-pharaoh.js';
 import { CLOCK, Fittings, NORTH_SIGNS, PLAN, print, QUEUE, SCREEN, SHOP, SHOP_PLATE, SOUTH_SIGNS, STANDS, TABLET, type Stuff } from './hall-print.js';
@@ -37,7 +37,7 @@ const tilt = (x: number, y: number, z: number, back: number): THREE.Matrix4 => n
 /** A ticket kiosk, facing +Z: a black slab with a leaning screen in its upper half over a card reader and a slot, on a wide plate (P1). */
 function kiosk(f: Fittings, place: THREE.Matrix4): void {
   const mark = f.vertexCount;
-  const lean = Math.atan2(0.05, 0.9);
+  const lean = Math.atan(TICKETS.slope);
   const side: readonly V2[] = [[-0.13, 0.015], [0.12, 0.015], [0.12, 0.93], [0.07, 1.83], [0.045, 1.87], [-0.13, 1.87]];
   f.plain(BLACK, SATIN, (b) => {
     const from = b.vertexCount;
@@ -46,13 +46,13 @@ function kiosk(f: Fittings, place: THREE.Matrix4): void {
     b.transform(from, new THREE.Matrix4().makeRotationY(-Math.PI / 2));
     b.box([-0.275, 0, -0.28], [0.275, 0.016, 0.19]);
   });
-  const face = (y: number): number => 0.12 - ((y - 0.93) * 0.05) / 0.9;
+  const face = (y: number): number => 0.12 - (y - 0.93) * TICKETS.slope;
   f.plain('#0c0c0d', { rough: 0.2 }, (b) => {
     const from = b.vertexCount;
     b.box([-0.2, -0.36, -0.01], [0.2, 0.36, 0.006]);
-    b.transform(from, tilt(0, 1.42, face(1.42), lean));
+    b.transform(from, tilt(0, TICKETS.centre, face(TICKETS.centre), lean));
   });
-  f.board(SCREEN, tilt(0, 1.42, face(1.42) + 0.0095, lean), 0.352, 0.626, 0.004, '#0c0c0d', SATIN);
+  f.board(SCREEN, tilt(0, TICKETS.centre, face(TICKETS.centre) + 0.0095, lean), TICKETS.width, TICKETS.height, 0.004, '#0c0c0d', SATIN);
   f.plain('#3a3a3e', SATIN, (b) => {
     b.box([0.05, 0.76, 0.1], [0.14, 0.9, 0.155]);
     b.box([-0.16, 0.8, 0.1], [-0.02, 0.83, 0.135]);
@@ -280,7 +280,7 @@ const LANE = { near: { z: NAVE_MID_Z + 5.3, x: [13.92, 15.58, 17.3, 19.1] }, far
 
 const furniture = lazy(() => {
   const f = new Fittings();
-  for (let k = 0; k < 5; k++) kiosk(f, at(13.65 + 0.84 * k, MAIN, WEST.z + WEST.out * EDGE_SET + 0.62));
+  for (let k = 0; k < TICKETS.count; k++) kiosk(f, at(kioskX(k), MAIN, TICKETS.base));
   for (const { x, z } of [LANE.near, LANE.far]) {
     x.forEach((px, k) => {
       post(f, px, z);

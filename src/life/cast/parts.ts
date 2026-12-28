@@ -100,7 +100,8 @@ export function makeParts(names: readonly string[], layerOf: (sheet: string) => 
         meshes: three((out, step) => {
           for (const side of [0, 1] as const) {
             bareArm(out, body, weights, side, start, 0, step);
-            hand(out, body, weights, side, side === 1 ? GRIPS[grip as GripName] : RELAXED, 0, step);
+            const hold = side === 1 ? GRIPS[grip as GripName] : grip === 'tapLeft' ? GRIPS.tap : RELAXED;
+            hand(out, body, weights, side, hold, 0, step);
           }
         }),
       });

@@ -4,7 +4,7 @@
  * Which places people like is a choice, after the photographs of the plaza (Schneider 2019, Halun 2023) and of the hall (2020, 2025, 2026): twos to fours on the hall's floor, most of them near the desk, some at its counter and at the ticket machines. Where they sit: ./seats.ts.
  */
 import { END_WAYS, HALL_END_WALL_X, HALL_WEST_Z, HALL_X, NAVE_MID_Z, PIER_X, WALL_BACK_Z } from '../model/hunt/dims.js';
-import { BAYS, CENTRE_COLUMNS, COLUMN_SET, CROSS, CROSSES, CURTAIN, EAST, EDGE_SET, END_COLUMN_X, END_COLUMNS, KING, PIER, SIDES, WEST } from '../model/hunt/hall-dims.js';
+import { BAYS, CENTRE_COLUMNS, COLUMN_SET, CROSS, CROSSES, CURTAIN, EAST, EDGE_SET, END_COLUMN_X, END_COLUMNS, KING, kioskX, PIER, SIDES, TICKETS, WEST } from '../model/hunt/hall-dims.js';
 import { CURB_WEST_Z, LANDING_Y, MAIN_FLOOR_Y, STEPS_BOTTOM_Z, STEPS_TOP_Z } from '../model/frame.js';
 import { PAVING_GAP, walkWestY } from '../model/site/ground.js';
 import { FACADE_BEDS, FOUNTAINS, GROVES } from '../model/site/plaza.js';
@@ -176,7 +176,7 @@ const SPOTS: readonly Spot[] = [
   ...([[-11.9, -19.8], [11.8, -13.6], [18.9, -21.4], [-18.3, -11.9], [6.2, -29.2], [-6.1, -28.6], [-22.3, -16.4], [22.4, -18.8], [-6.7, -15.6], [4.4, -13.1], [-13.9, -22.5]] as const).map(([x, z]) => spot(HALL, 'talk', x, z, DOMES, 4)),
   // At the counter's other faces, and at three of the five ticket machines.
   ...([[-1, 0], [-0.71, 0.71], [-0.71, -0.71], [0, -1], [0.71, -0.71]] as const).map(([x, z]) => spot(HALL, 'counter', x * 3.47, NAVE_MID_Z + z * 3.47, [[x * 1.4, MAIN_FLOOR_Y + 1.55, NAVE_MID_Z + z * 1.4], [x * 2.6, MAIN_FLOOR_Y + 1.1, NAVE_MID_Z + z * 2.6]], 2)),
-  ...[13.65, 15.33, 17.01].map((x) => spot(HALL, 'ticket', x, WEST.z + 0.78, [[x, MAIN_FLOOR_Y + 1.42, WEST.z + 0.2]], 2)),
+  ...[0, 2, 4].map(kioskX).map((x) => spot(HALL, 'ticket', x, TICKETS.line, [[x, MAIN_FLOOR_Y + 1.42, WEST.z + 0.2]], 2)),
   ...([[4.3, -6.5], [-4.6, -6.2], [-13.4, -5.9], [15.8, -6.2], [-3.9, -23.4], [2.8, -8.2], [-3.1, -7.9], [10.9, -22.7]] as const).map(([x, z]) => spot(HALL, 'map', x, z, DOMES, 2)),
   ...([[33.2, -17.6], [-33.3, -17.3], [15.9, -35.2], [-15.9, -35.1], [23.6, -29.2], [-23.9, -29.4], [28.9, -29.4], [-13.2, -29.6]] as const).map(([x, z]) => spot(HALL, 'far', x, z, [[Math.sign(x) * 38, 5.4, z - 4], [x, 5.6, -40]], 3)),
 ];

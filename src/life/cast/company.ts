@@ -163,7 +163,7 @@ export function company(): { readonly members: readonly Member[]; readonly parti
           }
           if (hat === undefined) heads.add(key(wearing.head[2]));
           seen.push(looks(wearing));
-          const guise = dress(wearing, dice, wear), old = FACES[wearing.head[0]].face.age > 0.5;
+          const guise = dress(wearing, dice, wear, habit === 'ticket' && k === 0), old = FACES[wearing.head[0]].face.age > 0.5;
           members.push({ wearing, guise, habit });
           // People hurry along the avenue and stroll in the hall.
           return frameOf(wearing, guise, dice.range(1.1, 1.36) * (old ? 0.84 : 1) * (habit === 'pass' ? 1.08 : ['cross', 'look', 'talk', 'desk', 'ticket'].includes(habit) ? 0.92 : 1));

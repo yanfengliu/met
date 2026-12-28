@@ -27,7 +27,9 @@ export const RELAXED: Grip = { fingers: [[27, 32, 14], [30, 34, 15], [31, 36, 16
 /** Round a cup, and flat behind a phone or a folder with the thumb over its edge. */
 export const ROUND: Grip = { fingers: [[30, 46, 26], [32, 48, 28], [33, 50, 28], [34, 52, 30]], thumb: [62, 14, 30] };
 export const FLAT: Grip = { fingers: [[10, 22, 38], [12, 24, 40], [13, 26, 42], [15, 30, 44]], thumb: [8, -22, 6] };
-export const GRIPS = { relaxed: RELAXED, round: ROUND, flat: FLAT } as const;
+/** A loose index finger for reaching a ticket button. With the phone in the right hand the left one taps. */
+const TAP: Grip = { fingers: [[9, 17, 10], [36, 51, 23], [40, 52, 25], [42, 55, 27]], thumb: [32, 9, 15] };
+export const GRIPS = { relaxed: RELAXED, round: ROUND, flat: FLAT, tap: TAP, tapLeft: FLAT } as const;
 export type GripName = keyof typeof GRIPS;
 
 const add = (a: V3, b: V3, s = 1): V3 => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];

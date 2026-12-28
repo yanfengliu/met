@@ -1,9 +1,10 @@
 /** Turns what the crowd knows of a person (where they stand, how far their steps have come, what they are doing) into the turn of every joint. */
+import { kioskAt, kioskX, TICKETS } from '../../model/hunt/hall-dims.js';
 import { CLIP_DATA } from '../motions/clips.js';
 import { Clip } from '../motions/clip.js';
 import { TIPTOE, dipOf, sinks } from './gait.js';
 import type { Ankle, Shoe } from './gait.js';
-import { Lap } from './lap.js';
+import { hand, Lap } from './lap.js';
 import { arm, leg } from './limbs.js';
 import { between, fromAxes, multiply, normalize, setAxis, within } from './quat.js';
 import { B, JOINTS, PARENT, RIGHT_ARM, RIGHT_LEG } from './skeleton.js';
@@ -34,6 +35,8 @@ export interface Manner {
   readonly toeOut: number;
   /** Metres from the bone of the thigh to the outside of the trousers over it, at the hip and at the knee. */
   readonly lap: readonly [number, number];
+  /** Which hand is free to use the screen. */
+  readonly ticket?: 'left' | 'right';
 }
 export const PLAIN_MANNER: Manner = { swing: 1, sway: 1, stoop: 0, arms: 7, toeOut: 7, lap: [0.1, 0.066] };
 
@@ -111,6 +114,25 @@ function tiptoe(at: Ankle, shoe: Shoe, x: number, y: number, z: number, reach: n
 /** How upper back, neck and head share a turn to the side or up. */
 const TURNS = [[B.spine2, 0.14], [B.neck, 0.3], [B.head, 0.56]] as const;
 
+/** The second stance takes over from the first. The screen and the arm use this same reach. */
+export function kioskReach(d: Doing): number {
+  const hold = d.stanceB === 'touch' ? d.holdB : d.stanceA === 'touch' ? d.holdA * (1 - d.holdB) : 0;
+  if (hold === 0) return 0;
+  const k = kioskAt(d.x);
+  if (k < 0 || k >= TICKETS.count) return 0;
+  // Someone leaving can still have the old pose for a few steps. The arm comes away with them.
+  const away = Math.max(Math.abs(kioskX(k) - d.x), Math.abs(TICKETS.line - d.z));
+  return hold * Math.min(1, Math.max(0, (.20 - away) / .16));
+}
+
+/** Metres short of the glass. Tap, then draw the hand back to read. The clip advances with the person's own steps and holds with them. */
+export function fromScreen(seconds: number, hold: number): number {
+  const beat = .39 * seconds + .12 * Math.sin(.91 * seconds);
+  const t = Math.min(1, Math.max(0, (Math.abs(beat - Math.round(beat)) - .04) / .13));
+  const rest = .067 + .013 * Math.cos(1.9 * seconds);
+  return .21 * (1 - hold) + hold * rest * t * t * (3 - 2 * t);
+}
+
 export class Poser {
   /** Each joint's local turn: what ./skin.ts needs. */
   readonly local = new Float32Array(JOINTS * 4);
@@ -183,7 +205,9 @@ export class Poser {
     this.root[1] -= lower * (1 - d.sit) * (1 - d.low);
     // The head first: the upper back turns with it, and the arms with that.
     this.head(d);
-    this.stand(rig, build, d.sit > 0);
+    const tap = kioskReach(d);
+    this.stand(rig, build, d.sit > 0 || tap > 0);
+    if (tap > 0) this.ticket(rig, size, manner.ticket, kioskX(kioskAt(d.x)), tap, fromScreen(d.clip, tap));
     const leaning = d.stanceB === 'leanBack' ? d.holdB : d.stanceA === 'leanBack' ? d.holdA * (1 - d.holdB) : 0;
     if (leaning * d.sit > 0) this.prop(rig, d, size, build.wide, leaning * d.sit);
     this.legs(d, thigh, shin);
@@ -276,12 +300,12 @@ export class Poser {
     }
   }
 
-  /** World places of the hips. Only a seated person needs the arms and shoulders placed here, for the hands to find the lap. */
-  private stand(rig: Rig, build: Build, seated: boolean): void {
+  /** World places of the hips. Place the arms too for hands set on a seat or a screen. */
+  private stand(rig: Rig, build: Build, arms: boolean): void {
     const { world, place, local, root } = this;
     for (let c = 0; c < 4; c++) world[c] = local[c] ?? 0;
     for (let c = 0; c < 3; c++) place[c] = root[c] ?? 0;
-    for (let j = seated ? 1 : B.thigh; j <= B.thigh + RIGHT_LEG; j++) {
+    for (let j = arms ? 1 : B.thigh; j <= B.thigh + RIGHT_LEG; j++) {
       if (j > B.thigh && j < B.thigh + RIGHT_LEG) continue;
       const up = PARENT[j] ?? 0;
       if (j < B.thigh) multiply(world, up * 4, local, j * 4, world, j * 4);
@@ -292,6 +316,28 @@ export class Poser {
       place[j * 3] = (place[up * 3] ?? 0) + x + qw * tx + qy * tz - qz * ty;
       place[j * 3 + 1] = (place[up * 3 + 1] ?? 0) + y + qw * ty + qz * tx - qx * tz;
       place[j * 3 + 2] = (place[up * 3 + 2] ?? 0) + z + qw * tz + qx * ty - qy * tx;
+    }
+  }
+
+  /** Solve from the turned shoulder to the screen. The phone stays in the right hand and a coat stays on the left arm. */
+  private ticket(rig: Rig, size: number, grip: Manner['ticket'], x: number, share: number, back: number): void {
+    const { world, place, local, t } = this;
+    const left = grip === 'left', sign = left ? 1 : -1;
+    const a = B.arm + (left ? 0 : RIGHT_ARM), p = a * 3;
+    const upper = Math.abs(rig.offsets[B.forearm * 3] ?? .3) * size, fore = Math.abs(rig.offsets[B.hand * 3] ?? .26) * size;
+    // Fingertip to wrist on the screen's normal at this angle, measured on the tapping hand (../body/hand.ts).
+    const tip = .170 * size * (rig.figure.name === 'man' ? 1 : .9);
+    const rise = -.035 - .54 * back;
+    const z = TICKETS.z - rise * TICKETS.slope + tip * Math.hypot(1, TICKETS.slope) + back;
+    arm(world, a * 4, (a + 1) * 4, sign, place[p] ?? 0, place[p + 1] ?? 0, place[p + 2] ?? 0,
+      x - sign * .10, TICKETS.y + rise, z, upper, fore, -sign * .48, -.86, .1);
+    hand(world, (a + 2) * 4, sign, [sign * .18, .23, -.96], [-sign * .66, .73, .15]);
+    // Bring the elbow up before reaching ahead. Blending the three local turns at the
+    // same speed as the extension can swing fingertips through the glass on the way out.
+    const bend = share * (2 - share);
+    for (let j = a; j < a + 3; j++) {
+      within(world, (j - 1) * 4, world, j * 4, t, 0);
+      between(local, j * 4, t, 0, bend, local, j * 4);
     }
   }
 
