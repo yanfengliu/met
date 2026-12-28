@@ -65,8 +65,11 @@ vec3 transformed = vec3(position);
 #endif
 float leafAway = distance(cameraPosition, leafRoot);
 float leafKeep = clamp(pow(${KEEP.full.toFixed(1)} / max(1., leafAway * leafThins.x), leafThins.y), ${KEEP.least.toFixed(3)}, 1.);
-float leafGrow = min(${KEEP.most.toFixed(2)}, inversesqrt(leafKeep)) * (1. - smoothstep(leafKeep * .86, leafKeep * 1.0001, tone.x));
-if (leafKeep > .999) leafGrow = 1.;
+// Thin even the last rank gradually as the camera leaves the full crown. Enlarge the survivors only as the others shrink.
+float leafFull = smoothstep(.86, 1., leafKeep);
+float leafRank = tone.x - .14 * leafFull;
+float leafScale = min(${KEEP.most.toFixed(2)}, inversesqrt(mix(leafKeep, 1., leafFull)));
+float leafGrow = leafScale * (1. - smoothstep(leafKeep * .86, leafKeep * 1.0001, leafRank));
 leafGrow *= 1. - smoothstep(leafEnds.x, leafEnds.y, leafAway + 12. * tone.z);
 leafGrow = mix(leafGrow, step(leafAway, ${TWIGS_TO.toFixed(1)}), step(.5, tone.w));
 transformed = anchor + (transformed - anchor) * leafGrow;
