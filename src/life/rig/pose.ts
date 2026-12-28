@@ -75,6 +75,8 @@ export interface Doing {
   /** The part of the subject's direction that the head leaves to the eyes. */
   gazeX: number;
   gazeY: number;
+  /** A standing photographer can lift the camera in one hand. */
+  oneHand?: boolean;
   /** Weight on the left leg (1), the right one (−1) or both (0). */
   shift: number;
   /** How far down a person has sat (0 to 1), and the height of the seat. */
@@ -167,8 +169,12 @@ export class Poser {
     for (let j = 1; j < B.thigh; j++) normalize(local, j * 4);
     this.back(manner, d);
     this.arms(manner, d);
-    if (d.stanceA !== undefined && d.holdA > 0) this.hold(rig, build, d.stanceA, d.holdA);
-    if (d.stanceB !== undefined && d.holdB > 0) this.hold(rig, build, d.stanceB, d.holdB);
+    if (d.stanceA !== undefined && d.holdA > 0) {
+      // If the camera goes up in one hand the old pose must release the free arm.
+      const left = d.oneHand && d.stanceB === 'photo' ? d.holdA * (1 - d.holdB) : d.holdA;
+      this.hold(rig, build, d.stanceA, d.holdA, d.oneHand, left);
+    }
+    if (d.stanceB !== undefined && d.holdB > 0) this.hold(rig, build, d.stanceB, d.holdB, d.oneHand);
     // Hips: turned and tipped by the step or the shift of weight, and as high as the feet allow.
     const phase = d.phase * 2 * Math.PI, w = d.walk * d.amount, rest = (1 - d.walk) * (1 - d.sit) * (1 - d.low), size = build.size;
     const thigh = Math.abs(rig.offsets[B.shin * 3 + 1] ?? 0.4) * size * build.legs, shin = Math.abs(rig.offsets[B.foot * 3 + 1] ?? 0.4) * size * build.legs, full = thigh + shin;
@@ -300,14 +306,14 @@ export class Poser {
   }
 
   /** Brings the arms a share of the way to a stance. */
-  private hold(rig: Rig, build: Build, stance: Stance, share: number): void {
+  private hold(rig: Rig, build: Build, stance: Stance, share: number, oneHand = false, left = share): void {
     const { local } = this, arms = armsOf(rig.figure, build, stance);
     if (arms.lean !== 0) for (const j of [B.spine, B.spine1, B.spine2]) this.turn(j, 1, 0, 0, (arms.lean / 3) * RAD * share);
     for (const side of [0, 1] as const) {
-      if (!arms.holds[side]) continue;
+      if (!arms.holds[side] || (stance === 'photo' && oneHand && side === 0)) continue;
       for (let n = 0; n < 4; n++) {
         const j = (B.shoulder + side * RIGHT_ARM + n) * 4;
-        between(local, j, arms.turns, side * 16 + n * 4, share, local, j);
+        between(local, j, arms.turns, side * 16 + n * 4, side === 0 ? left : share, local, j);
       }
     }
   }
@@ -403,14 +409,36 @@ export class Poser {
   /** The head turns to what is looked at, the neck and upper back helping. */
   private head(d: Doing, camera: number): void {
     const { local, t } = this;
-    const yaw = Math.max(-1.2, Math.min(1.2, d.lookYaw)), pitch = Math.max(-0.7, Math.min(0.95, d.lookPitch));
+    const yaw = Math.max(-1.75, Math.min(1.75, d.lookYaw)), pitch = Math.max(-0.7, Math.min(0.95, d.lookPitch));
+    // Photographers turn their shoulders too, as do visitors talking across a step.
+    const shoulder = Math.max(camera, Math.min(1, Math.max(0, (Math.abs(yaw) - 0.9) * 2)));
+    // Beyond a right angle to the listener, let the lower back take the extra twist.
+    const extra = Math.max(0, Math.abs(yaw) - 1.35) * 0.22;
+    if (extra > 0) this.turn(B.spine1, 0, 1, 0, extra * yaw);
     for (const [j, base] of TURNS) {
-      // A photographer turns the shoulders toward the subject to bring both hands round.
-      const share = base + (j === B.spine2 ? 0.19 : j === B.neck ? -0.05 : -0.14) * camera;
-      setAxis(t, 0, 0, 1, 0, yaw * share);
+      const share = base + (j === B.spine2 ? 0.19 : j === B.neck ? -0.05 : -0.14) * shoulder;
+      setAxis(t, 0, 0, 1, 0, yaw * (j === B.head ? share - extra : share));
       setAxis(t, 4, 1, 0, 0, -pitch * share);
       multiply(t, 0, t, 4, t, 8);
       multiply(local, j * 4, t, 8, local, j * 4);
     }
+    // The recorded speaker may be facing a different listener. Preserve the small nods and correct the larger drift.
+    const attention = Math.min(1, Math.max(d.talk * 1.22, (Math.abs(yaw) - 0.36) * 2)) * (1 - camera);
+    if (attention > 0) this.attend(d.yaw + yaw, pitch, attention);
+  }
+
+  private attend(yaw: number, pitch: number, share: number): void {
+    const { local, world } = this;
+    for (let k = 0; k < 4; k++) world[k] = local[k] ?? 0;
+    for (let j: number = B.spine; j <= B.head; j++) multiply(world, (j - 1) * 4, local, j * 4, world, j * 4);
+    const h = 4 * B.head, qx = world[h] ?? 0, qy = world[h + 1] ?? 0, qz = world[h + 2] ?? 0, qw = world[h + 3] ?? 1;
+    // Direction in the head's frame after the hips, shoulders, neck and head have all moved.
+    const x = Math.sin(yaw) * Math.cos(pitch), y = Math.sin(pitch), z = Math.cos(yaw) * Math.cos(pitch);
+    const u = 2 * (qz * y - qy * z), v = 2 * (qx * z - qz * x), w = 2 * (qy * x - qx * y);
+    const left = x + qw * u - qy * w + qz * v, up = y + qw * v - qz * u + qx * w;
+    const amount = Math.hypot(left, up);
+    if (amount < 1e-6) return;
+    // At most 15 degrees. The eyes can take the last part.
+    this.turn(B.head, -up / amount, left / amount, 0, Math.min(0.26, 0.74 * amount) * share);
   }
 }

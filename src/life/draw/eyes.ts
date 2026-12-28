@@ -35,6 +35,14 @@ function reading(stance: Stance | undefined, attention: number): number {
 /** Where an iris lies on the visible surface of a 12 mm eye, in millimetres from centre. The two eyes turn in toward a near object. */
 export function writeEyes(out: Float32Array, at: number, bones: Float32Array, row: number, d: Doing, f: FigureName, time: number, id: number, held?: HeldName): number {
   let u = limit(12 * Math.sin(d.gazeX), -3, 3), v = limit(12 * Math.sin(d.gazeY), -2, 2), inward = 0;
+  // Follow the simulated line of sight in the room even when the speaker nods or leans.
+  const attentive = limit(Math.max(d.talk * 1.22, (Math.abs(d.lookYaw) - 0.36) * 2), 0, 1);
+  if (attentive > 0) {
+    const a = row + B.head * 12, yaw = d.yaw + d.lookYaw + d.gazeX, pitch = d.lookPitch + d.gazeY;
+    const x = Math.sin(yaw) * Math.cos(pitch), y = Math.sin(pitch), z = Math.cos(yaw) * Math.cos(pitch);
+    u += attentive * (limit(12 * toward(bones, a, x, y, z), -4.6, 4.6) - u);
+    v += attentive * (limit(12 * toward(bones, a + 1, x, y, z), -4.1, 3.5) - v);
+  }
   if (held === 'phone' || held === 'map') {
     // Keep the short look up at someone coming close. The pose blends a second stance over the first.
     const down = limit((-d.lookPitch - 0.21) / 0.25, 0, 1) * limit((0.38 - Math.abs(d.lookYaw)) / 0.26, 0, 1);
@@ -55,4 +63,22 @@ export function writeEyes(out: Float32Array, at: number, bones: Float32Array, ro
   out[at] = u;
   out[at + 1] = v;
   return inward;
+}
+
+/** Correct the last few degrees to the face after both bodies have leaned and turned. The pose still decides whether to look across at all. */
+export function meetEyes(bones: Float32Array, at: number, row: number, figure: FigureName, other: number, listener: FigureName): void {
+  const a = row + B.head * 12, b = other + B.head * 12, from = frames[figure].mid, to = frames[listener].mid;
+  const x = coord(bones, b, to) - coord(bones, a, from);
+  const y = coord(bones, b + 4, to) - coord(bones, a + 4, from);
+  const z = coord(bones, b + 8, to) - coord(bones, a + 8, from);
+  const distance = Math.sqrt(x * x + y * y + z * z);
+  if (distance < 0.15) return;
+  const k = limit((toward(bones, a + 2, x, y, z) / distance - 0.54) / 0.29, 0, 1);
+  if (k === 0) return;
+  const weight = k * k * (3 - 2 * k), mm = 12 / distance;
+  const scale = Math.hypot(bones[a] ?? 0, bones[a + 4] ?? 0, bones[a + 8] ?? 0);
+  const u = bones[at] ?? 0, v = bones[at + 1] ?? 0;
+  bones[at] = u + weight * (limit(mm * toward(bones, a, x, y, z), -4.6, 4.6) - u);
+  bones[at + 1] = v + weight * (limit(mm * toward(bones, a + 1, x, y, z), -4.1, 3.5) - v);
+  bones[at + 4] = weight * (figure === 'man' ? 0.0315 : 0.0315 * 0.945) * scale * mm;
 }

@@ -8,13 +8,15 @@ import { FACES } from '../cast/faces.js';
 import { shoeOf } from '../cast/guise.js';
 import { Crowd } from '../crowd.js';
 import { museumPlan } from '../plan.js';
+import { Dice } from '../sim/dice.js';
+import { carry } from '../sim/manners.js';
 import { Poser } from '../rig/pose.js';
 import { B, RIGHT_ARM } from '../rig/skeleton.js';
 import { Rig, SKIN } from '../rig/skin.js';
 import { figureOf } from '../wear/figures.js';
 import { heldPart } from '../wear/held.js';
 import { blank, doing } from './doing.js';
-import { writeEyes } from './eyes.js';
+import { meetEyes, writeEyes } from './eyes.js';
 
 function matrix(skin: Float32Array, b: number): Matrix4 {
   return new Matrix4().fromArray([...skin.subarray(b * 12, b * 12 + 12), 0, 0, 0, 1]).transpose();
@@ -74,4 +76,112 @@ it('looks up at the approaching visitor and leaves other poses free to look arou
     expect(live[0]).toBeCloseTo(12 * Math.sin(0.14));
     expect(live[1]).toBeCloseTo(12 * Math.sin(-0.06));
   }
+});
+
+it('keeps sight of a listener while talking, seated or standing', () => {
+  const { members, parties } = company(), crowd = new Crowd(museumPlan(), parties, 31);
+  const poser = new Poser(), bones = new Float32Array(SKIN), live = new Float32Array(4);
+  let worst = 0, count = 0;
+  for (const id of [25, 26, 118, 119]) {
+    const member = members[id], p = crowd.people[id];
+    if (!member || !p) throw new Error('Missing speaker');
+    const g = member.guise, f = FACES[g.face].figure, rig = new Rig(figureOf(f).body.figure);
+    for (const across of [-2, -1.54, -0.8, 0.25, 1.54, 2]) for (let k = 0; k < 13; k++) {
+      const d = doing(p, 1, blank()), elevation = 0.21 * Math.sin(k), azimuth = d.yaw + across;
+      d.walk = d.holdA = d.holdB = 0;
+      d.motion = d.sit > 0 ? 'sitting-talking' : 'talking';
+      d.talk = 0.85;
+      d.clip = k / 3;
+      d.lookYaw = across * (Math.abs(across) > 1.54 ? 0.875 : 0.84);
+      d.gazeX = across - d.lookYaw;
+      d.lookPitch = elevation * 0.86;
+      d.gazeY = elevation - d.lookPitch;
+      poser.pose(rig, g.build, shoeOf(g), g.manner, d);
+      rig.pose(poser.local, poser.root[0] ?? 0, poser.root[1] ?? 0, poser.root[2] ?? 0, g.build, bones, 0);
+      writeEyes(live, 0, bones, 0, d, f, d.clip, id);
+      const x = (live[0] ?? 0) / 12, y = (live[1] ?? 0) / 12;
+      const look = new Vector3(x, y, Math.sqrt(1 - x * x - y * y)).transformDirection(matrix(bones, B.head));
+      const listener = new Vector3(Math.sin(azimuth) * Math.cos(elevation), Math.sin(elevation), Math.cos(azimuth) * Math.cos(elevation));
+      worst = Math.max(worst, look.angleTo(listener));
+      count++;
+    }
+  }
+  expect(count).toBe(312);
+  // A 6 cm margin to either side of the bridge of the nose at conversational distance (80 cm).
+  expect(worst).toBeLessThan(Math.atan(0.06 / 0.8));
+});
+
+it('turns toward a friend at the edge of the conversation and lets strangers go past', () => {
+  const { parties } = company(), crowd = new Crowd(museumPlan(), parties, 31);
+  const dice = new Dice(19), p = crowd.people[25], friend = crowd.people[26];
+  if (!p || !friend) throw new Error('Missing pair');
+  p.act = 'talk';
+  p.arms = undefined;
+  p.who = 26;
+  p.yaw = 0;
+  for (const sit of [0, 1]) {
+    p.sit = sit;
+    for (const side of [-1, 1]) {
+      const angle = side * 1.999;
+      friend.x = p.x + 0.8 * Math.sin(angle);
+      friend.z = p.z + 0.8 * Math.cos(angle);
+      for (let n = 0; n < 90; n++) carry(p, crowd.people, undefined, dice);
+      expect(p.lookYaw + p.gazeX).toBeCloseTo(angle, 2);
+      expect(Math.abs(p.gazeX)).toBeLessThan(0.29);
+      p.glance = 2;
+      p.glanced = true;
+      const visitor = { x: friend.x, z: friend.z, vx: 0, vz: 0, floor: p.y };
+      for (let n = 0; n < 90; n++) carry(p, crowd.people, visitor, dice);
+      expect(Math.abs(p.lookYaw)).toBeLessThan(0.002);
+      p.glance = 0;
+    }
+  }
+});
+
+it('keeps the same grip through a change of pose and frees the other arm', () => {
+  const { members, parties } = company(), crowd = new Crowd(museumPlan(), parties, 31);
+  const p = crowd.people[85], g = members[85]?.guise;
+  if (!g || !p) throw new Error('Missing photographer');
+  const rig = new Rig(figureOf(FACES[g.face].figure).body.figure), poser = new Poser();
+  p.sit = 0;
+  p.record();
+  const d = doing(p, 1, blank());
+  expect(d.oneHand).toBe(true);
+  p.sit = 0.001;
+  p.record();
+  expect(doing(p, 1, blank()).oneHand).toBe(true);
+  const left = (reading: number): Vector3 => {
+    d.holdA = reading;
+    const bones = new Float32Array(SKIN);
+    poser.pose(rig, g.build, shoeOf(g), g.manner, d);
+    rig.pose(poser.local, poser.root[0] ?? 0, poser.root[1] ?? 0, poser.root[2] ?? 0, g.build, bones, 0);
+    return new Vector3().setFromMatrixPosition(matrix(bones, B.hand));
+  };
+  d.stanceA = 'phoneTwo';
+  d.stanceB = 'photo';
+  d.holdB = 1;
+  expect(left(0).distanceTo(left(1))).toBeLessThan(0.001);
+});
+
+it('follows the face after the listener leans forward on the steps', () => {
+  const { members, parties } = company(), crowd = new Crowd(museumPlan(), parties, 31);
+  for (let i = 0; i < 381; i++) crowd.step();
+  const row = SKIN + 8, pair = new Float32Array(2 * row), poser = new Poser();
+  const eyes = (id: number, offset: number) => {
+    const member = members[id], p = crowd.people[id];
+    if (!member || !p) throw new Error('Missing seated visitor');
+    const g = member.guise, f = FACES[g.face].figure, body = figureOf(f).body;
+    const rig = new Rig(body.figure), d = doing(p, 1, blank());
+    poser.pose(rig, g.build, shoeOf(g), g.manner, d);
+    rig.pose(poser.local, poser.root[0] ?? 0, poser.root[1] ?? 0, poser.root[2] ?? 0, g.build, pair, offset);
+    const { eyes: centre, scale } = headFrame(body), head = matrix(pair.subarray(offset), B.head);
+    return { f, head, mid: new Vector3().fromArray(centre).add(new Vector3(0, 0, 0.056 * scale)).applyMatrix4(head) };
+  };
+  expect(crowd.people[42]?.who).toBe(41);
+  const person = eyes(42, 0), friend = eyes(41, row);
+  meetEyes(pair, SKIN, 0, person.f, row, friend.f);
+  const x = (pair[SKIN] ?? 0) / 12, y = (pair[SKIN + 1] ?? 0) / 12;
+  const look = new Vector3(x, y, Math.sqrt(1 - x * x - y * y)).transformDirection(person.head);
+  expect(look.angleTo(friend.mid.sub(person.mid))).toBeLessThan(0.06);
+  expect(pair[SKIN + 4]).toBeGreaterThan(0.5);
 });

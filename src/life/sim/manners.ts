@@ -91,16 +91,19 @@ export function carry(p: Person, people: readonly Person[], visitor: Visitor | u
       pitch += 0.13 * Math.sin(0.82 * p.clip);
     }
   }
+  const beside = p.act === 'talk' && friend !== undefined && !down && !(p.glance > 0 && visitor !== undefined);
   if (aims) {
     const dx = tx - p.x, dz = tz - p.z;
     yaw = wrap(Math.atan2(dx, dz) - p.yaw);
     pitch = Math.atan2(ty - eye, Math.max(0.3, Math.sqrt(dx * dx + dz * dz)));
-    // Nobody looks behind their own back: they turn there first.
-    if (Math.abs(yaw) > 1.75) [yaw, pitch] = [0, ahead];
+    // Neighbours on one tread can sit slightly behind one another. Let the shoulders help turn to a companion.
+    if (Math.abs(yaw) > (beside ? 2 : 1.75)) [yaw, pitch] = [0, ahead];
   }
-  const headYaw = Math.max(-1.1, Math.min(1.1, yaw * 0.84)), headPitch = Math.max(-0.68, Math.min(0.62, pitch * 0.86));
+  const turn = beside ? 1.75 : 1.1;
+  const headYaw = Math.max(-turn, Math.min(turn, yaw * (beside ? 0.875 : 0.84))), headPitch = Math.max(-0.68, Math.min(0.62, pitch * 0.86));
   // A head comes round in about half a second and stops softly; the eyes are there first.
-  const pull = 62, drag = 15;
+  // Seated shoulders take slightly longer to turn while the hands are resting on the knees.
+  const speed = 1 - 0.1 * p.sit, pull = 62 * speed * speed, drag = 15 * speed;
   p.headTurn += ((headYaw - p.lookYaw) * pull - p.headTurn * drag) * dt;
   p.headNod += ((headPitch - p.lookPitch) * pull - p.headNod * drag) * dt;
   p.lookYaw += p.headTurn * dt;

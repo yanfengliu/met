@@ -34,6 +34,8 @@ export function doing(p: Person, t: number, into: Doing): Doing {
   into.lookPitch = f(F.lookPitch);
   into.gazeX = f(F.gazeX);
   into.gazeY = f(F.gazeY);
+  // Keep a person's grip through changes of pose and on restart, without a new draw from the simulation.
+  into.oneHand = ((p.id + 1) * 0.618034) % 1 < 0.32;
   into.clip = f(F.clip);
   into.motion = p.motion;
   into.talk = f(F.talk);
