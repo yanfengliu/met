@@ -1,6 +1,6 @@
 /**
- * The half-moon crescents between the heads on the attic, and the cresting along the pavilion's flanks. Only the band of small balls around each boss
- * is drawn in the finish. Their number is an estimate from the spacing in the view from the avenue (exterior-images.md #84).
+ * The half-moon crescents between the heads on the attic, and the cresting along the pavilion's flanks. The finish draws the beads round each
+ * crescent's boss. Their number is an estimate from the spacing in the view from the avenue (exterior-images.md #84).
  * Evidence: Epicgenius 2023 (frame 31, at 2 mm to a pixel): 1.16 m across, its band plain and 0.24 m deep at the bottom, its horns turned round a boss each, with a ring
  * of beads round the boss; between them a plain dish 0.36 m across, and a leaf curling from under each boss toward the middle. Schneider 2019 (front-axis, zoomed): the
  * ground they stand on is darker than they are.
@@ -8,40 +8,74 @@
  */
 import * as THREE from 'three';
 
-import { LEAF } from '../finish-carving.js';
+import { LEAF, shellPlace } from '../finish-carving.js';
 import { cached } from '../lib/cache.js';
 import { WEATHERED } from './antefix.js';
 import { CarvedBuilder } from './carve.js';
+import { faceInto } from './face.js';
 import { discInto, WEDGE } from './foliage.js';
-import { drawnAs, lensInto, stainedGridInto, stemInto, type Vec2 } from './relief.js';
+import { drawnAs, leafGridInto, stainedGridInto, stemInto, type Vec2 } from './relief.js';
 
 const v3 = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 const HANDS = [1, -1] as const;
 
-/** The heads' sizes (./antefix.ts), as far as they show from afar: the face's middle, and the shell's, its half-sizes and how far it reaches below the level. */
-const HEAD = { y: 0.605 } as const;
-const SHELL = { y: 0.84, rx: 0.55, ry: 0.43, below: 27 } as const;
+/**
+ * One side of the hood, from temple to crown, then the shoulder down to the foot. Each pair runs from the hair or collar to the outer edge.
+ * The flanks are inferred from the front (./antefix.ts, exterior-images.md #1 and #84). Narrow ribs separate the five bowls.
+ * The middle of each bowl stands out beyond its neighbours at the rim, but lies back under the hood.
+ */
+const HOOD = [
+  [v3(0.275, 0.615, 0.32), v3(0.38, 0.65, 0.325)],
+  [v3(0.31, 0.69, 0.35), v3(0.56, 0.746, 0.35)],
+  [v3(0.29, 0.765, 0.37), v3(0.518, 0.914, 0.38)],
+  [v3(0.27, 0.81, 0.398), v3(0.48, 1.023, 0.44)],
+  [v3(0.22, 0.865, 0.42), v3(0.427, 1.155, 0.55)],
+  [v3(0.155, 0.902, 0.437), v3(0.274, 1.19, 0.605)],
+  [v3(0.094, 0.925, 0.46), v3(0.145, 1.22, 0.65)],
+  [v3(0, 0.95, 0.49), v3(0, 1.27, 0.685)],
+] as const;
+const COLLAR = [
+  [v3(0.205, 0.375, 0.29), v3(0.66, 0.24, 0.17)],
+  [v3(0.16, 0.145, 0.21), v3(0.65, 0.05, 0.085)],
+  [v3(0, 0.135, 0.245), v3(0, 0.025, 0.13)],
+] as const;
 
-/** The same head for a skyline nobody sees from nearer than the wings' roofs: a hood of eight broad flutes, the face and the breast. */
+/** Small enough to repeat along both returns, still seen in profile above the north column pair. */
 function farHeadInto(b: CarvedBuilder): void {
-  const [flutes, foot] = [8, [[-0.66, 0.05], [0, 0.02], [0.66, 0.05]] as readonly Vec2[]];
-  lensInto(b, flutes + 1 + foot.length, [0.55, 1], (k, t) => {
-    if (t === 0) return v3(0, HEAD.y, 0.1);
-    const low = foot[k - flutes - 1];
-    if (low !== undefined) return v3(low[0] * t, HEAD.y + (low[1] - HEAD.y) * t, t < 1 ? 0.14 : 0.05);
-    const a = ((-SHELL.below + ((180 + 2 * SHELL.below) * k) / flutes) * Math.PI) / 180;
-    const reach = (t < 1 ? 0.6 : 1) * (k % 2 === 1 && t === 1 ? 0.95 : 1);
-    const hood = 0.13 + 0.36 * Math.max(0, Math.sin(a));
-    return v3(SHELL.rx * reach * Math.cos(a), SHELL.y + SHELL.ry * reach * Math.sin(a), 0.18 + hood * (t < 1 ? 0.42 : 1) + (k % 2 === 1 ? -0.04 : 0.02));
-  }, -0.1, { soot: 0.2, gain: 1.3 });
-  const round = (cx: number, cy: number, rx: number, ry: number, z0: number, h: number, spokes: number): void => {
-    lensInto(b, spokes, [0.7, 1], (k, t) => {
-      const a = (2 * Math.PI * (k + 0.5)) / spokes;
-      return v3(cx + rx * t * Math.cos(a), cy + ry * t * Math.sin(a), z0 + h * (t === 0 ? 1 : t < 1 ? 0.75 : 0));
-    }, z0 - 0.02);
+  const around = (end: 0 | 1): THREE.Vector3[] => {
+    const mirror = (p: THREE.Vector3): THREE.Vector3 => v3(-p.x, p.y, p.z);
+    const arc = HOOD.map((pair) => pair[end]), foot = COLLAR.map((pair) => pair[end]);
+    return [...arc, ...arc.slice(0, -1).reverse().map(mirror), ...foot.map(mirror), ...foot.slice(0, -1).reverse()];
   };
-  round(0, HEAD.y, 0.24, 0.29, 0.25, 0.24, 7);
-  round(0, 0.3, 0.33, 0.2, 0.1, 0.13, 6);
+  const inner = around(0), rim = around(1);
+  const arcEnd = 2 * (HOOD.length - 1);
+  const middle = rim.map((p, k) => {
+    const q = p.clone().lerp(inner[k] ?? p, 0.5);
+    if (k < arcEnd && k % 3 === 1) q.z -= 0.09;
+    return q;
+  });
+  const centre = inner.map(() => v3(0, 0.64, 0.31));
+  const below = (row: THREE.Vector3[]): THREE.Vector3[] => [...row.slice(arcEnd), ...row.slice(0, 1)];
+  const hair = [centre, inner].map((row) => row.slice(0, arcEnd + 1));
+  leafGridInto(b, 'curls', hair, (i, j) => [j * 0.16, Math.abs(i - arcEnd / 2) * 0.08], { flip: true });
+  b.soot = 0.28;
+  b.grid([below(centre), below(inner)], { flip: true });
+  // Across each bowl take two steps, then one across the ribs between bowls.
+  for (let start = 0; start < arcEnd;) {
+    const bowl = start % 3 === 0, span = bowl ? 2 : 1;
+    const rows = [inner, middle, rim].map((row) => row.slice(start, start + span + 1));
+    leafGridInto(b, 'shell', rows, (i, j) => shellPlace(bowl, (2 * i) / span - 1, j / 2), { flip: true });
+    start += span;
+  }
+  // Here the middle row lies on the straight slope of the stone. Only the shell above needs that row.
+  stainedGridInto(b, [below(inner), below(rim)], (i, j) => (j === 0 && i % 2 === 1 ? 0.48 : 0.15), { flip: true });
+  // Bring the back of the shell down into the parapet, so the top of the hood also reads from the roof.
+  b.soot = 0.6;
+  b.grid([rim, rim.map((p) => v3(0.82 * p.x, Math.min(0.9, p.y), -0.1))], { wrapU: true, flip: true });
+  // The stone finish picks out the lids and lips. Keep the brow, nose and chin in the profile.
+  const mark = b.vertexCount;
+  faceInto(b, { w: 0.18, h: 0.28, lean: 0.3 }, { rows: [-1, -0.85, -0.53, -0.275, -0.19, 0.36, 1], columns: [0, 0.2, 0.64, 1], drawn: true });
+  b.transform(mark, new THREE.Matrix4().makeTranslation(0, 0.605, 0.25));
 }
 
 /** Half the outline of a crescent from the top of its horn, which is round about its boss, down to its middle: its inner edge and its outer one. */
@@ -69,9 +103,9 @@ function bossInto(b: CarvedBuilder, x: number, worn: number): void {
 }
 
 /** The half moon itself, its horns up, and the plain ground that fills it; `face` is a list like MOON_FACE. */
-function moonInto(b: CarvedBuilder, face: typeof MOON_FACE): void {
+function moonInto(b: CarvedBuilder, face: typeof MOON_FACE, outline = MOON): void {
   // From the left horn round under to the right.
-  const all = [...MOON.map(([p, q]) => [[-p[0], p[1]], [-q[0], q[1]]] as const), ...MOON.slice(0, -1).reverse()];
+  const all = [...outline.map(([p, q]) => [[-p[0], p[1]], [-q[0], q[1]]] as const), ...outline.slice(0, -1).reverse()];
   const rows = face.map(([t, z]) => all.map(([p, q]) => v3(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, z)));
   stainedGridInto(b, rows, (_i, j) => face[j]?.[2] ?? 0.1, { flip: true });
   const [inner, outer] = [rows[0] ?? [], rows.at(-1) ?? []];
@@ -105,7 +139,7 @@ export function crescent(which: number): THREE.BufferGeometry {
 }
 /**
  * The cresting along the pavilion's flanks: `heads` heads `pitch` apart about the origin on the course's face, and a crescent between each two, `behind` them on the
- * parapet's. Nobody comes nearer to it than the wings' roofs, so each is a few dozen faces.
+ * parapet's. The finish carries the finer cuts at this distance.
  */
 export function flankCrestingInto(b: CarvedBuilder, heads: number, pitch: number, behind: number): void {
   const place = (count: number, z: number, add: (part: CarvedBuilder) => void): void => {
@@ -117,5 +151,19 @@ export function flankCrestingInto(b: CarvedBuilder, heads: number, pitch: number
     for (let k = 0; k < count; k++) b.include(relief, new THREE.Matrix4().makeTranslation((k - (count - 1) / 2) * pitch, 0, z));
   };
   place(heads, 0, farHeadInto);
-  place(heads - 1, -behind, (part) => { moonInto(part, [[0, 0.03, 0.4], [0.2, 0.1, 0.1], [1, 0.05, 0.6]]); });
+  place(heads - 1, -behind, (part) => {
+    // The shallow return uses one fewer bend in each horn so its two bosses can stand proud.
+    moonInto(part, [[0, 0.1, 0.22], [1, 0.05, 0.45]], MOON.filter((_, i) => i !== 3));
+    for (const sign of HANDS) {
+      const x = sign * BOSS.x;
+      const ring = Array.from({ length: 8 }, (_, k) => {
+        const a = k * Math.PI / 4;
+        return v3(x + BOSS.r * Math.cos(a), BOSS.y + BOSS.r * Math.sin(a), 0.092);
+      });
+      drawnAs(part, 'boss', (px, py) => [px - x, py - BOSS.y + LEAF.along / 2], () => {
+        part.grid([ring.map(() => v3(x, BOSS.y, 0.166)), ring], { wrapU: true, flip: true });
+      });
+      part.back(() => { part.polygon(ring.reverse()); });
+    }
+  });
 }

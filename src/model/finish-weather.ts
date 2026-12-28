@@ -25,12 +25,14 @@ import {
   ARCH_SKIN,
   ARCH_SPRING_Y,
   ATTIC_BREAK_Z,
+  ATTIC_END_X,
   CORNICE_TOP_Y,
   CREST_FOOT_Y,
   EXT_BASE_TOP_Y,
   EXT_FACE_Z,
   EXT_NORTH_X,
   EXT_SOUTH_X,
+  FLANK_BACK_Z,
   IMPOST_H,
   PAVILION_HALF,
   RING_RUNS,
@@ -76,6 +78,8 @@ export const weatherFunctions = /* glsl */ `
    */
   float avenueFront(vec3 p) {
     float x = abs(p.x);
+    // The two attic returns carry the same weathered shells and faces to the far end of the hall.
+    if (p.y > ${f(CREST_FOOT_Y - .02)} && abs(x - ${f(ATTIC_END_X)}) < 1.8 && p.z > ${f(FLANK_BACK_Z - .1)}) return 1.;
     bool over = p.y > ${f(ARCH_SPRING_Y + ARCH_INNER_SPAN / 2 + 0.15)};
     float shut = x > 89. ? (over ? 9.2 : ${f(MMW_END_PAVILION_FRONT_Z - 0.42)}) : over ? -2.7 : past(p) > .02 ? ${f(EXT_FACE_Z - 0.37)} : x > ${f(PAVILION_HALF - 0.3)} ? ${f(EXT_FACE_Z - 0.3)}
       // The pavilion's lunettes, the windows behind its side banners, its doors. Each bound lies clear of a face, or rounding would speckle the face.

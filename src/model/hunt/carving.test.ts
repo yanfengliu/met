@@ -12,7 +12,8 @@ import { ProfilePen } from '../lib/profile.js';
 import { antefix } from './antefix.js';
 import { coffer, modillion } from './brackets.js';
 import { greatColumn } from './column-parts.js';
-import { crescent } from './cresting.js';
+import { CarvedBuilder } from './carve.js';
+import { crescent, flankCrestingInto } from './cresting.js';
 import { BAY_X, PORTRAIT } from './dims.js';
 import { shelter } from './hollow.js';
 import { athenaKey } from './keystone.js';
@@ -25,7 +26,22 @@ describe('the carving on the main front', () => {
     const first = leafMark('lower', 0), space = leafMark('upper', 0) - first;
     const column = greatColumn(HUNT_COLUMN_DIAMETER_LOWER, HUNT_COLUMN_DIAMETER_UPPER, HUNT_COLUMN_HEIGHT);
     const faces = medallions(BAY_X.flatMap((x) => [-1, 1].map((s) => [x + s * PORTRAIT.off, PORTRAIT.y] as const)));
-    for (const part of [column, faces, athenaKey(), lionHead(), modillion(0), modillion(1), coffer(), crescent(0), crescent(1), antefix(0), antefix(1), antefix(2)]) {
+    const flank = new CarvedBuilder();
+    flankCrestingInto(flank, 13, 2.52, 0.04);
+    const side = flank.build();
+    const at = side.getAttribute('position'), marksOnSide = side.getAttribute('uv');
+    const spans = (kind: 'boss' | 'face' | 'shell'): number[] => {
+      const mark = leafMark(kind, 0), slots = new Set<number>();
+      for (let i = 0; i < marksOnSide.count; i++) {
+        if (Math.abs(marksOnSide.getY(i) - mark) < space / 2) slots.add(Math.round(at.getX(i) / 1.26));
+      }
+      return [...slots].sort((a, b) => a - b);
+    };
+    const heads = Array.from({ length: 13 }, (_, i) => 2 * (i - 6));
+    expect(spans('face')).toEqual(heads);
+    expect(spans('shell')).toEqual(heads);
+    expect(spans('boss')).toEqual(heads.slice(1).map((x) => x - 1));
+    for (const part of [side, column, faces, athenaKey(), lionHead(), modillion(0), modillion(1), coffer(), crescent(0), crescent(1), antefix(0), antefix(1), antefix(2)]) {
       const points = part.getAttribute('position'), uv = part.getAttribute('uv'), index = part.getIndex();
       if (index === null || index.count === 0) throw new Error('No triangles on a carving.');
       const a = new Vector3(), b = new Vector3(), c = new Vector3();
