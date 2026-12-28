@@ -9,10 +9,12 @@ import type { InstancedMesh, Material } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { folds } from '../build/detail.js';
 import { SEQUENCE } from '../build/sequence.js';
 import { random } from '../build/testing.js';
 import { Timeline } from '../build/timeline.js';
 import { opens, opensStep } from './opening.js';
+import { windowPrograms } from './page-model.js';
 import { DEFAULT_PRESET, presetById, resolvePreset } from './presets.js';
 
 interface Batch { readonly step: string; readonly mesh: InstancedMesh; readonly material: Material }
@@ -78,6 +80,17 @@ const late = ({ step, material }: Batch): boolean => !opens(step, material);
 const told = ({ step, material }: Batch): string => `${material.name} of ${step}`;
 
 describe('the opening view', () => {
+  it('links the actual room and canvas programs behind the windows, with the right instance colours', () => {
+    const programs = windowPrograms();
+    expect(programs.map((p) => p.material.name).sort()).toEqual(['gallery-canvas', 'gallery-room']);
+    for (const { material, colour } of programs) {
+      const behind = batches.filter((b) => b.material === material && !opensStep(b.step));
+      expect(behind.length, material.name).toBeGreaterThan(0);
+      expect(behind.every((b) => !late(b) && (b.mesh.instanceColor !== null) === (colour !== null)), material.name).toBe(true);
+      expect(folds(material), material.name).toBe(false);
+    }
+  });
+
   it('has all it shows in the first picture, through the glass too, in a window of any shape', () => {
     const missing = new Set<string>();
     const seen = new Set<string>();
