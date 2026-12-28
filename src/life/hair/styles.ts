@@ -1,7 +1,7 @@
 /** Haircuts. Each says where its hair grows from, where it ends and how far it stands off the head; ./shell.ts does the rest. */
 import type { V3 } from '../rig/skeleton.js';
 import type { Hold } from '../rig/weights.js';
-import { bell, step } from './locks.js';
+import { bell, field, step } from './locks.js';
 import type { Locks } from './locks.js';
 import type { Shell } from './shell.js';
 import { along } from './skull.js';
@@ -53,6 +53,8 @@ export interface Under {
 interface Short {
   /** Where the hair turns out from, as a way from the middle of the skull. */
   readonly crown?: V3;
+  /** Radians the locks turn around the crown before reaching the hairline. */
+  readonly twist?: number;
   /** Millimetres off the scalp on top and at the sides, and how much more over the brow. */
   readonly top: number;
   readonly sides: number;
@@ -67,15 +69,31 @@ interface Short {
   readonly bald?: (turn: number) => number;
 }
 
+/** Comb a curve into the rows themselves so that the shine follows it too.
+ * Rotate around the crown: the radial length of each lock is unchanged. */
+function comb(axis: V3, d: V3, turn: number): V3 {
+  const c = Math.cos(turn), s = Math.sin(turn), alongAxis = (1 - c) * (axis[0] * d[0] + axis[1] * d[1] + axis[2] * d[2]);
+  return [
+    c * d[0] + s * (axis[1] * d[2] - axis[2] * d[1]) + axis[0] * alongAxis,
+    c * d[1] + s * (axis[2] * d[0] - axis[0] * d[2]) + axis[1] * alongAxis,
+    c * d[2] + s * (axis[0] * d[1] - axis[1] * d[0]) + axis[2] * alongAxis,
+  ];
+}
+
 /** Hair that stays on the head: from the crown (or a tie) out to its edge. */
 function cap({ skull, edge }: Under, o: Short, share = 256): Shell {
   const from = unit(o.crown ?? [0.1, 0.93, -0.36]), outer = around(edge), angle = (d: V3): number => Math.acos(Math.min(1, Math.max(-1, from[0] * d[0] + from[1] * d[1] + from[2] * d[2])));
-  const ways = new Map<number, { to: V3; way: number; end: number }>();
-  const wayOf = (turn: number): { to: V3; way: number; end: number } => {
+  interface Path { to: V3; combed: V3; way: number; end: number }
+  const ways = new Map<number, Path>();
+  const wayOf = (turn: number): Path => {
     let w = ways.get(turn);
     if (w === undefined) {
       const t = Math.abs(turn), to = skull.toward(outer(t), turn), way = angle(to);
-      ways.set(turn, (w = { to, way: way * 95, end: Math.min(1, angle(skull.toward(edge(t), turn)) / way) }));
+      // The cut drops abruptly at the temples. Comb neighbouring locks over
+      // the same rounded surface first, then separate them near their ends.
+      const blend = o.flush >= 0.9 ? 0 : step(0.105, 0.185, t) * (1 - step(0.32, 0.39, t));
+      const combed = blend === 0 ? to : skull.toward(outer(t) + 0.25 * blend * (outer(t - 0.06) - 2 * outer(t) + outer(t + 0.06)), turn);
+      ways.set(turn, (w = { to, combed, way: way * 95, end: Math.min(1, angle(skull.toward(edge(t), turn)) / way) }));
     }
     return w;
   };
@@ -85,7 +103,10 @@ function cap({ skull, edge }: Under, o: Short, share = 256): Shell {
     // At the temples a ring of hair starts with single hairs.
     ...(o.bald === undefined ? {} : { bald: o.bald, thin: (v: number, turn: number) => step(0.2, 0.32, Math.abs(turn)) * step(0.37, 0.79, v) }),
     at: (v, turn) => {
-      const { to, way, end } = wayOf(turn), d = along(from, to, v);
+      const { to, combed, way, end } = wayOf(turn), settle = step(0.48, 0.96, v);
+      const aim = combed === to || settle === 1 ? to : unit([combed[0] + settle * (to[0] - combed[0]), combed[1] + settle * (to[1] - combed[1]), combed[2] + settle * (to[2] - combed[2])]);
+      const plain = along(from, aim, v);
+      const d = o.twist === undefined ? plain : comb(from, plain, o.twist * (1 - v) ** 2);
       // High on top, close at the sides and the nape; the height of a place decides, not its row.
       const up = step(0.38, 0.96, d[1]), ahead = step(-0.15, 0.75, d[2]) * step(0.3, 0.75, d[1]), full = o.sides + (o.top - o.sides) * up + o.quiff * ahead;
       const grows = o.bald?.(turn), thin = grows === undefined ? 1 : step(grows - 0.05, grows + 0.3, v) * (0.2 + 0.8 * step(0.22, 0.36, Math.abs(turn)));
@@ -119,18 +140,33 @@ interface Fall {
 
 /** Hair that hangs: from a parting down over the head, then straight down past the ears. */
 function fall({ skull, edge, clear, drape, worn }: Under, o: Fall): Shell {
-  const crown = unit([o.part * 0.004, 0.9, -0.5]), brow = skull.toward(edge(0.02), o.part * 0.0016);
+  const part = o.part * 0.0016, crown = unit([o.part * 0.004, 0.9, -0.5]), brow = skull.toward(edge(part), part);
+  const locks: Locks = {
+    ...o.locks,
+    // A few crossing strands vary the width of the exposed scalp along the part.
+    parting: (v, u) => {
+      const width = 3.5 / (o.back + 145);
+      return v >= width ? 0 : (0.3 + 0.19 * Math.sin(115 * u + 2 * Math.sin(41 * u))) * (1 - step(0, width, v)) * step(0.04, 0.17, Math.abs(u));
+    },
+  };
   return {
-    rows: 36, cols: 56, open: true, locks: o.locks, rough: o.rough, share: 256, hold: drape, thin: (_v, u) => step(0, 0.085, 1 - Math.abs(u) * 2), ...(worn === undefined ? {} : { worn }),
+    rows: 36, cols: 56, open: true, locks, rough: o.rough, share: 256, hold: drape,
+    thin: (v, u) => 1 - step(0.02, 0.12, v) * (1 - step(0, 0.069, 1 - Math.abs(u) * 2)),
+    ...(worn === undefined ? {} : { worn }),
     at: (v, u) => {
-      const side = u < 0 ? 1 : -1, w = Math.min(1, Math.abs(u) * 2), turn = Math.PI - (Math.PI - o.open) * w ** 0.92;
-      const from = along(crown, brow, w ** 1.4), to = unit([side * Math.sin(turn), -0.2 + 0.05 * w, Math.cos(turn)]);
+      const side = u < 0 ? 1 : -1, w = Math.min(1, Math.abs(u) * 2), sweep = Math.sin(Math.PI * w);
+      const turn = Math.PI - (Math.PI - o.open) * w ** 0.92 + 0.105 * Math.sin(8 * w + side) * sweep;
+      const root = along(crown, brow, w ** 1.4), from = unit([root[0] + 0.019 * sweep * Math.sin(10 * w + o.part), root[1], root[2]]);
+      const to = unit([side * Math.sin(turn), -0.2 + 0.05 * w, Math.cos(turn)]);
       const reach = Math.acos(Math.min(1, Math.max(-1, from[0] * to[0] + from[1] * to[1] + from[2] * to[2]))) * 100, drop = o.back + (o.front - o.back) * step(0.45, 1, w), whole = reach + drop, s = v * whole;
       const over = Math.min(1, s / reach), base = along(from, to, over), brink = step(0.8, 1, w);
       // Where it grows out of the brow it lies on the skin; farther down its front edge hangs free.
-      const lift = (0.9 + o.off * (0.35 + 0.65 * step(0, 26, s))) * (1 - brink * (0.45 + 0.5 * (1 - step(0.5, 0.95, over))));
-      // The front edge follows the hairline round the brow instead of cutting across it, a little over the skin, where it is thin.
-      const t = 0.02 + 0.2 * over, line = skull.toward(edge(t) + 1.1, side * t), near = w ** 5 * (1 - step(0.66, 1, over));
+      const crest = 0.48 + 0.52 * step(0, 41 + 8 * Math.sin(18 * w + side), s);
+      const lift = (0.9 + o.off * crest) * (1 - brink * (0.45 + 0.5 * (1 - step(0.5, 0.95, over))));
+      // Both sides start at the same part, including at the brow. Only once
+      // they separate do the front locks follow their own side of the face.
+      const t = part + (side * 0.22 - part) * over, line = skull.toward(edge(Math.abs(t)) + 1.1, t);
+      const near = w ** 5 * step(0, 0.18, over) * (1 - step(0.66, 1, over));
       const d = unit([base[0] + (line[0] - base[0]) * near, base[1] + (line[1] - base[1]) * near, base[2] + (line[2] - base[2]) * near]);
       const p = skull.point(d, lift), down = Math.max(0, s - reach);
       const y = p[1] - down;
@@ -138,7 +174,8 @@ function fall({ skull, edge, clear, drape, worn }: Under, o: Fall): Shell {
       if (down > 0) {
         const end = down / drop, sn = Math.sin(turn) * side, cs = Math.cos(turn);
         // No two locks swing alike: waves that kept step would show as bands across the hair.
-        const sway = o.wave * step(0, 60, down) * Math.sin(down / (11 + 2.5 * Math.sin(u * 17)) + 4 * Math.sin(u * 9) + 1.7 * Math.sin(u * 25 + 2) + side), out = o.flare * end * end + sway * 0.7 - 10 * step(0.2, 1, -cs) * step(0, 90, down);
+        const phase = down / (15 + 1.65 * Math.sin(u * 12)) + 3 * Math.sin(u * 8) + 1.1 * Math.sin(u * 19 + 2);
+        const sway = o.wave * step(0, 72, down) * Math.sin(phase), out = o.flare * end * end + sway * 0.7 - 10 * step(0.2, 1, -cs) * step(0, 90, down);
         x += sn * out + cs * sway * 0.6;
         z += cs * out - sn * sway * 0.6;
         if (o.behind === true) {
@@ -148,7 +185,7 @@ function fall({ skull, edge, clear, drape, worn }: Under, o: Fall): Shell {
         }
       }
       // Over the ear it stands off as far as the ear does.
-      x += side * 11 * bell((y + 14) / 30) * bell((z + 24) / 26);
+      if (v > 0) x += side * 11 * bell((y + 14) / 30) * bell((z + 24) / 26);
       return down > 0 ? clear([x, y, z], 13 + 0.4 * o.off) : [x, y, z];
     },
   };
@@ -187,6 +224,19 @@ export interface Style {
 }
 
 const SHORT: Locks = { wide: 9, long: 46, lift: 0.8, fray: 13 }, STRAIGHT: Locks = { wide: 10, long: 170, lift: 0.6, fray: 26 };
+/** Longer groups sweep down at different places on the brow. The cut stays
+ * close around the ears, where a gap would show the scalp in profile. */
+function fringe(t: number): number {
+  const groups = 0.5 * bell((t - 0.051) / 0.031) + 0.34 * bell((t + 0.028) / 0.022) + 0.53 * bell((t + 0.124) / 0.041);
+  return 1 - groups - 0.33 * step(0.145, 0.23, Math.abs(t));
+}
+
+/** The outer locks are shorter over the shoulders. Stagger them so only
+ * some reach the flat of the collar and none turn up together as a lip. */
+function collarEnd(u: number): number {
+  const w = 2 * Math.abs(u), shoulder = step(0.12, 0.5, w) * (1 - step(0.8, 0.99, w));
+  return 1 - (0.018 + 0.072 * shoulder) * (0.14 + 0.86 * field(37, (u + 0.5) * 19, 0.18, 19));
+}
 /** Brushed over from a parting on the wearer's left, which is no straight line, and hairs lie across it. */
 const swept = (slope: number, at: number): Locks => ({ ...SHORT, lean: (v, turn) => slope * 60 * v * (1 - step(0.13, 0.24, Math.abs(turn))), parting: (v, turn) => (0.45 + 0.3 * Math.sin(v * 47 + 4 * Math.sin(v * 19))) * bell((turn - at - 0.02 * (1 - v) - 0.0025 * Math.sin(v * 31)) / 0.0042) * step(0.35, 0.5, v) * (1 - step(0.9, 1, v)) });
 /** The hairline of longer hair: down over the brow and the tops of the ears. */
@@ -195,22 +245,22 @@ const TIE: V3 = [0, 34, -108], KNOT: V3 = [0, 62, -112];
 
 export const HAIR = {
   /** Men. */
-  parted: { on: 'even', seed: 4, shells: (u) => [cap(u, { top: 20, sides: 5, quiff: 7, flush: 0.9, part: -4, locks: swept(-0.8, 0.105), rough: 1.8 })] },
+  parted: { on: 'even', seed: 4, shells: (u) => [cap(u, { top: 20, sides: 5, quiff: 7, flush: 0.9, part: -4, twist: -0.27, locks: swept(-0.8, 0.105), rough: 1.8 })] },
   crew: { on: 'even', seed: 5, shells: (u) => [cap(u, { top: 8, sides: 2.2, quiff: 2, flush: 1, locks: { wide: 5, long: 13, lift: 0.9, fray: 6 }, rough: 0.8 })] },
   curls: { on: 'even', seed: 6, shells: (u) => [cap(u, { top: 27, sides: 11, quiff: 3, flush: 1, locks: { wide: 9, long: 9, lift: 3.4, fray: 5, curl: 7.5 }, rough: 4.5 })] },
-  tousled: { on: 'even', seed: 7, shells: (u) => [cap({ ...u, edge: lower(3.2, u.edge) }, { top: 25, sides: 12, quiff: 5, flush: 0.35, part: 5, ahead: 6, locks: { wide: 11, long: 52, lift: 1.5, fray: 26, lean: (v, t) => 22 * Math.sin(v * 5 + t * 14) }, rough: 4.5 })] },
+  tousled: { on: 'even', seed: 7, shells: (u) => [cap({ ...u, edge: lower(3.2, u.edge) }, { top: 25, sides: 12, quiff: 5, flush: 0.35, part: 5, ahead: 6, twist: 0.53, locks: { wide: 11, long: 61, lift: 1.1, fray: 25, fringe, lean: (v, t) => 16 * Math.sin(v * 4.7 + t * 4 * Math.PI) }, rough: 3.3 })] },
   ring: { on: 'elder', seed: 8, shells: (u) => [cap(u, { top: 3, sides: 5, quiff: 0, flush: 1, locks: { ...SHORT, wide: 5, long: 23, lift: 0.8 }, rough: 1.2, bald: (t) => 0.35 + 0.9 * (1 - step(0.19, 0.3, Math.abs(t))) })] },
   /** Lies flat under a cap or a hat. */
   pressed: { on: 'even', seed: 9, shells: (u) => [cap(u, { top: 3, sides: 5, quiff: 0, flush: 1, locks: SHORT, rough: 1 })] },
   /** Women. */
   bob: { on: 'soft', seed: 11, shells: (u) => [fall(u, { part: 18, off: 13, back: 96, front: 112, open: 0.8, flare: -7, wave: 2, locks: { ...STRAIGHT, wide: 12, lift: 0.9, fray: 17 }, rough: 2.4 })] },
   long: { on: 'soft', seed: 12, shells: (u) => [fall(u, { part: 6, off: 10, back: 330, front: 290, open: 0.86, flare: 0, wave: 0, behind: true, locks: { ...STRAIGHT, fray: 46 }, rough: 1.5 })] },
-  wavy: { on: 'soft', seed: 13, shells: (u) => [fall(u, { part: 22, off: 17, back: 235, front: 215, open: 0.78, flare: 14, wave: 7, locks: { wide: 13, long: 80, lift: 1.6, fray: 34 }, rough: 4 })] },
-  ponytail: { on: 'soft', seed: 14, shells: (u) => [cap(u, { crown: [0, 0.1, -0.99], top: 11, sides: 7, quiff: 3, flush: 1, locks: { ...STRAIGHT, wide: 9, fray: 5 }, rough: 2 }, 176), tail(u, TIE, 260, 25, { ...STRAIGHT, wide: 9, fray: 60 })] },
-  bun: { on: 'soft', seed: 15, shells: (u) => [cap(u, { crown: [0, 0.38, -0.92], top: 10, sides: 7, quiff: 3, flush: 1, locks: { ...STRAIGHT, wide: 9, fray: 5 }, rough: 1.4 }, 176), knot(KNOT, [30, 30, 25], { wide: 9, long: 60, lift: 2.2, fray: 0, lean: (v) => 70 * v })] },
-  pixie: { on: 'soft', seed: 16, shells: (u) => [cap({ ...u, edge: lower(1.6, u.edge) }, { top: 19, sides: 8, quiff: 4, flush: 0.6, part: 6, ahead: 3, locks: { ...swept(0.9, -0.1), wide: 10, fray: 16 }, rough: 3 })] },
+  wavy: { on: 'soft', seed: 13, shells: (u) => [fall(u, { part: 22, off: 17, back: 235, front: 215, open: 0.78, flare: 9, wave: 7, locks: { wide: 13, long: 80, lift: 1.4, fray: 43, end: collarEnd }, rough: 3.5 })] },
+  ponytail: { on: 'soft', seed: 14, shells: (u) => [cap(u, { crown: [0, 0.1, -0.99], twist: -0.45, top: 11, sides: 7, quiff: 3, flush: 1, locks: { ...STRAIGHT, wide: 9, fray: 5 }, rough: 2 }, 176), tail(u, TIE, 260, 25, { ...STRAIGHT, wide: 9, fray: 60 })] },
+  bun: { on: 'soft', seed: 15, shells: (u) => [cap(u, { crown: [0, 0.38, -0.92], twist: 0.41, top: 10, sides: 7, quiff: 3, flush: 1, locks: { ...STRAIGHT, wide: 9, fray: 5 }, rough: 1.4 }, 176), knot(KNOT, [30, 30, 25], { wide: 9, long: 60, lift: 2.2, fray: 0, lean: (v) => 70 * v })] },
+  pixie: { on: 'soft', seed: 16, shells: (u) => [cap({ ...u, edge: lower(1.6, u.edge) }, { top: 19, sides: 8, quiff: 4, flush: 0.6, part: 6, ahead: 3, twist: 0.42, locks: { ...swept(0.9, -0.1), wide: 10, fray: 16 }, rough: 3 })] },
   /** A child's. */
-  mop: { on: 'child', seed: 17, shells: (u) => [cap({ ...u, edge: lower(3.4, u.edge) }, { top: 17, sides: 11, quiff: 3, flush: 0.35, part: 4, ahead: 4, locks: { wide: 11, long: 60, lift: 1.6, fray: 16 }, rough: 3 })] },
-  plaits: { on: 'child', seed: 18, shells: (u) => [cap(u, { crown: [0, 0.2, -0.98], top: 7, sides: 5, quiff: 1, flush: 1, locks: { ...STRAIGHT, wide: 9, fray: 5 }, rough: 1.2 }, 176), tail(u, [0, 42, -108], 190, 20, { ...STRAIGHT, wide: 9, fray: 46 })] },
+  mop: { on: 'child', seed: 17, shells: (u) => [cap({ ...u, edge: lower(3.4, u.edge) }, { top: 17, sides: 11, quiff: 3, flush: 0.35, part: 4, ahead: 4, twist: -0.36, locks: { wide: 11, long: 60, lift: 1.3, fray: 16, fringe: (t) => fringe(-t) }, rough: 3 })] },
+  plaits: { on: 'child', seed: 18, shells: (u) => [cap(u, { crown: [0, 0.2, -0.98], twist: 0.32, top: 7, sides: 5, quiff: 1, flush: 1, locks: { ...STRAIGHT, wide: 9, fray: 5 }, rough: 1.2 }, 176), tail(u, [0, 42, -108], 190, 20, { ...STRAIGHT, wide: 9, fray: 46 })] },
 } as const satisfies Record<string, Style>;
 export type HairName = keyof typeof HAIR;

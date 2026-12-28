@@ -1,0 +1,125 @@
+/** Inspect the cut before the sheet filters it. A hole only a millimetre
+ * across can separate a loose tip from the rest of the fringe. */
+import { describe, expect, it } from 'vitest';
+import { FACES } from '../cast/faces.js';
+import { B } from '../rig/skeleton.js';
+import { rigid } from '../rig/weights.js';
+import { strands } from './locks.js';
+import { hairPart } from './shell.js';
+import type { Shell } from './shell.js';
+import { skullOf } from './skull.js';
+import { HAIR } from './styles.js';
+import type { Style } from './styles.js';
+
+function shells(style: Style): readonly Shell[] {
+  const { face, edge } = FACES[style.on];
+  return style.shells({ skull: skullOf(face), edge, clear: (p) => p, drape: () => rigid(B.head) });
+}
+
+const sample = () => ({ high: 0, tone: 0, shade: 0, scalp: 0, cover: 0, own: 0 });
+
+describe('visitor hair', () => {
+  it('keeps both halves joined and covered to the brow along the whole part', () => {
+    for (const style of [HAIR.bob, HAIR.long, HAIR.wavy]) {
+      const [shell] = shells(style);
+      if (shell === undefined) throw Error('Missing hair');
+      for (let j = 1; j <= shell.cols / 2; j++) {
+        const u = j / shell.cols, a = shell.at(0, u), b = shell.at(0, -u);
+        expect(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])).toBeLessThan(1e-6);
+        for (const side of [u, -u]) expect(shell.thin?.(0, side) ?? 1).toBe(1);
+      }
+    }
+  });
+
+  it('ends each lock once without leaving detached tips below the fringe', () => {
+    for (const style of [HAIR.tousled, HAIR.mop, HAIR.pixie]) {
+      const [shell] = shells(style);
+      if (shell === undefined) throw Error('Missing hair');
+      const read = strands(shell.locks, style.seed, 525, 190), s = sample();
+      let uncovered = 0, missing = 0;
+      for (let j = -75; j <= 75; j++) {
+        const turn = j / 500;
+        read(0.75, turn, s);
+        if (s.cover !== 1) missing++;
+        for (let i = 301; i <= 400; i++) {
+          const before = s.cover;
+          read(i / 400, turn, s);
+          uncovered = Math.max(uncovered, s.cover - before);
+        }
+        if (s.cover >= 0.5) missing++;
+      }
+      expect(missing).toBe(0);
+      expect(uncovered).toBe(0);
+    }
+  });
+
+  it('staggers the groups across the brow and layers the hair over the shoulders', () => {
+    for (const style of [HAIR.tousled, HAIR.mop]) {
+      const [shell] = shells(style);
+      if (shell === undefined) throw Error('Missing fringe');
+      // Several millimetres of variation across the brow, before the
+      // individual tips. A tight row of short teeth still looks ruler-straight.
+      const { fringe, fray } = shell.locks;
+      const tips = Array.from({ length: 31 }, (_, i) => fray * (fringe?.((i - 15) / 100) ?? 1));
+      expect(Math.max(...tips) - Math.min(...tips)).toBeGreaterThan(6);
+    }
+    const [wave] = shells(HAIR.wavy);
+    const end = wave?.locks.end;
+    if (end === undefined) throw Error('Missing shoulder layers');
+    for (const side of [-1, 1]) {
+      const ends = Array.from({ length: 16 }, (_, i) => end(side * (0.25 + i / 100)));
+      expect(Math.min(...ends)).toBeLessThan(end(0));
+      expect(Math.max(...ends) - Math.min(...ends)).toBeGreaterThan(0.01);
+    }
+  });
+
+  it('carries the same locks around the back of the head across the atlas seam', () => {
+    for (const style of Object.values(HAIR)) {
+      for (const [layer, shell] of shells(style).entries()) {
+        if (shell.open === true) continue;
+        const read = strands(shell.locks, style.seed + layer * 31, 525, 190), a = sample(), b = sample();
+        let error = 0;
+        for (let i = 0; i <= 100; i++) {
+          read(i / 100, -0.5, a);
+          read(i / 100, 0.5, b);
+          error = Math.max(error, Math.abs(a.cover - b.cover), Math.abs(a.high - b.high), Math.abs(a.tone - b.tone), Math.abs(a.shade - b.shade));
+        }
+        expect(error).toBeLessThan(1e-7);
+      }
+    }
+  });
+
+  it('bends loose tips at their cut height and faces them along the curve at that height', () => {
+    // A flared shell 100 mm deep, with radius 50 + 50 v². The tips end
+    // halfway between rows 7 and 8, where the outward normal slopes up by
+    // 0.625. Their neck weight increases linearly with depth.
+    const cut = 0.625;
+    const shell: Shell = {
+      rows: 12, cols: 16, share: 32, rough: 0,
+      locks: { wide: 8, long: 60, lift: 0.5, fray: 0, end: () => cut },
+      at: (v, turn) => {
+        const r = 50 + 50 * v * v, angle = 2 * Math.PI * turn;
+        return [r * Math.sin(angle), -100 * v, r * Math.cos(angle)];
+      },
+      hold: (p) => {
+        const neck = Math.max(0, Math.min(1, -10 * p[1]));
+        return { bone: [B.head, B.neck, 0, 0], share: [1 - neck, neck, 0, 0] };
+      },
+    };
+    const { meshes } = hairPart([shell], 31, [0, 0, 0], 1, 0);
+    expect(meshes).toHaveLength(3);
+    for (const mesh of meshes.slice(0, 2)) {
+      let tips = 0;
+      for (let i = 0; i * 3 < mesh.position.length; i++) {
+        if (mesh.kind[4 * i + 3] !== 5 || mesh.chart[2 * i + 1] !== 65535) continue;
+        const depth = -10 * (mesh.position[3 * i + 1] ?? NaN), up = (mesh.normal[4 * i + 1] ?? NaN) / 32767;
+        expect(Math.abs(depth - cut)).toBeLessThan(0.02);
+        expect(Math.abs(up - cut / Math.hypot(1, cut))).toBeLessThan(0.002);
+        expect(mesh.bone[4 * i + 1]).toBe(B.neck);
+        expect(Math.abs((mesh.weight[4 * i + 1] ?? NaN) - depth * 255)).toBeLessThan(0.51);
+        tips++;
+      }
+      expect(tips).toBeGreaterThan(0);
+    }
+  });
+});

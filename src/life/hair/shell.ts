@@ -47,6 +47,7 @@ interface Web {
   readonly points: Float64Array;
   readonly normals: Float64Array;
   readonly across: number;
+  readonly length: number;
 }
 
 export function hairPart(shells: readonly Shell[], seed: number, eyes: V3, scale: number, layer: number): Part {
@@ -78,14 +79,30 @@ export function hairPart(shells: readonly Shell[], seed: number, eyes: V3, scale
       }, every);
       // Hairs that have come loose stand over the rest and break its outline.
       if (bald !== undefined || every === 4) return;
-      const stray = (row: number, col: number): V3 => {
-        const p = read(web.points, row, col), n = read(web.normals, row, col), v = row / shell.rows, turn = turnOf(shell, col) + 0.5;
-        const off = (0.8 + 7.5 * field(seed + i * 31 + 25, turn * 9, v * 4, 9)) * k * step(0.03, 0.3, v) * (1 - 0.4 * step(0.85, 1, v));
-        return [p[0] + n[0] * off, p[1] + n[1] * off, p[2] + n[2] * off];
+      // addGrid asks for each attribute separately. Sample the shortened
+      // strand once so its facing, offset and the bones bending it agree.
+      interface Tip { key: number; position: V3; normal: V3; hold: Hold }
+      let last: Tip | undefined;
+      const stray = (row: number, col: number): Tip => {
+        const key = row * web.across + col;
+        if (last?.key === key) return last;
+        // Loose hairs follow the actual cut too. The mesh extends past the
+        // ends, particularly over the ears and at the front of a short cut.
+        const { locks } = shell, turn = turnOf(shell, col), v = row / shell.rows;
+        const cut = (locks.end?.(turn) ?? 1) - 0.44 * locks.fray * (locks.fringe?.(turn) ?? 1) / web.length;
+        const at = row * Math.max(0, cut), low = Math.floor(at), high = Math.min(shell.rows, low + 1), f = at - low;
+        const p = read(web.points, low, col), q = read(web.points, high, col);
+        const a = read(web.normals, low, col), b = read(web.normals, high, col);
+        const x = a[0] + f * (b[0] - a[0]), y = a[1] + f * (b[1] - a[1]), z = a[2] + f * (b[2] - a[2]), l = Math.hypot(x, y, z);
+        const normal: V3 = l > 1e-8 ? [x / l, y / l, z / l] : a;
+        const off = (0.6 + 6.2 * field(seed + i * 31 + 25, (turn + 0.5) * 9, v * 4, 9)) * k * step(0.03, 0.3, v) * (1 - 0.65 * step(0.85, 1, v));
+        const position: V3 = [p[0] + f * (q[0] - p[0]) + normal[0] * off, p[1] + f * (q[1] - p[1]) + normal[1] * off, p[2] + f * (q[2] - p[2]) + normal[2] * off];
+        last = { key, position, normal, hold: shell.hold?.(position) ?? skull };
+        return last;
       };
       addGrid(out, {
         rows: shell.rows + 1, cols: web.across, closed: shell.open !== true, flip: false, slot: SLOT.hair, sheet: layer, loose: true,
-        position: stray, normal: (a, b) => read(web.normals, a, b), hold: (a, b) => shell.hold?.(read(web.points, a, b)) ?? skull, shade: () => 1,
+        position: (a, b) => stray(a, b).position, normal: (a, b) => stray(a, b).normal, hold: (a, b) => stray(a, b).hold, shade: () => 1,
         // None along the front edge, where the hair itself has thinned out: one alone would run down the cheek as a line of dots.
         ...(shell.open === true ? { skip: (_a: number, b: number) => b === 0 || b + every * 2 >= shell.cols } : {}),
       }, every * 2);
@@ -108,7 +125,7 @@ function weave({ shell }: Layer, seed: number, eyes: V3, k: number): Web {
       for (let c = 0; c < 3; c++) points[o + c] = ((smooth[o + c] ?? 0) + (normals[o + c] ?? 0) * lump) * k + (eyes[c] ?? 0);
     }
   facings(points, rows, across, closed, shell.pole, normals);
-  return { points, normals, across };
+  return { points, normals, across, length: measure(shell, 'down') };
 }
 
 /** Lays strands over a garment: they rest on it where they touch it, and lean out over the last few centimetres above that, as hair does that falls over a collar. */
@@ -149,11 +166,23 @@ function facings(p: Float64Array, rows: number, across: number, closed: boolean,
       out[o + 1] = facing[1];
       out[o + 2] = facing[2];
     }
+  // The two sides of a parting share the first row, in opposite directions.
+  // Give the joined surface a common facing before the locks rise on each side.
+  if (!closed) for (let j = 0; j < Math.floor(across / 2); j++) {
+    const a = j * 3, b = (across - 1 - j) * 3;
+    const x = (out[a] ?? 0) + (out[b] ?? 0), y = (out[a + 1] ?? 0) + (out[b + 1] ?? 0), z = (out[a + 2] ?? 0) + (out[b + 2] ?? 0);
+    const l = Math.hypot(x, y, z);
+    if (l > 1e-6) {
+      out[a] = out[b] = x / l;
+      out[a + 1] = out[b + 1] = y / l;
+      out[a + 2] = out[b + 2] = z / l;
+    }
+  }
 }
 
 function bakeLocks(sheet: Sheet, { shell, rect }: Layer, web: Web, seed: number): void {
   const { rows, cols } = shell, closed = shell.open !== true, strip = { rows: rows + 1, cols: web.across, closed, flip: false, ids: Int32Array.from({ length: (rows + 1) * web.across }, (_, i) => i) };
-  const length = measure(shell, 'down'), girth = measure(shell, 'round'), lock = strands(shell.locks, seed, girth, length), s: Strand = { high: 0, tone: 0, shade: 1, cover: 1, scalp: 0, own: 0 };
+  const girth = measure(shell, 'round'), lock = strands(shell.locks, seed, girth, web.length), s: Strand = { high: 0, tone: 0, shade: 1, cover: 1, scalp: 0, own: 0 };
   const facing = sampler(strip, web.normals);
   sheet.bake(rect, {
     rows, cols, closed, flip: false, at: sampler(strip, web.points),
@@ -165,10 +194,13 @@ function bakeLocks(sheet: Sheet, { shell, rect }: Layer, web: Web, seed: number)
     paint: (row, col, _p, into) => {
       const v = row / rows, turn = turnOf(shell, col);
       lock(v, turn, s);
-      into.raise = (shell.locks.lift * s.high) / 1000;
-      into.tint[0] = s.tone;
+      // At a whorl many columns converge on one point. Their grooves narrow
+      // and become shallower together so the crown has no radial cracks.
+      const spread = shell.pole === undefined ? 1 : step(0, 0.23, v);
+      into.raise = (shell.locks.lift * s.high * spread) / 1000;
+      into.tint[0] = 0.3 + (s.tone - 0.3) * spread;
       into.tint[1] = s.scalp;
-      into.shade = s.shade;
+      into.shade = 0.79 + (s.shade - 0.79) * spread;
       // Curls are too small to shine as one.
       into.tint[2] = shell.locks.curl === undefined ? 0 : 1;
       const from = shell.bald?.(turn);

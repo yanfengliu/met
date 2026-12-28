@@ -61,28 +61,44 @@ function beads(seed: number, u: number, v: number, n: number): number {
   return Math.min(1, Math.sqrt(best));
 }
 
-/** Folds noise so that locks are broad and what parts them is narrow. */
-const crease = (t: number): number => Math.min(1, 1.7 * Math.abs(2 * t - 1)) ** 0.75;
-
 /** The hair of one surface, `girth` millimetres round and `length` from root to end; `turn` runs from −0.5 to 0.5. */
 export function strands(locks: Locks, seed: number, girth: number, length: number): (v: number, turn: number, into: Strand) => Strand {
   const n = (wide: number): number => Math.max(3, Math.round(girth / wide));
-  const broad = n(locks.wide), mid = n(locks.wide * 0.4), fine = n(3.2), warp = n(locks.wide * 2.6), ends = n(locks.wide * 0.55), curls = n(locks.curl ?? 9);
+  const broad = n(locks.wide * 1.4), mid = n(locks.wide * 0.52), fine = n(2.4), warp = n(locks.wide * 3.1), curls = n(locks.curl ?? 9);
+  // Each atlas column has one end. A moving crease used to cut a second
+  // hole in the same lock and leave an isolated tip on the forehead.
+  const ends = new Map<number, number>();
+  const endOf = (turn: number): number => {
+    const known = ends.get(turn);
+    if (known !== undefined) return known;
+    const round = turn + 0.5, group = field(seed + 5, round * broad, 0.4, broad);
+    const tuft = field(seed + 6, round * mid + group, 0.2, mid);
+    const tip = field(seed + 7, round * fine + tuft, 0, fine);
+    const trim = locks.fray * (locks.fringe?.(turn) ?? 1) * (0.13 + 0.39 * group + 0.22 * tuft + 0.18 * tip);
+    const end = length * (locks.end?.(turn) ?? 1) - trim;
+    ends.set(turn, end);
+    return end;
+  };
   return (v, turn, into) => {
-    const s = v * length, round = turn + 0.5, at = round + (locks.lean?.(v, turn) ?? 0) / girth + ((field(seed + 1, round * warp, s / (locks.long * 0.9), warp) - 0.5) * locks.wide * 1.1) / girth;
-    const b = field(seed + 3, at * mid, s / (locks.long * 0.75), mid), c = field(seed + 4, at * fine, s / (locks.long * 0.9), fine);
-    if (locks.curl === undefined) into.high = 0.44 * crease(field(seed + 2, at * broad, s / locks.long, broad)) + 0.34 * crease(b) + 0.22 * c;
+    // The large bends carry the smaller locks with them. Neighbours part and
+    // reunite, and the fine strands run a little across the edge of a lock.
+    const s = v * length, run = s / locks.long, round = turn + 0.5;
+    const bend = field(seed + 1, round * warp, run * 0.7, warp) - 0.5;
+    const at = round + ((locks.lean?.(v, turn) ?? 0) + bend * locks.wide * 0.92) / girth;
+    const a = field(seed + 2, at * broad, run * 0.78, broad);
+    const b = field(seed + 3, at * mid + 0.65 * a, run + 0.31, mid);
+    const c = field(seed + 4, at * fine + 0.72 * b + 0.42 * a, run * 1.45, fine);
+    const groove = 1 - step(0.01, 0.25, Math.abs(b - 0.44));
+    if (locks.curl === undefined) into.high = 0.31 + 0.34 * a + 0.19 * b + 0.16 * c - 0.27 * groove;
     else into.high = 1 - 0.75 * beads(seed + 2, at * curls, s / locks.curl, curls) - 0.25 * beads(seed + 3, at * curls * 2, (s * 2) / locks.curl, curls * 2);
-    into.tone = Math.min(1, Math.max(0, 0.02 + 0.55 * c + 0.12 * b + 0.2 * v));
-    into.shade = 0.62 + 0.38 * into.high;
+    into.tone = Math.min(1, Math.max(0, 0.17 * v + 0.57 * c + 0.22 * b - 0.08 * groove));
+    into.shade = 0.64 + 0.34 * into.high + 0.08 * (c - 0.5);
     into.own = c;
     const part = locks.parting?.(v, turn) ?? 0;
     into.high *= 1 - part;
     into.shade *= 1 - 0.15 * part;
     into.scalp = part;
-    // Locks end in points: what parts them reaches farther up than their middles.
-    const left = length * ((locks.end?.(turn) ?? 1) - v), end = locks.fray * (locks.fringe?.(turn) ?? 1) * (0.75 * field(seed + 5, at * ends, s / (locks.long * 2), ends) + 0.35 * (1 - crease(b)) + 0.12 * c);
-    into.cover = step(end - 1.4, end + 1.4, left + (locks.fray <= 0 ? 9 : 0));
+    into.cover = locks.fray > 0 ? step(-1.9, 1.9, endOf(turn) - s) : 1;
     return into;
   };
 }
