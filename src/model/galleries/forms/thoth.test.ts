@@ -48,6 +48,28 @@ function section(left: number, right: number, v: number): { start: number; end: 
   return runs;
 }
 
+it('beds the broken underside of the neck into the stone and retains the raised profile above it', () => {
+  // The neck ends on a diagonal. Below it only the 0.004 H roughness of the face can stand proud.
+  const face = size.d / 2 - 0.02 * size.h;
+  let below = 0;
+  for (let i = 0; i < p.length; i += 3) {
+    const x = p[i] ?? 0, y = p[i + 1] ?? 0;
+    if (x < 0.2 * size.w || y + 0.26 * (x - 0.339 * size.w) > 0.055 * size.h) continue;
+    expect((p[i + 2] ?? Infinity) - face).toBeLessThanOrEqual(0.004 * size.h);
+    below++;
+  }
+  expect(below).toBeGreaterThan(0);
+  for (const u of [0.81, 0.835, 0.86]) expect(raised(u, 0.112)).toBe(true);
+});
+
+it('keeps the roots of both arms level with the carved shoulder', () => {
+  // The unsupported end of either arm stood 20 mm proud. The shoulder is 12 to 16 mm high.
+  for (const [u, v] of [[0.105, 0.16], [0.205, 0.1]] as const) {
+    expect(raised(u, v, 0.025)).toBe(true);
+    expect(raised(u, v, 0.041)).toBe(false);
+  }
+});
+
 it('leaves bare stone between the curved bill and the arm', () => {
   for (const v of [0.42, 0.45]) {
     const runs = section(0.27, 0.41, v);

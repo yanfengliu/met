@@ -6,7 +6,7 @@
 import { I3, mix, noise, rotY } from '../../collection/sculpture/vec.js';
 import type { V3 } from '../../collection/sculpture/vec.js';
 import { Brush, flat, vine } from './brush.js';
-import type { Paint, V2 } from './cast.js';
+import { Cast, type Paint, type V2 } from './cast.js';
 import { board, turned } from './joint.js';
 import { lit, painted } from './palette.js';
 import { dims } from './seats.js';
@@ -137,9 +137,25 @@ const thoth: Maker = (cast, w, told) => {
     lid.curve(toned(p.skin, 0.67), [[0.159, 0.547], [0.185, 0.55 + sign * 0.015], [0.206, 0.55]], 0.004, 2);
   }
 
-  // Bury the ends of both wrists in the palms. The open hand fans out, the other holds the tilted vessel.
+  // Ease a sandstone carving into the block along a line in the face. Work in the
+  // block's own axes and tilt its normals by the inverse transpose of the shear.
+  const bed = (edge: V3, [dx, dy]: V2, span: number, depth: number, carve: (piece: Cast) => void): void => {
+    const piece = new Cast(p.skin, cast.fine), first = cast.count;
+    carve(piece);
+    const { p: points, n, shade, idx } = piece;
+    for (let k = 0; k < points.length; k += 3) {
+      const x = points[k] ?? 0, y = points[k + 1] ?? 0, nz = n[k + 2] ?? 0;
+      const t = Math.max(0, Math.min(1, ((x - edge[0]) * dx + (y - edge[1]) * dy) / span));
+      const sink = depth * (1 - t) ** 2 * (1 + 2 * t), slope = 6 * depth * t * (1 - t) / span;
+      cast.vertex(x, y, (points[k + 2] ?? 0) - sink,
+        (n[k] ?? 0) - dx * slope * nz, (n[k + 1] ?? 0) - dy * slope * nz, nz, shade[k / 3]);
+    }
+    for (const i of idx) cast.idx.push(first + i);
+  };
   const arm = (line: readonly V2[], r: readonly number[]): void => {
-    cast.stem(line.map(([u, v]) => P(u, v, 0.008)), r.map((q) => q * H), 11, { flat: 0.62 }, 5);
+    bed(P(line[0]?.[0] ?? 0, 0), [1, 0], 0.085 * H, 0.021 * H, (piece) => {
+      piece.stem(line.map(([u, v]) => P(u, v, 0.008)), r.map((q) => q * H), 11, { flat: 0.62 }, 5);
+    });
   };
   cast.stem([P(0.06, 0.106), P(0.16, 0.13), P(0.253, 0.095)], [0.1 * H, 0.12 * H, 0.08 * H], 12, { flat: 0.3 }, 4);
   arm([[0.1, 0.16], [0.22, 0.13], [0.3, 0.19], [0.36, 0.4], [0.423, 0.64]], [0.06, 0.055, 0.052, 0.045, 0.032]);
@@ -151,6 +167,7 @@ const thoth: Maker = (cast, w, told) => {
       cuff.stroke(toned(p.skin, 0.72), [[x - 0.018, y + 0.009], [x + 0.018, y - 0.009]], 0.005);
     }
   }
+  // Bury the ends of both wrists in the palms. The open hand fans out, the other holds the tilted vessel.
   for (const [u, v, lean] of [[0.43, 0.66, 0.02], [0.715, 0.67, -0.02]] as const) {
     cast.ball(P(u, v, 0.008), [0.039 * H, 0.055 * H, 0.022 * H], 10, 6);
     for (let i = 0; i < 4; i++) {
@@ -178,8 +195,12 @@ const thoth: Maker = (cast, w, told) => {
     const t = i / 4;
     ankh(mix(0.898, 0.936, t), mix(0.621, 0.406, t), 0.25, 0.69);
   }
-  // The king under it, a close cap on his head.
-  cast.put(P(0.839, 0.278), rotY(90), [0.00046 * H, 0.00149 * H, 0.00156 * H], () => { inner(cast, 'head @egypt ~bald on:none', told); });
+  // Follow the cut from the nape down to the throat, burying the broken underside.
+  bed(P(0.839, 0.05), [0.26, 1], 0.044 * H, 0.034 * H, (piece) => {
+    piece.put(P(0.839, 0.278), rotY(90), [0.00046 * H, 0.00149 * H, 0.00156 * H], () => {
+      inner(piece, 'head @egypt ~bald on:none', told);
+    });
+  });
 };
 
 /** A mat of reeds standing in a half round, dark teeth woven across it. */
