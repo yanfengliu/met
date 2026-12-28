@@ -8,7 +8,9 @@ import type { WebGLProgramParametersWithUniforms } from 'three';
 import { expect, it, vi } from 'vitest';
 
 import { noRenderer } from '../../build/testing.js';
+import { floorMirror } from '../floor-gloss.js';
 import { REPEATS, SHEETS, SIDE } from './dendur-atlas.js';
+import { dendurFloor, graniteStone } from './dendur-surface.js';
 import { templeStone } from './relief.js';
 
 vi.mock('./dendur-laid.js', async (original) => ({ ...await original<object>(), reliefDrawing: () => null }));
@@ -43,4 +45,26 @@ it('takes the slope along the wall in the world’s metres, whichever way round 
     expect(source, name).toContain(`lay = vec4(-${scale}, `);
   }
   expect(Object.keys(shader.uniforms).sort()).toEqual(['finishGrain', 'stoneGrain', 'templeRelief']);
+});
+
+it('shares one granite program while only the honed floor takes the room’s reflection', () => {
+  const floor = { ...ShaderLib.standard, uniforms: {} } as WebGLProgramParametersWithUniforms;
+  const split = { ...ShaderLib.standard, uniforms: {} } as WebGLProgramParametersWithUniforms;
+  dendurFloor.onBeforeCompile(floor, noRenderer);
+  graniteStone.onBeforeCompile(split, noRenderer);
+  expect(graniteStone.customProgramCacheKey()).toBe(dendurFloor.customProgramCacheKey());
+  expect(split.vertexShader).toBe(floor.vertexShader);
+  expect(split.fragmentShader).toBe(floor.fragmentShader);
+  expect(floor.uniforms['floorShine']).toBe(floorMirror.strength);
+  expect(split.uniforms['floorShine']).not.toBe(floorMirror.strength);
+  expect(split.uniforms['floorShine']?.value).toBe(0);
+  expect([graniteStone.roughness, dendurFloor.roughness]).toEqual([0.72, 0.4]);
+  expect(split.vertexShader).toContain('instanceMatrix');
+  // Both stones still reflect the temple and gate. The room's own images are behind a separate switch.
+  expect(split.fragmentShader).toMatch(/#define\s+fieldMirrored\s+glossSeen\s+#include\s+<lights_fragment_maps>/);
+  expect(split.fragmentShader).toMatch(/if\s*\(\s*floorShine\s*>\s*0[^}]*floorMirrored\(/);
+  for (const shader of [split, floor]) {
+    expect(shader.uniforms['floorFine']).toBe(floorMirror.fine);
+    expect(shader.uniforms['floorCoarse']).toBe(floorMirror.coarse);
+  }
 });

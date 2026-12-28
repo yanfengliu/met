@@ -378,7 +378,19 @@ export function dressed<T extends MeshStandardMaterial>(material: T, mineral: Mi
 }
 
 /** Sawn and split granite, and the honed floors: the stones' own colours, so white. The floor's shine is told by its reflection of the glass wall in P4 and #13. */
-export const graniteStone = mirroring(dressed(new MeshStandardMaterial({ name: 'rn-dendurGranite', color: '#ffffff', vertexColors: true, roughness: 0.72 }), 'granite'));
-export const dendurFloor = polished(mirroring(dressed(new MeshStandardMaterial({ name: 'rn-dendurFloor', color: '#ffffff', vertexColors: true, roughness: 0.4 }), 'granite')));
+function graniteMaterial(name: string, roughness: number): MeshStandardMaterial {
+  const stone = new MeshStandardMaterial({ name, color: '#ffffff', vertexColors: true, roughness });
+  return polished(mirroring(dressed(stone, 'granite')));
+}
+export const graniteStone = graniteMaterial('rn-dendurGranite', 0.72);
+export const dendurFloor = graniteMaterial('rn-dendurFloor', 0.4);
+
+// Share the floor's program. The split stone still mirrors the temple and gate, but only the honed floor takes the room's reflected picture.
+const dressGranite = graniteStone.onBeforeCompile.bind(graniteStone);
+graniteStone.onBeforeCompile = (shader, renderer) => {
+  dressGranite(shader, renderer);
+  shader.uniforms['floorShine'] = { value: 0 };
+};
+
 /** The back wall's limestone. */
 export const dendurAshlar = dressed(new MeshStandardMaterial({ name: 'rn-dendurAshlar', color: '#ffffff', vertexColors: true, roughness: 0.88 }), 'ashlar');
