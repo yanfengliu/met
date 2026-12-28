@@ -100,7 +100,17 @@ The photographs below are The Met’s public-domain collection images, viewed at
 
 The glazed hoods take their exposed green edge, slim base channel and clear frontal view from [P7](interior-images.md), especially the standing armour crop. Their 5 mm edge and 14 mm track are estimates. The deck under a work has a narrow dark rebate and a soft contact shadow estimated from the bottom 3% of the object. This concentrates the shadow under the foot of a vessel while leaving its handles in the light.
 
-The Egyptian galleries' works without samples are drawn as the kind of thing each is, on the record's mean colour: facsimiles, square coffins, stelae and carved blocks, papyri and a painted shroud (`src/model/egypt/tomb-painting.ts`). Their signs and figures are invented, and no papyrus shows its own text. The spot on every work falls with the room's light where a room is dimmer than most (`src/model/galleries/work-light.ts`): in the draft light most Egyptian galleries have a tenth to a fifth of the light of the others.
+In the Egyptian galleries a drawing in the colours of the record stands in for missing samples of facsimiles, square coffins, stelae, carved blocks and papyri (`src/model/egypt/tomb-painting.ts`). Their signs and figures are invented, and no papyrus shows its own text. The spot on every work falls with the room's light where a room is dimmer than most (`src/model/galleries/work-light.ts`): in the draft light most Egyptian galleries have a tenth to a fifth of the light of the others.
+
+### Three falcons and a portrait in Gallery 138
+
+The Met’s public domain photographs show three different supports. The dimensions below include what survives. The division between bird and support, the turn of the beak and the colours of worn metal are estimates. The two boxes are closed in the model.
+
+- The [gilded bird, 41.160.107](https://www.metmuseum.org/art/collection/search/552436), stands on a rectangular plate on a long shrine. Together they measure 17 cm long, 4.2 cm wide and 10.5 cm high.
+- The [second bird, 15.6.2](https://www.metmuseum.org/art/collection/search/552456), has a plate that narrows under the tail. Bird and sealed box measure 12.4 cm long, 4.5 cm wide and 12.2 cm high.
+- The [third, 04.2.456](https://www.metmuseum.org/art/collection/search/570717), measures 9.1 cm long, 3.8 cm wide and 13.2 cm high. It rests on the toes and tail. Its original support is uncertain.
+
+The [portrait on linen](painted-works.md#the-portrait-on-linen) stands on a wider plinth to support its full recorded size. The frame stands on the bottom rail and the back shows across the room.
 
 ### The earthenware lion in Gallery 704
 
@@ -132,7 +142,7 @@ For the view across a room, `far.ts` finds a small set of shapes shared by many 
 
 The open books and mounted pages suggest the rhythm of script with short tapered marks. The layout, illustrations and paper tint are estimates. There is no transcription. The Manises dish and the other tin-glazed plates have one slope from the well to the rim. Long chords over the previous change of slope hid portions of the drawings in the glaze.
 
-A picture without a usable sample gets a new drawing from `src/model/galleries/painted/`. The title suggests the subject, and the date and medium guide the marks. A helper paints these drawings into the same atlas as the sampled pictures. They indicate the kind of picture that hangs there. See [Drawings for the gallery walls](painted-works.md) for the references and estimates behind 62 of them.
+A picture without a usable sample gets a new drawing from `src/model/galleries/painted/`. The title suggests the subject, and the date and medium guide the marks. A helper paints these drawings into the same atlas as the sampled pictures. They indicate the kind of picture that hangs there. See [Drawings for the gallery walls](painted-works.md) for the references and estimates behind 72 of them.
 
 Run `npm run met-forms` offline after changing the records, descriptions or makers. It regenerates `lines.ts`, `far-works.ts`, `far-shapes.ts`, `far-tones.ts` and `case-prints.ts` in `src/model/galleries/forms/`. Then run `npm run met-place` for the affected galleries and run the gallery tests. Check the hand-placed Egyptian rooms separately when a work’s footprint changes.
 
@@ -141,6 +151,8 @@ For the shadow at the foot of a work in glass, `scripts/forms/case-footprint.ts`
 The 65 descriptions in `scripts/forms/extra.ts` use the Met records themselves. The six arms on Durga (38583), the animals on the base of the Benin court figure (316582), the outlines of the glass panels and the poses of the Degas bronzes are interpretations. The model displays both scallop dishes (200354) side by side in a space 268 mm wide. For the snuffbox (207075) the model treats 5 mm as the lid thickness and allows an estimated 40 mm for the closed case.
 
 ## Close studies
+
+The [linen portrait](painted-works.md#the-portrait-on-linen) uses the seventh layer of the texture. The worker draws it at 384 × 384 from the marks in `src/model/galleries/painted/shroud.ts`. The six sampled pictures have their own source checks.
 
 The six sources below are The Met's CC0 Open Access images at the URLs in the catalogue. The files served on 2026-12-22 have different bytes from the original cached files. They have the same dimensions and subject. The sampler pins each new digest independently, checks its dimensions, and records the catalogue digest beside it. The test compares the interior of the new field to the earlier catalogue's 8 × 8 means. To reproduce the data, save the six files by numeric object ID with a .jpg extension under an ignored directory and run `node scripts/met-studies.ts <directory>`. It uses the installed headless Chrome and writes only after all six inputs pass.
 

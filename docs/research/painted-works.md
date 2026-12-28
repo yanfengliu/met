@@ -1,6 +1,14 @@
 # Drawings for the gallery walls
 
-These 71 works lack usable colour grids here. The object numbers, sheet sizes and titles come from [The Met's catalogue data](https://github.com/metmuseum/openaccess) under CC0. The drawings in [painted](../../src/model/galleries/painted/) are original interpretations. They use the shape of the support, the subject, and indications of colour or grouping from texts and some small public previews. The exact palette, figures, spacing, ornament and handling are estimates. No reference image from this list was saved, sampled, traced or put into the model. Image rights stay with the respective owners. The catalogue numbers link to the individual credits.
+These 72 works lack usable colour grids here. The object numbers, sheet sizes and titles come from [The Met's catalogue data](https://github.com/metmuseum/openaccess) under CC0. The drawings in [painted](../../src/model/galleries/painted/) are original interpretations. They use the shape of the support, the subject, and indications of colour or grouping from texts, public previews and the public domain photograph below. The exact palette, figures, spacing, ornament and handling are estimates. No reference image from this list was saved, sampled, traced or put into the model. Image rights stay with the respective owners. The catalogue numbers link to the individual credits.
+
+## The portrait on linen
+
+The [public domain photograph](https://collectionapi.metmuseum.org/api/collection/v1/iiif/547287/2222614/main-image) shows a young man holding leaves, a small falcon on either side of his face, a column of figures to his right and a torn lower edge. The Met gives the painted linen as 100.6 × 69 cm and the frame as 109.2 × 81.3 × 3.2 cm. The species of the leaves is uncertain. The worker draws the portrait at 128 × 128 and again at 384 × 384 so the painted eyes and torn threads stay distinct at close range. The drawing estimates the surviving edges, tunic folds and painted marks. The 21 mm timber rails, the 14 mm recess, the backing and the way the frame stands on its plinth are estimates.
+
+| Gallery | Catalogue record | Artist or workshop | What to look for in the model |
+| --- | --- | --- | --- |
+| 138 | [Fragmentary Shroud with a Bearded Young Man · 547287](https://www.metmuseum.org/art/collection/search/547287) | Egypt, Roman Period, 120–150 CE | The grey around the face, two birds and the losses through the sleeve |
 
 ## Album leaf and designs
 
