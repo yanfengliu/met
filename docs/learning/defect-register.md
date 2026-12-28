@@ -10,6 +10,8 @@ The reader now brings the phone into view. Each eye turns toward it from its own
 
 **Check.** In `src/life/`, the tests of eyes, grip and seat contact use the posed hand and face. The tests of spacing and permission exercise the edge of a crossing during braking and after an encounter. Open `?shot=1&seed=31&life=1&step=381&cam=5.65,2.10,21.06,5.52,1.39,17.36` in a still capture. Look across the seated group for fingers cutting through the stone and a phone held below its owner's line of sight. Check the profile as well. Watch a photograph being taken from behind and in front. At conversation distance inspect the gaze and the light under the eyelids. See [the visitor checks](../work/36_first-steps-inside/reviews/18_implementation.md).
 
+The next pass found a different failure in close conversation. A change of gaze kept the old direction but could drop the old convergence in a single frame. The test now checks the eye positions through a turn, a pause and a restart. Finger contact tests cover the relaxed hand and the grip separately. A tenth item of clothing could also disappear at the last drawing slot. Check a visitor with sunglasses and hair from both sides of a change of distance. See [the close views](../work/36_first-steps-inside/reviews/19_implementation.md).
+
 ## Five granite stands could be drawn as plaster (2026-12-28)
 
 Eight plaster stands and five granite stands asked for the same program with two different shaders. The one the camera or the opening requested first won. In the ordinary opening this left the base of the Milmore Memorial and the stand of *Ruth Gleaning* with almost flat faces. The stand shader now chooses the finish from the material. The indoor granite has its grain, without the joints or weathering of the front steps.

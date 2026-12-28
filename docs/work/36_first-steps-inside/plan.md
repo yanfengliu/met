@@ -362,9 +362,19 @@ The owner asked for more realistic people and named SF, Airport and Night City. 
 
 Use seed 31 and step 381, camera `5.65,2.10,21.06,5.52,1.39,17.36` looking down at the family or `5.62,1.73,25.60,4.84,1.4,26.95` looking across to the photographer. At 6a78ead the eyes and phone agree, the free palm meets the step, hair follows the head and the sleeves bend from the seam. The crowd test checks braking and fairness at the crossing. See [review 18](reviews/18_implementation.md) for the paired measurements and remaining problems. The conversation on the steps, the fingers at rest and a patch of grey hair above the ear deserve closer inspection.
 
+### Visitors in conversation
+
+At 68bccc9 a speaker looks towards the listener and smiles through the reply. Check a seated pair from the side at `?shot=1&life=1&seed=31&step=366&cam=-11.70,3.92,11.73,-11.5,3.52,10.54`. Also inspect the grey hair over the ear, the ends of the fingers at rest and the two lenses on the back of the phone at step 381. [Review 19](reviews/19_implementation.md) records the hand and face checks and where the eye can still jump between acts.
+
+The final field at d3e1770 traces 2,716,291 triangles and 579,906 probes with 224 rays, six bounces and twenty threads. In `tmp/delivery/bake102.log` the median field over checked rays is 1.04 on the front, 1.07 in the vestibule and hall and 1.06 in the galleries.
+
+### Browser checks during the opening
+
+At 68bccc9 all 1,936 unit checks, type checking, lint and the production build passed. Of 186 browser checks, 181 passed. A malformed door setting leaves control to the people crossing, the walk prompt appears before the whole scene is ready and the plaza needs the same people for both views of the section cut. At ac8b2aa all three have focused checks. See [review 20](reviews/20_implementation.md).
+
 ## Outcome
 
-The windows, cases, portrait, relief, camera, bake, plaza and first visitor changes through 6a78ead are on main. The published version is 8fbe2b3. The final lighting and verification of this release are open. The daylit arch and the first usable frame still miss their original targets.
+The visitor work, gallery models and full lighting bake are on main. The published version is 8fbe2b3. The staircase and gallery tour timed out on the last full run. The daylit arch and the first usable frame still miss their original targets.
 
 ## Resuming
 
