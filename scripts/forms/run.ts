@@ -64,6 +64,15 @@ const HEED: Readonly<Record<string, number>> = { being: 3.4, piece: 1.3, pot: 1,
 /** Pixels to a metre at a metre, on a page 1080 high. */
 const PIXELS = 1304;
 
+/** A falcon reads as a wedge without its high crown and thin legs. Keep the double crowns until the longest side
+ * is about twelve pixels high or wide at 1080p, subject to the same room limit. */
+function drawingDistance(s: Set): number {
+  const reach = reachOf(s.size);
+  if (!s.words.startsWith('bird falcon double-crown ')) return reach;
+  const { w, h, d } = s.size;
+  return Math.min(18, Math.max(reach, Math.round(10 * PIXELS * Math.max(w, h, d) / 12) / 10));
+}
+
 export function works(set: readonly Set[], outlines: readonly Outline[]): Work[] {
   return set.flatMap((s, i): Work[] => {
     const outline = outlines[i], family = familyOf(s.words), reach = judgingDistance(s.size), high = (PIXELS * s.size.h) / reach, wide = (PIXELS * Math.max(s.size.w, 0.6 * s.size.d)) / reach;
@@ -84,7 +93,7 @@ export function written(set: readonly Set[], shapes: readonly Far[], of: readonl
     mine.forEach((i, j) => { first[i] = hexOf(colours[j]?.first ?? [0.2, 0.2, 0.2]); seconds[i] = colours[j]?.second ?? [0.2, 0.2, 0.2]; const s = shown[j]; if (s) looks[i] = s; });
   });
   const { list, of: second } = listed(seconds, set.map((s) => Math.sqrt(s.size.h * Math.max(s.size.w, s.size.d))));
-  const rows = set.map((s, i) => [s.id, of[i] ?? 0, s.size.w, s.size.h, s.size.d, first[i] ?? '888888', second[i] ?? 0, Math.round(100 * (looks[i]?.rough ?? 0.6)), Math.round(100 * (looks[i]?.metal ?? 0)), s.triangles, reachOf(s.size)].join(' '));
+  const rows = set.map((s, i) => [s.id, of[i] ?? 0, s.size.w, s.size.h, s.size.d, first[i] ?? '888888', second[i] ?? 0, Math.round(100 * (looks[i]?.rough ?? 0.6)), Math.round(100 * (looks[i]?.metal ?? 0)), s.triangles, drawingDistance(s)].join(' '));
   const lines = set.map((s) => [s.id, (s.told.sample ?? '#888888').slice(1), s.told.turn ?? 0, s.told.grow ?? 1, s.told.fine ?? 1, s.words].join(' '));
   const prints = casePrints(set, new Set(GALLERY_OBJECTS.filter((e) => e.display === 'vitrine').map((e) => e.id)));
   if (lines.some((l) => /[;`\\]|\$\{/.test(l))) throw new Error('A line holds a mark that the table parts its works by.');

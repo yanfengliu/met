@@ -7,6 +7,7 @@ import type { Kind } from './beast.js';
 import { bellLion } from './bell-lion.js';
 import { Brush, flat } from './brush.js';
 import type { Cast, Paint } from './cast.js';
+import { falconOffering } from './falcon.js';
 import { board, scroll, turned } from './joint.js';
 import { lit, painted, paintOf, PLAIN_DARK } from './palette.js';
 import { dims } from './seats.js';
@@ -24,6 +25,10 @@ const beak: Maker = (cast, w, told) => { const p = paintsOf(w, told, 'bronze'); 
 const bird: Maker = (cast, w, told) => {
   const kind = w.one(['falcon', 'swan', 'duck', 'dove', 'cock', 'eagle', 'parrot', 'crane', 'owl'] as const, 'falcon'), p = paintsOf(w, told, 'bronze'), dark = p.dark ?? cut(p.skin, 0.5), eye = (x: number, y: number, z: number, r: number): void => { for (const s of [-1, 1]) cast.as(dark, () => { cast.ball([s * x, y, z], [r, r, r], 7, 5); }); };
   cast.use(p.skin);
+  if (kind === 'falcon' && w.has('double-crown')) {
+    falconOffering(cast, w.one(['plate', 'shrine', 'free'] as const, 'free'), p.gilt);
+    return;
+  }
   const wing = (o: V3, s: number, l: number, h: number): void => { cast.stem([[o[0], o[1], o[2] + l * 0.3], [o[0] + s * h * 0.12, o[1] + h * 0.1, o[2]], [o[0] + s * h * 0.02, o[1] + h * 0.02, o[2] - l * 0.6], [o[0] - s * h * 0.05, o[1], o[2] - l * 0.8]], [h * 0.3, h * 0.4, h * 0.24, h * 0.04], 10, { front: [0, 1, 0], flat: 0.32 }, 3); for (let i = 0; i < 4; i += 1) cast.as(cut(p.skin, 0.72), () => { cast.stem([[o[0] + s * h * 0.13, o[1] + h * (0.2 - 0.13 * i), o[2] - l * 0.05], [o[0] + s * h * 0.1, o[1] + h * (0.16 - 0.1 * i), o[2] - l * 0.45]], [0.006, 0.004], 4); }); };
   switch (kind) {
     case 'swan': case 'duck': { cast.stem([[0, 0.12, 0.28], [0, 0.13, 0.12], [0, 0.15, -0.12], [0, 0.22, -0.34]], [0.06, 0.14, 0.15, 0.03], 16, { front: [0, 1, 0], flat: 1.15 }, 4); const up = kind === 'swan' ? 1 : 0.5; cast.stem([[0, 0.14, 0.24], [0, 0.14 + 0.18 * up, 0.33], [0, 0.14 + 0.36 * up, 0.25], [0, 0.14 + 0.5 * up, 0.27], [0, 0.14 + 0.5 * up, 0.35]], [0.07, 0.042, 0.034, 0.042, 0.04], 10, { front: [1, 0, 0] }, 4); cast.as(p.white ?? cut(p.skin, 0.6), () => { cast.stem([[0, 0.14 + 0.49 * up, 0.37], [0, 0.12 + 0.48 * up, 0.46]], [0.026, 0.012], 7, { front: [0, 1, 0], flat: 0.5 }); }); eye(0.034, 0.155 + 0.5 * up, 0.33, 0.008); for (const s of [-1, 1]) wing([s * 0.12, 0.18, 0.02], s, 0.4, 0.22); break; }
