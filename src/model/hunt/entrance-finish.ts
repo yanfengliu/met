@@ -14,19 +14,20 @@ export function agedBronze<T extends MeshStandardMaterial>(metal: T, moving: boo
   metal.roughness = .43;
   metal.onBeforeCompile = (shader) => {
     shader.uniforms['patina'] = { value: grainTile() };
+    shader.uniforms['movingLeaf'] = { value: moving };
     shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvJoinery = position;');
-    shader.fragmentShader = varying + 'uniform sampler2D patina;\n' + shader.fragmentShader
+    shader.fragmentShader = varying + 'uniform sampler2D patina;\nuniform bool movingLeaf;\n' + shader.fragmentShader
       .replace('#include <color_fragment>', /* glsl */ `
         #include <color_fragment>
         vec3 p = vJoinery;
         vec2 grainAt = vec2(p.x + p.z * .61, p.y);
         vec3 oxide = texture(patina, grainAt * vec2(2.8, .9)).rgb;
         float brush = texture(patina, grainAt * vec2(7., .58)).b - .5;
-        float grip = ${moving ? 'smoothstep(.039, .064, abs(p.z + .07))' : '0.'};
+        float grip = movingLeaf ? smoothstep(.039, .064, abs(p.z + .07)) : 0.;
         // Dark like the leaves, and rubbed where hands take hold.
         float buff = grip * (1. - smoothstep(.05, .13, abs(p.y - .89)));
         float polished = .1 * grip + .24 * buff;
-        float low = ${moving ? '1. - smoothstep(.17, .23, p.y)' : '0.'};
+        float low = movingLeaf ? 1. - smoothstep(.17, .23, p.y) : 0.;
         vec3 zinc = vec3(.046, .064, .058);
         vec3 dark = mix(diffuseColor.rgb, zinc, smoothstep(.49, .88, oxide.r) * .46);
         diffuseColor.rgb = mix(dark, vec3(.42, .254, .102), polished) *
@@ -37,7 +38,7 @@ export function agedBronze<T extends MeshStandardMaterial>(metal: T, moving: boo
         roughnessFactor = clamp(.47 + .047 * (oxide.g - .45) + .03 * brush - .25 * polished, .18, .58);
       `);
   };
-  return sheenOfAvenue(metal, moving ? 'met-bronze-leaf' : 'met-bronze-reveal');
+  return sheenOfAvenue(metal, 'met-bronze-door');
 }
 
 /**

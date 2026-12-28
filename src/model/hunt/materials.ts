@@ -9,7 +9,7 @@
 import { Color, MeshStandardMaterial } from 'three';
 import type { Material } from 'three';
 
-import { sheenOfAvenue } from '../avenue-glass.js';
+import { AVENUE_WINDOW, sheenOfAvenue } from '../avenue-glass.js';
 import { surfaced } from '../finishes.js';
 import { polished } from '../floor-gloss.js';
 import { palette } from '../palette.js';
@@ -40,6 +40,9 @@ function shadowless<T extends Material>(material: T): T {
   material.userData['castShadow'] = false;
   return material;
 }
+
+/** Both lattices take the same dull reflection. Their colour, roughness and metalness are material uniforms. */
+const LATTICE = 'met-avenue-lattice';
 
 /**
  * How each pane of the entrance hangs, in GLSL: the doors stand 2.4 m apart (./arches.ts OPENINGS), each with two leaves under a light whose bar is at Y 6.8, and every pane leans by up to
@@ -80,11 +83,11 @@ export const hunt = Object.freeze({
    */
   doorLeafBronze: agedBronze(shadowless(named(palette.bronze, 'huntDoorLeafBronze')), true),
   /** The lunettes' lattices: bronze gone grey-brown in the weather, too dull to mirror the sky (Schneider 2019: lighter than the glass behind it, 0.13 of the sunlit stone with it). */
-  lunetteBronze: sheenOfAvenue(new MeshStandardMaterial({ name: 'huntLunetteBronze', color: new Color('#4a4640'), roughness: 0.62, metalness: 0.2 }), 'met-lunette-bronze'),
+  lunetteBronze: sheenOfAvenue(new MeshStandardMaterial({ name: 'huntLunetteBronze', color: new Color('#4a4640'), roughness: 0.62, metalness: 0.2 }), LATTICE),
   /** The front's railings, lamps and window bars: bronze painted or gone brown-black. */
-  latticeBronze: sheenOfAvenue(new MeshStandardMaterial({ name: 'huntLatticeBronze', color: new Color('#2b2724'), roughness: 0.58, metalness: 0.35 }), 'met-lattice-bronze'),
+  latticeBronze: sheenOfAvenue(new MeshStandardMaterial({ name: 'huntLatticeBronze', color: new Color('#2b2724'), roughness: 0.58, metalness: 0.35 }), LATTICE),
   /** The glass behind the lattices (./entrance-finish.ts): it reads near black in Schneider 2019, and grey over the doors, where the sky over 82nd Street stands in it. */
-  lunetteGlass: clearPane(named(palette.glassDark, 'huntLunetteGlass'), { key: 'met-lunette-pane' }),
+  lunetteGlass: clearPane(named(palette.glassDark, 'huntLunetteGlass'), AVENUE_WINDOW),
   /** The granite threshold before the doors, a skin over the hall's marble 4 mm proud of it: passable, so a walker's feet keep to the floor. */
   threshold: surfaced(passable(palette.granite, 'huntThreshold'), 'granite'),
   /** The lamps under the main cornice, unlit by day: cream glass (Schneider 2019, zoomed: pale yellow in the cornice's shade). */

@@ -54,6 +54,7 @@ const declarations = /* glsl */ `
 `;
 
 const inGlass = /* glsl */ `
+  uniform bool avenueUndimmed;
   // The Z of what the picture shows at uv.
   float avenueReach(vec2 uv) {
     return min(${f(eye[2])} + ${f(near * far)} / (${f(far)} - textureLod(avenueDepth, uv, 0.).r * ${f(far - near)}), 9000.);
@@ -95,7 +96,7 @@ function withPicture(shader: WebGLProgramParametersWithUniforms, more: string): 
 
 /** How a pane hangs. */
 export interface Pane {
-  /** The key of its program: one for each set of these. */
+  /** The program key depends on the film, tilt and second sheet. The mirror strength is a uniform. */
   readonly key: string;
   /** Its glass carries the entrance's film. */
   readonly film?: boolean;
@@ -107,11 +108,15 @@ export interface Pane {
   readonly undimmed?: boolean;
 }
 
+/** The windows and lunettes share the same glass program on each side. The doors have their own film and tilt. */
+export const AVENUE_WINDOW = { key: 'met-avenue-window' } as const;
+
 /** Makes `glass` a pane that mirrors the avenue where it looks east from the front; elsewhere, and from its own room, it stays what it was. */
 export function facesAvenue<T extends MeshPhysicalMaterial>(glass: T, { key, film = false, tilt = 'vec3(0.)', second = '0.', undimmed = false }: Pane): T {
   glass.customProgramCacheKey = () => key;
   glass.onBeforeCompile = (shader) => {
     withPicture(shader, inGlass);
+    shader.uniforms['avenueUndimmed'] = { value: undimmed };
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <lights_fragment_end>', /* glsl */ `
         #include <lights_fragment_end>
@@ -141,7 +146,7 @@ export function facesAvenue<T extends MeshPhysicalMaterial>(glass: T, { key, fil
         #endif
       `)
       .replace('#include <opaque_fragment>', /* glsl */ `
-        float avenueOwn = ${undimmed ? '1.' : 'avenueFace'};
+        float avenueOwn = avenueUndimmed ? 1. : avenueFace;
         float avenueVeil = 1. - (1. - diffuseColor.a) * (1. - avenueMirror) * mix(1., ${f(LEAVES)}, avenueFace);
         // Glass sends back no light of its own body to speak of; the tint of the palette's dark glass is for what one sees through it.
         outgoingLight = (outgoingLight - .85 * avenueFace * totalDiffuse) / mix(1., avenueVeil, avenueOwn);

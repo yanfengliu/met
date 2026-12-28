@@ -8,8 +8,9 @@
 import type { MeshStandardMaterial, Texture } from 'three';
 
 import { seededRandom } from '../lib/organic.js';
-import { NAVE_MID_Z, PIER_X } from './dims.js';
+import { MAIN, NAVE_MID_Z, PIER_X } from './dims.js';
 import { BAYS, NAVE_HALF, SPRING, WAY } from './hall-dims.js';
+import { DENTIL_ROW } from './hall-ways.js';
 
 /** Where the features lie across an archivolt, metres out from the intrados (./hall-arches.ts draws the profile to them). */
 export const ARCH_FACE = { bead: 0.419, carved: [0.87, 1], plainTo: 0.785 } as const;
@@ -231,35 +232,29 @@ export function hallTerrazzo<T extends MeshStandardMaterial>(material: T): T {
 }
 
 /** Floor mats: ribs a centimetre apart along the hall, matted and paler where most feet fall. */
-export function matRibs<T extends MeshStandardMaterial>(material: T): T {
+export const matRibs = <T extends MeshStandardMaterial>(material: T): T => hallPattern(material, 'ribs');
+
+/** On the low walls, the gaps between dentils lie in shade. Where a pixel holds several, give it their mean. */
+export const dentils = <T extends MeshStandardMaterial>(material: T): T => hallPattern(material, 'dentils');
+
+/** Both patterns use vertex colours over the same finish. Choose once per draw so the lighting program links only once. */
+function hallPattern<T extends MeshStandardMaterial>(material: T, pattern: 'ribs' | 'dentils'): T {
   const finish = material.onBeforeCompile.bind(material);
-  material.customProgramCacheKey = () => 'met-hall-mat';
+  const { pitch, wide } = DENTIL_ROW;
+  const foot = MAIN + DENTIL_ROW.foot;
+  const top = MAIN + DENTIL_ROW.top;
+  const share = 1 - wide / pitch;
+  material.customProgramCacheKey = () => 'met-hall-pattern';
   material.onBeforeCompile = (shader, renderer) => {
     finish(shader, renderer);
-    shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', /* glsl */ `
-      {
+    shader.uniforms['hallRibs'] = { value: pattern === 'ribs' };
+    shader.fragmentShader = 'uniform bool hallRibs;\n' + shader.fragmentShader.replace('#include <roughnessmap_fragment>', /* glsl */ `
+      if (hallRibs) {
         float ribAt = p.z / .0105;
         float ribNear = 1. - smoothstep(.18, .6, fwidth(ribAt));
         float tuft = stoneSeed(floor(vec2(p.x / .013, ribAt))) - .5;
         diffuseColor.rgb *= 1. + .5 * cloud + ribNear * (.62 * abs(fract(ribAt) - .5) - .16 + .22 * tuft);
-      }
-      #include <roughnessmap_fragment>`);
-  };
-  return material;
-}
-
-/**
- * A row of dentils too small to build: on upright faces between two heights the hollows between them, `pitch` apart from middle to middle, lie in shade.
- * Where a pixel holds several, their mean.
- */
-export function dentils<T extends MeshStandardMaterial>(material: T, { foot, top, pitch, wide }: { readonly foot: number; readonly top: number; readonly pitch: number; readonly wide: number }): T {
-  const finish = material.onBeforeCompile.bind(material);
-  const share = 1 - wide / pitch;
-  material.customProgramCacheKey = () => 'met-hall-dentils';
-  material.onBeforeCompile = (shader, renderer) => {
-    finish(shader, renderer);
-    shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', /* glsl */ `
-      {
+      } else {
         vec2 rowAt = p.zx / ${n(pitch)};
         vec2 rowWide = fwidth(rowAt);
         vec2 row = abs(vBuildingNormal.x) > abs(vBuildingNormal.z) ? vec2(rowAt.x, rowWide.x) : vec2(rowAt.y, rowWide.y);

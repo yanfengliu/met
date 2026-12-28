@@ -1,7 +1,6 @@
-/** The real materials should use the same two programs and one grain tile, but for the terrazzo's own: limestone and granite, which carry the front's weather, share one, and every other
- * finish the other, so that the weather's longer link holds up no other stone. Geometry with individual
- * sandstone blocks must avoid the limestone shader's synthetic mortar courses. */
-import { DataTexture, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, ShaderLib } from 'three';
+/** The palette shares two programs and one grain tile, apart from terrazzo's own tile. The entrance and Great Hall
+ * share programs where the shaders agree, keeping each material's own uniforms. */
+import { DataTexture, LinearMipmapLinearFilter, MeshPhysicalMaterial, MeshStandardMaterial, RepeatWrapping, ShaderLib } from 'three';
 import type { WebGLProgramParametersWithUniforms } from 'three';
 import { expect, it } from 'vitest';
 
@@ -9,8 +8,43 @@ import { noRenderer } from '../build/testing.js';
 
 import { grainTile, makeGrain, terrazzoTile } from './finish-grain.js';
 import { surfaced } from './finishes.js';
+import { hall } from './hunt/hall-materials.js';
+import { hunt } from './hunt/materials.js';
 import { palette } from './palette.js';
 import { siteMaterials } from './site/materials.js';
+
+function shaderOf(material: MeshStandardMaterial): WebGLProgramParametersWithUniforms {
+  const source = material instanceof MeshPhysicalMaterial ? ShaderLib.physical : ShaderLib.standard;
+  const shader = { ...source, uniforms: {} } as WebGLProgramParametersWithUniforms;
+  material.onBeforeCompile(shader, noRenderer);
+  return shader;
+}
+
+it('shares the entrance and hall programs without sharing the choice of finish', () => {
+  const pairs = [
+    [palette.glassDark, hunt.lunetteGlass, 'avenueUndimmed', 'avenueUndimmed ? 1. : avenueFace'],
+    [hunt.doorBronze, hunt.doorLeafBronze, 'movingLeaf', 'float grip = movingLeaf ?'],
+    [hall.low, hall.mat, 'hallRibs', 'if (hallRibs)'],
+    [hunt.latticeBronze, hunt.lunetteBronze, null, 'avenueFold(at, ray)'],
+    [hunt.doorGlass, hunt.doorLeafGlass, null, 'float behind ='],
+  ] as const;
+  const keys = new Set<string>();
+  for (const [first, second, choice, use] of pairs) {
+    const a = shaderOf(first);
+    const b = shaderOf(second);
+    const key = first.customProgramCacheKey();
+    keys.add(key);
+    expect(second.customProgramCacheKey(), second.name).toBe(key);
+    expect(b.vertexShader, second.name).toBe(a.vertexShader);
+    expect(b.fragmentShader, second.name).toBe(a.fragmentShader);
+    expect(a.fragmentShader, first.name).toContain(use);
+    if (choice !== null) {
+      expect(a.uniforms[choice]?.value, first.name).toBe(false);
+      expect(b.uniforms[choice]?.value, second.name).toBe(true);
+    }
+  }
+  expect(keys.size).toBe(pairs.length);
+});
 
 it('generates repeatable, nonuniform cloud, vein, fleck and fibre channels, filtered at distance', () => {
   const tile = grainTile();
@@ -32,8 +66,7 @@ it('selects finishes with one draw-wide uniform and shares the same metre scale 
   const programs = new Map<string, Set<number>>();
   const shaders = new Set<string>();
   function kind(material: MeshStandardMaterial): number {
-    const shader = { ...ShaderLib.standard, uniforms: {} } as WebGLProgramParametersWithUniforms;
-    material.onBeforeCompile(shader, noRenderer);
+    const shader = shaderOf(material);
     shaders.add(shader.fragmentShader);
     expect(shader.uniforms['finishGrain']?.value).toBe(material === palette.marbleFloor ? terrazzoTile() : grainTile());
     expect(shader.vertexShader).toContain('instanceMatrix * buildingLocal');

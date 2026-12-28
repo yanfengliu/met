@@ -8,11 +8,9 @@ import { surfaced } from '../finishes.js';
 import { polished } from '../floor-gloss.js';
 import { palette } from '../palette.js';
 import { underColumns } from './colonnade.js';
-import { MAIN } from './dims.js';
 import { archStone, dentils, eyeGlass, fineJoints, hallTerrazzo, lightType, matRibs } from './hall-finish.js';
 import { poolLit } from './hall-gleam.js';
 import { sheet, withSheet } from './hall-print.js';
-import { DENTIL_ROW } from './hall-ways.js';
 import { hunt } from './materials.js';
 import { uplit } from './uplights.js';
 
@@ -59,7 +57,7 @@ export const hall = Object.freeze({
   /** Plaster under the balcony. */
   ceiling: surfaced(matt('huntCeiling', '#cdc0a6', 0.9), 'plaster'),
   /** The painted walls under the balcony, each part in a colour of its own (./hall-ways.ts `PAINT`). */
-  low: dentils(surfaced(Object.assign(matt('huntLowWalls', '#ffffff', 0.9), { vertexColors: true }), 'plaster'), { ...DENTIL_ROW, foot: MAIN + DENTIL_ROW.foot, top: MAIN + DENTIL_ROW.top }),
+  low: dentils(surfaced(Object.assign(matt('huntLowWalls', '#ffffff', 0.9), { vertexColors: true }), 'plaster')),
   /** Terracotta of the lunettes, and the darker terracotta round them. */
   terracotta: surfaced(matt('huntTerracotta', '#a06d49', 0.88), 'plaster'),
   terracottaDark: surfaced(matt('huntTerracottaDark', '#8b5f42', 0.88), 'plaster'),
