@@ -6,7 +6,8 @@ import { noRenderer } from '../build/testing.js';
 import { headFrame } from './body/head.js';
 import { company } from './cast/company.js';
 import { FACES } from './cast/faces.js';
-import { LIVE, ROW } from './draw/material.js';
+import { LIVE, PARTS, ROW } from './draw/material.js';
+import type { People } from './draw/people.js';
 import { B } from './rig/skeleton.js';
 import { Visitors } from './visitors.js';
 import { figureOf } from './wear/figures.js';
@@ -38,6 +39,42 @@ function boneTable(life: Visitors): Float32Array {
 }
 
 describe('visitors in the frame', () => {
+  it('keeps a full outfit and its hair in their own slots through a turn', async () => {
+    const { members } = company(), names = [...new Set(members.flatMap((m) => m.guise.parts))];
+    const clothes = names.filter((n) => !n.startsWith('hair.'));
+    // Give every part a distinct geometry id at each of the three distances.
+    const stock = Promise.resolve({ names, pictures: [], meshes: Array.from({ length: names.length * 3 }, () => ({
+      position: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+      normal: new Int16Array(12), bone: new Uint8Array(12), weight: new Uint8Array(12),
+      chart: new Uint16Array(6), kind: new Uint8Array(12), index: new Uint32Array([0, 1, 2]),
+    })) });
+    const life = new Visitors(1, 0, stock), m = scene();
+    m.camera = new PerspectiveCamera(50, 16 / 9, 0.1, 25000);
+    m.camera.position.set(0, 1.7, 44);
+    await stock;
+    for (let k = 0; !life.facts.ready && k < 10; k++) life.frame(m);
+    let full = 0;
+    for (const z of [0, 100, 0]) {
+      m.camera.lookAt(0, 14, z);
+      m.camera.updateMatrixWorld();
+      life.frame(m);
+      const body = life.root.children.find((o) => o.name === 'visitors') as People['body'];
+      const hair = life.root.children.find((o) => o.name === 'visitors-hair') as People['hair'];
+      body.before?.(undefined, m.camera, m.height);
+      hair.before?.(undefined, m.camera, m.height);
+      members.forEach((member, i) => {
+        const want = hair.getVisibleAt(i) ? member.guise.parts.filter((n) => !n.startsWith('hair.')) : [];
+        const drawn: (string | undefined)[] = [];
+        for (let id = i * PARTS; id < (i + 1) * PARTS; id++) {
+          if (body.getVisibleAt(id)) drawn.push(clothes[Math.floor(body.getGeometryIdAt(id) / 3)]);
+        }
+        expect(drawn, 'visitor ' + String(i)).toEqual(want);
+        if (want.length === PARTS) full++;
+      });
+    }
+    expect(full).toBeGreaterThanOrEqual(2);
+  });
+
   // At step 70 a north-door party is leaving in the first crowd and arriving in the second.
   it.each([{ seed: 1, north: -1, south: 0 }, { seed: 4, north: 1, south: 1 }])(
     'waits for the first posed picture after uploading, including both doors for seed $seed', async ({ seed, north, south }) => {

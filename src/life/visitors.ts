@@ -485,7 +485,8 @@ export class Visitors {
       }
       if (want === shown[i]) continue;
       shown[i] = want;
-      this.parts[i]?.forEach((part, k) => { people.show(i, k, part * 3 + Math.max(0, want), want !== HIDDEN); });
+      const parts = this.parts[i];
+      if (parts) people.show(i, parts, want);
     }
   }
 

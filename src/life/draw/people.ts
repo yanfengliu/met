@@ -4,6 +4,7 @@ import type { Camera, Material, Object3D, Scene } from 'three';
 import { SHEET_H, SHEET_W } from './atlas.js';
 import type { Picture } from './atlas.js';
 import { LOOK } from '../cast/guise.js';
+import { HIDDEN } from './level.js';
 import { LIVE, PARTS, ROW, visitorDepth, visitorMaterial } from './material.js';
 import type { Tables } from './material.js';
 import type { Mesh } from './mesh.js';
@@ -204,11 +205,18 @@ export class People {
     return none;
   }
 
-  /** Shows a person's part as mesh `mesh`, or hides it. */
-  show(person: number, part: number, mesh: number, shown: boolean): void {
-    const hair = this.inHair[mesh] ?? -1, batch = hair >= 0 ? this.hair : this.body, id = (hair >= 0 ? this.heads[person] : this.bodies[person * PARTS + part]) ?? 0;
-    batch.setVisibleAt(id, shown);
-    if (shown) batch.setGeometryIdAt(id, hair >= 0 ? hair : (this.inBody[mesh] ?? 0));
+  /** Hair has one slot of its own. Count only the other parts against this person's body slots. */
+  show(person: number, parts: readonly number[], level: number): void {
+    let used = 0;
+    for (const part of parts) {
+      const mesh = part * 3 + Math.max(0, level), hair = this.inHair[mesh] ?? -1;
+      if (hair < 0 && used >= PARTS) throw new RangeError('Too many parts for visitor ' + String(person));
+      const batch = hair >= 0 ? this.hair : this.body;
+      const id = hair >= 0 ? this.heads[person] : this.bodies[person * PARTS + used++];
+      if (id === undefined) throw new RangeError('Missing slot for visitor ' + String(person));
+      batch.setVisibleAt(id, level !== HIDDEN);
+      if (level !== HIDDEN) batch.setGeometryIdAt(id, hair >= 0 ? hair : (this.inBody[mesh] ?? 0));
+    }
   }
 
   update(): void {
