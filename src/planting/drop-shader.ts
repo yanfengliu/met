@@ -164,7 +164,7 @@ export function dropMaterial(pixelAt: { value: number }, grow: { value: number }
   material.userData['castShadow'] = false;
   material.customProgramCacheKey = () => 'met-fountain-drops';
   material.onBeforeCompile = (shader) => {
-    giveWater(shader);
+    giveWater(shader, 'spray');
     shader.uniforms['pixelAt'] = pixelAt;
     shader.uniforms['dropGrow'] = grow;
     shader.vertexShader = shader.vertexShader

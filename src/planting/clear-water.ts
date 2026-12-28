@@ -5,6 +5,7 @@
  */
 import type { WebGLProgramParametersWithUniforms } from 'three';
 
+import { jetTime } from '../model/site/jets.js';
 import { chanceTile } from '../model/site/wave-tiles.js';
 import { BEHIND } from './behind.js';
 import { FOUNTAINS_AT, FOUNTAINS_BEAT } from './presence.js';
@@ -97,9 +98,29 @@ vec3 waterLight(vec3 x, vec3 y, vec3 z, vec2 tilt, float wide, float glint, vec3
 }
 `;
 
-/** What both shaders ask of the page. */
-export function giveWater(shader: WebGLProgramParametersWithUniforms): void {
-  shader.uniforms['fountainTime'] = FOUNTAINS_AT;
+const sprayTime = {
+  get value(): number {
+    return jetTime(FOUNTAINS_AT.value);
+  },
+};
+
+// Texture speeds on the pool are whole thousandths of a tile per second. Ring packs travel
+// .22 m/s through the 256 cells of chanceAt, each .17 m wide. Wrap both before conversion to float.
+const poolTime = {
+  get value(): number {
+    return FOUNTAINS_AT.value % 1000;
+  },
+};
+const packPhase = {
+  get value(): number {
+    return (FOUNTAINS_AT.value * (0.22 / 0.17)) % 256;
+  },
+};
+
+/** The jets repeat with the pumps. The pool's travelling waves keep their own time. */
+export function giveWater(shader: WebGLProgramParametersWithUniforms, water: 'pool' | 'spray'): void {
+  shader.uniforms['fountainTime'] = water === 'spray' ? sprayTime : poolTime;
+  if (water === 'pool') shader.uniforms['packPhase'] = packPhase;
   shader.uniforms['fountainBeat'] = FOUNTAINS_BEAT;
   shader.uniforms['chances'] = { value: chanceTile() };
   shader.uniforms['roomBehind'] = BEHIND.picture;

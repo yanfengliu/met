@@ -17,6 +17,7 @@ export const POOL_PARS = /* glsl */ `
 varying vec3 vPool;
 varying vec3 vPoolAt;
 uniform sampler2D waves;
+uniform float packPhase;
 uniform sampler2D poolGrain;
 uniform sampler2D landings;
 uniform vec4 spume[${String(HEAPS)}];
@@ -146,6 +147,7 @@ export const POOL_SURFACE = /* glsl */ `
   // ------------------------------------------------------------ where jets land
   vec3 hard = beaten(p);
   float foam = .28 * hard.x, stir = .14 * hard.y, rain = 0.;
+  float splash = 0.;
   vec2 rings = vec2(0.);
   float home = atan(-p.y, p.x) / JET_STEP;
   for (int i = -2; i <= 2; i++) {
@@ -173,12 +175,19 @@ export const POOL_SURFACE = /* glsl */ `
     float big = land.y * land.y;
     vec2 from = p - toward * land.x;
     float away = max(.004, length(from));
+    // A fresh splash follows the landing point even while an older patch of foam lingers behind it.
+    // At grazing angles average the small patch over the depth of a pixel.
+    float width = .044 + .104 * land.y;
+    float area = width * width;
+    float footprint = area + .17 * long_ * long_;
+    splash += share * (1. - big) * (area / footprint) * exp(-away * away / footprint);
     stir += share * .06 * exp(-away * away / 1.9);
     float lane = dot(p, vec2(-toward.y, toward.x));
     rain += share * big * smoothstep(land.x - .5, land.x + .1, dot(p, toward)) * smoothstep(${f(NOZZLE_RADIUS)}, ${f(NOZZLE_RADIUS - 1.6)}, r) * exp(-lane * lane / .07);
     // A jet that comes down in lumps sends its rings out in packs, those of a low one some 3 mm high and 8 cm from crest to crest.
     vec4 slope;
-    float pack = max(0., .5 + chanceAt((away - .22 * fountainTime) / .17 + 13. * k, 40 + (column & 7), slope).x);
+    // Index both axes by column so the noise agrees across the angle seam behind the middle of the pool.
+    float pack = max(0., .5 + chanceAt(away / .17 - packPhase + 13. * float(column), 40 + (column & 7), slope).x);
     rings += from / away * share * (.42 + .1 * big) * pack * cos(78.54 * (away - .3125 * fountainBeat)) * exp(-away / (.8 + .4 * big)) / sqrt(1. + 14. * away) * smoothstep(.0, .05, away);
   }
   float calm = 1. - exp(-2.5 * stir);
@@ -227,7 +236,7 @@ export const POOL_SURFACE = /* glsl */ `
   poolLean += (abs(p.x) > abs(p.y) ? vec2(sign(p.x), 0.) : vec2(0., sign(p.y))) * .45 * smoothstep(.014, 0., edge) * (1. - deep) * (1. - smoothstep(.006, .02, long_));
 
   // ------------------------------------------------------------ foam
-  float held = .86 * (1. - exp(-1.1 * foam));
+  float held = .86 * (1. - exp(-1.1 * (foam + splash)));
   if (held > .01) {
     // The waves pull it about, so that its bubbles lie in strings.
     vec2 q = p + .11 * (middle.rg - .5) + .05 * (broad.gr - .5);
@@ -238,9 +247,11 @@ export const POOL_SURFACE = /* glsl */ `
     web += .55 * (middle.r - .5) + .5 * (broad.g - .5);
     poolFoam = smoothstep(1.02 - held, 1.45 - .85 * held, web) * smoothstep(.01, .12, held);
   }
-  poolFoam = clamp(max(poolFoam * deep, .85 * pocks) * film, 0., 1.);
-  poolAir = deep * (1. - exp(-1.1 * foam));
-  poolHaze = stir > .02 ? landingHaze(vPool, normalize(vPoolAt - cameraPosition)) : 0.;
+  // The film is only millimetres deep. It carries a little froth at the point of impact, with no submerged haze.
+  poolFoam = clamp(max(poolFoam * max(deep, min(1., 1.6 * splash)), .85 * pocks) * film, 0., 1.);
+  poolAir = deep * (1. - exp(-1.1 * (foam + splash)));
+  // Fade out the low mist before skipping the ray integral. A hard boundary shows against dark reflections.
+  poolHaze = stir > .02 ? landingHaze(vPool, normalize(vPoolAt - cameraPosition)) * smoothstep(.02, .06, stir) : 0.;
   poolWet = film;
   poolDeep = deep;
 

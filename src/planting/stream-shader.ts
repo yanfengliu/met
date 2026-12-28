@@ -195,7 +195,7 @@ export function ropeMaterial(): MeshStandardMaterial {
   material.userData['castShadow'] = false;
   material.customProgramCacheKey = () => 'met-fountain-streams';
   material.onBeforeCompile = (shader) => {
-    giveWater(shader);
+    giveWater(shader, 'spray');
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${PARS_VERTEX}`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0., 1., 0.);')

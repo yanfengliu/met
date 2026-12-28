@@ -88,8 +88,11 @@ vec4 jetOver(vec3 q) {
   float r = length(q.xz);
   float way = atan(-q.z, q.x);
   vec4 jet = texture2D(landings, vec2(way / 6.283185, ${f(0.5 / AGES, 5)}));
-  float age = (${f(NOZZLE_RADIUS)} - r) / jetInward(jet.z);
-  float up = ${f(JET_LIP)} + sqrt(${f(2 * G)} * jet.z) * age - ${f(G / 2)} * age * age;
+  // Estimate the push at launch from how far the water has flown. The ray starts at the pool surface.
+  float run = ${f(NOZZLE_RADIUS)} - r;
+  float height = mix(jet.z, jet.w, clamp(run / (${f(NOZZLE_RADIUS)} - jet.x), 0., 1.));
+  float age = run / jetInward(height);
+  float up = ${f(JET_LIP - POOL_Y)} + sqrt(${f(2 * G)} * height) * age - ${f(G / 2)} * age * age;
   // Ropes a few centimetres wide leave the lips, stand apart from each other and fray into one cloud.
   float wide = .017 + .3 * jet.y * jet.y * max(0., age - .15);
   return vec4(q.y - up, wide, abs(fract(way / JET_STEP) - .5) * JET_STEP * r, .75 * pow(.017 / wide, .8) * smoothstep(jet.x - .5, jet.x + .1, r));
@@ -221,7 +224,7 @@ export function poolWater(side: number, near: { value: number }): MeshStandardMa
   material.userData['castShadow'] = false;
   material.customProgramCacheKey = () => 'met-fountain-pool-fine';
   material.onBeforeCompile = (shader) => {
-    giveWater(shader);
+    giveWater(shader, 'pool');
     shader.uniforms['waves'] = { value: waveTile() };
     shader.uniforms['poolGrain'] = { value: grainTile() };
     shader.uniforms['landings'] = LANDINGS;

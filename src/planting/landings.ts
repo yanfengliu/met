@@ -1,8 +1,9 @@
 /**
  * Where the fountains' jets land, for the pool (./pool-shader.ts), worked out from the clock. `LANDINGS` is a small table, one column to a jet and one row to a
  * moment, the first now and each next one `AGE` seconds earlier, since foam lies where water landed a while ago. In each place stand how far from the middle the
- * water lands, metres; how hard, 0 to 1; and how high the jet stands at that moment. `SPUME` is where the hard ones come down now, four neighbours taken as one
- * soft heap of foam and spray: they land so close to the middle that the way round tells them apart no longer.
+ * water lands in metres, how hard it lands from 0 to 1, and the heights the nozzle could throw water at that moment and when the landing water left it.
+ * Keeping the last height lets the mirror blend heights between jets before taking a square root. `SPUME` groups four neighbours into one soft heap of foam
+ * and spray where the hard ones come down so close to the middle that the way round tells them apart no longer.
  */
 import { DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat, RepeatWrapping } from 'three';
 
@@ -32,7 +33,7 @@ function fill(seconds: number): void {
       const flight = jetLanded(a, then, JET_LIP - POOL_Y);
       const height = jetHeight(a, then - flight);
       const out = jetAt(height, flight)[0];
-      table.set([out, Math.sqrt(height / JET_HIGH), jetHeight(a, then), 1].map((v) => DataUtils.toHalfFloat(v)), 4 * (row * FOUNTAIN_JETS + k));
+      table.set([out, Math.sqrt(height / JET_HIGH), jetHeight(a, then), height].map((v) => DataUtils.toHalfFloat(v)), 4 * (row * FOUNTAIN_JETS + k));
       if (row === 0) heap(k, out * Math.cos(a), -out * Math.sin(a), height / JET_HIGH);
     }
   }

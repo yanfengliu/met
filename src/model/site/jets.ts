@@ -18,11 +18,12 @@ export const NOZZLE_RADIUS = 5.9;
 const SLOPE = 1.45;
 const STEEPER = 0.25;
 /** The lowest and the highest the swell pushes a jet, metres above its nozzle: with what is each jet's own, the tallest reach the photograph's 3.1 m, and land short of the middle. */
-const JET_LOW = 0.14;
+// The weakest push must still clear 24 cm of open bronze channel before it stirs the film on the granite.
+const JET_LOW = 0.16;
 const JET_FULL = 2.84;
 /** How much one jet's push differs from the next, how much more among the low ones, and how far it trembles, slowly and quickly, as shares of its height. */
 const OWN = 0.045;
-const LOW_OWN = 0.5;
+const LOW_OWN = 0.29;
 const SWAY = 0.03;
 const SHAKE = 0.02;
 /** The highest any jet rises. */
@@ -35,6 +36,13 @@ const ENDS = -0.05;
 const STANDS = 0.62;
 const SAG = 0.42;
 export const G = 9.81;
+
+/**
+ * Seconds for the spray shaders. A long-running clock loses the fractions of a second between guesses at the landing.
+ * In 100π seconds the swell makes eight turns, the sway 85 and the shake 205. Centre that period on zero for more precision.
+ */
+const PERIOD = 100 * Math.PI;
+export const jetTime = (seconds: number): number => seconds - PERIOD * Math.round(seconds / PERIOD);
 /** Jet k's angle round the ring. */
 export const jetAngle = (k: number): number => (2 * Math.PI * (k + 0.5)) / FOUNTAIN_JETS;
 
@@ -59,7 +67,16 @@ export const jetFlight = (height: number, below: number): number => (Math.sqrt(2
 /** How long the water flew that lands at `seconds`, `below` metres under the nozzle of the jet at angle `a`: it was pushed as the jet was then. */
 export function jetLanded(a: number, seconds: number, below: number): number {
   let flight = jetFlight(jetHeight(a, seconds), below);
-  for (let k = 0; k < 4; k += 1) flight = jetFlight(jetHeight(a, seconds - flight), below);
+  // The jet can be rising or dying away fast enough for four guesses to leave the stream above the pool.
+  // Use the change in two successive corrections to estimate the remaining one (Aitken's delta-squared process).
+  // If the guesses have nearly stopped converging, rounding can overwhelm that estimate. Keep the last guess then.
+  for (let k = 0; k < 2; k += 1) {
+    const next = jetFlight(jetHeight(a, seconds - flight), below);
+    const last = jetFlight(jetHeight(a, seconds - next), below);
+    const first = next - flight;
+    const second = last - next;
+    flight = Math.abs(second) < 0.8 * Math.abs(first) ? next + (first * second) / (first - second) : last;
+  }
   return flight;
 }
 
@@ -86,7 +103,13 @@ float jetFlight(float height, float below) {
 }
 float jetLanded(float a, float t, float below) {
   float flight = jetFlight(jetHeight(a, t), below);
-  for (int k = 0; k < 4; k++) flight = jetFlight(jetHeight(a, t - flight), below);
+  for (int k = 0; k < 2; k++) {
+    float next = jetFlight(jetHeight(a, t - flight), below);
+    float last = jetFlight(jetHeight(a, t - next), below);
+    float first = next - flight;
+    float second = last - next;
+    flight = abs(second) < .8 * abs(first) ? next + first * second / (first - second) : last;
+  }
   return flight;
 }
 `;
