@@ -27,7 +27,7 @@ export interface ShoeCut {
 }
 export const SNEAKER: ShoeCut = { sole: 0.027, collar: [58, 41, 78], point: 0, toeHeight: 1, heel: 0, laces: true };
 export const DERBY: ShoeCut = { sole: 0.024, collar: [52, 36, 66], point: 0.75, toeHeight: 0.86, heel: 0.008, laces: true };
-export const LOAFER: ShoeCut = { sole: 0.018, collar: [42, 26, 34], point: 0.55, toeHeight: 0.8, heel: 0.006, laces: false };
+export const LOAFER: ShoeCut = { sole: 0.018, collar: [53, 40, 58], point: 0.35, toeHeight: 0.95, heel: 0.006, laces: false };
 export const BOOT: ShoeCut = { sole: 0.028, collar: [100, 90, 90], point: 0.4, toeHeight: 1, heel: 0.01, laces: false };
 export const SHOES = { sneaker: SNEAKER, derby: DERBY, loafer: LOAFER, boot: BOOT } as const satisfies Record<string, ShoeCut>;
 export type ShoeName = keyof typeof SHOES;
