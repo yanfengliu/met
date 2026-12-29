@@ -14,10 +14,14 @@ function point(rig: Rig, side: 0 | 1, along: number, back: number, across: numbe
   return [p[0] + (rig.p[3 * j] ?? 0), p[1] + (rig.p[3 * j + 1] ?? 0), p[2] + (rig.p[3 * j + 2] ?? 0)];
 }
 
-function seated(figure: Figure, stance: 'clasped' | 'elbows', raised?: 0 | 1): Rig {
+function seated(figure: Figure, stance: 'lap' | 'clasped' | 'elbows', raised?: 0 | 1, previous?: 'elbows' | 'leanBack'): Rig {
   const rig = new Rig(figure), poser = new Poser(), pose = blank();
   pose.sit = pose.holdA = 1;
-  pose.stanceA = stance;
+  pose.stanceA = previous ?? stance;
+  if (previous !== undefined) {
+    pose.stanceB = stance;
+    pose.holdB = 1;
+  }
   for (const side of [0, 1] as const) {
     const foot = pose.ankles[side];
     foot.x = side === 0 ? 0.14 : -0.14;
@@ -30,6 +34,21 @@ function seated(figure: Figure, stance: 'clasped' | 'elbows', raised?: 0 | 1): R
 }
 
 describe.each([MAN, WOMAN])('seated hands, $name', (figure) => {
+  it('lets go of the old lean when both hands have reached the new pose', () => {
+    // Both holds can be full at once (sim/manners.ts). At that instant only
+    // the new pose should matter, down to a tenth of a millimetre.
+    for (const [old, next] of [['elbows', 'clasped'], ['elbows', 'lap'], ['leanBack', 'elbows']] as const) {
+      for (const raised of [undefined, 0, 1] as const) {
+        const target = seated(figure, next, raised), overlap = seated(figure, next, raised, old);
+        for (const side of [0, RIGHT_ARM]) for (const joint of [B.arm, B.forearm, B.hand]) {
+          const i = (joint + side) * 3;
+          const gap = Math.hypot(...[i, i + 1, i + 2].map((j) => (overlap.p[j] ?? NaN) - (target.p[j] ?? NaN)));
+          expect(gap, `${old} to ${next}, joint ${String(joint + side)}`).toBeLessThan(0.0001);
+        }
+      }
+    }
+  });
+
   it('rests the left thumb on the back of the right hand even with one knee up', () => {
     for (const raised of [undefined, 0, 1] as const) {
       const rig = seated(figure, 'clasped', raised);

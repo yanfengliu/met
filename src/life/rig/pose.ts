@@ -172,9 +172,13 @@ export class Poser {
     this.back(manner, d);
     this.arms(manner, d);
     if (d.stanceA !== undefined && d.holdA > 0) {
+      const remaining = d.holdA * (1 - d.holdB);
       // If the camera goes up in one hand the old pose must release the free arm.
-      const left = d.oneHand && d.stanceB === 'photo' ? d.holdA * (1 - d.holdB) : d.holdA;
-      this.hold(rig, build, d.stanceA, d.holdA, d.oneHand, left);
+      const left = d.oneHand && d.stanceB === 'photo' ? remaining : d.holdA;
+      // The second arm pose blends over the first, but turns of the back add up.
+      // Let the shoulders come off the knees as the hands return to the lap.
+      const lean = d.stanceA === 'elbows' || d.stanceA === 'leanBack' ? remaining : d.holdA;
+      this.hold(rig, build, d.stanceA, d.holdA, d.oneHand, left, lean);
     }
     if (d.stanceB !== undefined && d.holdB > 0) this.hold(rig, build, d.stanceB, d.holdB, d.oneHand);
     // Hips: turned and tipped by the step or the shift of weight, and as high as the feet allow.
@@ -318,9 +322,9 @@ export class Poser {
   }
 
   /** Brings the arms a share of the way to a stance. */
-  private hold(rig: Rig, build: Build, stance: Stance, share: number, oneHand = false, left = share): void {
+  private hold(rig: Rig, build: Build, stance: Stance, share: number, oneHand = false, left = share, lean = share): void {
     const { local } = this, arms = armsOf(rig.figure, build, stance);
-    if (arms.lean !== 0) for (const j of [B.spine, B.spine1, B.spine2]) this.turn(j, 1, 0, 0, (arms.lean / 3) * RAD * share);
+    if (arms.lean !== 0) for (const j of [B.spine, B.spine1, B.spine2]) this.turn(j, 1, 0, 0, (arms.lean / 3) * RAD * lean);
     for (const side of [0, 1] as const) {
       if (!arms.holds[side] || (stance === 'photo' && oneHand && side === 0)) continue;
       for (let n = 0; n < 4; n++) {
