@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { FACES } from '../cast/faces.js';
 import { blank } from './doing.js';
-import { expression } from './expression.js';
+import { expression, settleLids } from './expression.js';
 
 it('opens and closes the lips during a phrase, sampling only the speaker’s clip time', () => {
   const d = blank(), out = new Float32Array(8);
@@ -39,4 +39,31 @@ it('lifts the cheeks on individual phrases, more slowly than the jaw', () => {
   const b = a.map((v, k) => v - smile(26, k));
   expect(Math.max(...b) - Math.min(...b)).toBeGreaterThan(0.25);
   for (let k = 1; k < a.length; k++) expect(Math.abs(smile(25, k) - smile(25, k - 1))).toBeLessThan(0.03);
+});
+
+it('lets the upper lid follow a glance both ways, keeping a full blink', () => {
+  const out = new Float32Array(8);
+  const down = (id: number, y: number, blink = 0): number => {
+    out[1] = y;
+    out[2] = blink;
+    settleLids(out, 0, id);
+    return out[2];
+  };
+  for (const id of [0, 8, 24, 41, 42, 113]) {
+    // The lid travels a little under 10 mm. It still covers the top of a
+    // neutral iris and leaves the pupil visible on a three mm glance up.
+    const level = down(id, 0), raised = down(id, 3), reading = down(id, -5.4);
+    expect(level).toBeGreaterThan(0.09);
+    expect(level).toBeLessThan(0.22);
+    expect(raised).toBeGreaterThanOrEqual(0);
+    expect(raised).toBeLessThan(level - 0.07);
+    expect(reading).toBeGreaterThan(level + 0.29);
+    expect(reading).toBeLessThan(0.6);
+    for (const y of [3, 0, -5.4]) {
+      const half = down(id, y, 0.5);
+      expect(half).toBeGreaterThan(down(id, y));
+      expect(half).toBeLessThan(1);
+      expect(down(id, y, 1)).toBe(1);
+    }
+  }
 });

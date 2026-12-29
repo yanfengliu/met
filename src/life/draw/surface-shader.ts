@@ -195,9 +195,8 @@ export const SURFACE = glsl`
       gaze = texelFetch(uLooks, ivec2(${SLOTS * 2 + 1}, person), 0);
       place = (vec2(abs(vRest.x), vRest.y) - vec2(eyes.w, gaze.z)) * (${EYE_X.toFixed(1)} / eyes.w);
       mood = texelFetch(uBones, ivec2(EXPRESSION, person), 0);
-      // Even at rest the upper lid partly covers the iris. Each face has its own opening.
-      float rest = .21 + .11 * fract(float(person) * .618) + .044 * mood.z;
-      float u = place.x / ${EYE_HALF.toFixed(1)}, k = max(0., 1. - u * u), axis = .3 + 1.2 * u, down = mix(rest + .063 * max(0., -vLive.y), 1., vLive.z);
+      // Upper lid travel includes the final gaze at the other person's eyes.
+      float u = place.x / ${EYE_HALF.toFixed(1)}, k = max(0., 1. - u * u), axis = .3 + 1.2 * u, down = vLive.z;
       float upper = axis + gaze.x * (1. - .137 * u) * pow(k, .6), lower = axis - gaze.y * (1. + .14 * u) * pow(k, .72);
       // The lower lid rises with the cheek. It follows a downward gaze by up to .8 mm.
       // The edge in the feature sheet spans 2.4 mm (body/features.ts).
@@ -208,13 +207,13 @@ export const SURFACE = glsl`
       if (down > 0. && abs(u) < 1.16) {
         // Its lashes go down with it, from where the sheet has them.
         lid = mix(upper, lower, down);
-        shut = smoothstep(.05, .3, down);
+        shut = smoothstep(.01, .15, down);
         float past = (place.y - lid - .1) / 1.15, there = 1. - smoothstep(.96, 1.12, abs(u));
         tint.r *= 1. - shut * smoothstep(lower + .8, lower + 2.2, place.y) * (1. - smoothstep(upper + 4., upper + 6., place.y));
         // The lashes and the crease above them follow the lid. Both thin towards the tear duct.
         float fold = (place.y - mix(upper + 3.8, lid + 6., .38) - .25 * u) / 1.36;
         float lash = (.53 + .21 * u) * there * exp(-past * past);
-        tint.r = max(tint.r, lash * smoothstep(.08, .31, down));
+        tint.r = max(tint.r, lash * shut);
         gOpen *= 1. - .09 * there * exp(-fold * fold) * (1. - .6 * down);
         // The upper lid rolls back under the brow. Keep its highlight narrow as it descends.
         float cover = there * smoothstep(-.7, 1.8, past) * (1. - smoothstep(4., 10., past));

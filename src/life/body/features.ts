@@ -84,7 +84,7 @@ function eye(x: number, y: number, f: Face): number {
   z += 4 * spot((x - EYE_X) / 14.5, (y - 0.4) / 9.6);
   const [upper, lower, open] = lids(x, f), u = (x - EYE_X) / EYE_HALF, edge = 1 - step(0.86, 1.18, Math.abs(u));
   if (edge > 0) {
-    // The upper lid rests about a quarter of the way down (../draw/surface-shader.ts).
+    // Centre the fixed relief between a level gaze and a downward glance (../draw/expression.ts).
     // Round the skin over the globe here. A fixed ledge at the fully open
     // position catches a second line of light when the lashes travel down.
     const rest = upper - 0.26 * (upper - lower);

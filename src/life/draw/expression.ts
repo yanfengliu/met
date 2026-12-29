@@ -39,3 +39,14 @@ export function expression(out: Float32Array, live: number, face: Face, figure: 
   out[live + 6] = Math.min(1, smile);
   out[live + 7] = eyes[1] + 0.001 * scale * lipHeight(face) * (1 - SHORT * face.young);
 }
+
+/** Once per fresh pose, after looking at a companion. An upward glance lifts
+ * the upper lid about half a millimetre for each millimetre the pupil rises.
+ * A full blink reaches the lower rim whichever way the wearer is looking.
+ */
+export function settleLids(out: Float32Array, live: number, id: number): void {
+  const y = out[live + 1] ?? 0, blink = out[live + 2] ?? 0, smile = out[live + 6] ?? 0;
+  const rest = 0.105 + 0.103 * (id * 0.618 % 1) + 0.044 * smile;
+  const down = Math.max(0.025, rest - (y > 0 ? 0.048 : 0.063) * y);
+  out[live + 2] = down + blink * (1 - down);
+}

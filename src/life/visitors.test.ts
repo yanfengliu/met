@@ -169,6 +169,13 @@ describe('visitors in the frame', () => {
       expect(target.length()).toBeGreaterThan(0.3);
       expect(gaze.angleTo(target)).toBeLessThan(Math.atan2(0.06, target.length()));
       expect(bones[live + 4]).toBeGreaterThan(0.5);
+      // Neither companion is blinking here. Their final pupil positions drive
+      // how far each upper lid travels, including after the seated lean.
+      for (const id of [41, 42]) {
+        const at = id * ROW + LIVE * 4, down = bones[at + 2] ?? -1;
+        expect(down, 'upper lid at rest').toBeGreaterThan(0.02);
+        expect(down).toBeLessThan(0.55);
+      }
       const pair = (): number[][] => [41, 42].map((id) => {
         const at = id * ROW + LIVE * 4;
         return [...head(id).elements, ...bones.subarray(at, at + 5)];
