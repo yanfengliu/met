@@ -366,7 +366,9 @@ Use seed 31 and step 381, camera `5.65,2.10,21.06,5.52,1.39,17.36` looking down 
 
 At 68bccc9 a speaker looks towards the listener and smiles through the reply. Check a seated pair from the side at `?shot=1&life=1&seed=31&step=366&cam=-11.70,3.92,11.73,-11.5,3.52,10.54`. Also inspect the grey hair over the ear, the ends of the fingers at rest and the two lenses on the back of the phone at step 381. [Review 19](reviews/19_implementation.md) records the hand and face checks and where the eye can still jump between acts.
 
-The final field at d3e1770 traces 2,716,291 triangles and 579,906 probes with 224 rays, six bounces and twenty threads. In `tmp/delivery/bake102.log` the median field over checked rays is 1.04 on the front, 1.07 in the vestibule and hall and 1.06 in the galleries.
+At 54bf40b the listener can look at the speaker without waiting for a reciprocal glance. A speaker keeps his arms folded during a reply. The pose surfaces a separate problem when the fingers meet a thick sleeve. In the phone grip the left hand reaches the lower corner of the case. See [review 21](reviews/21_implementation.md) for both remaining contact checks. At b943982 the stubble no longer breaks into black patches and the glint on a closing eye disappears as the lids meet.
+
+The field at d3e1770 traces 2,716,291 triangles and 579,906 probes with 224 rays, six bounces and twenty threads. In `tmp/delivery/bake102.log` the median field over checked rays is 1.04 on the front, 1.07 in the vestibule and hall and 1.06 in the galleries.
 
 ### Browser checks during the opening
 
@@ -374,7 +376,7 @@ At 68bccc9 all 1,936 unit checks, type checking, lint and the production build p
 
 ## Outcome
 
-The visitor work, gallery models and full lighting bake are on main. The published version is 8fbe2b3. The staircase and gallery tour timed out on the last full run. The daylit arch and the first usable frame still miss their original targets.
+The visitor work, gallery models and full lighting bake are on main. The published version is 8fbe2b3. At 4dc28e8 all 1,943 unit checks, type checking, lint and the build passed. The staircase and gallery tour passed. Four other browser tests timed out and one found seven pixels changing in a still view. On a second run all four passed but the next view of the armour timed out. Identical stationary draws of the entrance vary by one screen level with no change of depth. The daylit arch and the first usable frame still miss their original targets. See [review 21](reviews/21_implementation.md) for the next checks on the people.
 
 ## Resuming
 
