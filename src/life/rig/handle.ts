@@ -22,7 +22,9 @@ export function handles(f: Figure): V3 {
 export function toteWrist(f: Figure, build: Build): V3 {
   const [x, y, z] = bound(f).p[B.spine2] ?? [0, 0, 0], d = offset(f);
   const shoulder = f.offsets[B.arm + RIGHT_ARM] ?? [0, 0, 0], scale = f.name === 'man' ? 1 : 0.9;
-  // The canvas sits 22.5 mm into the curl, just inside the first row of knuckles.
-  const reach = (n: 0 | 1 | 2): number => (build.shoulders - 1) * shoulder[n] + (0.087 * ACROSS[n] + 0.0225 * INWARD[n]) * scale;
+  // Let the little finger close on the lower edge of the tape. A deeper
+  // chest stretches the canvas across the hand but leaves the fingers the same length.
+  const across = 0.092 - 0.012 * (build.deep - 1);
+  const reach = (n: 0 | 1 | 2): number => (build.shoulders - 1) * shoulder[n] + (across * ACROSS[n] + 0.0245 * INWARD[n]) * scale;
   return [x + (build.wide + build.shoulders) * 0.5 * d[0] - reach(0), y + d[1] - reach(1), z + build.deep * d[2] - reach(2)];
 }
