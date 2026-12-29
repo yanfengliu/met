@@ -194,11 +194,18 @@ function bottomPart(r: TrouserRecipe, { garment, x, seat, legs, folds }: ReturnT
   }
   const paint = r.paint === 'jeans' ? jeansPaint(garment, seat, legs[0], { rise: r.cut.rise, worn: r.worn ?? 0.5, thread: 0.8 }) : chinoPaint(garment, seat, legs[0], { rise: r.cut.rise, crease: r.crease ?? 0 });
   const solids = [body.trunk, ...body.thigh, ...body.shin], hold = (p: V3): ReturnType<Weights['leg']> => weights.leg(p), shade = (p: V3, n: V3): number => skyLeft(solids, p, n);
+  // The other leg moves. Its standing shadow would blacken the inside
+  // of the thigh even when a seated visitor draws one knee into the sun.
+  // The posed limbs supply that shade in draw/shade.ts.
+  const own = (side: 0 | 1) => {
+    const leg = [body.thigh[side], body.shin[side]];
+    return (p: V3, n: V3): number => skyLeft(leg, p, n);
+  };
   const holds = [(p: V3): ReturnType<Weights['leg']> => weights.leg(p, false, 0), (p: V3): ReturnType<Weights['leg']> => weights.leg(p, false, 1)] as const;
   return finish(garment, x, folds, SLOT.bottom, layer, [
     { strip: seat, rect: { x: 0, y: 0, w: 512, h: 64 }, paint: paint.seat, hold, shade, hangs: true, ...(low ? { skip: (_i: number, j: number, toRow: number, toCol: number) => [j, toCol].every((c) => (x[idAt(seat, toRow, c) * 3 + 1] ?? 0) > COVERED[r.body] + UNDER) } : {}) },
-    { strip: legs[0], rect: { x: 0, y: 64, w: 256, h: 192 }, paint: paint.leg, hold: holds[0], shade, hangs: true },
-    { strip: legs[1], rect: { x: 256, y: 64, w: 256, h: 192 }, paint: paint.leg, hold: holds[1], shade, hangs: true },
+    { strip: legs[0], rect: { x: 0, y: 64, w: 256, h: 192 }, paint: paint.leg, hold: holds[0], shade: own(0), hangs: true },
+    { strip: legs[1], rect: { x: 256, y: 64, w: 256, h: 192 }, paint: paint.leg, hold: holds[1], shade: own(1), hangs: true },
   ], (out, step, n, before) => {
     if (step === 1) legs.forEach((s, k) => { turnIn(out, s, x, n, before, holds[k === 0 ? 0 : 1], SLOT.bottom, layer, { thick: 0.0035 }); });
   }, like);
