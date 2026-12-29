@@ -21,6 +21,9 @@ it.each([
   { id: 153, cut: 'jacketM' },
   { id: 66, cut: 'jacketW' },
   { id: 113, cut: 'knitW' },
+  { id: 124, cut: 'sweatM' },
+  { id: 125, cut: 'tuckedW' },
+  { id: 126, cut: 'dressW' },
 ] as const)('rests the fingers on the backpack strap over $cut', ({ id, cut }) => {
   const g = company().members[id]?.guise, name = g?.parts.find((p) => p.startsWith('arms.'));
   const bag = `bag.backpack.${cut}`;

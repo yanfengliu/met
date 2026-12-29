@@ -158,7 +158,9 @@ function backpack(figure: Figure, build: Build): Spec {
   if (figure.name === 'woman') {
     if (coat) return { right: { elbow, wrist: [0.162, 1.217, 0.149], fingers: [-0.14, 1, 0.266], palm: [-0.5, 0.08, -0.85] } };
     const ahead = build.sleeve === 'knit' ? 0.133 - 0.065 * extra : 0.138;
-    return { right: { elbow, wrist: [0.158, 1.235, ahead], fingers: [-0.125, 1, 0.13], palm: [-0.67, 0.08, -0.85] } };
+    // The thinner cloth of a summer top lets the pad lie closer to the ribs.
+    const thin = build.sleeve === 'short';
+    return { right: { elbow, wrist: [0.158, 1.235, ahead], fingers: [-0.125, 1, thin ? 0.124 : 0.13], palm: [thin ? -0.65 : -0.67, 0.08, -0.85] } };
   }
   const ahead = coat ? 0.145 : build.sleeve === 'knit' ? 0.136 : build.sleeve === 'shirt' ? 0.131 : 0.129;
   return {
