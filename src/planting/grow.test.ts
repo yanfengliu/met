@@ -2,6 +2,7 @@
  * What the planting's worker grows (./grow.ts): the same bytes every time, in arrays a message can hand over whole, and sound as meshes. The page's own
  * fallback grows them the same way, so a page without workers shows the same trees.
  */
+import { Line3, Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import type { Arrays } from './arrays.js';
@@ -9,6 +10,8 @@ import { CARD_INDICES } from './crown.js';
 import type { CrownMesh } from './crown.js';
 import { grow, transferables } from './grow.js';
 import type { Grown } from './grow.js';
+import { ATLAS_ACROSS, ATLAS_UP } from './leaf-atlas.js';
+import { PARK_KINDS } from './park-kinds.js';
 
 type Typed = Float32Array | Int8Array | Uint8Array | Uint16Array | Uint32Array;
 
@@ -81,6 +84,38 @@ describe('the planting as it is grown', () => {
       if (far > r + 1e-3) problems.push(`${name}: a vertex ${(far - r).toFixed(3)} m outside its ball`);
     }
     expect(problems).toEqual([]);
+  });
+
+  it('joins every park spray to a visible twig in the full crown at rest', () => {
+    expect(PARK_KINDS.length).toBeGreaterThan(0);
+    expect(grown.leaves.park).toHaveLength(PARK_KINDS.length);
+    const atlas = grown.pictures.atlas;
+    grown.leaves.park.forEach(({ cards, parts, index, indices }, k) => {
+      const name = `park kind ${String(k)}`, first = cards * CARD_INDICES, uv = parts['uv']?.array;
+      if (!uv || !cards) throw new Error(`${name} has no textured sprays`);
+      expect(cards, name).toBe(PARK_KINDS[k]?.foliage.sprays);
+      expect(indices, name).toBeGreaterThan(first);
+      expect(indices, name).toBeLessThanOrEqual(index.length);
+      expect((indices - first) % 18, name).toBe(0);
+      // Read the two triangular rings from the six triangles actually drawn per segment.
+      const at = (i: number): Vector3 => new Vector3().fromArray(parts.position.array, 3 * (index[i] ?? -1));
+      const centre = (i: number): Vector3 => at(i).add(at(i + 6)).add(at(i + 12)).multiplyScalar(1 / 3);
+      const twigs: Line3[] = [];
+      for (let i = first; i < indices; i += 18) twigs.push(new Line3(centre(i), centre(i + 5)));
+      const near = new Vector3();
+      let hidden = 0, loose = 0;
+      for (let i = 1; i < first; i += CARD_INDICES) {
+        // The bottom middle vertex carries the stalk. It must be inside the painted outline (leaf-atlas.ts).
+        const j = (index[i] ?? -1) * 2;
+        const x = Math.floor((uv[j] ?? -1) * ATLAS_ACROSS), y = Math.floor((uv[j + 1] ?? -1) * ATLAS_UP);
+        const pixel = 4 * (y * ATLAS_ACROSS + x);
+        if ((atlas[pixel + 3] ?? 0) < 128 || (atlas[pixel + 2] ?? 255) > 30) hidden++;
+        // Allow 0.1 mm for rounding the centres, well inside the thinnest 4 mm twig.
+        const foot = at(i);
+        if (!twigs.some((line) => foot.distanceToSquared(line.closestPointToPoint(foot, true, near)) < 1e-8)) loose++;
+      }
+      expect({ hidden, loose }, name).toEqual({ hidden: 0, loose: 0 });
+    });
   });
 
   it('shuffles each crown’s cards, so that the first tenth of them already spans the crown', () => {

@@ -1,5 +1,5 @@
 /** The fine twigs of a crown (./crown.ts), too thin for the walk or the shadows: three-sided and open at both ends, too thin to show it. */
-import { Vector3 } from 'three';
+import { Line3, Vector3 } from 'three';
 
 import type { Branches, Limb } from './branches.js';
 import type { CardWriter, Rgb } from './crown.js';
@@ -10,8 +10,7 @@ const BARK: Rgb = [0.16, 0.135, 0.105];
 /** No twig is drawn thinner than this, metres. */
 const THIN = 0.004;
 
-/** Writes one limb as a twig of at most `most` metres' radius; `skyAt` tells how much of the sky a point of the crown sees. */
-export function twig(writer: CardWriter, tree: Branches, limb: Limb, most: number, skyAt: (x: number, y: number, z: number) => number): void {
+function path(tree: Branches, limb: Limb): { points: Vector3[]; chosen: number[] } {
   const points = limb.joints.map((n) => new Vector3().fromArray(tree.at, 3 * n));
   const [a, b] = [new Vector3(), new Vector3()];
   const straight = (k: number): boolean => {
@@ -20,10 +19,54 @@ export function twig(writer: CardWriter, tree: Branches, limb: Limb, most: numbe
   };
   // Of a straight stretch every second joint does.
   const chosen = points.map((_, k) => k).filter((k) => k % 2 === 0 || k === points.length - 1 || !straight(k));
+  return { points, chosen };
+}
+
+/** Work from the wood that actually reaches the screen. A short shoot may have been left out, or a spray moved out into clear light. */
+export function attachSprays(tree: Branches, wood: readonly Limb[], place: Float32Array, way: Float32Array, length: number): void {
+  const lines: { line: Line3; centre: Vector3; radius: number }[] = [];
+  for (const limb of wood) {
+    const { points, chosen } = path(tree, limb);
+    let last: Vector3 | undefined;
+    for (const k of chosen) {
+      const p = points[k];
+      if (last && p && !p.equals(last)) {
+        const line = new Line3(last, p);
+        lines.push({ line, centre: line.getCenter(new Vector3()), radius: line.distance() * 0.5 });
+      }
+      last = p;
+    }
+  }
+  const [base, foot, p, d] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
+  for (let k = 0; k < place.length; k += 3) {
+    base.fromArray(place, k);
+    let gap = Infinity;
+    for (const { line, centre, radius } of lines) {
+      if (base.distanceToSquared(centre) > (gap + radius) ** 2) continue;
+      line.closestPointToPoint(base, true, p);
+      const distance = p.distanceTo(base);
+      if (distance < gap) {
+        gap = distance;
+        foot.copy(p);
+        if (gap < 1e-5) break;
+      }
+    }
+    if (!Number.isFinite(gap) || gap < 1e-5) continue;
+    // Keep reaching for the light at the old tip, without lengthening the spray.
+    d.fromArray(way, k).multiplyScalar(length).add(base).sub(foot);
+    if (d.lengthSq() > 1e-8) d.normalize().toArray(way, k);
+    foot.toArray(place, k);
+  }
+}
+
+/** Writes one limb as a twig of at most `most` metres' radius; `skyAt` tells how much of the sky a point of the crown sees. */
+export function twig(writer: CardWriter, tree: Branches, limb: Limb, most: number, skyAt: (x: number, y: number, z: number) => number): void {
+  const { points, chosen } = path(tree, limb);
   const [way, side, face] = [new Vector3(), new Vector3(), new Vector3()];
   let last: number[] = [];
   chosen.forEach((k, step) => {
-    const p = points[k] ?? a;
+    const p = points[k];
+    if (!p) return;
     way.subVectors(points[chosen[step + 1] ?? k] ?? p, points[chosen[step - 1] ?? k] ?? p).normalize();
     side.set(-way.z, 0, way.x);
     if (side.lengthSq() < 0.01) side.set(1, 0, 0);

@@ -12,7 +12,7 @@ import { limbs } from './branches.js';
 import type { Branches, Clump } from './branches.js';
 import { cellUv, leafSpaces } from './leaf-atlas.js';
 import type { CellName, CellUv } from './leaf-atlas.js';
-import { twig } from './twigs.js';
+import { attachSprays, twig } from './twigs.js';
 
 export type Rgb = readonly [number, number, number];
 
@@ -37,6 +37,8 @@ export interface Foliage {
   readonly depth: number;
   /** Twigs thinner than this are drawn with the leaves; the rest stand in the model. */
   readonly twig: number;
+  /** Fasten the sprays to the fine wood that survives pruning and simplification. */
+  readonly onTwigs?: boolean;
   /** Whorls of `leaves` single stiff leaves at the shoots' ends, as a magnolia's, all over clumps `flat` times as high as they are wide; two leaves then count as one card. */
   readonly whorls?: { readonly flat: number; readonly leaves: number };
   /** A clipped crown: no spray reaches past this box, its middle over the stem. */
@@ -437,16 +439,17 @@ export function crown(tree: Branches, f: Foliage, seed: number): CrownMesh {
   else {
     // A third crowd the clumps' outsides, and no sprig is left hanging by itself against the sky.
     cover(place, way, all.filter(() => random() < 0.34), tree.clumps, OPEN_COAT, random);
-    cover(place, way, alone(place, way, f.sprays, f.length), tree.clumps, OPEN_COAT, random);
+    if (!f.onTwigs) cover(place, way, alone(place, way, f.sprays, f.length), tree.clumps, OPEN_COAT, random);
   }
-  // A leaf covers half of its card, and the mean one is a fifth shorter than the longest.
-  const shade = new Shade(place, f.sprays, f.length * f.width * (f.whorls ? 0.32 * f.whorls.leaves : 0.62));
   const leafy = (n: number): boolean => {
     const [x, y, z] = [at[3 * n] ?? 0, at[3 * n + 1] ?? 0, at[3 * n + 2] ?? 0];
     return all.some((k) => ((place[3 * k] ?? 0) - x) ** 2 + ((place[3 * k + 1] ?? 0) - y) ** 2 + ((place[3 * k + 2] ?? 0) - z) ** 2 < (f.length * 0.6) ** 2);
   };
   // A shoot of one joint, or a short one deep in a clipped crown, shows only as the stalk drawn on its sprays; one left bare is not drawn.
   const wood = limbs(tree).filter((limb) => limb.joints.length > (f.box ? 4 : 2) && (tree.radius[limb.joints[1] ?? 0] ?? 0) < f.twig * 1.6 && leafy(limb.joints[limb.joints.length - 1] ?? 0));
+  if (f.onTwigs) attachSprays(tree, wood, place, way, f.length);
+  // A leaf covers half of its card, and the mean one is a fifth shorter than the longest.
+  const shade = new Shade(place, f.sprays, f.length * f.width * (f.whorls ? 0.32 * f.whorls.leaves : 0.62));
   const pieces = wood.reduce((sum, limb) => sum + limb.joints.length, 0);
   const each = (f.whorls?.leaves ?? 2) / 2;
   const writer = new CardWriter(f.sprays * each * (f.whorls ? 8 : CARD_VERTICES) + pieces * 3, f.sprays * each * CARD_INDICES + (pieces - wood.length) * 18);

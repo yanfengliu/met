@@ -23,7 +23,7 @@ const toned = (r: number, g: number, b: number): Rgb => [PARK_TONE[0] * r, PARK_
 
 const LEAVES: Foliage = {
   cells: ['parkA', 'parkB'], sprays: 1560, length: 1.12, width: 1.12, fold: 0.32, droop: 0.24, level: 0.16,
-  inner: toned(0.42, 0.52, 0.62), outer: toned(1.34, 1.26, 0.95), depth: 3, twig: 0.075,
+  inner: toned(0.42, 0.52, 0.62), outer: toned(1.34, 1.26, 0.95), depth: 3, twig: 0.075, onTwigs: true,
 };
 
 /** A vase, as elms grow: narrow below, spreading to a broad top. */
