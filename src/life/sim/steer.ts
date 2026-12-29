@@ -24,6 +24,8 @@ const HORIZON = 4, FADE = 2.2, STRENGTH = 1.15;
 const HARD = 3.2;
 /** Fastest that someone gives way: standing, m/s, and the share of their pace that comes to it when they walk. */
 const EASY = 0.12, SIDESTEP = 0.55;
+/** How fast someone about to cross the visitor's path can take one step back, m/s. */
+const BACKSTEP = 0.4;
 /** Seconds to close a gap and the extra time left for a stride when following in file. */
 const CATCH_UP = 0.55, FOLLOW = 0.4;
 
@@ -191,8 +193,10 @@ export class Steering {
       const fade = Math.exp(-dt / 0.55), aside = sideX !== 0 || sideZ !== 0;
       p.ux = (p.ux + (push[0] + sideX) * dt) * fade;
       p.uz = (p.uz + (push[1] + sideZ) * dt) * fade;
-      // Nobody is pushed backwards, and whoever goes slowly gives way slowly.
-      const back = p.ux * ax + p.uz * az + p.pace;
+      // Only a deliberate step aside for the visitor may take someone back.
+      // At right angles to the visitor a full stop alone leaves them in the way.
+      const retreat = aside ? (BACKSTEP / HARD) * Math.max(0, -ax * sideX - az * sideZ) : 0;
+      const back = p.ux * ax + p.uz * az + p.pace + retreat;
       if (back < 0) {
         p.ux -= ax * back;
         p.uz -= az * back;

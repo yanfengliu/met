@@ -1,0 +1,51 @@
+/** An ankle used to close to 16 degrees as a walker turned down the front steps. */
+import { expect, it } from 'vitest';
+import { company } from '../cast/company.js';
+import { FACES } from '../cast/faces.js';
+import { shoeOf } from '../cast/guise.js';
+import { Crowd } from '../crowd.js';
+import { blank, doing } from '../draw/doing.js';
+import { museumPlan } from '../plan.js';
+import { figureOf } from '../wear/figures.js';
+import { Poser } from './pose.js';
+import { B, RIGHT_LEG } from './skeleton.js';
+import { Rig, SKIN } from './skin.js';
+
+it('keeps the trailing ankle open through a turning descent', () => {
+  const { members, parties } = company(), crowd = new Crowd(museumPlan(), parties, 1);
+  const person = crowd.people[64], g = members[64]?.guise;
+  if (person === undefined || g === undefined) throw new Error('Missing walker');
+  const shoe = shoeOf(g), rig = new Rig(figureOf(FACES[g.face].figure).body.figure);
+  const poser = new Poser(), skin = new Float32Array(SKIN), d = blank();
+  let stance = Infinity, swing = Infinity, turning = 0;
+  // Follow the flight from the first step. The turn moves in time when
+  // this visitor leaves room for someone coming the other way.
+  for (let tick = 1; tick <= 2250; tick++) {
+    crowd.step();
+    if (!person.feet.walking) continue;
+    doing(person, 1, d);
+    poser.pose(rig, g.build, shoe, g.manner, d);
+    rig.pose(poser.local, poser.root[0] ?? 0, poser.root[1] ?? 0, poser.root[2] ?? 0, g.build, skin, 0, shoe);
+    for (const k of [0, 1] as const) {
+      const foot = person.feet.foot[k], j = B.foot + k * RIGHT_LEG, qi = j * 4;
+      const x = rig.q[qi] ?? NaN, y = rig.q[qi + 1] ?? NaN, z = rig.q[qi + 2] ?? NaN, w = rig.q[qi + 3] ?? NaN;
+      // +Z of the posed boot against the line from the ankle to the knee.
+      const shin = (i: number): number => (rig.p[(j - 1) * 3 + i] ?? NaN) - (rig.p[j * 3 + i] ?? NaN);
+      const along = 2 * (x * z + y * w) * shin(0) + 2 * (y * z - x * w) * shin(1) + (1 - 2 * (x * x + y * y)) * shin(2);
+      const open = Math.acos(along / Math.hypot(shin(0), shin(1), shin(2))) * 180 / Math.PI;
+      if (foot.cycle < person.feet.duty) stance = Math.min(stance, open);
+      else {
+        swing = Math.min(swing, open);
+        if (foot.to.y < foot.from.y - 0.1) {
+          const yaw = foot.to.yaw - foot.from.yaw;
+          turning = Math.max(turning, Math.acos(Math.cos(yaw)));
+        }
+      }
+    }
+  }
+  expect(turning, 'turn on a step down').toBeGreaterThan(0.5);
+  expect(Number.isFinite(stance) && Number.isFinite(swing)).toBe(true);
+  // Standing upright makes 90 degrees. Allow for a steep lean and a turn.
+  expect(stance, 'grounded ankle').toBeGreaterThan(45);
+  expect(swing, 'swinging ankle').toBeGreaterThan(45);
+});

@@ -1,6 +1,6 @@
 /** The floors people walk on: how high each place is, and where on a flight of steps a whole foot fits. */
 import type { Point, Routes } from './routes.js';
-import type { Plant } from '../rig/gait.js';
+import type { Plant, Shoe } from '../rig/gait.js';
 
 /** One tread, measured down the flight from its top: the edge above it, its own edge, and its height. */
 export interface Tread {
@@ -189,7 +189,7 @@ export class Floor {
    * Moves a landing foot to where all of it stands on one tread, and gives it its height. A foot that travels down or up a flight stays on the tread of the other foot or takes the one after it, whichever has its place nearer to where the foot was to go.
    * `travel` is metres a second down the flight; `other` is where the other foot stands; `free`: this foot may land anywhere on its tread.
    */
-  fit(at: Plant, other: Plant, travel: number, free = false): void {
+  fit(at: Plant, other: Plant, travel: number, shoe?: Shoe, free = false): void {
     const f = this.flight;
     if (f === undefined) {
       at.y = this.level(at.x, at.z);
@@ -204,11 +204,17 @@ export class Floor {
     // How far the toes point down the flight says how much tread the foot needs on either side of the ankle.
     const u = f.down(at.x, at.z), sx = Math.sin(at.yaw), sz = Math.cos(at.yaw), facing = sx * dx + sz * dz, moves = Math.abs(travel) > 0.15;
     const above = 0.065 + 0.12 * Math.max(0, -facing), below = 0.065 + 0.13 * Math.max(0, facing);
+    // The longest toe is 236 mm ahead of the ankle (wear/shoes.ts).
+    // A rounded shoe also needs room when it crosses the steps obliquely.
+    // Leave the heel clear of the 30 mm projection high on the riser.
+    const scale = (shoe?.ball ?? 0.135) / 0.135;
+    const room = scale * (0.063 + 0.177 * Math.max(0, -facing) + 0.04 * Math.max(0, facing));
     const place = (k: number): number => {
       const t = list[k], from = k < 0 ? -Infinity : (t?.from ?? list[count - 1]?.to ?? 0) + above, to = k >= count ? Infinity : (t?.to ?? list[0]?.from ?? 0) - below, play = to - from - 0.05;
       if (from > to) return (from + to) / 2;
       // Whoever takes a tread with every step sets each foot at about the same place on it, so that body and treads keep in step: in the middle on the way up, at the edge on the way down.
-      return moves && !free && t !== undefined && t.to - t.from < DEEP && play > 0 ? Math.min(to - (travel < 0 ? play / 2 : 0), Math.max(from + (travel > 0 ? play : play / 2), u)) : Math.min(to, Math.max(from, u));
+      const usual = moves && !free && t !== undefined && t.to - t.from < DEEP && play > 0 ? Math.min(to - (travel < 0 ? play / 2 : 0), Math.max(from + (travel > 0 ? play : play / 2), u)) : Math.min(to, Math.max(from, u));
+      return Math.min(to, Math.max(usual, from + (room - above)));
     };
     let k = order(u);
     if (moves) {
