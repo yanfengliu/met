@@ -1,20 +1,24 @@
 /**
- * Seed 31, both relaxed hands on a lap in chinos. On the steps one knee is up, on the bench they are level.
+ * Bare knees beneath fleece sleeves on the steps, and seed 31 with both relaxed hands on a lap in chinos. On the steps one knee is up, on the bench they are level.
  * Wrists and knuckles cleared the cloth even when the curled fingertips went over 20 mm through it.
  */
 import { BufferAttribute, BufferGeometry, Matrix4 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { expect, it } from 'vitest';
+import { RISER, TREAD_DEPTH } from '../../model/site/flight.js';
 import { GRIPS, hand } from '../body/hand.js';
 import { company } from '../cast/company.js';
+import { dress } from '../cast/dress.js';
 import { shoeOf } from '../cast/guise.js';
 import { makeParts } from '../cast/parts.js';
 import { Crowd } from '../crowd.js';
 import { blank, doing } from '../draw/doing.js';
 import { MeshBuilder, type Mesh } from '../draw/mesh.js';
 import { museumPlan } from '../plan.js';
+import { Dice } from '../sim/dice.js';
 import { figureOf } from '../wear/figures.js';
 import { Poser } from './pose.js';
+import { B, RIGHT_ARM } from './skeleton.js';
 import { Rig, SKIN } from './skin.js';
 
 /** Bend each vertex with the four bone shares sent to the renderer. */
@@ -72,4 +76,64 @@ it('rests both hands close to the trousers without the fingers cutting through a
     seen.add(member.habit);
   }
   expect(seen).toEqual(new Set(['sit', 'bench']));
+});
+
+/** The near mesh, at its actual cut and fold depth. */
+function near(name: string): Mesh {
+  const mesh = makeParts([name], () => 0).get(name)?.meshes[0];
+  if (!mesh) throw new Error(`Missing near mesh for ${name}`);
+  return mesh;
+}
+
+/** The pullover hem is meant to overlap the waistband. Keep only the part of each sleeve that moves with the elbow or forearm. */
+function sleeve(top: Mesh, side: 0 | 1): Mesh {
+  const arm = new Set<number>([B.elbowHalf + side, B.twist + side, B.forearm + side * RIGHT_ARM]);
+  const moves = (i: number): boolean => {
+    for (let j = i * 4; j < i * 4 + 4; j++) if ((top.weight[j] ?? 0) > 0 && arm.has(top.bone[j] ?? -1)) return true;
+    return false;
+  };
+  const index: number[] = [];
+  for (let j = 0; j < top.index.length; j += 3) {
+    const [a = -1, b = -1, c = -1] = top.index.subarray(j, j + 3);
+    if (moves(a) && moves(b) && moves(c)) index.push(a, b, c);
+  }
+  expect(index.length).toBeGreaterThan(0);
+  return { ...top, index: Uint32Array.from(index) };
+}
+
+it('keeps the bent sweatshirt sleeves outside bare knees with both feet down and either foot drawn up', () => {
+  const top = near('top.sweatM'), sleeves = [sleeve(top, 0), sleeve(top, 1)], legs = near('shoes.sneaker.man.bare.0.3');
+  const rig = new Rig(figureOf('man').body.figure), poser = new Poser(), skin = new Float32Array(SKIN), identity = new Matrix4();
+  for (const [build, tall] of [['slim', 1.9], ['stout', 1.78]] as const) {
+    const g = dress({ head: ['bearded', 'fair', 'tousled', 'brown'], build, tall, top: ['sweatM', 'navy'], low: ['shortsM', 'grey'], shoes: ['sneaker', 'white'] }, new Dice(1));
+    const shoe = shoeOf(g);
+    for (const up of ['neither', 'left', 'right'] as const) {
+      const d = blank();
+      d.sit = d.holdA = 1;
+      d.stanceA = 'elbows';
+      d.seat = 2 * RISER;
+      // An actual pair's ankles rounded in the hip frame, then seats.ts's drawn foot and its mirror.
+      for (const k of [0, 1] as const) {
+        const foot = d.ankles[k], sign = k === 0 ? 1 : -1, raised = up === (k === 0 ? 'left' : 'right');
+        foot.y = shoe.high + (raised ? RISER : 0);
+        if (up === 'neither') {
+          foot.x = k === 0 ? 0.082 : -0.195;
+          foot.z = k === 0 ? 0.655 : 0.646;
+          foot.yaw = k === 0 ? 0.13 : -0.34;
+        } else {
+          foot.x = sign * 0.1;
+          foot.z = 0.13 + 0.17 + (raised ? 0 : TREAD_DEPTH);
+          foot.yaw = sign * (raised ? 0.12 : 0.2);
+        }
+      }
+      poser.pose(rig, g.build, shoe, { ...g.manner, stoop: 1.25 }, d);
+      rig.pose(poser.local, poser.root[0] ?? 0, poser.root[1] ?? 0, poser.root[2] ?? 0, g.build, skin, 0);
+      const knees = new MeshBVH(posed(legs, skin));
+      for (const [side, part] of sleeves.entries()) {
+        const cloth = posed(part, skin), label = `${build}, ${up} raised, ${side === 0 ? 'left' : 'right'} sleeve`;
+        cloth.boundsTree = new MeshBVH(cloth);
+        expect.soft(knees.intersectsGeometry(cloth, identity), label).toBe(false);
+      }
+    }
+  }
 });

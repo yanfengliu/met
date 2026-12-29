@@ -40,7 +40,7 @@ const RESTS: Readonly<Partial<Record<Stance, Rest>>> = {
   },
   /** The right forearm rests over the thigh, palm down. The left reaches past the knee and its fingers hang lower. */
   elbows: {
-    own: false, elbow: [0.28, -1, 0],
+    own: false, elbow: [0.86, -1, 0],
     left: { at: [1.12, 0.095, 0.018], fingers: [-0.29, -0.65, 0.7], back: [0.75, 0.56, 0.38] },
     right: { at: [0.9, 0.092, 0.018], fingers: [-0.43, -0.09, 0.88], back: [0.38, 0.91, 0.2] },
   },
@@ -127,7 +127,11 @@ export class Lap {
       // The wearer's left, square to both.
       const lx = uy * az - uz * ay, ly = uz * ax - ux * az, lz = ux * ay - uy * ax;
       // On knees drawn up high the hands lie farther out.
-      const side = k === 0 ? r.left : r.right, u = side.at[0] + 0.4 * Math.max(0, ay), far = u * this.long * (r.own ? 1 : l), out = sign * side.at[1] * size, over = this.thick(u) + side.at[2] * size;
+      // With one knee up the forearm goes round its outer edge. Only
+      // that wrist follows the rise above the line between both knees.
+      const high = r === RESTS.elbows ? Math.max(0, at(along, o + 1) - ay) : 0;
+      const side = k === 0 ? r.left : r.right, u = side.at[0] + 0.4 * Math.max(0, ay) + 0.36 * high;
+      const far = u * this.long * (r.own ? 1 : l), out = sign * (side.at[1] + 0.15 * high) * size, over = this.thick(u) + side.at[2] * size;
       const hx = r.own ? at(hip, o) : (at(hip, 0) + at(hip, 3)) / 2, hy = r.own ? at(hip, o + 1) : (at(hip, 1) + at(hip, 4)) / 2, hz = r.own ? at(hip, o + 2) : (at(hip, 2) + at(hip, 5)) / 2;
       arm(world, a * 4, (a + 1) * 4, sign, at(place, p), at(place, p + 1), at(place, p + 2), hx + ax * far + lx * out + ux * over, hy + ay * far + ly * out + uy * over, hz + az * far + lz * out + uz * over, upper, fore, c * sign * ex + s * ez, ey, -s * sign * ex + c * ez);
       // Beside a raised knee the fingers turn to lie along the top of their own thigh.
