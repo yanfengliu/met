@@ -92,7 +92,7 @@ export class Site {
   private readonly solids: Solid[] = [];
   private readonly hit = { y: 0, normalX: 0, normalY: 0, normalZ: 0 };
 
-  constructor(timeline: Timeline) {
+  constructor(timeline: Pick<Timeline, 'steps' | 'tagOf'>) {
     this.world.build(collisionMeshes(timeline.steps));
     for (const step of timeline.steps) {
       for (const mesh of step.meshes) {

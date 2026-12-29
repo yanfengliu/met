@@ -79,11 +79,11 @@ const step = (id: string, build: (kit: Kit) => void): StepDef => ({ id, chapter:
 const floor = step('floor', (kit) => { block(kit, [-20, -0.2, -20], [20, 0, 20]); });
 
 /**
- * A walker over the world built from the first `t` of `steps`, its workspace ground at FLOOR_Y or where `floorOf` puts it for the timeline; `to` builds
+ * A walker for the first `t` steps of a sequence or built timeline, with ground at FLOOR_Y or where `floorOf` puts it. `to` builds
  * the world again from the first `t` steps and settles the walker against the pieces the new build added (none, if it holds no more), as `settle(from)` takes them.
  */
-function site(steps: readonly StepDef[], t: number, floorOf: (timeline: Timeline) => number = () => FLOOR_Y): { walker: Walker; to: (t: number) => Settled } {
-  const timeline = new Timeline(steps);
+function site(steps: readonly StepDef[] | Timeline, t: number, floorOf: (timeline: Timeline) => number = () => FLOOR_Y): { walker: Walker; to: (t: number) => Settled } {
+  const timeline = steps instanceof Timeline ? steps : new Timeline(steps);
   const world = new CollisionWorld(new GeometryBvhs());
   let complete = 0;
   const build = (at: number): number => {
@@ -184,30 +184,32 @@ describe('the walker checked against pieces added to its world', () => {
     expect(to(2)).toBe('lost');
   });
 
-  it('on the real sequence: the Grand Staircase built where a walker stands at X 0, Z -43 lifts it onto the flight', () => {
-    const k = SEQUENCE.findIndex((s) => s.id === 'grand-stair-flights');
-    expect(k, 'the step that builds the Grand Staircase flights').toBeGreaterThan(0);
-    const { walker, to } = site(SEQUENCE, k);
-    walker.place(0, 4.5, -43, 0);
-    const before = walker.feet.y;
-    expect(to(k + 1), `the flights built over feet at ${before.toFixed(3)} m`).toBe('moved');
-    rest(walker, 0.5);
-    expect(walker.feet.y, 'on a tread of the lower flight, over where the head was').toBeGreaterThan(before + 1.75);
-    expect(walker.onGround).toBe(true);
-  });
-
-  it("on the real sequence: Weston's facade built through a walker in its pavilion's brick lifts it onto the coping (work unit 3, review 2, F14)", () => {
-    const k = SEQUENCE.findIndex((s) => s.id === 'wing-b-south-facade');
-    expect(k, "the step that builds Weston's facade").toBeGreaterThan(0);
-    // The page's workspace ground, under the wall's base, so the walker stands on the site's ground there and the wall is built round it, not over it.
-    const { walker, to } = site(SEQUENCE, k, (timeline) => workspaceGroundY(timeline.bounds));
-    // 0.5 m behind the face and 5 m along it from the door's middle, where no opening runs up through the wall.
-    walker.place(B_SOUTH_X + 0.5, 0, WESTON_DOOR.z + 5, 0);
-    expect(walker.feet.y, "on the site's ground, over the wall's base").toBeGreaterThan(WALL_BASE_Y);
-    expect(to(k + 1), `the wall built through feet at ${walker.feet.y.toFixed(3)} m`).toBe('moved');
-    rest(walker, 0.5);
-    expect(walker.feet.y, "on the coping over the pavilion's parapet").toBeCloseTo(COPING_TOP_Y, 6);
-    expect(walker.onGround).toBe(true);
+  describe('real museum geometry', () => {
+    let museum: Timeline | undefined;
+    it('on the real sequence: the Grand Staircase built where a walker stands at X 0, Z -43 lifts it onto the flight', () => {
+      const k = SEQUENCE.findIndex((s) => s.id === 'grand-stair-flights');
+      expect(k, 'the step that builds the Grand Staircase flights').toBeGreaterThan(0);
+      const { walker, to } = site(museum ??= new Timeline(SEQUENCE), k);
+      walker.place(0, 4.5, -43, 0);
+      const before = walker.feet.y;
+      expect(to(k + 1), `the flights built over feet at ${before.toFixed(3)} m`).toBe('moved');
+      rest(walker, 0.5);
+      expect(walker.feet.y, 'on a tread of the lower flight, over where the head was').toBeGreaterThan(before + 1.75);
+      expect(walker.onGround).toBe(true);
+    });
+    it("on the real sequence: Weston's facade built through a walker in its pavilion's brick lifts it onto the coping (work unit 3, review 2, F14)", () => {
+      const k = SEQUENCE.findIndex((s) => s.id === 'wing-b-south-facade');
+      expect(k, "the step that builds Weston's facade").toBeGreaterThan(0);
+      // The page's workspace ground, under the wall's base, so the walker stands on the site's ground there and the wall is built round it, not over it.
+      const { walker, to } = site(museum ??= new Timeline(SEQUENCE), k, (timeline) => workspaceGroundY(timeline.bounds));
+      // 0.5 m behind the face and 5 m along it from the door's middle, where no opening runs up through the wall.
+      walker.place(B_SOUTH_X + 0.5, 0, WESTON_DOOR.z + 5, 0);
+      expect(walker.feet.y, "on the site's ground, over the wall's base").toBeGreaterThan(WALL_BASE_Y);
+      expect(to(k + 1), `the wall built through feet at ${walker.feet.y.toFixed(3)} m`).toBe('moved');
+      rest(walker, 0.5);
+      expect(walker.feet.y, "on the coping over the pavilion's parapet").toBeCloseTo(COPING_TOP_Y, 6);
+      expect(walker.onGround).toBe(true);
+    });
   });
 
   it('names the spawn nearest a point for a lost walker', () => {
