@@ -180,7 +180,7 @@ export class FloorMirror {
     const found = this.rooms.get(floor);
     if (found) return found;
     const { x, y, z } = floor.shows;
-    const shown = { surface: surfaceOf(floor), list: new CourtReflection(this.scene, new Box3(new Vector3(x[0], y[0], z[0]), new Vector3(x[1], y[1], z[1])), floor.indoors !== true), screens: screensOf(floor, this.light), feet: feetOf(floor, this.light) };
+    const shown = { surface: surfaceOf(floor), list: new CourtReflection(this.scene, new Box3(new Vector3(x[0], y[0], z[0]), new Vector3(x[1], y[1], z[1])), floor.indoors !== true, floor.name === 'great-hall'), screens: screensOf(floor, this.light), feet: feetOf(floor, this.light) };
     this.rooms.set(floor, shown);
     return shown;
   }

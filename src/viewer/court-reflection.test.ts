@@ -1,9 +1,10 @@
 /** A mirror should see the court's lit instances and the park beyond the
  * curtain wall without moving anything in the original display or model. */
-import { BoxGeometry, Color, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshStandardMaterial, PerspectiveCamera, PointLight, Scene } from 'three';
+import { Box3, BoxGeometry, Color, DynamicDrawUsage, Frustum, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshStandardMaterial, PerspectiveCamera, PointLight, Scene } from 'three';
 import type { WebGLRenderer } from 'three';
 import { expect, it } from 'vitest';
 import { CourtReflection } from './court-reflection.js';
+import { reflectedView } from './pool-light.js';
 
 function batch(xs: readonly number[]): InstancedMesh {
   const geometry = new BoxGeometry();
@@ -121,4 +122,50 @@ it('holds original fold slots and follows the streamed layer through insertion a
   scene.remove(live);
   expect(reflection.drawList().children).not.toContain(live);
   expect(source.parent).toBe(room);
+});
+
+it('rejects only fixed Hall boxes outside the reflected lens as the eye moves and keeps every shadow caster', () => {
+  const scene = new Scene(), model = new Group(), room = new Group(), moving = new Group();
+  model.name = 'model';
+  scene.add(model, moving);
+  model.add(room);
+  const piece = (x: number, y = 6, height = 1): InstancedMesh => {
+    const mesh = batch([x]);
+    mesh.name = 'great-hall-arches#1';
+    mesh.matrixAutoUpdate = false;
+    mesh.setMatrixAt(0, new Matrix4().makeScale(1, height, 1).setPosition(x, y, -115));
+    mesh.computeBoundingBox();
+    mesh.computeBoundingSphere();
+    room.add(mesh);
+    return mesh;
+  };
+  const near = piece(0), tall = piece(12, 6, 24), below = piece(0, 4.45), edge = piece(0, 4.5);
+  const live = piece(12), folded = piece(12), outside = piece(12), shifted = piece(12);
+  live.instanceMatrix.setUsage(DynamicDrawUsage);
+  folded.geometry.setAttribute('foldSlot', new InstancedBufferAttribute(new Float32Array([3]), 1));
+  outside.name = 'another-room#0';
+  shifted.matrix.makeTranslation(-12, 0, 0);
+  scene.updateMatrixWorld();
+  const bounds = new Box3().makeEmpty().expandByObject(room).expandByScalar(1);
+  const list = new CourtReflection(scene, bounds, true, true);
+  const eye = new PerspectiveCamera(45, 1, 0.1, 150), mirror = new PerspectiveCamera();
+  eye.position.set(0, 6.6, -100);
+  expect(reflectedView(eye, mirror, 5, 0.012)).toBe(true);
+  const lens = new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(mirror.projectionMatrix, mirror.matrixWorldInverse));
+  expect(lens.intersectsObject(tall)).toBe(true);
+  expect(new CourtReflection(scene, bounds).drawList(mirror).children).toContain(tall);
+  const retained = [live, folded, outside, shifted, moving];
+  const renderer = {
+    render(view: Scene) {
+      expect(view.children).toEqual([near, edge, ...retained]);
+      expect(scene.getObjectById(tall.id)).toBe(tall);
+      expect(scene.getObjectById(below.id)).toBe(below);
+    },
+  } as unknown as WebGLRenderer;
+  list.render(renderer, mirror, true);
+  eye.position.x = 12;
+  expect(reflectedView(eye, mirror, 5, 0.012)).toBe(true);
+  expect(list.drawList(mirror).children).toEqual([tall, ...retained]);
+  expect(tall.parent).toBe(room);
+  expect(list.drawList().children).toContain(below);
 });
