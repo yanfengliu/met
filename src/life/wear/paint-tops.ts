@@ -19,6 +19,8 @@ export interface TopStyle {
   readonly hem: number;
   readonly cuff: number;
   readonly rib?: boolean;
+  /** Width of the sleeve binding in metres, dyed to match the neckband on plain tees. */
+  readonly binding?: number;
   /** Half the width of the strip that buttons sit on, for a front that closes. */
   readonly placket?: number;
   /** Metres from the middle to each edge of an open front at the hem and at the chest. */
@@ -30,6 +32,8 @@ export interface TopStyle {
   readonly hipPocket?: number;
   /** A seam across the chest and back, as on a denim jacket. */
   readonly yokeSeam?: number;
+  /** Width in metres of the narrow piping set into that seam. */
+  readonly piping?: number;
   readonly print?: Print;
   /** How much of the second colour the stitches show. */
   readonly thread?: number;
@@ -91,8 +95,10 @@ export function topPaint(hung: Hung, o: TopStyle): { readonly yoke: Painter; rea
   };
   const both = (cut: V3, into: Paint): void => {
     if (o.yokeSeam !== undefined) {
-      seam(into, cut[1] - o.yokeSeam, 0.9);
-      stitches(into, cut[1] - o.yokeSeam + 0.005, thread);
+      const d = cut[1] - o.yokeSeam;
+      if (o.piping !== undefined && o.print === undefined) into.tint[0] = 0.32 * ramp(o.piping / 2 + 0.002, o.piping / 2 - 0.002, Math.abs(d));
+      seam(into, d, 0.9);
+      stitches(into, d + 0.005, thread);
     }
   };
   return {
@@ -124,6 +130,7 @@ export function topPaint(hung: Hung, o: TopStyle): { readonly yoke: Painter; rea
     sleeve: (row, col, cut, into) => {
       const fromEdge = (sleeves[0].rows - 1 - row) * along;
       if (o.print !== undefined) into.tint[0] = o.print((col - 10) * sleeveCol, o.armpit - row * along, 2);
+      else if (o.binding !== undefined) into.tint[0] = ramp(o.binding + 0.001, o.binding - 0.001, fromEdge);
       if (o.rib === true) {
         if (fromEdge < o.cuff) ribs(into, col, 1.5);
         seam(into, fromEdge - o.cuff, 1);

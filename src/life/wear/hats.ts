@@ -61,8 +61,14 @@ export function hatPart(name: HatName, face: Face, eyes: V3, scale: number): Mes
     const t = (j / COLS) * 2 * Math.PI;
     return t > Math.PI ? t - 2 * Math.PI : t;
   };
+  // Six cloth panels. Pinch the seams and let the cloth gather as it meets the band.
+  const panelAt = (s: number, t: number): number => {
+    const seam = Math.sin(3 * t) ** 2;
+    return smooth(0.08, 0.4, s) * (1 - smooth(0.95, 1, s)) *
+      (0.92 * seam - 0.64 * (1 - seam) + bell((s - 0.82) * 8) * (0.85 * Math.sin(13 * t + 2.4 * s) + 0.67 * Math.cos(9 * t - 0.15)));
+  };
   const crownAt = (s: number, j: number, off = 0): V3 => {
-    const d = along(UP, ways[j % COLS] ?? UP, s), p = skull.point(d, o.lift(s, turnOf(j)) + off);
+    const d = along(UP, ways[j % COLS] ?? UP, s), p = skull.point(d, o.lift(s, turnOf(j)) + off + (name === 'cap' ? panelAt(s, turnOf(j)) : 0));
     // A flat top: what rises over a level is pressed down to it.
     const over = p[1] - (113.5 + 24 - 12 * o.flat);
     return o.flat > 0 && over > 0 ? [p[0] * (1 + 0.1 * o.flat * smooth(0, 20, over)), p[1] - over * o.flat * 0.8, p[2]] : p;
@@ -85,9 +91,44 @@ export function hatPart(name: HatName, face: Face, eyes: V3, scale: number): Mes
     const share = isCap ? Math.sqrt(Math.max(0.004, 1 - ((i - 6) / 6) ** 2)) : 1;
     return metres(brimAt(isCap ? u * Math.min(1, share * 1.15) : u, j, under));
   }));
+  // On the closest crown keep a narrow ridge either side of the join. The last row follows the brim exactly.
+  const tailoring = (out: MeshBuilder): void => {
+    const how = { slot: SLOT.hat, sheet: 0, hold: () => HEAD }, panels: V3[][] = [];
+    const at = (i: number, j: number): V3 => crown[i]?.[(j + COLS) % COLS] ?? UP;
+    for (let i = 0; i <= RINGS; i++) {
+      const row: V3[] = [], s = i / RINGS;
+      for (let j = 0; j < COLS; j++) {
+        const a = at(i, j), b = at(i, j + 1);
+        row.push(a);
+        if (j % 8 !== 0 && j % 8 !== 7) continue;
+        const t = Math.min(0.38, 1.9 * k / Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]));
+        const w = j % 8 === 0 ? t : 1 - t, d = along(UP, ways[(j % 8 === 0 ? j : j + 1) % COLS] ?? UP, s);
+        const ridge = 0.65 * k * smooth(0.03, 0.28, s) * (1 - smooth(0.9, 1, s));
+        const coord = (c: 0 | 1 | 2): number => a[c] + (b[c] - a[c]) * w + ridge * d[c];
+        row.push([coord(0), coord(1), coord(2)]);
+      }
+      panels.push(row);
+    }
+    ribbon(out, panels, true, false, { ...how, shade: (i, j) => (i === RINGS ? 0.83 : j % 10 === 0 ? 0.61 : 1) }, 1);
+
+    // A small eyelet high on each panel, its stitched edge projecting less than a millimetre.
+    const direction = (a: V3, b: V3): V3 => unit([a[0] - b[0], a[1] - b[1], a[2] - b[2]]);
+    for (let j = 4; j < COLS; j += 8) {
+      const i = 6, p = at(i, j), down = direction(at(i + 1, j), at(i - 1, j)), across = direction(at(i, j + 1), at(i, j - 1));
+      const up = along(UP, ways[j] ?? UP, i / RINGS);
+      const rings = [[0.15, 0.2], [1.3, 0.35], [2, 0.82], [2.9, -0.46]].map(([radius = 0, rise = 0]) =>
+        Array.from({ length: 8 }, (_, c): V3 => {
+          const t = c * Math.PI / 4;
+          const v = (u: 0 | 1 | 2): number => p[u] + k * (up[u] * rise + radius * (Math.cos(t) * down[u] + Math.sin(t) * across[u]));
+          return [v(0), v(1), v(2)];
+        }));
+      ribbon(out, rings, true, false, { ...how, shade: (r) => (r < 2 ? 0.14 : r === 2 ? 1 : 0.7) }, 1);
+    }
+  };
   return [1, 2, 4].map((every) => {
     const out = new MeshBuilder(), how = { slot: SLOT.hat, sheet: 0, hold: () => HEAD };
-    ribbon(out, crown, true, false, { ...how, shade: (i) => (isCap && i === RINGS ? 0.9 : 1) }, every);
+    if (isCap && every === 1) tailoring(out);
+    else ribbon(out, crown, true, false, { ...how, shade: (i) => (isCap && i === RINGS ? 0.9 : 1) }, every);
     ribbon(out, brim, !isCap, false, { ...how, shade: (i) => (i < 1 ? 0.8 : i > 4 ? 0.62 : 1) }, isCap ? Math.min(2, every) : every);
     if (band.length > 0) ribbon(out, band, true, false, { ...how, second: true, shade: (i) => (i === 0 || i === o.band ? 0.85 : 0.95) }, every);
     // The button on a cap's crown.

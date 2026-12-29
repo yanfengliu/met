@@ -41,7 +41,7 @@ const MAN_NECK = { neckFront: 1.434, neckSide: 1.482, neckBack: 1.5, neckWide: 0
 export const TOPS = {
   teeM: {
     body: 'man', cut: { chest: 0.016, hem: 0.014, bottom: 0.87, ...MAN_NECK, sleeve: 0.225, sleeveEase: 0.014, cuffEase: 0.02, over: 0, seed: 1, creased: 0.05, fabric: JERSEY },
-    look: { slot: 'top', style: { armhole: 0.168, hem: 0.022, cuff: 0.02 }, band: { wide: 0.019, proud: 0.0022, gap: 0.0025 } },
+    look: { slot: 'top', style: { armhole: 0.168, hem: 0.022, cuff: 0.02, binding: 0.014 }, band: { wide: 0.019, proud: 0.0022, gap: 0.0025 } },
     prints: { stripes: bands(0.045, 0.018, 0, 1.36), badge: badge(1.27, 0.07) },
   },
   shirtM: {
@@ -78,12 +78,12 @@ export const TOPS = {
   },
   teeW: {
     body: 'woman', cut: { chest: 0.012, hem: 0.012, bottom: 0.8, ...WOMAN_NECK, sleeve: 0.165, sleeveEase: 0.009, cuffEase: 0.012, over: 0, seed: 12, creased: 0.045, fabric: JERSEY },
-    look: { slot: 'top', style: { armhole: 0.146, hem: 0.02, cuff: 0.018 }, band: { wide: 0.013, proud: 0.0018, gap: 0.0025 } },
+    look: { slot: 'top', style: { armhole: 0.146, hem: 0.02, cuff: 0.018, binding: 0.012 }, band: { wide: 0.013, proud: 0.0018, gap: 0.0025 } },
     prints: { stripes: bands(0.034, 0.013, 0, 1.27) },
   },
   tuckedW: {
     body: 'woman', cut: { chest: 0.014, hem: 0.014, bottom: 0.965, ...WOMAN_NECK, neckFront: 1.31, vee: 0.5, sleeve: 0.15, sleeveEase: 0.013, cuffEase: 0.018, grip: [0.03, 0], tucked: true, slack: 0.045, over: 0, seed: 66, creased: 0.045, fabric: JERSEY },
-    look: { slot: 'top', style: { armhole: 0.146, hem: 0, cuff: 0.018 }, band: { wide: 0.01, proud: 0.0016, gap: 0.0025 } },
+    look: { slot: 'top', style: { armhole: 0.146, hem: 0, cuff: 0.018, binding: 0.012 }, band: { wide: 0.01, proud: 0.0016, gap: 0.0025 } },
     prints: { stripes: bands(0.034, 0.013, 0, 1.27) },
   },
   knitW: {
@@ -119,7 +119,7 @@ export const TOPS = {
     body: 'woman', cut: {
       chest: 0.01, hem: 0.02, bottom: 0.49, ...WOMAN_NECK, neckFront: 1.3, vee: 0.4, shape: [0.008, 0.02, 0.062], sleeve: 0.15, sleeveEase: 0.013, cuffEase: 0.022, over: 0, seed: 18, creased: 0.05, fabric: FLOWING,
     },
-    look: { slot: 'top', style: { armhole: 0.146, hem: 0.012, cuff: 0.012, yokeSeam: 1.02 }, band: { wide: 0.008, proud: 0.0014, gap: 0.0025 } },
+    look: { slot: 'top', style: { armhole: 0.146, hem: 0.012, cuff: 0.012, yokeSeam: 1.02, piping: 0.009 }, band: { wide: 0.008, proud: 0.0014, gap: 0.0025 } },
     prints: { flowers: flowers(0.04, 0.0085) },
   },
 } as const satisfies Record<string, TopRecipe>;

@@ -39,6 +39,8 @@ const ARMS: readonly [Rect, Rect] = [{ x: 336, y: 72, w: 88, h: 184 }, { x: 424,
 
 /** Columns from the middle of the front that stay of a shirt under a jacket: at the neck, and from the chest down. */
 const SHOWS = { neck: 19, chest: 11 };
+/** The neckband follows rows 0 to 2. Keep the cloth directly under it even at the back of a jacket. */
+const BAND_ROWS = 2;
 /** Rows of the yoke that a jacket's collar leaves open. */
 const NECK_ROWS = 6;
 
@@ -60,14 +62,15 @@ export function finishTop(body: Body, w: Weights, hung: Hung, cut: TopCut, look:
   const holdSleeve = (p: V3): ReturnType<Weights['top']> => w.top(p, true);
   const hidden = (at: number, all: number, shows: number): boolean => at >= shows && at < all - shows;
   const pieces: Piece[] = [
-    { strip: yoke, rect: YOKE, paint: paint.yoke, hold, shade, joined: [false, true], ...(look.under !== undefined ? { skip: (i: number, j: number, _toRow: number, toCol: number) => [j, toCol].every((c) => hidden((RING / 2 + c) % RING, RING, i < NECK_ROWS ? SHOWS.neck : look.under?.shut === true ? 5 : SHOWS.chest)) } : {}) },
+    { strip: yoke, rect: YOKE, paint: paint.yoke, hold, shade, joined: [false, true], ...(look.under !== undefined ? { skip: (i: number, j: number, toRow: number, toCol: number) => (toRow > BAND_ROWS || look.band === undefined) && [j, toCol].every((c) => hidden((RING / 2 + c) % RING, RING, i < NECK_ROWS ? SHOWS.neck : look.under?.shut === true ? 5 : SHOWS.chest)) } : {}) },
     { strip: trunk, rect: BODY, paint: paint.trunk, hold, shade, joined: [true, false], hangs: !long, ...(look.under !== undefined ? { skip: (_i: number, j: number, toRow: number, toCol: number) => look.under?.shut === true || [j, toCol].every((c) => hidden((TRUNK / 2 + c) % TRUNK, TRUNK, SHOWS.chest) && (x[idAt(trunk, toRow, c) * 3 + 1] ?? 0) > (look.under?.hem ?? 0) + 0.05) } : {}) },
   ];
   if (look.under === undefined) sleeves.forEach((strip, k) => pieces.push({ strip, rect: ARMS[k === 0 ? 0 : 1], paint: paint.sleeve, hold: holdSleeve, shade: shadeSleeve }));
   const neck = [body.trunk, body.neck].map((s) => grown(s, cut.over));
+  const bound = look.style.binding !== undefined && print === undefined;
   const sewn = { slot, sheet: layer, hold, ...(print === undefined ? {} : { print: (ring: number, d: number) => chart(YOKE, yoke.rows - 1, yoke.closed ? yoke.cols : yoke.cols - 1, Math.min(11, d / 0.0105), hung.yokeAt(ring)) }) };
   return finish(garment, x, hung.folds, slot, layer, pieces, (out, step, n, before) => {
-    if (look.band !== undefined && step < 4) neckband(out, yoke, x, n, before, neck, hold, { slot, sheet: layer, ...look.band }, step);
+    if (look.band !== undefined && step < 4) neckband(out, yoke, x, n, before, neck, hold, { slot, sheet: layer, ...look.band, second: bound }, step);
     if (look.collar !== undefined || look.hood !== undefined) {
       const on = new Shoulders(hung, n, neck);
       if (look.collar !== undefined) collar(out, on, look.collar, sewn, step);
@@ -76,7 +79,7 @@ export function finishTop(body: Body, w: Weights, hung: Hung, cut: TopCut, look:
     if (step > 1) return;
     if (look.buttons !== undefined) buttons(out, hung, n, look.buttons, sewn);
     if ((cut.grip === undefined || look.style.rib === true) && look.under?.shut !== true) turnIn(out, trunk, x, n, before, hold, slot, layer, print === undefined ? {} : { print: BODY });
-    if (look.under === undefined) sleeves.forEach((s, k) => { turnIn(out, s, x, n, before, holdSleeve, slot, layer, print === undefined ? {} : { print: ARMS[k === 0 ? 0 : 1] }); });
+    if (look.under === undefined) sleeves.forEach((s, k) => { turnIn(out, s, x, n, before, holdSleeve, slot, layer, print === undefined && !bound ? {} : { print: ARMS[k === 0 ? 0 : 1] }); });
     if (look.band === undefined && look.collar === undefined && look.hood === undefined) turnIn(out, yoke, x, n, before, hold, slot, layer, { first: true });
     if (cut.open !== undefined) turnEdges(out, [yoke, trunk], x, n, before, hold, slot, layer);
   }, like);

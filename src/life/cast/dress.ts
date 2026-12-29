@@ -23,12 +23,12 @@ import type { ShoeName } from '../wear/shoes.js';
  * 31, docs/research/exterior-images.md): worn cloth is dusty, so a black sends back 0.8 to 1.5 parts in a hundred, a white 60 to 65, and the clear colours are duller than dyes on a chart.
  */
 export const COLOURS = {
-  white: '#d4d0c6', cream: '#c6bba3', beige: '#978869', khaki: '#857559', stone: '#938a77', brown: '#43352a', tan: '#74583f', rust: '#76452f', coral: '#a2675a', red: '#85302f', burgundy: '#47242c', pink: '#ad878c',
-  yellow: '#a8863f', olive: '#494b38', green: '#34493c', mint: '#8ea396', teal: '#2f4f55', sky: '#8496aa', cobalt: '#304570', navy: '#1e2432', lilac: '#807994', grey: '#717376', charcoal: '#34363a', black: '#19191b',
+  white: '#d4d0c6', cream: '#c6bba3', beige: '#978869', khaki: '#857559', stone: '#938a77', brown: '#603d2d', tan: '#805533', rust: '#944126', coral: '#a2675a', red: '#a63937', burgundy: '#69283d', pink: '#bd808e',
+  yellow: '#cc9635', olive: '#465336', green: '#345944', mint: '#8ea396', teal: '#1c6066', sky: '#79a1c0', cobalt: '#304570', navy: '#162537', lilac: '#807994', grey: '#75797f', charcoal: '#34363a', black: '#19191b',
 } as const;
 export type Colour = keyof typeof COLOURS;
 /** Denim: the cloth, and what shows where it is worn and stitched. */
-const DENIMS = { indigo: ['#222836', '#5f6a7a'], mid: ['#3a4759', '#85929f'], light: ['#6b7b8f', '#a5b0bb'], black: ['#1c1c1f', '#4a4c50'], white: ['#cbc7bc', '#dedbd2'] } as const;
+const DENIMS = { indigo: ['#202a3a', '#586c85'], mid: ['#405372', '#8195ab'], light: ['#63819f', '#9cb2c8'], black: ['#1c1c1f', '#4a4c50'], white: ['#cbc7bc', '#dedbd2'] } as const;
 export type Denim = keyof typeof DENIMS;
 
 type Printed<T extends string> = T | `${T}.${string}`;
@@ -93,10 +93,20 @@ function build(w: Wearing): Build {
   return { ...BUILDS[child ? 'child' : w.build ?? 'medium'], size, head: child ? size ** -0.58 : size ** -0.6, legs: child ? 0.97 : 1 + (size - 1) * 0.25 };
 }
 
+/** A few plain tees have bound edges. Keep the black tee solid with trousers, and edge the green dress only at its waist. */
+function trimColour(w: Wearing): Colour {
+  const [top, cloth] = w.top;
+  if (top === 'tuckedW' && cloth === 'black' && w.low !== undefined && SKIRTED.includes(w.low[0])) return 'stone';
+  if (top === 'teeM' && cloth === 'sky') return 'navy';
+  if (top === 'teeW' && cloth === 'pink') return 'burgundy';
+  if (top === 'dressW' && cloth === 'green') return 'mint';
+  return cloth;
+}
+
 /** Everything about someone's looks. `dice` settles how they carry themselves, `wear` how worn their clothes are. */
 export function dress(w: Wearing, dice: Dice, wear?: Dice, ticket = false): Guise {
   const [face, skin, hair, tone] = w.head, { figure } = FACES[face], dyes: Partial<Record<Slot, Dye>> = {};
-  const [top, first, second = first] = w.top, cut = top.split('.')[0] as TopName, outer = (w.over?.[0].split('.')[0] ?? cut) as TopName, parts = [`head.${face}`, `hair.${hair}${LOOSE[outer]?.includes(hair) === true ? `.${outer}` : ''}`], old = face === 'elder' || face === 'dame' || face === 'senior';
+  const [top, first, second = trimColour(w)] = w.top, cut = top.split('.')[0] as TopName, outer = (w.over?.[0].split('.')[0] ?? cut) as TopName, parts = [`head.${face}`, `hair.${hair}${LOOSE[outer]?.includes(hair) === true ? `.${outer}` : ''}`], old = face === 'elder' || face === 'dame' || face === 'senior';
   parts.push(outer === 'trenchW' ? 'top.underW.neck' : `top.${top}`);
   dyes.top = dye(COLOURS[first], KNITTED.includes(cut) ? 0.95 : 0.9, COLOURS[second], KNITTED.includes(cut) ? 'knit' : 'cloth');
   if (w.over !== undefined) {
@@ -114,7 +124,8 @@ export function dress(w: Wearing, dice: Dice, wear?: Dice, ticket = false): Guis
       const [cloth, worn] = DENIMS[colour as Denim];
       dyes.bottom = dye(cloth, 0.88, worn, 'denim');
     } else {
-      const c = colour in COLOURS ? COLOURS[colour as Colour] : DENIMS[colour as Denim][0];
+      // Brown cotton trousers use a darker umber than the chestnut of jackets and leather.
+      const c = colour === 'brown' ? '#43352a' : colour in COLOURS ? COLOURS[colour as Colour] : DENIMS[colour as Denim][0];
       dyes.bottom = dye(c, 0.9, c, 'cloth');
     }
   }

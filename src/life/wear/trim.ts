@@ -59,7 +59,7 @@ export function turnIn(out: MeshBuilder, s: Strip, x: Float64Array, n: Float64Ar
 }
 
 /** A band knitted onto the neckline: `wide` metres up the neck, standing a little proud, its edge rolled in. */
-export function neckband(out: MeshBuilder, yoke: Strip, x: Float64Array, n: Float64Array, cut: Float64Array, solids: readonly Solid[], hold: (p: V3) => Hold, o: { slot: number; sheet: number; wide: number; proud: number; gap: number }, step: number): void {
+export function neckband(out: MeshBuilder, yoke: Strip, x: Float64Array, n: Float64Array, cut: Float64Array, solids: readonly Solid[], hold: (p: V3) => Hold, o: { slot: number; sheet: number; wide: number; proud: number; gap: number; second?: boolean }, step: number): void {
   const hit: Hit = { d: 0, nx: 0, ny: 0, nz: 0 };
   const clear = (q: V3, gap: number): V3 => {
     let r = q;
@@ -81,7 +81,7 @@ export function neckband(out: MeshBuilder, yoke: Strip, x: Float64Array, n: Floa
       return clear(add(add(p, dir, t * o.wide), f, off), t === 0.88 ? o.gap * 0.4 : o.gap);
     }));
   const holds = Array.from({ length: cols }, (_, j) => hold(read(cut, idAt(yoke, 0, j))));
-  ribbon(out, rows, true, !yoke.flip, { slot: o.slot, sheet: o.sheet, hold: (_i, j) => holds[(j + cols) % cols] ?? holds[0] ?? { bone: [0, 0, 0, 0], share: [1, 0, 0, 0] }, shade: (i) => [0.8, 0.97, 1, 0.97, 0.9, 0.7][i] ?? 1 }, step);
+  ribbon(out, rows, true, !yoke.flip, { slot: o.slot, sheet: o.sheet, second: o.second ?? false, hold: (_i, j) => holds[(j + cols) % cols] ?? holds[0] ?? { bone: [0, 0, 0, 0], share: [1, 0, 0, 0] }, shade: (i) => [0.8, 0.97, 1, 0.97, 0.9, 0.7][i] ?? 1 }, step);
 }
 
 /** Turns both front edges of an open garment in, from the neckline down to the hem. */
