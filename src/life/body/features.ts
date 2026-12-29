@@ -14,7 +14,7 @@ export const step = (a: number, b: number, v: number): number => {
 
 /** The pupils, and half the length of the eye. */
 export const EYE_X = 31.5;
-export const EYE_HALF = 14.6;
+export const EYE_HALF = 13.8;
 
 /** How far the lids stand over and under the line from corner to corner, at the pupil. */
 export const opening = (f: Face): readonly [over: number, under: number] => [4.95 * f.eye * (1 - 0.15 * f.age), 4.55 * f.eye];
@@ -84,14 +84,17 @@ function eye(x: number, y: number, f: Face): number {
   z += 4 * spot((x - EYE_X) / 14.5, (y - 0.4) / 9.6);
   const [upper, lower, open] = lids(x, f), u = (x - EYE_X) / EYE_HALF, edge = 1 - step(0.86, 1.18, Math.abs(u));
   if (edge > 0) {
-    // Upper lid: its rolled edge over the globe, the crease and the soft fold under the brow.
-    z += edge * 0.72 * bell((y - upper - 1.25) / 2.2);
-    z -= edge * (0.55 + 0.35 * f.age) * bell((y - upper - 5.2) / 2.5);
+    // The upper lid rests about a quarter of the way down (../draw/surface-shader.ts).
+    // Round the skin over the globe here. A fixed ledge at the fully open
+    // position catches a second line of light when the lashes travel down.
+    const rest = upper - 0.26 * (upper - lower);
+    z += edge * 0.52 * bell((y - rest - 1.5) / 3);
+    z -= edge * (0.4 + 0.35 * f.age) * bell((y - upper - 4.1) / 2.7);
     z += edge * (1.1 + 1.1 * f.age) * bell((y - upper - 9) / 4.5);
     z += edge * 0.42 * bell((y - lower + 1.25) / 2.25);
     z -= edge * (0.35 + 1.2 * f.age) * bell((y - lower + 6.6) / 3.2);
     z += edge * (0.4 + 1.45 * f.age) * bell((y - lower + 11.5) / 5.2);
-    if (open === 1 && y < upper && y > lower) z -= 0.59 * step(0, 2.1, Math.min(upper - y, y - lower));
+    if (open === 1 && y < upper && y > lower) z -= 0.32 * step(0, 2.1, Math.min(upper - y, y - lower));
   }
   return z;
 }
@@ -105,11 +108,13 @@ function mouth(x: number, y: number, f: Face): number {
   let z = arch * spot(x / (30 * f.mouthWide), (y + 68 - shift) / 19) * step(-38, -55, y);
   const t = Math.abs(d) / Math.max(0.7, d >= 0 ? up : low);
   const roll = (0.61 + 0.84 * f.lips) * bell((t - 0.51) / 0.79);
-  const lower = d < 0 ? 0.35 * step(0, 0.46, t) * bell((t - 0.52) / 0.58) : 0;
-  z += share * ((roll + lower) * step(0, 3, up + low) - 0.58 * bell(d / 2.5));
+  // The lower lip sits a little behind the upper and turns softly into
+  // the hollow above the chin. Keep both at one depth where they meet.
+  const back = d < 0 ? 0.33 * step(0, 0.53, t) * bell((t - 0.64) / 0.88) : 0;
+  z += share * ((roll - back) * step(0, 3, up + low) - 0.58 * bell(d / 2.5));
   z -= 0.8 * spot((x - 27 * f.mouthWide) / 5.2, (d - f.smile * 0.6) / 5.2);
   z += 0.52 * spot((x - 4.6) / 2.9, (y + 57 - shift) / 6.8) - 0.5 * spot(x / 3.2, (y + 56.5 - shift) / 7.1);
-  z -= (1.7 - 0.95 * f.young) * spot(x / 21, (y + 86.5 - shift) / 6.7);
+  z -= (0.86 - 0.36 * f.young) * spot(x / 21, (y + 87.5 - shift) / 7.9);
   z += 4.1 * spot(x / 21, (y + 102) / 11.3);
   return z;
 }
@@ -162,7 +167,10 @@ export function tint(x0: number, y: number, z: number, f: Face, grain: number, i
     // The upper lid and its lashes shade the ball.
     if (inside > 0) into.shade = 0.55 + 0.45 * Math.min(1, (upper - y) / 4.4);
     const lash = 1 - step(0.96, 1.12, Math.abs(u));
-    into.hair = lash * Math.max(bell((y - upper - 0.1) / (1.35 + 0.35 * u + 0.5 * f.fine)), (0.24 + 0.12 * f.fine) * bell((y - lower + 0.35) / 1.02));
+    // Most of the upper lashes travel with the lid. The lower lashes thin at the tear duct.
+    const roots = 0.4 * bell((y - upper - 0.1) / (1.15 + 0.28 * u + 0.3 * f.fine));
+    const bottom = (0.1 + 0.06 * f.fine) * step(-1, 0.4, u) * bell((y - lower + 0.35) / 1.02);
+    into.hair = lash * Math.max(roots, bottom);
     into.hair = Math.max(into.hair, brow(x, y, f, grain));
     into.blood = Math.max(0.34 * spot((x - EYE_X) / 19, (y + 2) / 9), 0.5 * spot((x - 16.5) / 4, (y - 0.5) / 4));
   }
