@@ -48,6 +48,30 @@ describe('visitor hair', () => {
     }
   });
 
+  it('lets sparse roots show across several millimetres above both ears', () => {
+    const [shell] = shells(HAIR.ring);
+    if (shell?.thin === undefined) throw Error('Missing receding hair');
+    const density = shell.thin;
+    // The hair shader cuts at half coverage. At the seated head close-up
+    // one pixel spans about a millimetre. Leave several pixels for the
+    // first strands but keep the spread under a centimetre.
+    for (const side of [-1, 1]) for (const angle of [0.31, 0.32, 0.33, 0.34]) {
+      const turn = side * angle;
+      const at = (amount: number) => {
+        let lo = 0, hi = 1;
+        for (let j = 0; j < 14; j++) {
+          const v = (lo + hi) / 2;
+          if (density(v, turn) < amount) lo = v;
+          else hi = v;
+        }
+        return shell.at(hi, turn);
+      };
+      const a = at(0.45), b = at(0.55), span = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+      expect(span).toBeGreaterThan(2.5);
+      expect(span).toBeLessThan(10);
+    }
+  });
+
   it('keeps both halves joined and covered to the brow along the whole part', () => {
     for (const style of [HAIR.bob, HAIR.long, HAIR.wavy]) {
       const [shell] = shells(style);

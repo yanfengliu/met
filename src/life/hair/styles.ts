@@ -89,6 +89,19 @@ function ringStart(turn: number): number {
   return 0.55 + 0.58 * (1 - step(0.225, 0.3, t)) + groups * step(0.25, 0.285, t) - 0.034 * step(0.35, 0.47, t);
 }
 
+/** The first sparse hairs are visible over several millimetres. Keep the half-covered
+ * contour fixed, but ease the slope there so the shader can resolve individual strands.
+ * Each column has a single width from its root to its tip. The short sideburn stays dense. */
+function ringCover(distance: number, turn: number): number {
+  const growth = step(-0.065, 0.065, distance);
+  if (growth === 0 || growth === 1) return growth;
+  const tuft = field(21, (turn + 0.5) * 121, 0, 121);
+  const fade = step(0.275, 0.3, Math.abs(turn)) * (0.7 + 0.19 * tuft);
+  // A blend of x and x³ still increases all the way from bare scalp to full coverage.
+  const x = 2 * growth - 1;
+  return 0.5 + 0.5 * x * (1 - fade * (1 - x * x));
+}
+
 /** Hair that stays on the head: from the crown (or a tie) out to its edge. */
 function cap({ skull, edge }: Under, o: Short, share = 256): Shell {
   const from = unit(o.crown ?? [0.1, 0.93, -0.36]), outer = around(edge), angle = (d: V3): number => Math.acos(Math.min(1, Math.max(-1, from[0] * d[0] + from[1] * d[1] + from[2] * d[2])));
@@ -117,7 +130,7 @@ function cap({ skull, edge }: Under, o: Short, share = 256): Shell {
       ...(o.flush < 0.9 ? {} : { fringe: (turn: number) => 1 - 0.85 * step(0.19, 0.26, Math.abs(turn)) * (1 - step(0.4, 0.46, Math.abs(turn))) }),
     },
     // One root per column, shared by the thickness of the cut and its coverage.
-    ...(o.bald === undefined ? {} : { bald: o.bald, thin: (v: number, turn: number) => step(-0.065, 0.065, v - wayOf(turn).start) }),
+    ...(o.bald === undefined ? {} : { bald: o.bald, thin: (v: number, turn: number) => ringCover(v - wayOf(turn).start, turn) }),
     at: (v, turn) => {
       const { to, combed, way, start, end } = wayOf(turn), settle = step(0.48, 0.96, v);
       const aim = combed === to || settle === 1 ? to : unit([combed[0] + settle * (to[0] - combed[0]), combed[1] + settle * (to[1] - combed[1]), combed[2] + settle * (to[2] - combed[2])]);
@@ -285,7 +298,11 @@ export const HAIR = {
     const edge: Edge = (t) => u.edge(t) - step(0.33, 0.39, t) * (3.7 - 2.8 * step(0.39, 0.49, t));
     return [cap({ ...u, edge }, {
       top: 2.2, sides: 2.8, quiff: 0, flush: 1, rough: 0.38,
-      locks: { wide: 4, long: 19, lift: 0.23, fray: 15, lean: (v, t) => 2.6 * Math.sin(7 * v + 12 * Math.PI * t) },
+      // Short locks travel back from both temples. Their tips still end at the same cut.
+      locks: {
+        wide: 4, long: 13, lift: 0.23, fray: 15,
+        lean: (v, t) => 2.1 * Math.sin(9 * v + 12 * Math.PI * t) - 9 * Math.sin(2 * Math.PI * t) * step(0.43, 0.78, v),
+      },
       bald: (t) => 0.35 + 0.9 * (1 - step(0.19, 0.3, Math.abs(t))),
     })];
   } },
