@@ -91,6 +91,7 @@ it('keeps the tote handles inside the curled hand when the other goes in a pocke
     const g = members[p.id]?.guise, bag = g?.parts.find((s) => s.startsWith('bag.tote.'));
     if (!g || !bag) continue;
     const mesh = parts.get(bag)?.meshes[0], { body, weights } = figureOf(FACES[g.face].figure);
+    expect(g.parts.some((name) => name.startsWith(`arms.${body.figure.name}.canvas.`)), bag).toBe(true);
     let fist = hands.get(body.figure.name);
     if (!fist) {
       const out = new MeshBuilder();
