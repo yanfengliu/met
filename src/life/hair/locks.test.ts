@@ -8,7 +8,7 @@ import { rigid } from '../rig/weights.js';
 import { strands } from './locks.js';
 import { hairPart } from './shell.js';
 import type { Shell } from './shell.js';
-import { skullOf } from './skull.js';
+import { MIDDLE, skullOf } from './skull.js';
 import { HAIR } from './styles.js';
 import type { Style } from './styles.js';
 
@@ -56,6 +56,64 @@ describe('visitor hair', () => {
         const u = j / shell.cols, a = shell.at(0, u), b = shell.at(0, -u);
         expect(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])).toBeLessThan(1e-6);
         for (const side of [u, -u]) expect(shell.thin?.(0, side) ?? 1).toBe(1);
+      }
+    }
+  });
+
+  it('shows scalp at the roots of close cuts and keeps the fringe opaque', () => {
+    for (const [style, close] of [[HAIR.crew, true], [HAIR.bun, true], [HAIR.tousled, false]] as const) {
+      const [shell] = shells(style);
+      if (shell === undefined) throw Error('Missing hair');
+      const read = strands(shell.locks, style.seed, 525, 190), s = sample();
+      for (const turn of [-0.13, -0.05, 0, 0.08, 0.14]) {
+        // Walk inwards from the individual cut, in half millimetres.
+        let end = 190;
+        while (end > 0 && read(end / 190, turn, s).cover < 0.5) end -= 0.5;
+        expect(end).toBeGreaterThan(100);
+        if (close) expect(s.scalp).toBeGreaterThan(0.18);
+        else expect(s.scalp).toBe(0);
+        expect(read((end - 9) / 190, turn, s).scalp).toBe(0);
+      }
+    }
+    const [bob] = shells(HAIR.bob);
+    if (bob === undefined) throw Error('Missing hair');
+    const read = strands(bob.locks, HAIR.bob.seed, 525, 240);
+    for (const turn of [-0.49, 0.49]) {
+      expect(read(0.045, turn, sample()).scalp).toBeGreaterThan(0.2);
+      expect(read(0.2, turn, sample()).scalp).toBe(0);
+    }
+  });
+
+  it('folds the hair back towards the forehead while leaving the crown full', () => {
+    for (const style of [HAIR.tousled, HAIR.pixie, HAIR.mop]) {
+      const [shell] = shells(style), skull = skullOf(FACES[style.on].face);
+      if (shell === undefined || shell.locks.end === undefined) throw Error('Missing fringe');
+      const thickness = (v: number): number => {
+        const p = shell.at(v, 0);
+        const x = p[0] - MIDDLE[0], y = p[1] - MIDDLE[1], z = p[2] - MIDDLE[2], r = Math.hypot(x, y, z);
+        return r - skull.at([x / r, y / r, z / r]);
+      };
+      // The envelope at the longest tips is under a centimetre thick.
+      expect(thickness(shell.locks.end(0))).toBeLessThan(8);
+      expect(thickness(0.5)).toBeGreaterThan(10);
+    }
+  });
+
+  it('tapers the loose fringe onto the temples on both sides', () => {
+    for (const style of [HAIR.tousled, HAIR.pixie, HAIR.mop]) {
+      const [shell] = shells(style), skull = skullOf(FACES[style.on].face);
+      if (shell === undefined || shell.locks.end === undefined) throw Error('Missing fringe');
+      const read = strands(shell.locks, style.seed, 525, 190), s = sample();
+      for (const turn of [-0.23, -0.21, 0.21, 0.23]) {
+        const p = shell.at(shell.locks.end(turn), turn);
+        const x = p[0] - MIDDLE[0], y = p[1] - MIDDLE[1], z = p[2] - MIDDLE[2], r = Math.hypot(x, y, z);
+        const thickness = r - skull.at([x / r, y / r, z / r]);
+        expect(thickness).toBeGreaterThan(0);
+        expect(thickness).toBeLessThan(3.5);
+        let end = 190;
+        while (end > 0 && read(end / 190, turn, s).cover < 0.5) end -= 0.5;
+        expect(end).toBeGreaterThan(100);
+        expect(s.scalp).toBeGreaterThan(0.18);
       }
     }
   });

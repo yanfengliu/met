@@ -205,13 +205,21 @@ function bakeLocks(sheet: Sheet, { shell, rect }: Layer, web: Web, seed: number)
       // At a whorl many columns converge on one point. Their grooves narrow
       // and become shallower together so the crown has no radial cracks.
       const spread = shell.pole === undefined ? 1 : step(0, 0.23, v);
-      into.raise = (shell.locks.lift * s.high * spread) / 1000;
-      into.tint[0] = 0.3 + (s.tone - 0.3) * spread;
-      into.tint[1] = s.scalp;
-      into.shade = 0.79 + (s.shade - 0.79) * spread;
-      // Curls are too small to shine as one.
-      into.tint[2] = shell.locks.curl === undefined ? 0 : 1;
       const dense = shell.thin?.(v, turn) ?? 1;
+      // At a receding crown, the first hairs lie flat. Look a few millimetres
+      // back along their own column to see where the thicker locks begin.
+      let root = 0;
+      if (shell.bald !== undefined && shell.thin !== undefined) {
+        const near = shell.thin(v - 4.5 / web.length, turn);
+        root = (1 - 0.38 * dense - 0.62 * near) * (0.52 + 0.33 * s.own);
+      }
+      into.raise = (shell.locks.lift * s.high * spread * (1 - root)) / 1000;
+      into.tint[0] = 0.3 + (s.tone - 0.3) * spread;
+      into.tint[1] = Math.max(s.scalp, root);
+      into.shade = 0.79 + (s.shade - 0.79) * spread;
+      // The smooth crest of a lock catches a narrower highlight than
+      // its roots and hollows. Tight curls are too small to shine as one.
+      into.tint[2] = shell.locks.curl === undefined ? 0.23 + spread * (0.31 * (0.64 - s.high) + 0.4 * into.tint[1]) : 1;
       // Where the crown is bare, let each lock grow continuously from its root.
       // Using its changing relief as a cutout breaks a single lock into separate islands.
       into.tint[3] = s.cover * (shell.bald === undefined ? step(-0.12, 0.12, dense * 1.2 - 0.12 - s.own) : dense);

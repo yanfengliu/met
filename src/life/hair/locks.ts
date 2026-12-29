@@ -9,6 +9,8 @@ export interface Locks {
   readonly fray: number;
   /** Share of the fray by the turn from the middle of the face; 1 when absent. */
   readonly fringe?: (turn: number) => number;
+  /** How closely the cut follows the skin at its edge, from 0 (free) to 1 (flush). */
+  readonly edge?: number;
   /** Curls lie in beads instead of locks; the number is their width in millimetres. */
   readonly curl?: number;
   /** Millimetres the locks have moved sideways, by how far down and round they are. */
@@ -74,7 +76,12 @@ export function strands(locks: Locks, seed: number, girth: number, length: numbe
     const round = turn + 0.5, group = field(seed + 5, round * broad, 0.4, broad);
     const tuft = field(seed + 6, round * mid + group, 0.2, mid);
     const tip = field(seed + 7, round * fine + tuft, 0, fine);
-    const trim = locks.fray * (locks.fringe?.(turn) ?? 1) * (0.13 + 0.39 * group + 0.22 * tuft + 0.18 * tip);
+    // Keep the broad fall of a fringe, with a few finer tips extending
+    // below it even on the longest locks. Count each tip only once.
+    const brow = (1 - (locks.edge ?? 1)) * (1 - step(0.125, 0.2, Math.abs(turn)));
+    const fringe = locks.fray * (locks.fringe?.(turn) ?? 1);
+    const trim = fringe * (0.13 + (0.39 + 0.18 * brow) * group + (0.22 - 0.08 * brow) * tuft + (0.18 - 0.1 * brow) * tip)
+      + brow * Math.min(0.24 * fringe, 3.2) * (tip - 0.5);
     const end = length * (locks.end?.(turn) ?? 1) - trim;
     ends.set(turn, end);
     return end;
@@ -91,14 +98,22 @@ export function strands(locks: Locks, seed: number, girth: number, length: numbe
     const groove = 1 - step(0.01, 0.25, Math.abs(b - 0.44));
     if (locks.curl === undefined) into.high = 0.31 + 0.34 * a + 0.19 * b + 0.16 * c - 0.27 * groove;
     else into.high = 1 - 0.75 * beads(seed + 2, at * curls, s / locks.curl, curls) - 0.25 * beads(seed + 3, at * curls * 2, (s * 2) / locks.curl, curls * 2);
-    into.tone = Math.min(1, Math.max(0, 0.17 * v + 0.57 * c + 0.22 * b - 0.08 * groove));
+    const left = locks.fray > 0 ? endOf(turn) - s : length;
+    // Count from the actual end of each lock, so a clipped line of roots
+    // stays attached to it. Even neighbouring strands expose different amounts of skin.
+    // The temple of a loose fringe lies against the scalp, but its centre
+    // hangs over bare skin. Keep the latter opaque all the way to the cut.
+    const side = Math.abs(turn);
+    const temple = left < 8 && locks.edge !== undefined ? step(0.145, 0.208, side) * (1 - step(0.28, 0.323, side)) : 0;
+    const root = Math.max(temple, locks.edge ?? 0) * (1 - step(0, 8, left));
+    into.tone = Math.min(1, Math.max(0, 0.17 * v + 0.57 * c + 0.22 * b - 0.08 * groove - 0.27 * root));
     into.shade = 0.64 + 0.34 * into.high + 0.08 * (c - 0.5);
     into.own = c;
-    const part = locks.parting?.(v, turn) ?? 0;
+    const part = Math.max(locks.parting?.(v, turn) ?? 0, root * (0.21 + 0.45 * (1 - c)));
     into.high *= 1 - part;
     into.shade *= 1 - 0.15 * part;
     into.scalp = part;
-    into.cover = locks.fray > 0 ? step(-1.9, 1.9, endOf(turn) - s) : 1;
+    into.cover = locks.fray > 0 ? step(-1.9, 1.9, left) : 1;
     return into;
   };
 }

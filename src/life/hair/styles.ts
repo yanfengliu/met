@@ -109,7 +109,13 @@ function cap({ skull, edge }: Under, o: Short, share = 256): Shell {
   };
   return {
     // Short hair is cut clean beside the ear. Ends that thinned out there would open the shell at the head's outline, where the sky would show between hair and skin.
-    rows: 28, cols: 48, locks: { ...o.locks, end: (turn) => wayOf(turn).end, ...(o.flush < 0.9 ? {} : { fringe: (turn: number) => 1 - 0.85 * step(0.19, 0.26, Math.abs(turn)) * (1 - step(0.4, 0.46, Math.abs(turn))) }) }, rough: o.rough, share, pole: from,
+    rows: 28, cols: 48, rough: o.rough, share, pole: from,
+    locks: {
+      ...o.locks, end: (turn) => wayOf(turn).end,
+      // The scalp shows through the roots of a close cut. A hanging fringe has air behind it.
+      edge: step(0.6, 1, o.flush),
+      ...(o.flush < 0.9 ? {} : { fringe: (turn: number) => 1 - 0.85 * step(0.19, 0.26, Math.abs(turn)) * (1 - step(0.4, 0.46, Math.abs(turn))) }),
+    },
     // One root per column, shared by the thickness of the cut and its coverage.
     ...(o.bald === undefined ? {} : { bald: o.bald, thin: (v: number, turn: number) => step(-0.03, 0.03, v - wayOf(turn).start) }),
     at: (v, turn) => {
@@ -120,10 +126,16 @@ function cap({ skull, edge }: Under, o: Short, share = 256): Shell {
       // High on top, close at the sides and the nape; the height of a place decides, not its row.
       const up = step(0.38, 0.96, d[1]), ahead = step(-0.15, 0.75, d[2]) * step(0.3, 0.75, d[1]), full = o.sides + (o.top - o.sides) * up + o.quiff * ahead;
       const thin = start === 0 ? 1 : step(-0.035, 0.17, v - start) * (0.3 + 0.7 * step(0.235, 0.36, Math.abs(turn)));
-      const left = Math.max(0, end - v) * way, round = Math.max(9, full * 1.9), flush = Math.max(o.flush, 1 - step(0.15, 0.4, d[1]));
+      const left = Math.max(0, end - v) * way, round = Math.max(9, full * 1.9);
+      // A quiff arches over the forehead. Its outer locks are combed flat at the
+      // temples before they tuck behind the ear. Keep the lift at the crown.
+      const side = Math.abs(turn), brow = (1 - step(0.125, 0.2, side)) * (1 - step(0, 38, left));
+      const temple = o.flush >= 0.9 ? 0 : step(0.13, 0.208, side) * (1 - step(0.28, 0.343, side)) * step(0.49, 0.85, v);
+      const tuck = 0.78 * brow + 0.92 * temple * (1 - brow);
+      const flush = Math.max(o.flush + (1 - o.flush) * tuck, 1 - step(0.15, 0.4, d[1]));
       // Hair rises out of the skin over some centimetres: an edge that curled down all at once would look like a cap's.
       const t = Math.min(1, left / round), rim = 0.35 * Math.sqrt(1 - (1 - t) ** 2) + 0.65 * t * (2 - t);
-      const p = skull.point(d, 0.9 + full * thin * (1 - flush * (1 - rim)) * (0.55 + 0.45 * step(0, 0.12, v)));
+      const p = skull.point(d, 0.9 + full * thin * (1 - 0.34 * temple) * (1 - flush * (1 - rim)) * (0.55 + 0.45 * step(0, 0.12, v)));
       const out = ahead * step(0.45, 1, v) * (1 - flush);
       return [p[0] + (o.part ?? 0) * ahead * rim, p[1] - 0.5 * (o.ahead ?? 0) * out, p[2] + (o.ahead ?? 0) * out];
     },
@@ -156,7 +168,12 @@ function fall({ skull, edge, clear, drape, worn }: Under, o: Fall): Shell {
     // A few crossing strands vary the width of the exposed scalp along the part.
     parting: (v, u) => {
       const width = 3.5 / (o.back + 145);
-      return v >= width ? 0 : (0.3 + 0.19 * Math.sin(115 * u + 2 * Math.sin(41 * u))) * (1 - step(0, width, v)) * step(0.04, 0.17, Math.abs(u));
+      // The part meets the line of new growth at the brow. It disappears
+      // before the locks leave the skin and hang freely beside the cheek.
+      const front = 0.48 * step(0.463, 0.5, Math.abs(u)) * (1 - step(0.045, 0.17, v));
+      if (v >= width) return front;
+      const part = (0.3 + 0.19 * Math.sin(115 * u + 2 * Math.sin(41 * u))) * (1 - step(0, width, v)) * step(0.04, 0.17, Math.abs(u));
+      return Math.max(front, part);
     },
   };
   return {
@@ -237,8 +254,9 @@ const SHORT: Locks = { wide: 9, long: 46, lift: 0.8, fray: 13 }, STRAIGHT: Locks
 /** Longer groups sweep down at different places on the brow. The cut stays
  * close around the ears, where a gap would show the scalp in profile. */
 function fringe(t: number): number {
-  const groups = 0.5 * bell((t - 0.051) / 0.031) + 0.34 * bell((t + 0.028) / 0.022) + 0.53 * bell((t + 0.124) / 0.041);
-  return 1 - groups - 0.33 * step(0.145, 0.23, Math.abs(t));
+  const groups = 0.72 * bell((t - 0.051) / 0.037) + 0.31 * bell((t + 0.028) / 0.022) + 0.62 * bell((t + 0.124) / 0.041);
+  const temple = step(0.155, 0.225, Math.abs(t)) * (1 - step(0.27, 0.305, Math.abs(t)));
+  return 1 - groups - 0.33 * step(0.145, 0.23, Math.abs(t)) - 0.23 * temple;
 }
 
 /** The outer locks are shorter over the shoulders. Stagger them so only
@@ -263,7 +281,7 @@ export const HAIR = {
   /** Lies flat under a cap or a hat. */
   pressed: { on: 'even', seed: 9, shells: (u) => [cap(u, { top: 3, sides: 5, quiff: 0, flush: 1, locks: SHORT, rough: 1 })] },
   /** Women. */
-  bob: { on: 'soft', seed: 11, shells: (u) => [fall(u, { part: 18, off: 13, back: 96, front: 112, open: 0.8, flare: -7, wave: 2, locks: { ...STRAIGHT, wide: 12, lift: 0.9, fray: 17 }, rough: 2.4 })] },
+  bob: { on: 'soft', seed: 11, shells: (u) => [fall(u, { part: 18, off: 13, back: 96, front: 112, open: 0.8, flare: -7, wave: 4, locks: { ...STRAIGHT, wide: 12, long: 105, lift: 0.9, fray: 17, end: (turn) => 1 - 0.04 * field(37, (turn + 0.5) * 19, 0.18, 19) }, rough: 2.4 })] },
   long: { on: 'soft', seed: 12, shells: (u) => [fall(u, { part: 6, off: 10, back: 330, front: 290, open: 0.86, flare: 0, wave: 0, behind: true, locks: { ...STRAIGHT, fray: 46 }, rough: 1.5 })] },
   wavy: { on: 'soft', seed: 13, shells: (u) => [fall(u, { part: 22, off: 17, back: 235, front: 215, open: 0.78, flare: 9, wave: 7, locks: { wide: 13, long: 80, lift: 1.4, fray: 43, end: collarEnd }, rough: 3.5 })] },
   ponytail: { on: 'soft', seed: 14, shells: (u) => [cap(u, { crown: [0, 0.1, -0.99], twist: -0.45, top: 11, sides: 7, quiff: 3, flush: 1, locks: { ...STRAIGHT, wide: 9, fray: 5 }, rough: 2 }, 176), tail(u, TIE, 260, 25, { ...STRAIGHT, wide: 9, fray: 60 })] },
