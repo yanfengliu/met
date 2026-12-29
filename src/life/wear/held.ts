@@ -7,7 +7,7 @@ import { handFrame } from '../body/hand.js';
 import { MeshBuilder, SLOT } from '../draw/mesh.js';
 import type { Mesh } from '../draw/mesh.js';
 import { coatOver } from './coat.js';
-import { add, pillow, rod } from './strap.js';
+import { add, dot, pillow, rod, sub } from './strap.js';
 import { ribbon } from './trim.js';
 
 export const HELD = ['phone', 'map', 'cup', 'coat'] as const;
@@ -74,8 +74,19 @@ export function heldPart(name: HeldName, body: Body): Mesh[] {
       const centre = at(...PHONE), glass = at(PHONE[0], PHONE[1], PHONE[2] + 4.1);
       pillow(out, { c: centre, axes: [wide, tall, palm], r: [real(36), real(74), real(4.2)], square: [9, 5], slot: SLOT.prop, hold, rows: 4, cols: 12 }, every === 4 ? 2 : 1);
       // Keep the reflection of the room or sky strongest at the top, away from the gripping hand.
+      const first = out.count;
       pillow(out, { c: glass, axes: [wide, tall, palm], r: [real(33), real(70), real(0.7)], square: [9, 9], slot: SLOT.prop, second: true, hold, rows: 4, cols: 12, shade: (up, face) => 0.62 + 0.2 * up + 0.18 * face }, every === 4 ? 2 : 1);
+      const last = out.count;
       if (every < 4) fittings(out, every, hold, centre, glass, wide, tall, back);
+      // The reader's right and up on the glass, independent of the spacing of the rounded box's rings.
+      // Only the glass has these coordinates. The earpiece keeps (0, 0) even though it takes the same dye.
+      const mesh = out.done(), unit = (t: number): number => Math.round(65535 * Math.max(0, Math.min(1, t + 0.5)));
+      for (let i = first; i < last; i++) {
+        const p = sub([mesh.position[i * 3] ?? 0, mesh.position[i * 3 + 1] ?? 0, mesh.position[i * 3 + 2] ?? 0], glass);
+        mesh.chart[2 * i] = unit(-dot(p, wide) / real(66));
+        mesh.chart[2 * i + 1] = unit(dot(p, tall) / real(140));
+      }
+      return mesh;
     } else if (name === 'map') {
       // A folder half open: two leaves of 100 by 210 mm with a coloured head and pictures.
       const leaf = (u: number, v: number, lift: number): V3 => at(PAGE[0] + u * 98, PAGE[1] + v * 105, PAGE[2] + 26 * Math.abs(u) + lift);

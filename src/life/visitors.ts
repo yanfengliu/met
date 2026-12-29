@@ -22,6 +22,7 @@ import type { Spread } from './draw/ground.js';
 import { HIDDEN, Levels, reflectedLevel } from './draw/level.js';
 import { LIVE, RODS, ROW } from './draw/material.js';
 import { Cloths, People } from './draw/people.js';
+import { phoneLight } from './draw/phone.js';
 import { girthsOf, writeShade } from './draw/shade.js';
 import type { Girths } from './draw/shade.js';
 import { showReaches } from './draw/tickets.js';
@@ -419,6 +420,8 @@ export class Visitors {
     poser.pose(rig, build, shoe, manner, d);
     rig.pose(poser.local, poser.root[0] ?? 0, poser.root[1] ?? 0, poser.root[2] ?? 0, build, bones, row, shoe);
     writeShade(rig, member.guise, girths, bones, row + RODS * 4);
+    // The brim direction uses only xyz. writeShade clears its spare w for every pose.
+    if (member.wearing.held === 'phone') bones[row + ROW - 1] = phoneLight(d);
     const time = (this.crowd.ticks + share) / 60;
     bones[live + 4] = writeEyes(bones, live, bones, row, d, rig.figure.name, time, i, member.wearing.held);
     expression(bones, live, FACES[member.guise.face].face, rig.figure.name, d, i, time);

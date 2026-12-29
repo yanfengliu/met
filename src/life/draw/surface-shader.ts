@@ -5,7 +5,8 @@
 import { EYE_HALF, EYE_X } from '../body/features.js';
 import { STUFF } from '../cast/guise.js';
 import { glsl } from './glsl.js';
-import { shadeShader } from './shade.js';
+import { PHONE } from './phone.js';
+import { SHADE, shadeShader } from './shade.js';
 import { SLOT, SLOTS } from './slots.js';
 
 /** What is left of the light among people, for what faces down and for what faces level, at the knee and at the eye: see `IN_THE_AIR`. The hall lies behind this line. */
@@ -26,6 +27,7 @@ bool away(float there) {
 export const FRAGMENT = (rods: number): string => glsl`
 uniform highp sampler2D uLooks;
 const int EXPRESSION = ${rods - 1};
+const int PHONE_POWER = ${rods + SHADE - 1};
 uniform mediump sampler2DArray uFacing;
 uniform mediump sampler2DArray uTint;
 varying mat3 vTurn;
@@ -127,6 +129,7 @@ export const SURFACE = glsl`
   gRough = colourA.w;
   int stuff = int(colourB.w + 0.5);
   vec3 c = colourA.rgb, dx = dFdx(vRest), dy = dFdy(vRest);
+  vec2 upPage = vec2(dFdx(vChart.y), dFdy(vChart.y));
   // Metres a pixel covers here. What is finer than a pixel is left out, whatever the distance.
   float pixel = length(vec2(length(dx), length(dy)));
   #define GRAIN(at, wide) ((grainAt(at) - .5) * (1. - smoothstep(.35, .9, pixel / (wide))))
@@ -283,6 +286,9 @@ export const SURFACE = glsl`
     }
   } else {
     c = mix(c, colourB.rgb, tint.r);
+    if (slot == ${SLOT.prop} && vKind.z == 3) {
+      ${PHONE}
+    }
     // Its inside is the back of the cloth, or a hem turned in, which has no sheet and says by its shade how deep it lies.
     if (stuff <= ${STUFF.knit}) gThin = .28 * (!gl_FrontFacing ? 1. : drawn ? 0. : 1. - smoothstep(.5, .85, vShade));
     // Yarns differ, take dye unevenly and wear.

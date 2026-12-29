@@ -26,7 +26,7 @@ function blend(a: V3, b: V3, t: number, dip = 0): V3 {
   return [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]) - dip * t * (1 - t), a[2] + t * (b[2] - a[2])];
 }
 
-export function grip(d: Doing, name: 'photo' | 'phoneTwo'): number {
+export function grip(d: Doing, name: 'photo' | 'phoneTwo' | 'phone'): number {
   return (d.stanceB === name ? d.holdB : 0) + (d.stanceA === name ? d.holdA * (1 - d.holdB) : 0);
 }
 
