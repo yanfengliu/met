@@ -20,6 +20,8 @@ The next pass found a different failure in close conversation. A change of gaze 
 
 A child’s elbow passed through the shorts when two seated poses overlapped. The back kept the old lean after the arms had completed the new pose. Check `rig/clasp.test.ts` for a change from leaning on the knees to both hands in the lap. At seed 31 and step 270 on the stairs, watch the outside of the left knee. Compare with the nearby frames on each side. In `body/grip.test.ts`, follow the skin over the back of the relaxed hand a millimetre at a time. Rounding the root of a finger can expose a step between it and the palm.
 
+A hand could miss a canvas handle by 3.1 mm. Check the arm the visitor actually wears, then both sides of the handle in `rig/handle.test.ts`. At the back of the neck the opposite failure showed up on a turn. The top edge of a raised collar came through long hair by 7 mm. In `hair/drape.test.ts` compare the two outer surfaces along the same rays at every drawing distance. A child seated on the steps could also have a sharp corner at the kneecap and reversed triangles behind it. `body/leg.test.ts` checks both sides at a bend of 135°. See [review 25](../work/36_first-steps-inside/reviews/25_implementation.md).
+
 ## Five granite stands could be drawn as plaster (2026-12-28)
 
 Eight plaster stands and five granite stands asked for the same program with two different shaders. The one the camera or the opening requested first won. In the ordinary opening this left the base of the Milmore Memorial and the stand of *Ruth Gleaning* with almost flat faces. The stand shader now chooses the finish from the material. The indoor granite has its grain, without the joints or weathering of the front steps.
@@ -73,7 +75,7 @@ On a browser with four logical CPUs and the first light file held until the end 
 
 ## A gallery door opened onto a loose jamb (2026-12-27)
 
-At an end of a partition, two openings can meet at right angles. Drawing both jambs across the full height sealed a strip 40 cm wide across the approach to the Boscoreale bedroom. An opening that runs to the end now has a cap above its head only. `src/model/galleries/rooms.test.ts` casts from both sides of three intersections and `cubiculum.test.ts` checks the whole approach and the view inside.
+At an end of a partition, two openings can meet at right angles. Drawing both jambs across the full height sealed a strip 40 cm wide across the approach to the Boscoreale bedroom. An opening that runs to the end now has a cap above its head only. `src/model/galleries/rooms.test.ts` casts from both sides of three intersections and the Boscoreale group in `placement.test.ts` checks the whole approach and the view inside.
 
 ## A replay could compare a crowd to itself (2026-12-27)
 
