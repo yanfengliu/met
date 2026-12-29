@@ -50,9 +50,12 @@ export function drape(body: Body, weights: Weights, garment?: Mesh): Drape {
     return [(q[0] - eyes[0]) / k, (q[1] - eyes[1]) / k, (q[2] - eyes[2]) / k];
   };
   const over = garment === undefined ? undefined : [outside(garment)];
+  // A turned head pulls the hair across the folded edge of a high collar.
+  // Allow another seven millimetres at the nape, tapering out above the shoulder.
+  const bed = (p: V3): number => BED + 7 * step(-66, -99, p[2]) * step(-62, -106, p[1]) * step(-185, -135, p[1]);
   return {
     clear: (p, gap) => push(p, gap, solids, 3),
-    ...(over === undefined ? {} : { worn: (p) => push(p, BED, over, 1) }),
+    ...(over === undefined ? {} : { worn: (p) => push(p, bed(p), over, 1) }),
     drape: (p) => {
       const m = new Map<number, number>(), head = step(root[1] - 0.02, skull[1] + 0.01, p[1]);
       m.set(B.head, head);
