@@ -38,7 +38,9 @@ export function ear(out: MeshBuilder, eyes: V3, k: number, f: Face, layer: numbe
       const ahead = rx * r * size, up = ry * r * size, off = 7 + rim + fold + bowl + tragus + edge - 5 * Math.max(0, Math.cos(a)) * r;
       // Lean the leaf: its back edge stands off the skull, its top tips back.
       const lean = 0.42, tip = 0.2;
-      const z = ahead * Math.cos(lean) + off * Math.sin(lean) * 0.6, x = off * Math.cos(lean) - ahead * Math.sin(lean);
+      // Keep the bowl clear of the temple and a child's fuller cheek. Leave the rim in place.
+      const lift = (2.4 + 0.8 * f.young) * smooth(0.875, 0.5, r);
+      const z = ahead * Math.cos(lean) + off * Math.sin(lean) * 0.6, x = off * Math.cos(lean) - ahead * Math.sin(lean) + lift;
       return [side * (root[0] + x) * k + eyes[0], (root[1] + up * Math.cos(tip) + ahead * Math.sin(tip)) * k + eyes[1], (root[2] + z - up * Math.sin(tip)) * k + eyes[2]];
     };
     const normal = (i: number, j: number): V3 => {
