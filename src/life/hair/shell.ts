@@ -11,6 +11,7 @@ import { sampler } from '../wear/finish.js';
 import type { Part } from '../wear/finish.js';
 import { field, step, strands } from './locks.js';
 import type { Locks, Strand } from './locks.js';
+import { MIDDLE } from './skull.js';
 
 export interface Shell {
   readonly rows: number;
@@ -124,6 +125,7 @@ function weave({ shell }: Layer, seed: number, eyes: V3, k: number): Web {
   const { rows, cols } = shell, closed = shell.open !== true, across = closed ? cols : cols + 1;
   const smooth = new Float64Array((rows + 1) * across * 3), points = new Float64Array(smooth.length), normals = new Float64Array(smooth.length);
   for (let i = 0; i <= rows; i++) for (let j = 0; j < across; j++) smooth.set(shell.at(i / rows, turnOf(shell, j)), (i * across + j) * 3);
+  if (shell.open === true) easePart(smooth, rows, across);
   if (shell.worn !== undefined) lay(smooth, rows, across, shell.worn, shell.whole === true);
   facings(smooth, rows, across, closed, shell.pole, normals);
   for (let i = 0; i <= rows; i++)
@@ -134,6 +136,24 @@ function weave({ shell }: Layer, seed: number, eyes: V3, k: number): Web {
     }
   facings(points, rows, across, closed, shell.pole, normals);
   return { points, normals, across, length: measure(shell, 'down') };
+}
+
+/** At the parting the first few rows bend from the crown to the brow.
+ * Round that bend along each lock, leaving the shared roots and the
+ * distance from the middle of the skull at each sample unchanged. */
+function easePart(points: Float64Array, rows: number, across: number): void {
+  const stride = 3 * across, last = Math.ceil(rows * 0.2), p = points.slice(0, (last + 1) * stride);
+  for (let i = 1; i < last; i++) for (let j = 0; j < across; j++) {
+    const o = i * stride + j * 3, w = 0.25 * (1 - step(0.12, 0.2, i / rows));
+    const bend = (c: number): number => {
+      const a = p[o + c] ?? 0;
+      return a - (MIDDLE[c] ?? 0) + w * ((p[o + c - stride] ?? 0) + (p[o + c + stride] ?? 0) - 2 * a);
+    };
+    const x = bend(0), y = bend(1), z = bend(2);
+    const radius = Math.hypot((p[o] ?? 0) - MIDDLE[0], (p[o + 1] ?? 0) - MIDDLE[1], (p[o + 2] ?? 0) - MIDDLE[2]);
+    const k = radius / Math.max(1e-8, Math.hypot(x, y, z));
+    points.set([MIDDLE[0] + x * k, MIDDLE[1] + y * k, MIDDLE[2] + z * k], o);
+  }
 }
 
 /** Lays strands over a garment: they rest on it where they touch it, and lean out over the last few centimetres above that, as hair does that falls over a collar. */

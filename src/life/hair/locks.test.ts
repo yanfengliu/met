@@ -1,5 +1,6 @@
 /** Inspect the cut before the sheet filters it. A hole only a millimetre
  * across can separate a loose tip from the rest of the fringe. */
+import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { FACES } from '../cast/faces.js';
 import { SHEET_H, SHEET_W } from '../draw/atlas.js';
@@ -81,6 +82,38 @@ describe('visitor hair', () => {
         expect(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])).toBeLessThan(1e-6);
         for (const side of [u, -u]) expect(shell.thin?.(0, side) ?? 1).toBe(1);
       }
+    }
+  });
+
+  it('curves the first rows of the parted locks over the brow without a kink', () => {
+    for (const style of [HAIR.long, HAIR.wavy, HAIR.bob]) {
+      const [mesh] = hairPart(shells(style), style.seed, [0, 0, 0], 1, 0).meshes;
+      if (!mesh) throw Error('Missing hair');
+      // Trace the locks from their roots on the actual mesh. The first
+      // and last columns meet at the parting just above the forehead.
+      const locks = new Map<number, number[]>();
+      for (let i = 0; i < mesh.position.length / 3; i++) {
+        if (mesh.kind[4 * i + 3] !== 1) continue;
+        const u = mesh.chart[2 * i] ?? 0;
+        if (Math.min(u, 65535 - u) > 65535 / 6) continue;
+        const lock = locks.get(u) ?? [];
+        lock.push(i);
+        locks.set(u, lock);
+      }
+      const point = (i: number): Vector3 => new Vector3().fromArray(mesh.position, 3 * i);
+      let turn = 0;
+      expect(locks.size).toBeGreaterThan(10);
+      for (const lock of locks.values()) {
+        lock.sort((a, b) => (mesh.chart[2 * a + 1] ?? 0) - (mesh.chart[2 * b + 1] ?? 0));
+        if (lock.length < 7) throw Error('Incomplete lock');
+        for (let i = 1; i <= 5; i++) {
+          const a = point(lock[i - 1] ?? 0), b = point(lock[i] ?? 0), c = point(lock[i + 1] ?? 0);
+          turn = Math.max(turn, b.clone().sub(a).angleTo(c.sub(b)));
+        }
+      }
+      // A 15 mm step on an 80 mm radius turns about 11 degrees.
+      // Allow for the extra turn as the locks lift off the scalp.
+      expect(turn).toBeLessThan(Math.PI / 6);
     }
   });
 
