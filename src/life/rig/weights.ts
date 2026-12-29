@@ -72,7 +72,12 @@ export class Weights {
     const line = y > 0 ? -0.012 - y * 0.5 : -0.012 + y * 0.12;
     // The side of the chest gives the arm a little of its cloth close under the armpit and none lower down.
     const past = sleeve ? step(0.104, 0.15, this.down(p, side)) : 0;
-    const arm = Math.max(past, step(-0.052, 0.048, x - line) * step(this.body.armpit - 0.16, this.body.armpit + 0.01, p[1] + Math.max(0, x) * 2));
+    // A forward reach can turn the shirt front inside out below the armhole.
+    // In the cut pattern the ribs sit ahead of the sleeve. Taper the arm's
+    // pull there by position so both sides of the shared seam still agree.
+    const front = step(0.048, 0.098, p[2]) * step(this.body.armpit + 0.075, this.body.armpit, p[1]);
+    const shoulder = step(-0.052, 0.048, x - line) * step(this.body.armpit - 0.16, this.body.armpit + 0.01, p[1] + Math.max(0, x) * 2);
+    const arm = Math.max(past, shoulder * (1 - 0.72 * front));
     // The collarbone's share fades toward the neck and down the chest.
     const blade = step(0.02, 0.12, Math.abs(p[0])) * step(this.body.armpit - 0.06, this.body.armpit + 0.1, p[1]) * 0.75;
     // Below the hips the cloth goes with the thighs that push it. A short hem lies on trousers and moves as they do, or a leg that swings would bring them out through it.
