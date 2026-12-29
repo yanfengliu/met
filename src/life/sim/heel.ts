@@ -25,7 +25,7 @@ export function liftHeels(feet: Feet, b: Mover, hip: number, s: number, c: numbe
     // Keep the heel raised there until the knee straightens. A foot
     // in the air can hang down a little farther.
     const air = aloft(feet.foot[k].cycle, feet.duty);
-    const bent = Math.max(0, (0.88 - reach) / 0.16);
+    const bent = Math.max(0, (0.94 - reach) / 0.12);
     const weight = Math.min(1, Math.max(bent, feet.walk * 2), (1 - reach) * 18) * (1 - 0.12 * air);
     const pitch = Math.max(TIPTOE, was - excess * weight);
     // Roll around the heel to level, then around the ball. Reconstruct

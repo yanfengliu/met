@@ -20,12 +20,14 @@ it.each([
   if (person === undefined || g === undefined) throw new Error('Missing walker');
   const shoe = shoeOf(g), rig = new Rig(figureOf(FACES[g.face].figure).body.figure);
   const poser = new Poser(), skin = new Float32Array(SKIN), d = blank();
-  let stance = Infinity, swing = Infinity, turning = 0;
+  let stance = Infinity, swing = Infinity, turning = 0, paused = Infinity, stops = 0;
   // Follow the flight from the first step. The turn moves in time when
   // this visitor leaves room for someone coming the other way.
   for (let tick = 1; tick <= 2250; tick++) {
     crowd.step();
-    if (!person.feet.walking) continue;
+    const walking = person.feet.walking;
+    // A pause on the flight can last longer than the walking blend.
+    if (!walking && !(crowd.walkers.floorOf(person).onStairs(person.x, person.z) && person.sit === 0 && person.low === 0)) continue;
     doing(person, 1, d);
     poser.pose(rig, g.build, shoe, g.manner, d);
     rig.pose(poser.local, poser.root[0] ?? 0, poser.root[1] ?? 0, poser.root[2] ?? 0, g.build, skin, 0, shoe);
@@ -36,7 +38,10 @@ it.each([
       const shin = (i: number): number => (rig.p[(j - 1) * 3 + i] ?? NaN) - (rig.p[j * 3 + i] ?? NaN);
       const along = 2 * (x * z + y * w) * shin(0) + 2 * (y * z - x * w) * shin(1) + (1 - 2 * (x * x + y * y)) * shin(2);
       const open = Math.acos(along / Math.hypot(shin(0), shin(1), shin(2))) * 180 / Math.PI;
-      if (foot.cycle < person.feet.duty) stance = Math.min(stance, open);
+      if (!walking) {
+        paused = Math.min(paused, open);
+        stops++;
+      } else if (foot.cycle < person.feet.duty) stance = Math.min(stance, open);
       else {
         swing = Math.min(swing, open);
         const rise = foot.to.y - foot.from.y;
@@ -50,6 +55,8 @@ it.each([
   expect(turning, 'change of heading between steps').toBeGreaterThan(walker === 64 ? 0.5 : 0);
   expect(Number.isFinite(stance) && Number.isFinite(swing)).toBe(true);
   // Standing upright makes 90 degrees. Allow for a steep lean and a turn.
+  if (walker === 66) expect(stops, 'ankle samples during a pause').toBeGreaterThan(0);
+  if (stops > 0) expect(paused, 'ankle while paused').toBeGreaterThan(45);
   expect(stance, 'grounded ankle').toBeGreaterThan(45);
   expect(swing, 'swinging ankle').toBeGreaterThan(45);
 });
