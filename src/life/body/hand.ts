@@ -27,7 +27,7 @@ export interface Grip {
 export const SUPPORT: Grip = { fingers: [[27, 32, 14], [30, 34, 15], [31, 36, 16], [32, 38, 17]], thumb: [20, -4, 12] };
 /** Without a prop the fingers curl farther at the outer joints. The right index rests a little more open. */
 export const RELAXED: Grip = { fingers: [[33, 34, 14], [34, 39, 18], [35, 41, 21], [34, 42, 22]], thumb: SUPPORT.thumb };
-const FREE_RIGHT: Grip['fingers'] = [[29, 39, 17], [32, 42, 19], [34, 43, 22], [35, 42, 22]];
+const FREE_RIGHT: Grip['fingers'] = [[29, 33, 15], [32, 42, 19], [34, 43, 22], [35, 42, 22]];
 /** Round a cup, and flat behind a folder with the thumb over its edge. */
 export const ROUND: Grip = { fingers: [[30, 46, 26], [32, 48, 28], [33, 50, 28], [34, 52, 30]], thumb: [62, 14, 30] };
 export const FLAT: Grip = { fingers: [[10, 22, 38], [12, 24, 40], [13, 26, 42], [15, 30, 44]], thumb: [8, -22, 6] };
@@ -98,6 +98,8 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
   FINGERS.forEach((f, i) => {
     // A shorter reach and a gentler arc across the knuckles bring the three long fingers closer to the little one.
     const little = free && i === 3, span = free && !little ? 0.9 : 1;
+    // The free right index opens slightly toward the thumb as well as uncurling.
+    const driftStep = free && side === 1 && i === 0 ? -0.0008 : f.drift;
     const knuckle = at(f.along + (little ? 0.004 : 0), f.across, (little ? 0.004 : 0.003) + f.back);
     flat.push({ a: at(0.004, f.across * 0.52, 0.001), b: knuckle, ra: 0.0132 * k, rb: f.thick * 1.17 * k });
     let turn = 0, p = knuckle;
@@ -109,7 +111,7 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
       // Spread the little finger down the case. The same case reaches farther across a smaller hand.
       const low = grip === PHONE && i === 3;
       const fan = low ? (k < 1 ? -0.0021 : -0.0004) : -Math.sign(f.across) * 0.0017 * (i === 0 || i === 3 ? 1 : 0.4);
-      const drift = (free ? f.drift : fan) * (n + 1);
+      const drift = (free ? driftStep : fan) * (n + 1);
       const q = add(add(p, d, l * k * span), thumb, drift * k);
       const r = f.thick * k * (1 - 0.09 * n);
       // The first grows out of the knuckle as thick as that is; the middle joints are the thickest places after it.

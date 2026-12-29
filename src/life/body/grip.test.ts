@@ -1,4 +1,4 @@
-/** The case, glass and gripping fingers turn as one with the right wrist. Test their actual surfaces in the build pose. */
+/** Check the relaxed fingertips and the surfaces of the gripping hand and phone in the build pose. */
 import { BufferAttribute, BufferGeometry, Line3, Matrix4, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { describe, expect, it } from 'vitest';
@@ -58,4 +58,30 @@ describe.each(['man', 'woman'] as const)('phone grip, %s', (name) => {
       expect(support).toBeLessThan(0.004);
     }
   });
+});
+
+it.each(['man', 'woman'] as const)('leaves the relaxed right index a little more open than the left on the %s', (name) => {
+  const { body, weights } = figureOf(name), scale = name === 'man' ? 1 : 0.9;
+  // Only the two closest levels have separate fingers. Compare the pads in mirrored wrist frames, in full-size millimetres.
+  for (const every of [1, 2]) {
+    const tip = (side: 0 | 1) => {
+      const out = new MeshBuilder(), frame = handFrame(body, side);
+      hand(out, body, weights, side, GRIPS.relaxed, 0, every);
+      const { position } = out.done(), wrist = new Vector3(...frame.wrist), p = new Vector3();
+      const along = new Vector3(...frame.along), thumb = new Vector3(...frame.thumb), back = new Vector3(...frame.back);
+      // Beyond the thumb and on its side of the gap to the middle finger, find where the index curls farthest into the palm.
+      let pad: Vector3 | undefined;
+      for (let i = 0; i < position.length; i += 3) {
+        p.fromArray(position, i).sub(wrist).multiplyScalar(1000 / scale);
+        if (p.dot(along) > 120 && p.dot(thumb) > 18 && (!pad || p.dot(back) < pad.dot(back))) pad = p.clone();
+      }
+      if (!pad) throw new Error('Missing index fingertip');
+      return { reach: pad.dot(along), across: pad.dot(thumb) };
+    };
+    const left = tip(0), right = tip(1);
+    expect(right.reach - left.reach).toBeGreaterThan(2);
+    expect(right.reach - left.reach).toBeLessThan(8);
+    expect(right.across - left.across).toBeGreaterThan(2);
+    expect(right.across - left.across).toBeLessThan(5);
+  }
 });
