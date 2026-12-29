@@ -49,7 +49,7 @@ float gDown;
 float gFlesh;
 float gGlint;
 float gWet;
-float gSclera;
+float gEyeScatter;
 // How much of a place on the skin is hair: brows, whiskers, the roots at the hairline.
 float gHairy;
 // Light that comes through a cloth whose inside one sees: up a sleeve, under a hem that stands off.
@@ -98,9 +98,8 @@ export const IN_THE_AIR = glsl`
     // Red reaching through skin comes from all sides. The crowd's transmission
     // varies linearly in the vertical component on each half of the sphere.
     float around = .5 * (amongPeople(p, vec3(0., .5, 0.)) + amongPeople(p, vec3(0., -.5, 0.)));
-    // The white of the eye scatters light from more than the direction
-    // it faces. Take half its diffuse light from the whole room.
-    return PI * mix(e, fieldMean * around, gFlesh * vec3(.3, .1, .04) + .5 * gSclera);
+    // The rim of the iris and the white take part of their light from the whole room.
+    return PI * mix(e, fieldMean * around, gFlesh * vec3(.3, .1, .04) + gEyeScatter);
   }
   #define getLightProbeGridIrradiance(p, n) lightInTheAir(p, n)
   // Cloth is too rough to mirror a picture: it shows how bright each side is and no more. The sky map's picture, brought to a place channel by channel, is red toward the ground.
@@ -125,7 +124,7 @@ export const SURFACE = glsl`
   gFacing = drawn ? facing.xyz * 2. - 1. : vec3(0.);
   gComb = gStrand = vec3(0.);
   gLean = 0.;
-  gDown = gFlesh = gGlint = gWet = gSclera = gHairy = gThin = 0.;
+  gDown = gFlesh = gGlint = gWet = gEyeScatter = gHairy = gThin = 0.;
   if (vKind.z == 2) gFacing.x = -gFacing.x;
   if (!drawn) tint = vec4(vKind.z == 3 ? 1. : vKind.z == 4 ? tint.r : 0., 0., 0., 0.);
   gOpen = vShade * (drawn ? facing.w : 1.) * (gl_FrontFacing ? 1. : .6);
@@ -283,13 +282,18 @@ export const SURFACE = glsl`
       float sclera = smoothstep(5.6 - fine, 6.1 + fine, r);
       vec3 ball = mix(iris * 0.3, white, sclera);
       ball = mix(ball, iris, 1. - smoothstep(4.8 - fine, 5.4 + fine, r));
-      ball = mix(vec3(0.005, 0.004, 0.003), ball, smoothstep(1.9 - fine, 2.3 + fine, r));
-      // The lid and its lashes keep the light off the upper part: no shadow map is as fine as that.
-      c = mix(c, ball * (.46 + .54 * lashes), open);
+      float outsidePupil = smoothstep(1.9 - fine, 2.3 + fine, r);
+      ball = mix(vec3(0.005, 0.004, 0.003), ball, outsidePupil);
+      // The lower iris turns up into the light which passes under the lashes.
+      // Keep a darker limbal ring and filter the crescent away at a distance.
+      float cup = outsidePupil * (1. - smoothstep(4.65 - fine, 5.42 + fine, r)) * (1. - smoothstep(.9, 3.5, fine));
+      cup *= (.45 + .55 * smoothstep(-2., 2., -at.y));
+      // Lash shade is already present in gOpen. Keep the darkest strip near the top lid.
+      c = mix(c, ball * (.55 + .45 * lashes + .5 * cup), open);
       gRough = mix(gRough, 0.12, open);
       gFlesh *= 1. - open;
       gWet = open;
-      gSclera = open * sclera;
+      gEyeScatter = open * (.5 * sclera + .68 * cup);
       // What is mirrored there is a millimetre wide: a wider pixel gets only its share of it, or the sky would tint the whole iris.
       float share = .9 / (.9 + .5 * fine);
       gGlint = open * share * share * (1. - smoothstep(.24, .72 + fine, length(at - vec2(1.48, .96))));
