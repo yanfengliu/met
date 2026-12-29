@@ -1,4 +1,5 @@
 /** From a pose to the matrices the graphics card bends each person with. No allocation: this runs for everyone in every frame. */
+import type { Shoe } from './gait.js';
 import { B, BONES, JOINTS, PARENT, RIGHT_ARM, RIGHT_LEG, bound } from './skeleton.js';
 import type { Figure } from './skeleton.js';
 
@@ -70,7 +71,7 @@ export class Rig {
   }
 
   /** Places every bone for local turns `local` and writes the skin's matrices to `out` at `at`. */
-  pose(local: Float32Array, x: number, y: number, z: number, build: Build, out: Float32Array, at: number): void {
+  pose(local: Float32Array, x: number, y: number, z: number, build: Build, out: Float32Array, at: number, shoe?: Shoe): void {
     const { q, p } = this, { offsets, girths } = this.fit(build);
     for (let j = 0; j < JOINTS; j++) {
       const up = PARENT[j] ?? -1, i = j * 4;
@@ -93,6 +94,7 @@ export class Rig {
     for (let side = 0; side < 2; side++) this.follow(side);
     for (let side = 0; side < 2; side++) this.hang(side);
     for (let b = 0; b < B.bag; b++) this.write(b, girths, out, at + b * 12);
+    if (shoe !== undefined) for (let side = 0; side < 2; side++) this.roll(side, shoe, build.size, out, at);
     // These helpers share their joint's position, turn and scale, hence its matrix too.
     this.like(B.bag, B.spine2, out, at);
     this.like(B.hair, B.head, out, at);
@@ -100,6 +102,19 @@ export class Rig {
     this.like(B.belly, B.spine, out, at);
     this.fill(0, build, out, at);
     this.fill(1, build, out, at);
+  }
+
+  /** The walking foot rolls on the ground, not the toe joint inside the shoe.
+   * Match both matrices at that line, even on a long-legged build. The toe
+   * still turns by its own angle and the sole bends across the weighted rows. */
+  private roll(side: number, shoe: Shoe, size: number, skin: Float32Array, at: number): void {
+    const foot = B.foot + side * RIGHT_LEG, toe = B.toe + side * RIGHT_LEG;
+    const x = this.undoPlace[foot * 3] ?? 0, y = (this.undoPlace[foot * 3 + 1] ?? 0) - shoe.high / size, z = (this.undoPlace[foot * 3 + 2] ?? 0) + shoe.ball / size;
+    for (let i = at; i < at + 12; i += 4) {
+      const a = i + 12 * foot, b = i + 12 * toe;
+      const dx = (skin[a] ?? 0) - (skin[b] ?? 0), dy = (skin[a + 1] ?? 0) - (skin[b + 1] ?? 0), dz = (skin[a + 2] ?? 0) - (skin[b + 2] ?? 0);
+      skin[b + 3] = (skin[a + 3] ?? 0) + dx * x + dy * y + dz * z;
+    }
   }
 
   /** The inside of a bent elbow fills up to where the skins of the two halves of the arm would meet; its point stays rounder. Stretches the elbow's half bone along the line that halves the bend. */

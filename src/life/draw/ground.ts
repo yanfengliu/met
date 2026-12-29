@@ -8,11 +8,12 @@ import { BufferAttribute, CustomBlending, DynamicDrawUsage, InstancedBufferAttri
 import { NAVE_MID_Z } from '../../model/hunt/dims.js';
 import { BAYS, SPRING } from '../../model/hunt/hall-dims.js';
 import { GLOBES } from '../../model/hunt/lamps.js';
+import type { Ankle, Shoe } from '../rig/gait.js';
 
 /** Marks for each person at most: the feet's, one for each tread they stand on, the body's, its shadows under the domes, and that of a seat or a knee on the floor. */
 export const MARKS = 5;
 /** Numbers for each mark, four for each of these. */
-const FIELDS = ['aAt', 'aEdge', 'aWhat', 'aFootL', 'aLegL', 'aFootR', 'aLegR', 'aTilt'] as const;
+const FIELDS = ['aAt', 'aEdge', 'aWhat', 'aFootL', 'aLegL', 'aFootR', 'aLegR', 'aTilt', 'aSoleL', 'aSoleR', 'aToes'] as const;
 const ROW = FIELDS.length * 4;
 /** What a mark is of. */
 const FEET = 0, STANDS = 1, SITS = 2, DOMES = 3;
@@ -33,25 +34,59 @@ export interface Spread {
   over: number;
 }
 
-/** A foot and its shin: the ankle with the way the toes point, how high the sole is over the ground, and the knee. */
-export interface Leg {
-  x: number;
-  z: number;
-  yaw: number;
-  sole: number;
-  kneeX: number;
-  kneeY: number;
-  kneeZ: number;
+/** The three places on the sole that can touch the ground. Keep the shin on the
+ * ankle while the foot turns on its heel or ball (rig/gait.ts). Distances
+ * along the shoe are from the ankle, heights from the world's zero. */
+export class Leg {
+  x = 0;
+  z = 0;
+  sin = 0;
+  cos = 1;
+  sole = 0;
+  kneeX = 0;
+  kneeY = 0;
+  kneeZ = 0;
+  heel = 0;
+  heelY = 0;
+  ball = 0;
+  ballY = 0;
+  toe = 0;
+  toeY = 0;
+  baseX = 0;
+  baseZ = 0;
+
+  place(ankle: Ankle, shoe: Shoe): void {
+    const { x, y, z, yaw, pitch, toes } = ankle, { high, heel, ball } = shoe;
+    this.x = x;
+    this.z = z;
+    this.sin = Math.sin(yaw);
+    this.cos = Math.cos(yaw);
+    this.sole = y - high;
+    const c = Math.cos(pitch), s = Math.sin(pitch), along = high * s, below = y - high * c;
+    this.heel = along - heel * c;
+    this.heelY = below - heel * s;
+    this.ball = along + ball * c;
+    this.ballY = below + ball * s;
+    // The rounded end of the mark is centred 40 mm past the ball on a 300 mm shoe.
+    const pad = ball * (40 / 135);
+    this.toe = this.ball + pad * Math.cos(pitch + toes);
+    this.toeY = this.ballY + pad * Math.sin(pitch + toes);
+    // Follow the tread where the planted foot would stand flat. At the edge
+    // of the step the tilted ankle can be over the next tread already.
+    const back = pitch > 0 ? this.heel + heel : this.ball - ball;
+    this.baseX = x + this.sin * back;
+    this.baseZ = z + this.cos * back;
+  }
 }
 
 const FRAGMENT = /* glsl */ `
 varying vec2 vOff;
 flat varying float vReach;
-flat varying vec4 vWhat, vFootL, vLegL, vFootR, vLegR;
-/** From a place on the ground to the middle of a foot, across it and along it; the shoe is 9 cm long either way of there and 4.5 cm thick. */
-vec2 toShoe(vec4 foot, float size) {
+flat varying vec4 vWhat, vFootL, vLegL, vFootR, vLegR, vSoleL, vSoleR, vToes;
+/** Across the shoe and along it, from the ankle. */
+vec2 toShoe(vec4 foot) {
   vec2 q = vOff - foot.xy;
-  return vec2(q.x * foot.w - q.y * foot.z, q.x * foot.z + q.y * foot.w - 0.07 * size);
+  return vec2(q.x * foot.w - q.y * foot.z, q.x * foot.z + q.y * foot.w);
 }
 float capsule(vec2 q, float half_, float r) { return length(vec2(q.x, max(0., abs(q.y) - half_))) - r; }
 /** Share of the sky, as a level floor sees it, that a wall hides, or the side of a post between two heights, or a disc overhead. */
@@ -79,28 +114,48 @@ float shaded(vec3 dome, float size, float wide) {
   }
   return max(most, min(1., legs));
 }
-/** What a shoe and the leg over it hide. */
-float skyless(vec4 foot, vec4 leg, float size, float thick) {
-  if (leg.x < -0.05) return 0.;
-  vec2 q = toShoe(foot, size);
-  float down = 1. - smoothstep(0.02, 0.2, leg.x), s = length(vOff - foot.xy);
-  float shoe = .8 * wall(max(0., capsule(q, 0.09 * size, 0.045 * size)), 0.06) * (1. - smoothstep(0.55, 1., length(q) / ${NEAR.toFixed(2)}));
-  return 1. - (1. - shoe * down) * (1. - post(s, thick, max(0., leg.x), 0.8 * size) * (1. - smoothstep(0.35, 0.95, s)));
+/** A sole holds the offsets and heights of the heel and ball. Toes turn about the ball. */
+float skyless(vec4 foot, vec4 leg, vec4 sole, vec2 toe, float size, float thick) {
+  vec2 q = toShoe(foot);
+  float h = mix(sole.y, sole.w, clamp((q.y - sole.x) / max(.001, sole.z - sole.x), 0., 1.));
+  h = mix(h, toe.y, clamp((q.y - sole.z) / max(.001, toe.x - sole.z), 0., 1.));
+  if (h < -.05) return 0.;
+  float down = 1. - smoothstep(.02, .2, h), s = length(vOff - foot.xy);
+  // Round the heel inside the back of the shoe.
+  float start = mix(sole.x, sole.z, .17);
+  q.y -= .5 * (start + toe.x);
+  float shoe = .8 * wall(max(0., capsule(q, .5 * (toe.x - start), .045 * size)), .06) * (1. - smoothstep(.55, 1., length(q) / ${NEAR.toFixed(2)}));
+  return 1. - (1. - shoe * down) * (1. - post(s, thick, max(0., leg.x), .8 * size) * (1. - smoothstep(.35, .95, s)));
 }
-/** How much of the sun a shoe and the shin over it hide. The way to the sun moves \`aside\` for each metre up; the higher what it meets, the softer the shadow's edge, which the sun's own map takes over at the knee. */
-float hidden(vec4 foot, vec4 leg, float size, float thick, vec2 aside, float fine) {
+/** Distance to a projected section of a sole, squared. */
+float onSole(vec2 a, vec2 b) {
+  vec2 d = b - a;
+  vec2 off = a + d * clamp(-dot(a, d) / max(1e-7, dot(d, d)), 0., 1.);
+  return dot(off, off);
+}
+/** The shoe's shadow follows its bent sole. The shin still runs from ankle to knee. */
+float hidden(vec4 foot, vec4 leg, vec4 sole, vec2 toe, float size, float thick, vec2 aside, float fine) {
   float least = 1.;
   vec2 turned = vec2(aside.x * foot.w - aside.y * foot.z, aside.x * foot.z + aside.y * foot.w);
-  if (leg.x > -0.05) for (int i = 0; i < 4; i++) {
-    float up = 0.09 * float(i) / 3.;
-    least = min(least, capsule(toShoe(foot, size) + turned * max(0., leg.x + up), 0.09 * size, 0.045 * size * (1. - 3. * up)));
+  vec2 q = toShoe(foot), heel = mix(sole.xy, sole.zw, .17);
+  if (min(min(sole.y, sole.w), toe.y) > -.05) for (int i = 0; i < 4; i++) {
+    float up = .03 * float(i);
+    vec2 fromHeel = q - vec2(0., heel.x) + turned * max(0., heel.y + up);
+    vec2 fromBall = q - vec2(0., sole.z) + turned * max(0., sole.w + up);
+    vec2 fromToes = q - vec2(0., toe.x) + turned * max(0., toe.y + up);
+    least = min(least, sqrt(min(onSole(fromHeel, fromBall), onSole(fromBall, fromToes))) - .045 * size * (1. - 3. * up));
   }
-  float low = leg.x + 0.06, tall = leg.z - low, from = max(0., -low / tall);
+  // Clip both ends of the shin to the receiving tread. A kneeling
+  // visitor can have the knee below the ankle, or level with it.
+  float shoeCover = 1. - smoothstep(-fine, fine, least);
+  float low = leg.x + 0.06, tall = leg.z - low;
+  if (max(low, leg.z) <= 0.) return shoeCover;
+  float from = low < 0. ? -low / tall : 0., until = leg.z < 0. ? -low / tall : 1.;
   vec2 a = vOff - foot.xy + aside * low, b = aside * tall - (vec2(leg.y, leg.w) - foot.xy);
   a += b * from;
-  b *= 1. - from;
+  b *= until - from;
   float up = clamp(-dot(a, b) / max(1e-6, dot(b, b)), 0., 1.), blur = fine + 0.03 * up;
-  return max(1. - smoothstep(-fine, fine, least), 1. - smoothstep(-blur, blur, length(a + b * up) - thick));
+  return max(shoeCover, 1. - smoothstep(-blur, blur, length(a + b * up) - thick));
 }
 `;
 
@@ -116,10 +171,10 @@ if (vWhat.y == ${DOMES.toFixed(1)}) {
   given /= given.x + given.y + given.z + ${EVEN.toFixed(4)};
   dark = given.x * shaded(seen[0], size, vWhat.z) + given.y * shaded(seen[1], size, vWhat.z) + given.z * shaded(seen[2], size, vWhat.z);
   dark *= 1. - smoothstep(0.7, 1., length(vOff) / vReach);
-} else if (vWhat.y == ${FEET.toFixed(1)}) dark = 1. - (1. - skyless(vFootL, vLegL, size, vWhat.z)) * (1. - skyless(vFootR, vLegR, size, vWhat.z));
+} else if (vWhat.y == ${FEET.toFixed(1)}) dark = 1. - (1. - skyless(vFootL, vLegL, vSoleL, vToes.xy, size, vWhat.z)) * (1. - skyless(vFootR, vLegR, vSoleR, vToes.zw, size, vWhat.z));
 else {
   float s = length(vOff);
-  dark = vWhat.y == ${STANDS.toFixed(1)} ? disc(s, vWhat.z, 0.8 * size) + post(s, vWhat.z, 0.8 * size, 1.65 * size) : wall(max(0., capsule(toShoe(vFootL, 0.), 0.1, vWhat.z)), 0.5);
+  dark = vWhat.y == ${STANDS.toFixed(1)} ? disc(s, vWhat.z, 0.8 * size) + post(s, vWhat.z, 0.8 * size, 1.65 * size) : wall(max(0., capsule(toShoe(vFootL), 0.1, vWhat.z)), 0.5);
   dark *= 1. - smoothstep(0.55, 1., s / vReach);
 }
 #if NUM_DIR_LIGHTS > 0
@@ -127,10 +182,10 @@ else {
   if (vWhat.y != ${STANDS.toFixed(1)} && vWhat.y != ${DOMES.toFixed(1)} && sun.y > 0.1) {
     vec2 aside = sun.xz / sun.y;
     float fine = 0.004 + 0.5 * (length(dFdx(vOff)) + length(dFdy(vOff)));
-    if (vWhat.y == ${FEET.toFixed(1)}) sunless = max(hidden(vFootL, vLegL, size, vWhat.z, aside, fine), hidden(vFootR, vLegR, size, vWhat.z, aside, fine));
+    if (vWhat.y == ${FEET.toFixed(1)}) sunless = max(hidden(vFootL, vLegL, vSoleL, vToes.xy, size, vWhat.z, aside, fine), hidden(vFootR, vLegR, vSoleR, vToes.zw, size, vWhat.z, aside, fine));
     else for (int i = 0; i < 4; i++) {
       vec2 turned = vec2(aside.x * vFootL.w - aside.y * vFootL.z, aside.x * vFootL.z + aside.y * vFootL.w);
-      sunless = max(sunless, 1. - smoothstep(-fine, fine, capsule(toShoe(vFootL, 0.) + turned * ${LOW.toFixed(2)} * float(i) / 3., 0.1, vWhat.z)));
+      sunless = max(sunless, 1. - smoothstep(-fine, fine, capsule(toShoe(vFootL) + turned * ${LOW.toFixed(2)} * float(i) / 3., 0.1, vWhat.z)));
     }
     sunless *= 1. - smoothstep(0.9, 1., max(abs(vOff.x), abs(vOff.y)) / vReach);
   }
@@ -155,7 +210,7 @@ function material(): MeshStandardMaterial {
   m.polygonOffsetUnits = -4;
   m.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute vec4 ${FIELDS.join(', ')};\nvarying vec2 vOff;\nflat varying float vReach;\nflat varying vec4 vWhat, vFootL, vLegL, vFootR, vLegR;`)
+      .replace('#include <common>', `#include <common>\nattribute vec4 ${FIELDS.join(', ')};\nvarying vec2 vOff;\nflat varying float vReach;\nflat varying vec4 vWhat, vFootL, vLegL, vFootR, vLegR, vSoleL, vSoleR, vToes;`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0., 1., 0.);')
       .replace('#include <begin_vertex>', `
         vec3 transformed = vec3(clamp(aAt.x + position.x * aAt.w, aEdge.x, aEdge.y), aAt.y + 0.003 + aTilt.z, clamp(aAt.z + position.z * aAt.w, aEdge.z, aEdge.w));
@@ -166,7 +221,10 @@ function material(): MeshStandardMaterial {
         vFootL = aFootL;
         vLegL = aLegL;
         vFootR = aFootR;
-        vLegR = aLegR;`);
+        vLegR = aLegR;
+        vSoleL = aSoleL;
+        vSoleR = aSoleR;
+        vToes = aToes;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${FRAGMENT}`)
       .replace('#include <opaque_fragment>', DARK)
@@ -237,12 +295,20 @@ export class Ground {
       const l = legs[k], at = o + 12 + k * 8;
       rows[at] = l.x - x;
       rows[at + 1] = l.z - z;
-      rows[at + 2] = Math.sin(l.yaw);
-      rows[at + 3] = Math.cos(l.yaw);
+      rows[at + 2] = l.sin;
+      rows[at + 3] = l.cos;
       rows[at + 4] = l.sole - y;
       rows[at + 5] = l.kneeX - x;
       rows[at + 6] = l.kneeY - y;
       rows[at + 7] = l.kneeZ - z;
+      const base = y + (l.x - x) * on.tilt[0] + (l.z - z) * on.tilt[1];
+      const rise = l.sin * on.tilt[0] + l.cos * on.tilt[1], sole = o + 32 + k * 4, toe = o + 40 + k * 2;
+      rows[sole] = l.heel;
+      rows[sole + 1] = l.heelY - base - l.heel * rise;
+      rows[sole + 2] = l.ball;
+      rows[sole + 3] = l.ballY - base - l.ball * rise;
+      rows[toe] = l.toe;
+      rows[toe + 1] = l.toeY - base - l.toe * rise;
     }
   }
 
@@ -288,7 +354,7 @@ export class Ground {
     rows[o + 10] = radius;
     rows[o + 11] = size;
     // A second tread can put a foot here one frame and a body here the next. Keep a fresh pose independent of the previous marks.
-    if (what !== FEET) rows.fill(0, o + 12, o + 28);
+    if (what !== FEET) rows.fill(0, o + 12, o + ROW);
     rows[o + 28] = on.tilt[0];
     rows[o + 29] = on.tilt[1];
     rows[o + 30] = on.over;

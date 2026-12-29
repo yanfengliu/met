@@ -17,8 +17,8 @@ import { Crowd } from './crowd.js';
 import { blank, doing } from './draw/doing.js';
 import { expression, own } from './draw/expression.js';
 import { follow, writeEyes } from './draw/eyes.js';
-import { Ground } from './draw/ground.js';
-import type { Leg, Spread } from './draw/ground.js';
+import { Ground, Leg } from './draw/ground.js';
+import type { Spread } from './draw/ground.js';
 import { HIDDEN, Levels, reflectedLevel } from './draw/level.js';
 import { LIVE, RODS, ROW } from './draw/material.js';
 import { Cloths, People } from './draw/people.js';
@@ -87,7 +87,6 @@ const smooth = (a: number, b: number, v: number): number => {
   const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
-const leg = (): Leg => ({ x: 0, z: 0, yaw: 0, sole: 0, kneeX: 0, kneeY: 0, kneeZ: 0 });
 
 /** The six sides of what a camera sees, facing in. */
 class View {
@@ -181,7 +180,7 @@ export class Visitors {
   private readonly last = new Float64Array(34);
   private readonly eye = new Vector3();
   private readonly on: Spread = { flat: [0, 0, 0, 0], tilt: [0, 0], over: 0 };
-  private readonly legs: readonly [Leg, Leg] = [leg(), leg()];
+  private readonly legs: readonly [Leg, Leg] = [new Leg(), new Leg()];
   private readonly girths: readonly Girths[];
   private triangles = 0;
   /** What the sun's maps have cost since the last picture for the eye, and whether that has been drawn, so that the next map begins the count anew. */
@@ -418,7 +417,7 @@ export class Visitors {
     ground.of(i);
     const { build, manner } = member.guise, d = doing(p, share, pose), row = i * ROW, live = row + LIVE * 4, { bones } = people;
     poser.pose(rig, build, shoe, manner, d);
-    rig.pose(poser.local, poser.root[0] ?? 0, poser.root[1] ?? 0, poser.root[2] ?? 0, build, bones, row);
+    rig.pose(poser.local, poser.root[0] ?? 0, poser.root[1] ?? 0, poser.root[2] ?? 0, build, bones, row, shoe);
     writeShade(rig, member.guise, girths, bones, row + RODS * 4);
     const time = (this.crowd.ticks + share) / 60;
     bones[live + 4] = writeEyes(bones, live, bones, row, d, rig.figure.name, time, i, member.wearing.held);
@@ -430,14 +429,11 @@ export class Visitors {
     const floor = this.crowd.walkers.floorOf(p), size = build.size, { legs } = this, heights = [0, 0];
     for (const k of [0, 1] as const) {
       const a = d.ankles[k], leg = legs[k], knee = (B.shin + k * RIGHT_LEG) * 3;
-      leg.x = a.x;
-      leg.z = a.z;
-      leg.yaw = a.yaw;
-      leg.sole = a.y - shoe.high;
+      leg.place(a, shoe);
       leg.kneeX = rig.p[knee] ?? 0;
       leg.kneeY = rig.p[knee + 1] ?? 0;
       leg.kneeZ = rig.p[knee + 2] ?? 0;
-      heights[k] = floor.height(a.x, a.z);
+      heights[k] = floor.height(leg.baseX, leg.baseZ);
     }
     const [y0 = 0, y1 = 0] = heights, thick = girths.shin;
     const spread = (x: number, z: number, reach: number): Spread => {
@@ -447,9 +443,12 @@ export class Visitors {
       return on;
     };
     if (Math.abs(y0 - y1) < 0.05) {
-      const x = (legs[0].x + legs[1].x) / 2, z = (legs[0].z + legs[1].z) / 2;
+      const x = (legs[0].baseX + legs[1].baseX) / 2, z = (legs[0].baseZ + legs[1].baseZ) / 2;
       ground.feet(x, floor.height(x, z), z, legs, thick, size, here, spread(x, z, 1.2));
-    } else for (const k of [0, 1] as const) ground.feet(legs[k].x, heights[k] ?? 0, legs[k].z, legs, thick, size, here, spread(legs[k].x, legs[k].z, 1.2));
+    } else for (const k of [0, 1] as const) {
+      const { baseX: x, baseZ: z } = legs[k];
+      ground.feet(x, heights[k] ?? 0, z, legs, thick, size, here, spread(x, z, 1.2));
+    }
     if (d.sit < 1) ground.stands(d.x, floor.height(d.x, d.z), d.z, 0.16 * build.wide * size, size, here * (1 - d.sit), spread(d.x, d.z, 1.5));
     if (d.z < SCREEN_Z) ground.domes(d.x, floor.height(d.x, d.z), d.z, legs, build.wide, size, here * (1 - d.sit), spread(d.x, d.z, 2.2));
     if (d.low > 0) ground.sits(legs[1].kneeX, floor.height(legs[1].kneeX, legs[1].kneeZ), legs[1].kneeZ, d.yaw, 0.07 * size, here * d.low, spread(legs[1].kneeX, legs[1].kneeZ, 0.8));
