@@ -33,27 +33,34 @@ const depth = /* glsl */ `
 `;
 
 const occlusion = depth + /* glsl */ `
-  vec3 point(vec2 uv) {
-    return vec3((uv * 2.0 - 1.0) * lens.xy, -1.) * distanceAt(uv);
+  // Keep differences between neighbours in pixel space until the
+  // last multiply. In view space, adjacent points can be metres from
+  // the axis but just millimetres apart.
+  vec2 size, pixel, centre, pitch;
+  float z;
+  vec3 offsetTo(vec2 delta) {
+    float tap = distanceAt((pixel + delta) / size);
+    float dz = tap - z;
+    return vec3((centre * dz + delta * tap) * pitch, -dz);
   }
 
-  // Use the nearer depth difference on each axis. A strong depth discontinuity should
-  // not bend the estimated surface towards a column just passing in front of it.
-  vec3 tangentAt(vec2 uv, vec3 p, vec2 stepUV) {
-    vec3 a = point(uv + stepUV) - p;
-    vec3 b = p - point(uv - stepUV);
+  // A depth break on one side should not tilt the whole surface.
+  vec3 tangentAt(vec2 stepPixel) {
+    vec3 a = offsetTo(stepPixel);
+    vec3 b = -offsetTo(-stepPixel);
     return abs(a.z) < abs(b.z) ? a : b;
   }
 
   void main() {
-    vec2 size = vec2(textureSize(roomDepth, 0));
-    vec2 pixel = gl_FragCoord.xy * 2.0 - 0.5;
+    size = vec2(textureSize(roomDepth, 0));
+    pixel = gl_FragCoord.xy * 2.0 - 0.5;
     vec2 uv = pixel / size;
-    vec3 p = point(uv);
-    float z = -p.z;
+    centre = pixel - size * .5;
+    pitch = 2. * lens.xy / size;
+    z = distanceAt(uv);
     gl_FragColor = vec4(0., z, 0., 1.);
     if (z > 105.) return;
-    vec3 n = cross(tangentAt(uv, p, vec2(1., 0.) / size), tangentAt(uv, p, vec2(0., 1.) / size));
+    vec3 n = cross(tangentAt(vec2(1., 0.)), tangentAt(vec2(0., 1.)));
     if (dot(n, n) < 1.e-18) return;
     n = normalize(n);
 
@@ -70,12 +77,12 @@ const occlusion = depth + /* glsl */ `
     for (int i = 0; i < count; ++i) {
       float t = (float(i) + .5) / float(count);
       vec2 offset = round(direction * (1.5 + t * t * pixels));
-      vec2 tap = (pixel + offset) / size;
-      vec3 d = point(tap) - p;
+      vec2 tap = pixel + offset;
+      vec3 d = offsetTo(offset);
       float r2 = dot(d, d);
       float cosine = dot(n, d) * inversesqrt(max(r2, 1.e-9));
       float weight = max(0., 1. - r2 / (radius * radius));
-      if (all(greaterThanEqual(tap, vec2(0.))) && all(lessThan(tap, vec2(1.)))) {
+      if (all(greaterThanEqual(tap, vec2(0.))) && all(lessThan(tap, size))) {
         sum += max(0., cosine - .065) * weight * weight;
       }
       direction = mat2(-.7373689, .6754903, -.6754903, -.7373689) * direction;
@@ -175,7 +182,10 @@ const composite = depth + /* glsl */ `
         vec3 horizon = textureLod(clearSky, clearSkyPlace(normalize(vec3(ray.x, .008 * length(ray.xz), ray.z))), 0.).rgb;
         scene = mix(horizon, scene, exp(-extinction * extinction));
       }
-      gl_FragColor = vec4(mix(filmCurve(scene * exposure * white), cutColour, cap), 1.);
+      // Apply the per-channel gain in one multiply. Combining exposure and
+      // white after the light can put a stationary pixel either side of a
+      // rounding boundary as the driver optimises this program.
+      gl_FragColor = vec4(mix(filmCurve(scene * max(exposure * white, vec3(0.))), cutColour, cap), 1.);
     #include <colorspace_fragment>
       gl_FragColor.rgb += (grain(pixel) - .5) / 255.;
     #endif

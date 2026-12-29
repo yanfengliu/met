@@ -19,7 +19,14 @@ diffuseColor.a *= material.transmissionAlpha;
 #endif
 gl_FragColor = vec4( outgoingLight, diffuseColor.a );
 #if defined( OPAQUE ) && defined( RE_IndirectDiffuse ) && ! defined( TONE_MAPPING )
-  gl_FragColor.a = clamp( dot( reflectedLight.indirectDiffuse + reflectedLight.indirectSpecular, vec3( 1.0 ) ) / max( 1e-5, dot( outgoingLight, vec3( 1.0 ) ) ), 0.0, 1.0 );
+  {
+    float softLight = dot(reflectedLight.indirectDiffuse + reflectedLight.indirectSpecular, vec3(1.));
+    float allLight = max(1.e-5, dot(outgoingLight, vec3(1.)));
+    float share = clamp(softLight / allLight, 0., 1.);
+    // Round once to the spacing just below one in the half-float target.
+    // A small roundoff in the light sum should not shade a still surface.
+    gl_FragColor.a = roundEven(share * 2048.) / 2048.;
+  }
 #endif
 `;
 
