@@ -6,8 +6,8 @@ import { SLOT } from '../draw/mesh.js';
 import type { MeshBuilder } from '../draw/mesh.js';
 import { chart } from '../draw/atlas.js';
 import type { Rect, Sheet } from '../draw/atlas.js';
-import type { V3 } from '../rig/skeleton.js';
-import type { Weights } from '../rig/weights.js';
+import { B, RIGHT_ARM, type V3 } from '../rig/skeleton.js';
+import { held, type Hold, type Weights } from '../rig/weights.js';
 import { Shoulders, button, collar, hood } from './collar.js';
 import type { CollarCut } from './collar.js';
 import { finish, sampler, skyLeft } from './finish.js';
@@ -16,11 +16,12 @@ import { topPaint } from './paint-tops.js';
 import type { Print, TopStyle } from './paint-tops.js';
 import type { Solid } from './cloth.js';
 import { grown, shoulder, smooth } from './cut.js';
-import { idAt } from './pattern.js';
+import { idAt, type Strip } from './pattern.js';
+import { add, dot, sub } from './strap.js';
 import { RING, TRUNK, YOKE_ROWS } from './top.js';
 import type { Hung, TopCut } from './top.js';
 import { tensionPaint } from './tension.js';
-import { neckband, turnEdges, turnIn } from './trim.js';
+import { neckband, turnEdges, turnIn, unit } from './trim.js';
 
 export interface TopLook {
   readonly style: Omit<TopStyle, 'armpit' | 'edge'>;
@@ -65,7 +66,11 @@ export function finishTop(body: Body, w: Weights, hung: Hung, cut: TopCut, look:
     { strip: yoke, rect: YOKE, paint: paint.yoke, hold, shade, joined: [false, true], ...(look.under !== undefined ? { skip: (i: number, j: number, toRow: number, toCol: number) => (toRow > BAND_ROWS || look.band === undefined) && [j, toCol].every((c) => hidden((RING / 2 + c) % RING, RING, i < NECK_ROWS ? SHOWS.neck : look.under?.shut === true ? 5 : SHOWS.chest)) } : {}) },
     { strip: trunk, rect: BODY, paint: paint.trunk, hold, shade, joined: [true, false], hangs: !long, ...(look.under !== undefined ? { skip: (_i: number, j: number, toRow: number, toCol: number) => look.under?.shut === true || [j, toCol].every((c) => hidden((TRUNK / 2 + c) % TRUNK, TRUNK, SHOWS.chest) && (x[idAt(trunk, toRow, c) * 3 + 1] ?? 0) > (look.under?.hem ?? 0) + 0.05) } : {}) },
   ];
-  if (look.under === undefined) sleeves.forEach((strip, k) => pieces.push({ strip, rect: ARMS[k === 0 ? 0 : 1], paint: paint.sleeve, hold: holdSleeve, shade: shadeSleeve }));
+  if (look.under === undefined) sleeves.forEach((strip, k) => {
+    const side = k === 0 ? 0 : 1;
+    const carry = cut.sleeve > 0.5 ? fullSleeve(body, side, x, strip, (cut.grip?.[1] ?? 0) > 0, holdSleeve) : holdSleeve;
+    pieces.push({ strip, rect: ARMS[side], paint: paint.sleeve, hold: carry, shade: shadeSleeve });
+  });
   const neck = [body.trunk, body.neck].map((s) => grown(s, cut.over));
   const bound = look.style.binding !== undefined && print === undefined;
   const sewn = { slot, sheet: layer, hold, ...(print === undefined ? {} : { print: (ring: number, d: number) => chart(YOKE, yoke.rows - 1, yoke.closed ? yoke.cols : yoke.cols - 1, Math.min(11, d / 0.0105), hung.yokeAt(ring)) }) };
@@ -83,6 +88,40 @@ export function finishTop(body: Body, w: Weights, hung: Hung, cut: TopCut, look:
     if (look.band === undefined && look.collar === undefined && look.hood === undefined) turnIn(out, yoke, x, n, before, hold, slot, layer, { first: true });
     if (cut.open !== undefined) turnEdges(out, [yoke, trunk], x, n, before, hold, slot, layer);
   }, like);
+}
+
+/** A long sleeve slips up the arm as the cloth settles. Measure the inside of the bend on
+ * the settled cloth so neighbouring folds turn together. Keep the armhole and cuff sewn on. */
+function fullSleeve(body: Body, side: 0 | 1, x: Float64Array, strip: Strip, gathered: boolean, cut: (p: V3) => Hold): Piece['hold'] {
+  const o = side * RIGHT_ARM, joints = body.joints.p;
+  const a = joints[B.arm + o], e = joints[B.forearm + o], w = joints[B.hand + o];
+  if (!a || !e || !w) throw Error('Missing sleeve joint');
+  const upper = unit(sub(e, a)), lower = unit(sub(w, e)), along = unit(add(upper, lower)), inside = unit(sub(lower, upper));
+  const twistEnd = Math.hypot(...sub(w, e)) * 0.8;
+  return (p, i, j) => {
+    if (i === 0 || i === strip.rows - 1) return cut(p);
+    const k = idAt(strip, i, j) * 3, offset = sub([x[k] ?? 0, x[k + 1] ?? 0, x[k + 2] ?? 0], e);
+    const d = dot(offset, along), depth = dot(offset, inside);
+    const crease = smooth(-0.022, 0.015, depth) * (1 - smooth(0.07, 0.18, Math.abs(d)));
+    if (crease === 0) return cut(p);
+    const m = new Map<number, number>();
+    const give = (bone: number, amount: number): void => {
+      if (amount > 0.002) m.set(bone, (m.get(bone) ?? 0) + amount);
+    };
+    if (crease < 1) {
+      const raw = cut(p);
+      raw.bone.forEach((bone, index) => { give(bone, (raw.share[index] ?? 0) * (1 - crease)); });
+    }
+    // A gripping cuff piles cloth up behind it. Keep those deep folds turning with
+    // the elbow. A free cuff can release the fold sooner without pinching the forearm.
+    const span = Math.max(0.04, 0.035 + 0.4 * depth), twist = smooth(0.05, twistEnd, d);
+    const half = d <= 0 || gathered ? crease / (1 + (Math.abs(d) / span) ** 1.25)
+      : crease * Math.max(0, 1 - d / (Math.max(0.04, 0.018 + 0.9 * depth) + 0.62 * d));
+    give(B.elbowHalf + side, half);
+    give((d < 0 ? B.arm : B.forearm) + o, (crease - half) * (1 - twist));
+    give(B.twist + side, (crease - half) * twist);
+    return held(m);
+  };
 }
 
 /** A shirt under a jacket stays clear of it: away from the middle, and above the belt, it lies as close to the body as a layer can. */

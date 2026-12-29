@@ -14,7 +14,7 @@ import type { Garment, Strip } from './pattern.js';
 export interface Piece {
   readonly strip: Strip;
   readonly rect: Rect;
-  readonly hold: (p: V3) => Hold;
+  readonly hold: (p: V3, row: number, col: number) => Hold;
   /** Seams, stitches and prints by row, column and the place on the garment as cut. */
   readonly paint?: (row: number, col: number, cut: V3, into: Paint) => void;
   /** Sky that bigger things nearby leave, 0 to 1. */
@@ -153,7 +153,7 @@ export function finish(g: Garment, x: Float64Array, folds: Folds, slot: number, 
       addGrid(out, {
         rows: strip.rows, cols: strip.cols, closed: strip.closed, flip: strip.flip, slot, sheet: layer, rect, ...(strip.lie === undefined ? {} : { lie: strip.lie }),
         position: (i, j) => read(x, idAt(strip, i, j)), normal: (i, j) => read(n, idAt(strip, i, j)),
-        hold: (i, j) => hold(read(own, idAt(strip, i, j))),
+        hold: (i, j) => hold(read(own, idAt(strip, i, j)), i, j),
         shade: () => 1,
         ...(skip === undefined ? {} : { skip }),
       }, step);
