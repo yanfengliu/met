@@ -4,7 +4,7 @@
 import { B, RIGHT_ARM } from '../rig/skeleton.js';
 import type { V3 } from '../rig/skeleton.js';
 import type { Hold, Weights } from '../rig/weights.js';
-import { rigid } from '../rig/weights.js';
+import { held, rigid } from '../rig/weights.js';
 import { SLOT, addGrid } from '../draw/mesh.js';
 import type { MeshBuilder } from '../draw/mesh.js';
 import type { Body } from './form.js';
@@ -247,8 +247,15 @@ export function bareArm(out: MeshBuilder, body: Body, weights: Weights, side: 0 
   const length = Math.hypot(...sub(elbow, body.joints.p[B.arm + o] ?? [0, 0, 0])), wrist = length + Math.hypot(...sub(body.joints.p[B.hand + o] ?? [0, 0, 0], elbow));
   const end = wrist + CUFF * k, tube = bent(upper, lower, length, 0.035);
   const rows = 4 * Math.max(1, Math.round((end - from) / 0.022 / 4)), cols = 16;
-  // The last ring lies inside the hand, a little narrower.
-  const along = (i: number): number => (i > rows - 1 ? end + 0.01 * (i - rows + 1) : from + ((end - from) * i) / (rows - 1));
+  const exposed = length - from > 0.12;
+  const along = (i: number): number => {
+    // The last ring lies inside the hand, a little narrower.
+    if (i > rows - 1) return end + 0.01 * (i - rows + 1);
+    const s = from + ((end - from) * i) / (rows - 1);
+    // Draw the existing rings closer round an exposed elbow. Leave the cuff and sleeve edge alone.
+    const d = s - length;
+    return exposed && Math.abs(d) < 0.11 ? s - 0.61 * d * (1 - (d / 0.11) ** 2) ** 3 : s;
+  };
   const at = (i: number, j: number, grow: number): V3 => {
     // Inside the sleeve's end it draws in: a rolled sleeve ends at the elbow, and an elbow that bends hard would come through it.
     const s = along(i), a = (j / cols) * 2 * Math.PI, p = tube(s, a, grow - 0.008 * (1 - smooth(from + 0.015, from + 0.042, s)));
@@ -260,8 +267,25 @@ export function bareArm(out: MeshBuilder, body: Body, weights: Weights, side: 0 
     const u = sub(at(Math.min(rows, i + 0.5), j, 0), at(Math.max(0, i - 0.5), j, 0)), v = sub(at(i, j + 0.5, 0), at(i, j - 0.5, 0)), n = unit(cross(u, v));
     return side === 0 ? n : [-n[0], -n[1], -n[2]];
   };
+  const hold = (i: number, j: number): Hold => {
+    const raw = weights.arm(at(i, j, 0), side), d = along(i) - length;
+    if (!exposed || Math.abs(d) >= 0.14) return raw;
+    const crease = smooth(-0.1, 0.55, Math.cos((j / cols) * 2 * Math.PI)) * (1 - smooth(0.045, 0.14, Math.abs(d)));
+    if (crease === 0) return raw;
+    // Ease the inside of the elbow onto each limb over roughly one arm radius.
+    // An abrupt handoff lets the two sides of the crease double back in a tight bend.
+    const m = new Map<number, number>(), half = 1 / (1 + (Math.abs(d) / (0.041 * k)) ** 1.4);
+    if (crease < 1) raw.bone.forEach((bone, index) => {
+      const share = raw.share[index] ?? 0;
+      if (share > 0) m.set(bone, share * (1 - crease));
+    });
+    const middle = B.elbowHalf + side, limb = (d < 0 ? B.arm : B.forearm) + o;
+    m.set(middle, (m.get(middle) ?? 0) + crease * half);
+    m.set(limb, (m.get(limb) ?? 0) + crease * (1 - half));
+    return held(m);
+  };
   addGrid(out, {
-    rows: rows + 1, cols, closed: true, flip: side === 1, slot: SLOT.skin, sheet: layer, position: (i, j) => at(i, j, i === rows ? -0.003 : 0), normal, hold: (i, j) => weights.arm(at(i, j, 0), side),
+    rows: rows + 1, cols, closed: true, flip: side === 1, slot: SLOT.skin, sheet: layer, position: (i, j) => at(i, j, i === rows ? -0.003 : 0), normal, hold,
     // Elbows are redder than the rest.
     flush: (i, j) => [0.08 + 0.35 * Math.exp(-(((along(i) - length) / 0.03) ** 2)) * Math.max(0, -Math.cos((j / cols) * 2 * Math.PI)), 0],
     // Under the sleeve it is dark.
