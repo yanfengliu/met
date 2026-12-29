@@ -5,6 +5,7 @@
  * Styles, cuts and sides are ./city-kit.ts's. Colours are linear reflectances. Bays, storeys and window shares come with the house; the rest is estimates.
  */
 import { GROUND_FLOOR, LOT, PARAPET, STYLE } from './city-kit.js';
+import { ENTRY, PANE_FOOTPRINT, RECESS, ROOMS, SILL } from './city-openings.js';
 
 const f = (x: number): string => x.toFixed(4);
 const is = (style: number): string => `style == ${String(style)}`;
@@ -116,7 +117,9 @@ const PLAIN = /* glsl */ `
 wall *= .8 + .24 * broad.r + .16 * fine.r;
 float W = vHouse.x, H = vHouse.y;
 if (H > 2.1 && W > 1.9) wall *= 1. - .08 * smoothstep(.45, .8, texture2D(landGrain, at * vec2(.31, .03) + seed).r);
-if (H > 2.1 && W > 1.9 && H < 12. && W < 15.) {
+if (own == 1 && vPlan.z > 0.) {
+  ${ENTRY}
+} else if (H > 2.1 && W > 1.9 && H < 12. && W < 15.) {
   float fit = 1. - smoothstep(.3, .9, dot_), r = fract(seed * 23. + vWall.x * .31 + vWall.z * .17);
   vec2 d = at - vec2(mix(.8, W - .8, .2 + .6 * r), 1.05);
   float door = strip(d.x, .48, px.x) * strip(d.y, 1.05, px.y) * step(.4, r);
@@ -138,6 +141,9 @@ float W = vHouse.x, H = vHouse.y;
 bool rowed = ${is(STYLE.row)}, small = ${is(STYLE.house)} || rowed, front = own == 1, slab = ${is(STYLE.slab)}, curtainWall = ${is(STYLE.glass)};
 bool masonry = !slab && !curtainWall;
 bool standing = mod(vSide.z, 2.) > .5, dressed = vSide.z > 3.5;
+// The measured row and its returns. On a return at.x runs from the park along the side street.
+float frontZ = vCity.z - (vSide.w > .5 ? at.x : 0.);
+bool avenue = front && vWall.z < .5 && frontZ > 49. && frontZ < 60. && vCity.x > -295. && vCity.x < 378. && H > 2.;
 float base = standing ? (small ? ${f(GROUND_FLOOR.house)} : ${f(GROUND_FLOOR.tall)}) : 0.;
 float cap = H < 5. ? .3 : small ? ${f(PARAPET.house)} : ${f(PARAPET.tall)};
 vec4 plan = vPlan;
@@ -201,6 +207,7 @@ float still = 1. - smoothstep(.3, .75, max(px.x / bay, px.y / high_));
 float r1 = mix(.5, hash21(id + seed * 77.), still), r2 = mix(.5, hash21(id.yx * 1.7 + seed * 53.), still), r3 = mix(.5, hash21(id * 2.3 + seed * 19.), still);
 float inside = (own == 0 ? 0. : own == 3 ? step(.5, col) : 1.) * step(0., at.y) * step(at.y, H - cap * .8);
 float close_ = 1. - smoothstep(.05, .22, dot_), near_ = 1. - smoothstep(.03, .1, dot_);
+${PANE_FOOTPRINT}
 vec2 cover = vec2(strip(d.x, half_.x, px.x), strip(d.y, half_.y, px.y));
 cover = mix(cover, vec2(open_, share.y), smoothstep(vec2(.4), vec2(.9), px / vec2(bay, high_)));
 // Balconies: every other bay or two of a slab open in a dark recess behind a breast, one over the other.
@@ -263,7 +270,9 @@ if (inTop || (small && id.y < 1. && front)) {
   wall = mix(wall, vec3(.5, .465, .39), .75 * head);
   wall *= 1. - .3 * strip(d.x, trim.x + .1, px.x) * strip(d.y - half_.y - .12, .06, px.y) * inside * close_;
 }
-wall *= 1. - .3 * close_ * inside * strip(d.y + half_.y + .32, .1, px.y) * strip(d.x, trim.x, px.x) * (masonry ? 1. : 0.);
+if (avenue && masonry && max(close_, readable) > 0.) {
+  ${SILL}
+} else wall *= 1. - .3 * close_ * inside * strip(d.y + half_.y + .32, .1, px.y) * strip(d.x, trim.x, px.x) * (masonry ? 1. : 0.);
 if (slab && !ground) {
   // A course of the floor's edge, and the sleeve of an air conditioner under a window.
   wall *= 1. - .1 * strip(fract(up) * storey - .1, .1, px.y) * close_;
@@ -271,14 +280,7 @@ if (slab && !ground) {
 }
 
 // The glass lies back in the wall: what of it the opening shows, and of the reveal round it.
-vec2 g = d;
-float pane = 1.;
-if (near_ > 0. && window > 0.) {
-  vec3 look_ = vCity - cameraPosition;
-  float into = max(abs(dot(look_, vWall)), .16 * length(look_));
-  g += near_ * (masonry ? .26 : .1) * vec2((vSide.w > .5 ? look_.z : look_.x) * side_, look_.y) / into;
-  pane = strip(g.x, half_.x, px.x) * strip(g.y, half_.y, px.y);
-}
+${RECESS}
 // A dark room, a blind drawn part of the way, a bright curtain, the bars of the sash.
 vec3 room = vec3(.026, .028, .031) + .045 * r3 * vec3(1., .88, .68);
 bool sheet = curtainWall || striped > .5;
@@ -299,18 +301,22 @@ else if (share.x * bay > 1.75 || slab) bars = max(bars, strip(slab && cut > .5 ?
 if (${is(STYLE.brick)} || small) bars = max(bars, .8 * strip(g.x, .018, px.x));
 // An air conditioner in a sash, here and there.
 float cooler = step(.88, r3) * (${is(STYLE.brick)} || rowed ? 1. : 0.) * (ground ? 0. : 1.) * strip(d.x, .33, px.x) * strip(d.y + half_.y - .22, .2, px.y) * close_ * still;
-bars *= close_;
+float glint = 1.;
+if (readable > 0. && window > 0. && pane > 0.) {
+  ${ROOMS}
+}
+bars *= max(close_, readable);
 // A street door in the middle of a ground floor.
-if (ground && front && abs(id.x - floor(bays * .5)) < .5) {
+if (ground && front && (!avenue || small || vSide.w > .5) && abs(id.x - floor(bays * .5)) < .5) {
   room = mix(vec3(.05, .032, .02), vec3(.02, .035, .03), step(.5, seed));
   bars = max(bars, close_ * strip(g.x, .03, px.x));
 }
 vec3 filled = mix(mix(room, frame, bars), vec3(.33, .33, .32) * mix(.7 + .3 * step(.5, fract(d.y * 22.)), .85, smoothstep(.006, .016, px.y)), cooler);
 vec3 reveal = wall * (g.y > half_.y ? .3 : g.y < -half_.y ? .95 : .55);
-filled = mix(reveal, filled, max(pane, cooler));
+filled = mix(mix(reveal, lining, readable), filled, max(pane, cooler));
 vec3 bare = wall;
 wall = mix(wall, filled, window);
-cityGlass = window * pane * (1. - bars) * (1. - cooler) * (1. - .45 * blind);
+cityGlass = glint * window * pane * (1. - bars) * (1. - cooler) * (1. - .45 * blind);
 if (striped > .5) {
   // Between the windows of a strip or a curtain wall lie panels. Where a dressed strip has pale ones, it is their sills that are pale: from below they are dark.
   float above = smoothstep(-.02, .12, (cameraPosition.y - vCity.y) / distance(cameraPosition, vCity));

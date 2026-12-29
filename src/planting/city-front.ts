@@ -4,8 +4,8 @@
  * from the skylight architects' photograph from the air and from street photographs [A2]; ./city-portraits.ts and its southern half put the houses up.
  */
 import { EAST_LINE_Z } from '../model/site/ground.js';
-import { HEDGE, Plot, STYLE, plain } from './city-kit.js';
-import type { Kit, Rgb } from './city-kit.js';
+import { GROUND, HEDGE, Plot, SIDE, STYLE, plain } from './city-kit.js';
+import type { Host, Kit, Rgb } from './city-kit.js';
 import { STREETS, avenueWalkEastY } from './land.js';
 import { plainFront } from './city-parts.js';
 import { pastTheRow } from './city-past.js';
@@ -65,6 +65,29 @@ const DEEP_FRONTS: Readonly<Record<number, number>> = { 980: 58.4, 985: 55.5, 10
 /** Dyed canvas: bottle green, navy, burgundy, black. */
 const CLOTHS: readonly Rgb[] = [[0.018, 0.055, 0.035], [0.02, 0.028, 0.07], [0.09, 0.016, 0.022], [0.02, 0.02, 0.022]];
 
+/**
+ * How far a doorway with its stonework and side lights reaches from the walk's centre line, south and north in metres. Estimates fitted between the ground
+ * windows of the portraits. Some take in two bays, as at 1010 where the walk meets a pier. The front of 1025 is its garden porch.
+ */
+const ENTRIES: Readonly<Record<number, readonly [south: number, north: number]>> = {
+  980: [3.85, 2.45], 985: [3.35, 3.35], 988: [1.75, 1.75], 990: [3.1, 1.75], 993: [1.64, 1.64], 995: [3.15, 1.5], 998: [3.2, 1.38],
+  1001: [1.56, 1.56], 1010: [2.6, 2.6], 1016: [1.7, 1.7], 1020: [3.6, 3.6], 1025: [5.99, 2.72], 1030: [3.18, 3.18],
+  1035: [4.12, 4.12], 1040: [1.73, 1.73], 1045: [2.42, 2.42], 1050: [4.24, 4.24],
+};
+
+/** One shallow surround in the same batch as the houses. Its bay gives the door axis from the south jamb, its shares the opening, its storey the leaf. */
+function entry(kit: Kit, address: number, door: number, z: number, host: Host): void {
+  const [a, b] = ENTRIES[address] ?? [1.6, 1.6];
+  const tall = 4.07;
+  const stone = plain(address === 1045 ? [0.16, 0.15, 0.14] : LIMESTONE);
+  const look = { ...stone, bay: a, storey: 2.28, wide: 2.1 / (a + b), tall: 2.7 / tall };
+  // The bay of 980 and the French windows of 1020 stand proud. The strips at 985 and 1001 lie behind their piers.
+  const out = address === 980 ? 0.76 : address === 1020 ? 0.38 : 0.22;
+  const back = address === 985 ? 1.85 : address === 1001 ? 0.51 : 0.15;
+  // Use the address for the finish, leaving the row's random sequence unchanged.
+  kit.box([door - a, door + b, z - out, z + back], avenueWalkEastY(door, EAST_LINE_Z), tall, look, GROUND + SIDE.front, host, undefined, ((address * 41) % 97) / 97);
+}
+
 /** Puts up the measured row, with its doors' canopies and the hedges at its foot. */
 export function frontRow(kit: Kit): void {
   const { random } = kit;
@@ -79,6 +102,7 @@ export function frontRow(kit: Kit): void {
     const door = doorOf(front);
     const { host } = plot;
     if (roof - y > CANOPY_OVER) {
+      entry(kit, address, door, address === 1025 ? z0 - 27.6 : z0, host);
       const cloth = plain(CLOTHS[Math.floor(random() * CLOTHS.length)] ?? LIMESTONE);
       kit.box([door - 1.25, door + 1.25, 46.6, Math.min(z0, 58) + 0.1], y + 2.75, 0.42, cloth, 0, host);
       kit.box([door - 0.95, door + 0.95, 46.6, Math.min(z0, 58) + 0.1], y + 3.17, 0.16, cloth, 0, host);
