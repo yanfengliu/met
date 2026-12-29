@@ -14,6 +14,9 @@ import { framePhone, grip } from './framing.js';
 import { armsOf } from './stance.js';
 import type { Stance } from './stance-names.js';
 
+const joined = (stance: Stance | undefined): boolean => stance === 'behind' || stance === 'front';
+const leadHand = (amount: number): number => amount + 0.35 * amount * (1 - amount);
+
 const clips = new Map<Motion, Clip>();
 export function clipOf(name: Motion): Clip {
   let c = clips.get(name);
@@ -171,16 +174,24 @@ export class Poser {
     for (let j = 1; j < B.thigh; j++) normalize(local, j * 4);
     this.back(manner, d);
     this.arms(manner, d);
-    if (d.stanceA !== undefined && d.holdA > 0) {
-      const remaining = d.holdA * (1 - d.holdB);
+    // Let the arms drop past the sides before joining the hands or taking the next pose.
+    const around = d.stanceA !== undefined && d.stanceB !== undefined && (joined(d.stanceA) || joined(d.stanceB));
+    const first = around ? d.holdA * (1 - d.holdB) ** 2 : d.holdA, second = around ? d.holdB ** 2 : d.holdB;
+    if (d.stanceA !== undefined && first > 0) {
+      const remaining = first * (1 - second);
       // If the camera goes up in one hand the old pose must release the free arm.
-      const left = d.oneHand && d.stanceB === 'photo' ? remaining : d.holdA;
+      // When unfolding, keep the upper forearm raised until the lower one moves away.
+      const left = d.oneHand && d.stanceB === 'photo' ? remaining : d.stanceA === 'folded' && d.stanceB === 'front' ? leadHand(first) : first;
       // The second arm pose blends over the first, but turns of the back add up.
       // Let the shoulders come off the knees as the hands return to the lap.
-      const lean = d.stanceA === 'elbows' || d.stanceA === 'leanBack' ? remaining : d.holdA;
-      this.hold(rig, build, d.stanceA, d.holdA, d.oneHand, left, lean);
+      const lean = d.stanceA === 'elbows' || d.stanceA === 'leanBack' ? remaining : first;
+      this.hold(rig, build, d.stanceA, first, d.oneHand, left, lean);
     }
-    if (d.stanceB !== undefined && d.holdB > 0) this.hold(rig, build, d.stanceB, d.holdB, d.oneHand);
+    if (d.stanceB !== undefined && second > 0) {
+      // The left hand leaves first, so it can rise above the other if the arms fold in front.
+      const left = joined(d.stanceA) ? leadHand(second) : second;
+      this.hold(rig, build, d.stanceB, second, d.oneHand, left);
+    }
     // Hips: turned and tipped by the step or the shift of weight, and as high as the feet allow.
     const phase = d.phase * 2 * Math.PI, w = d.walk * d.amount, rest = (1 - d.walk) * (1 - d.sit) * (1 - d.low), size = build.size;
     const thigh = Math.abs(rig.offsets[B.shin * 3 + 1] ?? 0.4) * size * build.legs, shin = Math.abs(rig.offsets[B.foot * 3 + 1] ?? 0.4) * size * build.legs, full = thigh + shin;
@@ -291,12 +302,14 @@ export class Poser {
     // Fade the difference away as another pose takes over. Sitting has
     // its own clip and contact with the knees. Keep a carried object steady.
     const gesture = (d.lead ?? 0) * (1 - d.sit) * (1 - d.low) * (1 - Math.max(d.holdA, d.holdB));
+    // Finish the walking swing before the hands pass each other.
+    const together = joined(d.stanceB) ? d.holdB : joined(d.stanceA) ? d.holdA * (1 - d.holdB) : 0;
+    const swing = m.swing * d.walk * (0.35 + 0.65 * d.amount) * (1 - together) ** 2;
     const { local, t } = this;
     for (let k = 0; k < 2; k++) {
       const side = k === 0 ? 1 : -1, o = k * RIGHT_ARM, c = Math.cos((d.phase + k * 0.5) * 2 * Math.PI + 0.15);
       const lead = side * gesture;
       const free = rest + (1 - rest) * Math.max(0, -lead) * 0.84;
-      const swing = m.swing * d.walk * (0.35 + 0.65 * d.amount);
       // Forward is minus: the arm hangs from a sideways rest, so it first drops, then swings about the body's left-right axis.
       const forward = (2 + (3 - 17 * c) * swing) * RAD, bend = (14 + (3 + 12 * (0.5 - 0.5 * c)) * swing) * RAD;
       setAxis(t, 0, 1, 0, 0, -forward);
@@ -324,13 +337,20 @@ export class Poser {
   /** Brings the arms a share of the way to a stance. */
   private hold(rig: Rig, build: Build, stance: Stance, share: number, oneHand = false, left = share, lean = share): void {
     const { local } = this, arms = armsOf(rig.figure, build, stance);
+    // The right hand comes round first. The left hand slips between it and the back.
+    const arc = stance === 'behind' ? 4 * share * (1 - share) : 0;
     if (arms.lean !== 0) for (const j of [B.spine, B.spine1, B.spine2]) this.turn(j, 1, 0, 0, (arms.lean / 3) * RAD * lean);
     for (const side of [0, 1] as const) {
       if (!arms.holds[side] || (stance === 'photo' && oneHand && side === 0)) continue;
+      const amount = side === 0 ? left - 0.125 * arc : share + 0.125 * arc;
       for (let n = 0; n < 4; n++) {
         const j = (B.shoulder + side * RIGHT_ARM + n) * 4;
-        between(local, j, arms.turns, side * 16 + n * 4, side === 0 ? left : share, local, j);
+        between(local, j, arms.turns, side * 16 + n * 4, amount, local, j);
       }
+      // Sweep out and back to clear the hips. At either end keep the exact wrist targets.
+      if (arc > 0) this.turn(B.shoulder + side * RIGHT_ARM, 0.8, 0, side === 0 ? 0.6 : -0.6, 12 * RAD * arc);
+      // In front the left hand sweeps around the right knuckles before settling over them.
+      if (stance === 'front' && side === 0) this.turn(B.shoulder, -1, 0, 0, 7 * RAD * 4 * share * (1 - share));
     }
   }
 

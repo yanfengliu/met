@@ -45,12 +45,16 @@ const SPECS = {
   pockets: both({ wrist: [0.182, 0.945, 0.055], elbow: [0.6, 0, -0.8], fingers: [-0.22, -0.9, 0.32], palm: [-0.95, 0.15, -0.1] }),
   pocket: { left: { wrist: [0.182, 0.945, 0.055], elbow: [0.6, 0, -0.8], fingers: [-0.22, -0.9, 0.32], palm: [-0.95, 0.15, -0.1] } },
   folded: {},
-  /** One hand over the other wrist, low in front. */
+  /** The left thumb lies across the back of the right hand. The curled fingers catch its little-finger edge. */
   front: {
-    left: { wrist: [0.05, 0.925, 0.228], elbow: [0.8, -0.1, -0.5], fingers: [-0.8, -0.56, 0.12], palm: [-0.12, -0.06, -0.98] },
-    right: { wrist: [0.062, 0.95, 0.2], elbow: [0.8, -0.1, -0.5], fingers: [-0.7, -0.7, 0.05], palm: [-0.1, 0.05, -0.98] },
+    left: { wrist: [0.073, 0.99, 0.285], elbow: [0.88, -0.5, 0.1], fingers: [-0.77, -0.6, 0.24], palm: [-0.085, -0.13, -0.98] },
+    right: { wrist: [0.073, 0.99, 0.227], elbow: [0.88, -0.5, 0.1], fingers: [-0.62, -0.75, 0.16], palm: [-0.1, 0.03, -0.925] },
   },
-  behind: both({ wrist: [0.055, 0.955, -0.175], elbow: [0.85, 0.1, -0.5], fingers: [-0.75, -0.65, -0.05], palm: [-0.1, 0.2, -0.95] }),
+  /** The heel of the left palm rests against the right knuckles. The right hand lies farther from the back. */
+  behind: {
+    left: { wrist: [0.04, 0.958, -0.207], elbow: [0.85, 0.1, -0.5], fingers: [-0.77, -0.65, 0.11], palm: [-0.4, 0.65, -0.72] },
+    right: { wrist: [0.057, 0.965, -0.259], elbow: [0.85, 0.1, -0.5], fingers: [-0.78, -0.63, 0.06], palm: [0.1, 0.2, -0.95] },
+  },
   tote: { right: { wrist: 'handles', elbow: [0.485, -0.85, 0.2], fingers: [-ACROSS[0], ACROSS[1], ACROSS[2]], palm: [-INWARD[0], INWARD[1], INWARD[2]] } },
   strap: {},
   hip: { left: { wrist: [0.222, 1.035, -0.005], elbow: [0.8, 0.1, -0.6], fingers: [-0.45, -0.4, 0.75], palm: [-0.75, -0.35, -0.6] } },

@@ -6,7 +6,7 @@ import { BufferAttribute, BufferGeometry, Matrix4 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { expect, it } from 'vitest';
 import { RISER, TREAD_DEPTH } from '../../model/site/flight.js';
-import { GRIPS, bareArm, hand } from '../body/hand.js';
+import { GRIPS, SUPPORT, bareArm, hand } from '../body/hand.js';
 import { company } from '../cast/company.js';
 import { dress } from '../cast/dress.js';
 import { shoeOf } from '../cast/guise.js';
@@ -18,7 +18,7 @@ import { MeshBuilder, type Mesh } from '../draw/mesh.js';
 import { museumPlan } from '../plan.js';
 import { Dice } from '../sim/dice.js';
 import { figureOf } from '../wear/figures.js';
-import { Poser } from './pose.js';
+import { Poser, type Doing } from './pose.js';
 import { B, RIGHT_ARM } from './skeleton.js';
 import { Rig, SKIN } from './skin.js';
 
@@ -43,6 +43,57 @@ function posed(mesh: Mesh, skin: Float32Array): BufferGeometry {
   geometry.setIndex(new BufferAttribute(mesh.index.slice(), 1));
   return geometry;
 }
+
+function checkHands(stance: 'behind' | 'front'): void {
+  const { members } = company(), poser = new Poser(), skin = new Float32Array(SKIN), identity = new Matrix4();
+  const frames: Partial<Doing>[] = [
+    { stanceA: stance, holdA: 1 }, { stanceA: stance, holdA: 0.75 }, { stanceA: stance, holdA: 0.95 },
+    { stanceA: stance, holdA: 1, stanceB: 'folded', holdB: 0.78 },
+  ];
+  if (stance === 'front') frames.push(
+    { stanceA: 'folded', holdA: 1, stanceB: stance, holdB: 0.22 },
+    { stanceA: 'hip', holdA: 1, stanceB: stance, holdB: 0.85 },
+    { stanceA: stance, holdA: 0.92, walk: 1, amount: 1 },
+  );
+  // Include narrow and wide shoulders, a child and the longer index of a visitor who taps the ticket screen.
+  for (const [name, grip, ids] of [['man', 'relaxed', [86, 14, 40, 9]], ['woman', 'relaxed', [44, 19, 82]], ['man', 'tap', [108]]] as const) {
+    const { body, weights } = figureOf(name), rig = new Rig(body.figure);
+    for (const every of [1, 2, 4]) {
+      const palm = (side: 0 | 1): Mesh => {
+        const out = new MeshBuilder();
+        hand(out, body, weights, side, side === 0 && grip === 'tap' ? SUPPORT : GRIPS[grip], 0, every);
+        return out.done();
+      };
+      const left = palm(0), right = palm(1);
+      for (const id of ids) {
+        const g = members[id]?.guise;
+        if (!g?.parts.some((part) => part.startsWith(`arms.${name}.${grip}.`))) throw new Error('Missing hands for the clasp');
+        const shoe = shoeOf(g);
+        for (const [i, frame] of frames.entries()) {
+          poser.pose(rig, g.build, shoe, g.manner, { ...blank(), ...frame });
+          rig.pose(poser.local, 0, 0, 0, g.build, skin, 0);
+          const a = new MeshBVH(posed(left, skin)), b = posed(right, skin);
+          b.boundsTree = new MeshBVH(b);
+          const where = `visitor ${String(id)}, detail ${String(every)}, ${stance} frame ${String(i)}`;
+          expect(a.intersectsGeometry(b, identity), where).toBe(false);
+          if (i !== 0) continue;
+          // Even a clean miss is wrong if there is daylight between the hands.
+          const gap = a.closestPointToGeometry(b, identity)?.distance ?? Infinity;
+          expect(gap / g.build.size, where).toBeLessThan(every === 4 ? 0.012 : 0.006);
+          for (const side of [0, 1]) {
+            const z = rig.p[(B.hand + side * RIGHT_ARM) * 3 + 2] ?? 0;
+            expect(stance === 'front' ? z : -z, where).toBeGreaterThan(0.15 * g.build.size);
+          }
+        }
+      }
+    }
+  }
+}
+
+// Looking up the steps at seed 31, step 381, visitor 86's two palms occupied the same space.
+it('brings the hands together behind the back without crossing through each other', () => { checkHands('behind'); });
+// At the same step visitor 40's left fingers emerged from inside the right hand in front of his jacket.
+it('rests the left fingers over the right hand in front without cutting through it', () => { checkHands('front'); });
 
 it('rests both hands close to the trousers without the fingers cutting through a thigh', () => {
   const { members, parties } = company(), crowd = new Crowd(museumPlan(), parties, 31);
