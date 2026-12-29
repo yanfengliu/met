@@ -92,12 +92,19 @@ export const IN_THE_AIR = glsl`
   vec3 lightInTheAir(vec3 p, vec3 n) {
     getLightProbeGridIrradiance(p, vec3(0., 1., 0.));
     vec3 e = fieldFacing(n) * amongPeople(p, n);
-    return PI * mix(e, fieldMean * amongPeople(p, vec3(0.)), gFlesh * vec3(.3, .1, .04));
+    // Red reaching through skin comes from all sides. The crowd's transmission
+    // varies linearly in the vertical component on each half of the sphere.
+    float around = .5 * (amongPeople(p, vec3(0., .5, 0.)) + amongPeople(p, vec3(0., -.5, 0.)));
+    return PI * mix(e, fieldMean * around, gFlesh * vec3(.3, .1, .04));
   }
   #define getLightProbeGridIrradiance(p, n) lightInTheAir(p, n)
   // Cloth is too rough to mirror a picture: it shows how bright each side is and no more. The sky map's picture, brought to a place channel by channel, is red toward the ground.
   vec3 mirroredByPeople(vec3 picture, float intensity, vec3 d, float metal) {
-    return mix(fieldMirrored(picture, intensity, d, metal), fieldToward(d) * intensity, smoothstep(.4, .7, gRough));
+    // Loose fibres scatter a broad patch of sky. At the roughest end use the
+    // mean radiance under the cosine lobe already integrated for matt surfaces.
+    vec3 here = fieldToward(d);
+    if (gDown > 0.) here = mix(here, fieldFacing(d), smoothstep(.55, 1., gRough));
+    return mix(fieldMirrored(picture, intensity, d, metal), here * intensity, smoothstep(.4, .7, gRough));
   }
   #define fieldMirrored(picture, intensity, d, metal) mirroredByPeople(picture, intensity, d, metal)
 #endif
@@ -173,7 +180,8 @@ export const SURFACE = glsl`
     vec4 eyes = vec4(1.), gaze = vec4(0.), mood = vec4(0.);
     vec2 place = vec2(99.);
     float lid = 99., rim = -99., shut = 0.;
-    if (drawn) {
+    // The back of the head shares the face’s x and y. Only its front blinks.
+    if (drawn && vRest.z > .04) {
       eyes = texelFetch(uLooks, ivec2(${SLOTS * 2}, person), 0);
       gaze = texelFetch(uLooks, ivec2(${SLOTS * 2 + 1}, person), 0);
       place = (vec2(abs(vRest.x), vRest.y) - vec2(eyes.w, gaze.z)) * (${EYE_X.toFixed(1)} / eyes.w);
@@ -245,10 +253,12 @@ export const SURFACE = glsl`
       c = mix(c, insideMouth, seam * (.27 + .68 * smoothstep(.06, .52, mood.y)));
       gRough = mix(gRough, .56, max(lips, seam));
     }
-    if (tint.b > 0.02) {
+    if (tint.b > 0.02 && vRest.z > .04) {
       float inward = mood.x;
       vec2 at = vec2((place.x + inward) * sign(vRest.x), place.y) - vLive.xy;
       float r = length(at), fine = max(.4, fwidth(r) + .05), edge = clamp(fwidth(tint.b), 0.05, 0.5), within = smoothstep(0.5 - edge, 0.5 + edge, tint.b), open = within * (1. - smoothstep(lid - fine, lid + fine, place.y));
+      // The two blurred edges meet at full closure. No wet eye shows through.
+      open *= smoothstep(0., 1.2, lid - rim);
       // The wet ball curves out of the socket, as does the lid when it closes. Its shade comes from the lashes below, once.
       gFacing = mix(gFacing, normalize(vec3(.039 * place.x * sign(vRest.x), .049 * (place.y + 1.), 1.)), within);
       float corner = smoothstep(6., 14.5, abs(place.x));
