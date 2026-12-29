@@ -101,7 +101,8 @@ export class Lap {
     const connected = (s: Stance | undefined): boolean => s === 'clasped' || s === 'phoneTwo' || s === 'map';
     const clasp = d.sit * ((connected(d.stanceA) ? d.holdA * (1 - d.holdB) : 0) + (connected(d.stanceB) ? d.holdB : 0));
     const high = Math.max(this.arms[0].high, this.arms[1].high);
-    for (const k of [0, 1] as const) this.lift(k, world, place, local, upper, fore, this.arms[k].high + clasp * (high - this.arms[k].high));
+    const elbows = d.stanceB === 'elbows' ? d.holdB : d.stanceA === 'elbows' ? d.holdA * (1 - d.holdB) : 0;
+    for (const k of [0, 1] as const) this.lift(k, world, place, local, upper, fore, this.arms[k].high + clasp * (high - this.arms[k].high), elbows * d.sit, d.yaw);
   }
 
   /** How thick the trousers are over the bone, at a share of the way from hip to knee. */
@@ -183,13 +184,31 @@ export class Lap {
   }
 
   /** Lifts a hand and a forearm over the thighs where they would sink in. */
-  private lift(k: 0 | 1, world: Float32Array, place: Float32Array, local: Float32Array, upper: number, fore: number, high: number): void {
+  private lift(k: 0 | 1, world: Float32Array, place: Float32Array, local: Float32Array, upper: number, fore: number, high: number, elbows: number, yaw: number): void {
     const { ex, ey, ez, x, y, z, clear } = this.arms[k];
     if (high < 1e-4 && clear < 1e-4) return;
     const { t, up } = this, sign = k === 0 ? 1 : -1, a = B.arm + k * RIGHT_ARM, p = a * 3;
     const sx = at(place, p), sy = at(place, p + 1), sz = at(place, p + 2);
     const ux = (at(up, 0) + at(up, 3)) / 2, uy = (at(up, 1) + at(up, 4)) / 2, uz = (at(up, 2) + at(up, 5)) / 2;
-    arm(world, a * 4, (a + 1) * 4, sign, sx, sy, sz, x + ux * high, y + Math.max(uy * high, clear), z + uz * high, upper, fore, ex - (sx + x) / 2, ey - (sy + y) / 2, ez - (sz + z) / 2);
+    let wx = x + ux * high, wy = y + Math.max(uy * high, clear), wz = z + uz * high, drop = 0;
+    if (elbows > 0) {
+      // Lifting straight over a high knee can fold the wrist back into the shoulder.
+      // Ease in across a wrist's width either side of half an arm's reach (about 120 degrees).
+      const short = (upper + fore) / 2 - Math.hypot(wx - sx, wy - sy, wz - sz), width = 0.1 * (upper + fore);
+      const room = short >= width ? short : Math.max(0, short + width) ** 2 / (4 * width);
+      const here = at(this.along, 3 * k + 1), other = at(this.along, 4 - 3 * k);
+      // Pass a single high knee on its outer slope as the hand swings off the seat.
+      // With both knees up, reach over the top and let the forearm settle on them.
+      const out = room * Math.max(0, Math.min(1, 2 * (here - other), 2 * high / fore - 1, 4 * elbows));
+      const over = Math.min(high, room) * Math.max(0, Math.min(1, 2 * here, 2 * other)) * elbows * elbows;
+      // Reach diagonally past the knee. Guide the elbow down a little so it stays clear of the next seat.
+      const ahead = over + out, s = Math.sin(yaw), c = Math.cos(yaw);
+      drop = 0.2 * out;
+      wx += sign * c * out + s * ahead;
+      wy = Math.max(y + clear, wy - 0.2 * over * Math.max(0, 2 * elbows - 1));
+      wz += c * ahead - sign * s * out;
+    }
+    arm(world, a * 4, (a + 1) * 4, sign, sx, sy, sz, wx, wy, wz, upper, fore, ex - (sx + x) / 2, ey - (sy + y) / 2 - drop, ez - (sz + z) / 2);
     for (let j = a; j < a + 3; j++) {
       within(world, (j - 1) * 4, world, j * 4, t, 0);
       for (let c = 0; c < 4; c++) local[j * 4 + c] = at(t, c);

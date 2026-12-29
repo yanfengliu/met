@@ -1,4 +1,5 @@
 /** Everyone who sits on the steps, as they are drawn: where their hands lie, and how they go from one place to another. */
+import { Quaternion, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { company } from '../cast/company.js';
 import { FACES } from '../cast/faces.js';
@@ -12,6 +13,31 @@ import { B, RIGHT_ARM, RIGHT_LEG } from './skeleton.js';
 import { Rig, SKIN } from './skin.js';
 
 describe('seated people', () => {
+  // Poses from the steps at seed 1 step 1100, seed 31 step 3046 and seed 1 step 898.
+  // Each ankle is [x, y, z, yaw] relative to the seat, rounded to centimetres and hundredths of a radian.
+  it.each([
+    { id: 21, yaw: -0.29, lookYaw: 0.24, left: [-0.06, -0.23, 0.64, -0.09], right: [-0.15, -0.06, 0.24, -0.41], stanceA: 'leanBack', holdA: 0.53, stanceB: 'elbows', holdB: 0.47 },
+    { id: 8, yaw: -0.13, lookYaw: 1.03, left: [0.03, -0.23, 0.67, 0.07], right: [-0.13, -0.07, 0.28, -0.25], stanceA: 'elbows', holdA: 1, stanceB: 'leanBack', holdB: 0.44 },
+    { id: 27, yaw: 0.43, lookYaw: 1.53, left: [0.14, -0.08, 0.27, 0.39], right: [-0.01, -0.08, 0.23, 0.24], stanceA: 'elbows', holdA: 1, stanceB: undefined, holdB: 0 },
+  ] as const)('avoids folding the elbow and wrist too far over a raised knee, visitor $id', ({ id, left, right, ...stance }) => {
+    const guise = company().members[id]?.guise;
+    if (!guise) throw new Error('Missing sitter');
+    const rig = new Rig(figureOf(FACES[guise.face].figure).body.figure), poser = new Poser(), pose = { ...blank(), sit: 1, ...stance };
+    for (const side of [0, 1] as const) {
+      const [x, y, z, yaw] = side === 0 ? left : right;
+      Object.assign(pose.ankles[side], { x, y, z, yaw });
+    }
+    poser.pose(rig, guise.build, shoeOf(guise), guise.manner, pose);
+    rig.pose(poser.local, 0, poser.root[1] ?? 0, 0, guise.build, new Float32Array(SKIN), 0);
+    const at = (j: number): Vector3 => new Vector3().fromArray(rig.p, 3 * (j + RIGHT_ARM));
+    const upper = at(B.forearm).sub(at(B.arm)), fore = at(B.hand).sub(at(B.forearm));
+    // The right hand points down its negative X. In these poses folding past
+    // 135 degrees at the elbow or 60 at the wrist can turn the skin inside out.
+    const hand = new Vector3(-1, 0, 0).applyQuaternion(new Quaternion().fromArray(rig.q, 4 * (B.hand + RIGHT_ARM)));
+    expect.soft(upper.angleTo(fore)).toBeLessThan(3 * Math.PI / 4);
+    expect.soft(fore.angleTo(hand)).toBeLessThan(Math.PI / 3);
+  });
+
   it('keep wrists and knuckles out of their thighs, rest them close over the cloth, and move them without a jump', () => {
     const { members, parties } = company(), crowd = new Crowd(museumPlan(), parties, 7), poser = new Poser(), pose = blank(), skin = new Float32Array(SKIN);
     const rigs = { man: new Rig(figureOf('man').body.figure), woman: new Rig(figureOf('woman').body.figure) }, tracks = members.map((): number[][] => []);
