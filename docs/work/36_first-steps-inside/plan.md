@@ -400,6 +400,12 @@ The same seed and step give a repeatable run in the same engine. The Chrome and 
 
 At `6f7188f` the knee and calf of the child on the steps stay apart at a deep bend. In Chrome use `?shot=1&seed=1&life=1&step=1273&cam=-7.859,3.466,11.608,-7.535,3.136,10.515`. From behind the visitor in the green coat check where the collar meets the hair. [Review 25](reviews/25_implementation.md) covers both cases and the changes to the crowd, park and floor reflection.
 
+### The second photograph comparison
+
+At `b8cf2a0` all 2,030 unit tests, type checking, lint, the production build and 187 browser tests passed. All 57 views were read at full size. The [published museum](https://yanfengliu.github.io/met/) and [private gallery](https://claude.ai/artifact/YFUsoCGDEin8eGcUoxMPBV) have that revision. The timing checks still need a separate run.
+
+The three independent readers in [Review 26](reviews/26_integration.md) recognised the photographs in all fifteen comparisons again. They preferred our view in eight, all of them outdoors. In both views of the Great Hall everyone preferred the photograph. The first things to check are the idle faces, the seven people lined up behind the statue and the wide gap in front of the ticket machines.
+
 ## Resuming
 
-The collection and placement scripts cover the new rooms. The owner approved filling 601 and 602 and the one count change in `src/build/sequence.test.ts`. The first visual review recognised the photograph in all fifteen choices. Complete the timing checks, repeat `npm run visit`, time the cold start and moving frames without other heavy work and review five new pairs before inspecting the reserved views. The local evidence for the next run is under `tmp/delivery/`.
+The collection and placement scripts cover the new rooms. The owner approved filling 601 and 602 and the one count change in `src/build/sequence.test.ts`. I own the people, light, performance and delivery. Nave164 is checking the line, Steps164 the seating plan and Jets164 the water. Repeat `npm run visit`, check the reserved views, time the cold start and moving frames on a quiet machine if available and repeat the full checks after integration. The local evidence for the next run is under `tmp/delivery/`.
