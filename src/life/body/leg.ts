@@ -42,7 +42,7 @@ export function bareLeg(out: MeshBuilder, body: Body, weights: Weights, side: 0 
     return [n[0] / l, n[1] / l, n[2] / l];
   };
   addGrid(out, {
-    rows: rows + 1, cols, closed: true, flip: side === 1, slot: SLOT.skin, sheet: layer, position: at, normal, hold: (i, j) => weights.leg(at(i, j), true),
+    rows: rows + 1, cols, closed: true, flip: side === 1, slot: SLOT.skin, sheet: layer, position: at, normal, hold: (i, j) => weights.leg(at(i, j), true, side, step === 4),
     // Under the hem it is dark, and the legs shade each other.
     shade: (i, j) => Math.min(1, Math.max(0.15, 0.3 + (down(i) - from) / 0.12)) * (1 - 0.22 * Math.max(0, -Math.sin((j / cols) * 2 * Math.PI))),
   }, step);

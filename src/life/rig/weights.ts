@@ -163,11 +163,18 @@ export class Weights {
   }
 
   /** A point of a trouser leg, a sock or a bare leg. `stocking` lets the ankle bend; a hem hangs from the shin. A wide leg reaches past the middle, so it says whose it is. */
-  leg(p: V3, stocking = false, own: 0 | 1 = p[0] >= 0 ? 0 : 1): Hold {
+  leg(p: V3, stocking = false, own: 0 | 1 = p[0] >= 0 ? 0 : 1, coarse = false): Hold {
     const m: Shares = new Map();
     const joints = this.body.joints.p, side = own, o = side * RIGHT_LEG;
     const knee = joints[B.shin + o] ?? [0, 0, 0], ankle = joints[B.foot + o] ?? [0, 0, 0];
-    const past = step(knee[1] + 0.075, knee[1] - 0.075, p[1]), bend = 4 * past * (1 - past) * 0.75;
+    // More skin stretches over the cap and gathers behind it than at the sides.
+    // The widely spaced last mesh needs an extra strip of calf in the bend
+    // to keep it from turning inside out. Trousers have folds of their own.
+    const depth = stocking ? Math.min(1, Math.max(-1, (p[2] - knee[2]) / 0.055)) : 0, back = Math.max(0, -depth);
+    // Keep the thigh and calf apart where the bend meets the hem.
+    const edge = coarse ? 1 : step(0.075, 0.115, knee[1] - p[1]);
+    const span = stocking ? 0.09 + 0.05 * Math.abs(depth) + 0.05 * edge * back : 0.075;
+    const past = step(knee[1] + span, knee[1] - span, p[1]), bend = 4 * past * (1 - past) * (0.75 - 0.4 * back);
     const [half, leg] = this.seat(p, m, 1, side, (1 - past) * (1 - bend));
     this.trunk(p[1], m, 1 - half - leg, B.spine);
     add(m, B.kneeHalf + side, leg * bend);
