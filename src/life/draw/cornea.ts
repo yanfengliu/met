@@ -10,13 +10,16 @@ export const LASHES = glsl`
         float stroke = place.x - past * (.61 + .58 * u);
         float tuft = grainAt(vec3(stroke * .65, .22 * past, float(person)));
         float tip = smoothstep(.36, .77, tuft) * (1. - smoothstep(.39, .98, mm));
-        float upperEdge = 1. - smoothstep(.07, .42 + mm, abs(past - .19));
+        // A subpixel root covers only part of a pixel. Bound its reach and let
+        // the filtered tint sheet take over before it spreads onto the cheek.
+        float root = min(1., .94 / mm) * (1. - smoothstep(2.4, 5., mm));
+        float upperEdge = root * (1. - smoothstep(.07, .42 + min(2.4, mm), abs(past - .19)));
         float end = smoothstep(-.92, .42, u);
         float flick = tip * smoothstep(.0, .48, past) * (1. - smoothstep(.4, 1.7 + end, past));
         float dark = max(upperEdge * .86, flick * .67);
-        float lash = there * (.61 + .27 * end) * exp(-past * past * 1.6);
+        float lash = there * root * (.61 + .27 * end) * exp(-past * past * 1.6);
         tint.r = max(tint.r, max(lash, there * dark) * (.54 + .46 * shut));
-        gOpen *= 1. - there * (.167 * exp(-fold * fold * 1.6) * (1. - .74 * down) + .231 * upperEdge);
+        gOpen *= 1. - there * (.167 * min(1., 2.8 / mm) * exp(-fold * fold * 1.6) * (1. - .74 * down) + .231 * upperEdge);
 `;
 
 export const IRIS = glsl`
@@ -25,7 +28,7 @@ export const IRIS = glsl`
       // Pupil, collarette and outer rim lie on a disc just under the wet dome.
       // Average the finest streaks as the diameter falls below twelve pixels.
       float r = length(at), fine = max(.19, 580. * pixel);
-      float edge = clamp(fwidth(tint.b), .05, .5), within = smoothstep(.5 - edge, .5 + edge, tint.b);
+      float within = smoothstep(.5 - lidFilter, .5 + lidFilter, tint.b);
       float open = within * (1. - smoothstep(lid - fine, lid + fine, place.y)) * smoothstep(0., 1.2, lid - rim);
       float corner = smoothstep(7., 15., abs(place.x)), duct = 1. - smoothstep(-12., -8., place.x);
       float depth = place.y - rim, below = lid - place.y;

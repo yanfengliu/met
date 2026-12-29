@@ -128,7 +128,6 @@ export const IN_THE_AIR = glsl`
 export const SURFACE = glsl`
 {
   int slot = vKind.x, person = vKind.w;
-  if (away(vLive.w)) discard;
   vec4 colourA = texelFetch(uLooks, ivec2(slot * 2, person), 0), colourB = texelFetch(uLooks, ivec2(slot * 2 + 1, person), 0);
   vec4 facing = texture(uFacing, vec3(vChart, float(vKind.y))), tint = texture(uTint, vec3(vChart, float(vKind.y)));
   bool drawn = vKind.z == 1 || vKind.z == 2;
@@ -144,12 +143,16 @@ export const SURFACE = glsl`
   int stuff = int(colourB.w + 0.5);
   vec3 c = colourA.rgb, dx = dFdx(vRest), dy = dFdy(vRest);
   vec2 upPage = vec2(dFdx(vChart.y), dFdy(vChart.y));
+  // Read the derivatives while all four fragments are still present.
+  float lidFilter = clamp(fwidth(tint.b), .05, .5);
   // Metres a pixel covers here. What is finer than a pixel is left out, whatever the distance.
   float pixel = length(vec2(length(dx), length(dy)));
   #define GRAIN(at, wide) ((grainAt(at) - .5) * (1. - smoothstep(.35, .9, pixel / (wide))))
 #ifdef HAIR
   // On the surface, straight across the sheet's height: across the strands; and along its height: from root to end.
   vec2 du = vec2(dFdx(vChart.x), dFdy(vChart.x)), dv = vec2(dFdx(vChart.y), dFdy(vChart.y));
+  float strandFilter = max(fwidth(tint.a), .02);
+  if (away(vLive.w)) discard;
   vec3 across = dx * dv.y - dy * dv.x, along = dx * du.y - dy * du.x;
   float long_ = length(along);
   gStrand = long_ > 1e-12 ? along * (dv.x * du.y - dv.y * du.x < 0. ? -1. : 1.) / long_ : vec3(0., -1., 0.);
@@ -168,7 +171,7 @@ export const SURFACE = glsl`
   } else {
     c = mix(c, colourB.rgb, .55 * tint.r);
     // Strands thin out to nothing at the ends; the edge is as wide as a pixel, whatever the distance.
-    float fine = max(fwidth(tint.a), 0.02);
+    float fine = strandFilter;
     // Noise spans half a unit either side of zero. A fixed change in coverage
     // cut deep teeth into sparse roots. Limit the shift to about two pixels.
     float fray = min(.5, 3. * fine);
@@ -187,6 +190,7 @@ export const SURFACE = glsl`
   }
   gRough = clamp(gRough + .35 * tint.b, .08, 1.);
 #else
+  if (away(vLive.w)) discard;
   if (stuff == ${STUFF.skin}) {
     gFlesh = 1.;
     // Arms and hands have no sheet: their points say where blood shows and where nails are. They see more sun than a face.
@@ -225,7 +229,7 @@ export const SURFACE = glsl`
         float fold = (place.y - mix(upper + 3.8, lid + 6., .38) - .25 * u) / 1.36;
         ${LASHES}
         // The upper lid rolls back under the brow. Keep its highlight narrow as it descends.
-        float cover = there * smoothstep(-.7, 1.8, past) * (1. - smoothstep(4., 10., past));
+        float cover = there * min(1., 5. / mm) * smoothstep(-.7, 1.8, past) * (1. - smoothstep(4., 10., past));
         tint.a *= 1. - .38 * cover;
         gOpen *= 1. - .11 * cover;
       }
