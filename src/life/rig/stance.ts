@@ -43,10 +43,7 @@ const SPECS = {
   call: { right: { wrist: [0.122, 1.478, 0.004], elbow: [0.5, -0.8, 0.35], fingers: [-0.06, 0.97, 0.2], palm: [-0.99, -0.05, -0.05] } },
   pockets: both({ wrist: [0.182, 0.945, 0.055], elbow: [0.6, 0, -0.8], fingers: [-0.22, -0.9, 0.32], palm: [-0.95, 0.15, -0.1] }),
   pocket: { left: { wrist: [0.182, 0.945, 0.055], elbow: [0.6, 0, -0.8], fingers: [-0.22, -0.9, 0.32], palm: [-0.95, 0.15, -0.1] } },
-  folded: {
-    left: { wrist: [-0.095, 1.22, 0.19], elbow: [0.55, -0.8, 0.1], fingers: [-0.9, 0.12, -0.42], palm: [0.35, -0.2, -0.9] },
-    right: { wrist: [-0.08, 1.165, 0.212], elbow: [0.55, -0.8, 0.1], fingers: [-0.9, 0.02, -0.42], palm: [0.35, -0.1, -0.9] },
-  },
+  folded: {},
   /** One hand over the other wrist, low in front. */
   front: {
     left: { wrist: [0.05, 0.925, 0.228], elbow: [0.8, -0.1, -0.5], fingers: [-0.8, -0.56, 0.12], palm: [-0.12, -0.06, -0.98] },
@@ -80,6 +77,77 @@ const SPECS = {
   leanBack: { ...both({ wrist: [0.27, 0.93, -0.3], elbow: [0.2, 0.1, -0.97], fingers: [0.5, -0.15, -0.85], palm: [0.1, -0.98, 0.1], lift: 9 }), lean: -21 },
 } as const satisfies Record<Stance, Spec>;
 
+/** A folded arm. Wrist in millimetres across the body, above the floor and ahead.
+ * The remaining entries steer elbow, fingers and palm in hundredths of a direction vector. */
+type Fold = readonly [across: number, up: number, ahead: number, out: number, forward: number, fingersUp: number, fingersForward: number, palmUp: number];
+type Pair = readonly [left: Fold, right: Fold];
+
+/** Left forearm above right. A short sleeve leaves the forearm bare.
+ * A rolled cuff, a full knit and a jacket each change the height of the
+ * crossing and the angle at which the hand cups the other arm.
+ * First the narrow chest, then the broad one, in the same frame as SPECS. */
+const FOLDS = {
+  man: {
+    short: [
+      [[63, 1209, 197, 66, 27, 34, -2, -65], [96, 1099, 201, 79, 47, 5, 15, 42]],
+      [[57, 1264, 199, 82, 38, 21, -7, -101], [114, 1151, 223, 97, 49, 0, 12, 15]],
+    ],
+    shirt: [
+      [[62, 1242, 212, 86, 18, 30, -6, -68], [93, 1135, 233, 80, 48, -2, 11, 16]],
+      [[59, 1260, 234, 95, 49, 25, 2, -105], [100, 1152, 248, 33, 97, -11, 13, 39]],
+    ],
+    knit: [
+      [[43, 1276, 250, 110, 19, 27, -12, -105], [86, 1106, 263, 85, 95, -3, 10, 54]],
+      [[71, 1329, 283, 136, 58, 11, -19, -97], [63, 1154, 291, 52, 131, 4, 12, 54]],
+    ],
+    coat: [
+      [[58, 1255, 243, 104, 39, 26, -3, -91], [91, 1105, 262, 102, 76, -1, 14, 54]],
+      [[68, 1295, 254, 118, 61, 19, -13, -81], [86, 1138, 280, 72, 91, 4, 5, 40]],
+    ],
+  },
+  woman: {
+    short: [
+      [[69, 1224, 221, 127, 19, 14, -5, -69], [94, 1123, 226, 93, 63, 13, 14, 37]],
+      [[70, 1289, 227, 89, 60, 16, -18, -105], [100, 1188, 246, 105, 72, 14, 15, 3]],
+    ],
+    shirt: [
+      [[49, 1246, 244, 120, 13, 8, 8, -100], [99, 1149, 252, 113, 68, -4, 13, 26]],
+      [[52, 1301, 276, 125, 44, 10, -6, -99], [80, 1206, 292, 100, 96, -14, 15, 24]],
+    ],
+    knit: [
+      [[56, 1253, 220, 126, 22, 37, -17, -76], [102, 1099, 237, 41, 74, 8, 10, 53]],
+      [[60, 1276, 234, 107, 50, 26, -12, -87], [80, 1137, 247, 73, 104, 5, 9, 48]],
+    ],
+    coat: [
+      [[57, 1265, 244, 90, 57, 31, -13, -78], [98, 1132, 268, 100, 70, -2, 11, 54]],
+      [[67, 1317, 269, 118, 81, 14, -9, -105], [79, 1183, 284, 90, 121, -6, 12, 49]],
+    ],
+  },
+} as const satisfies Record<Figure['name'], Record<Exclude<NonNullable<Build['sleeve']>, 'trench'>, readonly [Pair, Pair]>>;
+
+/** The long coat has fuller sleeves. Lift the upper wrist and clear
+ * the double front with the lower arm. Sizes run from slim to round. */
+const TRENCH: readonly [Pair, Pair] = [
+  [[62, 1304, 252, 104, 73, 17, -18, -77], [86, 1124, 286, 115, 88, 3, 5, 51]],
+  [[67, 1351, 283, 123, 88, 7, -16, -94], [58, 1173, 307, 129, 162, 2, -4, 70]],
+];
+
+function folded(figure: Figure, build: Build): Spec {
+  const [slim, broad] = build.sleeve === 'trench' ? TRENCH : FOLDS[figure.name][build.sleeve ?? 'short'];
+  const deep = build.sleeve === 'trench' ? 1.13 : 1.24;
+  const t = Math.min(1, Math.max(0, (build.deep - 0.93) / (deep - 0.93)));
+  const side = (i: 0 | 1): Arm => {
+    const at = (j: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7): number => slim[i][j] + t * (broad[i][j] - slim[i][j]);
+    return {
+      wrist: [-at(0) / 1000, at(1) / 1000, at(2) / 1000],
+      elbow: [at(3) / 100, -0.8, at(4) / 100],
+      fingers: [-0.9, at(5) / 100, at(6) / 100],
+      palm: [0.35, at(7) / 100, -0.9],
+    };
+  };
+  return { left: side(0), right: side(1) };
+}
+
 export interface Arms {
   readonly lean: number;
   /** Local turns of shoulder, arm, forearm and hand for the left, then the right; and whether that arm is held at all. */
@@ -102,7 +170,7 @@ export function armsOf(figure: Figure, build: Build, stance: Stance): Arms {
   if (own === undefined) known[figure.name].set(build, (own = new Map<Stance, Arms>()));
   const done = own.get(stance);
   if (done !== undefined) return done;
-  const spec: Spec = SPECS[stance], k = figure.height / 1.76, lean = spec.lean ?? 0;
+  const spec: Spec = stance === 'folded' ? folded(figure, build) : SPECS[stance], k = figure.height / 1.76, lean = spec.lean ?? 0;
   const q = new Float32Array(16), turns = new Float32Array(32), t = new Float32Array(16);
   for (let a = 0; a < 8; a++) turns[a * 4 + 3] = 1;
   for (const side of [0, 1] as const) {

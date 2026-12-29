@@ -16,6 +16,8 @@ export interface Build {
   readonly head: number;
   readonly legs: number;
   readonly shoulders: number;
+  /** The cloth between the forearms when they fold. */
+  readonly sleeve?: 'short' | 'shirt' | 'knit' | 'coat' | 'trench';
 }
 export const MEDIUM: Build = { size: 1, wide: 1, deep: 1, limb: 1, head: 1, legs: 1, shoulders: 1 };
 

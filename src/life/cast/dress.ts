@@ -160,9 +160,11 @@ export function dress(w: Wearing, dice: Dice, wear?: Dice, ticket = false): Guis
     dyes.glass = w.glasses === 'round' ? dye('#8a6a3a', 0.35, '#0c0d0e', 'hard') : dye(w.glasses === 'dark' ? '#191512' : '#1c1a19', 0.32, '#0c0d0e', 'hard');
   }
   if (wear !== undefined) for (const slot of ['top', 'outer', 'bottom', 'shoe', 'bag', 'hat'] as const) if (dyes[slot] !== undefined) dyes[slot] = worn(dyes[slot], wear);
+  const sleeve = outer === 'trenchW' ? 'trench' : outer === 'jacketM' || outer === 'jacketW' ? 'coat'
+    : KNITTED.includes(outer) ? 'knit' : outer === 'shirtM' || outer === 'shirtW' ? 'shirt' : 'short';
   const dark = ['tan', 'brown', 'deep', 'dark'].includes(skin) || tone === 'black' || tone === 'dark' || (skin !== 'pale' && skin !== 'fair'), woman = figure === 'woman', wide = w.build === 'stout' || w.build === 'round';
   return {
-    face, skin, hair: tone, iris: w.iris ?? (dark ? 'dark' : tone === 'blond' || tone === 'white' ? 'blue' : tone === 'silver' ? 'hazel' : tone === 'red' ? 'green' : 'brown'), build: build(w), shoe, parts, dyes,
+    face, skin, hair: tone, iris: w.iris ?? (dark ? 'dark' : tone === 'blond' || tone === 'white' ? 'blue' : tone === 'silver' ? 'hazel' : tone === 'red' ? 'green' : 'brown'), build: { ...build(w), sleeve }, shoe, parts, dyes,
     manner: {
       swing: dice.range(0.8, 1.2) * (old ? 0.75 : 1), sway: (woman ? dice.range(1.1, 1.5) : dice.range(0.75, 1.05)) * (face === 'child' ? 0.8 : 1), stoop: old ? dice.range(5, 12) : dice.range(-1, 7),
       arms: 7 + (outer === 'trenchW' || outer.startsWith('jacket') ? 2.5 : 0) + (wide ? 3.5 : 0) + dice.range(-0.5, 1.5), toeOut: dice.range(5, 10),
