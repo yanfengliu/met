@@ -28,6 +28,7 @@ import { LION_CUB, lionCub } from './lion-cub.js';
 import { sardis } from './sardis.js';
 import { FOOT, PLATFORM, SARDIS } from './sardis-plan.js';
 import { mountedShroud } from './shroud-frame.js';
+import { limestone, NESPEKASHUTY } from './painted/blocks.js';
 
 /** Appleton's organ on the Arms and Armor Court's balcony, which mmw/armor-organ.ts draws round this step's block of its body. */
 export const ORGAN = 503670;
@@ -59,12 +60,22 @@ const PICTURE_DEPTH = 0.08;
 
 /** Cloth and paper hang flat, and a carved panel stands out by its boards: the third number of their records is a guess, a case's, or a second piece's (189718: two panels in one record, 2.19 m). */
 const FLAT = /tapestr|wallpaper|carpet|feather|cotton|wool|silk/i, CLOTH_DEPTH = 0.03, PANEL_THICK = 0.08;
-/** Records that name their measures in another order than width, height, depth, read off the museum's pictures of them. */
-const TURNED: Readonly<Record<number, PlaceholderEntry['size']>> = { 255013: { w: 0.67, h: 0.324, d: 0.12 }, 553249: { w: 0.178, h: 0.229, d: 0.022 } };
+/** The measurements in the record describe the orientation on display only with their labels. */
+const TURNED: Readonly<Record<number, PlaceholderEntry['size']>> = {
+  255013: { w: 0.67, h: 0.324, d: 0.12 },
+  // Relief from the Tomb of Nespekashuty, as displayed. Length runs along the wall and thickness runs into the room.
+  548338: { w: 3.03, h: 1.27, d: 0.1 },
+  553249: { w: 0.178, h: 0.229, d: 0.022 },
+};
 
 /** How the galleries show a work: one the makers build (./forms/made.ts) at the size its near form is built at, any other in the plain way below. */
 export function displayOf(entry: PlaceholderEntry): Display {
   const plain = plainDisplayOf(entry), made = madeOf(entry.id);
+  if (entry.id === NESPEKASHUTY) return {
+    ...plain,
+    entry: { ...plain.entry, sizeFrom: { w: 'measurements', h: 'measurements', d: 'dimensions' } },
+    form: limestone(),
+  };
   if (entry.id === LINTEL) return { ...plain, form: lintel(), finish: lintelStone };
   if (!made) return plain;
   return { entry: { ...plain.entry, size: made.size }, form: made.form, made, ...(plain.bare ? { bare: true } : {}) };

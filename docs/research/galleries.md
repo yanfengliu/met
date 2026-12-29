@@ -102,6 +102,14 @@ The glazed hoods take their exposed green edge, slim base channel and clear fron
 
 In the Egyptian galleries a drawing in the colours of the record stands in for missing samples of facsimiles, square coffins, stelae, carved blocks and papyri (`src/model/egypt/tomb-painting.ts`). Their signs and figures are invented, and no papyrus shows its own text. The spot on every work falls with the room's light where a room is dimmer than most (`src/model/galleries/work-light.ts`): in the draft light most Egyptian galleries have a tenth to a fifth of the light of the others.
 
+### The tomb reliefs in Gallery 127
+
+The [record for 23.3.468](https://www.metmuseum.org/art/collection/search/548338) gives the length, height and thickness of the installation as 303, 127 and 10 cm. Its main piece is 245 by 106.5 cm. The [smaller section with the red drawing](https://www.metmuseum.org/art/collection/search/590422) is 50.5 by 64 cm and stands to the left. Subtracting both widths from the total leaves 7.5 cm for the gap and margins. The model puts it all in the gap.
+
+The [boat with the priest and altar](https://www.metmuseum.org/art/collection/search/590467), the [offerings](https://images.metmuseum.org/CRDImages/eg/web-large/23.3.468_detail.jpg) and the [unfinished bearer](https://images.metmuseum.org/CRDImages/eg/web-large/DP-14816-007.jpg) show the different stages of drawing and cutting the limestone. The Met marks the photographs as public domain. The order of the figures follows Jo Wood’s reconstruction on page 74 of [Elena Pischikova’s study of the reliefs](https://resources.metmuseum.org/resources/metpublications/pdf/Reliefs_from_the_Tomb_of_the_Vizier_Nespakashuty_The_Metropolitan_Museum_Journal_v_33_1998.pdf). Figures 38 and 39 show the women bringing offerings and the mourners in a boat.
+
+The catalogue names 63 parts. The model joins adjacent stones into 48 outlines with solid edges. It uses the detailed views for the placement of the figures. The photographs do not show the complete modern arrangement. The edges, gaps, support, depth of carving, damaged figures and signs are interpretations. The drawings in `src/model/galleries/painted/` share coordinates from the top left of the main section, with 1,900 units across it. The two areas of the paint sheet overlap by 18 pixels to keep lines continuous through the join.
+
 ### The sandstone block in Gallery 137
 
 The [cornice block from Philae](https://www.metmuseum.org/art/collection/search/547283) belonged to the temple of Harendotes. The Met dates it to 41–68 CE. The figure with the ibis head is Thoth. The other head is part of a Roman emperor shown as pharaoh. The streams represent water in a purification ceremony.

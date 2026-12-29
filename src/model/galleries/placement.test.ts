@@ -88,6 +88,17 @@ function anchored(walls: readonly Box3[], at: GalleryPlacement, b: Box3): boolea
 }
 
 describe('the hang in numbered galleries', () => {
+  it('runs the length of the Nespekashuty relief along the wall of gallery 127', () => {
+    const relief = records.get(548338);
+    if (!relief || !pieces.has(relief.id)) throw new Error('The limestone relief is missing');
+    // The Met, 23.3.468, as displayed in 63 parts. L. 303 × H. 127 × Th. 10 cm.
+    const { entry } = displayOf(relief);
+    expect(entry).toMatchObject({
+      display: 'wall', gallery: '127', size: { w: 3.03, h: 1.27, d: 0.1 },
+      sizeFrom: { w: 'measurements', h: 'measurements', d: 'dimensions' },
+    });
+  });
+
   it.each(['601', '602'])('fills the shared gallery %s alongside its hand-picked paintings', (number) => {
     const additions = GALLERY_OBJECTS.filter((e) => e.gallery === number && (e.kind !== 'frame' || e.grid !== undefined));
     expect(additions.length).toBeGreaterThanOrEqual(12);

@@ -79,6 +79,7 @@ export function askForCarvings(helpers: Helpers): Promise<unknown> {
 export const askForPainted = (helpers: Helpers): Promise<unknown> =>
   Promise.all([
     ...paintedRows().map((row, k) => helpers.ask('paint', row).then((texels) => { prepare(paintedRow(k), texels); })),
+    helpers.ask('procession', STUDY_SIDE).then((texels) => { prepare('procession', texels); }),
     helpers.ask('linen', STUDY_SIDE).then((texels) => { prepare('linen', texels); }),
   ]);
 

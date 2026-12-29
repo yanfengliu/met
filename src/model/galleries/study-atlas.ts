@@ -6,11 +6,13 @@ import type { PlaceholderEntry } from '../collection/types.js';
 import { SHROUD } from '../egypt/shroud.js';
 import { texelsOf } from '../prepared.js';
 import { linenStudy } from './painted/linen.js';
+import { OVERLAP, procession } from './painted/procession.js';
 import { SAMPLE_SIDE, writeSamples } from './samples-decode.js';
 import { STUDIES } from './studies.js';
 
-// The last layer is a drawing. The others are all checked against their sources.
-const layers = STUDIES.length + 1;
+// After the six sampled studies come a shroud and two overlapping halves of a relief.
+const layers = STUDIES.length + 3;
+export const PROCESSION: InstanceColour = [(STUDIES.length + 1) / layers, .25, 1];
 const index = new Map(STUDIES.map(([id], i) => [id, i]));
 export const STUDY_SIDE = SAMPLE_SIDE * 3;
 
@@ -34,6 +36,7 @@ export function studyAtlas(): DataArrayTexture {
     tiles.forEach((packed, i) => { writeSamples(packed, view, STUDY_SIDE, i % 3, Math.floor(i / 3)); });
   });
   data.set(texelsOf('linen', () => linenStudy(STUDY_SIDE)), stride * STUDIES.length);
+  data.set(texelsOf('procession', () => procession(STUDY_SIDE)), stride * (STUDIES.length + 1));
   const atlas = new DataArrayTexture(data, STUDY_SIDE, STUDY_SIDE, layers);
   atlas.colorSpace = SRGBColorSpace;
   atlas.magFilter = LinearFilter;
@@ -46,7 +49,20 @@ export function studyAtlas(): DataArrayTexture {
 
 export const studyColour = /* glsl */ `
   float layer = round(vColor.r * ${layers.toFixed(1)});
-  vec3 paint = texture(studyAtlas, vec3(pos + .5, layer)).rgb;
+  vec3 paint;
+  if (layer == ${(STUDIES.length + 1).toFixed(1)}) {
+    // The gutters contain the same strokes. Let both halves minify before blending.
+    float offset = ${(1 - OVERLAP / STUDY_SIDE).toFixed(8)};
+    vec2 uv = vec2((pos.x + .5) * (1. + offset), pos.y + .5);
+    vec4 left = texture(studyAtlas, vec3(uv, layer));
+    vec4 right = texture(studyAtlas, vec3(uv.x - offset, uv.y, layer + 1.));
+    vec4 slab = mix(left, right, smoothstep(-.007, .007, pos.x));
+    // The figures belong to the fragments alone. The board behind the gaps
+    // takes their shadows from the fourth channel, even from the side.
+    paint = vArtPos.z < -.3 ? vec3(.245, .212, .172) * slab.a : slab.rgb;
+  } else {
+    paint = texture(studyAtlas, vec3(pos + .5, layer)).rgb;
+  }
   if (vColor.g > .5) {
     // The pastel 439405 is oval. Its photographed surround is outside the work.
     float r = length(2. * pos);

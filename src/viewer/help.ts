@@ -16,6 +16,7 @@ import { pavingShade } from '../model/collection/sculpture/paving-shade.js';
 import type { FloorRect, Installation } from '../model/collection/sculpture/paving-shade.js';
 import { setType } from '../model/galleries/case-type.js';
 import { linenStudy } from '../model/galleries/painted/linen.js';
+import { procession } from '../model/galleries/painted/procession.js';
 import { paintRow } from '../model/galleries/painted/read.js';
 import type { PaintedRow } from '../model/galleries/painted/read.js';
 import { gild } from '../model/galleries/picture-window.js';
@@ -55,6 +56,7 @@ export interface Work {
   /** The colours of works on the walls, unpacked into one picture. */
   readonly atlas: { readonly of: Atlas; readonly answer: Uint8Array };
   /** The standing shroud for the close studies. The question gives the number of cells to a side. */
+  readonly procession: { readonly of: number; readonly answer: Uint8Array };
   readonly linen: { readonly of: number; readonly answer: Uint8Array };
   /** One row of drawings for the ordinary painting atlas. */
   readonly paint: { readonly of: PaintedRow; readonly answer: Uint8Array };
@@ -82,6 +84,7 @@ const HELP: { readonly [K in Kind]: (of: Work[K]['of']) => Work[K]['answer'] | P
   stand: shadowOf,
   atlas: (atlas) => gild(drawAtlas(atlas), atlas.width, atlas.shaped ?? []),
   paint: paintRow,
+  procession,
   linen: linenStudy,
   type: setType,
   cards: setCards,

@@ -37,6 +37,8 @@ import { SARDIS } from './sardis-plan.js';
 import { sardisStone } from './sardis-stone.js';
 import { PERNEB } from './perneb.js';
 import { RAEMKAI, RELIEFS } from './raemkai.js';
+import { NESPEKASHUTY } from './painted/blocks.js';
+import { PROCESSION } from './study-atlas.js';
 
 export const GALLERY_STEP_PREFIX = 'galleries-objects-';
 const ENTRIES = new Map(GALLERY_OBJECTS.map((e) => [e.id, e]));
@@ -65,6 +67,7 @@ export function buildExhibit(kit: Kit, { at, entry }: Exhibit): void {
       else if (entry.id === LION_CUB) kit.addTagged(geometry, quartzite, matrix, tag);
       else if (entry.id === SARDIS) kit.addTagged(geometry, sardisStone, matrix, tag);
       else if (entry.id === RAEMKAI) kit.addTagged(geometry, canvas(), matrix, tag, RELIEFS);
+      else if (entry.id === NESPEKASHUTY) kit.addTagged(geometry, canvas(), matrix, tag, PROCESSION);
       else if (entry.id === PERNEB) kit.addTagged(geometry, limestoneBlocks, matrix, tag);
       else if (rockOf(entry)) kit.addTagged(geometry, statuary, matrix, tag, rockOf(entry));
       else if (display.finish) kit.addTagged(geometry, material ?? display.finish, matrix, tag, display.tint);

@@ -176,7 +176,10 @@ export function canvasMaterial(source: DataTexture | (() => DataTexture), name: 
     vec2 rim = clamp(vec2(vArtPos.x + .5, 1. - vArtPos.y) * ${SAMPLE_SIDE.toFixed(1)}, vec2(2.), vec2(${(SAMPLE_SIDE - 2).toFixed(1)}));
     diffuseColor.rgb *= 1.2 * texture(artAtlas, (round(vColor.rg * ${ATLAS_SIDE.toFixed(1)}) * ${SAMPLE_SIDE.toFixed(1)} + rim) / vec2(textureSize(artAtlas, 0))).rgb;
   } else {
-    diffuseColor.rgb *= vec3(0.09, 0.075, 0.06);
+    // Fracture faces of the limestone project out from the mount.
+    // Interpolation can move the quarter marker a little to either side.
+    bool stone = vColor.b > .99999 && round(4. * vColor.g) == 1. && vArtPos.z > -.38;
+    diffuseColor.rgb *= stone ? vec3(.36, .29, .21) : vec3(.09, .075, .06);
   }
   diffuseColor.rgb *= tpRelief(carved);`,
       );
