@@ -38,11 +38,11 @@ const RESTS: Readonly<Partial<Record<Stance, Rest>>> = {
     left: { at: [0.74, 0.072, 0.087], fingers: [-0.77, -0.1, 0.63], back: [0.22, 0.9, 0.2] },
     right: { at: [0.68, 0.069, 0.028], fingers: [-0.74, -0.09, 0.67], back: [0.15, 0.9, 0.25] },
   },
-  /** Forearms over the knees, left wrist a little farther ahead. The fingers curl in towards each other without crossing. */
+  /** The right forearm rests over the thigh, palm down. The left reaches past the knee and its fingers hang lower. */
   elbows: {
     own: false, elbow: [0.28, -1, 0],
-    left: { at: [1.14, 0.095, 0.026], fingers: [-0.2, -0.72, 0.67], back: [0.9, 0.26, 0.48] },
-    right: { at: [1.055, 0.094, 0.035], fingers: [-0.34, -0.47, 0.82], back: [0.6, 0.7, 0.5] },
+    left: { at: [1.12, 0.095, 0.018], fingers: [-0.29, -0.65, 0.7], back: [0.75, 0.56, 0.38] },
+    right: { at: [0.9, 0.092, 0.018], fingers: [-0.43, -0.09, 0.88], back: [0.38, 0.91, 0.2] },
   },
 };
 
