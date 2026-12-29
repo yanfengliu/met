@@ -163,6 +163,12 @@ export function company(): { readonly members: readonly Member[]; readonly parti
               break;
             }
           }
+          // Keep long ends clear of both padded straps and the loop at the nape.
+          // Tie them up unless a brim needs a shorter cut underneath.
+          const chosen = wearing.head[2];
+          if (wearing.bag?.[0] === 'backpack' && (chosen === 'wavy' || chosen === 'long' || chosen === 'ponytail')) {
+            wearing = { ...wearing, head: [face, skin, hat === undefined ? 'bun' : 'bob', tone] };
+          }
           if (hat === undefined) heads.add(key(wearing.head[2]));
           seen.push(looks(wearing));
           const guise = dress(wearing, dice, wear, habit === 'ticket' && k === 0), old = FACES[wearing.head[0]].face.age > 0.5;

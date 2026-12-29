@@ -88,6 +88,14 @@ describe('the company', () => {
     expect(brims.filter(tied).map(looks)).toEqual([]);
   });
 
+  it('keeps long hair out of the backpack straps', () => {
+    const packs = members.filter(({ wearing }) => wearing.bag?.[0] === 'backpack');
+    const pastShoulder = ({ wearing }: Member): boolean => ['wavy', 'long', 'ponytail'].includes(wearing.head[2]);
+    expect(packs.some(({ wearing }) => FACES[wearing.head[0]].figure === 'woman')).toBe(true);
+    expect(members.some(pastShoulder)).toBe(true);
+    expect(packs.filter(pastShoulder).map(looks)).toEqual([]);
+  });
+
   it('can be drawn: nobody has more parts than there is room for, and each part is made once', () => {
     for (const m of members) expect(new Set(m.guise.parts).size === m.guise.parts.length && m.guise.parts.filter((n) => !n.startsWith('hair')).length <= PARTS, m.guise.parts.join(' ')).toBe(true);
     const names = [...new Set(members.flatMap((m) => m.guise.parts))], { jobs } = jobsFor(names);
