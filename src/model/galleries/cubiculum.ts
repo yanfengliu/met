@@ -10,6 +10,7 @@ import { unitBox } from '../collection/kinds.js';
 import { artworkTag } from '../collection/place.js';
 import { MAIN_FLOOR_Y } from '../frame.js';
 import { barrelVault } from '../lib/index.js';
+import { panelColour, partition } from './material.js';
 
 const X = -119.3; // Midpoint of the door at X −120.21..−118.39 on the map.
 const Z = 0.38; // Just inside the doorway at Z 0.11.
@@ -231,14 +232,14 @@ let back: MeshStandardMaterial | undefined;
 let side: MeshStandardMaterial | undefined;
 const stone = new MeshStandardMaterial({ name: 'cubiculum-stone', color: 0xc3ac8b, roughness: 0.95 });
 const trim = new MeshStandardMaterial({ name: 'cubiculum-moulding', color: 0xffe7bd, roughness: 0.88 });
-const dark = new MeshStandardMaterial({ name: 'cubiculum-dark', color: 0x453735, roughness: 0.92 });
+const dark = panelColour('#453735');
 const light = new MeshStandardMaterial({ name: 'cubiculum-light', color: 0xf4f4e6, emissive: 0xe9f2e6, emissiveIntensity: 0.35 });
 
 export function cubiculum(kit: Kit): void {
   const tag = artworkTag(CUBICULUM_VIEW.id);
   const at = (x: number, y: number, z: number): Matrix4 => new Matrix4().makeTranslation(X + x, MAIN_FLOOR_Y + y, Z + z);
   const box = (material: MeshStandardMaterial, x: number, y: number, z: number, w: number, h: number, d: number): void => {
-    kit.addTagged(unitBox(), material, at(x, y, z).scale(new Vector3(w, h, d)), tag);
+    kit.addTagged(unitBox(), material, at(x, y, z).scale(new Vector3(w, h, d)), tag, material === partition ? dark : undefined);
   };
 
   kit.addTagged(mural, back ??= plaster(true), at(0, 0, LENGTH + WALL / 2).multiply(new Matrix4().makeRotationY(Math.PI)).scale(new Vector3(W, H, WALL)), tag);
@@ -258,15 +259,15 @@ export function cubiculum(kit: Kit): void {
   const windowX = 0.465;
   box(trim, windowX, 0.91, LENGTH - 0.018, 1.03, 1.14, 0.036);
   box(light, windowX, 0.964, LENGTH - 0.041, 0.925, 1.035, 0.01);
-  for (let k = -2; k <= 2; k++) box(dark, windowX + 0.18 * k, 0.964, LENGTH - 0.052, 0.012, 1.035, 0.012);
-  for (let k = 1; k <= 5; k++) box(dark, windowX, 0.964 + k * 0.17, LENGTH - 0.062, 0.925, 0.011, 0.01);
+  for (let k = -2; k <= 2; k++) box(partition, windowX + 0.18 * k, 0.964, LENGTH - 0.052, 0.012, 1.035, 0.012);
+  for (let k = 1; k <= 5; k++) box(partition, windowX, 0.964 + k * 0.17, LENGTH - 0.062, 0.925, 0.011, 0.01);
 
   // A low mosaic finish with twin black borders. Leave the full width of the entry open.
   box(trim, 0, 0, LENGTH / 2, SPAN, 0.01, LENGTH);
   for (const inset of [0.23, 0.32]) {
     for (const s of [-1, 1]) {
-      box(dark, s * (SPAN / 2 - inset), 0.01, LENGTH / 2, 0.04, 0.002, LENGTH - inset * 2 + 0.04);
-      box(dark, 0, 0.01, LENGTH / 2 + s * (LENGTH / 2 - inset), SPAN - inset * 2 - 0.04, 0.002, 0.04);
+      box(partition, s * (SPAN / 2 - inset), 0.01, LENGTH / 2, 0.04, 0.002, LENGTH - inset * 2 + 0.04);
+      box(partition, 0, 0.01, LENGTH / 2 + s * (LENGTH / 2 - inset), SPAN - inset * 2 - 0.04, 0.002, 0.04);
     }
   }
 }

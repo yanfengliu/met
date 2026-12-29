@@ -6,7 +6,7 @@
  * each a multiple of 1/64), and its front face shows the grid blended between cell centres, as the collection's paintings do; its other faces are dark.
  * The atlas holds up to 64 × 64 sampled works. The blue channel lets reliefs keep their proportions.
  */
-import { DataTexture, LinearFilter, MeshStandardMaterial, RGBAFormat, SRGBColorSpace, UnsignedByteType } from 'three';
+import { Color, DataTexture, LinearFilter, MeshStandardMaterial, RGBAFormat, SRGBColorSpace, UnsignedByteType } from 'three';
 
 import { folds } from '../../build/detail.js';
 import type { InstanceColour } from '../../build/types.js';
@@ -27,6 +27,14 @@ import { PAINTING_SAMPLES } from './samples.js';
 import { studyAtlas, studyColour, studySlot } from './study-atlas.js';
 import { sampledPanel, sampledWallWork } from './wall-work.js';
 import { workLight } from './work-light.js';
+
+/** The freestanding panels and the cubiculum's grille and borders share one finish on unit boxes. */
+export const partition = new MeshStandardMaterial({ name: 'gallery-partition', roughness: 0.92 });
+
+export function panelColour(hex: string): InstanceColour {
+  const c = new Color(hex);
+  return [c.r, c.g, c.b];
+}
 
 /** An instance keeps its three sRGB bytes and the two percentages that finishOf returns. A power
  * of two divisor lets the complete pair of bytes survive the instance's float32 round trip. */

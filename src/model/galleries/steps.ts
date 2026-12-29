@@ -3,8 +3,6 @@
  * comes from the object's record. Its position within the room comes from npm run met-place.
  * Compare the gilt frames of interior-images.md #30 and the blue gallery wall of interior-images.md #42.
  */
-import { Color, MeshStandardMaterial } from 'three';
-
 import type { Kit, StepDef } from '../../build/types.js';
 import { pictureMarks } from '../collection/brushwork.js';
 import { unitBox } from '../collection/kinds.js';
@@ -27,7 +25,7 @@ import { quartzite } from './quartzite.js';
 import { displayOf, panelMatrix, piecesOf } from './display.js';
 import { toned } from './forms/far-material.js';
 import type { GalleryPlacement } from './display.js';
-import { faceColour, finishColour, finishMaterial, slotColour } from './material.js';
+import { faceColour, finishColour, finishMaterial, panelColour, partition, slotColour } from './material.js';
 import { GALLERY_OBJECTS } from './objects.js';
 import { boxed, pedestal } from './pedestal.js';
 import { galleryFittingsStep } from './room-fittings.js';
@@ -43,7 +41,7 @@ import { PROCESSION } from './study-atlas.js';
 export const GALLERY_STEP_PREFIX = 'galleries-objects-';
 const ENTRIES = new Map(GALLERY_OBJECTS.map((e) => [e.id, e]));
 
-const panels = new MeshStandardMaterial({ name: 'gallery-partition', color: new Color('#64757a'), roughness: 0.92 });
+const blueGrey = panelColour('#64757a');
 
 const openBase = pedestal(false), caseBase = pedestal(true);
 
@@ -57,7 +55,7 @@ export function buildExhibit(kit: Kit, { at, entry }: Exhibit): void {
   const display = displayOf(entry);
   const tag = artworkTag(entry.id);
   const slot = SLOTS.get(entry.id);
-  if (at.panel) kit.add(unitBox(), panels, panelMatrix(display, at));
+  if (at.panel) kit.add(unitBox(), partition, panelMatrix(display, at), blueGrey);
   const pieces = piecesOf(display, at);
   for (const { role, geometry, matrix, colour, material } of pieces) {
     if (role === 'object') {
