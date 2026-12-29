@@ -71,14 +71,19 @@ function shoePoint(row: number, col: number, cut: ShoeCut): V3 {
   const c = Math.cos(a), s = Math.sin(a);
   // The opening round the ankle.
   const [heel, side, tongue] = cut.collar;
-  const high = step(60, 100, side), x1 = s * (35.5 - 1.5 * high), z1 = 2 - 4 * high + c * (c > 0 ? 47 - 6 * high : 50 - 4 * high), y1 = sole + cut.heel * 1000 * 0.8 + (c > 0 ? side + (tongue - side) * c ** 1.6 : side + (heel - side) * (-c) ** 1.5);
+  // A boot reaches above both ankle bones. Leave room round them and
+  // the tendon before turning the top in for the lining.
+  const high = step(60, 100, side), x1 = s * (35.5 + 11.5 * high), z1 = 2 * (1 - high) + c * ((c > 0 ? 47 : 50) + 7 * high);
+  const y1 = sole + cut.heel * 1000 * 0.8 + (c > 0 ? side + (tongue - side) * c ** 1.6 : side + (heel - side) * (-c) ** 1.5);
   const t = Math.min(1, (row - SOLE_ROWS + 1) / UPPER_ROWS);
   if (row <= SOLE_ROWS + UPPER_ROWS - 1) {
     const rise = y1 - y0, low = c > 0 ? 0.36 * cut.toeHeight : 0.34;
-    const p: readonly V3[] = [[x0, y0, z0], [x0 * 1.03, y0 + rise * low, z0 + 3 * c], [x1 + (x0 - x1) * 0.44, y1 - rise * (0.46 + 0.06 * Math.max(0, c) + 0.16 * high), z1 + (z0 - z1) * (0.42 - 0.2 * high)], [x1, y1, z1]];
+    const p: readonly V3[] = [[x0, y0, z0], [x0 * 1.03, y0 + rise * low, z0 + 3 * c], [x1 + (x0 - x1) * 0.44 * (1 - high), y1 - rise * (0.46 + 0.06 * Math.max(0, c) + 0.16 * high), z1 + (z0 - z1) * (0.42 - 0.2 * high)], [x1, y1, z1]];
     const w = [(1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3];
     const at = (k: 0 | 1 | 2): number => p.reduce((sum, q, i) => sum + q[k] * (w[i] ?? 0), 0);
-    return [at(0), at(1), at(2)];
+    // Ease the outside of the leather over the ankle, 24 mm below the edge.
+    const y = at(1);
+    return [at(0) + 3 * high * s * bell((y - y1 + 24) / 18), y, at(2)];
   }
   const inside = row - (SOLE_ROWS + UPPER_ROWS - 1);
   return [x1 * (1 - 0.11 * Math.min(1, inside)), y1 + 1.5 - Math.max(0, inside - 0.5) * 8, z1 * (1 - 0.1 * Math.min(1, inside)) + 0.2];
