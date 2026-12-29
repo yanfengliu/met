@@ -63,7 +63,7 @@ export class Weights {
   }
 
   /** A point of a top: the back, the shoulder blade, then down the arm. A sleeve says so, or its cuff would think it hung from the hip beside it. `long` is what hangs free below the hips: a skirt, a dress, a long coat. */
-  top(p: V3, sleeve = false, long = false): Hold {
+  top(p: V3, sleeve: boolean | 'cap' = false, long = false): Hold {
     const m: Shares = new Map();
     const side = p[0] >= 0 ? 0 : 1, joints = this.body.joints.p;
     const joint = joints[B.arm + side * RIGHT_ARM] ?? [0, 0, 0];
@@ -71,13 +71,17 @@ export class Weights {
     // The line between trunk and arm runs from the armpit up over the outer end of the collarbone.
     const line = y > 0 ? -0.012 - y * 0.5 : -0.012 + y * 0.12;
     // The side of the chest gives the arm a little of its cloth close under the armpit and none lower down.
-    const past = sleeve ? step(0.104, 0.15, this.down(p, side)) : 0;
+    const down = sleeve ? this.down(p, side) : 0, past = step(0.104, 0.15, down);
     // A forward reach can turn the shirt front inside out below the armhole.
     // In the cut pattern the ribs sit ahead of the sleeve. Taper the arm's
     // pull there by position so both sides of the shared seam still agree.
     const front = step(0.048, 0.098, p[2]) * step(this.body.armpit + 0.075, this.body.armpit, p[1]);
     const shoulder = step(-0.052, 0.048, x - line) * step(this.body.armpit - 0.16, this.body.armpit + 0.01, p[1] + Math.max(0, x) * 2);
-    const arm = Math.max(past, shoulder * (1 - 0.72 * front));
+    // A cap sleeve can end just 13 cm down the arm after settling. Let the arm carry
+    // nearly all the cloth there, keeping a little pull from the chest until the
+    // hem takes over. Locking it fully shifts the hem on coarser sleeves.
+    const pull = shoulder * (1 - 0.72 * front), transfer = sleeve === 'cap' ? step(0.1, 0.13, down) : 0;
+    const arm = Math.max(past, pull + Math.max(0, 0.96 - pull) * transfer);
     // The collarbone's share fades toward the neck and down the chest.
     const blade = step(0.02, 0.12, Math.abs(p[0])) * step(this.body.armpit - 0.06, this.body.armpit + 0.1, p[1]) * 0.75;
     // Below the hips the cloth goes with the thighs that push it. A short hem lies on trousers and moves as they do, or a leg that swings would bring them out through it.

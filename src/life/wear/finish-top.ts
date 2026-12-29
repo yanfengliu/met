@@ -59,7 +59,7 @@ export function finishTop(body: Body, w: Weights, hung: Hung, cut: TopCut, look:
     return (p, n) => skyLeft(around, p, n);
   };
   const long = cut.bottom < body.crotch, hold = (p: V3): ReturnType<Weights['top']> => w.top(p, false, long), shade = sky(body.trunk, body.neck, ...(long ? body.thigh : [])), shadeSleeve = sky(...body.upperArm, ...body.forearm);
-  const holdSleeve = (p: V3): ReturnType<Weights['top']> => w.top(p, true);
+  const holdSleeve = (p: V3): ReturnType<Weights['top']> => w.top(p, cut.sleeve < 0.2 ? 'cap' : true);
   const hidden = (at: number, all: number, shows: number): boolean => at >= shows && at < all - shows;
   const pieces: Piece[] = [
     { strip: yoke, rect: YOKE, paint: paint.yoke, hold, shade, joined: [false, true], ...(look.under !== undefined ? { skip: (i: number, j: number, toRow: number, toCol: number) => (toRow > BAND_ROWS || look.band === undefined) && [j, toCol].every((c) => hidden((RING / 2 + c) % RING, RING, i < NECK_ROWS ? SHOWS.neck : look.under?.shut === true ? 5 : SHOWS.chest)) } : {}) },

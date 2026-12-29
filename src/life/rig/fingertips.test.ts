@@ -6,12 +6,13 @@ import { BufferAttribute, BufferGeometry, Matrix4 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { expect, it } from 'vitest';
 import { RISER, TREAD_DEPTH } from '../../model/site/flight.js';
-import { GRIPS, hand } from '../body/hand.js';
+import { GRIPS, bareArm, hand } from '../body/hand.js';
 import { company } from '../cast/company.js';
 import { dress } from '../cast/dress.js';
 import { shoeOf } from '../cast/guise.js';
 import { makeParts } from '../cast/parts.js';
 import { Crowd } from '../crowd.js';
+import { SHEET_H, SHEET_W } from '../draw/atlas.js';
 import { blank, doing } from '../draw/doing.js';
 import { MeshBuilder, type Mesh } from '../draw/mesh.js';
 import { museumPlan } from '../plan.js';
@@ -134,6 +135,34 @@ it('keeps the bent sweatshirt sleeves outside bare knees with both feet down and
         cloth.boundsTree = new MeshBVH(cloth);
         expect.soft(knees.intersectsGeometry(cloth, identity), label).toBe(false);
       }
+    }
+  }
+});
+
+// In the view behind the steps the dress showed skin above a closed hem. The other two cap sleeves have the same seam and a different cut.
+it.each([['dressW', 48], ['teeW', 82], ['tuckedW', 103]] as const)('keeps the bare arm inside the short sleeve of %s', (cut, id) => {
+  const { members, parties } = company(), crowd = new Crowd(museumPlan(), parties, 1);
+  const g = members[id]?.guise, person = crowd.people[id], name = g?.parts.find((s) => s.startsWith('top.') && s.split('.')[1] === cut);
+  const from = Number(g?.parts.find((s) => s.startsWith('arms.woman.'))?.split('.').slice(3).join('.'));
+  if (!g || !person || !name || !(from > 0 && from < 0.2)) throw new Error('Missing short sleeve or upper arm');
+  const { body, weights } = figureOf('woman'), rig = new Rig(body.figure), poser = new Poser(), skin = new Float32Array(SKIN);
+  const meshes = makeParts([name], () => 0).get(name)?.meshes, shoe = shoeOf(g);
+  poser.pose(rig, g.build, shoe, g.manner, doing(person, 0, blank()));
+  rig.pose(poser.local, 0, 0, 0, g.build, skin, 0, shoe);
+  for (const [level, step] of [1, 2].entries()) {
+    const top = meshes?.[level];
+    if (!top) throw new Error('Missing top');
+    // The two sleeve rectangles start at (336, 72) on the sheet (wear/finish-top.ts).
+    // Each triangle lies in one rectangle. A facing turned under the hem may touch skin.
+    const index = top.index.filter((i) => top.kind[i * 4 + 3] === 1 && (top.chart[i * 2] ?? 0) / 65535 > 336 / SHEET_W && (top.chart[i * 2 + 1] ?? 0) / 65535 > 72 / SHEET_H);
+    expect(index.length).toBeGreaterThan(0);
+    const sleeves = new MeshBVH(posed({ ...top, index }, skin));
+    for (const side of [0, 1] as const) {
+      const out = new MeshBuilder();
+      bareArm(out, body, weights, side, from, 0, step);
+      const arm = posed(out.done(), skin);
+      arm.boundsTree = new MeshBVH(arm);
+      expect.soft(sleeves.intersectsGeometry(arm, new Matrix4()), `${cut}, level ${String(level)}, ${side === 0 ? 'left' : 'right'} arm`).toBe(false);
     }
   }
 });
