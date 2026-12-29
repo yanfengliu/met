@@ -3,9 +3,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { FACES } from '../cast/faces.js';
-import { PLAIN, facePoint } from './face.js';
+import { PLAIN, SHORT, facePoint } from './face.js';
 import type { Face } from './face.js';
-import { EYE_X, opening, relief, tint } from './features.js';
+import { EYE_X, lipHeight, opening, relief, tint } from './features.js';
 
 function profile(row: number, face: Face): number {
   const p = new Float64Array(3);
@@ -40,6 +40,29 @@ describe('visitor face contours', () => {
       const lips = profile(41, face), chin = profile(48, face);
       expect(lips - chin, name).toBeGreaterThan(2);
       expect(lips, name).toBeLessThan(profile(33, face));
+    }
+  });
+
+  it('turns the lower lip up towards the light before it rolls back to the chin', () => {
+    const p = new Float64Array(3);
+    for (const [name, { face }] of Object.entries(FACES)) {
+      // The seam dips 0.3 mm at the centre. Sample the continuous profile used by the shade sheet.
+      const depth = (below: number): number => {
+        const y = (lipHeight(face) - 0.3 - below) * (1 - SHORT * face.young);
+        let top = 35, bottom = 48;
+        for (let i = 0; i < 14; i++) {
+          const row = (top + bottom) / 2;
+          facePoint(row, 0, face, p);
+          if ((p[1] ?? NaN) > y) top = row;
+          else bottom = row;
+        }
+        return p[2] ?? NaN;
+      };
+      // An upward slope of 10 to 30 degrees over this strip, then back under the mouth.
+      const rise = depth(2.4) - depth(1), span = 1.4 * (1 - SHORT * face.young);
+      expect(rise, name).toBeGreaterThan(0.18 * span);
+      expect(rise, name).toBeLessThan(0.58 * span);
+      expect(depth(2.4) - depth(8), name).toBeGreaterThan(0.9);
     }
   });
 

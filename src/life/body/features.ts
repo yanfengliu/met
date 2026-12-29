@@ -108,10 +108,10 @@ function mouth(x: number, y: number, f: Face): number {
   let z = arch * spot(x / (30 * f.mouthWide), (y + 68 - shift) / 19) * step(-38, -55, y);
   const t = Math.abs(d) / Math.max(0.7, d >= 0 ? up : low);
   const roll = (0.61 + 0.84 * f.lips) * bell((t - 0.51) / 0.79);
-  // The lower lip sits a little behind the upper and turns softly into
-  // the hollow above the chin. Keep both at one depth where they meet.
-  const back = d < 0 ? 0.33 * step(0, 0.53, t) * bell((t - 0.64) / 0.88) : 0;
-  z += share * ((roll - back) * step(0, 3, up + low) - 0.58 * bell(d / 2.5));
+  // The lower lip rolls out from the seam before turning under again. The dental
+  // arch already falls away here, so support the part that catches light from above.
+  const lower = d < 0 ? 0.09 * low * (1 - 0.24 * f.young) * step(0, 0.45, t) * bell((t - 0.55) / 0.96) : 0;
+  z += share * ((roll + lower) * step(0, 3, up + low) - 0.58 * bell(d / 2.5));
   z -= 0.8 * spot((x - 27 * f.mouthWide) / 5.2, (d - f.smile * 0.6) / 5.2);
   z += 0.52 * spot((x - 4.6) / 2.9, (y + 57 - shift) / 6.8) - 0.5 * spot(x / 3.2, (y + 56.5 - shift) / 7.1);
   z -= (0.86 - 0.36 * f.young) * spot(x / 21, (y + 87.5 - shift) / 7.9);
