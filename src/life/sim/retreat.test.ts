@@ -4,7 +4,7 @@ import { Feet } from './feet.js';
 import { Floor } from './floor.js';
 import { Routes } from './routes.js';
 
-it('takes a backward step without turning the foot around', () => {
+it.each([0, 1] as const)('steps back without crossing foot %i or turning it around', (side) => {
   const floor = new Floor(new Routes([], () => true), () => 0);
   const body = {
     x: 0, z: 0, yaw: 0, turn: 0, vx: 0, vz: -0.45, left: Infinity, stride: 1,
@@ -16,9 +16,10 @@ it('takes a backward step without turning the foot around', () => {
   feet.walking = true;
   feet.walk = 1;
   feet.amount = 0.54;
-  feet.phase = feet.duty + 0.02;
+  feet.phase = feet.duty + 0.02 - side * 0.5;
   feet.step(body, floor, 0);
-  const foot = feet.foot[0];
+  const foot = feet.foot[side];
+  expect(foot.to.x * (side === 0 ? 1 : -1), 'own side of the hips').toBeGreaterThan(0.04);
   expect(foot.to.z).toBeLessThan(foot.from.z - 0.1);
   expect(Math.cos(foot.to.yaw - body.yaw), 'toe still points ahead').toBeGreaterThan(0.5);
 });

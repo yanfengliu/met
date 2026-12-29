@@ -11,9 +11,12 @@ import { Poser } from './pose.js';
 import { B, RIGHT_LEG } from './skeleton.js';
 import { Rig, SKIN } from './skin.js';
 
-it('keeps the trailing ankle open through a turning descent', () => {
+it.each([
+  { walker: 64, name: 'a turning descent' },
+  { walker: 66, name: 'a slow climb' },
+])('keeps the trailing ankle open through $name', ({ walker }) => {
   const { members, parties } = company(), crowd = new Crowd(museumPlan(), parties, 1);
-  const person = crowd.people[64], g = members[64]?.guise;
+  const person = crowd.people[walker], g = members[walker]?.guise;
   if (person === undefined || g === undefined) throw new Error('Missing walker');
   const shoe = shoeOf(g), rig = new Rig(figureOf(FACES[g.face].figure).body.figure);
   const poser = new Poser(), skin = new Float32Array(SKIN), d = blank();
@@ -36,14 +39,15 @@ it('keeps the trailing ankle open through a turning descent', () => {
       if (foot.cycle < person.feet.duty) stance = Math.min(stance, open);
       else {
         swing = Math.min(swing, open);
-        if (foot.to.y < foot.from.y - 0.1) {
+        const rise = foot.to.y - foot.from.y;
+        if (walker === 64 ? rise < -0.1 : rise > 0.1) {
           const yaw = foot.to.yaw - foot.from.yaw;
           turning = Math.max(turning, Math.acos(Math.cos(yaw)));
         }
       }
     }
   }
-  expect(turning, 'turn on a step down').toBeGreaterThan(0.5);
+  expect(turning, 'change of heading between steps').toBeGreaterThan(walker === 64 ? 0.5 : 0);
   expect(Number.isFinite(stance) && Number.isFinite(swing)).toBe(true);
   // Standing upright makes 90 degrees. Allow for a steep lean and a turn.
   expect(stance, 'grounded ankle').toBeGreaterThan(45);

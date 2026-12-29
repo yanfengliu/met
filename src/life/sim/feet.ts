@@ -214,7 +214,7 @@ export class Feet {
     }
     // Straightening the knees and rising to the next tread already bring the hips up part of that distance.
     this.drawn = Math.max(most, this.drawn - Math.max(0, RISE * dt - Math.max(0, this.lift - lift + (crouch - this.crouch) * size)));
-    if (this.walk > 0) liftHeels(this, b, hip - this.drawn, s, c);
+    liftHeels(this, b, hip - this.drawn, s, c);
   }
 
   /** By how many cycles a foot comes down before the body is halfway over it, against one that has its tread to itself: of two on a tread, the first comes down sooner and the second later. */

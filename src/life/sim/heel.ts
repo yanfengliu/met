@@ -21,10 +21,12 @@ export function liftHeels(feet: Feet, b: Mover, hip: number, s: number, c: numbe
     const shin = Math.atan2(y, x * fx + z * fz) - Math.acos(reach);
     const excess = OPEN + was - shin;
     if (excess <= 0) continue;
-    // Ease out on a straight leg and into a stand. In the air the toes
-    // can hang more freely, while on the ground they bear the weight.
+    // A visitor can pause with one knee still high on the next step.
+    // Keep the heel raised there until the knee straightens. A foot
+    // in the air can hang down a little farther.
     const air = aloft(feet.foot[k].cycle, feet.duty);
-    const weight = Math.min(1, feet.walk * 2, (1 - reach) * 18) * (1 - 0.12 * air);
+    const bent = Math.max(0, (0.88 - reach) / 0.16);
+    const weight = Math.min(1, Math.max(bent, feet.walk * 2), (1 - reach) * 18) * (1 - 0.12 * air);
     const pitch = Math.max(TIPTOE, was - excess * weight);
     // Roll around the heel to level, then around the ball. Reconstruct
     // both offsets from the flat shoe so the tread stays put between them.
