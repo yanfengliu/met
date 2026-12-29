@@ -17,7 +17,7 @@ export const EYE_X = 31.5;
 export const EYE_HALF = 14.6;
 
 /** How far the lids stand over and under the line from corner to corner, at the pupil. */
-export const opening = (f: Face): readonly [over: number, under: number] => [5.1 * f.eye * (1 - 0.18 * f.age), 5 * f.eye];
+export const opening = (f: Face): readonly [over: number, under: number] => [4.95 * f.eye * (1 - 0.15 * f.age), 4.55 * f.eye];
 /** The lids' edges beside the nose (−1) to the temple (1). The shader has the same two curves, for a lid that comes down (../draw/surface-shader.ts). */
 function lids(x: number, f: Face): readonly [upper: number, lower: number, open: number] {
   const u = (x - EYE_X) / EYE_HALF;
@@ -85,13 +85,13 @@ function eye(x: number, y: number, f: Face): number {
   const [upper, lower, open] = lids(x, f), u = (x - EYE_X) / EYE_HALF, edge = 1 - step(0.86, 1.18, Math.abs(u));
   if (edge > 0) {
     // Upper lid: its rolled edge over the globe, the crease and the soft fold under the brow.
-    z += edge * 1.05 * bell((y - upper - 1.2) / 1.9);
-    z -= edge * (0.78 + 0.45 * f.age) * bell((y - upper - 4.8) / 2);
+    z += edge * 0.72 * bell((y - upper - 1.25) / 2.2);
+    z -= edge * (0.55 + 0.35 * f.age) * bell((y - upper - 5.2) / 2.5);
     z += edge * (1.1 + 1.1 * f.age) * bell((y - upper - 9) / 4.5);
-    z += edge * 0.65 * bell((y - lower + 1.1) / 1.8);
+    z += edge * 0.42 * bell((y - lower + 1.25) / 2.25);
     z -= edge * (0.35 + 1.2 * f.age) * bell((y - lower + 6.6) / 3.2);
     z += edge * (0.4 + 1.45 * f.age) * bell((y - lower + 11.5) / 5.2);
-    if (open === 1 && y < upper && y > lower) z -= 0.85 * step(0, 1.8, Math.min(upper - y, y - lower));
+    if (open === 1 && y < upper && y > lower) z -= 0.59 * step(0, 2.1, Math.min(upper - y, y - lower));
   }
   return z;
 }
@@ -104,9 +104,9 @@ function mouth(x: number, y: number, f: Face): number {
   const arch = 5.7 - 0.55 * f.age, shift = MOUTH_UP * f.young;
   let z = arch * spot(x / (30 * f.mouthWide), (y + 68 - shift) / 19) * step(-38, -55, y);
   const t = Math.abs(d) / Math.max(0.7, d >= 0 ? up : low);
-  const roll = (0.8 + 0.95 * f.lips) * bell((t - 0.51) / 0.73);
+  const roll = (0.61 + 0.84 * f.lips) * bell((t - 0.51) / 0.79);
   const lower = d < 0 ? 0.35 * step(0, 0.46, t) * bell((t - 0.52) / 0.58) : 0;
-  z += share * ((roll + lower) * step(0, 3, up + low) - 0.8 * bell(d / 2.25));
+  z += share * ((roll + lower) * step(0, 3, up + low) - 0.58 * bell(d / 2.5));
   z -= 0.8 * spot((x - 27 * f.mouthWide) / 5.2, (d - f.smile * 0.6) / 5.2);
   z += 0.52 * spot((x - 4.6) / 2.9, (y + 57 - shift) / 6.8) - 0.5 * spot(x / 3.2, (y + 56.5 - shift) / 7.1);
   z -= (1.7 - 0.95 * f.young) * spot(x / 21, (y + 86.5 - shift) / 6.7);
@@ -162,7 +162,7 @@ export function tint(x0: number, y: number, z: number, f: Face, grain: number, i
     // The upper lid and its lashes shade the ball.
     if (inside > 0) into.shade = 0.55 + 0.45 * Math.min(1, (upper - y) / 4.4);
     const lash = 1 - step(0.96, 1.12, Math.abs(u));
-    into.hair = lash * Math.max(bell((y - upper - 0.1) / (1.35 + 0.35 * u + 0.5 * f.fine)), (0.45 + 0.2 * f.fine) * bell((y - lower + 0.3) / 0.9));
+    into.hair = lash * Math.max(bell((y - upper - 0.1) / (1.35 + 0.35 * u + 0.5 * f.fine)), (0.24 + 0.12 * f.fine) * bell((y - lower + 0.35) / 1.02));
     into.hair = Math.max(into.hair, brow(x, y, f, grain));
     into.blood = Math.max(0.34 * spot((x - EYE_X) / 19, (y + 2) / 9), 0.5 * spot((x - 16.5) / 4, (y - 0.5) / 4));
   }
@@ -171,10 +171,10 @@ export function tint(x0: number, y: number, z: number, f: Face, grain: number, i
   into.shine = Math.max(0.3, 0.68 * spot(x / 34, (y - 48) / 22), 0.8 * spot(x / 8, (y + 26) / 26), 0.62 * spot((x - 44) / 13, (y + 16) / 9), 0.55 * spot(x / 13, (y + 100) / 9));
   if (y < -48 && y > -96) {
     const [line, share, up, low] = lipLine(x, f), d = y - line;
-    const inside = d >= 0 ? 1 - step(0.84, 1.14, d / Math.max(0.5, up)) : 1 - step(0.84, 1.12, -d / Math.max(0.5, low));
-    into.blood = Math.max(into.blood, share * inside * (0.86 - 0.3 * f.young));
-    into.shine = Math.max(into.shine, 0.95 * share * inside);
-    into.shade = 1 - 0.51 * share * bell(d / 1.2);
+    const inside = d >= 0 ? 1 - step(0.6, 1.23, d / Math.max(0.5, up)) : 1 - step(0.57, 1.31, -d / Math.max(0.5, low));
+    into.blood = Math.max(into.blood, share * inside * (0.74 - 0.19 * f.young));
+    into.shine = Math.max(into.shine, 0.81 * share * inside);
+    into.shade = 1 - 0.49 * share * bell(d / 1.32);
   }
   // The eyes lie in their sockets, out of what comes from above.
   into.shade *= 1 - 0.22 * (1 - 0.5 * f.young) * spot((x - 28) / 18, (y - 3) / 11);
@@ -187,7 +187,11 @@ export function tint(x0: number, y: number, z: number, f: Face, grain: number, i
     // Whiskers: upper lip, chin, along the jaw and up before the ear to the hair, and a little of the throat. Not the lips.
     const lipFree = 1 - step(0.2, 0.7, into.blood), top = -66 + 20 * step(34, 62, x) + 72 * step(0.6, 0.9, f.beard) * step(57, 71, x);
     const area = Math.max(1.1 * spot(x / 17, (y + 57) / 6) * step(-49, -54, y), step(top + 14, top - 14, y) * (1 - step(118, 150, -y)) * step(-20, 4, z));
-    into.hair = Math.max(into.hair, f.beard * area * lipFree * (0.72 + 0.28 * grain));
+    // A texel on the jaw covers several whiskers. Keep the same average
+    // coverage but let the clumps break up only at the sparse edges.
+    // The shader resolves individual strands at closer range.
+    const coverage = f.beard * area * lipFree;
+    into.hair = Math.max(into.hair, coverage * (0.72 + (0.22 - 0.14 * coverage) * grain));
   }
   return into;
 }

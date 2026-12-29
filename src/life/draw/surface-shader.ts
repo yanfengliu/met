@@ -179,7 +179,7 @@ export const SURFACE = glsl`
       place = (vec2(abs(vRest.x), vRest.y) - vec2(eyes.w, gaze.z)) * (${EYE_X.toFixed(1)} / eyes.w);
       mood = texelFetch(uBones, ivec2(EXPRESSION, person), 0);
       // Even at rest the upper lid partly covers the iris. Each face has its own opening.
-      float rest = .18 + .09 * fract(float(person) * .618) + .055 * mood.z;
+      float rest = .21 + .11 * fract(float(person) * .618) + .044 * mood.z;
       float u = place.x / ${EYE_HALF.toFixed(1)}, k = max(0., 1. - u * u), axis = .3 + 1.2 * u, down = mix(rest + .063 * max(0., -vLive.y), 1., vLive.z);
       float upper = axis + gaze.x * (1. - .137 * u) * pow(k, .6), lower = axis - gaze.y * (1. + .14 * u) * pow(k, .72);
       // The lower lid rises with the cheek. It follows a downward gaze by up to .8 mm.
@@ -196,9 +196,13 @@ export const SURFACE = glsl`
         tint.r *= 1. - shut * smoothstep(lower + .8, lower + 2.2, place.y) * (1. - smoothstep(upper + 4., upper + 6., place.y));
         // The lashes and the crease above them follow the lid. Both thin towards the tear duct.
         float fold = (place.y - mix(upper + 3.8, lid + 6., .38) - .25 * u) / 1.36;
-        float lash = (.57 + .16 * u) * there * exp(-past * past);
+        float lash = (.53 + .21 * u) * there * exp(-past * past);
         tint.r = max(tint.r, lash * smoothstep(.08, .31, down));
-        gOpen *= 1. - .14 * there * exp(-fold * fold) * (1. - .6 * down);
+        gOpen *= 1. - .09 * there * exp(-fold * fold) * (1. - .6 * down);
+        // The upper lid rolls back under the brow. Keep its highlight narrow as it descends.
+        float cover = there * smoothstep(-.7, 1.8, past) * (1. - smoothstep(4., 10., past));
+        tint.a *= 1. - .38 * cover;
+        gOpen *= 1. - .11 * cover;
       }
     }
     float blotch = grainAt(vRest * 36.) - .5, mottle = GRAIN(vRest * 115., .0087);
@@ -217,7 +221,7 @@ export const SURFACE = glsl`
       c *= 1. + .19 * pores + .13 * mottle;
       c *= 1. - vec3(.31, .43, .48) * cheeks * scatter;
       // Let the corners of a smile carry a little of the colour of the lips up to the cheeks.
-      c = mix(c, colourB.rgb, .12 * cheeks * max(0., .5 + .66 * mood.z + mottle));
+      c = mix(c, colourB.rgb, .085 * cheeks * max(0., .5 + .79 * mood.z + mottle));
       gFacing.xy += vec2(mottle - .4 * pores, .48 * pores + .45 * blotch) * .047;
     }
     gHairy = clamp(tint.r * (1. + 1.5 * GRAIN(vRest * vec3(1100., 420., 1100.), .0012)), 0., 1.);
@@ -231,7 +235,7 @@ export const SURFACE = glsl`
       float soft = .25 + min(2.8, 520. * pixel);
       float wide = 1. - smoothstep(13., 25., x);
       float lips = smoothstep(.45, .8, tint.g) * (1. - smoothstep(4.1, 8.5, abs(localY))) * (1. - smoothstep(20., 29., x));
-      c *= mix(vec3(1.), vec3(.85, .71, .77), lips);
+      c *= mix(vec3(1.), vec3(.89, .76, .82), lips);
       float opening = .55 + 2.85 * mood.y * wide;
       float seam = (1. - smoothstep(opening - soft, opening + soft, abs(localY))) * wide;
       // In a broad vowel the upper teeth catch a narrow strip of light below the lip.
@@ -239,21 +243,21 @@ export const SURFACE = glsl`
       teeth *= smoothstep(.08 - soft, .55 + soft, localY) * (1. - smoothstep(opening - soft, opening + soft, localY));
       vec3 insideMouth = mix(vec3(.035, .009, .008), vec3(.36, .31, .26), .64 * teeth);
       c = mix(c, insideMouth, seam * (.27 + .68 * smoothstep(.06, .52, mood.y)));
-      gRough = mix(gRough, .51, max(lips, seam));
+      gRough = mix(gRough, .56, max(lips, seam));
     }
     if (tint.b > 0.02) {
       float inward = mood.x;
       vec2 at = vec2((place.x + inward) * sign(vRest.x), place.y) - vLive.xy;
-      float r = length(at), fine = fwidth(r) + 0.05, edge = clamp(fwidth(tint.b), 0.05, 0.5), within = smoothstep(0.5 - edge, 0.5 + edge, tint.b), open = within * (1. - smoothstep(lid - fine, lid + fine, place.y));
+      float r = length(at), fine = max(.4, fwidth(r) + .05), edge = clamp(fwidth(tint.b), 0.05, 0.5), within = smoothstep(0.5 - edge, 0.5 + edge, tint.b), open = within * (1. - smoothstep(lid - fine, lid + fine, place.y));
       // The wet ball curves out of the socket, as does the lid when it closes. Its shade comes from the lashes below, once.
       gFacing = mix(gFacing, normalize(vec3(.039 * place.x * sign(vRest.x), .049 * (place.y + 1.), 1.)), within);
-      float corner = smoothstep(7., 15., abs(place.x));
-      float lashes = smoothstep(0., 6., lid - place.y);
+      float corner = smoothstep(6., 14.5, abs(place.x));
+      float lashes = smoothstep(-1., 5., lid - place.y);
       float edgeLight = smoothstep(0., 2.4, place.y - rim);
       gOpen = mix(gOpen, vShade * (.76 + .19 * lashes - .16 * corner), within);
       // The white is pink toward its corners.
-      vec3 white = mix(vec3(.44, .414, .39), vec3(.24, .15, .128), corner);
-      white *= .84 + .16 * edgeLight;
+      vec3 white = mix(vec3(.37, .354, .34), vec3(.20, .116, .106), corner);
+      white *= .8 + .2 * edgeLight;
       vec3 iris = eyes.rgb * (1.3 - .5 * smoothstep(2.4, 5., r) + .5 * (grainAt(vec3(atan(at.y, at.x) * 7., 0., 4.)) - .5));
       vec3 ball = mix(iris * 0.3, white, smoothstep(5.6 - fine, 6.1 + fine, r));
       ball = mix(ball, iris, 1. - smoothstep(4.8 - fine, 5.4 + fine, r));
@@ -265,7 +269,7 @@ export const SURFACE = glsl`
       gWet = open;
       // What is mirrored there is a millimetre wide: a wider pixel gets only its share of it, or the sky would tint the whole iris.
       float share = .9 / (.9 + .5 * fine);
-      gGlint = open * share * share * (1. - smoothstep(.37, .82 + fine, length(at - vec2(1.36, 1.05))));
+      gGlint = open * share * share * (1. - smoothstep(.24, .72 + fine, length(at - vec2(1.48, .96))));
     }
   } else {
     c = mix(c, colourB.rgb, tint.r);

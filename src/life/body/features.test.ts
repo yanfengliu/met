@@ -53,6 +53,41 @@ describe('visitor face contours', () => {
     }
   });
 
+  it('keeps the lower lashes lighter and lets lip colour taper over a few millimetres', () => {
+    const paint = { hair: 0, blood: 0, eye: 0, shine: 0, shade: 1 };
+    for (const { face } of Object.values(FACES)) {
+      const [over, under] = opening(face);
+      const above = tint(EYE_X, 0.4 + over, 65, face, 0.5, paint).hair;
+      const below = tint(EYE_X, -under, 65, face, 0.5, paint).hair;
+      expect(below).toBeGreaterThan(0);
+      expect(below).toBeLessThan(0.4 * above);
+    }
+    // Along the centre of the lower lip a single millimetre used to take
+    // away most of the tint, leaving a second dark line below the mouth.
+    const pigment = (y: number): number => tint(0, y, 70, PLAIN, 0.5, paint).blood;
+    let largest = 0;
+    for (let y = -80; y < -71; y += 0.25) largest = Math.max(largest, Math.abs(pigment(y + 1) - pigment(y)));
+    expect(largest).toBeLessThan(0.26);
+    expect(pigment(-72) - pigment(-81)).toBeGreaterThan(0.4);
+  });
+
+  it('keeps the beard continuous across the jaw while leaving the lips clear', () => {
+    const paint = { hair: 0, blood: 0, eye: 0, shine: 0, shade: 1 };
+    for (const { face } of Object.values(FACES)) {
+      if (face.beard === 0) continue;
+      for (const [x, y, z] of [[0, -96, 78], [42, -85, 51], [-42, -85, 51]] as const) {
+        const light = tint(x, y, z, face, -1, paint).hair;
+        const dark = tint(x, y, z, face, 1, paint).hair;
+        // The coarse grain can move the mix by less than ten percentage
+        // points each way, even at opposite ends of its full range.
+        expect(dark - light).toBeLessThan(0.2);
+        expect(dark).toBeGreaterThan(light);
+        expect((light + dark) / 2).toBeCloseTo(0.72 * face.beard, 5);
+      }
+      expect(tint(0, -70, 78, face, 1, paint).hair).toBe(0);
+    }
+  });
+
   it('keeps the two lid boundaries on the opening used to draw a blink', () => {
     const paint = { hair: 0, blood: 0, eye: 0, shine: 0, shade: 1 };
     for (const { face } of Object.values(FACES)) {
