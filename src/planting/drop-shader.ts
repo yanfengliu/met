@@ -66,9 +66,9 @@ vLook = vec3(0.);
   vec3 push3 = vec3(0.);
   if (parted > .5) {
     float push = sqrt(${f(2 * G)} * height);
-    // Water pushed hard is torn from the lip on.
+    // A lone arc begins to shed drops before it spreads into a fan.
     float burst = burstOf(push);
-    float freed = mix(.26, .05, burst) + mix(.6, .5, burst) * luck.x * luck.x;
+    float freed = mix(.26 - .14 * frayOf(push), .05, burst) + mix(.6, .5, burst) * luck.x * luck.x;
     float flight = jetFlight(height, ${f(JET_LIP - POOL_Y)});
     if (age > freed && freed < flight - .03) {
       vec2 at = jetAt(height, freed);
@@ -154,7 +154,7 @@ float waterGlint;
   // Seen small, a drop is the mean of all that stands in it; none is quite as clear as the next. It quivers as it flies, so that few at a time flash in the sun.
   float own = fract(vLook.z * 61.);
   waterAir = (.06 + .22 * smoothstep(.2, 1., waterWide)) * (.3 + 1.4 * own);
-  waterGlint = .3 + 2.8 * pow(fract(own * 23. + 4. * fountainBeat), 4.);
+  waterGlint = waterFlash(own * 23.);
 }
 `;
 

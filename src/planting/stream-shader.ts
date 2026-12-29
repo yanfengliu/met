@@ -17,6 +17,8 @@ const f = (x: number, digits = 4): string => x.toFixed(digits);
 export const STRANDS_GLSL = /* glsl */ `
 /** A gentle push sends up one clear rope, a hard one a torn sheaf of strands (0 to 1). */
 float burstOf(float push) { return smoothstep(5.6, 7., push); }
+/** Long before the water fans out, a low arc starts to pinch off near its crest. */
+float frayOf(float push) { return smoothstep(1.7, 4.1, push); }
 /** How far aside a strand may be "age" seconds after the lip, metres. */
 float strayOf(float push, float age, float burst) { return push * mix(.022 * max(0., age - .05), .05 * age, burst); }
 /** Which way a strand of the water that left at "left" drifts, slowly changing: four numbers from -1 to 1. */
@@ -96,10 +98,15 @@ float waterGlint = 1.;
   float low = floor(octave);
   float up = octave - low;
   float beat1 = 4. * exp2(low);
-  // Its own skin draws the rope into beads, ever faster until it parts.
-  float shake = min(2.2, mix(.12, .6, burst) * exp(min(age, .7) / mix(.13, .3, burst)));
-  float late = max(0., age - mix(.42, .1, burst));
-  float gone = late * mix(1.4, 3.6, burst) + 13. * burst * late * late;
+  // On a middle arc all three strands narrow together, leaving gaps between the beads.
+  // A short spout stays whole and a high jet soon fans out into separate strands.
+  vec4 slope;
+  vec4 gust = jetPacket(left, vJet, slope);
+  float fray = frayOf(vPush);
+  float clump = fray * smoothstep(.075, .33, age) * (1. - .75 * burst);
+  float shake = min(2.2, mix(.12, .6, burst) * exp(min(age, .7) / mix(.13, .3, burst)) + .28 * clump);
+  float late = max(0., age - mix(.42 - .204 * fray, .1, burst));
+  float gone = late * mix(1.4 + .5 * fray, 3.6, burst) + 13. * burst * late * late + .09 * clump * (1. - gust.w);
   float stray = strayOf(vPush, age, burst);
   float open_ = 1.;
   float front = -1.;
@@ -114,13 +121,15 @@ float waterGlint = 1.;
     vec4 n2 = chanceAt(left * beat1 * 2. + from, row + 7 * int(low) + 7, d2);
     vec4 n = mix(n1, n2, up);
     float change = mix(d1.x * beat1, d2.x * 2. * beat1, up);
+    n.x = mix(n.x, gust.w, .28 * clump);
+    change = mix(change, 12. * slope.w, .28 * clump);
     vec4 slow = strandDrift(left, vJet, i);
     float d = vAcross - dot((.12 * n.yz + slow.yz) * stray + mix(.0022, .009, burst) * slow.xw, vLean);
     // Where it swells it draws the water out of its necks.
     float knot = exp(mix(1.15, .7, burst) * shake * n.x);
     float share = knot - gone - (i == 0 ? 0. : .1 * shake);
     if (share <= 0.) continue;
-    float round_ = there * mix(i == 0 ? .006 : .0038, .0062, burst) * swell * sqrt(share);
+    float round_ = there * mix(i == 0 ? .006 : .0038, .0062, burst) * swell * sqrt(share * (1. + .5 * clump));
     float cover = clamp(.5 + (round_ - abs(d)) / pixel, 0., 1.) * min(1., 2. * round_ / pixel);
     open_ *= 1. - cover;
     float face = round_ * sqrt(max(0., 1. - d * d / (round_ * round_))) + .003 * slow.x;
@@ -133,18 +142,15 @@ float waterGlint = 1.;
       float loose = min(1., shake);
       waterTilt = vec2(.5 * round_ / share * knot * mix(1.15, .7, burst) * shake * change / speed, d / round_) + fine.xy * (.05 + .33 * loose);
       waterWide = pixel / round_;
-      waterAir = .22 * burst + .3 * loose * smoothstep(-.2, .9, fine.z) + .3 * smoothstep(.3, 1.2, waterWide) * loose;
+      waterAir = .14 * burst + .25 * loose * smoothstep(-.2, .9, fine.z) + .3 * smoothstep(.3, 1.2, waterWide) * loose;
     }
   }
   // What the strands have come to. The water carries grids of cells along, and each cell holds one drop or none: coarse, middling and fine ones, and a fourth
   // that fills up as a hard jet's cloud falls.
-  float since = age - mix(.22, .05, burst);
-  float reach = .014 + vPush * mix(.018, .042, burst) * max(0., since);
+  float since = age - mix(.22 - .11 * fray, .05, burst);
+  float reach = .014 + vPush * mix(.018 + .005 * fray, .042, burst) * max(0., since);
   float way = .5 * speed * ${f(SHUTTER)};
   float most = 0.;
-  vec4 slope;
-  // It comes in gusts, now to this side and now to that.
-  vec4 gust = chanceAt(left * 12. + 17. * vJet, int(vJet) + 5, slope);
   // Where it comes end-on over its top the ribbon has an edge that water has not: there it thins out, and the cards take over.
   float grown = mix(.8, 1., burst) * (.8 + .7 * gust.x) * smoothstep(.14, .55, vAslant);
   int grids = since > .25 && burst > .3 ? 4 : since > 0. ? 3 : 0;
@@ -180,7 +186,7 @@ float waterGlint = 1.;
       waterWide = pixel / drawn;
       waterTilt = vec2(at.x / (way + drawn), side) + .5 * ripple.xy * (1. - smoothstep(.2, .7, waterWide));
       waterAir = .22 + .55 * more.w * more.w;
-      waterGlint = .3 + 2.8 * pow(fract(more.z * 23. + 4. * fountainBeat), 4.);
+      waterGlint = waterFlash(more.z * 23.);
     }
   }
   diffuseColor.a = 1. - open_;

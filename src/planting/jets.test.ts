@@ -9,9 +9,9 @@ import { expect, it } from 'vitest';
 import { noRenderer } from '../build/testing.js';
 import { FOUNTAIN_JETS } from '../model/frame.js';
 import { JET_LIP, POOL_Y } from '../model/site/fountain.js';
-import { NOZZLE_RADIUS, jetAngle, jetAt, jetHeight, jetLanded } from '../model/site/jets.js';
+import { JET_HIGH, NOZZLE_RADIUS, jetAngle, jetAt, jetHeight, jetLanded } from '../model/site/jets.js';
 import { dropMaterial } from './drop-shader.js';
-import { AGE, AGES, LANDINGS } from './landings.js';
+import { AGE, AGES, LANDINGS, SPUME } from './landings.js';
 import { poolWater } from './pool.js';
 import { BEAT, FOUNTAINS_AT } from './presence.js';
 import { ropeMaterial } from './stream-shader.js';
@@ -45,6 +45,43 @@ it('clears the 24 cm channel and at least 4 cm for the jet and the breaking spra
     }
   }
   expect(reach).toBeGreaterThan(0.28);
+});
+
+it('spreads a fixed amount of spray per unit of impact energy as neighbouring jets separate', () => {
+  const initial = FOUNTAINS_AT.value;
+  try {
+    let least = Infinity, most = 0, near = Infinity, far = 0, drift = 0;
+    for (const seconds of [0, 1.25, 7, 14, 31.5, BEAT, 604800.25, 0]) {
+      FOUNTAINS_AT.value = seconds;
+      const patches = SPUME.value;
+      expect(patches.length).toBe(FOUNTAIN_JETS);
+      for (let i = 0; i < patches.length; i += 4) {
+        // One patch covers four jets. Weight its centre by the heights at launch.
+        let energy = 0, x = 0, z = 0;
+        for (let k = i; k < i + 4; k++) {
+          const a = jetAngle(k), age = jetLanded(a, seconds, FALL);
+          const height = jetHeight(a, seconds - age), weight = height / JET_HIGH;
+          const r = jetAt(height, age)[0];
+          energy += weight;
+          x += weight * r * Math.cos(a);
+          z -= weight * r * Math.sin(a);
+        }
+        drift = Math.max(drift, Math.hypot((patches[i] ?? NaN) - x / energy, (patches[i + 1] ?? NaN) - z / energy));
+        // The integral of a Gaussian over the plane is pi times its peak times its squared radius.
+        const width = patches[i + 3] ?? NaN, amount = (patches[i + 2] ?? NaN) * width / energy;
+        least = Math.min(least, amount);
+        most = Math.max(most, amount);
+        near = Math.min(near, width);
+        far = Math.max(far, width);
+      }
+    }
+    expect(drift).toBeLessThan(0.001);
+    expect(far).toBeGreaterThan(2 * near);
+    expect(least).toBeGreaterThan(0);
+    expect(most / least).toBeLessThan(1.001);
+  } finally {
+    FOUNTAINS_AT.value = initial;
+  }
 });
 
 function uniforms(material: Material): WebGLProgramParametersWithUniforms['uniforms'] {

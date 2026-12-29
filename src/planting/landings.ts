@@ -20,7 +20,9 @@ const TOGETHER = 4;
 export const HEAPS = FOUNTAIN_JETS / TOGETHER;
 
 const table = new Uint16Array(FOUNTAIN_JETS * AGES * 4);
-/** Four numbers to a heap: its middle, x and z in the fountain's own metres; how much comes down there; and how far it reaches, squared. */
+/** A tight cluster spreads its spray about 36 cm from the hits, an estimate from Hałun 2023. */
+export const SPRAY_RADIUS_SQ = 0.13;
+/** Four numbers to a heap: its middle, x and z in the fountain's own metres, peak density and squared radius. */
 const heaps = new Float32Array(HEAPS * 4);
 let tile: DataTexture | null = null;
 let at = NaN;
@@ -43,13 +45,15 @@ let [sum, x, z, square] = [0, 0, 0, 0];
 
 /** Takes jet `k` into its heap; each fourth one closes it. */
 function heap(k: number, atX: number, atZ: number, hard: number): void {
-  const amount = hard + 1e-4;
+  const amount = hard;
   sum += amount;
   x += amount * atX;
   z += amount * atZ;
   square += amount * (atX * atX + atZ * atZ);
   if (k % TOGETHER !== TOGETHER - 1) return;
-  heaps.set([x / sum, z / sum, sum, 0.07 + 1.2 * (square / sum - (x / sum) ** 2 - (z / sum) ** 2)], 4 * Math.floor(k / TOGETHER));
+  // When the impacts separate they still throw up only as much spray. Widen the patch and lower its peak in step.
+  const area = SPRAY_RADIUS_SQ + 1.2 * (square / sum - (x / sum) ** 2 - (z / sum) ** 2);
+  heaps.set([x / sum, z / sum, sum * SPRAY_RADIUS_SQ / area, area], 4 * Math.floor(k / TOGETHER));
   sum = x = z = square = 0;
 }
 

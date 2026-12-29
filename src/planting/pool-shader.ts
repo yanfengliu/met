@@ -5,10 +5,10 @@
  * stands under it; the drops that fall short of the landing pock the water between it and the nozzles.
  */
 import { FOUNTAIN_JETS, FOUNTAIN_SIZE } from '../model/frame.js';
-import { ARRIS, BASIN_RADIUS } from '../model/site/fountain.js';
+import { ARRIS, BASIN_RADIUS, JET_LIP, POOL_Y } from '../model/site/fountain.js';
 import { JETS_GLSL, NOZZLE_RADIUS } from '../model/site/jets.js';
 import { WAVE_LEAN } from '../model/site/wave-tiles.js';
-import { AGE, AGES, HEAPS } from './landings.js';
+import { AGE, AGES, HEAPS, SPRAY_RADIUS_SQ } from './landings.js';
 
 const f = (x: number, digits = 4): string => x.toFixed(digits);
 const HALF = FOUNTAIN_SIZE / 2 - ARRIS;
@@ -84,7 +84,9 @@ vec3 beaten(vec2 q) {
   for (int i = 0; i < ${String(HEAPS)}; i++) {
     vec2 off = q - spume[i].xy;
     float away = dot(off, off);
-    sum += spume[i].z * vec3(exp(-away / spume[i].w) + .15 * exp(-.25 * away / spume[i].w), exp(-away / 1.9), exp(-.8 * away / spume[i].w));
+    // The wider chop still takes the whole force of the jets, even where little spray hangs in the air.
+    float force = spume[i].w / ${f(SPRAY_RADIUS_SQ)};
+    sum += spume[i].z * vec3(exp(-away / spume[i].w) + .15 * exp(-.25 * away / spume[i].w), force * exp(-away / 1.9), exp(-.8 * away / spume[i].w));
   }
   return sum;
 }
@@ -148,7 +150,7 @@ export const POOL_SURFACE = /* glsl */ `
   vec3 hard = beaten(p);
   float foam = .28 * hard.x, stir = .14 * hard.y, rain = 0.;
   float splash = 0.;
-  vec2 rings = vec2(0.);
+  float deep = 1. - smoothstep(-.5 * pixel, .5 * pixel, r - ${f(BASIN_RADIUS)});
   float home = atan(-p.y, p.x) / JET_STEP;
   for (int i = -2; i <= 2; i++) {
     float k = floor(home) + float(i);
@@ -180,20 +182,32 @@ export const POOL_SURFACE = /* glsl */ `
     float width = .044 + .104 * land.y;
     float area = width * width;
     float footprint = area + .17 * long_ * long_;
-    splash += share * (1. - big) * (area / footprint) * exp(-away * away / footprint);
+    vec4 slope;
+    float pulse = 1.;
+    if (away < .65) {
+      float left = fountainBeat - jetFlight(land.w, ${f(JET_LIP - POOL_Y)});
+      pulse += .6 * jetPacket(left, float(column), slope).w * (1. - smoothstep(.45, .65, away));
+    }
+    float core = exp(-away * away / footprint);
+    splash += share * (1. - .2 * big) * pulse * (area / footprint) * core;
     stir += share * .06 * exp(-away * away / 1.9);
     float lane = dot(p, vec2(-toward.y, toward.x));
     rain += share * big * smoothstep(land.x - .5, land.x + .1, dot(p, toward)) * smoothstep(${f(NOZZLE_RADIUS)}, ${f(NOZZLE_RADIUS - 1.6)}, r) * exp(-lane * lane / .07);
     // A jet that comes down in lumps sends its rings out in packs, those of a low one some 3 mm high and 8 cm from crest to crest.
-    vec4 slope;
     // Index both axes by column so the noise agrees across the angle seam behind the middle of the pool.
     float pack = max(0., .5 + chanceAt(away / .17 - packPhase + 13. * float(column), 40 + (column & 7), slope).x);
-    rings += from / away * share * (.42 + .1 * big) * pack * cos(78.54 * (away - .3125 * fountainBeat)) * exp(-away / (.8 + .4 * big)) / sqrt(1. + 14. * away) * smoothstep(.0, .05, away);
+    // At grazing angles a pixel can span a whole ring in depth while still resolving its sides.
+    vec2 radial = from / away;
+    vec2 step_ = vec2(dot(px, radial), dot(py, radial));
+    float seen = exp(-676. * dot(step_, step_));
+    float lean = share * (.42 + .1 * big) * pack * exp(-away / (.8 + .4 * big)) / sqrt(1. + 14. * away) * smoothstep(.0, .05, away);
+    lean *= mix(.26 * core, 1., deep);
+    poolLean += radial * lean * seen * cos(78.539816 * (away - .3125 * fountainBeat));
+    poolLoose += .25 * lean * lean * (1. - seen * seen);
   }
   float calm = 1. - exp(-2.5 * stir);
 
   // ------------------------------------------------------------ how far the water reaches
-  float deep = 1. - smoothstep(-.5 * pixel, .5 * pixel, r - ${f(BASIN_RADIUS)});
   vec4 broad = texture2D(waves, p * .19 + vec2(.31, .77));
   vec4 middle = texture2D(waves, p * .63 + vec2(.11, .53));
   // The film runs to a hand's breadth from the avenue's side and leaves a seat's width dry toward the museum, where people sit.
@@ -212,9 +226,6 @@ export const POOL_SURFACE = /* glsl */ `
   waveField(p, 1.01, vec2(-.766, .643), vec2(.13, .19), .2 * chop + .005 * ripple);
   waveField(p, .37, vec2(.5, -.866), vec2(.53, -.31), .15 * chop * chop + .013 * ripple);
   waveField(p, .33, vec2(-.985, -.174), vec2(.37, .61), .15 * chop * chop + .013 * ripple);
-  float ringSeen = exp(-pow(26. * long_, 2.));
-  poolLean += deep * rings * ringSeen;
-  poolLoose += .5 * dot(rings, rings) * deep * (1. - ringSeen);
   float run = 1. - .75 * deep;
   poolLean += run * fronts(p, vec2(.6, -.4), 52, 1., long_);
   poolLean += run * fronts(p, vec2(-1.9, 1.5), 55, .8, long_);

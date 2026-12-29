@@ -29,12 +29,23 @@ vec4 chanceAt(float x, int row, out vec4 slope) {
   slope = (b - a) * 6. * f * (1. - f);
   return mix(a, b, f * f * (3. - 2. * f));
 }
+/** Neighbouring strands travel together in clumps. Read the same packet at launch, in flight and at impact. */
+vec4 jetPacket(float left, float jet, out vec4 slope) {
+  return chanceAt(left * 12. + 17. * jet, int(jet) + 5, slope);
+}
 `;
 
 export const CLEAR_WATER_GLSL = /* glsl */ `
 uniform mat4 projectionMatrix;
 uniform sampler2D roomBehind;
 uniform float behindShown;
+
+/** A moving facet catches the sun briefly. Ease into and out of the flash without a jump as it turns. */
+float waterFlash(float phase) {
+  float catch_ = .5 - .5 * cos(6.2831853 * fract(phase + 4. * fountainBeat));
+  catch_ *= catch_ * catch_;
+  return .22 + 2.84 * catch_ * catch_;
+}
 
 /** The light along a way out into the plaza, in its broad things: the dark pool below, the museum's sunlit front, the houses and trees over the avenue, the sky. */
 vec3 plazaRound(vec3 way, vec3 sky, vec3 sun) {
