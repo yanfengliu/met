@@ -24,6 +24,39 @@ describe('the company', () => {
         }
   });
 
+  it('distinguishes adult companions by face and by hair in a close view', () => {
+    let at = 0, groups = 0;
+    for (const { members: own } of parties) {
+      const adults = members.slice(at, (at += own.length)).filter((m) => m.guise.face !== 'child');
+      if (adults.length < 2) continue;
+      groups++;
+      const heads = adults.map((m) => m.wearing.head), label = heads.map((h) => h.join(' ')).join(', ');
+      expect.soft(new Set(heads.map(([face]) => face)).size, label).toBe(heads.length);
+      expect.soft(new Set(heads.map(([, , cut]) => cut)).size, label).toBe(heads.length);
+    }
+    expect(groups).toBeGreaterThan(0);
+  });
+
+  it('breaks up matching silver profiles on the steps and benches', () => {
+    let at = 0, pairs = 0;
+    for (const { members: own, habit } of parties) {
+      const party = members.slice(at, (at += own.length));
+      if (habit !== 'sit' && habit !== 'bench') continue;
+      const older = party.filter((m) => FACES[m.guise.face].face.age > 0.5);
+      if (older.length < 2) continue;
+      pairs++;
+      expect.soft(older.some((m) => m.wearing.glasses !== undefined)).toBe(true);
+    }
+    expect(pairs).toBeGreaterThan(0);
+  });
+
+  it('varies the silhouette over the same raised arm and pale tote in the desk queue', () => {
+    const line = members.filter((m) => m.habit === 'desk' && m.wearing.bag?.[0] === 'tote');
+    expect(line.length).toBeGreaterThan(1);
+    expect(line.some((m) => ['pixie', 'bun'].includes(m.wearing.head[2]))).toBe(true);
+    expect(line.some((m) => ['bob', 'long', 'wavy'].includes(m.wearing.head[2]))).toBe(true);
+  });
+
   it('has nobody in the same top as someone they came with, and few on one floor in the same', () => {
     const top = ({ wearing: w }: Member): string => (w.over ?? w.top).join(' ');
     let at = 0;

@@ -138,6 +138,32 @@ export interface Member {
   readonly habit: Habit;
 }
 
+/** People in a group are seen side by side. Separate their profiles even
+ * when the camera cannot see their different clothes. */
+function beside(w: Wearing, own: readonly Member[], queue: readonly Member[]): Wearing {
+  if (w.hat !== undefined) return w;
+  const [face, skin, cut, tone] = w.head;
+  // In bright light the profiles of two silver heads can run together.
+  if (face === 'dame' && w.glasses === undefined && own.some(({ wearing: b, habit }) =>
+    (habit === 'sit' || habit === 'bench') && b.head[0] === 'elder' && b.glasses === undefined
+  )) return { ...w, glasses: 'round' };
+  if (FACES[face].face.age > 0.5 || face === 'child') return w;
+  const woman = FACES[face].figure === 'woman', short = woman ? 'pixie' : 'crew';
+  const styles = own.map(({ wearing }) => wearing.head);
+  // Give uncovered faces of the same shape a different jaw and hairline.
+  if (w.glasses === undefined && styles.some(([f]) => f === face)) {
+    const other = woman ? (face === 'round' ? 'fine' : 'round') : (face === 'broad' ? 'even' : 'broad');
+    return { ...w, head: [other, skin, short, tone] };
+  }
+  // At the desk two people with the same tote also hold their arm alike.
+  if (w.bag?.[0] === 'tote' && queue.some(({ wearing: b }) => b.bag?.[0] === 'tote' && tone === b.head[3])) {
+    return { ...w, head: [face, skin, short, tone] };
+  }
+  if (!styles.some(([, , style]) => style === cut)) return w;
+  const style = woman ? cut === 'bun' && w.bag?.[0] !== 'backpack' ? 'long' : 'pixie' : cut === 'crew' ? 'tousled' : 'crew';
+  return { ...w, head: [face, skin, style, tone] };
+}
+
 /** Everyone in the order the crowd numbers them, and the groups they came in. The same people every day: a seed only changes where they go. */
 export function company(): { readonly members: readonly Member[]; readonly parties: readonly Party[] } {
   const members: Member[] = [], parties: Party[] = [], dice = new Dice(1870), wear = new Dice(1880);
@@ -171,6 +197,8 @@ export function company(): { readonly members: readonly Member[]; readonly parti
           }
           if (hat === undefined) heads.add(key(wearing.head[2]));
           seen.push(looks(wearing));
+          // Keep the original draw in the history. A change of style here must not recast the floor.
+          if (k > 0 || habit === 'desk') wearing = beside(wearing, members.slice(members.length - k), habit === 'desk' ? members.slice(-2) : []);
           const guise = dress(wearing, dice, wear, habit === 'ticket' && k === 0), old = FACES[wearing.head[0]].face.age > 0.5;
           members.push({ wearing, guise, habit });
           // People hurry along the avenue and stroll in the hall.
