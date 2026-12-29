@@ -163,7 +163,7 @@ export function glassesPart(name: GlassesName, face: Face, eyes: V3, scale: numb
     return bow(side * (middle + (wide + grow) * c * r), (tall + grow) * s * r + 1.6 * c * r);
   });
   return [1, 2, 4].map((every) => {
-    const out = new MeshBuilder(), n = every === 1 ? 24 : every === 2 ? 16 : 10, sides = every === 1 ? 5 : 3, how = { slot: SLOT.glass, sheet: 0, hold: () => HEAD, shade: () => 1 };
+    const out = new MeshBuilder(), n = every === 1 ? 24 : every === 2 ? 16 : 8, sides = every === 1 ? 5 : 3, how = { slot: SLOT.glass, sheet: 0, hold: () => HEAD, shade: () => 1 };
     for (const side of [1, -1]) {
       const tube = Array.from({ length: sides + 1 }, (_, i) => {
         const a = (i / sides) * 2 * Math.PI;
@@ -172,10 +172,12 @@ export function glassesPart(name: GlassesName, face: Face, eyes: V3, scale: numb
       ribbon(out, tube, true, side < 0, how, 1);
       if (name === 'dark') ribbon(out, [rim(side, 0, n), rim(side, -tall * 0.55, n), rim(side, -tall * 0.985, n)].map((r, i) => r.map((p) => metres([p[0], p[1], p[2] + i * 0.9]))), true, side > 0, { ...how, second: true }, 1);
       const hinge = bow(side * (middle + wide + 1), 4), temple: V3[] = [hinge, [side * 73.5 * face.wide, 6, 38], [side * 77 * face.wide, 6, 2], [side * 77 * face.wide, 3, -16], [side * 74 * face.wide, -16, -30]];
+      // In the smallest mesh keep the hinge and the bend over the ear.
+      if (every === 4) temple.splice(2, 1);
       ribbon(out, [[1.1, 2], [-1.1, 2], [-1.1, -2], [1.1, -2], [1.1, 2]].map(([x = 0, y = 0]) => temple.map((p) => metres([p[0] + x, p[1] + y, p[2]]))), false, side > 0, how, 1);
     }
-    const from = middle - wide;
-    ribbon(out, [[0, 1.6], [1.6, 0], [0, -1.6], [-1.6, 0], [0, 1.6]].map(([z = 0, y = 0]) => [-1, -0.5, 0, 0.5, 1].map((u) => metres([u * from, 5 + 2.6 * bell(u) - 2.6 * bell(1) + y - 2, front + 1.4 * bell(u * 1.4) + z]))), false, true, how, 1);
+    const from = middle - wide, bridge = every === 4 ? [-1, 0, 1] : [-1, -0.5, 0, 0.5, 1];
+    ribbon(out, [[0, 1.6], [1.6, 0], [0, -1.6], [-1.6, 0], [0, 1.6]].map(([z = 0, y = 0]) => bridge.map((u) => metres([u * from, 5 + 2.6 * bell(u) - 2.6 * bell(1) + y - 2, front + 1.4 * bell(u * 1.4) + z]))), false, true, how, 1);
     return out.done();
   });
 }

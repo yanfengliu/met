@@ -2,7 +2,7 @@
 import { B } from '../rig/skeleton.js';
 import type { V3 } from '../rig/skeleton.js';
 import { Weights } from '../rig/weights.js';
-import { Sheet } from '../draw/atlas.js';
+import { Sheet, chart } from '../draw/atlas.js';
 import type { Rect } from '../draw/atlas.js';
 import { MeshBuilder, SLOT, addGrid } from '../draw/mesh.js';
 import type { Mesh } from '../draw/mesh.js';
@@ -98,16 +98,31 @@ export function head(body: Body, face: Face, layer: number, roots?: (row: number
     const o = (i * FACE_COLS + j) * 3;
     return [from[o] ?? 0, from[o + 1] ?? 0, from[o + 2] ?? 0];
   };
+  // The collar shades the lowest rows, the jaw the throat.
+  const shade = (i: number, j: number): number => 1 - Math.max(0, i - 58) * 0.05 - 0.22 * Math.exp(-(((i - 55) / 3) ** 2)) * Math.max(0, Math.cos((j / FACE_COLS) * 2 * Math.PI));
   const meshes = [1, 2, 4].map((every) => {
     const out = new MeshBuilder();
-    addGrid(out, {
-      rows: FACE_ROWS + 1, cols: FACE_COLS, closed: true, flip: false, slot: SLOT.skin, sheet: layer, rect: RECT,
-      position: (i, j) => slice(points, i, j), normal: (i, j) => slice(normals, i, j), hold: (i, j) => weights.head(slice(points, i, j)),
-      // The collar shades the lowest rows, the jaw the throat.
-      shade: (i, j) => 1 - Math.max(0, i - 58) * 0.05 - 0.22 * Math.exp(-(((i - 55) / 3) ** 2)) * Math.max(0, Math.cos((j / FACE_COLS) * 2 * Math.PI)),
-      // Beside the neckline clothes cover the chest and lie close on it.
-      skip: (i, j) => i > 60 && Math.abs(slice(points, i, j)[0]) > 0.068 * scale && Math.abs(slice(points, i, (j + every) % FACE_COLS)[0]) > 0.068 * scale,
-    }, every);
+    if (every === 4) {
+      // Preserve the rows that give the nose, lips and chin their profile.
+      // Keep the same triangles beneath each ear as in ear.test.ts.
+      const rows = [0, 4, 10, 16, 20, 24, 28, 32, 36, 40, 48, 52, 56, 60, FACE_ROWS];
+      const cols = [0, 6, 12, 16, 20, 24, 28, 32, 36, 42, FACE_COLS];
+      for (const i of rows) for (const col of cols) {
+        const j = col % FACE_COLS, p = slice(points, i, j);
+        const d = out.vertex(p, slice(normals, i, j), weights.head(p), SLOT.skin, layer, chart(RECT, FACE_ROWS, FACE_COLS, i, col), shade(i, j), 1);
+        if (i === 0 || col === 0) continue;
+        const b = d - cols.length;
+        out.triangle(b - 1, d - 1, b);
+        out.triangle(b, d - 1, d);
+      }
+    } else {
+      addGrid(out, {
+        rows: FACE_ROWS + 1, cols: FACE_COLS, closed: true, flip: false, slot: SLOT.skin, sheet: layer, rect: RECT,
+        position: (i, j) => slice(points, i, j), normal: (i, j) => slice(normals, i, j), hold: (i, j) => weights.head(slice(points, i, j)), shade,
+        // Beside the neckline clothes cover the chest and lie close on it.
+        skip: (i, j) => i > 60 && Math.abs(slice(points, i, j)[0]) > 0.068 * scale && Math.abs(slice(points, i, (j + every) % FACE_COLS)[0]) > 0.068 * scale,
+      }, every);
+    }
     ear(out, eyes, k, face, layer, every);
     return out.done();
   });

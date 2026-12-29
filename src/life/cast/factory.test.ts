@@ -1,6 +1,7 @@
 /** The making of the visitors' parts: the work is shared out whole, comes back in order, and is the same every time. */
 import { describe, expect, it } from 'vitest';
 import { SHEET_H, SHEET_W } from '../draw/atlas.js';
+import type { Mesh } from '../draw/mesh.js';
 import { company } from './company.js';
 import { jobsFor, shares, stockOf } from './factory.js';
 import type { Goods } from './factory.js';
@@ -50,6 +51,42 @@ describe('the work of making the parts', () => {
       }
       const sheet = a?.get(list[0] ?? '')?.sheet;
       expect(sheet?.facing.length).toBe(SHEET_W * SHEET_H * 4);
+    }
+  });
+
+  it('keeps distant heads and glasses within a pixel of the middle mesh on fewer triangles', () => {
+    // Broadest head, shortest face and all three kinds of glasses.
+    for (const name of ['head.broad', 'head.child', 'glasses.clear.even', 'glasses.dark.bearded', 'glasses.round.fine']) {
+      const meshes = makeParts([name], () => 0).get(name)?.meshes;
+      const next = meshes?.[1], far = meshes?.[2], head = name.startsWith('head.');
+      if (!next || !far) throw Error('Missing mesh for ' + name);
+      expect(far.index.length / 3, name).toBeLessThanOrEqual(head ? 320 : name.startsWith('glasses.dark.') ? 224 : 160);
+
+      // Leave the neck below the jaw out of the outline. Sample 32 directions at each
+      // of three elevations and once from overhead.
+      const top = Math.max(...Array.from(next.index, (i) => next.position[i * 3 + 1] ?? NaN));
+      const visible = (m: Mesh): number[] => [...new Set(m.index)].filter((i) => !head || (m.position[i * 3 + 1] ?? NaN) >= top - 0.21);
+      const outline = (m: Mesh): number[] => {
+        const points = visible(m), p = m.position;
+        return Array.from({ length: 97 }, (_, j) => {
+          const a = j * Math.PI / 16, b = Math.floor(j / 32) * Math.PI / 6;
+          const x = Math.cos(a) * Math.cos(b), y = Math.sin(b), z = Math.sin(a) * Math.cos(b);
+          let edge = -Infinity;
+          for (const i of points) edge = Math.max(edge, x * (p[i * 3] ?? NaN) + y * (p[i * 3 + 1] ?? NaN) + z * (p[i * 3 + 2] ?? NaN));
+          return edge;
+        });
+      };
+      // At most 98 * sqrt(1.08) pixels per metre at the usual change to the middle mesh (draw/level.ts).
+      const before = outline(next), after = outline(far);
+      const change = Math.max(...after.map((v, i) => Math.abs(v - (before[i] ?? NaN))));
+      expect(102 * change, name).toBeLessThan(1);
+      if (!head) continue;
+
+      // Each retained face point must still sample the same place on the sheet, even at the nose seam.
+      const samples = (m: Mesh): string[] => visible(m).filter((i) => m.kind[i * 4 + 3] === 1).map((i) =>
+        [...m.position.subarray(i * 3, i * 3 + 3), ...m.chart.subarray(i * 2, i * 2 + 2)].join(','));
+      const middle = new Set(samples(next));
+      expect(samples(far).filter((p) => !middle.has(p)), name).toEqual([]);
     }
   });
 
