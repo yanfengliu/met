@@ -88,6 +88,32 @@ describe('visitor face contours', () => {
     }
   });
 
+  it('keeps the eyebrow on its ridge with a continuous centre above the lashes', () => {
+    const paint = { hair: 0, blood: 0, eye: 0, shine: 0, shade: 1 };
+    for (const { face } of Object.values(FACES)) {
+      const centres = [-EYE_X, EYE_X].map((x) => {
+        const hair = (y: number, grain: number): number => tint(x, y, 65, face, grain, paint).hair;
+        let sum = 0, first = 0;
+        for (let y = 10; y <= 36; y += 0.5) {
+          const cover = hair(y, 0);
+          sum += cover;
+          first += y * cover;
+        }
+        // The ridge in relief() is 18 mm above the pupil. Allow for its width and the arch.
+        const centre = first / sum;
+        expect(centre).toBeGreaterThan(15);
+        expect(centre).toBeLessThan(22);
+        expect(hair(centre, -1)).toBeGreaterThan(0.5);
+        expect(hair(10, 1)).toBeLessThan(0.02);
+        return centre;
+      });
+      // The two brows follow the same slight slant as the bone underneath.
+      const slope = (centres[1] ?? 0) - (centres[0] ?? 0);
+      expect(Math.sign(slope)).toBe(Math.sign(face.balance));
+      expect(Math.abs(slope)).toBeLessThan(2);
+    }
+  });
+
   it('keeps the two lid boundaries on the opening used to draw a blink', () => {
     const paint = { hair: 0, blood: 0, eye: 0, shine: 0, shade: 1 };
     for (const { face } of Object.values(FACES)) {

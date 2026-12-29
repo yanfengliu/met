@@ -171,7 +171,7 @@ export function tint(x0: number, y: number, z: number, f: Face, grain: number, i
     const roots = 0.4 * bell((y - upper - 0.1) / (1.15 + 0.28 * u + 0.3 * f.fine));
     const bottom = (0.1 + 0.06 * f.fine) * step(-1, 0.4, u) * bell((y - lower + 0.35) / 1.02);
     into.hair = lash * Math.max(roots, bottom);
-    into.hair = Math.max(into.hair, brow(x, y, f, grain));
+    into.hair = Math.max(into.hair, brow(x0, y, f, grain));
     into.blood = Math.max(0.34 * spot((x - EYE_X) / 19, (y + 2) / 9), 0.5 * spot((x - 16.5) / 4, (y - 0.5) / 4));
   }
   into.blood = Math.max(into.blood, 0.32 * spot((x - 42) / 20, (y + 31) / 17), 0.45 * spot(x / 14, (y + 40) / 10), 0.26 * spot(x / 18, (y + 104) / 10), 0.12);
@@ -227,14 +227,15 @@ function creases(signed: number, y: number, z: number, f: Face, grain: number): 
 }
 
 /** Brow hair: from over the inner corner, rising to its peak and tapering away. */
-function brow(x: number, y: number, f: Face, grain: number): number {
-  const t = (x - 12.5) / 40;
-  if (t < -0.1 || t > 1.1) return 0;
-  // A fuller brow lies flatter. Keep the crest over the outer eye and let the sparse hairs nearest the nose stand a little higher.
-  const rise = 3.8 - 2.6 * f.browHair;
-  const arch = f.browAt + 3.4 - rise * (1 - step(0, 0.62, t)) - 3.8 * step(0.62, 1.05, t);
-  const thick = (5 - 3 * step(0.42, 1, t)) * f.browHair ** 0.6 * (0.5 + 0.5 * step(0, 0.3, t));
+function brow(signed: number, y: number, f: Face, grain: number): number {
+  const t = (Math.abs(signed) - 12.5) / 40;
+  if (t < -0.1 || t > 1.1 || y <= 10) return 0;
+  // The hair sits on the same uneven ridge as the skin in relief(). A fuller brow arches less.
+  const side = (f.balance ?? 0) * signed / 42, rise = 4.8 - 2.6 * f.browHair;
+  const arch = f.browAt - 1.5 + side - rise * (1 - step(0, 0.62, t)) - 4.4 * step(0.62, 1.05, t);
+  const thick = (4.6 - 2.9 * step(0.42, 1, t)) * f.browHair ** 0.6 * (0.5 + 0.5 * step(0, 0.3, t));
   const d = (y - arch) / thick;
   const inside = Math.exp(-0.5 * d * d * (1 + d * d)) * step(-0.06, 0.24, t) * (1 - step(0.84, 1.08, t));
-  return inside * Math.min(1, 0.55 + 0.25 * f.browHair + 0.5 * grain);
+  // Several hairs share a texel in the middle. Break the outline up more than the centre.
+  return step(10, 13, y) * inside * Math.min(1, 0.61 + 0.24 * f.browHair + (0.38 - 0.2 * inside) * grain);
 }
