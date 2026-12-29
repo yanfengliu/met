@@ -25,9 +25,11 @@ it('edges some plain tees without reassigning clothes, changing the dice or taki
 
 it('binds the plain neck and sleeve edges, leaving the middle of each sleeve and the striped neck alone', () => {
   const tee = makeTop('tuckedW'), plain = tee.part(0), striped = tee.part(1, 'stripes');
-  const bound = (part: typeof plain): boolean => part.meshes[0]?.kind.some((v, i) => i % 4 === 3 && v === 3) === true;
-  expect(bound(plain)).toBe(true);
-  expect(bound(striped)).toBe(false);
+  for (const level of [0, 1]) {
+    const bound = (part: typeof plain): boolean => part.meshes[level]?.kind.some((v, i) => i % 4 === 3 && v === 3) === true;
+    expect(bound(plain)).toBe(true);
+    expect(bound(striped)).toBe(false);
+  }
   // Centres of the two sleeve rectangles, just inside the cuff and halfway up.
   for (const x of [380, 468]) {
     expect(plain.sheet.tint[(250 * SHEET_W + x) * 4]).toBe(255);

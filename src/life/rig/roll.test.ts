@@ -2,11 +2,14 @@
 import { expect, it } from 'vitest';
 import { STEPS_TOP_Z } from '../../model/frame.js';
 import { RISER, TREAD_DEPTH } from '../../model/site/flight.js';
+import { company } from '../cast/company.js';
+import { FACES } from '../cast/faces.js';
+import { shoeOf } from '../cast/guise.js';
 import { blank } from '../draw/doing.js';
 import { MeshBuilder } from '../draw/mesh.js';
 import { FRONT, OUTSIDE, museumPlan } from '../plan.js';
 import { figureOf } from '../wear/figures.js';
-import { SHOES, shoes } from '../wear/shoes.js';
+import { SHOES, shoes, type ShoeName } from '../wear/shoes.js';
 import { ankleOf, plant } from './gait.js';
 import type { Shoe } from './gait.js';
 import { PLAIN_MANNER, Poser } from './pose.js';
@@ -16,15 +19,20 @@ import { MEDIUM, Rig, SKIN } from './skin.js';
 type Bottoms = (pitch: number, toes: number, ankle: number, point?: (ahead: number, height: number, across: number) => void) => readonly number[];
 
 function eachPair(check: (shoe: Shoe, leg: number, bottoms: Bottoms) => void, sizes: readonly (readonly [number, number])[] = [[1, 1.05], [0.68, 0.96]]): void {
+  const { members } = company();
   for (const name of ['man', 'woman'] as const) {
     const { body, weights } = figureOf(name), { figure } = body, rig = new Rig(figure);
-    for (const cut of Object.values(SHOES)) {
+    // Try every cut on the same visitor. Use the walker's shoeOf so
+    // dropping the high collar there also breaks the oblique toe-off.
+    const guise = members.find((m) => FACES[m.guise.face].figure === name)?.guise;
+    if (!guise) throw new Error('Missing visitor');
+    for (const style of Object.keys(SHOES) as ShoeName[]) {
       const out = new MeshBuilder();
-      shoes(out, body, weights, cut, 0, { x: 3, y: 5, w: 64, h: 64 }, 1, 0);
+      shoes(out, body, weights, SHOES[style], 0, { x: 3, y: 5, w: 64, h: 64 }, 1, 0);
       const { bone, position, weight } = out.done();
       for (const [size, legs] of sizes) {
-        const build = { ...MEDIUM, size, legs }, k = size * figure.height / 1.76;
-        const shoe = { high: ((name === 'man' ? 0.085 : 0.078) + cut.sole) * size, heel: 0.055 * k, ball: 0.135 * k, highTop: cut === SHOES.boot };
+        const build = { ...MEDIUM, size, legs };
+        const shoe = shoeOf({ ...guise, build, shoe: style });
         const leg = (name === 'man' ? 0.418 + 0.414 : 0.39 + 0.385) * size * legs;
         const skin = new Float32Array(SKIN + 4);
         check(shoe, leg, (pitch, toes, ankle, point) => {

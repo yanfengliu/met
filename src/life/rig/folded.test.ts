@@ -6,6 +6,7 @@ import { expect, it } from 'vitest';
 import { company } from '../cast/company.js';
 import { FACES } from '../cast/faces.js';
 import { shoeOf } from '../cast/guise.js';
+import { makeParts } from '../cast/parts.js';
 import { blank } from '../draw/doing.js';
 import type { Mesh } from '../draw/mesh.js';
 import { figureOf } from '../wear/figures.js';
@@ -65,7 +66,9 @@ function sleeve(mesh: Mesh, skin: Float32Array, side: 0 | 1): BufferGeometry {
     for (let j = v * 4; j < v * 4 + 4; j++) {
       const share = (mesh.weight[j] ?? 0) / 255, bone = mesh.bone[j] ?? 0;
       if (share === 0) continue;
-      if (bones.has(bone)) arm.add(v);
+      // Include the upper sleeve where the fingertips curl past the elbow.
+      // A small pull from the shoulder on the chest does not count.
+      if (bones.has(bone) || (bone === B.arm + side * RIGHT_ARM && share > 0.5)) arm.add(v);
       for (let c = 0; c < 3; c++) {
         const row = bone * 12 + c * 4;
         const at = x * (skin[row] ?? 0) + y * (skin[row + 1] ?? 0) + z * (skin[row + 2] ?? 0) + (skin[row + 3] ?? 0);
@@ -82,9 +85,22 @@ function sleeve(mesh: Mesh, skin: Float32Array, side: 0 | 1): BufferGeometry {
   return new BufferGeometry().setAttribute('position', new BufferAttribute(position, 3)).setIndex(faces);
 }
 
+/** The palm and fingers move rigidly with the hand. Skip the blend into
+ * the wrist so a near cuff cannot stand in for the fingers. */
+function handGap(arms: Mesh, skin: Float32Array, side: 0 | 1, opposite: MeshBVH): number {
+  const bone = B.hand + side * RIGHT_ARM, rows = skin.subarray(12 * bone, 12 * bone + 12);
+  const pose = new Matrix4().fromArray([...rows, 0, 0, 0, 1]).transpose(), point = new Vector3();
+  let nearest = Infinity;
+  for (let v = 0; v < arms.position.length / 3; v++) {
+    if (arms.bone[4 * v] !== bone || arms.weight[4 * v] !== 255) continue;
+    point.fromArray(arms.position, 3 * v).applyMatrix4(pose);
+    nearest = Math.min(nearest, opposite.closestPointToPoint(point)?.distance ?? Infinity);
+  }
+  return nearest;
+}
+
 it('keeps the folded trench coat sleeves clear of each other during speech', () => {
-  const { members } = company(), coat = makeTop('trenchW').part(0).meshes[0];
-  if (!coat) throw new Error('Missing near mesh for the trench coat');
+  const { members } = company(), coats = makeTop('trenchW').part(0).meshes;
   const rig = new Rig(figureOf('woman').body.figure), poser = new Poser(), skin = new Float32Array(SKIN);
   const d = blank(), identity = new Matrix4();
   d.stanceA = 'folded';
@@ -95,14 +111,27 @@ it('keeps the folded trench coat sleeves clear of each other during speech', () 
   for (const id of [118, 60, 119]) {
     const g = members[id]?.guise;
     if (!g?.parts.includes('top.trenchW')) throw new Error('Missing visitor in a trench coat');
+    const arms = g.parts.find((part) => part.startsWith('arms.'));
+    if (!arms) throw new Error('Missing arms for coat wearer');
+    const pair = makeParts([arms], () => 0).get(arms);
     for (const talk of [0, 0.85]) {
       d.talk = talk;
       poser.pose(rig, g.build, shoeOf(g), g.manner, d);
       rig.pose(poser.local, 0, poser.root[1] ?? 0, 0, g.build, skin, 0);
-      const left = new MeshBVH(sleeve(coat, skin, 0)), right = sleeve(coat, skin, 1);
-      right.boundsTree = new MeshBVH(right);
-      const where = `visitor ${String(id)}, speech ${String(talk)}`;
-      expect.soft(left.intersectsGeometry(right, identity), where).toBe(false);
+      for (const level of [0, 1]) {
+        const coat = coats[level], hands = pair?.meshes[level];
+        if (!coat || !hands) throw new Error('Missing sleeve or hand mesh');
+        const left = new MeshBVH(sleeve(coat, skin, 0)), cloth = sleeve(coat, skin, 1);
+        const right = new MeshBVH(cloth);
+        cloth.boundsTree = right;
+        const where = `visitor ${String(id)}, speech ${String(talk)}, detail ${String(level)}`;
+        expect.soft(left.intersectsGeometry(cloth, identity), where).toBe(false);
+        // A loose fold can show about a finger's width of air, even with
+        // the coarser mesh. Each hand must reach the opposite sleeve.
+        const limit = 0.02 * g.build.size;
+        expect.soft(handGap(hands, skin, 0, right), `left hand, ${where}`).toBeLessThan(limit);
+        expect.soft(handGap(hands, skin, 1, left), `right hand, ${where}`).toBeLessThan(limit);
+      }
     }
   }
 });
