@@ -1,5 +1,5 @@
 /** Check the relaxed fingertips and the surfaces of the gripping hand and phone in the build pose. */
-import { BufferAttribute, BufferGeometry, Line3, Matrix4, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Line3, Matrix4, Ray, Triangle, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { describe, expect, it } from 'vitest';
 import { MeshBuilder, type Mesh } from '../draw/mesh.js';
@@ -83,5 +83,92 @@ it.each(['man', 'woman'] as const)('leaves the relaxed right index a little more
     expect(right.reach - left.reach).toBeLessThan(8);
     expect(right.across - left.across).toBeGreaterThan(2);
     expect(right.across - left.across).toBeLessThan(5);
+  }
+});
+
+it.each(['man', 'woman'] as const)('rounds all four relaxed fingers over the middle joints of a %s', (name) => {
+  const { body, weights } = figureOf(name), size = name === 'man' ? 1 : 0.9;
+  for (const side of [0, 1] as const) {
+    const out = new MeshBuilder(), frame = handFrame(body, side);
+    hand(out, body, weights, side, GRIPS.relaxed, 0, 1);
+    const { position, index } = out.done(), count = position.length / 3, wrist = new Vector3(...frame.wrist);
+    const along = new Vector3(...frame.along), across = new Vector3(...frame.thumb), back = new Vector3(...frame.back);
+    const point = (i: number): Vector3 => new Vector3().fromArray(position, i * 3).sub(wrist).multiplyScalar(1000 / size);
+    const normals = new Map<number, Vector3>(), fingers = new Set<number>();
+    let worst = 0;
+    for (let i = 0; i < index.length; i += 3) {
+      const id = (j: number): number => index[i + (j % 3)] ?? 0;
+      const a = point(id(0)), normal = point(id(1)).sub(a).cross(point(id(2)).sub(a)).normalize();
+      for (let j = 0; j < 3; j++) {
+        const u = id(j), v = id(j + 1), p = point(u), q = point(v);
+        // Between palm and pads, compare faces across a finger, not around it.
+        if (Math.min(p.dot(along), q.dot(along)) < 105 || Math.min(p.dot(back), q.dot(back)) < -37) continue;
+        if (Math.abs(across.dot(q.clone().sub(p).normalize())) < 0.84) continue;
+        const other = normals.get(v * count + u);
+        if (!other) normals.set(u * count + v, normal);
+        else {
+          const centre = (p.dot(across) + q.dot(across)) / 2;
+          fingers.add(centre < -18 ? 0 : centre < 0 ? 1 : centre < 18 ? 2 : 3);
+          worst = Math.max(worst, normal.angleTo(other));
+        }
+      }
+    }
+    expect(fingers.size).toBe(4);
+    // A relaxed finger can bend 40 degrees, but no single ridge should take it all.
+    expect.soft(worst * 180 / Math.PI, 'turn over a knuckle in degrees').toBeLessThan(30);
+  }
+});
+
+it.each(['man', 'woman'] as const)('keeps the near palm and thumb web facing out on a relaxed hand of a %s', (name) => {
+  const { body, weights } = figureOf(name);
+  for (const side of [0, 1] as const) {
+    const out = new MeshBuilder();
+    hand(out, body, weights, side, GRIPS.relaxed, 0, 1);
+    const { position, index, normal } = out.done();
+    const at = (i: number): Vector3 => new Vector3().fromArray(position, (index[i] ?? 0) * 3);
+    const facing = (i: number): Vector3 => new Vector3().fromArray(normal, (index[i] ?? 0) * 4);
+    let least = Infinity;
+    for (let i = 0; i < index.length; i += 3) {
+      const a = at(i), face = at(i + 1).sub(a).cross(at(i + 2).sub(a)).normalize();
+      const shading = facing(i).add(facing(i + 1)).add(facing(i + 2)).normalize();
+      least = Math.min(least, face.dot(shading));
+    }
+    expect(index.length).toBeGreaterThan(0);
+    expect.soft(least, 'no face turns away from its shading normal').toBeGreaterThan(0);
+  }
+});
+
+it.each(['man', 'woman'] as const)('blends the relaxed %s palm into each knuckle without a shelf', (name) => {
+  const { body, weights } = figureOf(name), mm = name === 'man' ? 0.001 : 0.0009;
+  for (const side of [0, 1] as const) {
+    const out = new MeshBuilder(), frame = handFrame(body, side);
+    hand(out, body, weights, side, GRIPS.relaxed, 0, 1);
+    const { position, normal, index } = out.done();
+    const p = (i: number): Vector3 => new Vector3().fromArray(position, 3 * (index[i] ?? 0));
+    const n = (i: number): Vector3 => new Vector3().fromArray(normal, 4 * (index[i] ?? 0));
+    const faces = Array.from({ length: index.length / 3 }, (_, i) => new Triangle(p(i * 3), p(i * 3 + 1), p(i * 3 + 2)));
+    const wrist = new Vector3(...frame.wrist), along = new Vector3(...frame.along), across = new Vector3(...frame.thumb), back = new Vector3(...frame.back);
+    const ray = new Ray(new Vector3(), back.clone().negate()), hit = new Vector3();
+    // Look down at the exposed skin, one millimetre at a time, across the seam between palm and finger.
+    for (const [root, offset] of [[93, 28.5], [96, 8.5], [91, -11.5], [86, -29.5]] as const) {
+      let last: Vector3 | undefined, turn = 0;
+      for (let x = root - 10; x <= root + 12; x++) {
+        ray.origin.copy(wrist).addScaledVector(along, x * mm).addScaledVector(across, offset * mm).addScaledVector(back, 0.06);
+        let best = Infinity;
+        const facing = new Vector3();
+        for (const [i, triangle] of faces.entries()) {
+          if (!ray.intersectTriangle(triangle.a, triangle.b, triangle.c, false, hit)) continue;
+          const distance = ray.origin.distanceToSquared(hit);
+          if (distance >= best) continue;
+          best = distance;
+          triangle.getInterpolation(hit, n(i * 3), n(i * 3 + 1), n(i * 3 + 2), facing);
+        }
+        if (!facing.lengthSq()) throw new Error('Missing surface on the back of the hand');
+        if (last) turn = Math.max(turn, last.angleTo(facing));
+        last = facing;
+      }
+      // A radius of 8 mm turns the normal about 7 degrees per millimetre.
+      expect.soft(turn * 180 / Math.PI, `knuckle at ${String(offset)} mm`).toBeLessThan(8);
+    }
   }
 });

@@ -133,6 +133,9 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
   const ball: Bone = { a: root, b: joint, ra: 0.0165 * k, rb: 0.0114 * k };
   const thumbChain: Bone[] = [{ a: joint, b: mid, ra: 0.0114 * k, rb: 0.0098 * k }, { a: mid, b: tip, ra: 0.0101 * k, rb: 0.0078 * k }];
   flat.push(ball, { a: at(0.02, -0.022, -0.006), b: at(0.07, -0.026, -0.004), ra: 0.0125 * k, rb: 0.0105 * k }, { a: at(-0.03, 0, 0), b: at(0.012, 0, 0), ra: 0.021 * k, rb: 0.018 * k });
+  // The near palm resolves the gap behind the thumb. Give the relaxed hand
+  // a web of skin from the ball of the thumb to the index metacarpal.
+  if (free && every === 1) flat.push({ a: at(0.046, 0.032, -0.014), b: at(0.07, 0.026, -0.005), ra: 0.009 * k, rb: 0.006 * k });
   const all = [...flat, ...chains.flat(), ...thumbChain];
   /** Distance to the skin over the bones of the palm and one finger: neighbours touch but do not web together. */
   const skin = (p: V3, bones: readonly Bone[]): number => {
@@ -194,10 +197,30 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
         return arm > 0 ? mix(surface(p, way, bones), outline(p, way), arm) : surface(p, way, bones);
       }));
     }
+    // Three rings per bone in a close view. Round only the joints beyond
+    // the palm. Drawing in the first knuckle exposes the palm's edge.
+    // Keep the occlusion samples on the original surface of the finger.
+    const soften = free && finger && every === 1;
+    const rounded = soften ? grid.map((ring, i) => {
+      if (i <= 3 || i % 3 !== 0 || i >= line.length - 1) return ring;
+      return ring.map((p, j) => {
+        const a = grid[i - 1]?.[j], b = grid[i + 1]?.[j];
+        if (!a || !b) return p;
+        const left = Math.hypot(...sub(a, p)), right = Math.hypot(...sub(b, p));
+        return mix(p, mix(a, b, left / (left + right)), 0.48);
+      });
+    }) : grid;
     addGrid(out, {
-      rows, cols, closed: true, flip: true, slot: SLOT.skin, sheet: layer, position: (i, j) => grid[i]?.[j] ?? wrist,
+      rows, cols, closed: true, flip: true, slot: SLOT.skin, sheet: layer, position: (i, j) => rounded[i]?.[j] ?? wrist,
       normal: (i, j) => {
         const p = grid[i]?.[j] ?? wrist, n = facing(p, bones), arm = cuff ? 1 - smooth(CUFF * k, 0.03 * k, dot(sub(p, wrist), along)) : 0;
+        if (soften && i > 4 && i < line.length - 1) {
+          const a = rounded[i - 1]?.[j], b = rounded[i + 1]?.[j];
+          if (a && b) {
+            const tangent = unit(sub(b, a));
+            return unit(add(n, tangent, -0.8 * dot(n, tangent)));
+          }
+        }
         if (arm <= 0) return n;
         fore.hit(...p, hit);
         return unit(mix(n, [hit.nx, hit.ny, hit.nz], arm));
