@@ -168,15 +168,15 @@ const SPOTS: readonly Spot[] = [
   spot(OUTSIDE, 'view', -29.9, 13.2, [[-38.5, 1, 13.3]], 2),
   spot(OUTSIDE, 'view', 29.9, 12.4, [[38.5, 1, 13.3]], 2),
   ...([[-6.6, 6.3], [6.6, 5.9], [-10.3, 7.4], [10.2, 7.2], [-3.2, 5.1], [3.7, 7.7]] as const).map(([x, z], i): Spot => ({ ...spot(OUTSIDE, i % 3 === 1 ? 'talk' : 'view', x, z, i % 2 === 0 ? FRONT_SIGHTS : AVENUE_SIGHTS), high: true })),
-  ...([[-5.2, -12.9], [5.6, -21.9], [-15.2, -15.2], [-20.3, -20.9], [20.4, -13.9], [-5.9, -19.8], [-10.4, -17], [3.4, -11.3], [-2.8, -10.4], [-26.6, -14.1], [25.4, -14.9], [6.3, -14.9], [13.4, -19.2]] as const).map(([x, z]) => spot(HALL, 'view', x, z, DOMES)),
+  ...([[-5.2, -12.9], [5.6, -21.9], [-15.2, -15.2], [-20.3, -20.9], [20.4, -13.9], [-5.9, -19.8], [-10.4, -17], [3.4, -11.3], [14.3, -22.15], [-26.6, -14.1], [-22.3, -16.4], [6.3, -14.9], [13.1, -19.7]] as const).map(([x, z]) => spot(HALL, 'view', x, z, DOMES)),
   spot(HALL, 'view', 9.7, -15.3, [[KING.back - 0.6, MAIN_FLOOR_Y + 3, NAVE_MID_Z]]),
   ...([[-8.3, -13.2], [8.4, -13.1], [-8.5, -22], [8.3, -22.1]] as const).map(([x, z]) => spot(HALL, 'flowers', x, z, [[x < 0 ? -8.64 : 8.64, 6.6, z > NAVE_MID_Z ? EAST.z - PIER.proud : WEST.z + PIER.proud]], 2)),
-  ...([[-11.9, -19.8], [11.8, -13.6], [18.9, -21.4], [-18.3, -11.9], [6.2, -29.2], [-6.1, -28.6], [-22.3, -16.4], [22.4, -18.8], [-6.7, -15.6], [4.4, -13.1], [-13.9, -22.5]] as const).map(([x, z]) => spot(HALL, 'talk', x, z, DOMES, 4)),
+  ...([[-11.9, -19.8], [11.8, -13.6], [18.9, -21.4], [-18.3, -11.9], [15.9, -21.3], [-6.1, -28.6], [11.8, -21.1], [22.4, -18.8], [-6.7, -15.6], [4.4, -13.1], [8.7, -16.6]] as const).map(([x, z]) => spot(HALL, 'talk', x, z, DOMES, 4)),
   // At the counter's other faces, and at three of the five ticket machines.
   ...([[-1, 0], [-0.71, 0.71], [-0.71, -0.71], [0, -1], [0.71, -0.71]] as const).map(([x, z]) => spot(HALL, 'counter', x * 3.47, NAVE_MID_Z + z * 3.47, [[x * 1.4, MAIN_FLOOR_Y + 1.55, NAVE_MID_Z + z * 1.4], [x * 2.6, MAIN_FLOOR_Y + 1.1, NAVE_MID_Z + z * 2.6]], 2)),
   ...[0, 2, 4].map(kioskX).map((x) => spot(HALL, 'ticket', x, TICKETS.line, [[x, MAIN_FLOOR_Y + 1.42, WEST.z + 0.2]], 2)),
-  ...([[4.3, -6.5], [-4.6, -6.2], [-13.4, -5.9], [15.8, -6.2], [-3.9, -23.4], [2.8, -8.2], [-3.1, -7.9], [10.9, -22.7]] as const).map(([x, z]) => spot(HALL, 'map', x, z, DOMES, 2)),
-  ...([[33.2, -17.6], [-33.3, -17.3], [15.9, -35.2], [-15.9, -35.1], [23.6, -29.2], [-23.9, -29.4], [28.9, -29.4], [-13.2, -29.6]] as const).map(([x, z]) => spot(HALL, 'far', x, z, [[Math.sign(x) * 38, 5.4, z - 4], [x, 5.6, -40]], 3)),
+  ...([[4.3, -6.5], [-4.6, -6.2], [5.2, -16.1], [15.8, -6.2], [-3.9, -23.4], [2.8, -8.2], [-3.1, -7.9], [10.9, -22.7]] as const).map(([x, z]) => spot(HALL, 'map', x, z, DOMES, 2)),
+  ...([[33.2, -17.6], [-33.3, -17.3], [15.9, -35.2], [-15.9, -35.1], [27.9, -14.7], [-23.9, -29.4], [28.9, -29.4], [-13.2, -29.6]] as const).map(([x, z]) => spot(HALL, 'far', x, z, [[Math.sign(x) * 38, 5.4, z - 4], [x, 5.6, -40]], 3)),
 ];
 
 export function museumPlan(): Plan {
@@ -190,8 +190,12 @@ export function museumPlan(): Plan {
     seats: stepSeats(FRONT.treads),
     benches: benchSeats(),
     seatFloor: OUTSIDE,
-    // North of the desk, along the nave.
-    line: Array.from({ length: 7 }, (_, i) => ({ x: 3.42 + i * 0.82, z: NAVE_MID_Z + 0.16 * Math.sin(i * 1.9), yaw: -Math.PI / 2 })),
+    // People arrive from the ticket machines on the west. Let the line turn
+    // back that way, leaving the path from the king to the desk open (P1).
+    line: Array.from({ length: 7 }, (_, i) => {
+      const turn = 0.2 * i, radius = 4.3;
+      return { x: 3.42 + radius * Math.sin(turn), z: NAVE_MID_Z - radius * (1 - Math.cos(turn)), yaw: turn - Math.PI / 2 };
+    }),
     lineFloor: HALL,
     staff: [{ x: 1.5, z: NAVE_MID_Z + 0.05, yaw: Math.PI / 2 }, { x: -0.35, z: NAVE_MID_Z + 1.48, yaw: -0.2 }],
     ends: [{ x: -FAR_X, z0: 21.6, z1: 27.4 }, { x: FAR_X, z0: 21.6, z1: 27.4 }],

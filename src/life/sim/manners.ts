@@ -22,7 +22,7 @@ const ARMS: Readonly<Record<Act, readonly (Stance | undefined)[]>> = {
   pose: [undefined, 'hip', 'strap', undefined],
   talk: ['pocket', undefined, 'strap', 'folded', undefined, 'pockets', 'cup'],
   serve: [undefined, 'front'],
-  wait: ['phone', undefined, 'pockets', 'hip', 'folded', 'front', 'phoneTwo'],
+  wait: ['phone', 'folded', undefined, 'pockets', 'phoneTwo', 'hip', 'behind', 'strap', 'front'],
   touch: ['touch'],
   kneel: ['kneel'],
 };
