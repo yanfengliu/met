@@ -3,7 +3,7 @@
 Status: active
 Owner: Codex on main, continuing Claude's work
 Created: 2026-12-22
-Updated: 2026-12-28
+Updated: 2026-12-29
 
 ## Problem and outcome
 
@@ -390,7 +390,13 @@ At 68bccc9 all 1,936 unit checks, type checking, lint and the production build p
 
 ## Outcome
 
-The published version is 8fbe2b3. At 4dc28e8 all 1,943 unit checks, type checking, lint and the build passed. Four browser checks timed out and the entrance had seven changed pixels. The four passed on a second run but a neighbouring view timed out. With the two lighting changes at 05eb785 both opening tests passed three times. Repeat the whole gate before pushing. The daylit arch and the first usable frame still miss their original targets.
+The [published museum](https://yanfengliu.github.io/met/) is at `6be3f63`. The complete check passed all 1,987 unit tests and 187 browser tests in one run. The entrance kept its first picture as the rest of the rooms arrived. The build and deployment passed on GitHub. [Review 24](reviews/24_implementation.md) records the room and material corrections, the measured frame times and the check of all 57 pictures. The arch and time to first picture still missed their first targets.
+
+### Hands and seated visitors
+
+A quick handoff between poses left a child’s shoulder leaning over the knees after the hands had returned to the lap. In Chrome open `?shot=1&seed=31&life=1&step=270&cam=-10.936,2.357,15.439,-12.102,2.067,14.628`. At `fc7c4fd` the elbow clears the shorts on that turn. At `0719a65` the thumb and finger joints are rounder in the close view of the steps. The other controls cover hair under a sun hat, hair outside a pack and the print around a canvas bag.
+
+The same seed and step give a repeatable run in the same engine. The Chrome and Node builds reached different arm motions later in the minute. For a picture of a particular turn, use the pose and crowd digest of that browser. The check in `tmp/delivery/chron142/replay.mjs` reproduced all thirteen sampled Chrome digests.
 
 ## Resuming
 

@@ -18,6 +18,8 @@ The outline of an elbow can look square even though the hand reaches the right p
 
 The next pass found a different failure in close conversation. A change of gaze kept the old direction but could drop the old convergence in a single frame. The test now checks the eye positions through a turn, a pause and a restart. Finger contact tests cover the relaxed hand and the grip separately. A tenth item of clothing could also disappear at the last drawing slot. Check a visitor with sunglasses and hair from both sides of a change of distance. See [the close views](../work/36_first-steps-inside/reviews/19_implementation.md).
 
+A child’s elbow passed through the shorts when two seated poses overlapped. The back kept the old lean after the arms had completed the new pose. Check `rig/clasp.test.ts` for a change from leaning on the knees to both hands in the lap. At seed 31 and step 270 on the stairs, watch the outside of the left knee. Compare with the nearby frames on each side. In `body/grip.test.ts`, follow the skin over the back of the relaxed hand a millimetre at a time. Rounding the root of a finger can expose a step between it and the palm.
+
 ## Five granite stands could be drawn as plaster (2026-12-28)
 
 Eight plaster stands and five granite stands asked for the same program with two different shaders. The one the camera or the opening requested first won. In the ordinary opening this left the base of the Milmore Memorial and the stand of *Ruth Gleaning* with almost flat faces. The stand shader now chooses the finish from the material. The indoor granite has its grain, without the joints or weathering of the front steps.
