@@ -31,9 +31,9 @@ const FREE_RIGHT: Grip['fingers'] = [[29, 39, 17], [32, 42, 19], [34, 43, 22], [
 /** Round a cup, and flat behind a folder with the thumb over its edge. */
 export const ROUND: Grip = { fingers: [[30, 46, 26], [32, 48, 28], [33, 50, 28], [34, 52, 30]], thumb: [62, 14, 30] };
 export const FLAT: Grip = { fingers: [[10, 22, 38], [12, 24, 40], [13, 26, 42], [15, 30, 44]], thumb: [8, -22, 6] };
-/** Two fingers curl around the far edge, the shorter ones support the back. The same handset takes up more of a smaller hand. */
-const PHONE: Grip = { fingers: [[4.5, 8.5, 20], [1, 34, 66], [1, 38, 57], [4, 12, 25]], thumb: [13, -20, -24] };
-const SMALL_HAND: Grip['fingers'] = [[2, 9, 15], [3, 20, 65], [1, 29, 56], [3, 10, 15]];
+/** The index supports the back. The other three fingers curl round the far rim at different heights. */
+const PHONE: Grip = { fingers: [[4.5, 8.5, 20], [1, 34, 66], [1, 38, 57], [6, 23, 52]], thumb: [13, -20, -24] };
+const SMALL_HAND: Grip['fingers'] = [[2, 9, 15], [3, 20, 65], [1, 29, 56], [5, 23, 52]];
 /** A loose index finger for reaching a ticket button. With the phone in the right hand the left one taps. */
 const TAP: Grip = { fingers: [[9, 17, 10], [36, 51, 23], [40, 52, 25], [42, 55, 27]], thumb: [32, 9, 15] };
 export const GRIPS = { relaxed: RELAXED, round: ROUND, flat: FLAT, phone: PHONE, tap: TAP, tapLeft: PHONE } as const;
@@ -106,7 +106,10 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
       turn += ((fingers[i]?.[n] ?? 0) * Math.PI) / 180;
       // Fingers curl toward the palm and close up toward the middle one.
       const d = unit(add(add([0, 0, 0], along, Math.cos(turn)), back, -Math.sin(turn)));
-      const drift = free ? f.drift * (n + 1) : -Math.sign(f.across) * 0.0017 * (n + 1) * (i === 0 || i === 3 ? 1 : 0.4);
+      // Spread the little finger down the case. The same case reaches farther across a smaller hand.
+      const low = grip === PHONE && i === 3;
+      const fan = low ? (k < 1 ? -0.0021 : -0.0004) : -Math.sign(f.across) * 0.0017 * (i === 0 || i === 3 ? 1 : 0.4);
+      const drift = (free ? f.drift : fan) * (n + 1);
       const q = add(add(p, d, l * k * span), thumb, drift * k);
       const r = f.thick * k * (1 - 0.09 * n);
       // The first grows out of the knuckle as thick as that is; the middle joints are the thickest places after it.
@@ -175,7 +178,7 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
   const tube = (line: readonly V3[], cols: number, bones: readonly Bone[], closing: boolean, cuff = false, finger = false): void => {
     const rows = line.length + (closing ? 2 : 0);
     // Carry the nail around the bend. Projecting the back of the hand onto a finger flips it past a right angle.
-    const axis = free && finger && bones[0] !== ball ? cross(along, back) : undefined;
+    const axis = (free || grip === PHONE) && finger && bones[0] !== ball ? cross(along, back) : undefined;
     const grid: V3[][] = [];
     for (let i = 0; i < rows; i++) {
       const j = Math.min(line.length - 1, i), p = line[j] ?? wrist, a = line[Math.max(0, j - 1)] ?? p, b = line[Math.min(line.length - 1, j + 1)] ?? p;

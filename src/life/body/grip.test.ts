@@ -23,6 +23,7 @@ describe.each(['man', 'woman'] as const)('phone grip, %s', (name) => {
     const { along, thumb, back } = handFrame(body, 1);
     const centre = new Vector3(...readingPoint('phone', body)), normal = new Vector3(...back).negate();
     const wide = new Vector3(...along).multiplyScalar(0.8).addScaledVector(new Vector3(...thumb), -0.6);
+    const tall = new Vector3(...along).multiplyScalar(0.6).addScaledVector(new Vector3(...thumb), 0.8);
     expect(GRIPS.tapLeft).toBe(GRIPS.phone);
     for (const [level, every] of [1, 2, 4].entries()) {
       const device = phone[level];
@@ -36,17 +37,22 @@ describe.each(['man', 'woman'] as const)('phone grip, %s', (name) => {
         const p = segment.start.clone().sub(centre);
         expect(cuts, `detail ${String(every)}, ${part === glass ? 'glass' : 'case'} at ${String(p.dot(wide))} across, ${String(p.dot(normal))} out`).toBe(false);
       }
-      if (every !== 1) continue;
+      if (every === 4) continue;
       const p = new Vector3(), delta = new Vector3();
-      let pad = Infinity, rim = Infinity, support = Infinity;
+      let pad = Infinity, rim = Infinity, support = Infinity, little = Infinity;
       for (let i = 0; i < skin.position.length; i += 3) {
         p.fromArray(skin.position, i);
         delta.subVectors(p, centre);
         const x = delta.dot(wide), z = delta.dot(normal);
+        // The ring finger crosses the rim near the middle. The little finger must catch it lower down.
+        if (x > 0.034 && delta.dot(tall) < -0.013 && z > -0.0045 && z < 0.0065) little = Math.min(little, shell.closestPointToPoint(p)?.distance ?? Infinity);
+        if (every !== 1) continue;
         if (x < 0 && x > -0.026 && z > 0.004) pad = Math.min(pad, glass.closestPointToPoint(p)?.distance ?? Infinity);
         if (x >= 0.036 && Math.abs(z) < 0.005) rim = Math.min(rim, shell.closestPointToPoint(p)?.distance ?? Infinity);
         if (Math.abs(x) < 0.032 && z < -0.004) support = Math.min(support, shell.closestPointToPoint(p)?.distance ?? Infinity);
       }
+      expect(little, 'little finger at the lower rim').toBeLessThan(0.003);
+      if (every !== 1) continue;
       expect(pad).toBeLessThan(0.002);
       expect(rim).toBeLessThan(0.004);
       expect(support).toBeLessThan(0.004);

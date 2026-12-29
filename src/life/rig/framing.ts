@@ -60,12 +60,12 @@ export function framePhone(world: Float32Array, place: Float32Array, local: Floa
   const left = axis(...support, s, c, up, ahead), right = axis(...RIGHT, s, c, up, ahead);
   // Reach a little farther when the left arm stays down. During a change of grip that arm follows just the reading pose.
   const steady = d.oneHand ? read : hold;
-  let distance = (0.445 - taking * (d.oneHand ? -0.022 : 0.066)) * scale;
+  let distance = (0.445 - taking * (d.oneHand ? -0.022 : 0.086)) * scale;
   for (const side of [0, 1] as const) {
     const p = (B.arm + side * RIGHT_ARM) * 3, wrist = side === 0 ? left : right;
     if (side === 0 && steady === 0) continue;
     const x = ox + k * wrist[0] - (place[p] ?? 0), y = oy + k * wrist[1] - (place[p + 1] ?? 0), z = oz + k * wrist[2] - (place[p + 2] ?? 0);
-    const along = x * fx + y * fy + z * fz, reach = (upper + fore) * 0.978;
+    const along = x * fx + y * fy + z * fz, reach = (upper + fore) * (0.978 - (d.oneHand ? 0.043 * camera : 0));
     const limit = Math.sqrt(Math.max(0, reach * reach - x * x - y * y - z * z + along * along)) - along;
     distance += Math.min(0, limit - distance) * (side === 0 ? steady / hold : 1);
   }
