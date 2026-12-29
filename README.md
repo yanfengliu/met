@@ -33,17 +33,17 @@ npm run dev
 
 The dev server listens on `http://127.0.0.1:5310/`. Set `MET_PORT` to a whole number from 1024 to 65535 to use another port. The server fails instead of moving to the next port when its port is taken, so a client never reaches another worktree's server.
 
+To try a fresh production build, stop the dev server and run `npm run build` followed by `npm run preview`. Preview serves `dist/` at the same address and respects `MET_PORT`. Both pages use relative URLs so you can host the built site under any path.
+
 To start at the landing, visit [the entrance in walk mode](http://127.0.0.1:5310/?walk=1&spawn=0,3.63,6.45,0,5.54,-1.65). Walk forward with **W**, look at the middle doors, press **E** and continue to the flower urn. Turn around to see Fifth Avenue.
 
 For the same starting view as the film, open [the filmed entrance](http://127.0.0.1:5310/?walk=1&noui=1&spawn=0,3.63,6.45,0,5.54,-1.65&seed=71629) at 1600 × 900. The controls are hidden and the crowd uses seed 71629. **R** restarts the museum clock. Reload the link to return the walker and doors to their starting positions.
 
-Stop the dev server first or choose a separate `MET_PORT` for the recorder. With Chrome installed, `npm run visit` builds the production site and records a 14-second walk from the front steps to the central dome. It compares the same keys and drags at 60 and 30 steps a second. Further runs leave the doors shut, hold the exposure, let the eye adjust instantly, change the crowd or keep the walker still.
+Stop the dev or preview server first or choose a separate `MET_PORT` for the recorder. With Chrome installed, `npm run visit` builds the production site and records a 14-second walk from the front steps to the central dome. It compares the same keys and drags at 60 and 30 steps a second. Further runs leave the doors shut, hold the exposure, let the eye adjust instantly, change the crowd or keep the walker still.
 
-Open `output/visit/index.html` for the film. See `output/visit/visit.json` for the timed inputs, frame statistics and check results. `visit-frames.json` gives the individual moving-frame intervals on either side of the doors. The same folder holds full-size stills, camera poses, exposures and door angles. `npm run visit -- --seed=9509 --out=output/another-visit` exchanges the two crowds and keeps the first film.
+Open `output/visit/index.html` for the film. See `output/visit/visit.json` for the timed inputs, frame statistics and check results. `visit-frames.json` gives the individual moving-frame intervals on either side of the doors. If a timing check fails, the recorder writes the film and results before exiting with status 1. The same folder holds full-size stills, camera poses, exposures and door angles. `npm run visit -- --seed=9509 --out=output/another-visit` exchanges the two crowds and keeps the first film.
 
 The opening view faces the Fifth Avenue entrance. You can steer as soon as it appears. Visitors and rooms behind the front may take a few more seconds to load. If you choose a view during this time, the page shows “Preparing this view…” until the room is ready. Press **Esc** to cancel.
-
-`npm run build` writes both pages to `dist/` with relative URLs, so the built site can be served from any path. `npm run preview` serves `dist/` on the same port.
 
 ## Controls
 
@@ -211,6 +211,8 @@ The list is in `src/build/chapters.ts`. `src/build/sequence.ts` composes each ch
 ## Checks
 
 `npm run verify` runs unit tests, type checking, lint, the site build and Playwright on installed Chrome. `npm run budgets` enforces timing limits. `npm run shots` and `npm run sweep` capture fixed and random views. [AGENTS.md](AGENTS.md) lists the gates and reproduction settings.
+
+To compare the museum’s daylight with an independent render of the same surfaces in Blender Cycles, run `npm run light:reference -- --out=tmp/light-reference`. This check needs Blender. Add `--blender=<exe>` to select an installation outside Program Files.
 
 ## Where things are
 

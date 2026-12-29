@@ -119,11 +119,11 @@ export class ViewMenu {
     this.cutValue = el('output', { testid: 'cut-value', attrs: { 'aria-label': 'Section cut height' } });
     panel.appendChild(el('div', { className: 'met-row' }, [this.cutToggle, this.cutSlider, this.cutValue]));
     panel.appendChild(el('h2', { text: 'Time' }));
-    this.hold = button('Hold everything still (P)', 'time-hold', () => { actions.holdTime(); }, { text: 'Hold', className: 'met-button' });
+    this.hold = button('Pause or resume the museum clock (P)', 'time-hold', () => { actions.holdTime(); }, { text: 'Hold', className: 'met-button' });
     panel.appendChild(el('div', { className: 'met-row' }, [
       this.hold,
-      button('Move by a sixtieth of a second (.)', 'time-step', () => { actions.stepTime(); }, { text: 'Step', className: 'met-button' }),
-      button('Start again (R)', 'time-restart', () => { actions.restartTime(); }, { text: 'Again', className: 'met-button' }),
+      button('Pause and advance the museum clock by 1/60 s (.)', 'time-step', () => { actions.stepTime(); }, { text: 'Step', className: 'met-button' }),
+      button('Restart the museum clock (R)', 'time-restart', () => { actions.restartTime(); }, { text: 'Again', className: 'met-button' }),
     ]));
     this.sync(initial);
   }
