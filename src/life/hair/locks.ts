@@ -51,6 +51,23 @@ export function field(seed: number, u: number, v: number, n: number): number {
   return (chance(seed, left, j) * (1 - p) + chance(seed, right, j) * p) * (1 - q) + (chance(seed, left, j + 1) * (1 - p) + chance(seed, right, j + 1) * p) * q;
 }
 
+/** Spacing the knots of noise wider than a texel means many samples use
+ * the same four numbers. Draw each knot once. Repeat column zero at the
+ * right, so a pair of neighbours is adjacent even across the seam. */
+function cachedField(seed: number, n: number, rows: number): (u: number, v: number) => number {
+  const width = n + 1, values = new Float64Array(width * (Math.ceil(rows) + 2));
+  for (let j = 0; j * width < values.length; j++) {
+    for (let i = 0; i <= n; i++) values[j * width + i] = chance(seed, i % n, j);
+  }
+  return (u, v) => {
+    if (v < 0 || v > rows) return field(seed, u, v, n);
+    const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, p = a * a * (3 - 2 * a), q = b * b * (3 - 2 * b);
+    const here = j * width + (i >= 0 && i < n ? i : ((i % n) + n) % n);
+    const below = here + width;
+    return ((values[here] ?? 0) * (1 - p) + (values[here + 1] ?? 0) * p) * (1 - q) + ((values[below] ?? 0) * (1 - p) + (values[below + 1] ?? 0) * p) * q;
+  };
+}
+
 /** Distance to the nearest of a scatter of points, one in each cell: 0 on it, about 1 between them. */
 function beads(seed: number, u: number, v: number, n: number): number {
   const i = Math.floor(u), j = Math.floor(v);
@@ -67,6 +84,11 @@ function beads(seed: number, u: number, v: number, n: number): number {
 export function strands(locks: Locks, seed: number, girth: number, length: number): (v: number, turn: number, into: Strand) => Strand {
   const n = (wide: number): number => Math.max(3, Math.round(girth / wide));
   const broad = n(locks.wide * 1.4), mid = n(locks.wide * 0.52), fine = n(2.4), warp = n(locks.wide * 3.1), curls = n(locks.curl ?? 9);
+  // Short cuts already vary over only a few centimetres.
+  const wisps = locks.long >= 80 && locks.curl === undefined ? n(1.3) : 0;
+  const runs = length / locks.long;
+  const sway = cachedField(seed + 1, warp, runs * 0.7), groups = cachedField(seed + 2, broad, runs * 0.78);
+  const splits = cachedField(seed + 3, mid, runs + 0.31), tips = cachedField(seed + 4, fine, runs * 1.45);
   // Each atlas column has one end. A moving crease used to cut a second
   // hole in the same lock and leave an isolated tip on the forehead.
   const ends = new Map<number, number>();
@@ -90,13 +112,22 @@ export function strands(locks: Locks, seed: number, girth: number, length: numbe
     // The large bends carry the smaller locks with them. Neighbours part and
     // reunite, and the fine strands run a little across the edge of a lock.
     const s = v * length, run = s / locks.long, round = turn + 0.5;
-    const bend = field(seed + 1, round * warp, run * 0.7, warp) - 0.5;
+    const bend = sway(round * warp, run * 0.7) - 0.5;
     const at = round + ((locks.lean?.(v, turn) ?? 0) + bend * locks.wide * 0.92) / girth;
-    const a = field(seed + 2, at * broad, run * 0.78, broad);
-    const b = field(seed + 3, at * mid + 0.65 * a, run + 0.31, mid);
-    const c = field(seed + 4, at * fine + 0.72 * b + 0.42 * a, run * 1.45, fine);
-    const groove = 1 - step(0.01, 0.25, Math.abs(b - 0.44));
-    if (locks.curl === undefined) into.high = 0.31 + 0.34 * a + 0.19 * b + 0.16 * c - 0.27 * groove;
+    const a = groups(at * broad, run * 0.78);
+    const b = splits(at * mid + 0.65 * a, run + 0.31);
+    const c = tips(at * fine + 0.72 * b + 0.42 * a, run * 1.45);
+    // Wisps cross a long lock by a few millimetres then disappear into it.
+    // Keep the original fine strands (c) for the outline and exposed scalp.
+    let fibre = c, groove = 1 - step(0.01, 0.25, Math.abs(b - 0.44));
+    if (wisps > 0) {
+      const wave = 6 * (field(seed + 8, at * warp, s / 16 + 1.25 * a, warp) - 0.5);
+      const wisp = field(seed + 9, at * wisps + wave, s / 19 + bend, wisps);
+      fibre = Math.max(0, Math.min(1, 0.5 + 0.6 * (c - 0.5) + 0.8 * (wisp - 0.5)));
+      // Soften the channels between locks around their mean depth.
+      groove += 0.36 * (0.37 - groove);
+    }
+    if (locks.curl === undefined) into.high = 0.31 + 0.34 * a + 0.19 * b + 0.16 * fibre - 0.27 * groove;
     else into.high = 1 - 0.75 * beads(seed + 2, at * curls, s / locks.curl, curls) - 0.25 * beads(seed + 3, at * curls * 2, (s * 2) / locks.curl, curls * 2);
     const left = locks.fray > 0 ? endOf(turn) - s : length;
     // Count from the actual end of each lock, so a clipped line of roots
@@ -106,8 +137,8 @@ export function strands(locks: Locks, seed: number, girth: number, length: numbe
     const side = Math.abs(turn);
     const temple = left < 8 && locks.edge !== undefined ? step(0.145, 0.208, side) * (1 - step(0.28, 0.323, side)) : 0;
     const root = Math.max(temple, locks.edge ?? 0) * (1 - step(0, 8, left));
-    into.tone = Math.min(1, Math.max(0, 0.17 * v + 0.57 * c + 0.22 * b - 0.08 * groove - 0.27 * root));
-    into.shade = 0.64 + 0.34 * into.high + 0.08 * (c - 0.5);
+    into.tone = Math.min(1, Math.max(0, 0.17 * v + 0.57 * fibre + 0.22 * b - 0.08 * groove - 0.27 * root));
+    into.shade = 0.64 + 0.34 * into.high + 0.08 * (fibre - 0.5);
     into.own = c;
     const part = Math.max(locks.parting?.(v, turn) ?? 0, root * (0.21 + 0.45 * (1 - c)));
     into.high *= 1 - part;

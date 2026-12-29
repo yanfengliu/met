@@ -217,6 +217,26 @@ describe('visitor hair', () => {
     }
   });
 
+  it('shows fine strands crossing the long locks while keeping the direction of the cut', () => {
+    for (const [style, length] of [[HAIR.bob, 240], [HAIR.long, 420], [HAIR.wavy, 360], [HAIR.bun, 210], [HAIR.ponytail, 210], [HAIR.plaits, 205]] as const) {
+      const [shell] = shells(style);
+      if (!shell) throw Error('Missing hair');
+      const read = strands(shell.locks, style.seed, 525, length), s = sample();
+      // Two millimetres span about two texels. A fine group should stray
+      // a fraction of its width in that distance. An unchanged stripe has
+      // almost no contrast along it. Random dots have as much as across it.
+      let along = 0, across = 0;
+      for (let i = 2; i <= 7; i++) for (let j = -100; j <= 100; j++) {
+        const v = i / 10, turn = j / 240, tone = read(v, turn, s).tone;
+        along += (read(v + 2 / length, turn, s).tone - tone) ** 2;
+        across += (read(v, turn + 2 / 525, s).tone - tone) ** 2;
+      }
+      const contrast = Math.sqrt(along / across);
+      expect(contrast).toBeGreaterThan(0.15);
+      expect(contrast).toBeLessThan(0.6);
+    }
+  });
+
   it('carries the same locks around the back of the head across the atlas seam', () => {
     for (const style of Object.values(HAIR)) {
       for (const [layer, shell] of shells(style).entries()) {
