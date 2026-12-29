@@ -72,7 +72,9 @@ const read = /* glsl */ `
 const colour = /* glsl */ `
   // What is printed on a fold's back stands nearer the eye than the cloth's plane, so the fold bends it.
   vec3 toEye = inverseTransformDirection(normalize(vViewPosition), viewMatrix);
-  vec2 p = m + (back ? 0. : 1.) * lift * toEye.xy / max(.25, toEye.z);
+  // On the narrow red folds a grazing ray can cross a stroke twice. Limit its shift to the height of the fold.
+  float incidence = which == 0 ? 1. : max(.25, toEye.z);
+  vec2 p = m + (back ? 0. : 1.) * lift * toEye.xy / incidence;
   vec3 dye = vec3(.35, .008, .009);
   if (which > 0) {
     vec4 crop = which == 1 ? ${vec4(PRINTS[0].crop)} : ${vec4(PRINTS[1].crop)};
