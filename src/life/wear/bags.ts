@@ -27,6 +27,7 @@ interface Worn {
   readonly body: Body;
   readonly weights: Weights;
   readonly cloth: Solid;
+  readonly jacket: boolean;
   /** Size against a man's. */
   readonly k: number;
 }
@@ -110,6 +111,10 @@ const backpack: Shape = (w) => {
   let back = 0;
   for (const x of [-0.08, 0, 0.08]) for (let i = 0; i <= 8; i++) back = Math.min(back, meet(cloth, [x * k, low + ((top - low) * (0.35 + 0.6 * i)) / 8, -0.36], Z, 0.002)[2]);
   const deep = 0.068 * k, c: V3 = [0, middle, back - deep + 0.012];
+  // A jacket's folded collar goes on after the yoke settles. Ease the padded
+  // strap over it at the shoulder and let it return to the cloth on either side.
+  const across = ([x, y, z]: V3): number => w.jacket && y > body.armpit + 0.08 * k
+    ? Math.sign(x) * 0.008 * k * smooth(0.06 * k, 0, Math.abs(z + 0.018 * k)) : 0;
   const straps = [1, -1].map((s) => {
     const over = shoulderAt(w, s * 0.093), stops: Stop[] = [
       { p: [s * 0.062 * k, top - 0.03, back + 0.006] }, { p: [s * 0.085 * k, over[1] + 0.012, over[2] - 0.06] }, { p: over, pin: true },
@@ -153,7 +158,7 @@ const backpack: Shape = (w) => {
     }
     for (const { line, buckle } of straps) {
       const end = buckle / (line.length - 1), narrow = (t: number): number => smooth(end, end + 0.04, t);
-      band(out, line, cloth, { half: (t) => (0.0235 - 0.012 * narrow(t)) * k, thick: (t) => 0.009 - 0.006 * narrow(t), slot: SLOT.bag, hold: along(w, B.bag, 0.12) }, every);
+      band(out, line, cloth, { across, half: (t) => (0.0235 - 0.012 * narrow(t)) * k, thick: (t) => 0.009 - 0.006 * narrow(t), slot: SLOT.bag, hold: along(w, B.bag, 0.12) }, every);
       if (every === 1) slider(out, line, buckle, w);
     }
     if (every === 4) return;
@@ -281,7 +286,7 @@ export function bagPart(name: BagName, body: Body, weights: Weights, hung: Hung)
   const n = facingsOf(hung.garment, hung.x), worn = new Over(hung.x, n, [...hung.yoke.ids, ...hung.trunk.ids]);
   // Below a hem that is tucked in, a bag lies on the hips and whatever covers them; between an open jacket's edges on the shirt.
   const hem = Math.min(...Array.from(hung.trunk.ids, (i) => hung.x[i * 3 + 1] ?? 0)) + 0.012, cloth = any([worn, grown(body.trunk, (_x, y) => (y < hem ? 0.02 : 0.008))]);
-  const make = SHAPES[name]({ body, weights, cloth, k: body.figure === MAN ? 1 : 0.93 });
+  const make = SHAPES[name]({ body, weights, cloth, jacket: !hung.yoke.closed, k: body.figure === MAN ? 1 : 0.93 });
   return [1, 2, 4].map((every) => {
     const out = new MeshBuilder();
     make(out, every);

@@ -8,12 +8,16 @@ import { figureOf } from './figures.js';
 
 /** How far forward the first surface is, looking straight at the chest. */
 function front(mesh: Mesh, x: number, y: number): number {
-  const ray = new Ray(new Vector3(x, y, 1), new Vector3(0, 0, -1));
+  return outside(mesh, new Ray(new Vector3(x, y, 1), new Vector3(0, 0, -1)));
+}
+
+/** How far the nearest surface extends toward the viewer, measured from the world origin. */
+function outside(mesh: Mesh, ray: Ray): number {
   const a = new Vector3(), b = new Vector3(), c = new Vector3(), hit = new Vector3();
   const at = (v: Vector3, i: number): Vector3 => v.fromArray(mesh.position, 3 * (mesh.index[i] ?? 0));
   let z = -Infinity;
   for (let i = 0; i < mesh.index.length; i += 3) {
-    if (ray.intersectTriangle(at(a, i), at(b, i + 1), at(c, i + 2), false, hit) !== null) z = Math.max(z, hit.z);
+    if (ray.intersectTriangle(at(a, i), at(b, i + 1), at(c, i + 2), false, hit) !== null) z = Math.max(z, -hit.dot(ray.direction));
   }
   return z;
 }
@@ -27,6 +31,13 @@ it.each(['man', 'woman'] as const)('keeps each zip on the pack and both shoulder
     const [low, high] = distanceToCloth(bag, new Vector3(0, 0, 1), B.bag);
     expect.soft(low, 'zip over cloth').toBeGreaterThan(0);
     expect.soft(high, 'zip pull at most 5 mm off the pack').toBeLessThan(0.005);
+    // A rolled collar used to poke 4 mm through the edge of the pad.
+    if (figure === 'man') for (const sign of [-1, 1]) for (const z of [-0.024, -0.021, -0.018]) {
+      const ray = new Ray(new Vector3(sign, armpit + 0.176, z), new Vector3(-sign, 0, 0));
+      const gap = outside(bag, ray) - outside(jacket, ray);
+      expect(gap).toBeGreaterThan(0.001);
+      expect(gap).toBeLessThan(0.012);
+    }
     for (const sign of [-1, 1]) for (const [out, up] of [[0.118, 0.06], [0.135, 0], [0.143, -0.052]] as const) {
       const x = sign * k * out, y = armpit + k * up, gap = front(bag, x, y) - front(jacket, x, y);
       expect(gap).toBeGreaterThan(0.002);

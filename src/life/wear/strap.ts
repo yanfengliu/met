@@ -147,6 +147,8 @@ function spread(line: readonly Node[], count: number, closed: boolean): Node[] {
 }
 
 export interface Band {
+  /** Extra room over trim sewn onto the settled cloth, in metres along X. */
+  readonly across?: (p: V3) => number;
   /** Half the width and the thickness, metres, by the share of the way along. */
   readonly half: (t: number, p: V3) => number;
   readonly thick: (t: number) => number;
@@ -173,13 +175,14 @@ export function band(out: MeshBuilder, line: readonly V3[], solid: Solid, o: Ban
   line.forEach((p, i) => {
     const t = i / (closed ? n : n - 1), way = unit(sub(at(i + 1), at(i - 1))), f = smooth[i] ?? [0, 1, 0], side = unit(cross(f, way)), face = unit(cross(way, side)), half = o.half(t, p), thick = o.thick(t);
     solid.hit(p[0], p[1], p[2], hit);
-    const lies = hit.d < 0.008;
+    const lies = hit.d < 0.008, across = o.across?.(p) ?? 0;
     [-1, -0.86, 0, 0.86, 1].forEach((u, r) => {
       let q = add(p, side, u * half);
       if (lies) {
         solid.hit(q[0], q[1], q[2], hit);
         if (Math.abs(hit.d) < 0.02) q = add(q, [hit.nx, hit.ny, hit.nz], 0.0015 - hit.d);
       }
+      if (across !== 0) q = [q[0] + across, q[1], q[2]];
       rows[r]?.push(add(q, face, r === 0 || r === 4 ? 0 : thick * (r === 2 ? 1.12 : 1)));
     });
   });
