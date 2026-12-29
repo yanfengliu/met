@@ -3,9 +3,9 @@
  * the side streets, wall to wall, with yards and their trees between the two rows of backs. Filler after each avenue's character; how many houses rise over
  * 30, 60 and 100 m is held to the footprint file's counts (docs/research/surroundings.md [N1]).
  */
-import { ALONG, LOT, Plot, lots } from './city-kit.js';
-import type { Facing, Kit, Rect } from './city-kit.js';
-import { postwar, prewar, row, tower, townHouse } from './city-houses.js';
+import { ALONG, LOT, Plot, dim, lots, pick } from './city-kit.js';
+import type { Facing, Kit, Rect, Rgb } from './city-kit.js';
+import { LIMESTONE, postwar, prewar, row, tower, townHouse } from './city-houses.js';
 
 /** What stands along one side of an avenue: the shares of its frontage with apartment houses and with towers, the floors of each and of the low houses between. */
 export interface Avenue {
@@ -149,13 +149,69 @@ export function fill(kit: Kit, block: Block): void {
   if (block.detail > 0) yards(kit, block, z0 + Math.max(south, north), z1 - Math.max(...far));
 }
 
+/**
+ * The skyline of Central Park West between the named buildings. By block centre X, the main roof heights over the street in metres, south to north.
+ * Rounded from NYC OTI Building Footprints (2026-11-08, docs/research/surroundings.md [U1], [D2]). Low adjoining roofs are grouped, the lots and
+ * architecture are approximate. The 63 m row at 86th Street and the lower roofs either side of the San Remo are conspicuous across the park.
+ */
+const WEST_ROOFS: readonly (readonly [x: number, ...heights: number[]])[] = [
+  [-1651, 66], [-1490, 35], [-1410, 47, 51], [-1329, 24, 68], [-1249, 60, 61], [-1168, 60, 34], [-1088, 75, 49], [-1008, 64, 26],
+  [-686, 50], [-525, 49, 33], [-445, 36],
+  [41, 62, 23], [121, 59, 50], [202, 59, 22], [282, 44, 45], [372, 63], [449, 49, 70], [530, 75, 51], [611, 28, 23, 57],
+  [772, 45, 72], [852, 50, 24, 50], [933, 42, 56], [1014, 53], [1091, 50, 18, 51], [1178, 53, 22],
+];
+const WEST_BRICK: readonly Rgb[] = [LIMESTONE, [0.49, 0.415, 0.31], [0.43, 0.355, 0.26], [0.31, 0.195, 0.13], [0.405, 0.35, 0.31]];
+
+function parkWestFront(kit: Kit, block: Block): boolean {
+  const [x0, x1, , z1] = block.rect;
+  const rise = WEST_ROOFS.find(([x]) => Math.abs(x - (x0 + x1) / 2) < 2);
+  if (rise === undefined) return false;
+  const [, ...heights] = rise;
+  const wide = (x1 - x0) / heights.length;
+  heights.forEach((h, k) => {
+    const a = x0 + k * wide;
+    const rect: Rect = [a, a + wide, z1 - 27, z1];
+    if (block.taken(rect)) return;
+    const y = block.level(a + wide / 2, z1);
+    const plot = new Plot(kit, rect, y, 'river');
+    const tint = dim(pick(WEST_BRICK, kit.random(), LIMESTONE), kit.between(0.9, 1.12));
+    const left = k === 0;
+    const right = k === heights.length - 1;
+    if (h < 30) row(plot, 24, h, true, 0, left, right, ALONG);
+    else if (h > 65 || kit.random() < PARK_WEST_ROW.modern) postwar(plot, Math.round((h - 5.5) / 3), left, right, 1, { tint, top: y + h });
+    else prewar(plot, Math.round((h - 5.9) / 3.25), left, right, 1, { tint, top: y + h });
+  });
+  return true;
+}
+
+/** The Natural History museum occupies the four blocks from 77th to 81st. Trees line its park frontage and fill the north lawn beyond the Rose Center. */
+function naturalHistory(kit: Kit, block: Block): void {
+  const [x0, x1, z0, z1] = block.rect;
+  const plant = (x: number, z: number): void => {
+    const h = kit.between(11, 19);
+    kit.bush(x, block.level(x, z), z, h, 0.37 * h, kit.between(0.08, 0.6));
+  };
+  for (let x = x0; x < x1; x += kit.between(7, 13)) plant(x, z1 - kit.between(3, 9));
+  if (x0 > -180) {
+    for (let z = z0 + 14; z < z1 - 20; z += kit.between(9, 18)) {
+      plant(x0 + kit.between(3, 24), z);
+      plant(x1 - kit.between(4, 21), z);
+    }
+  }
+}
+
 /** Blocks too far off to tell their houses apart: a few rows and lumps of the right height. */
 export function coarse(kit: Kit, block: Block): void {
   const [x0, x1, z0, z1] = block.rect;
   const { random } = kit;
   const half = (x1 - x0) / 2;
   const avenue = block.river;
+  if (avenue === PARK_WEST_ROW && x0 > -400 && x1 < -85) {
+    naturalHistory(kit, block);
+    return;
+  }
   for (const facing of ['park', 'river'] as const) {
+    if (facing === 'river' && avenue === PARK_WEST_ROW && parkWestFront(kit, block)) continue;
     const [a, b] = facing === 'park' ? [z0, z0 + 27] : [z1 - 27, z1];
     for (const [p, q] of lots(x0, x1, 26, 62, random)) {
       if (block.taken([p, q, a, b])) continue;
