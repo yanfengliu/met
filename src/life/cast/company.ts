@@ -63,7 +63,9 @@ function pick<T extends string, C extends string>(list: readonly Choice<T, C>[],
 
 /** Under a hat hair lies close; what stands off the head would come through its cloth. */
 function covered([face, skin, cut, tone]: Wearing['head']): Wearing['head'] {
-  return [face, skin, face === 'round' || face === 'dame' ? (cut === 'pixie' || cut === 'bun' ? 'bob' : cut) : cut === 'crew' ? cut : 'pressed', tone];
+  // A closed brim covers the tie at the back of the head. Let long hair fall loose.
+  const loose = cut === 'ponytail' ? 'long' : cut === 'pixie' || cut === 'bun' ? 'bob' : cut;
+  return [face, skin, face === 'round' || face === 'dame' ? loose : cut === 'crew' ? cut : 'pressed', tone];
 }
 
 /** Someone dressed for `habit`. */

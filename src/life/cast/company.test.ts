@@ -79,6 +79,15 @@ describe('the company', () => {
     expect(carriers.filter((m) => m.wearing.over !== undefined).map(looks)).toEqual([]);
   });
 
+  it('keeps raised ponytails and buns out of closed hat brims', () => {
+    const tied = ({ wearing }: Member): boolean => wearing.head[2] === 'ponytail' || wearing.head[2] === 'bun';
+    const brims = members.filter(({ wearing }) => wearing.hat?.[0] === 'bucket' || wearing.hat?.[0] === 'sun');
+    // A high tie used to poke up through a bucket hat. Keep both styles in the crowd.
+    expect(brims.some(({ wearing }) => wearing.hat?.[0] === 'bucket')).toBe(true);
+    expect(members.some(({ wearing }) => wearing.head[2] === 'ponytail')).toBe(true);
+    expect(brims.filter(tied).map(looks)).toEqual([]);
+  });
+
   it('can be drawn: nobody has more parts than there is room for, and each part is made once', () => {
     for (const m of members) expect(new Set(m.guise.parts).size === m.guise.parts.length && m.guise.parts.filter((n) => !n.startsWith('hair')).length <= PARTS, m.guise.parts.join(' ')).toBe(true);
     const names = [...new Set(members.flatMap((m) => m.guise.parts))], { jobs } = jobsFor(names);
