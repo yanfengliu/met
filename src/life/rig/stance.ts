@@ -52,7 +52,7 @@ const SPECS = {
   },
   behind: both({ wrist: [0.055, 0.955, -0.175], elbow: [0.85, 0.1, -0.5], fingers: [-0.75, -0.65, -0.05], palm: [-0.1, 0.2, -0.95] }),
   tote: { right: { wrist: 'handles', elbow: [0.485, -0.85, 0.2], fingers: [-ACROSS[0], ACROSS[1], ACROSS[2]], palm: [-INWARD[0], INWARD[1], INWARD[2]] } },
-  strap: { right: { wrist: [0.166, 1.225, 0.152], elbow: [0.5, -0.85, -0.1], fingers: [-0.14, 0.95, 0.2], palm: [-0.5, 0.1, -0.85] } },
+  strap: {},
   hip: { left: { wrist: [0.222, 1.035, -0.005], elbow: [0.8, 0.1, -0.6], fingers: [-0.45, -0.4, 0.75], palm: [-0.75, -0.35, -0.6] } },
   map: both({ wrist: [0.103, 1.264, 0.414], elbow: [0.5, -0.85, -0.2], fingers: [-0.93, 0.25, 0.25], palm: [0.01, 0.68, -0.73] }),
   point: { right: { wrist: [0.27, 1.5, 0.44], elbow: [0.45, -0.85, 0], fingers: [0.15, 0.32, 0.93], palm: [-0.75, -0.6, 0.25] } },
@@ -150,6 +150,27 @@ function folded(figure: Figure, build: Build): Spec {
   return { left: side(0), right: side(1) };
 }
 
+/** Hook the thumb around the outer edge of the backpack strap and rest the
+ * fingertips on the padding. A jacket lifts the strap farther off the chest.
+ * The arms keep their length while the shoulder and ribs widen separately. */
+function backpack(figure: Figure, build: Build): Spec {
+  const elbow: V3 = [0.5, -0.85, -0.1], coat = build.sleeve === 'coat', extra = build.deep - 1;
+  if (figure.name === 'woman') {
+    if (coat) return { right: { elbow, wrist: [0.162, 1.217, 0.149], fingers: [-0.14, 1, 0.266], palm: [-0.5, 0.08, -0.85] } };
+    const ahead = build.sleeve === 'knit' ? 0.133 - 0.065 * extra : 0.138;
+    return { right: { elbow, wrist: [0.158, 1.235, ahead], fingers: [-0.125, 1, 0.13], palm: [-0.67, 0.08, -0.85] } };
+  }
+  const ahead = coat ? 0.145 : build.sleeve === 'knit' ? 0.136 : build.sleeve === 'shirt' ? 0.131 : 0.129;
+  return {
+    right: {
+      elbow,
+      wrist: [0.161 + (coat ? 0.01 : -0.025) * extra, coat ? 1.252 : 1.242, ahead - 0.05 * extra],
+      fingers: [coat ? -0.32 : -0.25, 1, 0.31 + 0.17 * extra],
+      palm: [-(coat ? 0.24 : 0.39) - 0.55 * extra, 0.08, -0.85],
+    },
+  };
+}
+
 export interface Arms {
   readonly lean: number;
   /** Local turns of shoulder, arm, forearm and hand for the left, then the right; and whether that arm is held at all. */
@@ -172,7 +193,7 @@ export function armsOf(figure: Figure, build: Build, stance: Stance): Arms {
   if (own === undefined) known[figure.name].set(build, (own = new Map<Stance, Arms>()));
   const done = own.get(stance);
   if (done !== undefined) return done;
-  const spec: Spec = stance === 'folded' ? folded(figure, build) : SPECS[stance], k = figure.height / 1.76, lean = spec.lean ?? 0;
+  const spec: Spec = stance === 'folded' ? folded(figure, build) : stance === 'strap' ? backpack(figure, build) : SPECS[stance], k = figure.height / 1.76, lean = spec.lean ?? 0;
   const q = new Float32Array(16), turns = new Float32Array(32), t = new Float32Array(16);
   for (let a = 0; a < 8; a++) turns[a * 4 + 3] = 1;
   for (const side of [0, 1] as const) {
