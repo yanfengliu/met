@@ -9,7 +9,7 @@ import type { Material, Matrix4 } from 'three';
 import { geometryOf } from './arrays.js';
 import { CARD_INDICES } from './crown.js';
 import type { CrownMesh, Rgb } from './crown.js';
-import { KEEP, TWIGS_TO, keepAt } from './leaf-material.js';
+import { KEEP, OPEN_TWIGS_TO, TWIGS_TO, keepAt } from './leaf-material.js';
 import type { Thinning } from './leaf-material.js';
 import { plantMatrix } from './plants.js';
 import type { Plant } from './plants.js';
@@ -108,6 +108,26 @@ export class StemLayer extends Group {
   }
 }
 
+/**
+ * Every card at and beyond this index has already shrunk to its anchor in the vertex shader.
+ * The ranks are in ascending order. Use the actual bytes because several blades on one shoot
+ * can have the same rank. Keep a whole extra rank for differences between CPU and GPU distances.
+ * Above .86 the shader starts to bring back the last ranks. The seedling has no ranks at all.
+ */
+function needed(mesh: CrownMesh, keep: number): number {
+  const tone = mesh.parts['tone']?.array;
+  if (!tone || keep >= 0.86) return mesh.indices;
+  const last = Math.ceil(255 * keep * 1.0001);
+  let lo = 0, hi = mesh.cards;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    const vertex = mesh.index[mid * CARD_INDICES] ?? 0;
+    if ((tone[4 * vertex] ?? 0) <= last) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo * CARD_INDICES;
+}
+
 export class LeafLayer extends Group {
   /** How far off the nearest plant drawn stands, metres. */
   nearest = Infinity;
@@ -117,6 +137,10 @@ export class LeafLayer extends Group {
   /** How many cards each call draws of a plant, and the plants it holds for the picture being sorted, by number. */
   private readonly cards: readonly number[];
   private readonly held: readonly number[][];
+  private readonly crown: CrownMesh;
+  private readonly limits: readonly number[];
+  private readonly reach: Float64Array;
+  private readonly twigs: number;
   private readonly small: number;
   private readonly power: number;
   private readonly end: number;
@@ -129,6 +153,9 @@ export class LeafLayer extends Group {
     this.power = thins?.power ?? KEEP.power;
     this.end = end;
     this.shares = shares;
+    this.crown = mesh;
+    this.reach = new Float64Array(plants.length);
+    this.twigs = mesh.indices > mesh.cards * CARD_INDICES ? (open ? OPEN_TWIGS_TO : TWIGS_TO) : 0;
     this.cards = shares.map((share) => Math.ceil(mesh.cards * share));
     this.held = shares.map(() => []);
     const whole = geometryOf(mesh);
@@ -159,6 +186,7 @@ export class LeafLayer extends Group {
       this.add(call.mesh);
       return call;
     });
+    this.limits = this.calls.map((call) => call.mesh.geometry.drawRange.count);
   }
 
   /** Sorts the plants in sight into draw calls, but for those from number `own` on when `all` is false. */
@@ -173,6 +201,8 @@ export class LeafLayer extends Group {
       const keep = this.small === 1 && away < TWIGS_TO ? 1 : keepAt(away * this.small, this.power);
       let to = 0;
       while (to + 1 < this.calls.length && keep <= (this.shares[to + 1] ?? 0) + 1e-6) to += 1;
+      // Wood follows the leaves in the index. Keep the whole run while a twig could still be seen.
+      this.reach[k] = away < this.twigs + 0.01 ? 1 : keep;
       this.held[to]?.push(k);
     });
     for (let from = this.held.length - 1; from > 0; from -= 1) {
@@ -183,10 +213,15 @@ export class LeafLayer extends Group {
     }
     this.calls.forEach((call, to) => {
       call.begin();
+      let reach = 0;
       for (const k of this.held[to] ?? []) {
         const own = this.plants[k];
+        reach = Math.max(reach, this.reach[k] ?? 1);
         if (own !== undefined) call.add(k, own.plant, own.matrix);
       }
+      // Measure after sharing calls. A nearer tree may need more cards than the ones added last.
+      const limit = this.limits[to] ?? this.crown.indices;
+      call.mesh.geometry.setDrawRange(0, reach === 0 ? limit : Math.min(limit, needed(this.crown, reach)));
       call.end();
     });
   }
