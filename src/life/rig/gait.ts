@@ -46,6 +46,8 @@ export interface Shoe {
   readonly high: number;
   readonly heel: number;
   readonly ball: number;
+  /** The upper wraps above the ankle and can catch on a projecting tread. */
+  readonly highTop?: boolean;
 }
 
 /** Share of the cycle a foot stays down: more when walking slowly. */

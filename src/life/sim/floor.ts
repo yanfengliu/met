@@ -208,7 +208,13 @@ export class Floor {
     // A rounded shoe also needs room when it crosses the steps obliquely.
     // Leave the heel clear of the 30 mm projection high on the riser.
     const scale = (shoe?.ball ?? 0.135) / 0.135;
-    const room = scale * (0.063 + 0.177 * Math.max(0, -facing) + 0.04 * Math.max(0, facing));
+    const up = Math.max(0, -facing);
+    const foot = scale * (0.063 + 0.177 * up + 0.04 * Math.max(0, facing));
+    // At toe-off the upper can swing into the 30 mm lip. The boot
+    // reaches it farther forward and to the side than a low shoe.
+    // Metres at standard size, checked on the bent meshes in roll.test.
+    const upper = shoe?.highTop ? Math.min(0.212, 0.048 + 0.192 * up) : 0.036 + 0.145 * up;
+    const room = shoe === undefined ? foot : Math.max(foot, 0.03 + scale * upper);
     const place = (k: number): number => {
       const t = list[k], from = k < 0 ? -Infinity : (t?.from ?? list[count - 1]?.to ?? 0) + above, to = k >= count ? Infinity : (t?.to ?? list[0]?.from ?? 0) - below, play = to - from - 0.05;
       if (from > to) return (from + to) / 2;

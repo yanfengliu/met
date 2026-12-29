@@ -72,7 +72,7 @@ export function writeLook(g: Guise, out: Float32Array, at: number): void {
 export function shoeOf(g: Guise): Shoe {
   const { figure } = figureOf(FACES[g.face].figure).body, k = (figure.height / 1.76) * g.build.size;
   const ankle = Math.abs(figure.offsets[B.toe]?.[1] ?? 0.065) + 0.02;
-  return { high: (ankle + SHOES[g.shoe].sole) * g.build.size, heel: 0.055 * k, ball: 0.135 * k };
+  return { high: (ankle + SHOES[g.shoe].sole) * g.build.size, heel: 0.055 * k, ball: 0.135 * k, highTop: g.shoe === 'boot' };
 }
 /** From the hip joint to the ankle, metres. */
 export function legOf(g: Guise): number {

@@ -13,7 +13,7 @@ import { PLAIN_MANNER, Poser } from './pose.js';
 import { B, RIGHT_LEG } from './skeleton.js';
 import { MEDIUM, Rig, SKIN } from './skin.js';
 
-type Bottoms = (pitch: number, toes: number, ankle: number, point?: (ahead: number, height: number) => void) => readonly number[];
+type Bottoms = (pitch: number, toes: number, ankle: number, point?: (ahead: number, height: number, across: number) => void) => readonly number[];
 
 function eachPair(check: (shoe: Shoe, leg: number, bottoms: Bottoms) => void, sizes: readonly (readonly [number, number])[] = [[1, 1.05], [0.68, 0.96]]): void {
   for (const name of ['man', 'woman'] as const) {
@@ -24,7 +24,7 @@ function eachPair(check: (shoe: Shoe, leg: number, bottoms: Bottoms) => void, si
       const { bone, position, weight } = out.done();
       for (const [size, legs] of sizes) {
         const build = { ...MEDIUM, size, legs }, k = size * figure.height / 1.76;
-        const shoe = { high: ((name === 'man' ? 0.085 : 0.078) + cut.sole) * size, heel: 0.055 * k, ball: 0.135 * k };
+        const shoe = { high: ((name === 'man' ? 0.085 : 0.078) + cut.sole) * size, heel: 0.055 * k, ball: 0.135 * k, highTop: cut === SHOES.boot };
         const leg = (name === 'man' ? 0.418 + 0.414 : 0.39 + 0.385) * size * legs;
         const skin = new Float32Array(SKIN + 4);
         check(shoe, leg, (pitch, toes, ankle, point) => {
@@ -40,20 +40,23 @@ function eachPair(check: (shoe: Shoe, leg: number, bottoms: Bottoms) => void, si
           const tread = (rig.p[B.foot * 3 + 1] ?? NaN) - ankle;
           const bottoms = [Infinity, Infinity];
           for (let i = 0; i * 3 < position.length; i++) {
-            let y = 0, z = 0;
+            let x = 0, y = 0, z = 0;
             for (let j = 4 * i; j < 4 * i + 2; j++) {
               const row = 4 + (bone[j] ?? NaN) * 12 + 4;
               let up = skin[row + 3] ?? NaN;
               for (let col = 0; col < 3; col++) up += (skin[row + col] ?? NaN) * (position[3 * i + col] ?? NaN);
               if (point) {
+                let across = skin[row - 1] ?? NaN;
+                for (let col = 0; col < 3; col++) across += (skin[row - 4 + col] ?? NaN) * (position[3 * i + col] ?? NaN);
+                x += across * (weight[j] ?? NaN) / 255;
                 let ahead = skin[row + 7] ?? NaN;
                 for (let col = 0; col < 3; col++) ahead += (skin[row + 4 + col] ?? NaN) * (position[3 * i + col] ?? NaN);
                 z += ahead * (weight[j] ?? NaN) / 255;
               }
               y += up * (weight[j] ?? NaN) / 255;
             }
-            point?.(z - (rig.p[B.foot * 3 + 2] ?? NaN), y - tread);
-            const side = bone[4 * i] === B.foot ? 0 : 1;
+            const side = bone[4 * i] === B.foot ? 0 : 1, ankleX = rig.p[(B.foot + side * RIGHT_LEG) * 3] ?? NaN;
+            point?.(z - (rig.p[B.foot * 3 + 2] ?? NaN), y - tread, x - ankleX);
             bottoms[side] = Math.min(bottoms[side] ?? NaN, y - tread);
           }
           return bottoms;
@@ -182,4 +185,30 @@ it('leaves space for long shoes at the riser when standing and climbing', () => 
   }, [[1.08, 1], [1, 1], [0.68, 0.96]]);
   expect(count).toBe(48);
   expect(worst, 'shoe inside the next riser, metres').toBeLessThan(0.001);
+});
+
+it('leaves room for the side of a boot on an oblique toe-off', () => {
+  const floor = museumPlan().floors[OUTSIDE], tread = FRONT.treads[3], lower = FRONT.treads[4];
+  if (!floor || !tread || !lower) throw new Error('Missing front steps.');
+  let worst = -Infinity, pairs = 0;
+  eachPair((shoe, _leg, bottoms) => {
+    // A trailing foot at the start of the swing. Neither its length nor
+    // its width alone gives the nearest point to the lip of the next step.
+    for (const yaw of [1.45, 1.65, 2.05, 2.165, 2.28, 2.81]) {
+      const at = { x: 0, z: STEPS_TOP_Z + tread.from + 0.06, y: 0, yaw };
+      floor.fit(at, { ...at, z: STEPS_TOP_Z + lower.from + 0.2 }, -0.4, shoe, true);
+      expect(at.y).toBe(tread.y);
+      const room = FRONT.down(at.x, at.z) - tread.from;
+      const pitch = -1.146, c = Math.cos(pitch), s = Math.sin(pitch);
+      const forward = shoe.ball * (1 - c) - shoe.high * s;
+      bottoms(pitch, -pitch * 0.92, shoe.high * c - shoe.ball * s, (ahead, height, across) => {
+        const past = Math.abs(across) * Math.sin(yaw) - (ahead + forward) * Math.cos(yaw) - room;
+        const below = RISER - height;
+        worst = Math.max(worst, Math.min(past, below), Math.min(past + 0.03, below, 0.06 - below));
+      });
+      pairs++;
+    }
+  }, [[1.08, 1], [1, 1], [0.976, 1], [0.68, 0.96]]);
+  expect(pairs).toBe(192);
+  expect(worst, 'boot inside the upper tread, metres').toBeLessThan(0.005);
 });
