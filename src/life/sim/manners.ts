@@ -120,7 +120,9 @@ export function carry(p: Person, people: readonly Person[], visitor: Visitor | u
   }
   const to = p.going || p.settled || p.feet.still < 0.3 ? 0 : p.shiftTo;
   p.shift += (to - p.shift) * Math.min(1, dt * 2.2);
-  const talks = p.talking && !p.going && !down && p.arms !== 'folded';
+  // A speaker can keep their arms folded. The hold takes over the arms
+  // from the talking clip while the face and shoulders continue to move.
+  const talks = p.talking && !p.going && !down;
   if (p.talk === 0) p.motion = p.sit > 0 ? 'sitting-talking' : 'talking';
   p.talk += Math.max(-dt * 1.3, Math.min(dt * 1.3, (talks ? 0.85 : 0) - p.talk));
   p.clip += dt;
@@ -131,6 +133,7 @@ function wanted(p: Person): Stance | undefined {
   const { arms } = p, rests = RESTING.includes(arms);
   if (p.sit > 0.45) return p.sitting && (rests || arms === 'phone' || arms === 'phoneTwo' || arms === 'map') ? arms : 'lap';
   if (rests || (arms === 'kneel' && p.low < 0.25)) return p.holds;
+  if (arms === 'folded') return arms;
   const busy = p.talk > 0.05 || p.talking;
   return (busy && arms !== 'phone' && arms !== 'cup' && arms !== 'pocket' && arms !== 'strap' && arms !== 'kneel' ? undefined : arms) ?? p.holds;
 }

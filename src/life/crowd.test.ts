@@ -37,6 +37,23 @@ const run = (crowd: Crowd, seconds: number, each: (tick: number) => void = () =>
 const apart = (p: Person, q: Person): number => Math.hypot(p.x - q.x, p.z - q.z) - p.radius - q.radius;
 
 describe('the crowd', () => {
+  it('keeps a folded speaker talking without throwing the arms open', () => {
+    const p = new Person(0, HALL, frame(0), () => 0.5), friend = new Person(1, HALL, frame(1), () => 0.5);
+    const people = [p, friend], dice = new Dice(1);
+    p.act = friend.act = 'talk';
+    friend.z = p.z + 1;
+    p.who = friend.id;
+    p.arms = 'folded';
+    for (let i = 0; i < 60; i++) carry(p, people, undefined, dice);
+    expect([p.stanceA, p.holdA, p.talk]).toEqual(['folded', 1, 0]);
+    p.talking = true;
+    for (let i = 0; i < 60; i++) carry(p, people, undefined, dice);
+    expect([p.stanceA, p.holdA, p.talk]).toEqual(['folded', 1, 0.85]);
+    p.talking = false;
+    for (let i = 0; i < 60; i++) carry(p, people, undefined, dice);
+    expect([p.stanceA, p.holdA, p.talk]).toEqual(['folded', 1, 0]);
+  });
+
   it('keeps the conversation going while a companion looks up, without redrawing the next turn', () => {
     const person = (id: number): Person => new Person(id, HALL, frame(id), () => 0.5);
     const a = person(129), b = person(130), c = person(131);
