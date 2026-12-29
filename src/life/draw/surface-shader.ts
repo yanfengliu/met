@@ -254,14 +254,23 @@ export const SURFACE = glsl`
       // The jaw also pulls the lower roll down in the mesh, stretching the gap in the original skin.
       float opening = .48 + 2.04 * mood.y * wide;
       float seam = (1. - smoothstep(opening - soft, opening + soft, abs(localY))) * wide;
-      // The upper teeth catch a strip of light just below the lip. The lower edge reddens as the tongue comes into view.
-      float teeth = smoothstep(.30, .80, mood.y) * (1. - smoothstep(8., 16., x));
-      teeth *= smoothstep(-.22 - soft, .30 + soft, localY);
+      // The upper teeth stay under the lip. The centre pair hang a little
+      // lower, with a narrow notch which fades below a pixel.
+      float teeth = smoothstep(.3, .8, mood.y) * (1. - smoothstep(8., 16., x));
+      float notch = (1. - smoothstep(.06, .62 + soft, min(x, abs(x - 8.1)))) / (1. + soft);
+      float tip = -.14 + .7 * notch + .54 * smoothstep(7., 12., x);
+      teeth *= smoothstep(tip - soft, tip + soft, localY);
       float tongue = mood.y * (1. - smoothstep(-1.55 - soft, -.40 + soft, localY));
       vec3 dark = mix(vec3(.038, .009, .007), vec3(.146, .046, .035), tongue);
-      vec3 insideMouth = mix(dark, vec3(.38, .32, .26), .72 * teeth);
+      vec3 insideMouth = mix(dark, vec3(.51, .46, .39) * (1. - .23 * notch), teeth);
       c = mix(c, insideMouth, seam * (.27 + .68 * smoothstep(.06, .52, mood.y)));
-      gRough = mix(gRough, .56, max(lips, seam));
+      // The closed mouth's crease shaded the enamel twice. The edge faces
+      // forward and sees a little more of the room than the root.
+      float enamel = teeth * seam;
+      gFacing = mix(gFacing, normalize(vec3(28. * vRest.x, -.08, 1.)), enamel);
+      gOpen = mix(gOpen, vShade * (.76 - .2 * smoothstep(.15, 2.2, localY)), enamel);
+      gFlesh *= 1. - enamel;
+      gRough = mix(gRough, .56 - .17 * enamel, max(lips, seam));
     }
     if (tint.b > 0.02 && vRest.z > .04) {
       float inward = mood.x;
