@@ -340,25 +340,78 @@ export const VEHICLES: readonly VehicleKind[] = [
   { name: 'bus', length: 12.2, width: 2.6, height: 3.26, boxy: true, form: [1.5, 3.04, -6.05, 6, -6.05, 6], mesh: vehicle(bus) },
 ];
 
-/** A car for the distance, in a box one metre each way: a body, a tapered cabin of dark glass and four wheels. */
-export const PLAIN = vehicle((b) => {
-  const body: readonly (readonly [number, number])[] = [[-0.5, 0.2], [0.49, 0.2], [0.5, 0.44], [0.3, 0.62], [-0.44, 0.68], [-0.5, 0.6]];
-  const cabin: readonly (readonly [number, number])[] = [[-0.43, 0.67], [0.24, 0.64], [0.08, 0.97], [-0.3, 1]];
-  const slab = (outline: readonly (readonly [number, number])[], half: number, top: number, wall: (k: number) => Coat, side: Coat): void => {
-    const at = ([x, y]: readonly [number, number], s: number): P3 => [x, y, s * (y > 0.9 ? top : half)];
-    b.face(outline.map((p) => at(p, 1)), side);
-    b.face(outline.map((p) => at(p, -1)).reverse(), side);
-    outline.forEach((p, k) => {
-      const q = outline[(k + 1) % outline.length] ?? p;
-      b.face([at(p, 1), at(p, -1), at(q, -1), at(q, 1)], wall(k));
-    });
+/**
+ * Far down a street the two silhouettes stay distinct. Each fits a unit box, with the glass and the wheels taken from the full car above.
+ * Their faces correspond corner for corner, so they can share one instanced draw. The wheel treads still show from directly behind or ahead.
+ */
+function distant(shape: CarShape, { form, length, height }: VehicleKind): Arrays {
+  const b = new CoatBuilder();
+  const [belt, , rearFoot, frontFoot, rearTop, frontTop] = form;
+  const rail = belt / height;
+  const sill = shape.radius * 0.65 / height;
+  // Four sections from the boot to the nose. Short angled ends turn the highlights round the corners and leave a dark sill below each door.
+  const flank = (side: number, points: readonly P3[], c: Coat): void => {
+    const face = points.map(([x, y, z]): P3 => [x, y, side * z]);
+    b.face(side > 0 ? face : face.reverse(), c);
   };
-  slab(body, 0.5, 0.5, (k) => (k === 0 ? DARK : PAINT), PAINT);
-  slab(cabin, 0.47, 0.38, (k) => (k === 1 || k === 3 ? GLASS : PAINT), GLASS);
-  for (const x of [-0.29, 0.29]) {
+  const sections = [[-0.5, 0.413, rail - 0.04], [-0.435, 0.495, rail], [0.29, 0.495, rail], [0.5, 0.394, rail - 0.153]] as const;
+  for (let k = 1; k < sections.length; k += 1) {
+    const [left, right] = [sections[k - 1], sections[k]];
+    if (left === undefined || right === undefined) continue;
+    const [[a, w, p], [d, v, q]] = [left, right];
+    const strip = k === 2 ? 0.08 : 0;
+    const [wa, wd] = [w - 0.026 * strip / (p - sill), v - 0.026 * strip / (q - sill)];
     for (const s of [-1, 1]) {
-      const disc = Array.from({ length: 8 }, (_, k): P3 => [x + 0.07 * Math.cos((Math.PI * k) / 4), 0.225 + 0.225 * Math.sin((Math.PI * k) / 4), s * 0.505]);
-      b.face(s > 0 ? disc : disc.reverse(), TYRE);
+      flank(s, [[a, sill + strip, wa], [d, sill + strip, wd], [d, q, v - 0.026], [a, p, w - 0.026]], PAINT);
+      if (strip > 0) flank(s, [[a, sill, w], [d, sill, v], [d, sill + strip, wd], [a, sill + strip, wa]], DARK);
+    }
+    b.face([[a, sill, -w], [d, sill, -v], [d, sill, v], [a, sill, w]], DARK);
+    b.face([[a, p, w - 0.026], [d, q, v - 0.026], [d, q, 0.026 - v], [a, p, 0.026 - w]], PAINT);
+  }
+  // The side panes reflect the houses in shade. A bright sky reflected at a grazing angle would turn both rows down the street white.
+  const sideGlass = coat(0.034, 0.048, 0.062);
+  const cabin: readonly P3[] = [
+    [rearFoot / length, rail - 0.04, 0.391], [frontFoot / length, rail - 0.015, 0.443],
+    [frontTop / length, 1, 0.35], [rearTop / length, 1, 0.357],
+  ];
+  for (const s of [-1, 1]) flank(s, cabin, sideGlass);
+  for (let k = 1; k <= 3; k += 1) {
+    const [p, q] = [cabin[k], cabin[(k + 1) % 4]];
+    if (p === undefined || q === undefined) continue;
+    b.face([p, [p[0], p[1], -p[2]], [q[0], q[1], -q[2]], q], k === 2 ? PAINT : GLASS);
+  }
+  for (const way of [-1, 1] as const) {
+    const [x, w, y] = way < 0 ? sections[0] : sections[3];
+    endFace(b, [[x, sill, -w], [x, sill, w], [x, y, w - 0.026], [x, y, 0.026 - w]], way, PAINT);
+    const panel = (z0: number, z1: number, low: number, high: number, c: Coat): void => {
+      const at = x + way * 0.002;
+      endFace(b, [[at, low, z0], [at, low, z1], [at, high, z1], [at, high, z0]], way, c);
+    };
+    for (const s of [-1, 1]) panel(s * 0.226, s * (w - 0.024), y - 0.116, y - 0.024, way < 0 ? TAIL : LAMP);
+    const mid = way < 0 ? 0.09 : 0.205;
+    panel(-mid, mid, y - 0.173, y - 0.072, way < 0 ? PLATE : DARK);
+  }
+  const [u, r] = [shape.radius / length, shape.radius / height];
+  for (const axle of shape.wheels) {
+    const x = axle / length;
+    for (const s of [-1, 1]) {
+      flank(s, [[x - 0.48 * u, 0, 0.5], [x + 0.48 * u, 0, 0.5], [x + u, r, 0.5], [x + 0.48 * u, 2 * r, 0.5], [x - 0.48 * u, 2 * r, 0.5], [x - u, r, 0.5]], TYRE);
+      for (const way of [-1, 1]) {
+        const [at, to] = [x + way * 0.48 * u, x + way * u];
+        endFace(b, [[at, 0, s * 0.39], [at, 0, s * 0.5], [to, r, s * 0.5], [to, r, s * 0.39]], way, TYRE);
+      }
     }
   }
-});
+  return b.arrays();
+}
+
+/** A single far mesh with a second set of points for the taller body. */
+export function PLAIN(): Arrays {
+  const [low, high] = VEHICLES;
+  if (low === undefined || high === undefined) throw new Error('Missing saloon or estate');
+  const saloon = distant(SALOON, low);
+  const estate = distant(ESTATE, high);
+  const estateNormal = estate.parts['normal'];
+  if (estateNormal === undefined) throw new Error('Missing estate normals');
+  return { ...saloon, parts: { ...saloon.parts, estate: estate.parts.position, estateNormal } };
+}

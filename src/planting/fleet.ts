@@ -1,9 +1,9 @@
 /**
- * Draws a set of vehicles: near the eye as ./vehicles.ts builds them, farther off as one plain car stretched to each one's size, and under every one its shade
+ * Draws a set of vehicles: near the eye as ./vehicles.ts builds them, farther off as two lighter profiles in one draw, and under every one its shade
  * on the road. The shade is worked out from the vehicle's own size, so cars far from the museum, which no shadow map reaches, stand on the road like the near.
  */
 import {
-  Color, CustomBlending, DstColorFactor, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshStandardMaterial, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry,
+  Color, CustomBlending, DstColorFactor, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry,
   Sphere, Vector3, Vector4, ZeroFactor,
 } from 'three';
 import type { BufferGeometry, Material } from 'three';
@@ -134,6 +134,7 @@ export class Fleet extends Group {
   private readonly cars: readonly Car[];
   private readonly whole: readonly (InstancedMesh | null)[];
   private readonly plain: InstancedMesh;
+  private readonly profile: Mesh;
   private readonly shades: InstancedMesh;
   private readonly places: Matrix4[];
   private readonly stretch: Matrix4[];
@@ -160,7 +161,19 @@ export class Fleet extends Group {
       const [count, built] = [cars.filter((c) => c.kind === kind).length, vehicles[kind]];
       return count === 0 || built === undefined ? null : mesh(v.name, geometryOf(built), material, count);
     });
-    this.plain = mesh('far', geometryOf(plain), material, cars.length);
+    // Three's instanced morphs select either the saloon (weight 0) or the estate (1). Both have the same index and colours.
+    // The seedling uses its one triangle for both profiles, so that it links exactly the program of the grown street.
+    const body = geometryOf(plain);
+    body.morphAttributes.position = [body.getAttribute(body.hasAttribute('estate') ? 'estate' : 'position')];
+    body.morphAttributes.normal = [body.getAttribute(body.hasAttribute('estateNormal') ? 'estateNormal' : 'normal')];
+    body.deleteAttribute('estate');
+    body.deleteAttribute('estateNormal');
+    this.profile = new Mesh(body, material);
+    this.plain = mesh('far', body, material, cars.length);
+    // The first call allocates the weights from the current count, before culling reduces it.
+    this.plain.count = cars.length;
+    if (cars.length > 0) this.plain.setMorphAt(0, this.profile);
+    this.plain.count = 0;
     const card = new PlaneGeometry(2, 2, 1, 3);
     // The card is laid flat by the shader, which turns it over: its front must look up.
     card.setIndex([...(card.getIndex()?.array ?? [])].reverse());
@@ -211,6 +224,8 @@ export class Fleet extends Group {
       } else {
         this.plain.setMatrixAt(far, stretched.multiplyMatrices(at, this.stretch[c.kind] ?? stretched));
         this.plain.setColorAt(far, colour.setRGB(r, g, b));
+        if (this.profile.morphTargetInfluences !== undefined) this.profile.morphTargetInfluences[0] = kind?.name === 'estate' || kind?.name === 'tall-cab' ? 1 : 0;
+        this.plain.setMorphAt(far, this.profile);
         far += 1;
       }
     });
@@ -224,6 +239,7 @@ export class Fleet extends Group {
       if (m !== null) done(m, counts[kind] ?? 0);
     });
     done(this.plain, far);
+    if (far > 0 && this.plain.morphTexture !== null) this.plain.morphTexture.needsUpdate = true;
     done(this.shades, this.cars.length);
   }
 }
