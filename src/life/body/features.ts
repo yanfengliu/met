@@ -70,9 +70,12 @@ function nose(signed: number, y: number, f: Face): number {
   z += 0.85 * f.nose * small * spot(x / 8, (at + 40) / 6) * (1 - 0.32 * bell(x / 2.8));
   const wx = 13.5 * f.noseWide * (1 - 0.1 * f.young), soft = 1 - 0.6 * f.young;
   z += 5.8 * f.nose * small * spot((x - wx) / 5.4, (at + 42) / 6.8);
-  z -= 1.15 * soft * spot((x - wx - 6.8) / 3.5, (at + 41) / 6.9);
+  z -= 1.63 * soft * spot((x - wx - 6.55) / 3.42, (at + 41) / 6.65);
   z -= 0.6 * soft * spot((x - wx + 2.2) / 4, (at + 33) / 3.8);
-  z -= 1.75 * small * spot((x - 7.5 * f.noseWide) / 3.6, (at + 48.8) / 2.4);
+  // Round the wing inward to meet the septum. Narrow the opening towards the cheek.
+  const wing = (x - 7.65 * f.noseWide) / (4.3 * f.noseWide);
+  z -= 2.08 * small * spot(wing, (at + 48.6 - 1.3 * wing) / 2.65);
+  z += 1.05 * small * spot(x / 2.95, (at + 50) / 3.35);
   return z * (1 - step(31, 38, x));
 }
 
@@ -113,7 +116,9 @@ function mouth(x: number, y: number, f: Face): number {
   const lower = d < 0 ? 0.09 * low * (1 - 0.24 * f.young) * step(0, 0.45, t) * bell((t - 0.55) / 0.96) : 0;
   z += share * ((roll + lower) * step(0, 3, up + low) - 0.58 * bell(d / 2.5));
   z -= 0.8 * spot((x - 27 * f.mouthWide) / 5.2, (d - f.smile * 0.6) / 5.2);
-  z += 0.52 * spot((x - 4.6) / 2.9, (y + 57 - shift) / 6.8) - 0.5 * spot(x / 3.2, (y + 56.5 - shift) / 7.1);
+  // The edges of the philtrum diverge from the septum to the two peaks of the lip.
+  const v = y + 57 - shift;
+  z += 0.76 * spot((x - 4.4 + 0.19 * v) / 2.28, v / 6.8) - 0.8 * spot(x / 3.4, v / 6.2);
   z -= (0.86 - 0.36 * f.young) * spot(x / 21, (y + 87.5 - shift) / 7.9);
   z += 4.1 * spot(x / 21, (y + 102) / 11.3);
   return z;
@@ -137,8 +142,8 @@ export function relief(signed: number, y: number, f: Face): number {
   const t = (y + 36) / -44, run = step(-0.1, 0.25, t) * (1 - step(0.7, 1.3, t));
   if (run > 0) {
     const line = 20 + 13 * t - 2 * t * t + side, soft = 6.2 - 2.5 * f.age;
-    z -= run * (0.15 + 1.9 * f.age + 0.2 * f.smile) * bell((x - line) / soft);
-    z += run * (0.25 + 1.4 * f.age + 0.2 * f.smile) * bell((x - line - 7) / 8);
+    z -= run * (0.55 - 0.28 * young + 1.36 * f.age + 0.25 * f.smile) * bell((x - line) / soft);
+    z += run * (0.51 - 0.17 * young + 1.08 * f.age + 0.23 * f.smile) * bell((x - line - 7) / 8);
   }
   return z;
 }
@@ -168,13 +173,13 @@ export function tint(x0: number, y: number, z: number, f: Face, grain: number, i
     if (inside > 0) into.shade = 0.55 + 0.45 * Math.min(1, (upper - y) / 4.4);
     const lash = 1 - step(0.96, 1.12, Math.abs(u));
     // Most of the upper lashes travel with the lid. The lower lashes thin at the tear duct.
-    const roots = 0.4 * bell((y - upper - 0.1) / (1.15 + 0.28 * u + 0.3 * f.fine));
+    const roots = (0.62 + 0.11 * f.fine) * bell((y - upper - 0.1) / (0.92 + 0.18 * u + 0.2 * f.fine));
     const bottom = (0.1 + 0.06 * f.fine) * step(-1, 0.4, u) * bell((y - lower + 0.35) / 1.02);
     into.hair = lash * Math.max(roots, bottom);
     into.hair = Math.max(into.hair, brow(x0, y, f, grain));
-    into.blood = Math.max(0.34 * spot((x - EYE_X) / 19, (y + 2) / 9), 0.5 * spot((x - 16.5) / 4, (y - 0.5) / 4));
+    into.blood = Math.max(0.34 * spot((x - EYE_X) / 19, (y + 2) / 9), 0.68 * spot((x - 17.6) / 3.75, (y + 0.5) / 3.2));
   }
-  into.blood = Math.max(into.blood, 0.32 * spot((x - 42) / 20, (y + 31) / 17), 0.45 * spot(x / 14, (y + 40) / 10), 0.26 * spot(x / 18, (y + 104) / 10), 0.12);
+  into.blood = Math.max(into.blood, 0.46 * spot((x - 39) / 20, (y + 30) / 17), 0.45 * spot(x / 14, (y + 40) / 10), 0.26 * spot(x / 18, (y + 104) / 10), 0.12);
   // Skin is oily where the glands are: the forehead, the ridge of the nose, over the cheekbones, the chin.
   into.shine = Math.max(0.3, 0.68 * spot(x / 34, (y - 48) / 22), 0.8 * spot(x / 8, (y + 26) / 26), 0.62 * spot((x - 44) / 13, (y + 16) / 9), 0.55 * spot(x / 13, (y + 100) / 9));
   if (y < -48 && y > -96) {
@@ -182,14 +187,18 @@ export function tint(x0: number, y: number, z: number, f: Face, grain: number, i
     const inside = d >= 0 ? 1 - step(0.6, 1.23, d / Math.max(0.5, up)) : 1 - step(0.57, 1.31, -d / Math.max(0.5, low));
     into.blood = Math.max(into.blood, share * inside * (0.74 - 0.19 * f.young));
     into.shine = Math.max(into.shine, 0.81 * share * inside);
-    into.shade = 1 - 0.49 * share * bell(d / 1.32);
+    into.shade = 1 - 0.55 * share * bell(d / 1.24);
   }
   // The eyes lie in their sockets, out of what comes from above.
   into.shade *= 1 - 0.22 * (1 - 0.5 * f.young) * spot((x - 28) / 18, (y - 3) / 11);
   // The underside rolls up to meet the wing. Give the opening a little more contrast than the fold round it.
   const nx = noseAxis(x0, y, f), dy = y + 47.5 - NOSE_UP * f.young;
-  const nostril = spot((nx - 7.5 * f.noseWide) / 4.3, (dy - 0.24 * (nx - 8)) / 2.65);
-  into.shade = Math.min(into.shade, 1 - (0.8 - 0.3 * f.young) * nostril, 1 - 0.26 * f.age * bell(y / 20) * bell((x - 30) / 18));
+  const offset = (nx - 7.65 * f.noseWide) / f.noseWide;
+  const nostril = spot(offset / 4.25, (dy - 0.34 * offset) / 2.2);
+  // The reflected light falls off quickly inside the nostril. It reaches the whole wing.
+  const cavity = step(0.025, 0.8, nostril);
+  into.blood = Math.max(into.blood, 0.51 * spot((nx - 12.9 * f.noseWide) / 6.2, (dy - 4.8) / 6.4));
+  into.shade = Math.min(into.shade, 1 - (0.945 - 0.18 * f.young) * cavity, 1 - 0.26 * f.age * bell(y / 20) * bell((x - 30) / 18));
   if (f.age > 0) into.shade *= creases(x0, y, z, f, grain);
   if (f.beard > 0 && y < 40) {
     // Whiskers: upper lip, chin, along the jaw and up before the ear to the hair, and a little of the throat. Not the lips.

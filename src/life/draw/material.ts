@@ -15,8 +15,8 @@ import { COAT, EDGE, FRAGMENT, IN_THE_AIR, KEPT, LIT, PARTLY, SURFACE } from './
 export const PARTS = 10;
 /** The texel after a person's bones: where the eyes turn (millimetres to the left and up), how far the lids are down, and how much of the person is there at all. */
 export const LIVE = SKIN / 4;
-/** A second texel holds the eyes' convergence, the opening of the jaw, the smile and the height of the mouth. The rods that throw shade (./shade.ts) follow it. */
-export const RODS = LIVE + 2;
+/** A second texel holds the eyes' convergence, the opening of the jaw, the smile and the height of the mouth. A third records nearby shoulders, followed by the rods that throw shade (./shade.ts). */
+export const RODS = LIVE + 3;
 export const ROW = (RODS + SHADE) * 4;
 /** Share of the page's own corner shading (src/viewer/contact-shading.ts) that the visitors take: their sheets already hold what folds and limbs keep out, and it cannot tell a shallow fold from a corner. */
 const CORNERS = 0.4;

@@ -39,6 +39,26 @@ function boneTable(life: Visitors): Float32Array {
 }
 
 describe('visitors in the frame', () => {
+  it('sends the direction of nearby shoulders to the visitor shader in the hall', async () => {
+    const life = new Visitors(1, 0, parts), m = { ...scene(), share: 1 };
+    m.camera.position.set(1, 6, -16);
+    m.camera.lookAt(22, 6, -18);
+    m.camera.updateMatrixWorld();
+    await parts;
+    for (let k = 0; !life.settled && k < 12; k++) life.frame(m);
+    const data = boneTable(life);
+    const read = (): number[][] => Array.from({ length: data.length / ROW }, (_, i) => {
+      const at = i * ROW + LIVE * 4 + 8;
+      return Array.from(data.slice(at, at + 4));
+    }).filter((v) => v[3] === 1 && (v[0] ?? 0) > 0);
+    const first = read();
+    expect(first.length, 'hall side light').toBeGreaterThan(5);
+    for (const [sum = 0, x = 0, z = 0] of first) expect(Math.hypot(x, z)).toBeLessThanOrEqual(sum + 1e-6);
+    // The same instant, seen on either side of the 60 Hz boundary.
+    life.frame({ ...m, steps: 1, share: 0 });
+    expect(read()).toEqual(first);
+  });
+
   it('keeps a full outfit and its hair in their own slots through a turn', async () => {
     const { members } = company(), names = [...new Set(members.flatMap((m) => m.guise.parts))];
     const clothes = names.filter((n) => !n.startsWith('hair.')), styles = names.filter((n) => n.startsWith('hair.'));

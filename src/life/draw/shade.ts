@@ -3,6 +3,9 @@
  * so the shader is told each person as rods with round ends and a hat's brim, and a place that the sun reaches looks past them toward it.
  * Sizes are half the thickness of the two figures (../body/form.ts), measured, and clothes over them by eye.
  */
+import { SCREEN_Z } from '../../model/hunt/dims.js';
+import { F } from '../sim/person.js';
+import type { Person } from '../sim/person.js';
 import { headFrame } from '../body/head.js';
 import { FACES } from '../cast/faces.js';
 import type { Guise } from '../cast/guise.js';
@@ -48,6 +51,50 @@ export function girthsOf(g: Guise): Girths {
     shin: r(0.052, wide ? 0.035 : trousers ? 0.012 : 0), ankle: r(0.037, wide ? 0.05 : trousers ? 0.024 : 0.004),
     ...(brim === undefined ? {} : { brim: { at: [0, (eyes[1] + brim[0] * mm - joint[1]) * h, (eyes[2] + brim[1] * mm - joint[2]) * h] as const, reach: brim[2] * mm * h, rise: brim[3] } }),
   };
+}
+
+type Neighbour = Pick<Person, 'was' | 'now' | 'radius' | 'height'>;
+
+// Same eye level as Person.eye, at each end of the last step.
+function eye(q: Neighbour, v: Float64Array): number {
+  const y = v[F.y] ?? 0, sit = v[F.sit] ?? 0;
+  const up = q.height * (0.935 - 0.29 * (v[F.low] ?? 0));
+  return (y + up) * (1 - sit) + ((v[F.seat] ?? 0) + 0.43 * q.height) * sit;
+}
+
+/** Side light in the hall. Estimate each neighbour's apparent half width
+ * from the shoulder radius, favouring people tall enough to shade the eyes.
+ * Keep the sum and the horizontal direction it comes from. The distance
+ * taper avoids a jump as people pass, including at the edge of the picture.
+ */
+export function writeNeighbours(people: readonly Neighbour[], p: Neighbour, share: number, out: Float32Array, at: number): void {
+  const last = 1 - share;
+  const x = last * (p.was[F.x] ?? 0) + share * (p.now[F.x] ?? 0);
+  const z = last * (p.was[F.z] ?? 0) + share * (p.now[F.z] ?? 0);
+  let sum = 0, dx = 0, dz = 0;
+  if (z < 0) {
+    const height = last * eye(p, p.was) + share * eye(p, p.now);
+    for (let i = 0; i < people.length; i++) {
+      const q = people[i];
+      if (!q || q === p) continue;
+      const a = last * (q.was[F.x] ?? 0) + share * (q.now[F.x] ?? 0) - x;
+      if (Math.abs(a) >= 3) continue;
+      const b = last * (q.was[F.z] ?? 0) + share * (q.now[F.z] ?? 0) - z;
+      const d2 = a * a + b * b;
+      if (d2 >= 9) continue;
+      const d = Math.sqrt(Math.max(0.16, d2));
+      const shade = q.radius / d * (1 - d2 / 9) ** 2 * Math.max(0.25, Math.min(1.4, 1 + (last * eye(q, q.was) + share * eye(q, q.now) - height) / d));
+      sum += shade;
+      dx += shade * a / d;
+      dz += shade * b / d;
+    }
+  }
+  out[at] = sum;
+  out[at + 1] = dx;
+  out[at + 2] = dz;
+  // Cross the entrance over two metres, even if one arm is already inside.
+  const t = Math.min(1, Math.max(0, (SCREEN_Z - z + 1) * 0.5));
+  out[at + 3] = t * t * (3 - 2 * t);
 }
 
 const end: [number, number, number] = [0, 0, 0];

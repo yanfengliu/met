@@ -4,13 +4,15 @@
  */
 import { EYE_HALF, EYE_X } from '../body/features.js';
 import { STUFF } from '../cast/guise.js';
+import { DOME, IRIS, LASHES } from './cornea.js';
 import { glsl } from './glsl.js';
+import { COMPLEXION } from './complexion.js';
 import { PHONE } from './phone.js';
 import { SHADE, shadeShader } from './shade.js';
 import { SLOT, SLOTS } from './slots.js';
 
-/** What is left of the light among people, for what faces down and for what faces level, at the knee and at the eye: see `IN_THE_AIR`. The hall lies behind this line. */
-const HALL = { down: 0.22, knee: 0.22, eye: 0.28 } as const, OUTSIDE = { down: 0.4, knee: 0.5, eye: 0.72 } as const, SCREEN = -1.2;
+/** What is left of the light among people, for what faces down and for what faces level, at the knee and at the eye. See `IN_THE_AIR`. */
+const HALL = { down: 0.22, knee: 0.22, eye: 0.28 } as const, OPEN = { down: 0.35, knee: 0.42, eye: 0.63 } as const, OUTSIDE = { down: 0.4, knee: 0.5, eye: 0.72 } as const;
 
 /**
  * Someone who is only coming into being, or into whom the eye has walked, is there in part of the pixels: in others with each picture, so that the eye sees a dissolve and no pattern.
@@ -26,7 +28,8 @@ bool away(float there) {
 /** `rods`: the texel in a person's row where what throws shade begins. */
 export const FRAGMENT = (rods: number): string => glsl`
 uniform highp sampler2D uLooks;
-const int EXPRESSION = ${rods - 1};
+const int EXPRESSION = ${rods - 2};
+const int NEIGHBOURS = ${rods - 1};
 const int PHONE_POWER = ${rods + SHADE - 1};
 uniform mediump sampler2DArray uFacing;
 uniform mediump sampler2DArray uTint;
@@ -48,6 +51,7 @@ float gLean;
 float gDown;
 float gFlesh;
 float gGlint;
+vec3 gDome;
 float gWet;
 float gEyeScatter;
 // How much of a place on the skin is hair: brows, whiskers, the roots at the hairline.
@@ -83,21 +87,28 @@ ${PARTLY}${shadeShader(rods)}`;
  * would be lit by probes inside the stone behind them. People stand in the open, so they take the light of the air round a place as it is, and only then turn it to where they face.
  * That light was traced through rooms with nobody in them. Where people stand, the floor lies in their shade and sends back less, and what comes level is stopped by the next of them, the more the nearer to the floor.
  * In P2 (docs/research/interior-images.md) a pale cardigan has 0.43 of the open floor's light on its shoulder and 0.15 on its front, a third as much, the brightest forehead is a quarter as bright as the pale wall behind it, and the floor between the feet has 0.22 of its light. Outside they stand farther apart.
+ * In a closely packed hall, use P2's low transmission. In an open patch
+ * the same skylight reaches more of the cheeks and coats, especially on
+ * the side facing away from the nearest shoulders. The two limits are estimates.
  * Skin takes part of its red, and a little of its green, from all round instead of from where it faces.
  */
 export const IN_THE_AIR = glsl`
 #ifdef USE_LIGHT_PROBES_GRID
-  float amongPeople(vec3 p, vec3 n) {
-    bool hall = p.z < ${SCREEN.toFixed(1)};
-    float high = smoothstep(.3, 1.6, vRest.y), level = hall ? mix(${HALL.knee.toFixed(2)}, ${HALL.eye.toFixed(2)}, high) : mix(${OUTSIDE.knee.toFixed(2)}, ${OUTSIDE.eye.toFixed(2)}, high);
-    return n.y < 0. ? mix(level, hall ? ${HALL.down.toFixed(2)} : ${OUTSIDE.down.toFixed(2)}, -n.y) : mix(level, 1., n.y);
+  vec4 nearby;
+  float amongPeople(vec3 n) {
+    float daylight = 1. / (1. + max(0., nearby.x + dot(nearby.yz, n.xz)));
+    vec3 hall = mix(vec3(${HALL.down}, ${HALL.knee}, ${HALL.eye}), vec3(${OPEN.down}, ${OPEN.knee}, ${OPEN.eye}), daylight);
+    vec3 through = mix(vec3(${OUTSIDE.down}, ${OUTSIDE.knee}, ${OUTSIDE.eye}), hall, nearby.w);
+    float level = mix(through.y, through.z, smoothstep(.3, 1.6, vRest.y));
+    return n.y < 0. ? mix(level, through.x, -n.y) : mix(level, 1., n.y);
   }
   vec3 lightInTheAir(vec3 p, vec3 n) {
     getLightProbeGridIrradiance(p, vec3(0., 1., 0.));
-    vec3 e = fieldFacing(n) * amongPeople(p, n);
+    nearby = texelFetch(uBones, ivec2(NEIGHBOURS, vKind.w), 0);
+    vec3 e = fieldFacing(n) * amongPeople(n);
     // Red reaching through skin comes from all sides. The crowd's transmission
     // varies linearly in the vertical component on each half of the sphere.
-    float around = .5 * (amongPeople(p, vec3(0., .5, 0.)) + amongPeople(p, vec3(0., -.5, 0.)));
+    float around = .5 * (amongPeople(vec3(0., .5, 0.)) + amongPeople(vec3(0., -.5, 0.)));
     // The rim of the iris and the white take part of their light from the whole room.
     return PI * mix(e, fieldMean * around, gFlesh * vec3(.3, .1, .04) + gEyeScatter);
   }
@@ -124,6 +135,7 @@ export const SURFACE = glsl`
   gFacing = drawn ? facing.xyz * 2. - 1. : vec3(0.);
   gComb = gStrand = vec3(0.);
   gLean = 0.;
+  gDome = vec3(0.);
   gDown = gFlesh = gGlint = gWet = gEyeScatter = gHairy = gThin = 0.;
   if (vKind.z == 2) gFacing.x = -gFacing.x;
   if (!drawn) tint = vec4(vKind.z == 3 ? 1. : vKind.z == 4 ? tint.r : 0., 0., 0., 0.);
@@ -203,7 +215,7 @@ export const SURFACE = glsl`
       tint.b -= rise * (.5 / 1.2) * smoothstep(-.5, 1.5, axis - place.y) * smoothstep(.035, .2, tint.b);
       lower += rise;
       rim = lower;
-      if (down > 0. && abs(u) < 1.16) {
+      if (abs(u) < 1.16) {
         // Its lashes go down with it, from where the sheet has them.
         lid = mix(upper, lower, down);
         shut = smoothstep(.01, .15, down);
@@ -211,34 +223,14 @@ export const SURFACE = glsl`
         tint.r *= 1. - shut * smoothstep(lower + .8, lower + 2.2, place.y) * (1. - smoothstep(upper + 4., upper + 6., place.y));
         // The lashes and the crease above them follow the lid. Both thin towards the tear duct.
         float fold = (place.y - mix(upper + 3.8, lid + 6., .38) - .25 * u) / 1.36;
-        float lash = (.53 + .21 * u) * there * exp(-past * past);
-        tint.r = max(tint.r, lash * shut);
-        gOpen *= 1. - .09 * there * exp(-fold * fold) * (1. - .6 * down);
+        ${LASHES}
         // The upper lid rolls back under the brow. Keep its highlight narrow as it descends.
         float cover = there * smoothstep(-.7, 1.8, past) * (1. - smoothstep(4., 10., past));
         tint.a *= 1. - .38 * cover;
         gOpen *= 1. - .11 * cover;
       }
     }
-    float blotch = grainAt(vRest * 36.) - .5, mottle = GRAIN(vRest * 115., .0087);
-    // Blood shows in lips, cheeks, ears, knuckles and the tip of the nose, and unevenly everywhere.
-    c = mix(c, colourB.rgb, clamp(tint.g + (.42 * blotch + .26 * mottle) * (1. - tint.g), 0., 1.));
-    c *= 1. + .14 * (grainAt(vRest * 15.) - .5) + .1 * blotch + .08 * mottle + .13 * GRAIN(vRest * 430., .0023);
-    c = mix(c, vec3(.62, .43, .36) * (c.r * .6 + .4), .55 * nail);
-    // Single hairs, two to the millimetre, once they are wider than a pixel.
-    if (drawn && vRest.z > .04) {
-      // Low-contrast pores break up the waxy highlights. Fine pigment varies faster than the broader flush in the cheeks.
-      float pores = GRAIN(vRest * 650., .00153);
-      // Pigment sits under the skin. Break up the flush on the cheeks with a few small, fixed marks.
-      float freckles = GRAIN(vRest * 380. + vec3(.63, 1.6, 1.21) * float(person), .0026);
-      float cheeks = smoothstep(-52., -29., place.y) * (1. - smoothstep(-15., -6., place.y));
-      float scatter = smoothstep(.15, .41, freckles) * smoothstep(.31, .77, fract(.381966 * float(person)));
-      c *= 1. + .19 * pores + .13 * mottle;
-      c *= 1. - vec3(.31, .43, .48) * cheeks * scatter;
-      // Let the corners of a smile carry a little of the colour of the lips up to the cheeks.
-      c = mix(c, colourB.rgb, .085 * cheeks * max(0., .5 + .79 * mood.z + mottle));
-      gFacing.xy += vec2(mottle - .4 * pores, .48 * pores + .45 * blotch) * .047;
-    }
+    ${COMPLEXION}
     gHairy = clamp(tint.r * (1. + 1.5 * GRAIN(vRest * vec3(1100., 420., 1100.), .0012)), 0., 1.);
     c = mix(c, texelFetch(uLooks, ivec2(2, person), 0).rgb, gHairy);
     // From farther off the wet rim of a lid is narrower than a pixel: spread over one, it would shine like a tear.
@@ -250,7 +242,12 @@ export const SURFACE = glsl`
       float soft = .25 + min(2.8, 520. * pixel);
       float wide = 1. - smoothstep(13., 25., x);
       float lips = smoothstep(.45, .8, tint.g) * (1. - smoothstep(4.1, 8.5, abs(localY))) * (1. - smoothstep(20., 29., x));
-      c *= mix(vec3(1.), vec3(.89, .76, .82), lips);
+      // Keep a warm lower roll. The upper lip turns away and is less glossy.
+      float lower = 1. - smoothstep(-2., .5, localY);
+      float groove = GRAIN(vec3(vRest.x * 840., localY * .17, id), .0014);
+      c *= mix(vec3(1.), mix(vec3(.79, .58, .68), vec3(1.07, .72, .86), lower) * (1. + .18 * groove), lips);
+      gFacing.xy += lips * vec2(.07 * groove, .11 * lower);
+      gOpen *= 1. - .19 * lips * (1. - lower);
       // The jaw also pulls the lower roll down in the mesh, stretching the gap in the original skin.
       float opening = .48 + 2.04 * mood.y * wide;
       float seam = (1. - smoothstep(opening - soft, opening + soft, abs(localY))) * wide;
@@ -270,42 +267,10 @@ export const SURFACE = glsl`
       gFacing = mix(gFacing, normalize(vec3(28. * vRest.x, -.08, 1.)), enamel);
       gOpen = mix(gOpen, vShade * (.76 - .2 * smoothstep(.15, 2.2, localY)), enamel);
       gFlesh *= 1. - enamel;
-      gRough = mix(gRough, .56 - .17 * enamel, max(lips, seam));
+      gRough = mix(gRough, .54 - .16 * max(lower, enamel), max(lips, seam));
     }
     if (tint.b > 0.02 && vRest.z > .04) {
-      float inward = mood.x;
-      vec2 at = vec2((place.x + inward) * sign(vRest.x), place.y) - vLive.xy;
-      float r = length(at), fine = max(.4, fwidth(r) + .05), edge = clamp(fwidth(tint.b), 0.05, 0.5), within = smoothstep(0.5 - edge, 0.5 + edge, tint.b), open = within * (1. - smoothstep(lid - fine, lid + fine, place.y));
-      // The two blurred edges meet at full closure. No wet eye shows through.
-      open *= smoothstep(0., 1.2, lid - rim);
-      // The wet ball curves out of the socket, as does the lid when it closes. Its shade comes from the lashes below, once.
-      gFacing = mix(gFacing, normalize(vec3(.039 * place.x * sign(vRest.x), .049 * (place.y + 1.), 1.)), within);
-      float corner = smoothstep(6., 14.5, abs(place.x));
-      float lashes = smoothstep(-1., 5., lid - place.y);
-      float edgeLight = smoothstep(0., 2.4, place.y - rim);
-      gOpen = mix(gOpen, vShade * (.76 + .19 * lashes - .16 * corner), within);
-      // The white is pink toward its corners.
-      vec3 white = mix(vec3(.37, .354, .34), vec3(.20, .116, .106), corner);
-      white *= .8 + .2 * edgeLight;
-      vec3 iris = eyes.rgb * (1.3 - .5 * smoothstep(2.4, 5., r) + .5 * (grainAt(vec3(atan(at.y, at.x) * 7., 0., 4.)) - .5));
-      float sclera = smoothstep(5.6 - fine, 6.1 + fine, r);
-      vec3 ball = mix(iris * 0.3, white, sclera);
-      ball = mix(ball, iris, 1. - smoothstep(4.8 - fine, 5.4 + fine, r));
-      float outsidePupil = smoothstep(1.9 - fine, 2.3 + fine, r);
-      ball = mix(vec3(0.005, 0.004, 0.003), ball, outsidePupil);
-      // The lower iris turns up into the light which passes under the lashes.
-      // Keep a darker limbal ring and filter the crescent away at a distance.
-      float cup = outsidePupil * (1. - smoothstep(4.65 - fine, 5.42 + fine, r)) * (1. - smoothstep(.9, 3.5, fine));
-      cup *= (.45 + .55 * smoothstep(-2., 2., -at.y));
-      // Lash shade is already present in gOpen. Keep the darkest strip near the top lid.
-      c = mix(c, ball * (.55 + .45 * lashes + .5 * cup), open);
-      gRough = mix(gRough, 0.12, open);
-      gFlesh *= 1. - open;
-      gWet = open;
-      gEyeScatter = open * (.5 * sclera + .68 * cup);
-      // What is mirrored there is a millimetre wide: a wider pixel gets only its share of it, or the sky would tint the whole iris.
-      float share = .9 / (.9 + .5 * fine);
-      gGlint = open * share * share * (1. - smoothstep(.24, .72 + fine, length(at - vec2(1.48, .96))));
+      ${IRIS}
     }
   } else {
     c = mix(c, colourB.rgb, tint.r);
@@ -413,13 +378,13 @@ float air = airLeft(place, out_, vKind.w);
     // The room's light on threads: what comes in along the cone that they mirror toward the eye.
     vec3 t = across_(vTurn * gStrand, out_), v = (vec4(geometryViewDir, 0.) * viewMatrix).xyz, a = normalize(t + (gLean - .1) * out_), b = normalize(t + (gLean + .16) * out_);
     float va = clamp(dot(a, v), -1., 1.), vb = clamp(dot(b, v), -1., 1.);
-    reflectedLight.indirectSpecular += amongPeople(place, out_) * (.03 * fieldToward(across_(out_, a) * sqrt(1. - va * va) - a * va) + mix(.5, .2, min(1., diffuseColor.g * 2.4)) * diffuseColor.rgb * fieldToward(across_(out_, b) * sqrt(1. - vb * vb) - b * vb));
+    reflectedLight.indirectSpecular += amongPeople(out_) * (.03 * fieldToward(across_(out_, a) * sqrt(1. - va * va) - a * va) + mix(.5, .2, min(1., diffuseColor.g * 2.4)) * diffuseColor.rgb * fieldToward(across_(out_, b) * sqrt(1. - vb * vb) - b * vb));
   }
   #else
     // The brightest side of the room, small and sharp in the wet of the eye.
     // Lids and lashes stand before most of the rest: an eye that mirrored the whole sky would be blue.
     reflectedLight.indirectSpecular = mix(reflectedLight.indirectSpecular, vec3(.12 * dot(reflectedLight.indirectSpecular, vec3(.2126, .7152, .0722))), gWet);
-    if (gGlint > 0.) reflectedLight.indirectSpecular += gGlint * .53 * fieldToward(normalize(fieldLean[1] + vec3(0., 1e-4, 0.)));
+    ${DOME}
   #endif
 #endif
 // Between two sleeves the light goes to and fro, and the paler they are the more of it is left; under skin red goes farther round than the rest.

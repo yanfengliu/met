@@ -137,6 +137,34 @@ describe('visitor face contours', () => {
     }
   });
 
+  it('shades the lash line more than the fold and warms the inside corner of the eye', () => {
+    const paint = { hair: 0, blood: 0, eye: 0, shine: 0, shade: 1 };
+    for (const { face } of Object.values(FACES)) {
+      const [over] = opening(face), y = over + 0.4;
+      const root = tint(EYE_X, y, 65, face, 0, paint).hair;
+      expect(root).toBeGreaterThan(0.58);
+      expect(tint(EYE_X, y + 2.5, 65, face, 0, paint).hair).toBeLessThan(0.08 * root);
+      const inner = tint(EYE_X - 14, -0.5, 65, face, 0, paint).blood;
+      expect(inner).toBeGreaterThan(0.56);
+      expect(tint(EYE_X + 14, 1.5, 65, face, 0, paint).blood).toBeLessThan(0.5 * inner);
+    }
+  });
+
+  it('keeps each nostril dark inside and the septum and wings lit', () => {
+    const paint = { hair: 0, blood: 0, eye: 0, shine: 0, shade: 1 };
+    for (const { face } of Object.values(FACES)) {
+      const y = -47.5 + 6 * face.young;
+      for (const side of [-1, 1]) {
+        const x = side * 7.65 * face.noseWide + 1.3 * face.balance * Math.exp(-((9.5 / 19) ** 2));
+        const depth = tint(x, y, 73, face, 0, paint).shade;
+        expect(depth).toBeLessThan(0.1 + 0.18 * face.young);
+        expect(tint(x, y + 4, 73, face, 0, paint).shade).toBeGreaterThan(0.9);
+        expect(tint(x, y - 4, 73, face, 0, paint).shade).toBeGreaterThan(0.9);
+      }
+      expect(tint(0, y, 73, face, 0, paint).shade).toBeGreaterThan(0.91);
+    }
+  });
+
   it('keeps the two lid boundaries on the opening used to draw a blink', () => {
     const paint = { hair: 0, blood: 0, eye: 0, shine: 0, shade: 1 };
     for (const { face } of Object.values(FACES)) {
