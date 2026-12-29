@@ -75,7 +75,7 @@ const track = LOOPS.map((l) => l[0] ?? 0);
 const field = (n: number): number[] => LOOPS.map((l) => l[n] ?? 0);
 const FIELDS = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => curl(track, field(n)));
 /** The loop last asked for: a face is read row by row, some hundred points on each. */
-const loop = new Float64Array(8), NONE = curl([0, 1], [0, 0]);
+const loop = new Float64Array(8), cheek = new Float64Array(8), NONE = curl([0, 1], [0, 0]);
 let loopAt = NaN;
 
 const bell = (t: number): number => Math.exp(-t * t);
@@ -86,11 +86,28 @@ export const SHORT = 0.12;
 export function facePoint(row: number, turn: number, f: Face, into: Float64Array): void {
   if (row !== loopAt) {
     for (let n = 0; n < 8; n++) loop[n] = spline(FIELDS[n] ?? NONE, row);
+    // The square sections have short flat runs at the jaw. Soften the joins on the sides under the cheekbones.
+    // Average five neighbouring sections with binomial weights. Save just the change, once per row.
+    if (row > 29 && row < 49) for (const n of [1, 2, 3, 4, 7]) {
+      const curve = FIELDS[n] ?? NONE;
+      cheek[n] = (spline(curve, row - 3) + spline(curve, row + 3) + 4 * (spline(curve, row - 1.5) + spline(curve, row + 1.5)) - 10 * (loop[n] ?? 0)) / 16;
+    }
     loopAt = row;
   }
-  const yF = loop[0] ?? 0, zF = loop[1] ?? 0, yS = loop[2] ?? 0, xS = loop[3] ?? 0, zS = loop[4] ?? 0, yB = loop[5] ?? 0, zB = loop[6] ?? 0, square = loop[7] ?? 2;
+  const yF = loop[0] ?? 0, yB = loop[5] ?? 0, zB = loop[6] ?? 0;
+  let zF = loop[1] ?? 0, yS = loop[2] ?? 0, xS = loop[3] ?? 0, zS = loop[4] ?? 0, square = loop[7] ?? 2;
   const a = angleOf(turn), sn = Math.sin(a), cs = Math.cos(a);
-  const s = Math.abs(sn), c = Math.abs(cs), e = 2 / square;
+  const s = Math.abs(sn), c = Math.abs(cs);
+  // Keep the mouth, eyes, chin and ears on the original profile.
+  const w = row > 29 && row < 49 ? step(29, 35, row) * step(49, 44, row) * step(36, 45, xS * s) * step(0.08, 0.36, cs) : 0;
+  if (w > 0) {
+    zF += w * (cheek[1] ?? 0);
+    yS += w * (cheek[2] ?? 0);
+    xS += w * (cheek[3] ?? 0);
+    zS += w * (cheek[4] ?? 0);
+    square += w * (cheek[7] ?? 0);
+  }
+  const e = 2 / square;
   const jaw = 1 + (f.jaw - 1) * bell((row - 48) / 7);
   const neck = 1 + (f.neck - 1) * step(44, 59, row) * (1 - step(59.5, 63, row));
   let x = Math.sign(sn) * xS * s ** e * (1 + (f.wide - 1) * (1 - step(46, 58, row))) * jaw * neck;
@@ -104,9 +121,10 @@ export function facePoint(row: number, turn: number, f: Face, into: Float64Array
     if (on > 0) z += relief(x, y, f) * on;
     if (row > 40 && row < 54) {
       const chin = bell((row - 49.5) / 4) * c ** 6;
+      const onset = 1 - w * step(42, 40, row);
       z += f.chin * chin;
-      x *= 1 - 0.13 * f.fine * bell((row - 49.5) / 4.5) * c ** 1.4;
-      y -= f.chin * 0.4 * chin + 2.5 * f.age * bell((x - 40) / 14) * bell((row - 48) / 5);
+      x *= 1 - 0.13 * f.fine * bell((row - 49.5) / 4.5) * c ** 1.4 * onset;
+      y -= f.chin * 0.4 * chin + 2.5 * f.age * bell((x - 40) / 14) * bell((row - 48) / 5) * onset;
     }
     if (row > 54) z += 2.4 * f.brow * bell(x / 9) * bell((y + 148) / 12) * f.neck;
   } else {
