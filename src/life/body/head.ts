@@ -42,7 +42,7 @@ export function head(body: Body, face: Face, layer: number, roots?: (row: number
   const sheet = new Sheet();
   const hit: Hit = { d: 0, nx: 0, ny: 0, nz: 0 }, raw = new Float64Array(3), tints: Tints = { hair: 0, blood: 0, eye: 0, shine: 0, shade: 1 };
   const at = (row: number, col: number, into: Float64Array): void => {
-    facePoint(row, col / FACE_COLS, face, into);
+    facePoint(row, col / FACE_COLS, face, into, 'skin');
     into[0] = (into[0] ?? 0) * k + eyes[0];
     into[1] = (into[1] ?? 0) * k + eyes[1];
     into[2] = (into[2] ?? 0) * k + eyes[2];

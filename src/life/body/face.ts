@@ -76,15 +76,19 @@ const field = (n: number): number[] => LOOPS.map((l) => l[n] ?? 0);
 const FIELDS = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => curl(track, field(n)));
 /** The loop last asked for: a face is read row by row, some hundred points on each. */
 const loop = new Float64Array(8), cheek = new Float64Array(8), NONE = curl([0, 1], [0, 0]);
-let loopAt = NaN;
+let loopAt = NaN, loopSkin = false;
 
 const bell = (t: number): number => Math.exp(-t * t);
 /** How much shorter a child's face is below the eyes. */
 export const SHORT = 0.12;
 
-/** The point of the face at `row` (0 to 64) and `turn` round it (0 is the middle of the face, 0.5 the nape), in millimetres. */
-export function facePoint(row: number, turn: number, f: Face, into: Float64Array): void {
-  if (row !== loopAt) {
+/**
+ * Face in millimetres by row and turn (0 the front, 0.5 the nape). Hair is fitted to the original skull guide, whose rays reach as far as row 55.
+ * The visible skin includes the soft tissue below the jaw. Both the head mesh and its shade sheet use that same surface.
+ */
+export function facePoint(row: number, turn: number, f: Face, into: Float64Array, surface: 'guide' | 'skin' = 'guide'): void {
+  const skin = surface === 'skin' && row > 48 && row < 58;
+  if (row !== loopAt || skin !== loopSkin) {
     for (let n = 0; n < 8; n++) loop[n] = spline(FIELDS[n] ?? NONE, row);
     // The square sections have short flat runs at the jaw. Soften the joins on the sides under the cheekbones.
     // Average five neighbouring sections with binomial weights. Save just the change, once per row.
@@ -92,7 +96,16 @@ export function facePoint(row: number, turn: number, f: Face, into: Float64Array
       const curve = FIELDS[n] ?? NONE;
       cheek[n] = (spline(curve, row - 3) + spline(curve, row + 3) + 4 * (spline(curve, row - 1.5) + spline(curve, row + 1.5)) - 10 * (loop[n] ?? 0)) / 16;
     }
+    if (skin && row > 50 && row < 57) {
+      // Ease the short run under the chin into the more widely spaced throat loops.
+      const roll = 0.25 * step(50, 53, row) * step(57, 56, row);
+      for (const n of [0, 1]) {
+        const curve = FIELDS[n] ?? NONE, now = loop[n] ?? 0;
+        loop[n] = now + roll * (spline(curve, row - 1) + spline(curve, row + 1) - 2 * now);
+      }
+    }
     loopAt = row;
+    loopSkin = skin;
   }
   const yF = loop[0] ?? 0, yB = loop[5] ?? 0, zB = loop[6] ?? 0;
   let zF = loop[1] ?? 0, yS = loop[2] ?? 0, xS = loop[3] ?? 0, zS = loop[4] ?? 0, square = loop[7] ?? 2;
@@ -119,20 +132,34 @@ export function facePoint(row: number, turn: number, f: Face, into: Float64Array
     z = zS + (zF - zS) * c ** e;
     const on = step(0.03, 0.42, c) * (1 - step(50, 53.5, row));
     if (on > 0) z += relief(x, y, f) * on;
-    if (row > 40 && row < 54) {
-      const chin = bell((row - 49.5) / 4) * c ** 6;
-      const onset = 1 - w * step(42, 40, row);
+    if (row > 40 && (row < 54 || skin)) {
+      // Let the chin and the narrower jaw run out under the chin. Cutting either off at one loop creases the normal sheet across the throat.
+      const fade = skin ? step(57, 51, row) : 1;
+      const chin = bell((row - 49.5) / 4) * c ** 6 * fade;
+      const onset = (1 - w * step(42, 40, row)) * fade;
       z += f.chin * chin;
       x *= 1 - 0.13 * f.fine * bell((row - 49.5) / 4.5) * c ** 1.4 * onset;
       y -= f.chin * 0.4 * chin + 2.5 * f.age * bell((x - 40) / 14) * bell((row - 48) / 5) * onset;
     }
-    if (row > 54) z += 2.4 * f.brow * bell(x / 9) * bell((y + 148) / 12) * f.neck;
+    if (row > 54) z += 2.4 * f.brow * bell(x / 9) * bell((y + 148) / 12) * f.neck * (skin ? step(54, 56, row) : 1);
   } else {
     const k = c ** 1.5;
     y = yS + (yB - yS) * k;
     z = zS + (zB - zS) * c ** e;
     // The hollow of the nape between its two cords.
     if (row > 34) z += 3 * bell(x / 9) * bell((y + 110) / 40);
+  }
+  if (skin) {
+    // The jaw overhangs a narrower neck. From below each ear a broad muscle runs forward towards the breastbone, with a shallow hollow behind it.
+    // Fade both before the loops that fit the collar. On a child the outlines are softer.
+    const amount = step(48, 53, row) * step(58, 55, row) * (1 - 0.72 * f.young);
+    const angle = Math.PI - Math.abs(Math.abs(a) - Math.PI);
+    const off = angle - (1.69 - 1.15 * step(49, 59, row));
+    const cord = amount * (2.5 * bell(off / 0.32) - 0.9 * bell((off - 0.46) / 0.34));
+    const under = amount * bell((row - 54.75) / 3);
+    x += sn * (cord - 2.85 * s * under);
+    z += cs * cord;
+    y -= 4.4 * Math.max(0, cs) ** 2 * under;
   }
   if (f.young > 0) {
     // A child's face is short below the eyes.
