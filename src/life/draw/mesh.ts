@@ -62,6 +62,8 @@ export interface Grid {
   readonly rows: number;
   readonly cols: number;
   readonly closed: boolean;
+  /** The final ring comes to a single point. Join it as a fan, leaving no hole or zero-area triangles. */
+  readonly tip?: boolean;
   readonly flip: boolean;
   readonly position: (row: number, col: number) => ArrayLike<number>;
   readonly normal: (row: number, col: number) => ArrayLike<number>;
@@ -92,6 +94,7 @@ export function addGrid(out: MeshBuilder, g: Grid, step: number): void {
   const rowAt = (i: number): number => Math.round((i * (g.rows - 1)) / down), colAt = (j: number): number => Math.round((j * (g.closed ? g.cols : g.cols - 1)) / over);
   const ids = new Int32Array((down + 1) * (over + 1)).fill(-1), how = g.rect === undefined ? (g.loose === true ? 5 : g.print !== undefined ? 4 : g.second === true ? 3 : 0) : g.mirrored === true ? 2 : 1;
   const point = (i: number, j: number): number => {
+    if (i === down && g.tip === true) j = 0;
     const k = i * (over + 1) + j;
     if (ids[k] !== -1) return ids[k] ?? 0;
     const row = rowAt(i), full = colAt(j), col = g.closed ? full % g.cols : full;

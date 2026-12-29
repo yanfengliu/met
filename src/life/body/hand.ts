@@ -205,7 +205,7 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
       const radius = bone ? bone.ra + (bone.rb - bone.ra) * Math.hypot(...sub(p, bone.a)) / Math.hypot(...sub(bone.b, bone.a)) : 0;
       const d = bone && j > 0 && j < line.length - 1 ? unit(add(unit(sub(p, a)), unit(sub(b, p)))) : unit(sub(b, a));
       const u = axis ? unit(cross(axis, d)) : unit(sub(back, [d[0] * dot(back, d), d[1] * dot(back, d), d[2] * dot(back, d)])), v = cross(d, u);
-      const lift = i < line.length ? 0 : i === line.length ? 0.72 : 1.5;
+      const lift = i < line.length ? 0 : i === line.length ? 0.72 : Math.PI / 2;
       grid.push(Array.from({ length: cols }, (_, c) => {
         const t = (((c + roll * cols) % cols + (wide ? 0.5 : 0)) / cols) * 2 * Math.PI, across2 = add([Math.cos(t) * u[0], Math.cos(t) * u[1], Math.cos(t) * u[2]], v, Math.sin(t));
         const way = unit([across2[0] * Math.cos(lift) + d[0] * Math.sin(lift), across2[1] * Math.cos(lift) + d[1] * Math.sin(lift), across2[2] * Math.cos(lift) + d[2] * Math.sin(lift)]);
@@ -233,7 +233,7 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
       });
     }) : grid;
     addGrid(out, {
-      rows, cols, closed: true, flip: true, slot: SLOT.skin, sheet: layer, position: (i, j) => rounded[i]?.[j] ?? wrist,
+      rows, cols, closed: true, tip: closing, flip: true, slot: SLOT.skin, sheet: layer, position: (i, j) => rounded[i]?.[j] ?? wrist,
       normal: (i, j) => {
         const p = grid[i]?.[j] ?? wrist, n = facing(p, bones), arm = cuff ? 1 - smooth(CUFF * k, 0.03 * k, dot(sub(p, wrist), along)) : 0;
         if (close && i > 4 && i < rows - 1) {
