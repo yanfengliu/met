@@ -146,15 +146,13 @@ export type GlassesName = (typeof GLASSES)[number];
 /** Glasses: two rims, a bridge and the sides that go back to the ears; dark ones have lenses that show. */
 export function glassesPart(name: GlassesName, face: Face, eyes: V3, scale: number): Mesh[] {
   const k = scale / 1000, metres = (p: V3): V3 => [p[0] * k + eyes[0], p[1] * k + eyes[1], p[2] * k + eyes[2]];
-  // Where the bridge rests: on the nose, a little under the pupils' height.
+  // Row 24 passes 4.5 mm above the pupils, where the back of the bridge rests.
   const nose = new Float64Array(3);
-  let rest = 70;
-  for (let row = 20; row < 32; row += 0.25) {
-    facePoint(row, 0, face, nose);
-    if (Math.abs((nose[1] ?? 0) - 3) < 1.2) rest = nose[2] ?? rest;
-  }
-  const wide = name === 'round' ? 22 : name === 'dark' ? 27 : 25, tall = name === 'round' ? 21 : name === 'dark' ? 22 : 17.5, power = name === 'round' ? 2 : 3.2, thin = name === 'dark' ? 1.9 : 1.5;
-  const middle = 34.5, front = rest + 2.5;
+  facePoint(24, 0, face, nose);
+  const wide = name === 'round' ? 22 : 25, tall = name === 'round' ? 21 : name === 'dark' ? 22 : 17.5, power = name === 'round' ? 2 : 3.2, thin = name === 'dark' ? 1.9 : 1.5;
+  // Allow room for the nose between the deeper sunglass rims. The rear of
+  // the bridge sits 2.7 mm behind the frame, pressing in about 0.1 mm.
+  const middle = name === 'dark' ? 36.5 : 34.5, front = (nose[2] ?? 70) + 2.6;
   /** The rims lie on a shallow bow round the face. */
   const bow = (x: number, y: number): V3 => [x, y - 2, front - 0.0035 * x * x + 0.06 * (y - 2)];
   const rim = (side: number, grow: number, n: number): V3[] => Array.from({ length: n }, (_, j) => {
@@ -170,14 +168,36 @@ export function glassesPart(name: GlassesName, face: Face, eyes: V3, scale: numb
         return rim(side, thin * Math.cos(a), n).map((p): V3 => metres([p[0], p[1], p[2] + thin * 1.2 * Math.sin(a)]));
       });
       ribbon(out, tube, true, side < 0, how, 1);
-      if (name === 'dark') ribbon(out, [rim(side, 0, n), rim(side, -tall * 0.55, n), rim(side, -tall * 0.985, n)].map((r, i) => r.map((p) => metres([p[0], p[1], p[2] + i * 0.9]))), true, side > 0, { ...how, second: true }, 1);
+      if (name === 'dark') {
+        // Both radii shrink together to a single centre point, so even a wide lens closes.
+        const centre = side * middle, edge = rim(side, 0, n);
+        if (side < 0) edge.reverse();
+        const lens = (x: number, y: number, radius: number): number => {
+          const z = bow(x, y)[2] + 1.5 * (1 - radius * radius);
+          const normal = unit([0.007 * x + 3 * (x - centre) / (wide * wide), -0.06 + 3 * y / (tall * tall), 1]);
+          return out.vertex(metres([x, y - 2, z]), normal, HEAD, SLOT.glass, 0, undefined, 1, 3);
+        };
+        const mid = lens(centre, 0, 0);
+        const rings = edge.map(([x, y]) => [lens((x + centre) / 2, (y + 2) / 2, 0.5), lens(x, y + 2, 1)] as const);
+        rings.forEach(([a, b], j) => {
+          const [c, d] = rings[(j + 1) % n] ?? [a, b];
+          out.triangle(mid, a, c);
+          out.triangle(a, b, c);
+          out.triangle(c, b, d);
+        });
+      }
       const hinge = bow(side * (middle + wide + 1), 4), temple: V3[] = [hinge, [side * 73.5 * face.wide, 6, 38], [side * 77 * face.wide, 6, 2], [side * 77 * face.wide, 3, -16], [side * 74 * face.wide, -16, -30]];
       // In the smallest mesh keep the hinge and the bend over the ear.
       if (every === 4) temple.splice(2, 1);
       ribbon(out, [[1.1, 2], [-1.1, 2], [-1.1, -2], [1.1, -2], [1.1, 2]].map(([x = 0, y = 0]) => temple.map((p) => metres([p[0] + x, p[1] + y, p[2]]))), false, side > 0, how, 1);
     }
-    const from = middle - wide, bridge = every === 4 ? [-1, 0, 1] : [-1, -0.5, 0, 0.5, 1];
-    ribbon(out, [[0, 1.6], [1.6, 0], [0, -1.6], [-1.6, 0], [0, 1.6]].map(([z = 0, y = 0]) => bridge.map((u) => metres([u * from, 5 + 2.6 * bell(u) - 2.6 * bell(1) + y - 2, front + 1.4 * bell(u * 1.4) + z]))), false, true, how, 1);
+    // Meet the actual rim 3 mm above the pupil. Its coarsest polygon is
+    // farther from the nose here than its innermost point.
+    const ring = rim(1, 0, n), i = ring.findIndex(([x, y]) => x < middle && y <= 3), a = ring[i - 1], b = ring[i];
+    if (!a || !b) throw new Error('Missing bridge joint');
+    const from = a[0] + (b[0] - a[0]) * (3 - a[1]) / (b[1] - a[1]);
+    // The back of the bridge rests on the nose while its front bows out.
+    ribbon(out, [[0, 1.6], [1.6, 0], [0, -1.6], [-1.6, 0], [0, 1.6]].map(([z = 0, y = 0]) => (every === 4 ? [-1, 0, 1] : [-1, -0.5, 0, 0.5, 1]).map((u) => metres([u * from, 3 + 2.6 * (bell(u) - bell(1)) + y, bow(u * from, 2)[2] + (z < 0 ? -1.1 : 1.4) * bell(u * 1.4) + z]))), false, true, how, 1);
     return out.done();
   });
 }
