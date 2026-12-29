@@ -397,6 +397,12 @@ Entered in `exterior-images.md`, viewed on 2026-11-11 at up to 2,000 px wide (no
 - #76 to #83: the row's houses one by one from the street (2009 to 2026, CC). Checks: their bays, belts, stuff and ornament, up close from the steps and the plaza.
 - #33 and #34: from high on the landing and from the steps, looking north along the avenue (2008 and 2011). Check: the east side from 82nd Street north, its town houses and apartment houses, and the corner of East 82nd Street (#34). No photograph found shows the row south of the axis from the steps; #74, #76 to #79 and #82 show its houses.
 
+### Checking the silhouettes from the museum, 2026-12-29
+
+The additional masses in `city-far.ts` are my estimates of the narrower tops of the buildings in [V12]. The towers of a given building share one street level. There are two on the San Remo and three on the Beresford. The roof of Citicorp falls south. See the Landmarks Preservation Commission reports on the [San Remo](https://s-media.nyc.gov/agencies/lpc/lp/1519.pdf#page=11), [Eldorado](https://s-media.nyc.gov/agencies/lpc/lp/1521.pdf), [Majestic](https://s-media.nyc.gov/agencies/lpc/lp/1518.pdf) and [Citicorp Center](https://s-media.nyc.gov/agencies/lpc/lp/2582.pdf), and the architects’ accounts of [432 Park Avenue](https://www.vinoly.com/works/432-park-avenue/) and [111 West 57th Street](https://www.shoparc.com/projects/111-west-57-street-2/). These are construction references. No image or geometry from them ships with the model.
+
+Across Fifth Avenue the entrance and the windows now use the same bays. The width of the recess, the tilt of a blind and the depth of a side street seen in the glass are estimates. Compare the corner at 82nd Street with #34 and the buildings on the avenue with #74 and #76 to #83. Reflections approximate the height and spacing of Hunt’s arches. They do not include individual visitors.
+
 ## 8. What could not be found
 
 - OpenStreetMap's geometry beyond three ways: Overpass did not answer during this run and ohsome's extraction endpoints refused, so the park's paths, woods, walls and the building parts were counted and measured, not located [U9].

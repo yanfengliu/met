@@ -406,6 +406,10 @@ At `b8cf2a0` all 2,030 unit tests, type checking, lint, the production build and
 
 The three independent readers in [Review 26](reviews/26_integration.md) recognised the photographs in all fifteen comparisons again. They preferred our view in eight, all of them outdoors. In both views of the Great Hall everyone preferred the photograph. The first things to check are the idle faces, the seven people lined up behind the statue and the wide gap in front of the ticket machines.
 
+### The queue, the steps and the city
+
+[Review 27](reviews/27_implementation.md) covers the next corrections through `ebb7af9`. Look just behind the information desk, along the steps at shoe height and down East 82nd Street. The sideways light on nearby visitors now varies with the people beside them. A turned head still needs more detail around the lids and jaw. The city uses measured heights for selected landmarks. The rest of the skyline is an approximation.
+
 ## Resuming
 
-The collection and placement scripts cover the new rooms. The owner approved filling 601 and 602 and the one count change in `src/build/sequence.test.ts`. I own the people, light, performance and delivery. Nave164 is checking the line, Steps164 the seating plan and Jets164 the water. Repeat `npm run visit`, check the reserved views, time the cold start and moving frames on a quiet machine if available and repeat the full checks after integration. The local evidence for the next run is under `tmp/delivery/`.
+The owner approved filling 601 and 602, the one count change in `src/build/sequence.test.ts` and delivery once `npm run verify` passes, with timing misses reported separately. I own integration, the next close portraits, performance and delivery. The hand and sleeve work belongs together. The hand trial from Clasp167 is ready for a visual check. The separate trials cover the reservoir (Park171), entrances (Awning171), street crossings (Distance167) and kerbs (Clasp167). Gallery165 keeps the local comparisons. Repeat the full checks, `npm run visit`, the final walk and the reserved views on the chosen build. Collect quiet startup and moving frames if the host allows. The local evidence for the next run is under `tmp/delivery/`.

@@ -22,6 +22,14 @@ A child’s elbow passed through the shorts when two seated poses overlapped. Th
 
 A hand could miss a canvas handle by 3.1 mm. Check the arm the visitor actually wears, then both sides of the handle in `rig/handle.test.ts`. At the back of the neck the opposite failure showed up on a turn. The top edge of a raised collar came through long hair by 7 mm. In `hair/drape.test.ts` compare the two outer surfaces along the same rays at every drawing distance. A child seated on the steps could also have a sharp corner at the kneecap and reversed triangles behind it. `body/leg.test.ts` checks both sides at a bend of 135°. See [review 25](../work/36_first-steps-inside/reviews/25_implementation.md).
 
+The owner asked for another pass on the people. In the Great Hall the light falling on the front of the face barely changed with the space between visitors. A hard cut in the shape of the chin also left a line across the throat at grazing angles. Compare `?shot=1&life=1&seed=1&step=10&cam=-1.786534,5.657509,-19.573499,-2.324974,5.715796,-19.984698` with the same visitor seen through a blink. The tests in `life/draw/shade.test.ts` check the directions of clear and obstructed light. Those in `life/body/throat.test.ts` check the continuity of both the surface and the direction it faces on each head.
+
+## The street opposite the steps (2026-12-29)
+
+At 1010 Fifth Avenue the door was 1.535 m off the centre of the canopy. The sill ran through the opening. Other windows narrowed to blank strips when seen down the side street. The two rows of cars lost their tyres from that angle. Over the park the roof above the trees at 86th Street was too low and the two towers of the San Remo reached different heights.
+
+**Check.** At `?shot=1&life=0&cam=6.9122,4.1263,10.1402,0,2.1,104` look down East 82nd Street. Check the height of the rear windows against each roof, then the light under the chassis. In `src/planting/`, the tests of city entrances, panes, parked cars and the horizon cover the other entrances, grazing views, a change in the visible cars and the summits above the park. [Review 27](../work/36_first-steps-inside/reviews/27_implementation.md) gives the reference views and remaining estimates.
+
 ## Five granite stands could be drawn as plaster (2026-12-28)
 
 Eight plaster stands and five granite stands asked for the same program with two different shaders. The one the camera or the opening requested first won. In the ordinary opening this left the base of the Milmore Memorial and the stand of *Ruth Gleaning* with almost flat faces. The stand shader now chooses the finish from the material. The indoor granite has its grain, without the joints or weathering of the front steps.
