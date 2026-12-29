@@ -408,7 +408,7 @@ The three independent readers in [Review 26](reviews/26_integration.md) recognis
 
 ### The queue, the steps and the city
 
-[Review 27](reviews/27_implementation.md) covers the next corrections through `ebb7af9`. Look just behind the information desk, along the steps at shoe height and down East 82nd Street. The sideways light on nearby visitors now varies with the people beside them. A turned head still needs more detail around the lids and jaw. The city uses measured heights for selected landmarks. The rest of the skyline is an approximation.
+[Review 27](reviews/27_implementation.md) covers the next corrections through `ebb7af9`. Look just behind the information desk, along the steps at shoe height and down East 82nd Street. The sideways light on nearby visitors now varies with the people beside them. A turned head still needs more detail around the lids and jaw. The city uses measured heights for selected landmarks. The rest of the skyline is an approximation. [Review 28](reviews/28_implementation.md) checks how the moving lash fades into the skin at a distance.
 
 ## Resuming
 
