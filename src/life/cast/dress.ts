@@ -135,7 +135,7 @@ export function dress(w: Wearing, dice: Dice, wear?: Dice, ticket = false): Guis
   dyes.shoe = dye(COLOURS[leather], sneaker ? 0.6 : 0.42, !sneaker ? '#1f1916' : leather === 'white' || dice.chance(0.5) ? '#b9b5aa' : '#26262a', 'leather');
   dyes.sock = leather === 'white' ? dye('#bdbab2', 0.95, '#bdbab2', 'knit') : dye('#232427', 0.95, '#232427', 'knit');
   // A hand that often holds a strap or a cup stays half closed.
-  const grip = w.held === 'phone' ? 'phone' : w.held === 'map' ? 'flat' : w.held === 'cup' || w.bag?.[0] === 'tote' || w.bag?.[0] === 'backpack' ? 'round' : 'relaxed';
+  const grip = w.held === 'phone' ? 'phone' : w.held === 'map' ? 'flat' : w.bag?.[0] === 'tote' ? 'canvas' : w.held === 'cup' || w.bag?.[0] === 'backpack' ? 'round' : 'relaxed';
   const reach = w.held === 'phone' ? 'tapLeft' : 'tap';
   parts.push(`arms.${figure}.${ticket ? reach : grip}.${String(SLEEVES[outer])}`);
   if (w.bag !== undefined) {

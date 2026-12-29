@@ -148,11 +148,13 @@ function spread(line: readonly Node[], count: number, closed: boolean): Node[] {
 
 export interface Band {
   /** Half the width and the thickness, metres, by the share of the way along. */
-  readonly half: (t: number) => number;
+  readonly half: (t: number, p: V3) => number;
   readonly thick: (t: number) => number;
   readonly slot: number;
   readonly second?: boolean;
   readonly hold: (p: V3, t: number) => Hold;
+  /** Direction the tape faces when it is held clear of the cloth. */
+  readonly facing?: (p: V3, up: V3) => V3;
 }
 
 /** Lays a flat band along a line. Where it touches the solid, its edges lie on it too. */
@@ -164,12 +166,12 @@ export function band(out: MeshBuilder, line: readonly V3[], solid: Solid, o: Ban
     // Off the cloth the band goes on facing the way it did.
     if (hit.d < 0.02) up = [hit.nx, hit.ny, hit.nz];
     else if (i === 0) up = unit([p[0], 0, p[2]]);
-    return up;
+    return o.facing?.(p, up) ?? up;
   });
   const smooth = ups.map((_, i) => unit([-2, -1, 0, 1, 2].reduce<V3>((sum, k) => add(sum, ups[closed ? (i + k + n) % n : Math.min(n - 1, Math.max(0, i + k))] ?? [0, 0, 0]), [0, 0, 0])));
   const rows: V3[][] = [[], [], [], [], []];
   line.forEach((p, i) => {
-    const t = i / (closed ? n : n - 1), way = unit(sub(at(i + 1), at(i - 1))), f = smooth[i] ?? [0, 1, 0], side = unit(cross(f, way)), face = unit(cross(way, side)), half = o.half(t), thick = o.thick(t);
+    const t = i / (closed ? n : n - 1), way = unit(sub(at(i + 1), at(i - 1))), f = smooth[i] ?? [0, 1, 0], side = unit(cross(f, way)), face = unit(cross(way, side)), half = o.half(t, p), thick = o.thick(t);
     solid.hit(p[0], p[1], p[2], hit);
     const lies = hit.d < 0.008;
     [-1, -0.86, 0, 0.86, 1].forEach((u, r) => {

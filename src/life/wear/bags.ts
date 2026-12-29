@@ -2,6 +2,7 @@
  * Bags and what else hangs from a strap: a backpack, a bag worn across, a tote, a camera, a staff lanyard and a coat's belt. Each is made for the garment it is worn over, so its straps lie on that garment's own folds.
  * Metres for a man 1.76 m tall; a woman's are 0.93 of them. Sizes are those of ordinary things: a daypack of 20 litres, a shoulder bag that takes a book.
  */
+import { ACROSS, HANDLE, INWARD, handles } from '../rig/handle.js';
 import { MAN, B } from '../rig/skeleton.js';
 import type { V3 } from '../rig/skeleton.js';
 import { held, rigid } from '../rig/weights.js';
@@ -205,14 +206,24 @@ const tote: Shape = (w) => {
   const touch = Math.max(...[0.12, 0.17, 0.05].map((up) => -meet(cloth, [-0.42, y + up * k, z], X, 0.002)[0]));
   const c: V3 = [-(touch + 0.03 * k), y, z], half = 0.165 * k, tall = 0.185 * k;
   const sack: Pillow = { c, axes: [Z, Y, way], r: [half, tall, 0.036 * k], square: [7, 2.6], sag: 0.45, slot: SLOT.bag, hold, rows: 12, cols: 24 };
+  const grip = handles(body.figure), chest = rigid(B.spine2), follow = along(w, B.hips, 0.2);
+  const pinch = (p: V3): number => smooth(0.125, 0.17, p[2]);
   const lines = [0, 1].map((n) => {
     // Sewn on to the outer and the inner face, a hand's breadth below the rim.
     const over = shoulderAt(w, -(0.112 + 0.026 * n)), face: Pillow = n === 0 ? { ...sack, axes: [Z, Y, X] } : sack, sewn = (u: number): Stop[] => [0.62, 0.9].map((v) => ({ p: onPillow(face, u, v, 0.002), pin: true }));
-    return pull([...sewn(0.52), { p: add(frontAt(w, -0.13, body.armpit - 0.04), Z, 0.02) }, { p: over, pin: true }, { p: [-0.15 * k, body.armpit - 0.03, -0.17] }, ...sewn(-0.52).reverse()], cloth, 0.003, 56);
+    // The two tapes lie one behind the other inside the hand.
+    const centre = add(grip, INWARD, n === 0 ? 0.0017 : -0.0017);
+    // Let the tapes bunch up diagonally down to the shorter little finger.
+    const through = [-0.044, 0.063].map((d) => ({ p: add(add(centre, HANDLE, d * k), ACROSS, 0.105 * d * k), pin: true }));
+    return pull([...sewn(0.52), ...through, { p: over, pin: true }, { p: [-0.15 * k, body.armpit - 0.03, -0.17] }, ...sewn(-0.52).reverse()], cloth, 0.003, 56);
   });
   return (out, every) => {
     arcade(out, sack, every);
-    for (const line of lines) band(out, line, cloth, { half: () => 0.0135 * k, thick: () => 0.0025, slot: SLOT.bag, hold: along(w, B.hips, 0.2) }, every);
+    for (const line of lines) band(out, line, cloth, {
+      half: (_t, p) => (0.0135 - 0.0045 * pinch(p)) * k, thick: () => 0.0025, slot: SLOT.bag,
+      facing: (p, up) => mix(up, sub([0, 0, 0], INWARD), pinch(p)),
+      hold: (p, t) => p[2] > 0.08 && Math.abs(p[1] - grip[1]) < 0.092 ? chest : follow(p, t),
+    }, every);
   };
 };
 

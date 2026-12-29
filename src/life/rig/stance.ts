@@ -2,6 +2,7 @@
  * What people do with their arms: where each wrist is, which way the fingers point and the palm faces, and how far the back leans.
  * Places are metres for a man 1.76 m tall who stands upright: +X to the left, +Y up from the floor, +Z ahead. They are choices, checked by eye.
  */
+import { ACROSS, INWARD, toteWrist } from './handle.js';
 import { arm } from './limbs.js';
 import { fromAxes, multiply, setAxis, within } from './quat.js';
 import { B, RIGHT_ARM } from './skeleton.js';
@@ -10,7 +11,7 @@ import type { Build } from './skin.js';
 import type { Stance } from './stance-names.js';
 
 interface Arm {
-  readonly wrist: V3;
+  readonly wrist: V3 | 'handles';
   /** Ways the elbow, the fingers and the palm point. */
   readonly elbow: V3;
   readonly fingers: V3;
@@ -50,6 +51,7 @@ const SPECS = {
     right: { wrist: [0.062, 0.95, 0.2], elbow: [0.8, -0.1, -0.5], fingers: [-0.7, -0.7, 0.05], palm: [-0.1, 0.05, -0.98] },
   },
   behind: both({ wrist: [0.055, 0.955, -0.175], elbow: [0.85, 0.1, -0.5], fingers: [-0.75, -0.65, -0.05], palm: [-0.1, 0.2, -0.95] }),
+  tote: { right: { wrist: 'handles', elbow: [0.485, -0.85, 0.2], fingers: [-ACROSS[0], ACROSS[1], ACROSS[2]], palm: [-INWARD[0], INWARD[1], INWARD[2]] } },
   strap: { right: { wrist: [0.166, 1.225, 0.152], elbow: [0.5, -0.85, -0.1], fingers: [-0.14, 0.95, 0.2], palm: [-0.5, 0.1, -0.85] } },
   hip: { left: { wrist: [0.222, 1.035, -0.005], elbow: [0.8, 0.1, -0.6], fingers: [-0.45, -0.4, 0.75], palm: [-0.75, -0.35, -0.6] } },
   map: both({ wrist: [0.103, 1.264, 0.414], elbow: [0.5, -0.85, -0.2], fingers: [-0.93, 0.25, 0.25], palm: [0.01, 0.68, -0.73] }),
@@ -195,9 +197,17 @@ export function armsOf(figure: Figure, build: Build, stance: Stance): Arms {
       }
     });
     const flip = (v: V3): V3 => [sign * v[0], v[1], v[2]];
-    const [out, up, ahead] = s.wrist, wrist = flip([out + (out > 0.09 ? (build.wide - 1) * WIDER : 0), up, ahead + Math.sign(ahead) * (build.deep - 1) * DEEPER * Math.min(1, Math.abs(ahead) / 0.12)]), elbow = unit(flip(s.elbow));
+    const elbow = unit(flip(s.elbow));
     const upper = Math.abs(figure.offsets[B.forearm + o]?.[0] ?? 0.3), fore = Math.abs(figure.offsets[B.hand + o]?.[0] ?? 0.26);
-    arm(q, 4, 8, sign, p[0], p[1], p[2], wrist[0] * k, wrist[1] * k, wrist[2] * k, upper, fore, elbow[0], elbow[1], elbow[2]);
+    let hand: V3;
+    if (s.wrist === 'handles') hand = toteWrist(figure, build);
+    else {
+      const [out, up, ahead] = s.wrist;
+      const wider = out > 0.09 ? (build.wide - 1) * WIDER : 0;
+      const deeper = Math.sign(ahead) * (build.deep - 1) * DEEPER * Math.min(1, Math.abs(ahead) / 0.12);
+      hand = flip([(out + wider) * k, up * k, (ahead + deeper) * k]);
+    }
+    arm(q, 4, 8, sign, p[0], p[1], p[2], hand[0], hand[1], hand[2], upper, fore, elbow[0], elbow[1], elbow[2]);
     const f = unit(flip(s.fingers)), p0 = flip(s.palm), d = p0[0] * f[0] + p0[1] * f[1] + p0[2] * f[2], palm = unit([p0[0] - f[0] * d, p0[1] - f[1] * d, p0[2] - f[2] * d]);
     const x: V3 = [sign * f[0], sign * f[1], sign * f[2]], y: V3 = [-palm[0], -palm[1], -palm[2]];
     fromAxes(q, 12, x[0], x[1], x[2], y[0], y[1], y[2], x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]);

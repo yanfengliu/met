@@ -36,7 +36,9 @@ const PHONE: Grip = { fingers: [[4.5, 8.5, 20], [1, 34, 66], [1, 38, 57], [6, 23
 const SMALL_HAND: Grip['fingers'] = [[2, 9, 15], [3, 20, 65], [1, 29, 56], [5, 23, 52]];
 /** A loose index finger for reaching a ticket button. With the phone in the right hand the left one taps. */
 const TAP: Grip = { fingers: [[9, 17, 10], [36, 51, 23], [40, 52, 25], [42, 55, 27]], thumb: [32, 9, 15] };
-export const GRIPS = { relaxed: RELAXED, round: ROUND, flat: FLAT, phone: PHONE, tap: TAP, tapLeft: PHONE } as const;
+/** The fingers curl farther around two folds of flat canvas than a round cup. */
+const CANVAS: Grip = { fingers: [[48, 94, 60], [49, 94, 58], [48, 92, 58], [39, 84, 50]], thumb: [56, -4, -13] };
+export const GRIPS = { relaxed: RELAXED, canvas: CANVAS, round: ROUND, flat: FLAT, phone: PHONE, tap: TAP, tapLeft: PHONE } as const;
 export type GripName = keyof typeof GRIPS;
 
 const add = (a: V3, b: V3, s = 1): V3 => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
@@ -93,7 +95,7 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
   const at = (a: number, t: number, b: number): V3 => add(add(add(wrist, along, a * k), thumb, t * k), back, b * k);
   const flat: Bone[] = [];
   const chains: Bone[][] = [];
-  const free = grip === RELAXED;
+  const free = grip === RELAXED, canvas = grip === CANVAS;
   const fingers = free && side === 1 ? FREE_RIGHT : grip === PHONE && k < 1 ? SMALL_HAND : grip.fingers;
   FINGERS.forEach((f, i) => {
     // A shorter reach and a gentler arc across the knuckles bring the three long fingers closer to the little one.
@@ -133,9 +135,9 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
   const ball: Bone = { a: root, b: joint, ra: 0.0165 * k, rb: 0.0114 * k };
   const thumbChain: Bone[] = [{ a: joint, b: mid, ra: 0.0114 * k, rb: 0.0098 * k }, { a: mid, b: tip, ra: 0.0101 * k, rb: 0.0078 * k }];
   flat.push(ball, { a: at(0.02, -0.022, -0.006), b: at(0.07, -0.026, -0.004), ra: 0.0125 * k, rb: 0.0105 * k }, { a: at(-0.03, 0, 0), b: at(0.012, 0, 0), ra: 0.021 * k, rb: 0.018 * k });
-  // The near palm resolves the gap behind the thumb. Give the relaxed hand
+  // The near palm resolves the gap behind the thumb. Give these hands
   // a web of skin from the ball of the thumb to the index metacarpal.
-  if (free && every === 1) flat.push({ a: at(0.046, 0.032, -0.014), b: at(0.07, 0.026, -0.005), ra: 0.009 * k, rb: 0.006 * k });
+  if ((free || canvas) && every === 1) flat.push({ a: at(0.046, 0.032, -0.014), b: at(0.07, 0.026, -0.005), ra: 0.009 * k, rb: 0.006 * k });
   const all = [...flat, ...chains.flat(), ...thumbChain];
   /** Distance to the skin over the bones of the palm and one finger: neighbours touch but do not web together. */
   const skin = (p: V3, bones: readonly Bone[]): number => {
@@ -179,20 +181,29 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
     const x = dot(way, fore.x), z = dot(way, fore.z);
     return add(from, way, 1 / Math.hypot(x / (x > 0 ? outer : inner), z / (z > 0 ? front : rear)));
   };
+  const rings = every === 1 ? 3 : 1;
   /** A tube of skin along a line of points, closed at its end. */
   const tube = (line: readonly V3[], cols: number, bones: readonly Bone[], closing: boolean, cuff = false, finger = false): void => {
     const rows = line.length + (closing ? 2 : 0);
     // Carry the nail around the bend. Projecting the back of the hand onto a finger flips it past a right angle.
-    const axis = (free || grip === PHONE) && finger && bones[0] !== ball ? cross(along, back) : undefined;
+    const follow = (free || grip === PHONE || canvas) && finger && bones[0] !== ball;
+    // On the distant fist use two of the six samples at the widest points of each ring.
+    const wide = canvas && every === 4 && closing;
+    const axis = follow || (wide && !cuff) ? cross(along, back) : undefined;
     const grid: V3[][] = [];
     for (let i = 0; i < rows; i++) {
       const j = Math.min(line.length - 1, i), p = line[j] ?? wrist, a = line[Math.max(0, j - 1)] ?? p, b = line[Math.min(line.length - 1, j + 1)] ?? p;
-      const d = unit(sub(b, a));
+      // A closed finger can turn right back across its own palm. A ray to the skin
+      // could land on a distant bone. Use the local taper and bisect the bend.
+      const bone = canvas && finger ? bones[Math.min(Math.floor(j / rings), bones.length - 1)] : undefined;
+      const radius = bone ? bone.ra + (bone.rb - bone.ra) * Math.hypot(...sub(p, bone.a)) / Math.hypot(...sub(bone.b, bone.a)) : 0;
+      const d = bone && j > 0 && j < line.length - 1 ? unit(add(unit(sub(p, a)), unit(sub(b, p)))) : unit(sub(b, a));
       const u = axis ? unit(cross(axis, d)) : unit(sub(back, [d[0] * dot(back, d), d[1] * dot(back, d), d[2] * dot(back, d)])), v = cross(d, u);
       const lift = i < line.length ? 0 : i === line.length ? 0.72 : 1.5;
       grid.push(Array.from({ length: cols }, (_, c) => {
-        const t = (c / cols) * 2 * Math.PI, across2 = add([Math.cos(t) * u[0], Math.cos(t) * u[1], Math.cos(t) * u[2]], v, Math.sin(t));
+        const t = ((c + (wide ? 0.5 : 0)) / cols) * 2 * Math.PI, across2 = add([Math.cos(t) * u[0], Math.cos(t) * u[1], Math.cos(t) * u[2]], v, Math.sin(t));
         const way = unit([across2[0] * Math.cos(lift) + d[0] * Math.sin(lift), across2[1] * Math.cos(lift) + d[1] * Math.sin(lift), across2[2] * Math.cos(lift) + d[2] * Math.sin(lift)]);
+        if (bone) return add(p, way, radius);
         const arm = cuff && lift === 0 ? 1 - smooth(CUFF * k, 0.03 * k, dot(sub(p, wrist), along)) : 0;
         return arm > 0 ? mix(surface(p, way, bones), outline(p, way), arm) : surface(p, way, bones);
       }));
@@ -200,7 +211,7 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
     // Three rings per bone in a close view. Round only the joints beyond
     // the palm. Drawing in the first knuckle exposes the palm's edge.
     // Keep the occlusion samples on the original surface of the finger.
-    const soften = free && finger && every === 1;
+    const soften = (free || canvas) && finger && every === 1;
     const rounded = soften ? grid.map((ring, i) => {
       if (i <= 3 || i % 3 !== 0 || i >= line.length - 1) return ring;
       return ring.map((p, j) => {
@@ -248,7 +259,7 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
   tube([at(CUFF, 0, 0), ...along2(at(0.004, 0.002, 0), at(0.094, 0.002, 0), thin(10)), at(0.094, 0.002, 0)], every === 1 ? 20 : every === 2 ? 10 : 6, flat, true, true);
   if (every < 4) {
     [...chains, thumbChain].forEach((chain, n) => {
-      const line = chain.flatMap((b) => along2(b.a, b.b, every === 1 ? 3 : 1));
+      const line = chain.flatMap((b) => along2(b.a, b.b, rings));
       const end = chain[chain.length - 1], root = n < 4 ? flat[n] : ball;
       if (end !== undefined) line.push(end.b);
       // Each grows out of its own bone in the palm: it begins well under the palm's skin, so that no ring shows where it comes out.
@@ -258,10 +269,14 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
   } else {
     // From far off the fingers are one soft shape.
     const a = chains[1]?.[0], b = chains[1]?.[1], c = chains[2]?.[2];
-    if (a !== undefined && b !== undefined && c !== undefined) tube([a.a, a.b, c.a], 6, all, true);
+    if (canvas && a && b) {
+      // Use one broad section across each row of knuckles. The hole for the handles stays open.
+      const line = [a.a, a.b, b.b].map((p) => add(p, thumb, -dot(thumb, sub(p, wrist))));
+      tube(line, 6, line.map((p) => ({ a: add(p, thumb, -0.026 * k), b: add(p, thumb, 0.026 * k), ra: 0.011 * k, rb: 0.011 * k })), true);
+    } else if (a !== undefined && b !== undefined && c !== undefined) tube([a.a, a.b, c.a], 6, all, true);
     // Keep the bend over the rim. Trace just the thumb so a ray through the gap cannot find the palm behind the glass.
     if (grip === PHONE) tube([ball.b, mid, tip], 4, [ball, ...thumbChain], false);
-    else tube([ball.b, tip], 4, [...flat, ...thumbChain], false);
+    else tube([ball.b, tip], 4, canvas ? [ball, ...thumbChain] : [...flat, ...thumbChain], false);
   }
 }
 

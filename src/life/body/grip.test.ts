@@ -1,5 +1,5 @@
 /** Check the relaxed fingertips and the surfaces of the gripping hand and phone in the build pose. */
-import { BufferAttribute, BufferGeometry, Line3, Matrix4, Ray, Triangle, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, DoubleSide, Line3, Matrix4, Ray, Triangle, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { describe, expect, it } from 'vitest';
 import { MeshBuilder, type Mesh } from '../draw/mesh.js';
@@ -119,22 +119,46 @@ it.each(['man', 'woman'] as const)('rounds all four relaxed fingers over the mid
   }
 });
 
+function expectOutward({ position, index, normal }: Mesh): void {
+  const at = (i: number): Vector3 => new Vector3().fromArray(position, (index[i] ?? 0) * 3);
+  const facing = (i: number): Vector3 => new Vector3().fromArray(normal, (index[i] ?? 0) * 4);
+  let least = Infinity;
+  for (let i = 0; i < index.length; i += 3) {
+    const a = at(i), face = at(i + 1).sub(a).cross(at(i + 2).sub(a)).normalize();
+    const shading = facing(i).add(facing(i + 1)).add(facing(i + 2)).normalize();
+    least = Math.min(least, face.dot(shading));
+  }
+  expect(index.length).toBeGreaterThan(0);
+  expect.soft(least, 'no face turns away from its shading normal').toBeGreaterThan(0);
+}
+
 it.each(['man', 'woman'] as const)('keeps the near palm and thumb web facing out on a relaxed hand of a %s', (name) => {
   const { body, weights } = figureOf(name);
   for (const side of [0, 1] as const) {
     const out = new MeshBuilder();
     hand(out, body, weights, side, GRIPS.relaxed, 0, 1);
-    const { position, index, normal } = out.done();
-    const at = (i: number): Vector3 => new Vector3().fromArray(position, (index[i] ?? 0) * 3);
-    const facing = (i: number): Vector3 => new Vector3().fromArray(normal, (index[i] ?? 0) * 4);
-    let least = Infinity;
-    for (let i = 0; i < index.length; i += 3) {
-      const a = at(i), face = at(i + 1).sub(a).cross(at(i + 2).sub(a)).normalize();
-      const shading = facing(i).add(facing(i + 1)).add(facing(i + 2)).normalize();
-      least = Math.min(least, face.dot(shading));
+    expectOutward(out.done());
+  }
+});
+
+it.each(['man', 'woman'] as const)('keeps the curled fingers facing out and the canvas passage open on a %s', (name) => {
+  const { body, weights } = figureOf(name), mm = name === 'man' ? 0.001 : 0.0009;
+  for (const side of [0, 1] as const) {
+    const frame = handFrame(body, side), across = new Vector3(...frame.thumb);
+    const along = new Vector3(...frame.along), back = new Vector3(...frame.back);
+    for (const every of [1, 2, 4]) {
+      const out = new MeshBuilder();
+      hand(out, body, weights, side, GRIPS.canvas, 0, every);
+      const mesh = out.done();
+      expectOutward(mesh);
+      // A ray from the inside of a bent finger used to reach the far side of the palm.
+      // Sight through the middle 12 mm of the folded handles, from little finger to thumb.
+      const skin = surface(mesh);
+      for (const x of [81, 87, 93]) {
+        const start = new Vector3(...frame.wrist).addScaledVector(along, x * mm).addScaledVector(back, -22.5 * mm).addScaledVector(across, -60 * mm);
+        expect.soft(skin.raycastFirst(new Ray(start, across), DoubleSide), `detail ${String(every)}, ${String(x)} mm`).toBeNull();
+      }
     }
-    expect(index.length).toBeGreaterThan(0);
-    expect.soft(least, 'no face turns away from its shading normal').toBeGreaterThan(0);
   }
 });
 

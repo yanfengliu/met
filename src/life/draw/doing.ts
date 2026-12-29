@@ -49,6 +49,14 @@ export function doing(p: Person, t: number, into: Doing): Doing {
   const free = into.sit > 0 ? 1 - 0.6 * into.talk : 1;
   into.holdA = smooth(f(F.holdA)) * free;
   into.holdB = smooth(f(F.holdB)) * free;
+  // The left hand may slip into a pocket without releasing the tote from the right.
+  if (p.holds === 'strap') {
+    const pocket = into.stanceB === 'pocket' ? into.holdB : into.stanceA === 'pocket' ? into.holdA * (1 - into.holdB) : 0;
+    into.stanceA = 'tote';
+    into.holdA = 1;
+    into.stanceB = pocket > 0 ? 'pocket' : undefined;
+    into.holdB = pocket;
+  }
   // A coat stays over the left forearm even while the free hand reaches for a ticket screen.
   // These are the only two stances for a coat carrier (cast/dress.ts).
   if (p.holds === 'coat') {
