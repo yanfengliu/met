@@ -36,6 +36,10 @@ export function doing(p: Person, t: number, into: Doing): Doing {
   into.gazeY = f(F.gazeY);
   // Keep a person's grip through changes of pose and on restart, without a new draw from the simulation.
   into.oneHand = ((p.id + 1) * 0.618034) % 1 < 0.32;
+  // Pick the leading hand once per person, independently of the grip.
+  // Leave some people free to make a broad, two-handed gesture.
+  const hand = ((p.id + 1) * 0.754878) % 1;
+  into.lead = hand < 0.28 ? 1 : hand < 0.52 ? 0 : -1;
   into.clip = f(F.clip);
   into.motion = p.motion;
   into.talk = f(F.talk);

@@ -64,6 +64,8 @@ export interface Doing {
   clip: number;
   motion: Motion;
   talk: number;
+  /** A speaker can lead with the left hand (+1), both hands (0) or the right (−1). */
+  lead?: number;
   /** What the arms hold on to, and how far they have come to it: the second over the first. */
   stanceA: Stance | undefined;
   holdA: number;
@@ -281,11 +283,15 @@ export class Poser {
 
   /** Hanging arms, and their swing in a walk: back with the leg of their own side, the elbow folding as they come forward. */
   private arms(m: Manner, d: Doing): void {
-    const free = Math.max(d.walk, 1 - d.talk);
-    if (free <= 0) return;
+    const rest = Math.max(d.walk, 1 - d.talk);
+    // Fade the difference away as another pose takes over. Sitting has
+    // its own clip and contact with the knees. Keep a carried object steady.
+    const gesture = (d.lead ?? 0) * (1 - d.sit) * (1 - d.low) * (1 - Math.max(d.holdA, d.holdB));
     const { local, t } = this;
     for (let k = 0; k < 2; k++) {
       const side = k === 0 ? 1 : -1, o = k * RIGHT_ARM, c = Math.cos((d.phase + k * 0.5) * 2 * Math.PI + 0.15);
+      const lead = side * gesture;
+      const free = rest + (1 - rest) * Math.max(0, -lead) * 0.84;
       const swing = m.swing * d.walk * (0.35 + 0.65 * d.amount);
       // Forward is minus: the arm hangs from a sideways rest, so it first drops, then swings about the body's left-right axis.
       const forward = (2 + (3 - 17 * c) * swing) * RAD, bend = (14 + (3 + 12 * (0.5 - 0.5 * c)) * swing) * RAD;
@@ -302,6 +308,12 @@ export class Poser {
       between(local, (B.hand + o) * 4, t, 0, free, local, (B.hand + o) * 4);
       setAxis(t, 0, 0, 0, 1, 0);
       between(local, (B.shoulder + o) * 4, t, 0, free, local, (B.shoulder + o) * 4);
+      if (lead > 0 && rest < 1) {
+        // Lift the forearm a little and turn the open palm toward the listener.
+        const emphasis = lead * (1 - rest) * RAD;
+        this.turn(B.forearm + o, 0, 1, 0, -side * 13 * emphasis);
+        this.turn(B.forearm + o, 1, 0, 0, -22 * emphasis);
+      }
     }
   }
 
