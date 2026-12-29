@@ -8,6 +8,8 @@ import { describe, expect, it } from 'vitest';
 
 import { Avenue } from '../viewer/avenue.js';
 import { SectionCut } from '../viewer/section-cut.js';
+import { SHARES } from './leaf-layer.js';
+import { OPEN } from './park-kinds.js';
 import { SEEDLING } from './seedling.js';
 
 function kindOf({ geometry, material, ...mesh }: Mesh, instanced: InstancedMesh | null): string {
@@ -25,6 +27,20 @@ function programs(layer: Avenue): string[] {
 }
 
 describe('the planting layer before it has grown', () => {
+  it('links the open tree on the same bare seedling triangle at every drawing distance', () => {
+    const mesh = SEEDLING.leaves.park[OPEN];
+    if (!mesh) throw new Error('Missing open park seedling');
+    const avenue = new Avenue(new SectionCut(), SEEDLING);
+    SHARES.wide.forEach((_, level) => {
+      const name = `park-trees-${String(OPEN)}#${String(level)}`;
+      const call = avenue.getObjectByName(name);
+      if (!(call instanceof InstancedMesh)) throw new Error(name);
+      const { geometry } = call as InstancedMesh;
+      expect(geometry.getIndex()?.array, name).toBe(mesh.index);
+      expect(geometry.hasAttribute('tone'), name).toBe(false);
+    });
+  });
+
   it('is drawn with every program of the grown one, and no other', () => {
     const cut = new SectionCut();
     const grown = programs(new Avenue(cut));

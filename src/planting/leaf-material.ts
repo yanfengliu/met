@@ -30,8 +30,9 @@ export const PARK_LEAVES = { from: 72, to: 112 } as const;
 /** Stems outside the model are drawn to this distance from the eye, metres; farther off a crown's body draws its own (./far-trees.ts). */
 export const STEMS_TO = 260;
 
-/** Twigs show no farther than this, metres. */
+/** Fine wood tapers away by this distance, metres. The open park tree needs its branches until just before the third draw takes over. */
 export const TWIGS_TO = 30;
+export const OPEN_TWIGS_TO = 56;
 
 /** What every leaf material reads: the moment, for the wind. */
 export interface LeafClock {
@@ -71,7 +72,9 @@ float leafRank = tone.x - .14 * leafFull;
 float leafScale = min(${KEEP.most.toFixed(2)}, inversesqrt(mix(leafKeep, 1., leafFull)));
 float leafGrow = leafScale * (1. - smoothstep(leafKeep * .86, leafKeep * 1.0001, leafRank));
 leafGrow *= 1. - smoothstep(leafEnds.x, leafEnds.y, leafAway + 12. * tone.z);
-leafGrow = mix(leafGrow, step(leafAway, ${TWIGS_TO.toFixed(1)}), step(.5, tone.w));
+// Each twig ring is anchored at its centre. Narrow the wood without shortening the branch.
+float twigEnd = mix(${TWIGS_TO.toFixed(1)}, ${OPEN_TWIGS_TO.toFixed(1)}, tone.x);
+leafGrow = mix(leafGrow, 1. - smoothstep(.8 * twigEnd, twigEnd, leafAway), step(.5, tone.w));
 transformed = anchor + (transformed - anchor) * leafGrow;
 // A light breeze: whole boughs lean a little, each spray flutters on its own, a stiff thick leaf hardly.
 vec3 leafGust = sin(leafTime * vec3(.9, 1.3, 1.1) + leafRoot.xzx * .13 + anchor.yxz * .35);

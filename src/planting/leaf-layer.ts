@@ -3,7 +3,7 @@
  * its cards that its distance from the eye asks for (`keepAt`). Plants of a kind with about the same share go down in one draw call; the shader does the
  * rest, so a plant moving from one call to the next does not change on screen.
  */
-import { BufferGeometry, Color, Group, InstancedMesh, Sphere, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Color, Group, InstancedMesh, Sphere, Vector3 } from 'three';
 import type { Material, Matrix4 } from 'three';
 
 import { geometryOf } from './arrays.js';
@@ -122,7 +122,7 @@ export class LeafLayer extends Group {
   private readonly end: number;
 
   /** `small`, `end`, past which no plant has a leaf left, and `thins` are the material's own (./leaf-material.ts, LeafSurface). */
-  constructor(name: string, mesh: CrownMesh, material: Material, plants: readonly Plant[], shares: readonly number[], small = 1, end = Infinity, thins?: Thinning) {
+  constructor(name: string, mesh: CrownMesh, material: Material, plants: readonly Plant[], shares: readonly number[], small = 1, end = Infinity, thins?: Thinning, open = false) {
     super();
     this.name = name;
     this.small = small / (thins?.nearer ?? 1);
@@ -132,13 +132,29 @@ export class LeafLayer extends Group {
     this.cards = shares.map((share) => Math.ceil(mesh.cards * share));
     this.held = shares.map(() => []);
     const whole = geometryOf(mesh);
+    // The seedling used to link the shaders has a single triangle and no fine wood or leaf attributes.
+    const firstTwig = mesh.cards * CARD_INDICES;
+    const wood = open && mesh.indices > firstTwig ? mesh.index.subarray(firstTwig, mesh.indices) : undefined;
+    if (wood !== undefined) {
+      // A twig has no leaf rank. Use that byte for its longer reach, leaving the worker's arrays intact.
+      const tone = whole.getAttribute('tone').clone();
+      for (const vertex of wood) tone.setX(vertex, 1);
+      whole.setAttribute('tone', tone);
+    }
     this.plants = standing(plants, whole);
     this.calls = this.cards.map((cards, k) => {
       const part = new BufferGeometry();
       for (const [key, attribute] of Object.entries(whole.attributes)) part.setAttribute(key, attribute);
       part.setIndex(whole.getIndex());
       part.boundingSphere = whole.boundingSphere;
-      part.setDrawRange(0, k === 0 ? mesh.indices : cards * CARD_INDICES);
+      const leaves = cards * CARD_INDICES;
+      if (wood !== undefined && k === 1) {
+        // Keep the same twigs behind the thinner set of sprays in the same draw call.
+        const index = mesh.index.slice(0, leaves + wood.length);
+        index.set(wood, leaves);
+        part.setIndex(new BufferAttribute(index, 1));
+        part.setDrawRange(0, index.length);
+      } else part.setDrawRange(0, k === 0 ? mesh.indices : leaves);
       const call = new Roster(`${name}#${String(k)}`, part, material, plants);
       this.add(call.mesh);
       return call;

@@ -2,7 +2,8 @@
  * What the planting's worker grows (./grow.ts): the same bytes every time, in arrays a message can hand over whole, and sound as meshes. The page's own
  * fallback grows them the same way, so a page without workers shows the same trees.
  */
-import { Line3, Vector3 } from 'three';
+import { InstancedMesh, Line3, Vector3 } from 'three';
+import type { BufferGeometry } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import type { Arrays } from './arrays.js';
@@ -11,7 +12,11 @@ import type { CrownMesh } from './crown.js';
 import { grow, transferables } from './grow.js';
 import type { Grown } from './grow.js';
 import { ATLAS_ACROSS, ATLAS_UP } from './leaf-atlas.js';
-import { PARK_KINDS } from './park-kinds.js';
+import { SHARES } from './leaf-layer.js';
+import { OPEN_TWIGS_TO, keepAt } from './leaf-material.js';
+import { OPEN, PARK_KINDS } from './park-kinds.js';
+import { Planting } from './planting.js';
+import { Sight } from './sight.js';
 
 type Typed = Float32Array | Int8Array | Uint8Array | Uint16Array | Uint32Array;
 
@@ -116,6 +121,28 @@ describe('the planting as it is grown', () => {
       }
       expect({ hidden, loose }, name).toEqual({ hidden: 0, loose: 0 });
     });
+  });
+
+  it('keeps the fine wood under the open park tree through its second draw and nowhere else beyond the first', () => {
+    const scene = new Planting(new Sight(), grown.leaves, [], []);
+    grown.leaves.park.forEach(({ cards, indices, index }, kind) => {
+      const wood = index.subarray(cards * CARD_INDICES, indices);
+      SHARES.wide.forEach((share, level) => {
+        const name = `park-trees-${String(kind)}#${String(level)}`;
+        const call = scene.getObjectByName(name);
+        if (!(call instanceof InstancedMesh)) throw new Error(name);
+        const geometry: BufferGeometry = (call as InstancedMesh).geometry;
+        const leaves = Math.ceil(share * cards) * CARD_INDICES;
+        const twigs = level === 0 || (kind === OPEN && level === 1);
+        expect(geometry.drawRange.count, name).toBe(leaves + (twigs ? wood.length : 0));
+        if (!twigs) return;
+        const drawn = geometry.getIndex();
+        if (!drawn) throw new Error(name);
+        expect(wood.every((v, i) => drawn.getX(leaves + i) === v), name).toBe(true);
+        expect(geometry.getAttribute('tone').getX(wood[0] ?? -1), name).toBe(kind === OPEN ? 1 : 0);
+      });
+    });
+    expect(keepAt(OPEN_TWIGS_TO)).toBeGreaterThan(SHARES.wide[2]);
   });
 
   it('shuffles each crown’s cards, so that the first tenth of them already spans the crown', () => {

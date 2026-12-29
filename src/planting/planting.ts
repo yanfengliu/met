@@ -17,6 +17,7 @@ import type { Tint } from './leaf-layer.js';
 import { PARK_LEAVES, STEMS_TO, leafMaterial } from './leaf-material.js';
 import type { Thinning } from './leaf-material.js';
 import type { LeafClock } from './leaf-material.js';
+import { OPEN } from './park-kinds.js';
 import type { PlantedShape } from './plants.js';
 import { LEAVES } from './presence.js';
 import { rootOf } from './sight.js';
@@ -93,7 +94,7 @@ export class Planting extends LOD {
     masses.forEach((mass, k) => {
       const [own, mesh] = [model.filter((p) => p.shape === k), leaves[k]];
       if (mesh === undefined) return;
-      const layer = new LeafLayer(`${name}-${String(k)}`, mesh, material, [...own, ...outside.filter((p) => p.shape === k)], shares, small, end, thins);
+      const layer = new LeafLayer(`${name}-${String(k)}`, mesh, material, [...own, ...outside.filter((p) => p.shape === k)], shares, small, end, thins, mass === PARK_WOOD[OPEN]?.mass);
       this.kinds.push({ layer, own: own.length, step, mass, model: null });
       this.add(layer);
     });
