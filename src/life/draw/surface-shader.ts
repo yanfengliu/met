@@ -49,6 +49,7 @@ float gDown;
 float gFlesh;
 float gGlint;
 float gWet;
+float gSclera;
 // How much of a place on the skin is hair: brows, whiskers, the roots at the hairline.
 float gHairy;
 // Light that comes through a cloth whose inside one sees: up a sleeve, under a hem that stands off.
@@ -97,7 +98,9 @@ export const IN_THE_AIR = glsl`
     // Red reaching through skin comes from all sides. The crowd's transmission
     // varies linearly in the vertical component on each half of the sphere.
     float around = .5 * (amongPeople(p, vec3(0., .5, 0.)) + amongPeople(p, vec3(0., -.5, 0.)));
-    return PI * mix(e, fieldMean * around, gFlesh * vec3(.3, .1, .04));
+    // The white of the eye scatters light from more than the direction
+    // it faces. Take half its diffuse light from the whole room.
+    return PI * mix(e, fieldMean * around, gFlesh * vec3(.3, .1, .04) + .5 * gSclera);
   }
   #define getLightProbeGridIrradiance(p, n) lightInTheAir(p, n)
   // Cloth is too rough to mirror a picture: it shows how bright each side is and no more. The sky map's picture, brought to a place channel by channel, is red toward the ground.
@@ -122,7 +125,7 @@ export const SURFACE = glsl`
   gFacing = drawn ? facing.xyz * 2. - 1. : vec3(0.);
   gComb = gStrand = vec3(0.);
   gLean = 0.;
-  gDown = gFlesh = gGlint = gWet = gHairy = gThin = 0.;
+  gDown = gFlesh = gGlint = gWet = gSclera = gHairy = gThin = 0.;
   if (vKind.z == 2) gFacing.x = -gFacing.x;
   if (!drawn) tint = vec4(vKind.z == 3 ? 1. : vKind.z == 4 ? tint.r : 0., 0., 0., 0.);
   gOpen = vShade * (drawn ? facing.w : 1.) * (gl_FrontFacing ? 1. : .6);
@@ -247,12 +250,15 @@ export const SURFACE = glsl`
       float wide = 1. - smoothstep(13., 25., x);
       float lips = smoothstep(.45, .8, tint.g) * (1. - smoothstep(4.1, 8.5, abs(localY))) * (1. - smoothstep(20., 29., x));
       c *= mix(vec3(1.), vec3(.89, .76, .82), lips);
-      float opening = .55 + 2.85 * mood.y * wide;
+      // The jaw also pulls the lower roll down in the mesh, stretching the gap in the original skin.
+      float opening = .48 + 2.04 * mood.y * wide;
       float seam = (1. - smoothstep(opening - soft, opening + soft, abs(localY))) * wide;
-      // In a broad vowel the upper teeth catch a narrow strip of light below the lip.
-      float teeth = smoothstep(.48, .88, mood.y) * (1. - smoothstep(8., 15., x));
-      teeth *= smoothstep(.08 - soft, .55 + soft, localY) * (1. - smoothstep(opening - soft, opening + soft, localY));
-      vec3 insideMouth = mix(vec3(.035, .009, .008), vec3(.36, .31, .26), .64 * teeth);
+      // The upper teeth catch a strip of light just below the lip. The lower edge reddens as the tongue comes into view.
+      float teeth = smoothstep(.30, .80, mood.y) * (1. - smoothstep(8., 16., x));
+      teeth *= smoothstep(-.22 - soft, .30 + soft, localY);
+      float tongue = mood.y * (1. - smoothstep(-1.55 - soft, -.40 + soft, localY));
+      vec3 dark = mix(vec3(.038, .009, .007), vec3(.146, .046, .035), tongue);
+      vec3 insideMouth = mix(dark, vec3(.38, .32, .26), .72 * teeth);
       c = mix(c, insideMouth, seam * (.27 + .68 * smoothstep(.06, .52, mood.y)));
       gRough = mix(gRough, .56, max(lips, seam));
     }
@@ -272,7 +278,8 @@ export const SURFACE = glsl`
       vec3 white = mix(vec3(.37, .354, .34), vec3(.20, .116, .106), corner);
       white *= .8 + .2 * edgeLight;
       vec3 iris = eyes.rgb * (1.3 - .5 * smoothstep(2.4, 5., r) + .5 * (grainAt(vec3(atan(at.y, at.x) * 7., 0., 4.)) - .5));
-      vec3 ball = mix(iris * 0.3, white, smoothstep(5.6 - fine, 6.1 + fine, r));
+      float sclera = smoothstep(5.6 - fine, 6.1 + fine, r);
+      vec3 ball = mix(iris * 0.3, white, sclera);
       ball = mix(ball, iris, 1. - smoothstep(4.8 - fine, 5.4 + fine, r));
       ball = mix(vec3(0.005, 0.004, 0.003), ball, smoothstep(1.9 - fine, 2.3 + fine, r));
       // The lid and its lashes keep the light off the upper part: no shadow map is as fine as that.
@@ -280,6 +287,7 @@ export const SURFACE = glsl`
       gRough = mix(gRough, 0.12, open);
       gFlesh *= 1. - open;
       gWet = open;
+      gSclera = open * sclera;
       // What is mirrored there is a millimetre wide: a wider pixel gets only its share of it, or the sky would tint the whole iris.
       float share = .9 / (.9 + .5 * fine);
       gGlint = open * share * share * (1. - smoothstep(.24, .72 + fine, length(at - vec2(1.48, .96))));
