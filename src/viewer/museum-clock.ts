@@ -62,7 +62,9 @@ export class MuseumClock {
     }
     this.asked = 0;
     this.step += steps;
-    const share = Math.min(1, Math.max(0, this.due / TICK));
+    // Keep the full carry for counting steps. Give the renderer the same fraction
+    // when summing different frame intervals leaves a few bits of roundoff.
+    const share = Math.round(Math.min(1, Math.max(0, this.due / TICK)) * 1e10) / 1e10;
     const now = (this.step + share) * TICK;
     const passed = { steps, share, seconds: now, since: Math.max(0, now - this.shown), again: this.again };
     this.shown = now;

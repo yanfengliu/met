@@ -20,6 +20,22 @@ describe("the museum's clock", () => {
     expect(run(60, 5).frames.every((f) => f.steps === 1)).toBe(true);
   });
 
+  it('poses the same fraction of a step on hold at different display rates', () => {
+    for (const rate of [30, 60, 75, 144]) {
+      const { clock } = run(rate, 2);
+      const half = clock.frame(TICK / 2);
+      clock.toggle();
+      expect(clock.step).toBe(120);
+      expect(half.share).toBe(0.5);
+      expect(clock.frame(0.2).share).toBe(0.5);
+      clock.toggle();
+      // A change smaller than the precision of the picture must still add up.
+      for (let i = 0; i < 10; i++) clock.frame(TICK * 2e-11);
+      expect(clock.frame(0).share).toBeGreaterThan(0.5);
+      expect(clock.frame(TICK / 2).steps).toBe(1);
+    }
+  });
+
   it('lets the time go when a frame comes late', () => {
     const clock = new MuseumClock();
     clock.frame(0.004);
