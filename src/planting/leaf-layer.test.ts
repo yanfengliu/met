@@ -1,4 +1,4 @@
-/** Fifth Avenue tree budget guard, only omit cards already flat at their shader anchors. */
+/** Draw every spray still open along Fifth Avenue. Skip only the ones already flat at their anchors. */
 import { InstancedMesh, MeshBasicMaterial, PerspectiveCamera } from 'three';
 import type { BufferGeometry } from 'three';
 import { expect, it } from 'vitest';
@@ -54,6 +54,8 @@ it('shortens a shared draw to the nearer crown and restores its fine wood on app
   const atStreet = pair(37);
   expect(atStreet.wood).toBe(false);
   expect(atStreet.share).toBeLessThan(0.45);
+  // Stay in the same call. Its two matrices need no upload but its index range has grown.
+  expect(pair(33).share).toBeGreaterThan(atStreet.share);
   expect(pair(75).share).toBeLessThan(0.21);
   expect(pair(2)).toEqual({ wood: true, share: 1 });
   expect(pair(37)).toEqual(atStreet);
