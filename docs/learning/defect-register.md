@@ -14,6 +14,8 @@ A second pass found a speaker unfolding both arms for each reply, a straight fri
 
 A side view of the steps showed a sneaker going 103 mm into the granite as the wearer climbed. At seed 1 and step 229, look at the trailing shoe with `cam=-17.7259,0.9969,20.8837,-18.1534,0.6968,19.2094`. Check the ball of the shoe, the shadow and the height of the next step together. The shoe tests use the turned, weighted sole against the stone, including the projecting edge. A separate check of the inside of both trouser legs guards against fixing the shadow of a standing leg into a garment that moves.
 
+The outline of an elbow can look square even though the hand reaches the right person or object. The inside of the skin turned through itself at 90°. The bare arm test checks the direction of every triangle at four bends on each side. Likewise, a gap between bones in folded arms let trench coat sleeves cross by 27 mm. The coat test checks the two weighted meshes during speech and silence. [Review 23](../work/36_first-steps-inside/reviews/23_implementation.md) records the harder bends and the remaining gaps.
+
 The next pass found a different failure in close conversation. A change of gaze kept the old direction but could drop the old convergence in a single frame. The test now checks the eye positions through a turn, a pause and a restart. Finger contact tests cover the relaxed hand and the grip separately. A tenth item of clothing could also disappear at the last drawing slot. Check a visitor with sunglasses and hair from both sides of a change of distance. See [the close views](../work/36_first-steps-inside/reviews/19_implementation.md).
 
 ## Five granite stands could be drawn as plaster (2026-12-28)

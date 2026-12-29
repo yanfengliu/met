@@ -376,13 +376,21 @@ The palette keeps white cloth distinct from stone and sets warm jackets against 
 
 A forward step now clears the 30 mm lip of the granite. At 5e23858 a person can take one step back to let the viewer through without turning both feet round. In the two-minute trials in `tmp/delivery/long125.log`, six seeds gave 9,188,979 standing samples within bounds for the foot, pivot, slide and depth. A pause on the way up still closed one ankle beyond the intended limit on starting again.
 
+### The elbow of the speaker in green
+
+On a pause in the entrance crowd a heel sank back to the tread while the knee stayed bent. At `10cb9b6` the heel can still turn round the ball of the foot. A boot needs more room at its side than a low shoe as it turns uphill. At `7dfe375` two one-minute runs gave a smallest paused ankle angle on the steps of 46.7° and a greatest shoe penetration of 4.7 mm.
+
+The seated man's wrists now reach past his knees. The hair at a grey temple fades to skin over about 5 mm. When two people reply the leading hand can be on either side. In the Great Hall look at the visitor in green and her companion at `?shot=1&seed=1&life=1&step=381&cam=-21.64,5.68,-16.72,-22.55,5.33,-16.31`. The inside of the elbow pinched as the hand came up. At `9db7d6a` the skin turns over a longer distance and more of the existing rings follow the bend. A forced bend past 120° can still fold some of that skin. [Review 23](reviews/23_implementation.md) gives the measurements and the remaining gaps in folded hands.
+
+The bake in `1ecad25` includes the reassembled relief in Gallery 127. In `tmp/delivery/bake125.log` the 2,717,643 triangles and 579,906 probes took 224 rays, six bounces and 20 threads. The median field over checked rays was 1.04 on the front, 1.07 in the vestibule and hall and 1.06 in the galleries.
+
 ### Browser checks during the opening
 
 At 68bccc9 all 1,936 unit checks, type checking, lint and the production build passed. Of 186 browser checks, 181 passed. A malformed door setting leaves control to the people crossing, the walk prompt appears before the whole scene is ready and the plaza needs the same people for both views of the section cut. At ac8b2aa all three have focused checks. See [review 20](reviews/20_implementation.md).
 
 ## Outcome
 
-The published version is 8fbe2b3. At 4dc28e8 all 1,943 unit checks, type checking, lint and the build passed. Four browser checks timed out and the entrance had seven changed pixels. The four passed on a second run but a neighbouring view timed out. With the two lighting changes at 05eb785 both opening tests passed three times. The new relief needs the next light bake. Repeat the whole gate before pushing. The daylit arch and the first usable frame still miss their original targets.
+The published version is 8fbe2b3. At 4dc28e8 all 1,943 unit checks, type checking, lint and the build passed. Four browser checks timed out and the entrance had seven changed pixels. The four passed on a second run but a neighbouring view timed out. With the two lighting changes at 05eb785 both opening tests passed three times. Repeat the whole gate before pushing. The daylit arch and the first usable frame still miss their original targets.
 
 ## Resuming
 
