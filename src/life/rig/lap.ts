@@ -40,7 +40,7 @@ const RESTS: Readonly<Partial<Record<Stance, Rest>>> = {
   },
   /** The right forearm rests over the thigh, palm down. The left reaches past the knee and its fingers hang lower. */
   elbows: {
-    own: false, elbow: [0.86, -1, 0],
+    own: false, elbow: [0.28, -1, 0],
     left: { at: [1.12, 0.095, 0.018], fingers: [-0.29, -0.65, 0.7], back: [0.75, 0.56, 0.38] },
     right: { at: [0.9, 0.092, 0.018], fingers: [-0.43, -0.09, 0.88], back: [0.38, 0.91, 0.2] },
   },
@@ -119,7 +119,9 @@ export class Lap {
     // At half a thigh's difference in height the elbows point as far out as down.
     const [outward, ey, ez] = r.elbow;
     const spread = r === RESTS.elbows ? Math.min(1, 2 * Math.abs(at(along, 1) - at(along, 4))) : 0;
-    const ex = outward + spread * (1 - outward);
+    // A flared hem needs more room than cloth that narrows towards the knee.
+    const rest = r === RESTS.elbows && this.far > this.near ? 0.86 : outward;
+    const ex = rest + spread * (1 - rest);
     for (const k of [0, 1] as const) {
       const sign = k === 0 ? 1 : -1, o = k * 3, a = B.arm + k * RIGHT_ARM, p = a * 3;
       const ax = r.own ? at(along, o) : (s * ahead) / l, ay = r.own ? at(along, o + 1) : rise / l, az = r.own ? at(along, o + 2) : (c * ahead) / l;
