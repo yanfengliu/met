@@ -370,13 +370,19 @@ At 54bf40b the listener can look at the speaker without waiting for a reciprocal
 
 The field at d3e1770 traces 2,716,291 triangles and 579,906 probes with 224 rays, six bounces and twenty threads. In `tmp/delivery/bake102.log` the median field over checked rays is 1.04 on the front, 1.07 in the vestibule and hall and 1.06 in the galleries.
 
+The front of the procession in Gallery 127 now keeps its paint across the joins in the limestone. The object card distinguishes the recorded dimensions from estimates. At 05eb785 the contact pass measures the small distance between neighbouring pixels before converting it to metres. The first, cancelled and late views of the entrance matched across six trials. [Review 22](reviews/22_implementation.md) gives the conditions and the remaining limit.
+
+The palette keeps white cloth distinct from stone and sets warm jackets against the blues in shirts and trousers. At f87cc92 the camera wakes in the photographer's hands. The display uses a simplified projection of the flowers and pier. It does not render the whole room again. A brace test checks the other hand during the change of grip. At d1f6dd0 the inner surface of a seated visitor's chinos sees the sun when the other knee lifts.
+
+A forward step now clears the 30 mm lip of the granite. At 5e23858 a person can take one step back to let the viewer through without turning both feet round. In the two-minute trials in `tmp/delivery/long125.log`, six seeds gave 9,188,979 standing samples within bounds for the foot, pivot, slide and depth. A pause on the way up still closed one ankle beyond the intended limit on starting again.
+
 ### Browser checks during the opening
 
 At 68bccc9 all 1,936 unit checks, type checking, lint and the production build passed. Of 186 browser checks, 181 passed. A malformed door setting leaves control to the people crossing, the walk prompt appears before the whole scene is ready and the plaza needs the same people for both views of the section cut. At ac8b2aa all three have focused checks. See [review 20](reviews/20_implementation.md).
 
 ## Outcome
 
-The visitor work, gallery models and full lighting bake are on main. The published version is 8fbe2b3. At 4dc28e8 all 1,943 unit checks, type checking, lint and the build passed. The staircase and gallery tour passed. Four other browser tests timed out and one found seven pixels changing in a still view. On a second run all four passed but the next view of the armour timed out. Identical stationary draws of the entrance vary by one screen level with no change of depth. The daylit arch and the first usable frame still miss their original targets. See [review 21](reviews/21_implementation.md) for the next checks on the people.
+The published version is 8fbe2b3. At 4dc28e8 all 1,943 unit checks, type checking, lint and the build passed. Four browser checks timed out and the entrance had seven changed pixels. The four passed on a second run but a neighbouring view timed out. With the two lighting changes at 05eb785 both opening tests passed three times. The new relief needs the next light bake. Repeat the whole gate before pushing. The daylit arch and the first usable frame still miss their original targets.
 
 ## Resuming
 
