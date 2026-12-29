@@ -13,7 +13,7 @@ import type { Mesh } from '../draw/mesh.js';
 import type { Solid } from './cloth.js';
 import { grown, smooth } from './cut.js';
 import { facingsOf } from './finish.js';
-import { Over, add, any, band, cross, mix, onPillow, pillow, pull, rod, sub } from './strap.js';
+import { Over, add, any, band, cross, dot, mix, onPillow, pillow, pull, rod, sub } from './strap.js';
 import type { Pillow, Stop } from './strap.js';
 import type { Hung } from './top.js';
 import { ribbon, unit } from './trim.js';
@@ -71,6 +71,38 @@ function slider(out: MeshBuilder, line: readonly V3[], i: number, w: Worn): void
   }
 }
 
+/** Project a seam or print onto the actual facets of a bag. The curved
+ * ideal surface can sit a centimetre above the cloth on a coarse mesh.
+ * This happens once in the worker, before the straps go on. */
+function panel(out: MeshBuilder, bag: Pillow, every: number): (u: number, v: number, rise: number) => V3 {
+  const first = out.count;
+  pillow(out, bag, every);
+  const { position, index } = out.done(), [along, up, way] = bag.axes;
+  const front = dot(cross(along, up), way);
+  const points = Array.from({ length: out.count - first }, (_, i): V3 => {
+    const j = (first + i) * 3, p = sub([position[j] ?? 0, position[j + 1] ?? 0, position[j + 2] ?? 0], bag.c);
+    return [dot(p, along) / bag.r[0], dot(p, up) / bag.r[1], dot(p, way)];
+  });
+  // In coordinates on the panel keep only triangles facing the viewer.
+  const faces: { a: V3; b: V3; c: V3; area: number }[] = [];
+  const at = (i: number): V3 | undefined => points[(index[i] ?? -1) - first];
+  for (let j = 0; j < index.length; j += 3) {
+    const a = at(j), p = at(j + 1), q = at(j + 2);
+    if (!a || !p || !q) continue;
+    const b = sub(p, a), c = sub(q, a), area = b[0] * c[1] - b[1] * c[0];
+    if (front * area > 1e-8) faces.push({ a, b, c, area });
+  }
+  return (u, v, rise) => {
+    for (const { a, b, c, area } of faces) {
+      const x = u - a[0], y = v - a[1], l = (x * c[1] - y * c[0]) / area, r = (b[0] * y - b[1] * x) / area;
+      if (l < -1e-6 || r < -1e-6 || l + r > 1.000001) continue;
+      const depth = a[2] + b[2] * l + c[2] * r;
+      return add(add(add(bag.c, along, u * bag.r[0]), up, v * bag.r[1]), way, depth + rise);
+    }
+    throw new Error('Seam off the bag');
+  };
+}
+
 const backpack: Shape = (w) => {
   const { body, cloth, k } = w, hold = rigid(B.bag), top = body.armpit + 0.105 * k, low = top - 0.43 * k, middle = (top + low) / 2;
   // Its back lies against the shoulder blades.
@@ -87,11 +119,37 @@ const backpack: Shape = (w) => {
     const line = pull(stops, cloth, 0.003, 48), buckle = line.findIndex((p) => p[2] > 0 && p[1] < body.armpit - 0.02 * k);
     return { line, buckle };
   });
-  const zip = [-1, -0.94, -0.7, -0.35, 0, 0.35, 0.7, 0.94, 1].map((u): V3 => [u * 0.137 * k, middle + 0.215 * k * (Math.abs(u) > 0.99 ? 0.1 : (1 - Math.abs(u) ** 4.4) ** 0.25 * 0.985), c[2] - 0.035]);
+  const shell: Pillow = {
+    c, axes: [X, Y, AWAY], r: [0.143 * k, 0.215 * k, deep], square: [4.6, 3.6], sag: 0.16, slot: SLOT.bag, hold, rows: 16, cols: 28,
+    shade: (up, out) => 1 - 0.28 * smooth(0.68, 0.98, out) * (1 - smooth(0.02, 0.22, up)),
+  };
+  const pocket: Pillow = {
+    c: [0, middle - 0.088 * k, c[2] - deep * 0.92], axes: shell.axes, r: [0.112 * k, 0.104 * k, 0.034 * k], square: [4.4, 3.2], sag: 0.2, slot: SLOT.bag, hold,
+    shade: (up, out) => 0.72 + 0.28 * smooth(0.25, 0.85, out) - 0.12 * (1 - smooth(-0.98, -0.55, up)),
+  };
   return (out, every) => {
-    pillow(out, { c, axes: [X, Y, AWAY], r: [0.143 * k, 0.215 * k, deep], square: [4.6, 3.6], sag: 0.16, slot: SLOT.bag, hold, rows: 16, cols: 28 }, every);
-    // A pocket on it, with a flap line, and a loop to carry it by.
-    pillow(out, { c: [0, middle - 0.088 * k, c[2] - deep * 0.92], axes: [X, Y, AWAY], r: [0.112 * k, 0.104 * k, 0.034 * k], square: [4.4, 3.2], sag: 0.2, slot: SLOT.bag, hold }, every);
+    if (every === 4) {
+      pillow(out, shell, every);
+      pillow(out, pocket, every);
+    } else {
+      const main = panel(out, shell, every), face = panel(out, pocket, every);
+      const tape = (rows: V3[][]): void => {
+        ribbon(out, rows, false, true, {
+          slot: SLOT.bag, sheet: 0, second: true, hold: () => hold, shade: (i) => i === 1 ? 0.57 : 1,
+        }, 1);
+      };
+      // The teeth run down a darker channel between the two edges of the zipper.
+      const bend = Array.from({ length: 17 }, (_, i) => Math.PI * (i / 16 - 0.5));
+      tape([1, 0, -1].map((side) => bend.map((t) => {
+        const x = Math.sin(t), y = Math.cos(t);
+        return main((0.845 + side * 0.033) * x, 0.13 + (0.762 + side * 0.022) * y ** 0.71, side === 0 ? 0.003 : 0.0023);
+      })));
+      // The smaller pocket opens lower down, with a short pull lying against the cloth.
+      const across = [-0.72, -0.54, -0.36, -0.18, 0, 0.18, 0.36, 0.54, 0.72];
+      tape([1, 0, -1].map((side) => across.map((u) => face(u, 0.65 + 0.052 * side, side === 0 ? 0.0017 : 0.0012))));
+      const tab = [0.65, 0.53, 0.35].map((v, i) => [-1, 1].map((s) => face(0.54 - i * 0.04 + s * 0.055, v, i === 0 ? 0.0028 : 0.0045)));
+      tape(tab);
+    }
     for (const { line, buckle } of straps) {
       const end = buckle / (line.length - 1), narrow = (t: number): number => smooth(end, end + 0.04, t);
       band(out, line, cloth, { half: (t) => (0.0235 - 0.012 * narrow(t)) * k, thick: (t) => 0.009 - 0.006 * narrow(t), slot: SLOT.bag, hold: along(w, B.bag, 0.12) }, every);
@@ -99,10 +157,6 @@ const backpack: Shape = (w) => {
     }
     if (every === 4) return;
     const free: Solid = { hit: (_x, _y, _z, into) => Object.assign(into, { d: 1 }) };
-    band(out, zip, free, { half: () => 0.0035, thick: () => 0.0025, slot: SLOT.bag, second: true, hold: () => hold }, every);
-    // The pocket's zip, on its rounded front.
-    const lie = (x: number): number => c[2] - deep * 0.92 - 0.034 * k * 0.83 * ((1 - 0.86 ** 4.4) ** (3.2 / 4.4) - Math.abs(x / 0.112) ** 3.2) ** (1 / 3.2) - 0.001;
-    band(out, [-0.075, -0.05, -0.025, 0, 0.025, 0.05, 0.075].map((x): V3 => [x * k, middle + (0.86 * 0.104 - 0.088) * k, lie(x)]), free, { half: () => 0.0035, thick: () => 0.0025, slot: SLOT.bag, second: true, hold: () => hold }, every);
     band(out, [[-0.035, 0, 0], [-0.03, 0.022, -0.004], [-0.012, 0.034, -0.008], [0.012, 0.034, -0.008], [0.03, 0.022, -0.004], [0.035, 0, 0]].map(([x = 0, y = 0, d = 0]): V3 => [x * k, top - 0.008 + y, back + d - 0.02]), free, { half: () => 0.01, thick: () => 0.004, slot: SLOT.bag, hold: () => hold }, every);
   };
 };
@@ -124,6 +178,27 @@ const across: Shape = (w) => {
   };
 };
 
+/** A two-colour canvas tote with the three entrance arches and their paired piers in silhouette. */
+function arcade(out: MeshBuilder, sack: Pillow, every: number): void {
+  const on = panel(out, sack, every), ink = (u: number, v: number): V3 => on(u, v, 0.0012);
+  const print = (rows: V3[][]): void => {
+    ribbon(out, rows, false, true, { slot: SLOT.bag, sheet: 0, second: true, hold: () => sack.hold, shade: () => 1 }, 1);
+  };
+  const stroke = (left: number, right: number, bottom: number, top: number): void => {
+    print([bottom, top].map((v) => [ink(left, v), ink(right, v)]));
+  };
+  for (const centre of [-0.32, 0, 0.32]) {
+    const arc = Array.from({ length: 7 }, (_, i) => (i * Math.PI) / 6);
+    print([false, true].map((flat) => arc.map((t) => ink(centre - 0.117 * Math.cos(t), flat ? 0.032 : -0.145 + 0.114 * Math.sin(t)))));
+  }
+  for (const sign of [-1, 1]) {
+    const x = sign * 0.16;
+    stroke(x - 0.043, x + 0.043, -0.336, 0.032);
+    stroke(sign * 0.471 - 0.034, sign * 0.471 + 0.034, -0.336, 0.032);
+  }
+  for (const h of [-0.4, 0.056]) print([h, h + 0.045].map((v) => [-0.53, -0.27, 0, 0.27, 0.53].map((u) => ink(u, v))));
+}
+
 /** A canvas bag under the right arm, on two long handles over that shoulder. */
 const tote: Shape = (w) => {
   const { body, cloth, k } = w, hold = rigid(B.hips), way: V3 = [-1, 0, 0], y = body.waist - 0.215 * k, z = -0.035 * k;
@@ -135,12 +210,9 @@ const tote: Shape = (w) => {
     const over = shoulderAt(w, -(0.112 + 0.026 * n)), face: Pillow = n === 0 ? { ...sack, axes: [Z, Y, X] } : sack, sewn = (u: number): Stop[] => [0.62, 0.9].map((v) => ({ p: onPillow(face, u, v, 0.002), pin: true }));
     return pull([...sewn(0.52), { p: add(frontAt(w, -0.13, body.armpit - 0.04), Z, 0.02) }, { p: over, pin: true }, { p: [-0.15 * k, body.armpit - 0.03, -0.17] }, ...sewn(-0.52).reverse()], cloth, 0.003, 56);
   });
-  const side = [-1, -0.6, -0.2, 0.2, 0.6, 1], print = side.map((v) => side.map((u) => onPillow(sack, u * 0.38, -0.17 + v * 0.33, 0.0014)));
   return (out, every) => {
-    pillow(out, sack, every);
+    arcade(out, sack, every);
     for (const line of lines) band(out, line, cloth, { half: () => 0.0135 * k, thick: () => 0.0025, slot: SLOT.bag, hold: along(w, B.hips, 0.2) }, every);
-    // A plain printed square, as shops give them.
-    ribbon(out, print, false, true, { slot: SLOT.bag, sheet: 0, second: true, hold: () => hold, shade: () => 1 }, 1);
   };
 };
 

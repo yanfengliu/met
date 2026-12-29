@@ -141,7 +141,13 @@ export function dress(w: Wearing, dice: Dice, wear?: Dice, ticket = false): Guis
   if (w.bag !== undefined) {
     const [bag, colour] = w.bag;
     parts.push(`bag.${bag}.${outer}`);
-    dyes.bag = bag === 'across' ? dye(COLOURS[colour], 0.5, '#b0924f', 'leather') : dye(COLOURS[colour], 0.88, bag === 'tote' ? COLOURS[colour === 'navy' || colour === 'black' ? 'cream' : 'navy'] : '#15171b', 'cloth');
+    if (bag === 'across') dyes.bag = dye(COLOURS[colour], 0.5, '#b0924f', 'leather');
+    else {
+      const ink = colour === 'navy' || colour === 'black' ? COLOURS.cream : COLOURS.navy;
+      // Leather edging on dark packs and a dark zip on paler cloth.
+      const trim = colour === 'navy' || colour === 'olive' ? COLOURS.tan : colour === 'black' ? COLOURS.charcoal : '#15171b';
+      dyes.bag = dye(COLOURS[colour], 0.88, bag === 'tote' ? ink : trim, 'cloth');
+    }
   }
   if (w.hangs !== undefined) {
     parts.push(`bag.${w.hangs}.${outer}`);
