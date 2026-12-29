@@ -158,7 +158,10 @@ export const SURFACE = glsl`
     c = mix(c, colourB.rgb, .55 * tint.r);
     // Strands thin out to nothing at the ends; the edge is as wide as a pixel, whatever the distance.
     float fine = max(fwidth(tint.a), 0.02);
-    diffuseColor.a = smoothstep(0.5 - fine, 0.5 + fine, tint.a + .5 * THREAD(420., 5., 9.) * step(tint.a, .98));
+    // Noise spans half a unit either side of zero. A fixed change in coverage
+    // cut deep teeth into sparse roots. Limit the shift to about two pixels.
+    float fray = min(.5, 3. * fine);
+    diffuseColor.a = smoothstep(0.5 - fine, 0.5 + fine, tint.a + fray * THREAD(420., 5., 9.) * step(tint.a, .98));
     if (diffuseColor.a < 0.05) discard;
     // Single hairs run along the sheet's height, some paler and some darker, and each turns the light by itself.
     float thread = THREAD(1300., 11., 3.) + THREAD(520., 7., 7.) + .6 * THREAD(260., 4., 5.);
