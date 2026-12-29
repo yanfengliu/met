@@ -288,6 +288,9 @@ export function bareArm(out: MeshBuilder, body: Body, weights: Weights, side: 0 
   const end = wrist + CUFF * k, tube = bent(upper, lower, length, 0.035);
   const rows = 4 * Math.max(1, Math.round((end - from) / 0.022 / 4)), cols = 16;
   const exposed = length - from > 0.12;
+  // The medium mesh skips the second ring under a short sleeve. Draw the hidden
+  // end in a little farther so the long faces stay below the cloth in a reach.
+  const inset = every === 2 && from < 0.115 && body.figure.name === 'woman' ? 0.012 : 0.008;
   const along = (i: number): number => {
     // The last ring lies inside the hand, a little narrower.
     if (i > rows - 1) return end + 0.01 * (i - rows + 1);
@@ -298,7 +301,7 @@ export function bareArm(out: MeshBuilder, body: Body, weights: Weights, side: 0 
   };
   const at = (i: number, j: number, grow: number): V3 => {
     // Inside the sleeve's end it draws in: a rolled sleeve ends at the elbow, and an elbow that bends hard would come through it.
-    const s = along(i), a = (j / cols) * 2 * Math.PI, p = tube(s, a, grow - 0.008 * (1 - smooth(from + 0.015, from + 0.042, s)));
+    const s = along(i), a = (j / cols) * 2 * Math.PI, p = tube(s, a, grow - inset * (1 - smooth(from + 0.015, from + 0.042, s)));
     // The point of the elbow behind and the soft fold in front of it.
     const t = (s - length) / 0.03, behind = Math.exp(-t * t);
     return behind < 0.01 ? p : add(p, [0, 0, 1], behind * (Math.cos(a) < 0 ? -0.004 * Math.cos(a) ** 2 : -0.002 * Math.cos(a) ** 2));

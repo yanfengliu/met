@@ -140,8 +140,10 @@ it('keeps the bent sweatshirt sleeves outside bare knees with both feet down and
 });
 
 // In the view behind the steps the dress showed skin above a closed hem. The other two cap sleeves have the same seam and a different cut.
-it.each([['dressW', 48], ['teeW', 82], ['tuckedW', 103]] as const)('keeps the bare arm inside the short sleeve of %s', (cut, id) => {
-  const { members, parties } = company(), crowd = new Crowd(museumPlan(), parties, 1);
+// At the fountain the woman with her hands behind her back showed a spot above the left hem at medium detail.
+it.each([['dressW', 48, 1, 0], ['teeW', 82, 1, 0], ['tuckedW', 103, 1, 0], ['tuckedW', 44, 31, 305]] as const)('keeps the bare arm inside the short sleeve of %s on visitor %i', (cut, id, seed, tick) => {
+  const { members, parties } = company(), crowd = new Crowd(museumPlan(), parties, seed);
+  while (crowd.ticks < tick) crowd.step();
   const g = members[id]?.guise, person = crowd.people[id], name = g?.parts.find((s) => s.startsWith('top.') && s.split('.')[1] === cut);
   const from = Number(g?.parts.find((s) => s.startsWith('arms.woman.'))?.split('.').slice(3).join('.'));
   if (!g || !person || !name || !(from > 0 && from < 0.2)) throw new Error('Missing short sleeve or upper arm');
