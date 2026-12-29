@@ -9,10 +9,11 @@ import { Dice } from './sim/dice.js';
 import type { Tread } from './sim/floor.js';
 import type { Seat } from './sim/plan.js';
 
-/** The middle of each knot, the highest tread that is sat on (−1: the landing's edge), how far it reaches to either side, metres, and how many treads down. */
+/** Each knot's centre in metres, highest tread (−1 for the landing), half-width and number of rows.
+ * On the middle flight the optional last tread bounds the whole party, including anyone sitting one row lower. */
 const KNOTS = [
-  [-6.3, 0, 1.4, 4], [-5.9, 8, 1.0, 3], [-10.6, 2, 1.2, 3], [-15.3, 0, 1.3, 3], [-13.6, 8, 1.3, 3], [-9.6, 14, 1.2, 4],
-  [6.1, -1, 1.2, 4], [5.8, 13, 0.9, 5], [10.3, 1, 1.3, 3], [9.2, 9, 1.2, 3], [15.0, 1, 1.4, 3], [14.4, 14, 1.5, 4],
+  [-6.3, 0, 1.4, 4], [-5.9, 8, 1.0, 3], [-10.6, 2, 1.2, 3], [-15.3, 0, 1.3, 3], [-13.6, 6, 1.3, 3, 8], [-10.7, 15, 1.2, 4],
+  [6.1, -1, 1.2, 4], [5.8, 13, 0.9, 5], [10.3, 1, 1.3, 3], [8.9, 6, 1.2, 3, 7], [15.0, 1, 1.4, 3], [17.1, 13, 1.5, 4],
 ] as const;
 /** Sets of places for people who came together, by how many they are, that each knot offers. */
 const SETS = [1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 4] as const;
@@ -54,6 +55,12 @@ function place(list: readonly Tread[], x: number, k: number, yaw: number, legs: 
         f.turn -= draw * (yaw + f.turn);
       }
     }
+    // A short adult near the edge can reach about 75 cm from the seat's centre.
+    // Shift both ankles together so a turned pair of shoes keeps its spacing.
+    for (const f of feet) {
+      const across = Math.sqrt(Math.max(0, 0.745 ** 2 - (f.z - restZ) ** 2)), dx = f.x - x;
+      if (Math.abs(dx) > across) for (const foot of feet) foot.x += Math.sign(dx) * across - dx;
+    }
     const at = { x: feet.reduce((sum, f) => sum + f.x / 2, 0), z: feet.reduce((sum, f) => sum + f.z / 2, 0) };
     return { ...at, restX: x, restZ, y, yaw, feet: feet.flatMap((f) => [c * (f.x - at.x) - s * (f.z - at.z), s * (f.x - at.x) + c * (f.z - at.z), f.turn]) };
   };
@@ -64,7 +71,7 @@ function place(list: readonly Tread[], x: number, k: number, yaw: number, legs: 
 export function stepSeats(list: readonly Tread[]): Seat[][] {
   const dice = new Dice(1902), out: Seat[][] = [];
   const seat = (x: number, k: number, yaw: number) => ({ x, k, yaw: yaw + dice.range(-0.2, 0.2), legs: dice.pick(['easy', 'easy', 'wide', 'together', 'aside', 'drawn', 'drawn'] as const), mirrored: dice.chance(0.5) });
-  for (const [cx, top, wide, rows] of KNOTS)
+  for (const [cx, top, wide, rows, last = Infinity] of KNOTS)
     for (const n of SETS) {
       const x = cx + dice.range(-wide, wide), k = top + dice.below(rows), apart = dice.range(0.56, 0.68), side = dice.chance(0.5) ? 1 : -1;
       // Side by side and half turned to each other; one of three or four sits lower and looks back up at the others.
@@ -74,6 +81,8 @@ export function stepSeats(list: readonly Tread[]): Seat[][] {
             : n === 3 && dice.chance(0.45) ? [-1, 0, 1].map((i) => seat(x + i * apart, k, -0.2 * i))
               : n === 3 ? [seat(x - apart / 2, k, 0.12), seat(x + apart / 2, k, -0.12), seat(x + side * 0.98, k + 1, -0.5 * side)]
                 : [seat(x - apart, k, 0.25), seat(x, k, 0), seat(x + apart, k, -0.2), seat(x - side * (apart + 0.66), k + 1, 0.5 * side)];
+      // Draw the whole party before checking its fit, so the next party gets the same dice.
+      if (set.some((p) => p.k > last)) continue;
       const whole = set.map(({ x, k, yaw, legs, mirrored }) => place(list, x, k, yaw, legs, mirrored, set)).filter((s) => s !== undefined);
       if (whole.length === set.length) out.push(whole);
     }
