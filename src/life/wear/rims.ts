@@ -5,6 +5,10 @@ import type { Face } from '../body/face.js';
 export const GLASSES = ['clear', 'dark', 'round'] as const;
 export type GlassesName = (typeof GLASSES)[number];
 
+// Slope of the bow through the centre of a clear lens. Leave the bottom
+// just forward enough to keep the wire off a cheek lifted by a smile.
+export const CLEAR_TILT = 0.018;
+
 export function rimFit(name: GlassesName, face: Face): { wide: number; tall: number; power: number; middle: number; front: number } {
   // Row 24 passes 4.5 mm above the pupils, where the back of the bridge rests.
   // Allow room for the nose between the deeper sunglass rims. The rear of

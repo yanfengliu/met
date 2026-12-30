@@ -1,5 +1,6 @@
 /** Reflection on glasses. The dark lens has its own geometry. For a clear pair, follow the ray from the face to the curved lens so the eyes and skin need no separate transparency pass. */
 import { EYE_X } from '../body/features.js';
+import { CLEAR_TILT } from '../wear/rims.js';
 import { glsl } from './glsl.js';
 import { SLOT, SLOTS } from './slots.js';
 
@@ -11,8 +12,8 @@ vec4 gWire;
 float behindWire(vec3 light, float spread) {
   if (gWire.w == 0.) return 0.;
   vec3 p = gWire.xyz, ray = normalize(faceNormal(transpose(vTurn), light));
-  float distance_ = .06 * p.y - .0035 * p.x * p.x - p.z;
-  float cross_ = ray.z + .007 * p.x * ray.x - .06 * ray.y;
+  float distance_ = ${CLEAR_TILT} * p.y - .0035 * p.x * p.x - p.z;
+  float cross_ = ray.z + .007 * p.x * ray.x - ${CLEAR_TILT} * ray.y;
   float t = distance_ / max(.13, cross_);
   if (cross_ < .05 || t < -1. || t > 47.) return 0.;
   // Correct once for the horizontal arc of the rim.
@@ -48,8 +49,8 @@ export const CLEAR = glsl`
         rate.y = (rate.y - 1.6 * rate.x) / lens.y;
         // Lens stands 1 mm out of the frame in the middle. Solve for its front surface.
         float a = .0035 * v.x * v.x + dot(rate, rate);
-        float b = v.z + .007 * q.x * v.x - .06 * v.y + 2. * dot(at, rate);
-        float c_ = q.z + .0035 * q.x * q.x - .06 * q.y + dot(at, at) - 1.;
+        float b = v.z + .007 * q.x * v.x - ${CLEAR_TILT} * v.y + 2. * dot(at, rate);
+        float c_ = q.z + .0035 * q.x * q.x - ${CLEAR_TILT} * q.y + dot(at, at) - 1.;
         float t = -2. * c_ / max(.005, b + sqrt(max(0., b * b - 4. * a * c_)));
         if (t > 0. && t < 58. && b > .13) {
           at += t * rate;
@@ -57,7 +58,7 @@ export const CLEAR = glsl`
           float band = clamp(pixel * mm * .056, .025, .33);
           float cover = 1. - smoothstep(.91 - band, .99 + band, edge.x + edge.y);
           float rise = 2. * at.y / lens.y;
-          vec3 n = vec3(side * (.007 * (q.x + t * v.x) + (2. * at.x - 1.6 * rise) / lens.x), rise - .06, 1.);
+          vec3 n = vec3(side * (.007 * (q.x + t * v.x) + (2. * at.x - 1.6 * rise) / lens.x), rise - ${CLEAR_TILT}, 1.);
           gLens = vec4(normalize(faceNormal(vTurn, n)), cover * smoothstep(.13, .48, b) * (1. - smoothstep(.005, .009, pixel)));
         }
       }

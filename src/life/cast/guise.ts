@@ -18,8 +18,8 @@ import type { ShoeName } from '../wear/shoes.js';
 /** Numbers of the stuffs, in the fourth place of a slot's second colour: ../draw/material.ts gives each its own grain. */
 export const STUFF = { cloth: 0, denim: 1, knit: 2, leather: 3, skin: 4, hair: 5, hard: 6 } as const;
 export type Stuff = keyof typeof STUFF;
-/** Texels a person has in the table of looks: two for each slot, then the eyes, fitted lenses and profile in the sun. */
-export const LOOK = SLOTS * 2 + 5;
+/** Texels a person has in the table of looks: two for each slot, then the eyes, fitted lenses, profile in the sun and lid shapes. */
+export const LOOK = SLOTS * 2 + 6;
 
 /** First colour, roughness, second colour (stitches, prints, soles) and stuff. */
 export type Dye = readonly [first: string, rough: number, second: string, stuff: Stuff];
@@ -80,12 +80,34 @@ export function writeLook(g: Guise, out: Float32Array, at: number): void {
     out.set([wide, tall, eyes[2] + front * scale / 1000, power], lens);
   } else out.fill(0, lens, lens + 4);
   // Match the shadow to this nose, in the millimetres of body/face.ts.
-  // The bridge is two rows below the eyes. On a child the tip sits higher.
-  const profile = new Float64Array(3);
-  facePoint(27, 0, face, profile, 'skin');
-  const ridge = profile[2] ?? 0;
-  facePoint(33.36 - 1.43 * young, 0, face, profile, 'skin');
-  out.set([eyes[1], eyes[2], 1000 / scale, face.noseWide, face.balance, profile[1] ?? 0, profile[2] ?? 0, ridge], lens + 4);
+  const { high, front, ridge } = noseOf(g.face);
+  out.set([eyes[1], eyes[2], 1000 / scale, face.noseWide, face.balance, high, front, ridge], lens + 4);
+  out.set([face.cornerRise, face.balance, face.lidFold, face.young], lens + 12);
+}
+
+type Profile = { high: number; front: number; ridge: number };
+const profiles = new Map<FaceName, Profile>();
+
+// Sample each of the ten portraits once. The bridge is two rows below
+// the eyes. Search the tip independently of the length or turn of the
+// nose and put the centre of its shadow just under the skin.
+function noseOf(name: FaceName): Profile {
+  const known = profiles.get(name);
+  if (known) return known;
+  const { face } = FACES[name], point = new Float64Array(3);
+  facePoint(27, 0, face, point, 'skin');
+  const shape = { high: 0, front: 0, ridge: point[2] ?? 0 };
+  for (let row = 30; row <= 36; row += 0.125) {
+    facePoint(row, 0, face, point, 'skin');
+    const depth = point[2] ?? 0;
+    if (depth > shape.front) {
+      shape.high = point[1] ?? 0;
+      shape.front = depth;
+    }
+  }
+  shape.front -= 0.07;
+  profiles.set(name, shape);
+  return shape;
 }
 
 /** What the walk needs of these legs and shoes. */

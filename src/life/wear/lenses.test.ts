@@ -20,7 +20,11 @@ it('fits a clear lens to the inside edge of each round and rectangular frame', (
       const at = LOOK * 4 + 8 * (SLOTS + 1);
       const [w, h, z, p] = row.slice(at, at + 4);
       expect(row[LOOK * 4 - 1]).toBe(-1);
-      expect(row.length - at).toBe(12);
+      // Three more texels follow the lens. Check the last one on both
+      // bare faces and glasses so it cannot overwrite the next visitor.
+      const f = FACES[head].face;
+      expect(row.length - at).toBe(16);
+      expect(row.slice(at + 12)).toEqual(new Float32Array([f.cornerRise, f.balance, f.lidFold, f.young]));
       if (!pair || pair === 'dark') {
         expect(Array.from(row.slice(at, at + 4))).toEqual([0, 0, 0, 0]);
         continue;
@@ -38,7 +42,7 @@ it('fits a clear lens to the inside edge of each round and rectangular frame', (
         const depth = k * ((mesh.position[3 * i + 2] ?? NaN) - z);
         const u = (x - 34.5) / (w + 1.5), v = (y + 2 - 1.6 * u) / (h + 1.5);
         const edge = Math.abs(u) ** p + Math.abs(v) ** p;
-        worst = Math.max(worst, Math.abs(edge - 1), Math.abs(depth + 0.0035 * x * x - 0.06 * y));
+        worst = Math.max(worst, Math.abs(edge - 1), Math.abs(depth + 0.0035 * x * x - 0.018 * y));
       }
       expect(worst).toBeLessThan(0.001);
     }

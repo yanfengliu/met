@@ -2,7 +2,7 @@
 import { B } from '../rig/skeleton.js';
 import type { V3 } from '../rig/skeleton.js';
 import { rigid } from '../rig/weights.js';
-import { rimFit } from './rims.js';
+import { CLEAR_TILT, rimFit } from './rims.js';
 import type { GlassesName } from './rims.js';
 import type { Face } from '../body/face.js';
 import { MeshBuilder, SLOT } from '../draw/mesh.js';
@@ -150,7 +150,7 @@ export function glassesPart(name: GlassesName, face: Face, eyes: V3, scale: numb
   const { wide, tall, middle, front, power } = rimFit(name, face), thin = name === 'dark' ? 1.9 : 1.5;
   // Tip the deeper dark frames out over the cheek, which rises in a smile.
   // Pivot at bridge height and carry the tilt through to the reflection.
-  const tilt = name === 'dark' ? -0.031 : 0.06;
+  const tilt = name === 'dark' ? -0.067 : CLEAR_TILT;
   const bow = (x: number, y: number, n = 0): V3 => {
     // The coarsest head has one broad plane from bridge to cheek.
     const lift = name === 'dark' && n === 8 && Math.abs(x) < middle - wide / 2 && y < -tall / 2 ? 1.6 : 0;

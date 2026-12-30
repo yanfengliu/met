@@ -31,6 +31,10 @@ export interface Face {
   readonly cheek: number;
   /** Size of the eye opening. */
   readonly eye: number;
+  /** Height of the outer corner over the inner one, and of the fold
+   * over the resting upper lid. Both are in millimetres. */
+  readonly cornerRise: number;
+  readonly lidFold: number;
   /** 0 to 1: folds beside the nose, bags, thinner lips. */
   readonly age: number;
   /** 0 to 1: a child's round cheeks and small nose. */
@@ -43,7 +47,7 @@ export interface Face {
 }
 
 export const PLAIN: Face = {
-  wide: 1, jaw: 1, chin: 0, brow: 0.8, browAt: 21, browHair: 1, nose: 1, noseWide: 1, hump: 0, lips: 1, mouthWide: 1, smile: 1.9, cheek: 1, eye: 1, age: 0, young: 0, beard: 0.25, neck: 1, fine: 0,
+  wide: 1, jaw: 1, chin: 0, brow: 0.8, browAt: 21, browHair: 1, nose: 1, noseWide: 1, hump: 0, lips: 1, mouthWide: 1, smile: 1.9, cheek: 1, eye: 1, cornerRise: 2.4, lidFold: 3.72, age: 0, young: 0, beard: 0.25, neck: 1, fine: 0,
 };
 
 /** Rows of the finest mesh, and which of them each loop below falls on. */
@@ -138,7 +142,7 @@ export function facePoint(row: number, turn: number, f: Face, into: Float64Array
       const chin = bell((row - 49.5) / 4) * c ** 6 * fade;
       const onset = (1 - w * step(42, 40, row)) * fade;
       z += f.chin * chin;
-      x *= 1 - 0.13 * f.fine * bell((row - 49.5) / 4.5) * c ** 1.4 * onset;
+      x *= 1 - 0.078 * f.fine * bell((row - 49.5) / 4.5) * c ** 1.4 * onset;
       y -= f.chin * 0.4 * chin + 2.5 * f.age * bell((x - 40) / 14) * bell((row - 48) / 5) * onset;
     }
     if (row > 54) z += 2.4 * f.brow * bell(x / 9) * bell((y + 148) / 12) * f.neck * (skin ? step(54, 56, row) : 1);
@@ -165,8 +169,16 @@ export function facePoint(row: number, turn: number, f: Face, into: Float64Array
     // A child's face is short below the eyes.
     const lower = Math.max(0, -y);
     y += lower * SHORT * f.young * (1 - step(51, 60, row));
-    // Its cheeks are full down to the mouth.
-    x *= 1 + 0.12 * f.young * bell((y + 52) / 24);
+    // The cheeks run into the jaw. A short, wide bulge here put the
+    // widest part of the face below the nose and left a pointed chin.
+    const cheek = bell((y + 46) / 31), lowerJaw = bell((row - 47.4) / 5.6);
+    x *= 1 + f.young * (0.042 * cheek + 0.071 * lowerJaw * step(-0.45, 0.47, cs));
+    // Let the narrow sides of the chin come forward under the corners of the mouth.
+    if (row > 41 && row < 54 && cs > 0) {
+      const round = step(41, 46, row) * step(54, 49, row) * f.young * step(0.31, 0.61, cs);
+      z += round * (3.5 * bell((Math.abs(x) - 30) / 15) - 2.4 * bell(x / 17));
+      y -= round * 1.87 * bell((Math.abs(x) - 30) / 16);
+    }
   }
   if (surface === 'skin') {
     // Carry the neck muscles down to the breastbone. The two narrow fronts of the
@@ -189,24 +201,29 @@ export function facePoint(row: number, turn: number, f: Face, into: Float64Array
       const arch = (5.6 - 2.2 * c * c) * (1 - front) * step(12, 3, row) + 2 * front * step(7, 2, row);
       y -= arch * step(10, 56, xS);
     }
-    // The cheekbone forms the widest part of the mid-face. A broad jaw
-    // holds its width lower down. Both turn in before they reach the ear.
-    if (row > 28 && row < 51 && cs > 0) {
-      const bone = (2.8 * f.cheek - 1.6 * f.young) * bell((row - 31) / 4.04);
-      const lower = (1.74 + 8 * (f.jaw - 1) - 1.04 * f.fine) * step(32, 38, row);
-      const width = (bone + lower) * step(28, 33, row) * step(51, 47.7, row);
-      x += sn * width * step(0.02, 0.4, cs) * step(28, 51, Math.abs(x));
-    }
-    // The jaw descends below the ear before turning in under the chin. Keep the lips, nape and throat in place.
-    // Widen it sideways so its heights and depths, which set the neck's bone weights, stay the same.
-    if (row > 36 && row < 51) {
-      const width = (0.56 + 2.2 * (f.jaw - 1) + 0.04 * sn * (f.balance ?? 0)) * (1 - f.young);
-      const outer = step(33, 62, Math.abs(x));
-      // Ease into a steady slope over three rows to keep a ridge of light off the side of the cheek.
-      const fall = row < 39 ? (row - 36) ** 2 / 6 : row - 37.5;
-      const angle = fall * step(51, 43, row) * step(-0.51, 0.11, cs);
-      const chin = 8.32 * step(45.25, 49, row) * step(51, 46, row) * step(0.1, 0.85, cs);
-      x += width * sn * (outer * angle + (1 - outer) * chin);
+    // The jaw turns in beneath the cheek. Its angle beside the ear
+    // comes several rows before the pad of the chin in front.
+    if (row > 28 && row < 55) {
+      const forward = step(-0.47, 0.31, cs);
+      const side = step(14, 42, Math.abs(x));
+      const turn = step(-0.12, 0.95, cs);
+      const zygoma = (2.17 * f.cheek - 1.19 * f.young) * bell((row - 31.6) / 4.6)
+        * step(28, 32, row) * step(0.02, 0.39, cs);
+      // The broad muscle over the angle of the jaw blends with
+      // a smaller pocket of soft tissue beside the chin.
+      const angle = 44.61 + 3.24 * turn + 0.35 * sn * (f.balance ?? 0);
+      const heavy = 8.68 + 9.16 * (f.jaw - 1) + 3.73 * f.fine - 5.47 * f.young;
+      // Start and end with a curve, with a steady incline across
+      // the steepest part of the cheek beside the mouth.
+      const t = (row - 30 - turn) / 20;
+      const ease = t < 0 ? 0 : t < 0.25 ? 2 * t * t
+        : t < 0.75 ? t - 0.125 : t < 1 ? 0.75 - 2 * (1 - t) ** 2 : 0.75;
+      const width = heavy * (ease / 0.75) * step(53.87, angle, row) * forward;
+      const edge = step(33, 47, row) * step(54.75, 49, row);
+      const pad = (2.79 + 1.03 * f.age - 1.52 * f.young) * edge * step(15, 33, Math.abs(x)) * step(0.08, 0.73, cs);
+      x += sn * side * (zygoma + width);
+      z += pad;
+      y -= 1.52 * pad * bell((row - 50.35) / 3.14);
     }
   }
   into[0] = x;

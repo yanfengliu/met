@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { FACES } from '../cast/faces.js';
 import { PLAIN, SHORT, facePoint } from './face.js';
 import type { Face } from './face.js';
-import { EYE_X, lipHeight, opening, relief, tint } from './features.js';
+import { EYE_X, lipHeight, noseLift, opening, relief, tint } from './features.js';
 
 function profile(row: number, face: Face): number {
   const p = new Float64Array(3);
@@ -153,7 +153,7 @@ describe('visitor face contours', () => {
   it('keeps each nostril dark inside and the septum and wings lit', () => {
     const paint = { hair: 0, blood: 0, eye: 0, shine: 0, shade: 1 };
     for (const { face } of Object.values(FACES)) {
-      const y = -47.5 + 6 * face.young;
+      const y = -47.5 + noseLift(face);
       for (const side of [-1, 1]) {
         const x = side * 7.65 * face.noseWide + 1.3 * face.balance * Math.exp(-((9.5 / 19) ** 2));
         const depth = tint(x, y, 73, face, 0, paint).shade;

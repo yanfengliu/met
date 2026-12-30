@@ -3,14 +3,30 @@
  * continuous skin used to bake that sheet. All offsets are in millimetres. */
 import { expect, it } from 'vitest';
 import { FACES } from '../cast/faces.js';
-import { chart, SHEET_H, SHEET_W } from '../draw/atlas.js';
+import { chart, columnAt, placeOf, SHEET_H, SHEET_W } from '../draw/atlas.js';
 import { figureOf } from '../wear/figures.js';
 import { FACE_ROWS, facePoint } from './face.js';
-import { FACE_COLS, head } from './head.js';
+import { FACE_COLS, FACE_SPACING, head } from './head.js';
 
 const rect = { x: 0, y: 0, w: SHEET_W, h: SHEET_H, turned: true };
 const [u0, v0] = chart(rect, FACE_ROWS, FACE_COLS, 0, 0);
 const [u1, v1] = chart(rect, FACE_ROWS, FACE_COLS, FACE_ROWS, FACE_COLS);
+it('resolves the sides of a nostril without sliding the eyes when the mesh changes', () => {
+  const at = (j: number) => placeOf(j, FACE_COLS, FACE_SPACING) * (v1 - v0) * SHEET_H;
+  // The first six intervals on each side are about 6 mm wide at the eyes.
+  // Require at least nine texels per interval there, and two at the nape.
+  const coarse = [0, 6, 12, 16, 20, 24, 28, 32, 36, 42];
+  for (const [i, a] of coarse.entries()) {
+    const b = coarse[i + 1] ?? FACE_COLS;
+    for (let j = a; j < b; j += 0.5) {
+      const target = at(a) + (at(b) - at(a)) * ((j - a) / (b - a));
+      expect(at(j)).toBeCloseTo(target, 7);
+      const side = Math.min(j, FACE_COLS - 0.5 - j);
+      expect(2 * (at(j + 0.5) - at(j))).toBeGreaterThan(side < 6 ? 9 : 2);
+    }
+  }
+});
+
 const samples = [[0.5, 0.5, 0], [0, 0.5, 0.5], [0.5, 0, 0.5], [1 / 3, 1 / 3, 1 / 3]] as const;
 
 it('carries the nose, lids and lip rolls in the close mesh with no gap at the edge of the finer grid', () => {
@@ -25,7 +41,8 @@ it('carries the nose, lids and lip rolls in the close mesh with no gap at the ed
     const edges = new Map<string, number>();
     const point = (id: number) => {
       const row = FACE_ROWS * ((uv[2 * id] ?? NaN) / 65535 - u0) / (u1 - u0);
-      const turn = ((uv[2 * id + 1] ?? NaN) / 65535 - v0) / (v1 - v0);
+      const col = columnAt(((uv[2 * id + 1] ?? NaN) / 65535 - v0) / (v1 - v0), FACE_COLS, FACE_SPACING);
+      const turn = col / FACE_COLS;
       const z = 1000 * ((position[3 * id + 2] ?? NaN) - eyes[2]) / scale;
       const key = [position.subarray(3 * id, 3 * id + 3), near.bone.subarray(4 * id, 4 * id + 4), near.weight.subarray(4 * id, 4 * id + 4)].map((v) => v.join(',')).join('/');
       const inner = row > 19 && row < 47 && FACE_COLS * Math.min(turn, 1 - turn) < 9.5;

@@ -16,6 +16,15 @@ import type { Tints } from './features.js';
 import { ear } from './ear.js';
 
 export const FACE_COLS = 48;
+// The first six columns either side of the centre cover both eyes and
+// the mouth. Keep roughly half of the texels there. Change pace only at
+// columns shared by all three meshes, so the corners stay in one place.
+export const FACE_SPACING = Float64Array.from({ length: FACE_COLS + 1 }, (_, j) => {
+  const side = Math.min(j, FACE_COLS - j);
+  const u = side <= 6 ? 0.247 * side / 6
+    : side <= 12 ? 0.247 + 0.143 * (side - 6) / 6 : 0.39 + 0.11 * (side - 12) / 12;
+  return j > FACE_COLS / 2 ? 1 - u : u;
+});
 const RECT: Rect = { x: 0, y: 0, w: 512, h: 256, turned: true };
 
 export interface Head {
@@ -56,7 +65,7 @@ export function head(body: Body, face: Face, layer: number, roots?: (row: number
     into[2] += hit.nz * out;
   };
   sheet.bake(RECT, {
-    rows: FACE_ROWS, cols: FACE_COLS, closed: true, flip: false, at,
+    rows: FACE_ROWS, cols: FACE_COLS, lie: FACE_SPACING, closed: true, flip: false, at,
     paint: (row, col, p, into) => {
       const x = ((p[0] ?? 0) - eyes[0]) / k, seen = ((p[1] ?? 0) - eyes[1]) / k, z = ((p[2] ?? 0) - eyes[2]) / k;
       // A child's face was drawn together below the eyes; its colours are laid out before that.
@@ -123,7 +132,7 @@ export function head(body: Body, face: Face, layer: number, roots?: (row: number
       const a = slice(normals, r, c), b = slice(normals, Math.ceil(i), Math.ceil(col) % FACE_COLS);
       const x = a[0] + b[0], y = a[1] + b[1], z = a[2] + b[2], len = Math.hypot(x, y, z);
       const n: V3 = [x / len, y / len, z / len];
-      return (ids[id] = out.vertex(p, n, weights.head(p), SLOT.skin, layer, chart(RECT, FACE_ROWS, FACE_COLS, i, j), 1, 1));
+      return (ids[id] = out.vertex(p, n, weights.head(p), SLOT.skin, layer, chart(RECT, FACE_ROWS, FACE_COLS, i, j, FACE_SPACING), 1, 1));
     };
     for (let i = 21; i < 46; i++) for (let j = 0; j < FACE_COLS; j++) {
       if (!detail(i, j)) continue;
@@ -147,19 +156,47 @@ export function head(body: Body, face: Face, layer: number, roots?: (row: number
     if (every === 4) {
       // Preserve the rows that give the nose, lips and chin their profile.
       // Keep the same triangles beneath each ear as in ear.test.ts.
-      const rows = [0, 4, 10, 16, 20, 24, 28, 32, 36, 40, 48, 52, 56, 60, FACE_ROWS];
+      const rows = [4, 10, 16, 20, 24, 28, 32, 36, 40, 48, 52, 56, 60, FACE_ROWS];
       const cols = [0, 6, 12, 16, 20, 24, 28, 32, 36, 42, FACE_COLS];
-      for (const i of rows) for (const col of cols) {
+      const sample = (i: number, col: number) => {
         const j = col % FACE_COLS, p = slice(points, i, j);
-        const d = out.vertex(p, slice(normals, i, j), weights.head(p), SLOT.skin, layer, chart(RECT, FACE_ROWS, FACE_COLS, i, col), shade(i, j), 1);
-        if (i === 0 || col === 0) continue;
-        const b = d - cols.length;
-        out.triangle(b - 1, d - 1, b);
-        out.triangle(b, d - 1, d);
+        return out.vertex(p, slice(normals, i, j), weights.head(p), SLOT.skin, layer, chart(RECT, FACE_ROWS, FACE_COLS, i, col, FACE_SPACING), shade(i, j), 1);
+      };
+      // The distant cheek spanned six columns, standing in front of
+      // the lower rim of the glasses. Split just the two flanks of the
+      // bridge and tip. The fans at both ends leave no open edges.
+      const nose = new Map<number, number>();
+      for (const r of [24, 28, 32, 36]) for (const j of [2, 46]) nose.set(r * FACE_COLS + j, sample(r, j));
+      // The crown is one point. Fan out from the seam and its
+      // opposite, leaving the chart continuous on each half.
+      const front = sample(0, 0), back = sample(0, 24), end = sample(0, 48);
+      let above = 0;
+      for (const i of rows) {
+        for (const col of cols) {
+          const d = sample(i, col);
+          if (col === 0) continue;
+          if (above === 0) {
+            out.triangle(col <= 12 ? front : col <= 36 ? back : end, d - 1, d);
+            continue;
+          }
+          const b = d - cols.length, a = b - 1, c = d - 1;
+          const j = col === 6 ? 2 : col === FACE_COLS ? 46 : 0;
+          const top = nose.get(above * FACE_COLS + j), low = nose.get(i * FACE_COLS + j);
+          if (top !== undefined) out.triangle(a, c, top);
+          if (low !== undefined) out.triangle(b, low, d);
+          if (top === undefined && low === undefined) {
+            out.triangle(a, c, b);
+            out.triangle(b, c, d);
+          } else {
+            out.triangle(top ?? a, c, low ?? d);
+            out.triangle(top ?? a, low ?? d, b);
+          }
+        }
+        above = i;
       }
     } else {
       addGrid(out, {
-        rows: FACE_ROWS + 1, cols: FACE_COLS, closed: true, flip: false, slot: SLOT.skin, sheet: layer, rect: RECT,
+        rows: FACE_ROWS + 1, cols: FACE_COLS, closed: true, flip: false, slot: SLOT.skin, sheet: layer, rect: RECT, lie: FACE_SPACING,
         position: (i, j) => slice(points, i, j), normal: (i, j) => slice(normals, i, j), hold: (i, j) => weights.head(slice(points, i, j)), shade,
         // Beside the neckline clothes cover the chest and lie close on it.
         skip: (i, j) => (every === 1 && detail(i, j)) || (i > 60 && Math.abs(slice(points, i, j)[0]) > 0.068 * scale && Math.abs(slice(points, i, (j + every) % FACE_COLS)[0]) > 0.068 * scale),
