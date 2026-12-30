@@ -81,8 +81,9 @@ export const TOPS = {
     look: { slot: 'top', style: { armhole: 0.146, hem: 0.02, cuff: 0.018, binding: 0.012 }, band: { wide: 0.013, proud: 0.0018, gap: 0.0025 } },
     prints: { stripes: bands(0.034, 0.013, 0, 1.27) },
   },
+  // The hem sits inside the waistband. Taper the body of the tee into it from the ribs above.
   tuckedW: {
-    body: 'woman', cut: { chest: 0.014, hem: 0.014, bottom: 0.965, ...WOMAN_NECK, neckFront: 1.31, vee: 0.5, sleeve: 0.15, sleeveEase: 0.013, cuffEase: 0.018, grip: [0.03, 0], tucked: true, slack: 0.045, over: 0, seed: 66, creased: 0.045, fabric: JERSEY },
+    body: 'woman', cut: { chest: 0.014, hem: 0.014, bottom: 0.965, ...WOMAN_NECK, neckFront: 1.31, vee: 0.5, sleeve: 0.15, sleeveEase: 0.013, cuffEase: 0.018, grip: [0.03, 0], tucked: true, shape: [0.019, 0.014, 0], slack: 0.045, over: 0, seed: 66, creased: 0.045, fabric: JERSEY },
     look: { slot: 'top', style: { armhole: 0.146, hem: 0, cuff: 0.018, binding: 0.012 }, band: { wide: 0.01, proud: 0.0016, gap: 0.0025 } },
     prints: { stripes: bands(0.034, 0.013, 0, 1.27) },
   },
