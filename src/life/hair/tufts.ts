@@ -32,6 +32,8 @@ interface Lock {
   width: number;
   high: number;
   sweep: number;
+  /** Narrow groups that taper late over the forehead. */
+  fine?: boolean;
 }
 
 /** Only on the nearest heads. Read the actual woven surface, including where the coat supports it. */
@@ -51,10 +53,11 @@ export function tufts(out: MeshBuilder, shell: Shell, web: Web, seed: number, k:
     return [at(0), at(1), at(2)];
   };
   const drift = (sweep: number, t: number): number => sweep * (0.76 * Math.sin(t * Math.PI) + 0.72 * t) / 550;
+  const fringe = locks.edge !== undefined && locks.edge < 1;
   let serial = 0;
-  const draw = ({ at, start, end, width, high, sweep }: Lock): void => {
+  const draw = ({ at, start, end, width, high, sweep, fine = false }: Lock): void => {
     const hanging = open && start > 0;
-    const startRow = Math.round(start * rows), endRow = hanging ? end * rows : Math.round(end * rows);
+    const startRow = Math.round(start * rows), endRow = hanging || (fringe && Math.abs(at) < 0.19) ? end * rows : Math.round(end * rows);
     const steps = Math.abs(Math.round(endRow) - startRow);
     if (steps < 2) return;
     const root = open ? at + 0.5 : at < 0 ? at + 1 : at;
@@ -95,7 +98,10 @@ export function tufts(out: MeshBuilder, shell: Shell, web: Web, seed: number, k:
       const a = middle[i - 1] ?? p, b = middle[i + 1] ?? p;
       const x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2];
       const side = unit(n[1] * z - n[2] * y, n[2] * x - n[0] * z, n[0] * y - n[1] * x);
-      const t = i / steps, wide = width * (0.07 + 0.93 * step(0, 0.4, t)) * (1 - 0.93 * step(0.42, 1, t));
+      // Keep a narrow group together almost to its end. Tapering the
+      // whole lower half leaves isolated dots where it crosses a bright brow.
+      const t = i / steps, tip = fine ? 0.875 * step(0.63, 1, t) : 0.93 * step(0.42, 1, t);
+      const wide = width * (0.07 + 0.93 * step(0, 0.4, t)) * (1 - tip);
       const v = sparse ? 0.708 - 0.046 * t : start + (Math.min(0.85, end) - start) * t;
       for (const e of [-1, 1]) {
         const edge = add(add(p, side, e * k * wide * 0.5), n, e * k * wide * lean * 0.18);
@@ -185,10 +191,29 @@ export function tufts(out: MeshBuilder, shell: Shell, web: Web, seed: number, k:
     for (let i = 0; i < 20; i++) {
       const at = (i + noise(i, 1) - 10) / 33;
       const flush = locks.edge === 1;
+      const trim = fringe && Math.abs(at) < 0.19 ? 0.54 * locks.fray * (locks.fringe?.(at) ?? 1) / web.length : 0;
       draw({
-        at, start: 0.35 + noise(i, 2) * 0.27, end: (locks.end?.(at) ?? 1) - (flush ? 0.055 : 0.005) - 0.05 * noise(i, 3),
+        at, start: 0.35 + noise(i, 2) * 0.27, end: (locks.end?.(at) ?? 1) - trim - (flush ? 0.055 : 0.005) - 0.05 * noise(i, 3),
         width: 1.2 + 6.8 * noise(i, 4), high: (1.8 + 4.5 * noise(i, 5)) * (flush ? 0.6 : 1), sweep: (noise(i, 6) - 0.58) * 31,
       });
+    }
+    // Small groups slip past the cut. Most strands rejoin the lock
+    // within a few millimetres. A finer one may cross its neighbours.
+    if (fringe) for (let i = 0; i < 29; i++) {
+      const j = 36 + i, group = (i + noise(j, 1) - 14.5) / 88;
+      const sway = 14 * (noise(j, 2) - 0.5);
+      for (let strand = 0; strand < 2; strand++) {
+        const k = j + strand * 29;
+        const at = group + strand * (noise(k, 3) - 0.5) * 0.012;
+        const sweep = sway + (noise(k, 4) - 0.5) * (strand === 1 ? 9 : 4);
+        const land = at + drift(sweep, 1);
+        const length = locks.fray * (locks.fringe?.(land) ?? 1);
+        const spare = (strand === 1 ? 0.12 + 0.18 * noise(k, 5) : 0.22 + 0.21 * noise(k, 5)) * length;
+        draw({
+          at, sweep, fine: true, start: 0.69 + 0.1 * noise(k, 6), end: Math.min(1, (locks.end?.(land) ?? 1) - spare / web.length),
+          width: (strand === 1 ? 0.93 : 1.61) * (0.82 + 0.43 * noise(k, 7)), high: 1.74 + 1.16 * noise(k, 8),
+        });
+      }
     }
   }
 }

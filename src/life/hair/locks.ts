@@ -84,7 +84,7 @@ function beads(seed: number, u: number, v: number, n: number): number {
 export function strands(locks: Locks, seed: number, girth: number, length: number): (v: number, turn: number, into: Strand) => Strand {
   const n = (wide: number): number => Math.max(3, Math.round(girth / wide));
   const broad = n(locks.wide * 1.4), mid = n(locks.wide * 0.52), fine = n(2.4), warp = n(locks.wide * 3.1), curls = n(locks.curl ?? 9);
-  // Short cuts already vary over only a few centimetres.
+  const fringeCut = locks.edge !== undefined && locks.edge < 1;
   const wisps = locks.long >= 80 && locks.curl === undefined ? n(1.3) : 0;
   const runs = length / locks.long;
   const sway = cachedField(seed + 1, warp, runs * 0.7), groups = cachedField(seed + 2, broad, runs * 0.78);
@@ -102,8 +102,11 @@ export function strands(locks: Locks, seed: number, girth: number, length: numbe
     // below it even on the longest locks. Count each tip only once.
     const brow = (1 - (locks.edge ?? 1)) * (1 - step(0.125, 0.2, Math.abs(turn)));
     const fringe = locks.fray * (locks.fringe?.(turn) ?? 1);
-    const trim = fringe * (0.13 + (0.39 + 0.18 * brow) * group + (0.22 - 0.08 * brow) * tuft + (0.18 - 0.1 * brow) * tip)
-      + brow * Math.min(0.127 * fringe, 2.1) * (tip - 0.5);
+    // Long, uneven groups carry the outline over the forehead. The
+    // individual strands that hang below them are separate in tufts.ts.
+    const tooth = fringeCut ? 1 - step(0.115, 0.2, Math.abs(turn)) : 0;
+    const trim = fringe * (0.13 + 0.39 * group + 0.22 * tuft + 0.18 * tip
+      + 0.14 * tooth * (0.5 - tip) + 0.11 * brow * (0.5 - tuft));
     // Along the shoulder, trim by groups to avoid a row of fine teeth.
     const layer = step(25, 45, fringe) * step(100, 270, length);
     const end = length * (locks.end?.(turn) ?? 1) - trim - 0.19 * layer * fringe * (group - tip);
@@ -132,15 +135,29 @@ export function strands(locks: Locks, seed: number, girth: number, length: numbe
     if (locks.curl === undefined) into.high = 0.31 + 0.34 * a + 0.19 * b + 0.16 * fibre - 0.27 * groove;
     else into.high = 1 - 0.75 * beads(seed + 2, at * curls, s / locks.curl, curls) - 0.25 * beads(seed + 3, at * curls * 2, (s * 2) / locks.curl, curls * 2);
     const left = locks.fray > 0 ? endOf(turn) - s : length;
+    // Fine hairs run obliquely across each short lock. As light reaches
+    // both sides of its tip, the deep grooves between locks die away.
+    const side = Math.abs(turn);
+    if (fringeCut && side < 0.21 && v > 0.44) {
+      const loose = (1 - step(0.145, 0.21, side)) * step(0.44, 0.75, v);
+      const stroke = field(seed + 12, at * 378 + 2.1 * a + 1.5 * b, s / 23 + bend, 378);
+      const end = loose * (1 - step(0, 14, left));
+      fibre += loose * (0.63 * (stroke - 0.5) + 0.24 * (0.5 - fibre));
+      into.high = Math.min(1, into.high + 0.13 * loose * (stroke - 0.5) + end * (0.53 - into.high) * 0.44);
+      groove *= 1 - 0.45 * end;
+    }
     // Count from the actual end of each lock, so a clipped line of roots
     // stays attached to it. Even neighbouring strands expose different amounts of skin.
     // The temple of a loose fringe lies against the scalp, but its centre
     // hangs over bare skin. Keep the latter opaque all the way to the cut.
-    const side = Math.abs(turn);
     const temple = left < 8 && locks.edge !== undefined ? step(0.145, 0.208, side) * (1 - step(0.28, 0.323, side)) : 0;
     const root = Math.max(temple, locks.edge ?? 0) * (1 - step(0, 8, left));
     into.tone = Math.min(1, Math.max(0, 0.17 * v + 0.57 * fibre + 0.22 * b - 0.08 * groove - 0.27 * root));
     into.shade = 0.64 + 0.34 * into.high + 0.08 * (fibre - 0.5);
+    if (fringeCut && left < 15 && side < 0.21) {
+      const end = (1 - step(0.14, 0.21, side)) * (1 - step(0, 15, left));
+      into.shade += (0.94 - into.shade) * 0.55 * end;
+    }
     into.own = c;
     const part = Math.max(locks.parting?.(v, turn) ?? 0, root * (0.32 + 0.49 * (1 - c)));
     into.high *= 1 - part;
@@ -148,9 +165,16 @@ export function strands(locks: Locks, seed: number, girth: number, length: numbe
     into.scalp = part;
     // At a tied hairline a few strands sit directly against the scalp.
     // Widen the transition there without moving the contour or opening
-    // holes between the locks. A fringe hanging over air stays opaque.
+    // holes between the locks.
     const fade = locks.edge === 1 && locks.long >= 80 ? 4.2 : 1.9;
     into.cover = locks.fray > 0 ? step(-fade, fade, left) : 1;
+    // The last few hairs over the forehead let skin show between them.
+    // An odd cubic softens their transition at half coverage without
+    // moving the cut or breaking a fine lock into separate pieces.
+    if (fringeCut && side < 0.21 && Math.abs(left) < 7.6) {
+      const x = left / 7.6, cover = 0.5 + x * (0.105 + 0.395 * x * x);
+      into.cover += (cover - into.cover) * (1 - step(0.14, 0.21, side));
+    }
     return into;
   };
 }

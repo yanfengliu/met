@@ -142,7 +142,12 @@ function cap({ skull, edge }: Under, o: Short, share = 256): Shell {
       // On the receding cut both temples brush back towards the nape.
       // Turn the rows themselves so each lock and its shine curve together.
       const twist = start === 0 ? o.twist : 0.2 - 0.88 * Math.sin(2 * Math.PI * turn);
-      const d = twist === undefined ? plain : comb(from, plain, twist * (1 - v) ** 2);
+      // A loose fringe slips sideways as it comes over the brow. Curve
+      // the locks and their highlights together, then leave the hair
+      // just above the ear in place.
+      const front = o.flush === 1 ? 0 : 1 - step(0.113, 0.202, Math.abs(turn));
+      const sweep = front * step(0.64, 1, v) * (0.22 + 0.068 * Math.sin(38 * turn));
+      const d = twist === undefined ? plain : comb(from, plain, twist * ((1 - v) ** 2 + sweep));
       // High on top, close at the sides and the nape; the height of a place decides, not its row.
       const up = step(0.38, 0.96, d[1]), ahead = step(-0.15, 0.75, d[2]) * step(0.3, 0.75, d[1]), full = o.sides + (o.top - o.sides) * up + o.quiff * ahead;
       const thin = start === 0 ? 1 : step(-0.035, 0.17, v - start) * (0.3 + 0.7 * step(0.235, 0.36, Math.abs(turn)));
@@ -154,7 +159,10 @@ function cap({ skull, edge }: Under, o: Short, share = 256): Shell {
       const tuck = 0.78 * brow + 0.92 * temple * (1 - brow);
       const flush = Math.max(o.flush + (1 - o.flush) * tuck, 1 - step(0.15, 0.4, d[1]));
       // Hair rises out of the skin over some centimetres: an edge that curled down all at once would look like a cap's.
-      const t = Math.min(1, left / round), rim = 0.35 * Math.sqrt(1 - (1 - t) ** 2) + 0.65 * t * (2 - t);
+      const t = Math.min(1, left / round), curve = 0.35 * Math.sqrt(1 - (1 - t) ** 2) + 0.65 * t * (2 - t);
+      // Ease the last bend. A tight roll under at the tips would point
+      // their shiny side straight down and draw a dark line over the brow.
+      const rim = curve + front * (1 - 0.57 * o.flush) * (0.4 * t + 0.6 * step(0, 1, t) - curve);
       const p = skull.point(d, 0.9 + full * thin * (1 - 0.34 * temple) * (1 - flush * (1 - rim)) * (0.55 + 0.45 * step(0, 0.12, v)));
       const out = ahead * step(0.45, 1, v) * (1 - flush);
       return [p[0] + (o.part ?? 0) * ahead * rim, p[1] - 0.5 * (o.ahead ?? 0) * out, p[2] + (o.ahead ?? 0) * out];
