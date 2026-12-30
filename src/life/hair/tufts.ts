@@ -1,0 +1,194 @@
+/** A few locks lift out of the combed hair. Their tapered edges separate at the temples and at the ends, where a single surface reads as a solid cutout. */
+import { chart } from '../draw/atlas.js';
+import type { Rect } from '../draw/atlas.js';
+import { SLOT } from '../draw/mesh.js';
+import type { MeshBuilder } from '../draw/mesh.js';
+import { B } from '../rig/skeleton.js';
+import type { V3 } from '../rig/skeleton.js';
+import { rigid } from '../rig/weights.js';
+import { field, step } from './locks.js';
+import type { Shell } from './shell.js';
+
+interface Web {
+  readonly points: Float64Array;
+  readonly normals: Float64Array;
+  readonly across: number;
+  readonly length: number;
+}
+
+const add = (a: V3, b: V3, t: number): V3 => [a[0] + t * b[0], a[1] + t * b[1], a[2] + t * b[2]];
+
+function unit(x: number, y: number, z: number): V3 {
+  const inv = 1 / (Math.hypot(x, y, z) || 1);
+  return [x * inv, y * inv, z * inv];
+}
+
+interface Lock {
+  /** Turn on the shell and first and last rows, as fractions. */
+  at: number;
+  start: number;
+  end: number;
+  /** Millimetres across and above the surface, and sweep across the neighbouring locks. */
+  width: number;
+  high: number;
+  sweep: number;
+}
+
+/** Only on the nearest heads. Read the actual woven surface, including where the coat supports it. */
+export function tufts(out: MeshBuilder, shell: Shell, web: Web, seed: number, k: number, layer: number, rect: Rect): void {
+  const { rows, cols, locks } = shell, { points, normals, across } = web;
+  const open = shell.open === true, head = rigid(B.head);
+  // On a close crop or under a hat there is no room for a raised lock.
+  const sparse = shell.bald !== undefined;
+  if (locks.curl !== undefined || (!sparse && shell.rough <= 1) || (shell.pole === undefined && !open)) return;
+
+  /** Interpolate on the fitted hair, including between rows where a lock ends. */
+  const read = (a: Float64Array, row: number, column: number): V3 => {
+    const j = Math.floor(column), t = column - j, first = Math.floor(row), f = row - first;
+    const l = 3 * (first * across + j), r = 3 * (first * across + (j + 1) % across);
+    const mix = (i: number): number => (a[l + i] ?? 0) * (1 - t) + (a[r + i] ?? 0) * t;
+    const at = (i: number): number => f === 0 ? mix(i) : (1 - f) * mix(i) + f * mix(i + 3 * across);
+    return [at(0), at(1), at(2)];
+  };
+  const drift = (sweep: number, t: number): number => sweep * (0.76 * Math.sin(t * Math.PI) + 0.72 * t) / 550;
+  let serial = 0;
+  const draw = ({ at, start, end, width, high, sweep }: Lock): void => {
+    const hanging = open && start > 0;
+    const startRow = Math.round(start * rows), endRow = hanging ? end * rows : Math.round(end * rows);
+    const steps = Math.abs(Math.round(endRow) - startRow);
+    if (steps < 2) return;
+    const root = open ? at + 0.5 : at < 0 ? at + 1 : at;
+    // Follow an uninterrupted group of fibres beside the root. Only the base layer uses the frayed edge of the sheet.
+    const lean = field(seed + 32, serial++, 1, 87) - 0.5;
+    // The receding locks turn up and back, from a band above the ear.
+    // Sample the solid part there even for a tip beyond the band.
+    const temple = Math.max(0.319 + 0.016 * lean, Math.abs(at));
+    // Turn back into the dense hair at the sides of the sheet, so the
+    // finest locks still pick up distinct colours along their lengths.
+    const lane = root + 0.018 * lean;
+    const solid = lane < 0.044 ? 0.044 + 0.68 * (0.044 - lane) : lane > 0.956 ? 0.956 - 0.68 * (lane - 0.956) : lane;
+    const strand = sparse ? (at > 0 ? temple : 1 - temple) : solid;
+    const middle: V3[] = [], facing: V3[] = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps, u = root + drift(sweep, t);
+      const col = cols * (open ? Math.max(0.001, Math.min(0.999, u)) : u - Math.floor(u));
+      const r = startRow + i * ((endRow - startRow) / steps);
+      const p = read(points, r, col), n = unit(...read(normals, r, col));
+      // Bury the first row in the hair. Let a short wisp rejoin it and the lower layer hang free.
+      const lift = high * Math.sin(Math.PI * t * (hanging ? 0.9 : end > 0.9 ? 0.78 : 1)) - 0.7 * (1 - step(0, 0.35, t));
+      middle.push(add(p, n, lift * k));
+      facing.push(n);
+    }
+    // Round the turn over the brow. Keep the buried root and the free tip fixed.
+    for (let round = 0; round < (start === 0 && Math.abs(at) >= 0.4 ? 3 : 1); round++) {
+      const copy = middle.slice();
+      for (let i = 1; i < steps; i++) {
+        const a = copy[i - 1], b = copy[i], c = copy[i + 1];
+        if (a && b && c) middle[i] = [
+          0.5 * b[0] + 0.25 * (a[0] + c[0]), 0.5 * b[1] + 0.25 * (a[1] + c[1]), 0.5 * b[2] + 0.25 * (a[2] + c[2]),
+        ];
+      }
+    }
+    for (let i = 0; i <= steps; i++) {
+      const p = middle[i], n = facing[i];
+      if (!p || !n) continue;
+      const a = middle[i - 1] ?? p, b = middle[i + 1] ?? p;
+      const x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2];
+      const side = unit(n[1] * z - n[2] * y, n[2] * x - n[0] * z, n[0] * y - n[1] * x);
+      const t = i / steps, wide = width * (0.07 + 0.93 * step(0, 0.4, t)) * (1 - 0.93 * step(0.42, 1, t));
+      const v = sparse ? 0.708 - 0.046 * t : start + (Math.min(0.85, end) - start) * t;
+      for (const e of [-1, 1]) {
+        const edge = add(add(p, side, e * k * wide * 0.5), n, e * k * wide * lean * 0.18);
+        const uv = chart(rect, 1, 1, v, strand + e * width / 1050);
+        out.vertex(edge, n, shell.hold?.(edge) ?? head, SLOT.hair, layer, uv, 0.97 + e * 0.09 * lean + 0.03 * t, 1);
+      }
+      if (i === 0) continue;
+      const d = out.count - 1;
+      out.triangle(d - 3, d - 1, d - 2);
+      out.triangle(d - 2, d - 1, d);
+    }
+  };
+
+  const noise = (i: number, j: number): number => field(seed + 17, i, j, 73);
+  if (sparse && shell.thin !== undefined) {
+    // Short locks grow out of the dense hair above the ear, sweep towards
+    // the bare scalp, and settle against the skin. Follow the cut on each
+    // side to keep the lifted ends attached to their own roots.
+    for (const side of [-1, 1]) for (let i = 0; i < 23; i++) {
+      const j = i + (side > 0 ? 0 : 23), at = side * (0.269 + 0.006 * (i + noise(j, 1)));
+      let lo = 0, hi = 1;
+      for (let r = 0; r < 8; r++) {
+        const v = (lo + hi) / 2;
+        if (shell.thin(v, at) < 0.5) lo = v;
+        else hi = v;
+      }
+      draw({
+        at, start: hi + 0.065, end: hi - 0.038 - 0.047 * noise(j, 2),
+        width: 0.72 + 1.16 * noise(j, 3), high: 1.76 + 0.86 * noise(j, 4),
+        sweep: side * (12 * noise(j, 5) - 6.8 + 3.8 * step(0.29, 0.35, Math.abs(at))),
+      });
+    }
+    return;
+  }
+  if (open) {
+    const row = Math.min(0.3, 95 / web.length);
+    // Wider row spacing on long hair pulls the smoothed crown locks into the scalp.
+    const rise = 0.8 * step(10, 13, web.length / rows);
+    for (const side of [-1, 1]) {
+      // Fine and broad locks sweep out from the part and over each temple.
+      for (let i = 0; i < 10; i++) {
+        const j = i + (side > 0 ? 0 : 10), front = i > 6, fine = i % 3 === 1;
+        const at = front ? 0.422 + 0.017 * (i - 7) : 0.118 + 0.045 * (i + noise(j, 1));
+        draw({
+          at: side * at, start: 0, end: row * (0.88 + noise(j, 2) * 0.24),
+          width: (fine ? 1.35 : front ? 4 : 6.2) * (0.58 + 0.68 * noise(j, 3)), high: 2.05 + rise + 1.12 * noise(j, 4),
+          sweep: side * (front ? 4 : -15 + 21 * noise(j, 5)),
+        });
+      }
+      // A few finer locks reach the sparse hair at the very front.
+      // Longer ones tuck under the next lock as it rounds the temple.
+      for (let i = 0; i < 5; i++) {
+        const j = i + (side > 0 ? 40 : 45);
+        draw({
+          at: side * (0.458 + 0.0041 * (i + noise(j, 1))), start: 0, end: (7.3 + 1.1 * noise(j, 2)) / rows,
+          width: 0.45 + 0.77 * noise(j, 3), high: 1.9 + 1.35 * rise + 0.87 * noise(j, 4),
+          sweep: side * (1.2 + 6.8 * noise(j, 5)),
+        });
+      }
+      // A bob follows the ear closely. Only once the locks reach the
+      // shoulders is there room for them to hang away from one another.
+      const room = step(275, 390, web.length);
+      for (let i = 0; i < 8; i++) {
+        const j = i + (side > 0 ? 20 : 28);
+        const at = side * (i === 7 ? 0.46 : 0.015 + 0.061 * (i + noise(j, 1))), sweep = (17 + 7 * room) * (noise(j, 6) - 0.5);
+        // The mesh reaches below the visible cut. Meet the frayed edge where the tip
+        // lands after its sweep so the lock stays over hair as the view moves away.
+        const cut = locks.end?.(at + drift(sweep, 1)) ?? 1;
+        const end = cut - (0.55 + 0.18 * noise(j, 3)) * locks.fray / web.length;
+        draw({
+          at, start: 0.51 + noise(j, 2) * 0.15, end, sweep,
+          width: (3.5 + 11 * noise(j, 4)) * (0.55 + 0.45 * room), high: (3 + 4.8 * noise(j, 5)) * (0.42 + 0.58 * room),
+        });
+      }
+    }
+  } else {
+    // The shorter hairs swept into a bun or a tail do not all catch in
+    // the tie. Let them bend across the stronger locks near the hairline.
+    if (locks.edge === 1) for (const side of [-1, 1]) for (let i = 0; i < 7; i++) {
+      const j = i + (side > 0 ? 21 : 28), at = side * (0.018 + 0.034 * (i + noise(j, 1)));
+      const sweep = side * (16 * noise(j, 2) - 4), cut = locks.end?.(at + drift(sweep, 1)) ?? 1;
+      draw({
+        at, start: 0.74 + 0.06 * noise(j, 3), end: cut - 0.006 - 0.018 * noise(j, 4),
+        width: 0.67 + 1.23 * noise(j, 5), high: 1.18 + noise(j, 6), sweep,
+      });
+    }
+    for (let i = 0; i < 20; i++) {
+      const at = (i + noise(i, 1) - 10) / 33;
+      const flush = locks.edge === 1;
+      draw({
+        at, start: 0.35 + noise(i, 2) * 0.27, end: (locks.end?.(at) ?? 1) - (flush ? 0.055 : 0.005) - 0.05 * noise(i, 3),
+        width: 1.2 + 6.8 * noise(i, 4), high: (1.8 + 4.5 * noise(i, 5)) * (flush ? 0.6 : 1), sweep: (noise(i, 6) - 0.58) * 31,
+      });
+    }
+  }
+}

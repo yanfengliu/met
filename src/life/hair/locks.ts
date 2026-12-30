@@ -103,8 +103,10 @@ export function strands(locks: Locks, seed: number, girth: number, length: numbe
     const brow = (1 - (locks.edge ?? 1)) * (1 - step(0.125, 0.2, Math.abs(turn)));
     const fringe = locks.fray * (locks.fringe?.(turn) ?? 1);
     const trim = fringe * (0.13 + (0.39 + 0.18 * brow) * group + (0.22 - 0.08 * brow) * tuft + (0.18 - 0.1 * brow) * tip)
-      + brow * Math.min(0.24 * fringe, 3.2) * (tip - 0.5);
-    const end = length * (locks.end?.(turn) ?? 1) - trim;
+      + brow * Math.min(0.127 * fringe, 2.1) * (tip - 0.5);
+    // Along the shoulder, trim by groups to avoid a row of fine teeth.
+    const layer = step(25, 45, fringe) * step(100, 270, length);
+    const end = length * (locks.end?.(turn) ?? 1) - trim - 0.19 * layer * fringe * (group - tip);
     ends.set(turn, end);
     return end;
   };
@@ -140,11 +142,15 @@ export function strands(locks: Locks, seed: number, girth: number, length: numbe
     into.tone = Math.min(1, Math.max(0, 0.17 * v + 0.57 * fibre + 0.22 * b - 0.08 * groove - 0.27 * root));
     into.shade = 0.64 + 0.34 * into.high + 0.08 * (fibre - 0.5);
     into.own = c;
-    const part = Math.max(locks.parting?.(v, turn) ?? 0, root * (0.21 + 0.45 * (1 - c)));
+    const part = Math.max(locks.parting?.(v, turn) ?? 0, root * (0.32 + 0.49 * (1 - c)));
     into.high *= 1 - part;
     into.shade *= 1 - 0.15 * part;
     into.scalp = part;
-    into.cover = locks.fray > 0 ? step(-1.9, 1.9, left) : 1;
+    // At a tied hairline a few strands sit directly against the scalp.
+    // Widen the transition there without moving the contour or opening
+    // holes between the locks. A fringe hanging over air stays opaque.
+    const fade = locks.edge === 1 && locks.long >= 80 ? 4.2 : 1.9;
+    into.cover = locks.fray > 0 ? step(-fade, fade, left) : 1;
     return into;
   };
 }

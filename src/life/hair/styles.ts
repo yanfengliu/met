@@ -85,8 +85,12 @@ function comb(axis: V3, d: V3, turn: number): V3 {
 function ringStart(turn: number): number {
   const t = Math.abs(turn), u = turn + 0.5;
   const wave = (n: number, seed: number): number => field(seed, u * n, 0.35, n) - 0.5;
-  const groups = 0.042 * wave(13, 18) + 0.031 * wave(51, 19) + 0.03 * wave(179, 20);
-  return 0.55 + 0.58 * (1 - step(0.225, 0.3, t)) + groups * step(0.25, 0.285, t) - 0.034 * step(0.35, 0.47, t);
+  const groups = 0.035 * wave(13, 18) + 0.039 * wave(51, 19) + 0.042 * wave(179, 20);
+  // Vary the tip within each lock. This offset is fixed down the whole
+  // column so the short hairs stay attached when the face turns away.
+  const tip = field(83, u * 379, 0, 379) - 0.5;
+  return 0.55 + 0.58 * (1 - step(0.212, 0.322, t))
+    + (groups + 0.081 * tip) * step(0.255, 0.292, t) - 0.034 * step(0.35, 0.47, t);
 }
 
 /** The first sparse hairs are visible over several millimetres. Keep the half-covered
@@ -183,18 +187,21 @@ function fall({ skull, edge, clear, drape, worn }: Under, o: Fall): Shell {
     ...o.locks,
     // A few crossing strands vary the width of the exposed scalp along the part.
     parting: (v, u) => {
-      const width = 3.5 / (o.back + 145);
-      // The part meets the line of new growth at the brow. It disappears
-      // before the locks leave the skin and hang freely beside the cheek.
-      const front = 0.48 * step(0.463, 0.5, Math.abs(u)) * (1 - step(0.045, 0.17, v));
-      if (v >= width) return front;
-      const part = (0.3 + 0.19 * Math.sin(115 * u + 2 * Math.sin(41 * u))) * (1 - step(0, width, v)) * step(0.04, 0.17, Math.abs(u));
+      // Strands come from the same narrow strip of scalp on both sides. The
+      // part meets the new growth at the brow but dies away above the cheek.
+      const side = Math.abs(u), run = o.back + 145;
+      const front = side > 0.447 && v < 0.2
+        ? (0.45 + 0.5 * field(24, side * 259, v * run * 0.062, 259)) * step(0.447, 0.494, side) * (1 - step(0.077, 0.2, v))
+        : 0;
+      if (v * run >= 6) return front;
+      const gap = field(25, side * 113, 0.5, 113), width = 1.8 + 3.9 * gap;
+      const part = (0.32 + 0.5 * gap) * (1 - step(0, width, v * run)) * step(0.04, 0.17, side);
       return Math.max(front, part);
     },
   };
   return {
     rows: 36, cols: 56, open: true, locks, rough: o.rough, share: 256, hold: drape,
-    thin: (v, u) => 1 - step(0.02, 0.12, v) * (1 - step(0, 0.069, 1 - Math.abs(u) * 2)),
+    thin: (v, u) => 1 - step(0.02, 0.106, v) * (1 - step(0, 0.076, 1 - Math.abs(u) * 2)),
     ...(worn === undefined ? {} : { worn }),
     at: (v, u) => {
       const side = u < 0 ? 1 : -1, w = Math.min(1, Math.abs(u) * 2), sweep = Math.sin(Math.PI * w);
@@ -204,7 +211,7 @@ function fall({ skull, edge, clear, drape, worn }: Under, o: Fall): Shell {
       const reach = Math.acos(Math.min(1, Math.max(-1, from[0] * to[0] + from[1] * to[1] + from[2] * to[2]))) * 100, drop = o.back + (o.front - o.back) * step(0.45, 1, w), whole = reach + drop, s = v * whole;
       const over = Math.min(1, s / reach), base = along(from, to, over), brink = step(0.8, 1, w);
       // Where it grows out of the brow it lies on the skin; farther down its front edge hangs free.
-      const crest = 0.48 + 0.52 * step(0, 41 + 8 * Math.sin(18 * w + side), s);
+      const crest = 0.48 + 0.52 * step(0, 41 + 8 * Math.sin(18 * w + side), s) - 0.16 * bell(s / 14) * sweep;
       const lift = (0.9 + o.off * crest) * (1 - brink * (0.45 + 0.5 * (1 - step(0.5, 0.95, over))));
       // Both sides start at the same part, including at the brow. Only once
       // they separate do the front locks follow their own side of the face.

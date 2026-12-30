@@ -12,6 +12,7 @@ import type { Part } from '../wear/finish.js';
 import { field, step, strands } from './locks.js';
 import type { Locks, Strand } from './locks.js';
 import { MIDDLE } from './skull.js';
+import { tufts } from './tufts.js';
 
 export interface Shell {
   readonly rows: number;
@@ -86,6 +87,7 @@ export function hairPart(shells: readonly Shell[], seed: number, eyes: V3, scale
         position, normal: (a, b) => read(web.normals, a, b), hold: (a, b) => shell.hold?.(read(web.points, a, b)) ?? skull, shade: () => 1,
         ...(bald === undefined ? {} : { skip: (a: number, b: number) => (a + every) / shell.rows < Math.min(bald(turnOf(shell, b)), bald(turnOf(shell, b + every))) }),
       }, every);
+      if (i === 0 && every === 1) tufts(out, shell, web, seed, k, layer, rect);
       // Hairs that have come loose stand over the rest and break its outline.
       if (bald !== undefined || every === 4) return;
       // addGrid asks for each attribute separately. Sample the shortened
@@ -224,22 +226,27 @@ function bakeLocks(sheet: Sheet, { shell, rect }: Layer, web: Web, seed: number)
       lock(v, turn, s);
       // At a whorl many columns converge on one point. Their grooves narrow
       // and become shallower together so the crown has no radial cracks.
-      const spread = shell.pole === undefined ? 1 : step(0, 0.23, v);
+      // Both sides of a part grow out of the same line. Ease out the
+      // relief and dye variation as they meet, before the hair rises.
+      const spread = shell.open === true ? step(0, 7, v * web.length) : shell.pole === undefined ? 1 : step(0, 0.23, v);
       const dense = shell.thin?.(v, turn) ?? 1;
       // Thin growth at the crown and short stubble at the nape let in
       // more light. Leave a continuous band down each column.
       let root = 0;
       if (shell.bald !== undefined && shell.thin !== undefined) {
-        const near = shell.thin(v - 12 / web.length, turn);
+        // Grey roots share a little more scalp colour than the hair
+        // and catch less shine until the thicker growth behind them.
+        const near = shell.thin(v - 18 / web.length, turn);
         const left = ((shell.locks.end?.(turn) ?? 1) - v) * web.length;
         const nape = step(0.33, 0.4, Math.abs(turn)) * (1 - step(0, 25, left));
-        root = Math.max(1 - 0.18 * dense - 0.82 * near, nape) * (0.62 + 0.31 * s.own);
+        root = Math.max(1 - 0.17 * dense - 0.83 * near, nape) * (0.61 + 0.37 * s.own);
       }
       into.raise = (shell.locks.lift * s.high * spread * (1 - root)) / 1000;
       into.tint[0] = 0.3 + (s.tone - 0.3) * spread;
       into.tint[1] = Math.max(s.scalp, root);
       into.shade = 0.79 + (s.shade - 0.79) * spread;
       if (shell.bald !== undefined) into.shade += (0.97 - into.shade) * (0.2 + 0.72 * root);
+      else into.shade += (0.93 - into.shade) * s.scalp;
       // The smooth crest of a lock catches a narrower highlight than
       // its roots and hollows. Tight curls are too small to shine as one.
       into.tint[2] = shell.locks.curl === undefined ? 0.23 + spread * (0.31 * (0.64 - s.high) + 0.4 * into.tint[1]) : 1;
