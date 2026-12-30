@@ -11,6 +11,8 @@ export interface Locks {
   readonly fringe?: (turn: number) => number;
   /** How closely the cut follows the skin at its edge, from 0 (free) to 1 (flush). */
   readonly edge?: number;
+  /** Hair laid close to the skin, showing fine roots along the forehead. */
+  readonly fitted?: 'crop' | 'tied';
   /** Curls lie in beads instead of locks; the number is their width in millimetres. */
   readonly curl?: number;
   /** Millimetres the locks have moved sideways, by how far down and round they are. */
@@ -87,6 +89,11 @@ export function strands(locks: Locks, seed: number, girth: number, length: numbe
   const fringeCut = locks.edge !== undefined && locks.edge < 1;
   const wisps = locks.long >= 80 && locks.curl === undefined ? n(1.3) : 0;
   const runs = length / locks.long;
+  // Tiny groups change direction over a few millimetres. Carry their
+  // colour and their raised ridges together as they cross a broader lock.
+  const crop = locks.long < 20, width = n(crop ? 7 : 10.5);
+  const pitch = crop ? 3.6 : 5.5, reach = (crop ? 4.4 : fringeCut ? 6.8 : 5.6) / girth;
+  const cross = locks.curl === undefined ? cachedField(seed + 14, width, length / pitch + 1) : undefined;
   const sway = cachedField(seed + 1, warp, runs * 0.7), groups = cachedField(seed + 2, broad, runs * 0.78);
   const splits = cachedField(seed + 3, mid, runs + 0.31), tips = cachedField(seed + 4, fine, runs * 1.45);
   // Each atlas column has one end. A moving crease used to cut a second
@@ -120,27 +127,31 @@ export function strands(locks: Locks, seed: number, girth: number, length: numbe
     const bend = sway(round * warp, run * 0.7) - 0.5;
     const at = round + ((locks.lean?.(v, turn) ?? 0) + bend * locks.wide * 0.92) / girth;
     const a = groups(at * broad, run * 0.78);
-    const b = splits(at * mid + 0.65 * a, run + 0.31);
-    const c = tips(at * fine + 0.72 * b + 0.42 * a, run * 1.45);
+    const left = locks.fray > 0 ? endOf(turn) - s : length, side = Math.abs(turn);
+    // Carry the bends back into the original fibre at the cut and along
+    // an open part. Its gaps still meet the same strands on the scalp.
+    let drift = cross === undefined ? 0 : reach * (cross(at * width, s / pitch + a) - 0.5);
+    if (left < 11) drift *= step(3, 11, left);
+    if (locks.edge === undefined && side > 0.4) drift *= 1 - step(0.4, 0.46, side);
+    const b = splits((at + 0.68 * drift) * mid + 0.65 * a, run + 0.31);
+    const c = tips((at + drift) * fine + 0.72 * b + 0.42 * a, run * 1.45);
     // Wisps cross a long lock by a few millimetres then disappear into it.
     // Keep the original fine strands (c) for the outline and exposed scalp.
     let fibre = c, groove = 1 - step(0.01, 0.25, Math.abs(b - 0.44));
     if (wisps > 0) {
       const wave = 6 * (field(seed + 8, at * warp, s / 16 + 1.25 * a, warp) - 0.5);
-      const wisp = field(seed + 9, at * wisps + wave, s / 19 + bend, wisps);
+      const wisp = field(seed + 9, (at - 0.72 * drift) * wisps + wave, s / 19 + bend, wisps);
       fibre = Math.max(0, Math.min(1, 0.5 + 0.6 * (c - 0.5) + 0.8 * (wisp - 0.5)));
       // Soften the channels between locks around their mean depth.
       groove += 0.36 * (0.37 - groove);
     }
     if (locks.curl === undefined) into.high = 0.31 + 0.34 * a + 0.19 * b + 0.16 * fibre - 0.27 * groove;
     else into.high = 1 - 0.75 * beads(seed + 2, at * curls, s / locks.curl, curls) - 0.25 * beads(seed + 3, at * curls * 2, (s * 2) / locks.curl, curls * 2);
-    const left = locks.fray > 0 ? endOf(turn) - s : length;
     // Fine hairs run obliquely across each short lock. As light reaches
     // both sides of its tip, the deep grooves between locks die away.
-    const side = Math.abs(turn);
     if (fringeCut && side < 0.21 && v > 0.44) {
       const loose = (1 - step(0.145, 0.21, side)) * step(0.44, 0.75, v);
-      const stroke = field(seed + 12, at * 378 + 2.1 * a + 1.5 * b, s / 23 + bend, 378);
+      const stroke = field(seed + 12, (at - 0.72 * drift) * 378 + 2.1 * a + 1.5 * b, s / 23 + bend, 378);
       const end = loose * (1 - step(0, 14, left));
       fibre += loose * (0.63 * (stroke - 0.5) + 0.24 * (0.5 - fibre));
       into.high = Math.min(1, into.high + 0.13 * loose * (stroke - 0.5) + end * (0.53 - into.high) * 0.44);
@@ -159,7 +170,11 @@ export function strands(locks: Locks, seed: number, girth: number, length: numbe
       into.shade += (0.94 - into.shade) * 0.55 * end;
     }
     into.own = c;
-    const part = Math.max(locks.parting?.(v, turn) ?? 0, root * (0.32 + 0.49 * (1 - c)));
+    // Fitted hair ends over visible skin. A second skin-coloured layer
+    // here would draw a pale band above the actual roots, most visibly
+    // on darker hair. Keep a few fine gaps between the locks.
+    const bare = locks.fitted === undefined ? 0.32 + 0.49 * (1 - c) : 0.20 + 0.14 * (1 - c);
+    const part = Math.max(locks.parting?.(v, turn) ?? 0, root * bare);
     into.high *= 1 - part;
     into.shade *= 1 - 0.15 * part;
     into.scalp = part;
@@ -171,9 +186,10 @@ export function strands(locks: Locks, seed: number, girth: number, length: numbe
     // The last few hairs over the forehead let skin show between them.
     // An odd cubic softens their transition at half coverage without
     // moving the cut or breaking a fine lock into separate pieces.
-    if (fringeCut && side < 0.21 && Math.abs(left) < 7.6) {
+    if ((fringeCut || locks.fitted !== undefined) && side < 0.28 && Math.abs(left) < 7.6) {
       const x = left / 7.6, cover = 0.5 + x * (0.105 + 0.395 * x * x);
-      into.cover += (cover - into.cover) * (1 - step(0.14, 0.21, side));
+      const corner = fringeCut ? step(0.14, 0.21, side) : step(0.225, 0.28, side);
+      into.cover += (cover - into.cover) * (1 - corner);
     }
     return into;
   };

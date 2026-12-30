@@ -35,7 +35,15 @@ export type Edge = (turn: number) => number;
 
 /** How much hair colour shows on the skin itself round the edge, so that no line is drawn where the shell begins. `bald` is the row above which the scalp is bare. */
 export function roots(edge: Edge, soft: number, bald = -9): (row: number, turn: number) => number {
-  return (row, turn) => (1 - step(-soft, soft, row - edge(turn))) * (bald > 0 ? 0.54 * step(bald - 3, bald + 7, row) : 1);
+  return (row, turn) => {
+    const left = row - edge(turn);
+    if (bald > 0) return (1 - step(-soft, soft, left)) * 0.54 * step(bald - 3, bald + 7, row);
+    // A fringe or a close cut ends a little before the mesh edge. Keep
+    // the dark part of the roots inside the hair as it thins towards
+    // the forehead. At the nape the edge must meet the cut all round.
+    const front = 1 - step(0.24, 0.305, turn);
+    return 1 - step(-soft * (1 + 0.8 * front), soft * (1 - 0.7 * front), left);
+  };
 }
 
 /** What a haircut may need of the body under it, in face millimetres. */
@@ -110,6 +118,7 @@ function ringCover(distance: number, turn: number): number {
 function cap({ skull, edge }: Under, o: Short, share = 256): Shell {
   const from = unit(o.crown ?? [0.1, 0.93, -0.36]), outer = around(edge), angle = (d: V3): number => Math.acos(Math.min(1, Math.max(-1, from[0] * d[0] + from[1] * d[1] + from[2] * d[2])));
   interface Path { to: V3; combed: V3; way: number; end: number; start: number }
+  const closePart = o.flush >= 0.9 && o.flush < 1;
   const ways = new Map<number, Path>();
   const wayOf = (turn: number): Path => {
     let w = ways.get(turn);
@@ -131,7 +140,13 @@ function cap({ skull, edge }: Under, o: Short, share = 256): Shell {
       ...o.locks, end: (turn) => wayOf(turn).end,
       // The scalp shows through the roots of a close cut. A hanging fringe has air behind it.
       edge: step(0.6, 1, o.flush),
-      ...(o.flush < 0.9 ? {} : { fringe: (turn: number) => 1 - 0.85 * step(0.19, 0.26, Math.abs(turn)) * (1 - step(0.4, 0.46, Math.abs(turn))) }),
+      // As the part comes around the corner of the brow, the ends
+      // meet the scalp. Cutting them short there exposes the inside.
+      ...(o.flush < 0.9 ? {} : { fringe: (turn: number) => {
+        const angle = Math.abs(turn);
+        const side = closePart ? step(0.12, 0.214, angle) : step(0.19, 0.26, angle);
+        return 1 - 0.85 * side * (1 - step(0.4, 0.46, angle));
+      } }),
     },
     // One root per column, shared by the thickness of the cut and its coverage.
     ...(o.bald === undefined ? {} : { bald: o.bald, thin: (v: number, turn: number) => ringCover(v - wayOf(turn).start, turn) }),
@@ -162,7 +177,9 @@ function cap({ skull, edge }: Under, o: Short, share = 256): Shell {
       const t = Math.min(1, left / round), curve = 0.35 * Math.sqrt(1 - (1 - t) ** 2) + 0.65 * t * (2 - t);
       // Ease the last bend. A tight roll under at the tips would point
       // their shiny side straight down and draw a dark line over the brow.
-      const rim = curve + front * (1 - 0.57 * o.flush) * (0.4 * t + 0.6 * step(0, 1, t) - curve);
+      const flat = o.locks.fitted === undefined ? front * (1 - 0.57 * o.flush) : 0.84 * (1 - step(0.22, 0.28, side));
+      const corner = closePart ? 0.85 * step(0.122, 0.18, side) * (1 - step(0.21, 0.235, side)) : 0;
+      const rim = curve + Math.max(flat, corner) * (0.4 * t + 0.6 * step(0, 1, t) - curve);
       const p = skull.point(d, 0.9 + full * thin * (1 - 0.34 * temple) * (1 - flush * (1 - rim)) * (0.55 + 0.45 * step(0, 0.12, v)));
       const out = ahead * step(0.45, 1, v) * (1 - flush);
       return [p[0] + (o.part ?? 0) * ahead * rim, p[1] - 0.5 * (o.ahead ?? 0) * out, p[2] + (o.ahead ?? 0) * out];
@@ -290,6 +307,14 @@ function fringe(t: number): number {
   return 1 - groups - 0.33 * step(0.145, 0.23, Math.abs(t)) - 0.23 * temple;
 }
 
+/** On the short bob a lock on the parting side tucks up towards the
+ * ear. The finer ends below it separate by a few millimetres. */
+function bobEnd(u: number): number {
+  const side = step(0.29, 0.435, Math.abs(u));
+  const tuck = 0.029 * step(0.3, 0.46, -u);
+  return 1 - tuck - 0.04 * field(37, (u + 0.5) * 19, 0.18, 19) - 0.016 * side * field(39, (u + 0.5) * 79, 0.15, 79);
+}
+
 /** The outer locks are shorter over the shoulders. Stagger them so only
  * some reach the flat of the collar and none turn up together as a lip. */
 function collarEnd(u: number): number {
@@ -305,7 +330,7 @@ const TIE: V3 = [0, 34, -108], KNOT: V3 = [0, 62, -112];
 export const HAIR = {
   /** Men. */
   parted: { on: 'even', seed: 4, shells: (u) => [cap(u, { top: 20, sides: 5, quiff: 7, flush: 0.9, part: -4, twist: -0.27, locks: swept(-0.8, 0.105), rough: 1.8 })] },
-  crew: { on: 'even', seed: 5, shells: (u) => [cap(u, { top: 8, sides: 2.2, quiff: 2, flush: 1, locks: { wide: 5, long: 13, lift: 0.9, fray: 6 }, rough: 0.8 })] },
+  crew: { on: 'even', seed: 5, shells: (u) => [cap(u, { top: 8, sides: 2.2, quiff: 2, flush: 1, locks: { wide: 5, long: 13, lift: 0.9, fray: 6, fitted: 'crop' }, rough: 0.8 })] },
   curls: { on: 'even', seed: 6, shells: (u) => [cap(u, { top: 27, sides: 11, quiff: 3, flush: 1, locks: { wide: 9, long: 9, lift: 3.4, fray: 5, curl: 7.5 }, rough: 4.5 })] },
   tousled: { on: 'even', seed: 7, shells: (u) => [cap({ ...u, edge: lower(3.2, u.edge) }, { top: 25, sides: 12, quiff: 5, flush: 0.35, part: 5, ahead: 6, twist: 0.53, locks: { wide: 11, long: 61, lift: 1.1, fray: 25, fringe, lean: (v, t) => 16 * Math.sin(v * 4.7 + t * 4 * Math.PI) }, rough: 3.3 })] },
   ring: { on: 'elder', seed: 8, shells: (u) => {
@@ -324,14 +349,14 @@ export const HAIR = {
   /** Lies flat under a cap or a hat. */
   pressed: { on: 'even', seed: 9, shells: (u) => [cap(u, { top: 3, sides: 5, quiff: 0, flush: 1, locks: SHORT, rough: 1 })] },
   /** Women. */
-  bob: { on: 'soft', seed: 11, shells: (u) => [fall(u, { part: 18, off: 13, back: 96, front: 112, open: 0.8, flare: -7, wave: 4, locks: { ...STRAIGHT, wide: 12, long: 105, lift: 0.9, fray: 17, end: (turn) => 1 - 0.04 * field(37, (turn + 0.5) * 19, 0.18, 19) }, rough: 2.4 })] },
+  bob: { on: 'soft', seed: 11, shells: (u) => [fall(u, { part: 18, off: 13, back: 96, front: 112, open: 0.8, flare: -7, wave: 4, locks: { ...STRAIGHT, wide: 12, long: 105, lift: 0.9, fray: 17, end: bobEnd }, rough: 2.4 })] },
   long: { on: 'soft', seed: 12, shells: (u) => [fall(u, { part: 6, off: 10, back: 330, front: 290, open: 0.86, flare: 0, wave: 0, behind: true, locks: { ...STRAIGHT, fray: 46 }, rough: 1.5 })] },
   wavy: { on: 'soft', seed: 13, shells: (u) => [fall(u, { part: 22, off: 17, back: 235, front: 215, open: 0.78, flare: 9, wave: 7, locks: { wide: 13, long: 80, lift: 1.4, fray: 43, end: collarEnd }, rough: 3.5 })] },
-  ponytail: { on: 'soft', seed: 14, shells: (u) => [cap(u, { crown: [0, 0.1, -0.99], twist: -0.45, top: 11, sides: 7, quiff: 3, flush: 1, locks: { ...STRAIGHT, wide: 9, fray: 5 }, rough: 2 }, 176), tail(u, TIE, 260, 25, { ...STRAIGHT, wide: 9, fray: 60 })] },
-  bun: { on: 'soft', seed: 15, shells: (u) => [cap(u, { crown: [0, 0.38, -0.92], twist: 0.41, top: 10, sides: 7, quiff: 3, flush: 1, locks: { ...STRAIGHT, wide: 9, fray: 5 }, rough: 1.4 }, 176), knot(KNOT, [30, 30, 25], { wide: 9, long: 60, lift: 2.2, fray: 0, lean: (v) => 70 * v })] },
+  ponytail: { on: 'soft', seed: 14, shells: (u) => [cap(u, { crown: [0, 0.1, -0.99], twist: -0.45, top: 11, sides: 7, quiff: 3, flush: 1, locks: { ...STRAIGHT, wide: 9, fray: 5, fitted: 'tied' }, rough: 2 }, 176), tail(u, TIE, 260, 25, { ...STRAIGHT, wide: 9, fray: 60 })] },
+  bun: { on: 'soft', seed: 15, shells: (u) => [cap(u, { crown: [0, 0.38, -0.92], twist: 0.41, top: 10, sides: 7, quiff: 3, flush: 1, locks: { ...STRAIGHT, wide: 9, fray: 5, fitted: 'tied' }, rough: 1.4 }, 176), knot(KNOT, [30, 30, 25], { wide: 9, long: 60, lift: 2.2, fray: 0, lean: (v) => 70 * v })] },
   pixie: { on: 'soft', seed: 16, shells: (u) => [cap({ ...u, edge: lower(1.6, u.edge) }, { top: 19, sides: 8, quiff: 4, flush: 0.6, part: 6, ahead: 3, twist: 0.42, locks: { ...swept(0.9, -0.1), wide: 10, fray: 16 }, rough: 3 })] },
   /** A child's. */
   mop: { on: 'child', seed: 17, shells: (u) => [cap({ ...u, edge: lower(3.4, u.edge) }, { top: 17, sides: 11, quiff: 3, flush: 0.35, part: 4, ahead: 4, twist: -0.36, locks: { wide: 11, long: 60, lift: 1.3, fray: 16, fringe: (t) => fringe(-t) }, rough: 3 })] },
-  plaits: { on: 'child', seed: 18, shells: (u) => [cap(u, { crown: [0, 0.2, -0.98], twist: 0.32, top: 7, sides: 5, quiff: 1, flush: 1, locks: { ...STRAIGHT, wide: 9, fray: 5 }, rough: 1.2 }, 176), tail(u, [0, 42, -108], 190, 20, { ...STRAIGHT, wide: 9, fray: 46 })] },
+  plaits: { on: 'child', seed: 18, shells: (u) => [cap(u, { crown: [0, 0.2, -0.98], twist: 0.32, top: 7, sides: 5, quiff: 1, flush: 1, locks: { ...STRAIGHT, wide: 9, fray: 5, fitted: 'tied' }, rough: 1.2 }, 176), tail(u, [0, 42, -108], 190, 20, { ...STRAIGHT, wide: 9, fray: 46 })] },
 } as const satisfies Record<string, Style>;
 export type HairName = keyof typeof HAIR;

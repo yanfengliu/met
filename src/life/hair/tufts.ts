@@ -40,9 +40,9 @@ interface Lock {
 export function tufts(out: MeshBuilder, shell: Shell, web: Web, seed: number, k: number, layer: number, rect: Rect): void {
   const { rows, cols, locks } = shell, { points, normals, across } = web;
   const open = shell.open === true, head = rigid(B.head);
-  // On a close crop or under a hat there is no room for a raised lock.
-  const sparse = shell.bald !== undefined;
-  if (locks.curl !== undefined || (!sparse && shell.rough <= 1) || (shell.pole === undefined && !open)) return;
+  // Under a hat there is no room for a raised lock.
+  const sparse = shell.bald !== undefined, fitted = locks.fitted !== undefined;
+  if (locks.curl !== undefined || (!sparse && !fitted && shell.rough <= 1) || (shell.pole === undefined && !open)) return;
 
   /** Interpolate on the fitted hair, including between rows where a lock ends. */
   const read = (a: Float64Array, row: number, column: number): V3 => {
@@ -57,7 +57,7 @@ export function tufts(out: MeshBuilder, shell: Shell, web: Web, seed: number, k:
   let serial = 0;
   const draw = ({ at, start, end, width, high, sweep, fine = false }: Lock): void => {
     const hanging = open && start > 0;
-    const startRow = Math.round(start * rows), endRow = hanging || (fringe && Math.abs(at) < 0.19) ? end * rows : Math.round(end * rows);
+    const startRow = Math.round(start * rows), endRow = hanging || fine || (fringe && Math.abs(at) < 0.19) ? end * rows : Math.round(end * rows);
     const steps = Math.abs(Math.round(endRow) - startRow);
     if (steps < 2) return;
     const root = open ? at + 0.5 : at < 0 ? at + 1 : at;
@@ -102,7 +102,8 @@ export function tufts(out: MeshBuilder, shell: Shell, web: Web, seed: number, k:
       // whole lower half leaves isolated dots where it crosses a bright brow.
       const t = i / steps, tip = fine ? 0.875 * step(0.63, 1, t) : 0.93 * step(0.42, 1, t);
       const wide = width * (0.07 + 0.93 * step(0, 0.4, t)) * (1 - tip);
-      const v = sparse ? 0.708 - 0.046 * t : start + (Math.min(0.85, end) - start) * t;
+      const sampleEnd = fine && fitted ? 0.899 : 0.85;
+      const v = sparse ? 0.708 - 0.046 * t : start + (Math.min(sampleEnd, end) - start) * t;
       for (const e of [-1, 1]) {
         const edge = add(add(p, side, e * k * wide * 0.5), n, e * k * wide * lean * 0.18);
         const uv = chart(rect, 1, 1, v, strand + e * width / 1050);
@@ -136,6 +137,38 @@ export function tufts(out: MeshBuilder, shell: Shell, web: Web, seed: number, k:
     }
     return;
   }
+  // A small strip of loose hair follows each visible cut, with room
+  // for the shader's single hairs to change direction across the locks.
+  // Keep them close to the surface at both ends so none float below it.
+  const tips = (first: number, last: number, salt: number): void => {
+    const over = Math.ceil((last - first) * cols), down = open ? 5 : 6;
+    const width = open ? 0.62 : 0.86, origin = (1 - width) * noise(salt, 9);
+    const span = (open ? 39 : fitted ? 28 : 44) / web.length;
+    for (let j = 0; j <= over; j++) {
+      const u = j / over, at = first + (last - first) * u;
+      const bend = (field(seed + salt, 5 * u, 0.6, 7) - 0.5) * 0.01;
+      const edge = (locks.end?.(at) ?? 1) - (locks.fringe?.(at) ?? 1) * locks.fray * (0.38 + 0.16 * noise(j, salt)) / web.length;
+      const rise = (open ? 1.2 : 0.68) + 0.67 * noise(j, salt + 1);
+      for (let i = 0; i <= down; i++) {
+        const t = i / down, bow = Math.sin(Math.PI * t), turn = at + bow * bend;
+        // A tiny negative turn can round up to exactly one, the next row.
+        const col = cols * (open ? turn + 0.5 : (turn + 1) % 1);
+        const row = Math.max(0, edge - (1 - t) * span) * rows;
+        const n = unit(...read(normals, row, col));
+        const off = rise * bow + 0.28 * t - 0.22 * (1 - t);
+        const p = add(read(points, row, col), n, off * k);
+        const current = out.vertex(p, n, shell.hold?.(p) ?? head, SLOT.hair, layer, [origin + width * u, 0.14 + 0.78 * t], 1, 5);
+        if (i === 0 || j === 0) continue;
+        const a = current - down - 2;
+        out.triangle(a, a + 1, current - 1);
+        out.triangle(current - 1, a + 1, current);
+      }
+    }
+  };
+  if (open) {
+    tips(-0.458, -0.281, 46);
+    tips(0.281, 0.458, 52);
+  } else if (fringe || fitted) tips(-0.203, 0.203, 57);
   if (open) {
     const row = Math.min(0.3, 95 / web.length);
     // Wider row spacing on long hair pulls the smoothed crown locks into the scalp.
@@ -178,15 +211,22 @@ export function tufts(out: MeshBuilder, shell: Shell, web: Web, seed: number, k:
       }
     }
   } else {
-    // The shorter hairs swept into a bun or a tail do not all catch in
-    // the tie. Let them bend across the stronger locks near the hairline.
-    if (locks.edge === 1) for (const side of [-1, 1]) for (let i = 0; i < 7; i++) {
-      const j = i + (side > 0 ? 21 : 28), at = side * (0.018 + 0.034 * (i + noise(j, 1)));
-      const sweep = side * (16 * noise(j, 2) - 4), cut = locks.end?.(at + drift(sweep, 1)) ?? 1;
-      draw({
-        at, start: 0.74 + 0.06 * noise(j, 3), end: cut - 0.006 - 0.018 * noise(j, 4),
-        width: 0.67 + 1.23 * noise(j, 5), high: 1.18 + noise(j, 6), sweep,
-      });
+    // At the edge of a crop or a tightly tied style the fine hair
+    // stands up only a millimetre or two. Let some groups grow a little
+    // farther down the forehead. Leave the clipped edge above each ear.
+    if (fitted) {
+      const crop = locks.fitted === 'crop';
+      for (const side of [-1, 1]) for (let i = 0; i < 18; i++) {
+        const j = i + (side > 0 ? 21 : 39), at = side * (i + noise(j, 1)) / 79;
+        const sweep = side * (noise(j, 2) - 0.4) * (crop ? 5 : 10);
+        const land = at + drift(sweep, 1), cut = locks.end?.(land) ?? 1;
+        const tip = (0.1 + 0.29 * noise(j, 4)) * locks.fray * (locks.fringe?.(land) ?? 1);
+        draw({
+          at, sweep, fine: true, start: (crop ? 0.78 : 0.73) + 0.055 * noise(j, 3), end: cut - tip / web.length,
+          width: 0.82 + 0.81 * noise(j, 5), high: (crop ? 1.16 : 1.47) + 0.78 * noise(j, 6),
+        });
+      }
+      if (crop) return;
     }
     for (let i = 0; i < 20; i++) {
       const at = (i + noise(i, 1) - 10) / 33;
@@ -194,7 +234,7 @@ export function tufts(out: MeshBuilder, shell: Shell, web: Web, seed: number, k:
       const trim = fringe && Math.abs(at) < 0.19 ? 0.54 * locks.fray * (locks.fringe?.(at) ?? 1) / web.length : 0;
       draw({
         at, start: 0.35 + noise(i, 2) * 0.27, end: (locks.end?.(at) ?? 1) - trim - (flush ? 0.055 : 0.005) - 0.05 * noise(i, 3),
-        width: 1.2 + 6.8 * noise(i, 4), high: (1.8 + 4.5 * noise(i, 5)) * (flush ? 0.6 : 1), sweep: (noise(i, 6) - 0.58) * 31,
+        width: 0.96 + 4.45 * noise(i, 4), high: (1.55 + 2.2 * noise(i, 5)) * (flush ? 0.77 : 1), sweep: (noise(i, 6) - 0.58) * 24,
       });
     }
     // Small groups slip past the cut. Most strands rejoin the lock
