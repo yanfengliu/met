@@ -3,7 +3,7 @@
 Status: active
 Owner: Codex on main, continuing Claude's work
 Created: 2026-12-22
-Updated: 2026-12-29
+Updated: 2026-12-30
 
 ## Problem and outcome
 
@@ -416,6 +416,8 @@ The three independent readers in [Review 26](reviews/26_integration.md) recognis
 
 At `cccd292` the five verification commands passed and the same 57 views went to the private gallery. The next review of faces and hands covers the changes through `7ac0481`. [Review 30](reviews/30_implementation.md) gives the independent findings, corrections and repeatable close views.
 
+The next build at `026869d` passed 2,204 unit checks but timed out in two browser checks. [Review 31](reviews/31_implementation.md) follows the startup work, the contact failures at the ticket machine and the map and the next comparison of faces with the [reference widths](../../research/portraits.md). The four-second sequences in `tmp/delivery/short236-sun236/` include a visitor on the next tread turning to look at the camera. Check the lower lid during a blink and the far cheek as a smile fades.
+
 ## Resuming
 
-The owner approved filling 601 and 602, changing the count in `src/build/sequence.test.ts` and pushing once `npm run verify` passes, with timing misses reported separately. I own the close portraits, the final street and light comparisons, timing and delivery. Skin201 is checking the shorter hair, Thumb203 is checking the distant hand and the map, and Gallery201 maintains the local comparisons. Next compare the same heads from a different side, then recheck the canopies, the street vendors, the curb, the windows, the cars and the park. Repeat the full checks, `npm run visit`, the walk and the reserved views on the chosen build. Measure startup and moving frames on a quiet host if available. Local evidence is in `tmp/delivery/`.
+The owner approved filling 601 and 602, changing the count in `src/build/sequence.test.ts` and pushing once `npm run verify` passes, with timing misses reported separately. I own the close portraits, the final street and light comparisons, timing and delivery. Fixation239 is checking the stare in conversation, Creases239 is checking expression lines, Guide238 is fitting the printed plan to both sides of the reader’s map and Gallery201 maintains the local comparisons. Next compare the head from both sides in direct sun, then recheck the canopies, the street vendors, the curb, the windows, the cars and the park. Repeat the full checks, `npm run visit`, the walk and the reserved views on the chosen build. Measure startup and moving frames on a quiet host if available. Local evidence is in `tmp/delivery/`.

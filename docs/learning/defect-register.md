@@ -30,6 +30,10 @@ The owner's next comparison concerned the face itself. A single broad triangle c
 
 The close head now has smaller triangles around the lids, nose and lips. The upper lid takes the final sight line. The ear has a rounded lobe and a single centre in its hollow. The frame pivots at the nose. In `src/life/`, check `body/depth.test.ts` against the continuous surface, `draw/expression.test.ts` and `draw/lids.test.ts` through a glance and a blink, `body/helix.test.ts` in profile and `wear/clearance.test.ts` on the actual head at all three distances. [Review 30](../work/36_first-steps-inside/reviews/30_implementation.md) records the visible limits.
 
+At the second close inspection, the child on the plaza had lips only 30 mm across. The inside of the eye stood ahead of the pupil and all ten portraits had the same angle between the corners. See `?shot=1&life=1&seed=1&step=0&cam=-10.52856,1.07462,19.71618,-10.4134,1.076,19.2502`. Measure the width of the visible lip and the eye opening at each visitor's actual size. Check both sides of the globe against the mesh, and both sides of the face against the moving lids. See `body/landmarks.test.ts`, `draw/lids.test.ts` and the [measurements and their limits](../research/portraits.md).
+
+When the walker caught a sitter's attention the pupils missed the walker's eyes by more than 16°. Both people had been treated as standing on the same level. Check a child and an adult from a different tread and follow the gaze through a pause, a single step and a reset in `draw/passing.test.ts`. During speech check a whole phrase and replay it in reverse sampling order. A blink may coincide with an accent. It must still finish at the moving lower lid.
+
 ## The street opposite the steps (2026-12-29)
 
 At 1010 Fifth Avenue the door was 1.535 m off the centre of the canopy. The sill ran through the opening. Other windows narrowed to blank strips when seen down the side street. The two rows of cars lost their tyres from that angle. Over the park the roof above the trees at 86th Street was too low and the two towers of the San Remo reached different heights.
