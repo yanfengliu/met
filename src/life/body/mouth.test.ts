@@ -65,7 +65,7 @@ it('keeps a speaking mouth inside the colour of both lips even on a narrow face'
   for (const [name, { face, figure }] of Object.entries(FACES)) {
     const { eyes, scale } = headFrame(figureOf(figure).body);
     const vertical = scale * (1 - SHORT * face.young), height = lipHeight(face);
-    const pose = blank(), live = new Float32Array(8);
+    const pose = blank(), live = new Float32Array(16);
     expression(live, 0, face, figure, pose, 0, 0);
     // Decode the Float32 read in both shaders. A change in jaw opening cannot move the ends of the slit.
     const code = live[7] ?? NaN, width = (code % 256) / 200, line = Math.floor(code / 256) / 32768;

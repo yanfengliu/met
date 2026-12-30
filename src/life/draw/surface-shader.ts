@@ -8,7 +8,7 @@ import { DOME, IRIS, LASHES } from './cornea.js';
 import { glsl } from './glsl.js';
 import { COMPLEXION } from './complexion.js';
 import { CLEAR, LENS, WIRE } from './lenses.js';
-import { LIPS } from './lips.js';
+import { LIPS, MOUTH } from './lips.js';
 import { PHONE } from './phone.js';
 import { PROFILE } from './profile.js';
 import { SHADE, shadeShader } from './shade.js';
@@ -33,8 +33,8 @@ bool away(float there) {
 export const FRAGMENT = (rods: number): string => glsl`
 ${LIPS}
 uniform highp sampler2D uLooks;
-const int EXPRESSION = ${rods - 2};
-const int NEIGHBOURS = ${rods - 1};
+const int EXPRESSION = ${rods - 3};
+const int NEIGHBOURS = ${rods - 2};
 const int PHONE_POWER = ${rods + SHADE - 1};
 uniform mediump sampler2DArray uFacing;
 uniform mediump sampler2DArray uTint;
@@ -64,6 +64,11 @@ vec3 gDome;
 float gWet;
 float gBelowLid;
 float gEyeScatter;
+// Average facing beneath the surface in world space and the share of
+// light that diffuses over this patch. The epidermis reflects separately.
+vec3 gBeneath;
+float gScatter;
+const vec3 SPREAD = vec3(.48, .187, .085);
 // How much of a place on the skin is hair: brows, whiskers, the roots at the hairline.
 float gHairy;
 // Light that comes through a cloth whose inside one sees: up a sleeve, under a hem that stands off.
@@ -116,6 +121,7 @@ export const IN_THE_AIR = glsl`
     getLightProbeGridIrradiance(p, vec3(0., 1., 0.));
     nearby = texelFetch(uBones, ivec2(NEIGHBOURS, vKind.w), 0);
     vec3 e = fieldFacing(n) * amongPeople(n);
+    if (gScatter > 0.) e = mix(e, fieldFacing(gBeneath) * amongPeople(gBeneath), SPREAD * gScatter);
     // Red reaching through skin comes from all sides. The crowd's transmission
     // varies linearly in the vertical component on each half of the sphere.
     float around = .5 * (amongPeople(vec3(0., .5, 0.)) + amongPeople(vec3(0., -.5, 0.)));
@@ -144,7 +150,8 @@ export const SURFACE = glsl`
   gFacing = drawn ? facing.xyz * 2. - 1. : vec3(0.);
   gComb = gStrand = vec3(0.);
   gLean = 0.;
-  gDome = vec3(0.);
+  gDome = gBeneath = vec3(0.);
+  gScatter = 0.;
   gDown = gFlesh = gGlint = gWet = gBelowLid = gEyeScatter = gHairy = gThin = 0.;
   if (vKind.z == 2) gFacing.x = -gFacing.x;
   if (!drawn) tint = vec4(vKind.z == 3 ? 1. : vKind.z == 4 ? tint.r : 0., 0., 0., 0.);
@@ -226,8 +233,12 @@ export const SURFACE = glsl`
       place = (vec2(abs(vRest.x), vRest.y) - vec2(eyes.w, gOrigin.x)) * gOrigin.z;
       mood = texelFetch(uBones, ivec2(EXPRESSION, person), 0);
       // Upper lid travel includes the final gaze at the other person's eyes.
-      float u = place.x / ${EYE_HALF.toFixed(1)}, k = max(0., 1. - u * u), axis = .3 + 1.2 * u, down = vLive.z;
-      float upper = axis + gaze.x * (1. - .137 * u) * pow(k, .6), lower = axis - gaze.y * (1. + .14 * u) * pow(k, .72);
+      float u = place.x / ${EYE_HALF.toFixed(1)}, k = max(0., 1. - u * u), down = vLive.z;
+      vec4 shape = texelFetch(uLooks, ivec2(${SLOTS * 2 + 5}, person), 0);
+      float bias = shape.y * vRest.x * gOrigin.z / 42.;
+      float turn = (.5 * shape.x - 1.2 + .21 * bias) * u * abs(u) * (2. - abs(u));
+      float axis = .3 + 1.2 * u - .63 * u * u + turn;
+      float upper = axis + gaze.x * (1. - .328 * u) * pow(k, .79), lower = axis - gaze.y * (1. + .365 * u) * pow(k, .88);
       // The sheet is painted before the face shortens below the pupils
       // (body/head.ts). Bring both lids and the 2.4 mm edge into mesh space.
       float below = lower < 0. ? gaze.z : 1.;
@@ -247,15 +258,16 @@ export const SURFACE = glsl`
         // Its lashes go down with it, from where the sheet has them.
         lid = mix(upper, lower, down);
         shut = smoothstep(.01, .15, down);
-        float past = (place.y - lid - .1) / 1.15, there = 1. - smoothstep(.96, 1.12, abs(u));
+        float past = (place.y - lid - .064) / 1.08, there = 1. - smoothstep(.9, 1.055, abs(u));
         tint.r *= 1. - shut * smoothstep(lower + .8, lower + 2.2, place.y) * (1. - smoothstep(upper + 4., upper + 6., place.y));
         // The lashes and the crease above them follow the lid. Both thin towards the tear duct.
-        float fold = (place.y - mix(upper + 3.8, lid + 6., .38) - .25 * u) / 1.36;
+        float arch = 4.25 + shape.z - 3.62 * u * u - .38 * u + .37 * bias;
+        float fold = (place.y - mix(arch, lid + 1.21 + shape.z + 1.12 * u, .33)) / 1.21;
         ${LASHES}
         // The upper lid rolls back under the brow. Keep its highlight narrow as it descends.
         float cover = there * min(1., 5. / mm) * smoothstep(-.7, 1.8, past) * (1. - smoothstep(4., 10., past));
         tint.a *= 1. - .38 * cover;
-        gOpen *= 1. - .11 * cover;
+        gOpen *= 1. - .078 * cover;
       }
     }
     ${CLEAR}
@@ -263,44 +275,27 @@ export const SURFACE = glsl`
     c = mix(c, texelFetch(uLooks, ivec2(2, person), 0).rgb, gHairy);
     // From farther off the wet rim of a lid is narrower than a pixel: spread over one, it would shine like a tear.
     gRough = mix(mix(.62, .409, smoothstep(.3, .75, tint.a)), .347, max(nail, smoothstep(.8, 1., tint.a) * (1. - smoothstep(.0012, .0035, pixel))));
-    if (drawn && abs(vRest.x) < .034 && vRest.z > .053) {
-      // The pigment follows the skin, including the corners. Between the lips the opening darkens with the jaw's travel.
-      vec2 mouth = lipFrame(mood.w);
-      float x = abs(vRest.x) * 1000., height = (vRest.y - mouth.y) * 1000.;
-      float across = x * mouth.x;
-      float localY = height - gaze.w * (x * x / 676.) + .65 * exp(-pow(abs(x - 4.) / 5., 2.)) - .32 * exp(-pow(abs(x - 14.) / 6., 2.));
-      float soft = .25 + min(2.8, 520. * pixel);
-      float wide = partLips(across);
-      float lips = smoothstep(.45, .8, tint.g) * (1. - smoothstep(4.1, 8.5, abs(localY))) * (1. - smoothstep(20., 29., across));
-      // Keep a warm lower roll. The upper lip turns away and is less glossy.
-      float lower = 1. - smoothstep(-2., .5, localY);
-      float groove = GRAIN(vec3(vRest.x * 840., localY * .17, id), .0014);
-      c *= mix(vec3(1.), mix(vec3(.79, .58, .68), vec3(1.07, .72, .86), lower) * (1. + .18 * groove), lips);
-      gFacing.xy += lips * vec2(.12 * groove, .135 * lower);
-      gOpen *= 1. - .19 * lips * (1. - lower);
-      // The jaw also pulls the lower roll down in the mesh, stretching the gap in the original skin.
-      float opening = .48 + 2.04 * mood.y * wide;
-      float seam = (1. - smoothstep(opening - soft, opening + soft, abs(localY))) * wide;
-      // The upper teeth stay under the lip. The centre pair hang a little
-      // lower, with a narrow notch which fades below a pixel.
-      float teeth = smoothstep(.3, .8, mood.y) * (1. - smoothstep(8., 16., across));
-      float notch = (1. - smoothstep(.06, .62 + soft, min(across, abs(across - 8.1)))) / (1. + soft);
-      float tip = -.14 + .7 * notch + .54 * smoothstep(7., 12., across);
-      teeth *= smoothstep(tip - soft, tip + soft, localY);
-      float tongue = mood.y * (1. - smoothstep(-1.55 - soft, -.40 + soft, localY));
-      vec3 dark = mix(vec3(.038, .009, .007), vec3(.146, .046, .035), tongue);
-      vec3 insideMouth = mix(dark, vec3(.51, .46, .39) * (1. - .23 * notch), teeth);
-      c = mix(c, insideMouth, seam * (.27 + .68 * smoothstep(.06, .52, mood.y)));
-      // The closed mouth's crease shaded the enamel twice. The edge faces
-      // forward and sees a little more of the room than the root.
-      float enamel = teeth * seam;
-      gFacing = mix(gFacing, normalize(vec3(28. * vRest.x, -.08, 1.)), enamel);
-      gOpen = mix(gOpen, vShade * (.76 - .2 * smoothstep(.15, 2.2, localY)), enamel);
-      gFlesh *= 1. - enamel;
-      gRough = mix(gRough, .55 - .213 * max(lower, enamel), max(lips, seam));
-    }
+    ${MOUTH}
     if (tint.b > 0.02 && vRest.z > .04) {
       ${IRIS}
+    }
+    // In the central face the finer texels of the normal sheet are
+    // roughly .6 mm apart. Its mip chain averages a patch several mm
+    // across. Use the broad facing only for the diffuse part of the
+    // light. Eyelashes, iris, enamel and the glints on pores stay sharp.
+    if (drawn && gFlesh > 0. && vRest.z > .041 && pixel < .0039) {
+      float front = smoothstep(.041, .063, vRest.z);
+      float resolved = 1. - smoothstep(.0012, .0039, pixel);
+      gScatter = gFlesh * (1. - gHairy) * front * resolved;
+      vec4 soft = textureLod(uFacing, vec3(vChart, float(vKind.y)), 2.38);
+      vec3 n = soft.xyz * 2. - 1.;
+      // Retain the roll of a moving cheek or lip in both layers.
+      n += .72 * (gFacing - (facing.xyz * 2. - 1.));
+      vec3 w = faceNormal(vTurn, n);
+      gBeneath = w * inversesqrt(max(1e-5, dot(w, w)));
+      // Borrow a little light across the narrow creases. Keep deep
+      // openings, particularly the nostrils, dark.
+      gOpen += .29 * gScatter * smoothstep(.14, .59, gOpen) * max(0., soft.w - facing.w);
     }
   } else {
     c = mix(c, colourB.rgb, tint.r);
@@ -354,8 +349,11 @@ export const COAT = glsl`
   material.specularColor = material.specularColorBlended = vec3(.006);
   material.specularF90 = .1;
 #else
-  material.specularColor *= 1. - .85 * gHairy;
-  material.specularColorBlended *= 1. - .85 * gHairy;
+  // Normal-incidence reflectance of skin about .028, after d'Eon
+  // and Luebke. The base dielectric in MeshStandardMaterial is .04.
+  float surface = (1. - .3 * gFlesh) * (1. - .85 * gHairy);
+  material.specularColor *= surface;
+  material.specularColorBlended *= surface;
 #endif
 `;
 
@@ -392,7 +390,19 @@ void RE_Direct_Visitor(const in IncidentLight directLight, const in vec3 geometr
     reflectedLight.directSpecular += sun * smoothstep(-.15, .35, facing) * strandShine(across_((viewMatrix * vec4(vTurn * gStrand, 0.)).xyz, geometryNormal), geometryNormal, directLight.direction, geometryViewDir, material.diffuseColor);
   #else
     if (gThin > 0.) reflectedLight.directDiffuse += gThin * max(0., -facing) * sun * BRDF_Lambert(material.diffuseColor);
-    if (gFlesh > 0.) reflectedLight.directDiffuse += gFlesh * vec3(.1, .03, .012) * exp(-12. * facing * facing) * sun * BRDF_Lambert(material.diffuseColor);
+    if (gFlesh > 0.) {
+      vec3 dusk = gFlesh * vec3(.1, .03, .012) * exp(-12. * facing * facing);
+      if (gScatter > 0.) {
+        vec3 broad = (viewMatrix * vec4(gBeneath, 0.)).xyz;
+        float mean = max(0., dot(broad, directLight.direction));
+        // Keep the same Fresnel split between reflection and diffuse light
+        // as RE_Direct_Physical. Only the apparent slope is different.
+        vec3 halfDir = normalize(directLight.direction + geometryViewDir);
+        vec3 transmit = 1. - F_Schlick(material.specularColor, material.specularF90, saturate(dot(geometryViewDir, halfDir)));
+        dusk += transmit * SPREAD * gScatter * (mean - max(0., facing));
+      }
+      reflectedLight.directDiffuse += dusk * sun * BRDF_Lambert(material.diffuseContribution);
+    }
   #endif
 }
 #undef RE_Direct

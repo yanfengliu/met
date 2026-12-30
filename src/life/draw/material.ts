@@ -16,8 +16,8 @@ import { COAT, EDGE, FRAGMENT, IN_THE_AIR, KEPT, LIT, PARTLY, SURFACE } from './
 export const PARTS = 10;
 /** The texel after a person's bones: where the eyes turn (millimetres to the left and up), how far the lids are down, and how much of the person is there at all. */
 export const LIVE = SKIN / 4;
-/** A second texel holds the eyes' convergence, the opening of the jaw, the smile and the height and width of the mouth. A third records nearby shoulders, followed by the rods that throw shade (./shade.ts). */
-export const RODS = LIVE + 3;
+/** A second texel holds the eyes' convergence, the opening of the jaw, the smile and the height and width of the mouth. A third records nearby shoulders and a fourth the eyebrows, followed by the rods that throw shade (./shade.ts). */
+export const RODS = LIVE + 4;
 export const ROW = (RODS + SHADE) * 4;
 /** Share of the page's own corner shading (src/viewer/contact-shading.ts) that the visitors take: their sheets already hold what folds and limbs keep out, and it cannot tell a shallow fold from a corner. */
 const CORNERS = 0.4;
@@ -79,9 +79,26 @@ vec3 speaking(vec3 p, int person, vec4 kind) {
     vec2 at = vec2(q.x * mouth.x - 26., q.y) / vec2(13., 16.);
     float corner = grin * (1. - smoothstep(0., 1., dot(at, at)));
     float roundness = grin * cheekPad(q).z;
+    // Only the lips project. The corners draw together a little more
+    // broadly so the cheek can move with them.
+    vec2 onLip = vec2(q.x * mouth.x, q.y);
+    float press = front * pucker(face);
+    float purse = press * smoothstep(0., 19., onLip.x) * (1. - smoothstep(21., 43., onLip.x))
+      * (1. - smoothstep(2., 18., abs(q.y)));
+    // The stressed syllable raises the brow. Keep the movement
+    // out of the eye itself and let it fade up the forehead.
+    if (q.y > 55.) {
+      vec4 brow = texelFetch(uBones, ivec2(${LIVE + 3}, person), 0);
+      vec2 atBrow = vec2(abs(p.x), p.y - brow.z) * (1000. / max(.5, brow.w));
+      float high = smoothstep(7., 17., atBrow.y) * (1. - smoothstep(24., 62., atBrow.y));
+      float outer = 1. - smoothstep(31., 55., atBrow.x);
+      float inner = .49 + .51 * smoothstep(0., 19., atBrow.x);
+      float rise = mix(brow.y, brow.x, smoothstep(-.012, .012, p.x));
+      p.y += .001 * brow.w * front * high * outer * inner * rise;
+    }
     p.y += (.0048 + .0022 * side) * cheek + .0026 * lift - .0064 * jaw + .00084 * corner + .00074 * roundness;
-    p.x += sign(p.x) * (.0018 * cheek + .0005 * lift + .00066 * corner);
-    p.z += .0013 * lift - .0019 * jaw - .0008 * cheek + .001 * roundness;
+    p.x += sign(p.x) * (.0018 * cheek + .0005 * lift + .00066 * corner - .00227 * purse);
+    p.z += .0013 * lift - .0019 * jaw - .0008 * cheek + .001 * (roundness + press * pressedLip(onLip).z);
   }
   #endif
   return p;

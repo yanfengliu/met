@@ -11,7 +11,7 @@ import { expression, settleLids } from './expression.js';
 import { CHEEK } from './lips.js';
 
 it('narrows the eye with the cheek at the peak of a phrase', () => {
-  const pose = blank(), live = new Float32Array(8);
+  const pose = blank(), live = new Float32Array(16);
   for (const id of [0, 8, 24, 25, 41, 42, 113]) {
     // Hold gaze and blink still while the clip moves. At rest even a faint
     // permanent smile should leave this visitor's old eye opening intact.
@@ -38,7 +38,7 @@ it('narrows the eye with the cheek at the peak of a phrase', () => {
 });
 
 it('rolls both cheeks forward between the mouth and the lower lid on every head', () => {
-  const p = new Float64Array(3), pose = blank(), live = new Float32Array(8);
+  const p = new Float64Array(3), pose = blank(), live = new Float32Array(16);
   for (const [name, { face, figure }] of Object.entries(FACES)) {
     const { scale, eyes } = headFrame(figureOf(figure).body);
     const line = scale * lipHeight(face) * (1 - SHORT * face.young);

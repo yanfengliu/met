@@ -116,38 +116,40 @@ export const COMPLEXION = glsl`
       float oil = smoothstep(.45, .74, tint.a) * (nose + .36 * cheeks);
       gFacing.xy += vec2(.027 * grain, .021 * mottle);
       tint.a = clamp(tint.a + close * (.095 * grain + .105 * oil - .136 * pit - .07 * creased) - .05 * cool, .24, 1.);
-      // A few whiskers share a pair of millimetres. Turn each small lock
-      // from the lip towards the jaw. The sheet holds their distant colour.
-      float beard = tint.r * smoothstep(27., 40., -face.y) * edge;
-      if (beard > .003 && pixel < .00255) {
-        float under = smoothstep(39., 61., face.x);
-        float arc = face.x + under * (.079 - vRest.z) * 575.;
-        float moustache = 1. - smoothstep(60., 73., -face.y);
-        float slant = (.45 * moustache + .1) * smoothstep(3., 20., face.x) - .27 * under;
-        vec2 at = vec2(arc + slant * (face.y + 60.) + .63 * grain + 1.2 * mottle,
-          face.y + .23 * arc + .5 * grain);
-        vec3 ridge = vec3(1.16 * at.x, .37 * at.y, .055 * arc + side) + salt.yxz;
-        float clump = grainAt(ridge);
-        // Short stubble has more tips and fewer long strokes. Let the two
-        // layers disappear into the sheet where they fall below a pixel.
-        float stroke = grainAt(ridge * vec3(1.34, 2.35, 1.6) + vec3(.31, -.37, .72));
-        float full = smoothstep(.22, .66, beard);
-        float thick = min(1., beard * 5.);
-        float width = 1. - smoothstep(.00032, .00118, pixel);
-        float fade = 1. - smoothstep(.00059, .00255, pixel);
-        float bristle = mix(clump, stroke, (.51 + .27 * width) * (1. - .61 * full));
-        float point = smoothstep(.48, .81, bristle);
-        float tips = smoothstep(.62, .92, stroke) * smoothstep(.46, .74, clump);
-        // Leave a trace of cooler skin between adjacent whiskers, even at
-        // the jaw. Scattered grey hairs catch the light on their tips.
-        float saltWhite = smoothstep(.033, .119, texelFetch(uLooks, ivec2(2, person), 0).b);
-        float silver = mix(.026, .32, saltWhite);
-        float strand = min(1., beard * (.81 + .17 * full) + thick * (.21 + .08 * full) * point);
-        tint.r = mix(tint.r, strand, fade * edge);
-        stray *= 1. - .82 * fade * thick;
-        c *= 1. - thick * fade * (.067 + .112 * point) * vec3(1.12, .98, .83);
-        c += silver * thick * tips * fade * (.19 + .81 * width) * vec3(.96, .94, .91);
-        gFacing.xy += fade * thick * vec2((bristle - .5) * .16 * side, (stroke - .5) * .085);
+      // Unroll the jaw around the head and carry strokes round the
+      // underside of the chin. In a frontal projection one whisker
+      // used to stretch into a dark line under the chin in profile.
+      float beard = smoothstep(9., 37., -face.y) * edge;
+      if (beard > 0. && tint.r > .002 && pixel < .00245) {
+        float z = 1000. * (vRest.z - gOrigin.y);
+        float arc = 76. * atan(face.x, z + 7.);
+        float under = smoothstep(87., 123., -face.y);
+        float jaw = face.y + .69 * min(0., z - 69.) * under;
+        float upper = 1. - smoothstep(60., 74., -face.y);
+        float flow = (.43 * upper + .09) * smoothstep(1., 18., face.x);
+        float curl = .45 * grain + .98 * mottle + .29 * bloom;
+        float along = arc + flow * clamp(face.y + 57., -24., 8.) + curl;
+        vec3 at = vec3(along, jaw + .17 * arc + .69 * grain, .67 * z + side);
+        float full = smoothstep(.16, .67, tint.r);
+        float coverage = min(1., tint.r * 6.);
+        float thin = 1. - smoothstep(.00031, .00125, pixel);
+        float fade = (1. - smoothstep(.00055, .00245, pixel)) * beard;
+        // Small groups of roots under shorter, finer tips. Preserve the
+        // mean coverage at the temple where the beard joins the hair.
+        float patchy = grainAt(at * vec3(.58, .39, .49) + salt.zxy) - .5;
+        float lock = grainAt(at * vec3(1.37, .68, .82) + salt.yxz + patchy) - .5;
+        float tip = grainAt(at * vec3(2.17, 1.19, 1.31) + salt + lock) - .5;
+        float hairs = .11 * patchy + .23 * lock + .31 * thin * tip;
+        float beardMix = tint.r + coverage * (hairs + .075 * full);
+        tint.r = mix(tint.r, clamp(beardMix, 0., .887), fade);
+        stray *= 1. - fade;
+        gOpen *= 1. - fade * (.066 * coverage + .14 * full);
+        c *= 1. - coverage * fade * (.109 + .091 * lock) * vec3(1.09, .98, .78);
+        // Greying bristles are strongest on the chin and beside the lips.
+        float silver = smoothstep(.033, .126, texelFetch(uLooks, ivec2(2, person), 0).b);
+        float tips = smoothstep(.22, .408, tip) * smoothstep(.03, .28, lock);
+        c += (silver * .164 + .021) * coverage * tips * fade * thin * vec3(.96, .94, .91);
+        gFacing.xy += fade * coverage * vec2(.142 * side * lock, .091 * tip);
       }
       // Eyebrows stand up near the bridge, run along the ridge, then bend
       // down towards the temple. The sheet gives each visitor a different

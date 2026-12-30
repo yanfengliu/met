@@ -4,7 +4,7 @@ import { blank } from './doing.js';
 import { expression, settleLids } from './expression.js';
 
 it('opens and closes the lips during a phrase, sampling only the speaker’s clip time', () => {
-  const d = blank(), out = new Float32Array(8);
+  const d = blank(), out = new Float32Array(16);
   function sample(ticks: number, talk = 0.85, blinkAt = ticks / 60): number {
     d.talk = talk;
     d.clip = ticks / 60;
@@ -25,7 +25,7 @@ it('opens and closes the lips during a phrase, sampling only the speaker’s cli
 });
 
 it('lifts the cheeks on individual phrases, more slowly than the jaw', () => {
-  const d = blank(), out = new Float32Array(8);
+  const d = blank(), out = new Float32Array(16);
   d.talk = 0.85;
   const smile = (i: number, tick: number): number => {
     d.clip = tick / 60;
@@ -42,7 +42,7 @@ it('lifts the cheeks on individual phrases, more slowly than the jaw', () => {
 });
 
 it('lets the upper lid follow a glance both ways, keeping a full blink', () => {
-  const out = new Float32Array(8);
+  const out = new Float32Array(16);
   const down = (id: number, y: number, blink = 0): number => {
     out[1] = y;
     out[2] = blink;
@@ -65,5 +65,83 @@ it('lets the upper lid follow a glance both ways, keeping a full blink', () => {
       expect(half).toBeLessThan(1);
       expect(down(id, y, 1)).toBe(1);
     }
+  }
+});
+
+it('closes quicker than it opens, varies the interval and sometimes stops partway', () => {
+  const d = blank(), out = new Float32Array(16);
+  const times: number[] = [];
+  let full = 0, partial = 0, count = 0;
+  for (const id of [1, 14, 31, 38, 42, 104]) {
+    const rate = 120;
+    const lid = (i: number): number => {
+      expression(out, 0, FACES.fine.face, 'woman', d, id, i / rate);
+      return out[2] ?? NaN;
+    };
+    const path = Array.from({ length: rate * 60 }, (_, i) => lid(i));
+    // Draw backwards in steps of four to replay a 30 Hz view.
+    for (let i = path.length - 4; i >= 0; i -= 4) {
+      if (lid(i) !== path[i]) throw Error('Replay moved a blink');
+    }
+    let start = -1, peak = 0, end = 0, depth = 0, last = -1;
+    for (const [i, v] of path.entries()) {
+      if (!(v >= 0 && v <= 1)) throw Error('Lid outside its travel');
+      if (v > 0) {
+        if (start < 0) start = i;
+        if (v > depth) peak = i;
+        if (v >= depth) end = i;
+        depth = Math.max(depth, v);
+      } else if (start >= 0) {
+        if (start > 0) {
+          // A full blink lasts closed for two frames or more at 120 Hz.
+          // The upstroke takes at least 50 ms longer than the downstroke.
+          if (depth === 1) {
+            expect(end - peak).toBeGreaterThanOrEqual(1);
+            full++;
+          }
+          if (depth < 0.9) partial++;
+          expect(i - end - (peak - start)).toBeGreaterThan(0.05 * rate);
+          if (last >= 0) times.push((start - last) / rate);
+          count++;
+        }
+        last = start;
+        start = -1;
+        depth = 0;
+      }
+    }
+  }
+  expect(full).toBeGreaterThan(count / 4);
+  expect(partial).toBeGreaterThan(count / 4);
+  expect(count / 6).toBeGreaterThan(10);
+  expect(count / 6).toBeLessThan(24);
+  expect(Math.min(...times)).toBeGreaterThan(0.32);
+  expect(Math.max(...times) - Math.min(...times)).toBeGreaterThan(2);
+});
+
+it('raises the brows for emphasis, relaxing them more slowly than the lips', () => {
+  const d = blank(), out = new Float32Array(16);
+  d.talk = 1;
+  const sample = (k: number, id: number): number => {
+    d.clip = k / 120;
+    expression(out, 0, FACES.even.face, 'man', d, id, d.clip);
+    const a = out[12] ?? NaN, b = out[13] ?? NaN;
+    if (Math.min(a, b) < 0 || Math.max(a, b) >= 4) throw Error('Brow out of range');
+    return (a + b) / 2;
+  };
+  for (const id of [14, 23, 31, 38, 105]) {
+    const samples = Array.from({ length: 1200 }, (_, k) => sample(k, id));
+    const peak = Math.max(...samples), at = samples.indexOf(peak);
+    expect(peak).toBeGreaterThan(1);
+    const earlier = samples.slice(0, at).lastIndexOf(0), later = samples.indexOf(0, at);
+    if (earlier >= 0 && later >= 0) {
+      expect(at - earlier).toBeGreaterThan(22);
+      expect(later - at).toBeGreaterThan(1.5 * (at - earlier));
+    }
+    for (let k = 1196; k >= 0; k -= 4) {
+      if (sample(k, id) !== samples[k]) throw Error('Brow moved on replay');
+    }
+    d.talk = 0;
+    expect(sample(at, id)).toBe(0);
+    d.talk = 1;
   }
 });
