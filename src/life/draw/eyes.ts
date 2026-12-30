@@ -84,17 +84,22 @@ export function writeEyes(out: Float32Array, at: number, bones: Float32Array, ro
 
 /** Correct the last few degrees to the face after both bodies have leaned and turned. The pose still decides whether to look across at all. */
 export function meetEyes(bones: Float32Array, at: number, row: number, figure: FigureName, other: number, listener: FigureName): void {
-  const a = row + B.head * 12, b = other + B.head * 12, from = frames[figure].mid, to = frames[listener].mid;
-  const x = coord(bones, b, to) - coord(bones, a, from);
-  const y = coord(bones, b + 4, to) - coord(bones, a + 4, from);
-  const z = coord(bones, b + 8, to) - coord(bones, a + 8, from);
+  const b = other + B.head * 12, to = frames[listener].mid;
+  meetPoint(bones, at, row, figure, coord(bones, b, to), coord(bones, b + 4, to), coord(bones, b + 8, to), 1);
+}
+
+function meetPoint(bones: Float32Array, at: number, row: number, figure: FigureName, tx: number, ty: number, tz: number, share: number): void {
+  const a = row + B.head * 12, from = frames[figure].mid;
+  const x = tx - coord(bones, a, from);
+  const y = ty - coord(bones, a + 4, from);
+  const z = tz - coord(bones, a + 8, from);
   const distance = Math.sqrt(x * x + y * y + z * z);
   if (distance < 0.15) return;
   const dx = bones[a + 2] ?? 0, dy = bones[a + 6] ?? 0, dz = bones[a + 10] ?? 0;
   const ahead = (dx * x + dy * y + dz * z) / Math.max(1e-6, distance * Math.sqrt(dx * dx + dy * dy + dz * dz));
   const k = limit((ahead - 0.54) / 0.29, 0, 1);
   if (k === 0) return;
-  const weight = k * k * (3 - 2 * k), [across, up, mm] = aim(bones, a, x, y, z);
+  const weight = share * k * k * (3 - 2 * k), [across, up, mm] = aim(bones, a, x, y, z);
   const u = bones[at] ?? 0, v = bones[at + 1] ?? 0;
   bones[at] = u + weight * (limit(across, -4.6, 4.6) - u);
   bones[at + 1] = v + weight * (limit(up, -4.1, 3.5) - v);
@@ -108,6 +113,15 @@ export function meetEyes(bones: Float32Array, at: number, row: number, figure: F
  * current pose, independent of how many pictures the display has drawn.
  */
 export function follow(bones: Float32Array, p: Person, rigs: readonly Rig[], seen: Uint8Array, share: number): void {
+  companion(bones, p, rigs, seen, share);
+  const amount = p.noticing(share), rig = rigs[p.id];
+  if (!rig || amount <= 0) return;
+  const { watched: a, watching: b } = p, row = p.id * ROW;
+  meetPoint(bones, row + LIVE * 4, row, rig.figure.name,
+    a.x + share * (b.x - a.x), a.y + share * (b.y - a.y), a.z + share * (b.z - a.z), amount);
+}
+
+function companion(bones: Float32Array, p: Person, rigs: readonly Rig[], seen: Uint8Array, share: number): void {
   const { now, was, id } = p, r = rigs[id], start = F.partner;
   if (!r) return;
   const row = id * ROW, live = row + LIVE * 4, first = now[start] ?? 0;

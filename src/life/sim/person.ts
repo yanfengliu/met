@@ -126,6 +126,14 @@ export class Person implements Mover {
   /** Seconds a passing visitor is looked at. */
   glance = 0;
   glanced = false;
+  /** A walker the eyes are following, as sampled by Meeting. Hold the last
+   * point as the head returns. Keep these samples out of the body tracks. */
+  readonly watching = { x: 0, y: 0, z: 0, amount: 0 };
+  readonly watched = { ...this.watching };
+
+  noticing(share: number): number {
+    return ease(this.watched.amount + share * (this.watching.amount - this.watched.amount));
+  }
   /** Two arm positions, one fading into the other, and what the arms should be doing. */
   stanceA: Stance | undefined;
   stanceB: Stance | undefined;
@@ -189,6 +197,8 @@ export class Person implements Mover {
     this.shiftTo = lean + 0.35 * (Math.sign(lean) - lean);
     this.see = this.stanceA = this.stanceB = this.arms = undefined;
     this.holdA = this.holdB = this.talk = this.glance = this.until = 0;
+    this.watching.x = this.watching.y = this.watching.z = this.watching.amount = 0;
+    Object.assign(this.watched, this.watching);
     this.clip = 60 * chance();
     this.who = this.pass = -1;
     this.now.fill(0, F.partner);

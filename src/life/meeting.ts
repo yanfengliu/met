@@ -15,7 +15,7 @@ const PUT = 12;
 export class Meeting {
   /** The visitor as the crowd last met them. */
   who: Visitor | undefined;
-  private readonly going = { x: 0, z: 0, vx: 0, vz: 0, floor: OUTSIDE };
+  private readonly going = { x: 0, y: 0, z: 0, vx: 0, vz: 0, floor: OUTSIDE };
   private x = Infinity;
   private z = 0;
   private at = 0;
@@ -39,6 +39,7 @@ export class Meeting {
     going.vz = put ? 0 : going.vz + (dz - going.vz) * k;
     this.at = ticks;
     this.x = going.x = x;
+    going.y = y;
     this.z = going.z = z;
     going.floor = z < SCREEN_Z ? HALL : OUTSIDE;
     const inside = going.floor === HALL ? Math.abs(x) < 36 && z > -38 : Math.abs(x) < 110 && z < 32, over = y - (this.plan.floors[going.floor]?.height(x, z) ?? 0);

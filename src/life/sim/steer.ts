@@ -9,6 +9,8 @@ import type { Floor } from './floor.js';
 
 export interface Visitor {
   readonly x: number;
+  /** Recorded eye height in world coordinates. A path given in plan alone omits it. */
+  readonly y?: number;
   readonly z: number;
   readonly vx: number;
   readonly vz: number;

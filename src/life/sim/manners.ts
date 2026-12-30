@@ -62,10 +62,12 @@ export function carry(p: Person, people: readonly Person[], visitor: Visitor | u
   const ahead = p.going ? -0.07 : -0.04;
   let yaw = 0, pitch = ahead;
   let tx = 0, ty = 0, tz = 0, aims = false;
+  let notice = false;
   const friend = p.who >= 0 ? people[p.who] : undefined;
   if (p.glance > 0 && visitor !== undefined) {
     tx = visitor.x;
-    ty = p.y + 1.6;
+    ty = visitor.y ?? p.y + 1.6;
+    notice = visitor.y !== undefined;
     tz = visitor.z;
     aims = true;
   } else if (down) {
@@ -97,7 +99,23 @@ export function carry(p: Person, people: readonly Person[], visitor: Visitor | u
     yaw = wrap(Math.atan2(dx, dz) - p.yaw);
     pitch = Math.atan2(ty - eye, Math.max(0.3, Math.sqrt(dx * dx + dz * dz)));
     // Neighbours on one tread can sit slightly behind one another. Let the shoulders help turn to a companion.
-    if (Math.abs(yaw) > (beside ? 2 : 1.75)) [yaw, pitch] = [0, ahead];
+    if (Math.abs(yaw) > (beside ? 2 : 1.75)) {
+      [yaw, pitch] = [0, ahead];
+      notice = false;
+    }
+  }
+  // Use the same sampled eye across the turn of the head and the last
+  // few degrees of the pupils. Never refer to the live camera on hold.
+  const { watched, watching } = p;
+  if (notice || watching.amount > 0 || watched.amount > 0) {
+    Object.assign(watched, watching);
+    if (notice) {
+      watching.x = tx;
+      watching.y = ty;
+      watching.z = tz;
+      if (watched.amount === 0) Object.assign(watched, watching);
+    }
+    watching.amount = Math.max(0, Math.min(1, watched.amount + (notice ? 1 : -1) / 16));
   }
   const turn = beside ? 1.75 : 1.1;
   const headYaw = Math.max(-turn, Math.min(turn, yaw * (beside ? 0.875 : 0.84))), headPitch = Math.max(-0.68, Math.min(0.62, pitch * 0.86));
