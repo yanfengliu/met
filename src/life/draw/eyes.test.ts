@@ -217,3 +217,24 @@ it('blends a near gaze toward a face without dropping convergence at the edge of
   expect(trace.at(-1)).toBeCloseTo(12 * 0.0315 / separation);
   for (let k = 1; k < trace.length; k++) expect(Math.abs((trace[k] ?? 0) - (trace[k - 1] ?? 0))).toBeLessThan(0.025);
 });
+
+it('follows a companion through a side glance even with a narrow or broad skull', () => {
+  const at = 2 * SKIN, first = B.head * 12, second = SKIN + first;
+  for (const [x, z] of [[0.925, 1.035], [1.076, 0.98]] as const) for (const side of [-1, 1]) {
+    const data = new Float32Array(at + 8);
+    for (const a of [first, second]) {
+      data[a] = x;
+      data[a + 5] = 1;
+      data[a + 10] = z;
+    }
+    const aim = new Vector3(0.23 * side, -0.11, 0.76);
+    data[second + 3] = aim.x;
+    data[second + 7] = aim.y;
+    data[second + 11] = aim.z;
+    meetEyes(data, at, 0, 'man', SKIN, 'man');
+    const u = (data[at] ?? 0) / 12, v = (data[at + 1] ?? 0) / 12;
+    const ray = new Vector3(u, v, Math.sqrt(1 - u * u - v * v)).transformDirection(matrix(data, B.head));
+    expect(ray.angleTo(aim)).toBeLessThan(1e-5);
+    expect(data[at + 4]).toBeCloseTo((12 * 0.0315) / Math.hypot(aim.x / x, aim.y, aim.z / z), 5);
+  }
+});

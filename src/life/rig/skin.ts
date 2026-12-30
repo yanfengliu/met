@@ -14,6 +14,8 @@ export interface Build {
   readonly deep: number;
   readonly limb: number;
   readonly head: number;
+  /** Breadth and depth of the skull relative to its height. */
+  readonly skull?: readonly [number, number];
   readonly legs: number;
   readonly shoulders: number;
   /** The cloth between the forearms when they fold. */
@@ -233,8 +235,11 @@ const size: [number, number, number] = [1, 1, 1];
 /** Scale across, along and front to back, in the build pose's axes: people differ in girth more than in length. */
 function girth(b: number, g: Build): readonly [number, number, number] {
   const j = sourceOf(b), s = g.size;
-  if (j === B.head) size[0] = size[1] = size[2] = s * g.head;
-  else if (j === B.neck) {
+  if (j === B.head) {
+    size[1] = s * g.head;
+    size[0] = size[1] * (g.skull?.[0] ?? 1);
+    size[2] = size[1] * (g.skull?.[1] ?? 1);
+  } else if (j === B.neck) {
     size[0] = size[2] = s * (g.head + g.limb) * 0.5;
     size[1] = s * (1 + g.head) * 0.5;
   } else if (isLeg(j)) {

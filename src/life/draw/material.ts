@@ -7,6 +7,7 @@ import type { DataArrayTexture, DataTexture, WebGLProgramParametersWithUniforms 
 import { cornered } from '../../planting/corner-share.js';
 import { SKIN } from '../rig/skin.js';
 import { glsl } from './glsl.js';
+import { CHEEK, LIPS } from './lips.js';
 import { SHADE } from './shade.js';
 import { SLOT } from './slots.js';
 import { COAT, EDGE, FRAGMENT, IN_THE_AIR, KEPT, LIT, PARTLY, SURFACE } from './surface-shader.js';
@@ -15,7 +16,7 @@ import { COAT, EDGE, FRAGMENT, IN_THE_AIR, KEPT, LIT, PARTLY, SURFACE } from './
 export const PARTS = 10;
 /** The texel after a person's bones: where the eyes turn (millimetres to the left and up), how far the lids are down, and how much of the person is there at all. */
 export const LIVE = SKIN / 4;
-/** A second texel holds the eyes' convergence, the opening of the jaw, the smile and the height of the mouth. A third records nearby shoulders, followed by the rods that throw shade (./shade.ts). */
+/** A second texel holds the eyes' convergence, the opening of the jaw, the smile and the height and width of the mouth. A third records nearby shoulders, followed by the rods that throw shade (./shade.ts). */
 export const RODS = LIVE + 3;
 export const ROW = (RODS + SHADE) * 4;
 /** Share of the page's own corner shading (src/viewer/contact-shading.ts) that the visitors take: their sheets already hold what folds and limbs keep out, and it cannot tell a shallow fold from a corner. */
@@ -52,25 +53,48 @@ mat4 bend(int person) {
   return m;
 }
 int whose() { return int(getIndirectIndex(gl_DrawID) + 0.5) / EACH; }
+${LIPS}
 // In both the visible mesh and its shadow, the chin follows the lower lip. Positions are in the build pose.
 vec3 speaking(vec3 p, int person, vec4 kind) {
   #if EACH != 1
   if (kind.x == ${SLOT.skin.toFixed(1)} && kind.w > .5 && kind.w < 2.5 && p.z > .04 && abs(p.x) < .063) {
     vec4 face = texelFetch(uBones, ivec2(${LIVE + 1}, person), 0);
-    vec2 q = vec2(abs(p.x), p.y - face.w) * 1000.;
+    vec2 mouth = lipFrame(face.w);
+    vec2 q = vec2(abs(p.x), p.y - mouth.y) * 1000.;
     float front = smoothstep(.041, .068, p.z);
-    float lower = (1. - smoothstep(-.004, .003, p.y - face.w)) * smoothstep(-66., -32., q.y) * (1. - smoothstep(13., 49., q.x));
-    float jaw = front * face.y * lower;
+    // Keep the full breadth of the chin. Only the lower lip narrows to meet the upper one.
+    float chin = 1. - smoothstep(13., 49., q.x);
+    float span = mix(chin, partLips(q.x * mouth.x), smoothstep(-24., -6., q.y));
+    float lower = (1. - smoothstep(-4., 3., q.y)) * smoothstep(-66., -32., q.y);
+    float jaw = front * face.y * lower * span;
     float cheek = front * face.z * smoothstep(7., 25., q.x) * (1. - smoothstep(31., 58., q.x)) * (1. - smoothstep(7., 37., abs(q.y - 4.)));
     // One corner of a smile leads the other. The lift fades up toward the lower lid.
     float side = sign(p.x) * (fract(float(person + 1) * .618034) - .5);
-    float lift = front * face.z * smoothstep(11., 29., q.x) * (1. - smoothstep(37., 56., q.x)) * smoothstep(5., 32., q.y) * (1. - smoothstep(34., 65., q.y));
-    p.y += (.0048 + .0022 * side) * cheek + .0026 * lift - .0064 * jaw;
-    p.x += sign(p.x) * (.0018 * cheek + .0005 * lift);
-    p.z += .0013 * lift - .0019 * jaw - .0008 * cheek;
+    // Leave room above the gathering cheek for the lower wire of a pair of glasses.
+    float support = mix(face.z, min(${CHEEK.rest}, face.z), .9 * smoothstep(28., 40., q.y));
+    float lift = front * support * smoothstep(11., 29., q.x) * (1. - smoothstep(37., 56., q.x)) * smoothstep(5., 32., q.y) * (1. - smoothstep(34., 65., q.y));
+    // Pull the corners out and up. The pad above each one rolls forward
+    // below the rim of the eye. Neither motion stretches the central slit.
+    float grin = front * smileLift(face.z);
+    vec2 at = vec2(q.x * mouth.x - 26., q.y) / vec2(13., 16.);
+    float corner = grin * (1. - smoothstep(0., 1., dot(at, at)));
+    float roundness = grin * cheekPad(q).z;
+    p.y += (.0048 + .0022 * side) * cheek + .0026 * lift - .0064 * jaw + .00084 * corner + .00074 * roundness;
+    p.x += sign(p.x) * (.0018 * cheek + .0005 * lift + .00066 * corner);
+    p.z += .0013 * lift - .0019 * jaw - .0008 * cheek + .001 * roundness;
   }
   #endif
   return p;
+}
+`;
+
+// The two directions along the surface follow the bones. Their cross product follows
+// the normal even where a head grows wider or a sleeve is squeezed at the elbow.
+// Retain vTurn itself for hair tangents and for bringing light into the eye's frame.
+const FACING = glsl`
+vec3 faceNormal(mat3 m, vec3 n) {
+  vec3 v = cross(m[1], m[2]) * n.x + cross(m[2], m[0]) * n.y + cross(m[0], m[1]) * n.z;
+  return dot(v, v) > 1e-10 ? v : m * n;
 }
 `;
 
@@ -91,12 +115,12 @@ export function visitorMaterial(tables: Tables, hair: boolean): MeshStandardMate
     bend(shader, tables);
     Object.assign(shader.uniforms, { uLooks: tables.looks, uFacing: tables.facing, uTint: tables.tint });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 aChart;\nattribute vec4 aKind;\nvarying mat3 vTurn;\nvarying vec2 vChart;\nvarying vec3 vRest;\nflat varying ivec4 vKind;\nflat varying vec4 vLive;\nvarying float vShade;')
+      .replace('#include <common>', '#include <common>\nattribute vec2 aChart;\nattribute vec4 aKind;\nvarying mat3 vTurn;\nvarying vec2 vChart;\nvarying vec3 vRest;\nflat varying ivec4 vKind;\nflat varying vec4 vLive;\nvarying float vShade;\n' + FACING)
       .replace('#include <beginnormal_vertex>', glsl`
         int person = whose();
         mat4 bones = bend(person);
         vTurn = mat3(bones);
-        vec3 objectNormal = vTurn * normal;
+        vec3 objectNormal = faceNormal(vTurn, normal);
         vChart = aChart;
         vRest = position;
         vShade = aKind.z / 255.;
@@ -111,12 +135,12 @@ export function visitorMaterial(tables: Tables, hair: boolean): MeshStandardMate
           }
         #endif`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${FRAGMENT(RODS)}`)
+      .replace('#include <common>', `#include <common>\n${FACING}\n${FRAGMENT(RODS)}`)
       .replace('#include <lights_pars_begin>', `#include <lights_pars_begin>\n${IN_THE_AIR}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${SURFACE}`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
       .replace('#include <normal_fragment_maps>', `
-        if (vKind.z == 1 || vKind.z == 2) normal = normalize((viewMatrix * vec4(vTurn * (gFacing + gComb), 0.)).xyz) * faceDirection;
+        if (vKind.z == 1 || vKind.z == 2) normal = normalize((viewMatrix * vec4(faceNormal(vTurn, gFacing + gComb), 0.)).xyz) * faceDirection;
         #ifdef HAIR
           // A head of hair is full and no shell: what one sees of its inside is lit as its outside is.
           normal *= faceDirection;

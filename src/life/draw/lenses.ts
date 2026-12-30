@@ -10,7 +10,7 @@ export const CLEAR = glsl`
         // From the centre between the pupils, relative to the front of the bridge. Same bow as wear/hats.ts.
         float mm = ${EYE_X.toFixed(1)} / eyes.w;
         vec3 q = vec3(vRest.x * mm, place.y, (vRest.z - lens.z) * mm);
-        vec3 v = normalize((vec4(vViewPosition, 0.) * viewMatrix).xyz * vTurn);
+        vec3 v = normalize(faceNormal(transpose(vTurn), (vec4(vViewPosition, 0.) * viewMatrix).xyz));
         float side = sign(q.x);
         q.x *= side;
         v.x *= side;
@@ -29,7 +29,7 @@ export const CLEAR = glsl`
           float cover = 1. - smoothstep(.91 - band, .99 + band, edge.x + edge.y);
           float rise = 2. * at.y / lens.y;
           vec3 n = vec3(side * (.007 * (q.x + t * v.x) + (2. * at.x - 1.6 * rise) / lens.x), rise - .06, 1.);
-          gLens = vec4(normalize(vTurn * n), cover * smoothstep(.13, .48, b) * (1. - smoothstep(.005, .009, pixel)));
+          gLens = vec4(normalize(faceNormal(vTurn, n)), cover * smoothstep(.13, .48, b) * (1. - smoothstep(.005, .009, pixel)));
         }
       }
     }

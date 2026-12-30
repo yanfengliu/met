@@ -34,7 +34,7 @@ export interface Girths {
 }
 
 /** Millimetres from between the pupils: how high and how far ahead the middle of a brim is, its reach and its rise (../wear/hats.ts). A cap's visor is a disc whose hind half is in the cap. */
-const BRIMS: Readonly<Record<string, readonly [up: number, ahead: number, reach: number, rise: number]>> = { cap: [42, 98, 80, -0.05], bucket: [8, -20, 155, 0.11], sun: [15, -20, 203, 0.12] };
+const BRIMS: Readonly<Record<string, readonly [up: number, ahead: number, reach: number, rise: number]>> = { cap: [42, 81, 80, -0.05], bucket: [8, -20, 155, 0.11], sun: [15, -20, 203, 0.12] };
 
 export function girthsOf(g: Guise): Girths {
   const { body } = figureOf(FACES[g.face].figure), man = body.figure.name === 'man', k = man ? 1 : 0.9, { size, limb } = g.build;
@@ -44,12 +44,14 @@ export function girthsOf(g: Guise): Girths {
   const r = (bare: number, cloth: number): number => (bare * k * limb + cloth) * size;
   const hat = g.parts.find((p) => p.startsWith('hat.'))?.split('.')[1] ?? '', brim = BRIMS[hat];
   const { eyes, scale } = headFrame(body), joint = bound(body.figure).p[B.head] ?? [0, 0, 0], mm = scale / 1000, h = size * g.build.head;
+  // A visor reaches forward. The broad circular brims take a radius midway between the two axes.
+  const [across, ahead] = g.build.skull ?? [1, 1], reach = hat === 'cap' ? ahead : (across + ahead) * 0.5;
   return {
     trunk: (thick ? 0.028 : shirt ? 0.018 : 0.01) * size,
     upper: r(0.05, sleeve), fore: r(0.042, sleeve), wrist: r(0.028, thick ? 0.012 : 0),
     thigh: r(0.092, skirt ? 0.03 : wide ? 0.014 : 0.006), knee: r(0.06, wide ? 0.03 : 0.007),
     shin: r(0.052, wide ? 0.035 : trousers ? 0.012 : 0), ankle: r(0.037, wide ? 0.05 : trousers ? 0.024 : 0.004),
-    ...(brim === undefined ? {} : { brim: { at: [0, (eyes[1] + brim[0] * mm - joint[1]) * h, (eyes[2] + brim[1] * mm - joint[2]) * h] as const, reach: brim[2] * mm * h, rise: brim[3] } }),
+    ...(brim === undefined ? {} : { brim: { at: [0, (eyes[1] + brim[0] * mm - joint[1]) * h, (eyes[2] + brim[1] * mm - joint[2]) * h * ahead] as const, reach: brim[2] * mm * h * reach, rise: brim[3] / ahead } }),
   };
 }
 
@@ -112,10 +114,11 @@ export function writeShade(rig: Rig, { build }: Guise, g: Girths, out: Float32Ar
     out[o + 3] = thick;
     o += 4;
   };
-  put(B.head, 0, 0.098 * h, 0.004 * h, 0.088 * h);
+  const depth = h * (build.skull?.[1] ?? 1), radius = 0.5 * (h * (build.skull?.[0] ?? 1) + depth);
+  put(B.head, 0, 0.098 * h, 0.004 * depth, 0.088 * radius);
   // The lower end is the chin: a place under its middle is the head's dark side.
-  put(B.head, 0, -0.018 * h, 0.055 * h, 0.044 * h);
-  put(B.head, 0, -0.02 * h, 0.004 * h, 0.05 * h);
+  put(B.head, 0, -0.018 * h, 0.055 * depth, 0.044 * radius);
+  put(B.head, 0, -0.02 * h, 0.004 * depth, 0.05 * radius);
   put(B.neck, 0, 0, 0.01 * h, 0.054 * h);
   const across = man ? [0.066, 0.062] as const : [0.07, 0.05] as const, stout = (0.5 * (wide + deep)) * size;
   for (const s of [1, -1]) {

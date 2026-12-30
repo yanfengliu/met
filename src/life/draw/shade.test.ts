@@ -1,6 +1,12 @@
 import { expect, it } from 'vitest';
 import { F, FIELDS } from '../sim/person.js';
-import { writeNeighbours } from './shade.js';
+import { headFrame } from '../body/head.js';
+import { FACES } from '../cast/faces.js';
+import { B } from '../rig/skeleton.js';
+import { figureOf } from '../wear/figures.js';
+import { hatPart } from '../wear/hats.js';
+import { company } from '../cast/company.js';
+import { girthsOf, writeNeighbours } from './shade.js';
 
 function history(x: number, z: number, sit = 0) {
   const v = new Float64Array(FIELDS);
@@ -43,4 +49,36 @@ it('leaves the plaza unchanged and crosses the doors smoothly', () => {
   const onSteps = body(1, 7);
   writeNeighbours([onSteps, body(1, 7.6)], onSteps, 0, out, 0);
   expect(Array.from(out)).toEqual([0, 0, 0, 0]);
+});
+
+it('keeps the shade of a cap under its visor when skull depth changes', () => {
+  const g = company().members.find(({ wearing }) => wearing.hat?.[0] === 'cap')?.guise;
+  if (!g) throw new Error('Nobody in a cap');
+  const tip = (depth: number): number => {
+    const build = { ...g.build, skull: [1, depth] as const };
+    const visor = girthsOf({ ...g, build }).brim;
+    if (!visor) throw new Error('Missing visor');
+    return visor.at[2] + visor.reach;
+  };
+  expect(tip(1.06)).toBeCloseTo(1.06 * tip(1), 5);
+  expect(tip(0.94)).toBeCloseTo(0.94 * tip(1), 5);
+});
+
+it('puts the front of the cap shadow on the actual lip of each visor', () => {
+  let count = 0;
+  for (const { guise: g, wearing } of company().members) {
+    if (wearing.hat?.[0] !== 'cap') continue;
+    const { figure, face } = FACES[g.face], { body } = figureOf(figure);
+    const { eyes, scale } = headFrame(body), head = body.joints.p[B.head];
+    const cap = hatPart('cap', face, eyes, scale)[0], brim = girthsOf(g).brim;
+    if (!cap || !head || !brim) throw new Error('Missing cap or joint');
+    let z = -Infinity;
+    for (let i = 2; i < cap.position.length; i += 3) z = Math.max(z, cap.position[i] ?? NaN);
+    const lip = (z - head[2]) * g.build.size * g.build.head * (g.build.skull?.[1] ?? 1);
+    const shadow = brim.at[2] + brim.reach / Math.hypot(1, brim.rise);
+    // Even the centre of the soft edge should be within the thickness of the visor.
+    expect(Math.abs(shadow - lip)).toBeLessThan(0.0022);
+    count++;
+  }
+  expect(count).toBeGreaterThan(0);
 });

@@ -148,12 +148,19 @@ export type { GlassesName } from './rims.js';
 export function glassesPart(name: GlassesName, face: Face, eyes: V3, scale: number): Mesh[] {
   const k = scale / 1000, metres = (p: V3): V3 => [p[0] * k + eyes[0], p[1] * k + eyes[1], p[2] * k + eyes[2]];
   const { wide, tall, middle, front, power } = rimFit(name, face), thin = name === 'dark' ? 1.9 : 1.5;
-  /** The rims lie on a shallow bow round the face. */
-  const bow = (x: number, y: number): V3 => [x, y - 2, front - 0.0035 * x * x + 0.06 * (y - 2)];
+  /** The rims lie on a shallow bow round the face. The coarsest nose has
+   * one broad plane from bridge to cheek. Ease the lower inside corner
+   * of each dark lens and its wire forward together to clear that plane.
+   * Keep the smooth lens normals, the bridge contact and the silhouette. */
+  const bow = (x: number, y: number, n = 0): V3 => {
+    const inside = name === 'dark' && Math.abs(x) < middle - wide / 2 && y < -tall / 2;
+    const lift = n === 8 ? 2.54 : 0.32;
+    return [x, y - 2, front - 0.0035 * x * x + 0.06 * (y - 2) + (inside ? lift : 0)];
+  };
   const rim = (side: number, grow: number, n: number): V3[] => Array.from({ length: n }, (_, j) => {
     const t = (j / n) * 2 * Math.PI, c = Math.cos(t), s = Math.sin(t), r = (Math.abs(c) ** power + Math.abs(s) ** power) ** (-1 / power);
     // Lower toward the cheek, higher at the temple.
-    return bow(side * (middle + (wide + grow) * c * r), (tall + grow) * s * r + 1.6 * c * r);
+    return bow(side * (middle + (wide + grow) * c * r), (tall + grow) * s * r + 1.6 * c * r, n);
   });
   return [1, 2, 4].map((every) => {
     const out = new MeshBuilder(), n = every === 1 ? 24 : every === 2 ? 16 : 8, sides = every === 1 ? 5 : 3, how = { slot: SLOT.glass, sheet: 0, hold: () => HEAD, shade: () => 1 };
@@ -168,7 +175,7 @@ export function glassesPart(name: GlassesName, face: Face, eyes: V3, scale: numb
         const centre = side * middle, edge = rim(side, 0, n);
         if (side < 0) edge.reverse();
         const lens = (x: number, y: number, radius: number): number => {
-          const z = bow(x, y)[2] + 1.5 * (1 - radius * radius);
+          const z = bow(x, y, n)[2] + 1.5 * (1 - radius * radius);
           const normal = unit([0.007 * x + 3 * (x - centre) / (wide * wide), -0.06 + 3 * y / (tall * tall), 1]);
           return out.vertex(metres([x, y - 2, z]), normal, HEAD, SLOT.glass, 0, undefined, 1, 3);
         };

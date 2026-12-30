@@ -1,11 +1,12 @@
 /** A talking visitor's jaw and cheeks use the same clip clock as the upper body. No state is advanced by drawing. */
 import { SHORT } from '../body/face.js';
 import type { Face } from '../body/face.js';
-import { lipHeight } from '../body/features.js';
+import { lipHeight, step } from '../body/features.js';
 import { headFrame } from '../body/head.js';
 import type { Doing } from '../rig/pose.js';
 import { figureOf } from '../wear/figures.js';
 import type { FigureName } from '../wear/figures.js';
+import { CHEEK, mouthCode } from './lips.js';
 
 /** A number from 0 to 1 for a person, and which one. */
 export const own = (i: number, which: number): number => {
@@ -21,7 +22,7 @@ function lids(i: number, time: number): number {
   return t < 0.17 ? Math.sin((t / 0.17) * Math.PI) : 0;
 }
 
-/** The live face row ends with the jaw opening, corner lift and line of the mouth in the build pose.
+/** The live face row ends with the jaw opening, corner lift, height and width of the mouth in the build pose.
  * Visitors form short phrases with quiet intervals. The rhythm is a visual estimate, with no soundtrack.
  */
 export function expression(out: Float32Array, live: number, face: Face, figure: FigureName, d: Doing, i: number, time: number): void {
@@ -37,7 +38,8 @@ export function expression(out: Float32Array, live: number, face: Face, figure: 
   out[live + 2] = lids(i, time);
   out[live + 5] = syllable;
   out[live + 6] = Math.min(1, smile);
-  out[live + 7] = eyes[1] + 0.001 * scale * lipHeight(face) * (1 - SHORT * face.young);
+  const height = eyes[1] + 0.001 * scale * lipHeight(face) * (1 - SHORT * face.young);
+  out[live + 7] = mouthCode(height, face.mouthWide * scale);
 }
 
 /** Once per fresh pose, after looking at a companion. An upward glance lifts
@@ -46,7 +48,8 @@ export function expression(out: Float32Array, live: number, face: Face, figure: 
  */
 export function settleLids(out: Float32Array, live: number, id: number): void {
   const y = out[live + 1] ?? 0, blink = out[live + 2] ?? 0, smile = out[live + 6] ?? 0;
-  const rest = 0.105 + 0.103 * (id * 0.618 % 1) + 0.044 * smile;
+  // As the lower lid gathers, relax the upper one another third of a millimetre.
+  const rest = 0.105 + 0.103 * (id * 0.618 % 1) + 0.044 * smile + 0.037 * step(CHEEK.rest, CHEEK.peak, smile);
   const down = Math.max(0.025, rest - (y > 0 ? 0.048 : 0.063) * y);
   out[live + 2] = down + blink * (1 - down);
 }

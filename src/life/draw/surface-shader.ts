@@ -2,15 +2,18 @@
  * What skin, hair and cloth show and how they take the light, for the fragment shaders of ./material.ts. three's standard material does the rest.
  * Skin lets light through its upper layer: red comes back out of the shade beside a lit place. Hair is a sheaf of glossy threads and shines along rings round the head. Cloth is made of yarns that differ, with loose fibres on it.
  */
-import { EYE_HALF, EYE_X } from '../body/features.js';
+import { EYE_HALF } from '../body/features.js';
 import { STUFF } from '../cast/guise.js';
 import { DOME, IRIS, LASHES } from './cornea.js';
 import { glsl } from './glsl.js';
 import { COMPLEXION } from './complexion.js';
 import { CLEAR, LENS } from './lenses.js';
+import { LIPS } from './lips.js';
 import { PHONE } from './phone.js';
+import { PROFILE } from './profile.js';
 import { SHADE, shadeShader } from './shade.js';
 import { SLOT, SLOTS } from './slots.js';
+import { WINDOW_LIGHT } from './window-light.js';
 
 /** What is left of the light among people, for what faces down and for what faces level, at the knee and at the eye. See `IN_THE_AIR`. */
 const HALL = { down: 0.22, knee: 0.22, eye: 0.28 } as const, OPEN = { down: 0.35, knee: 0.42, eye: 0.63 } as const, OUTSIDE = { down: 0.4, knee: 0.5, eye: 0.72 } as const;
@@ -28,6 +31,7 @@ bool away(float there) {
 
 /** `rods`: the texel in a person's row where what throws shade begins. */
 export const FRAGMENT = (rods: number): string => glsl`
+${LIPS}
 uniform highp sampler2D uLooks;
 const int EXPRESSION = ${rods - 2};
 const int NEIGHBOURS = ${rods - 1};
@@ -40,8 +44,10 @@ varying vec3 vRest;
 flat varying ivec4 vKind;
 flat varying vec4 vLive;
 varying float vShade;
+vec4 gOrigin;
 vec4 gLens;
 float gLensBand;
+float gFootprint;
 float gOpen;
 float gRough;
 vec3 gFacing;
@@ -71,20 +77,20 @@ float grainAt(vec3 p) {
   return mix(mix(z.x, z.y, f.x), mix(z.z, z.w, f.x), f.y);
 }
 // Which way the same rises, and how high it is there.
-vec4 riseAt(vec3 p) {
+vec4 riseAt(vec3 p, float stepZ) {
   vec3 i = floor(p), f = fract(p), u = f * f * (3. - 2. * f);
-  vec4 k = vec4(0., 1., 57., 58.) + dot(i, vec3(1., 57., 113.));
-  vec4 a = fract(sin(k) * 43758.5453), b = fract(sin(k + 113.) * 43758.5453);
+  vec4 k = vec4(0., 1., 57., 58.) + dot(i, vec3(1., 57., stepZ));
+  vec4 a = fract(sin(k) * 43758.5453), b = fract(sin(k + stepZ) * 43758.5453);
   vec4 z = mix(a, b, u.z), dz = b - a;
   vec2 y = mix(z.xz, z.yw, u.x), dx = z.yw - z.xz, dy = mix(dz.xz, dz.yw, u.x);
   return vec4(6. * f * (1. - f) * vec3(mix(dx.x, dx.y, u.y), y.y - y.x, mix(dy.x, dy.y, u.y)), mix(y.x, y.y, u.y));
 }
 // How steep a cloth is where it creases along d, by a pattern whose creases are one unit wide and seven long: only what rises highest shows, so they lie apart.
 vec3 creaseAlong(vec3 p, vec3 d) {
-  vec4 rise = riseAt(p - .86 * d * dot(p, d));
+  vec4 rise = riseAt(p - .86 * d * dot(p, d), 113.);
   return (rise.xyz - .86 * d * dot(rise.xyz, d)) * 3. * rise.w * rise.w;
 }
-${PARTLY}${shadeShader(rods)}`;
+${PROFILE}${PARTLY}${shadeShader(rods)}`;
 
 /**
  * The page's traced light (src/viewer/light/field-shader.ts) looks for its probes on the side a surface faces, as walls and floors need it: the back of someone who sits on the steps
@@ -151,8 +157,10 @@ export const SURFACE = glsl`
   float lidFilter = clamp(fwidth(tint.b), .05, .5);
   // Metres a pixel covers here. What is finer than a pixel is left out, whatever the distance.
   float pixel = length(vec2(length(dx), length(dy)));
+  gOrigin = vec4(0.);
   gLens = vec4(0.);
   gLensBand = min(.14, pixel * 7.);
+  gFootprint = pixel;
   #define GRAIN(at, wide) ((grainAt(at) - .5) * (1. - smoothstep(.35, .9, pixel / (wide))))
 #ifdef HAIR
   // On the surface, straight across the sheet's height: across the strands; and along its height: from root to end.
@@ -214,17 +222,27 @@ export const SURFACE = glsl`
     if (drawn && vRest.z > .04) {
       eyes = texelFetch(uLooks, ivec2(${SLOTS * 2}, person), 0);
       gaze = texelFetch(uLooks, ivec2(${SLOTS * 2 + 1}, person), 0);
-      place = (vec2(abs(vRest.x), vRest.y) - vec2(eyes.w, gaze.z)) * (${EYE_X.toFixed(1)} / eyes.w);
+      gOrigin = texelFetch(uLooks, ivec2(${SLOTS * 2 + 3}, person), 0);
+      place = (vec2(abs(vRest.x), vRest.y) - vec2(eyes.w, gOrigin.x)) * gOrigin.z;
       mood = texelFetch(uBones, ivec2(EXPRESSION, person), 0);
       // Upper lid travel includes the final gaze at the other person's eyes.
       float u = place.x / ${EYE_HALF.toFixed(1)}, k = max(0., 1. - u * u), axis = .3 + 1.2 * u, down = vLive.z;
       float upper = axis + gaze.x * (1. - .137 * u) * pow(k, .6), lower = axis - gaze.y * (1. + .14 * u) * pow(k, .72);
+      // The sheet is painted before the face shortens below the pupils
+      // (body/head.ts). Bring both lids and the 2.4 mm edge into mesh space.
+      float below = lower < 0. ? gaze.z : 1.;
+      float gradient = (.5 / 1.2) / below;
+      axis *= axis < 0. ? gaze.z : 1.;
+      upper *= upper < 0. ? gaze.z : 1.;
+      lower *= below;
       // The lower lid rises with the cheek. It follows a downward gaze by up to .8 mm.
-      // The edge in the feature sheet spans 2.4 mm (body/features.ts).
-      float rise = k * (1.08 * smoothstep(.14, .85, mood.z) - .8 * smoothstep(.45, 5., -vLive.y));
-      tint.b -= rise * (.5 / 1.2) * smoothstep(-.5, 1.5, axis - place.y) * smoothstep(.035, .2, tint.b);
+      float rise = k * (1.08 * smoothstep(.14, .85, mood.z) + (.39 + .24 * u) * smileLift(mood.z) - .8 * smoothstep(.45, 5., -vLive.y));
       lower += rise;
       rim = lower;
+      // Once the rim has risen a millimetre it reaches the solid white
+      // of the sheet. Carry the edge with it without fading the whole iris.
+      float edge = tint.b - rise * gradient * smoothstep(-.5, 1.5, axis - place.y) * smoothstep(.035, .2, tint.b);
+      tint.b = mix(edge, min(tint.b, .5 + (place.y - rim) * gradient), smoothstep(.32, .94, rise));
       if (abs(u) < 1.16) {
         // Its lashes go down with it, from where the sheet has them.
         lid = mix(upper, lower, down);
@@ -242,17 +260,18 @@ export const SURFACE = glsl`
     }
     ${CLEAR}
     ${COMPLEXION}
-    gHairy = clamp(tint.r * (1. + 1.5 * GRAIN(vRest * vec3(1100., 420., 1100.), .0012)), 0., 1.);
     c = mix(c, texelFetch(uLooks, ivec2(2, person), 0).rgb, gHairy);
     // From farther off the wet rim of a lid is narrower than a pixel: spread over one, it would shine like a tear.
     gRough = mix(mix(.65, .49, smoothstep(.3, .75, tint.a)), .39, max(nail, smoothstep(.8, 1., tint.a) * (1. - smoothstep(.0012, .0035, pixel))));
     if (drawn && abs(vRest.x) < .034 && vRest.z > .053) {
       // The pigment follows the skin, including the corners. Between the lips the opening darkens with the jaw's travel.
-      float x = abs(vRest.x) * 1000., height = (vRest.y - mood.w) * 1000.;
+      vec2 mouth = lipFrame(mood.w);
+      float x = abs(vRest.x) * 1000., height = (vRest.y - mouth.y) * 1000.;
+      float across = x * mouth.x;
       float localY = height - gaze.w * (x * x / 676.) + .65 * exp(-pow(abs(x - 4.) / 5., 2.)) - .32 * exp(-pow(abs(x - 14.) / 6., 2.));
       float soft = .25 + min(2.8, 520. * pixel);
-      float wide = 1. - smoothstep(13., 25., x);
-      float lips = smoothstep(.45, .8, tint.g) * (1. - smoothstep(4.1, 8.5, abs(localY))) * (1. - smoothstep(20., 29., x));
+      float wide = partLips(across);
+      float lips = smoothstep(.45, .8, tint.g) * (1. - smoothstep(4.1, 8.5, abs(localY))) * (1. - smoothstep(20., 29., across));
       // Keep a warm lower roll. The upper lip turns away and is less glossy.
       float lower = 1. - smoothstep(-2., .5, localY);
       float groove = GRAIN(vec3(vRest.x * 840., localY * .17, id), .0014);
@@ -264,9 +283,9 @@ export const SURFACE = glsl`
       float seam = (1. - smoothstep(opening - soft, opening + soft, abs(localY))) * wide;
       // The upper teeth stay under the lip. The centre pair hang a little
       // lower, with a narrow notch which fades below a pixel.
-      float teeth = smoothstep(.3, .8, mood.y) * (1. - smoothstep(8., 16., x));
-      float notch = (1. - smoothstep(.06, .62 + soft, min(x, abs(x - 8.1)))) / (1. + soft);
-      float tip = -.14 + .7 * notch + .54 * smoothstep(7., 12., x);
+      float teeth = smoothstep(.3, .8, mood.y) * (1. - smoothstep(8., 16., across));
+      float notch = (1. - smoothstep(.06, .62 + soft, min(across, abs(across - 8.1)))) / (1. + soft);
+      float tip = -.14 + .7 * notch + .54 * smoothstep(7., 12., across);
       teeth *= smoothstep(tip - soft, tip + soft, localY);
       float tongue = mood.y * (1. - smoothstep(-1.55 - soft, -.40 + soft, localY));
       vec3 dark = mix(vec3(.038, .009, .007), vec3(.146, .046, .035), tongue);
@@ -393,6 +412,7 @@ float air = airLeft(place, out_, vKind.w);
     reflectedLight.indirectSpecular += amongPeople(out_) * (.03 * fieldToward(across_(out_, a) * sqrt(1. - va * va) - a * va) + mix(.5, .2, min(1., diffuseColor.g * 2.4)) * diffuseColor.rgb * fieldToward(across_(out_, b) * sqrt(1. - vb * vb) - b * vb));
   }
   #else
+    ${WINDOW_LIGHT}
     // The brightest side of the room, small and sharp in the wet of the eye.
     // Lids and lashes stand before most of the rest: an eye that mirrored the whole sky would be blue.
     reflectedLight.indirectSpecular = mix(reflectedLight.indirectSpecular, vec3(.12 * dot(reflectedLight.indirectSpecular, vec3(.2126, .7152, .0722))), gWet);
@@ -415,12 +435,18 @@ reflectedLight.directSpecular *= smoothstep(0.1, 0.7, gOpen);
     // the ray towards the sun in the head frame. Allow 3 mm of overhang,
     // with a soft edge from the lashes. The light of the room is unchanged.
     if (gWet > .001) {
-      vec3 fromHead = toSun * vTurn;
+      vec3 fromHead = normalize(faceNormal(transpose(vTurn), toSun));
       float drop = 3. * max(0., fromHead.y) / max(.19, fromHead.z);
       float spread = .82 + gDome.z;
       float blocked = 1. - smoothstep(drop - spread, drop + spread, gBelowLid);
       sun *= 1. - gWet * (.23 + .69 * blocked);
     }
+    #ifndef HAIR
+      // Direct light only. Some of the red crosses a fold through the skin.
+      float cover = faceCover(toSun, gFootprint);
+      reflectedLight.directDiffuse *= 1. - cover * (1. - gFlesh * vec3(.14, .044, .025));
+      reflectedLight.directSpecular *= 1. - cover;
+    #endif
     reflectedLight.directDiffuse *= sun;
     reflectedLight.directSpecular *= sun;
   }

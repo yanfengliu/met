@@ -27,9 +27,22 @@ function coord(b: Float32Array, i: number, v: V3): number {
   return (b[i] ?? 0) * v[0] + (b[i + 1] ?? 0) * v[1] + (b[i + 2] ?? 0) * v[2] + (b[i + 3] ?? 0);
 }
 
-function toward(b: Float32Array, column: number, x: number, y: number, z: number): number {
+/** Coordinates along the head's orthogonal axes. Dividing by the squared length undoes
+ * both the rotation and the separate changes in breadth and depth. The iris is drawn
+ * on the unscaled face before the bones turn it back into the room. */
+function local(b: Float32Array, column: number, x: number, y: number, z: number): number {
   const u = b[column] ?? 0, v = b[column + 4] ?? 0, w = b[column + 8] ?? 0;
-  return (u * x + v * y + w * z) / Math.max(1e-6, Math.sqrt(u * u + v * v + w * w));
+  return (u * x + v * y + w * z) / Math.max(1e-12, u * u + v * v + w * w);
+}
+
+const direction: [number, number, number] = [0, 0, 0];
+function aim(b: Float32Array, a: number, x: number, y: number, z: number, near = 1e-6): V3 {
+  const u = local(b, a, x, y, z), v = local(b, a + 1, x, y, z), w = local(b, a + 2, x, y, z);
+  const mm = 12 / Math.max(near, Math.sqrt(u * u + v * v + w * w));
+  direction[0] = u * mm;
+  direction[1] = v * mm;
+  direction[2] = mm;
+  return direction;
 }
 
 function reading(stance: Stance | undefined, attention: number): number {
@@ -44,8 +57,9 @@ export function writeEyes(out: Float32Array, at: number, bones: Float32Array, ro
   if (attentive > 0) {
     const a = row + B.head * 12, yaw = d.yaw + d.lookYaw + d.gazeX, pitch = d.lookPitch + d.gazeY;
     const x = Math.sin(yaw) * Math.cos(pitch), y = Math.sin(pitch), z = Math.cos(yaw) * Math.cos(pitch);
-    u += attentive * (limit(12 * toward(bones, a, x, y, z), -4.6, 4.6) - u);
-    v += attentive * (limit(12 * toward(bones, a + 1, x, y, z), -4.1, 3.5) - v);
+    const [across, up] = aim(bones, a, x, y, z);
+    u += attentive * (limit(across, -4.6, 4.6) - u);
+    v += attentive * (limit(up, -4.1, 3.5) - v);
   }
   if (held === 'phone' || held === 'map') {
     // Keep the short look up at someone coming close. The pose blends a second stance over the first.
@@ -54,14 +68,13 @@ export function writeEyes(out: Float32Array, at: number, bones: Float32Array, ro
     if (heldUp > 0) {
       const a = row + B.head * 12, b = row + (B.hand + RIGHT_ARM) * 12, { mid } = frames[f], page = frames[f][held];
       const x = coord(bones, b, page) - coord(bones, a, mid), y = coord(bones, b + 4, page) - coord(bones, a + 4, mid), z = coord(bones, b + 8, page) - coord(bones, a + 8, mid);
-      const mm = 12 / Math.max(0.16, Math.sqrt(x * x + y * y + z * z));
+      const [across, up, mm] = aim(bones, a, x, y, z, 0.16);
       // A small scan across the page. No swimming of the eyes when the same instant is drawn twice.
       const scan = (held === 'map' ? 0.7 : 0.23) * Math.sin(2.3 * time + id) + 0.08 * Math.sin(6.1 * time + 3 * id);
       const weight = heldUp * heldUp * (3 - 2 * heldUp);
-      u += weight * (limit(mm * toward(bones, a, x, y, z) + scan, -4.8, 4.8) - u);
-      v += weight * (limit(mm * toward(bones, a + 1, x, y, z), -5.4, 3) - v);
-      const head = Math.hypot(bones[a] ?? 0, bones[a + 4] ?? 0, bones[a + 8] ?? 0);
-      inward = weight * (f === 'man' ? 0.0315 : 0.0315 * 0.945) * head * mm;
+      u += weight * (limit(across + scan, -4.8, 4.8) - u);
+      v += weight * (limit(up, -5.4, 3) - v);
+      inward = weight * (f === 'man' ? 0.0315 : 0.0315 * 0.945) * mm;
     }
   }
   out[at] = u;
@@ -77,15 +90,16 @@ export function meetEyes(bones: Float32Array, at: number, row: number, figure: F
   const z = coord(bones, b + 8, to) - coord(bones, a + 8, from);
   const distance = Math.sqrt(x * x + y * y + z * z);
   if (distance < 0.15) return;
-  const k = limit((toward(bones, a + 2, x, y, z) / distance - 0.54) / 0.29, 0, 1);
+  const dx = bones[a + 2] ?? 0, dy = bones[a + 6] ?? 0, dz = bones[a + 10] ?? 0;
+  const ahead = (dx * x + dy * y + dz * z) / Math.max(1e-6, distance * Math.sqrt(dx * dx + dy * dy + dz * dz));
+  const k = limit((ahead - 0.54) / 0.29, 0, 1);
   if (k === 0) return;
-  const weight = k * k * (3 - 2 * k), mm = 12 / distance;
-  const scale = Math.hypot(bones[a] ?? 0, bones[a + 4] ?? 0, bones[a + 8] ?? 0);
+  const weight = k * k * (3 - 2 * k), [across, up, mm] = aim(bones, a, x, y, z);
   const u = bones[at] ?? 0, v = bones[at + 1] ?? 0;
-  bones[at] = u + weight * (limit(mm * toward(bones, a, x, y, z), -4.6, 4.6) - u);
-  bones[at + 1] = v + weight * (limit(mm * toward(bones, a + 1, x, y, z), -4.1, 3.5) - v);
+  bones[at] = u + weight * (limit(across, -4.6, 4.6) - u);
+  bones[at + 1] = v + weight * (limit(up, -4.1, 3.5) - v);
   const prior = bones[at + 4] ?? 0;
-  bones[at + 4] = prior + weight * ((figure === 'man' ? 0.0315 : 0.0315 * 0.945) * scale * mm - prior);
+  bones[at + 4] = prior + weight * ((figure === 'man' ? 0.0315 : 0.0315 * 0.945) * mm - prior);
 }
 
 /**

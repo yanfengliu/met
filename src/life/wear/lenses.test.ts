@@ -20,9 +20,9 @@ it('fits a clear lens to the inside edge of each round and rectangular frame', (
       const at = LOOK * 4 + 8 * (SLOTS + 1);
       const [w, h, z, p] = row.slice(at, at + 4);
       expect(row[LOOK * 4 - 1]).toBe(-1);
-      expect(row.length - at).toBe(4);
+      expect(row.length - at).toBe(12);
       if (!pair || pair === 'dark') {
-        expect(Array.from(row.slice(at))).toEqual([0, 0, 0, 0]);
+        expect(Array.from(row.slice(at, at + 4))).toEqual([0, 0, 0, 0]);
         continue;
       }
       if (!w || !h || !z || !p) throw Error('Missing lens');

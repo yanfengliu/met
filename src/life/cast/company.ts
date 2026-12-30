@@ -164,9 +164,21 @@ function beside(w: Wearing, own: readonly Member[], queue: readonly Member[]): W
   return { ...w, head: [face, skin, style, tone] };
 }
 
+/** Vary the breadth and length of a skull independently of stature. Table 8 of the NIOSH head survey
+ * (docs/research/people.md) puts each spread near four percent. Part comes from the portrait and
+ * height already. Keep the full hat, ears, hair and glasses with the face at every distance. */
+function portrait(g: Guise, faces: Dice): Guise {
+  if (g.face === 'child') return g;
+  const woman = FACES[g.face].figure === 'woman';
+  const breadth = faces.next() + faces.next() - 1;
+  const length = 0.21 * breadth + faces.next() + faces.next() - 1;
+  const skull = [(woman ? 1.027 : 0.991) + 0.075 * breadth, (woman ? 1.016 : 1.005) + 0.08 * length] as const;
+  return { ...g, build: { ...g.build, skull } };
+}
+
 /** Everyone in the order the crowd numbers them, and the groups they came in. The same people every day: a seed only changes where they go. */
 export function company(): { readonly members: readonly Member[]; readonly parties: readonly Party[] } {
-  const members: Member[] = [], parties: Party[] = [], dice = new Dice(1870), wear = new Dice(1880);
+  const members: Member[] = [], parties: Party[] = [], dice = new Dice(1870), wear = new Dice(1880), faces = new Dice(1938);
   for (const floor of [OUTSIDE, HALL]) {
     const seen: (readonly string[])[] = [], heads = new Set<string>();
     for (const [habit, list] of floor)
@@ -199,7 +211,7 @@ export function company(): { readonly members: readonly Member[]; readonly parti
           seen.push(looks(wearing));
           // Keep the original draw in the history. A change of style here must not recast the floor.
           if (k > 0 || habit === 'desk') wearing = beside(wearing, members.slice(members.length - k), habit === 'desk' ? members.slice(-2) : []);
-          const guise = dress(wearing, dice, wear, habit === 'ticket' && k === 0), old = FACES[wearing.head[0]].face.age > 0.5;
+          const guise = portrait(dress(wearing, dice, wear, habit === 'ticket' && k === 0), faces), old = FACES[wearing.head[0]].face.age > 0.5;
           members.push({ wearing, guise, habit });
           // People hurry along the avenue and stroll in the hall.
           return frameOf(wearing, guise, dice.range(1.1, 1.36) * (old ? 0.84 : 1) * (habit === 'pass' ? 1.08 : ['cross', 'look', 'talk', 'desk', 'ticket'].includes(habit) ? 0.92 : 1));
