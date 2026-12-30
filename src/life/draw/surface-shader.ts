@@ -7,6 +7,7 @@ import { STUFF } from '../cast/guise.js';
 import { DOME, IRIS, LASHES } from './cornea.js';
 import { glsl } from './glsl.js';
 import { COMPLEXION } from './complexion.js';
+import { CLEAR, LENS } from './lenses.js';
 import { PHONE } from './phone.js';
 import { SHADE, shadeShader } from './shade.js';
 import { SLOT, SLOTS } from './slots.js';
@@ -39,6 +40,8 @@ varying vec3 vRest;
 flat varying ivec4 vKind;
 flat varying vec4 vLive;
 varying float vShade;
+vec4 gLens;
+float gLensBand;
 float gOpen;
 float gRough;
 vec3 gFacing;
@@ -53,6 +56,7 @@ float gFlesh;
 float gGlint;
 vec3 gDome;
 float gWet;
+float gBelowLid;
 float gEyeScatter;
 // How much of a place on the skin is hair: brows, whiskers, the roots at the hairline.
 float gHairy;
@@ -135,7 +139,7 @@ export const SURFACE = glsl`
   gComb = gStrand = vec3(0.);
   gLean = 0.;
   gDome = vec3(0.);
-  gDown = gFlesh = gGlint = gWet = gEyeScatter = gHairy = gThin = 0.;
+  gDown = gFlesh = gGlint = gWet = gBelowLid = gEyeScatter = gHairy = gThin = 0.;
   if (vKind.z == 2) gFacing.x = -gFacing.x;
   if (!drawn) tint = vec4(vKind.z == 3 ? 1. : vKind.z == 4 ? tint.r : 0., 0., 0., 0.);
   gOpen = vShade * (drawn ? facing.w : 1.) * (gl_FrontFacing ? 1. : .6);
@@ -147,6 +151,8 @@ export const SURFACE = glsl`
   float lidFilter = clamp(fwidth(tint.b), .05, .5);
   // Metres a pixel covers here. What is finer than a pixel is left out, whatever the distance.
   float pixel = length(vec2(length(dx), length(dy)));
+  gLens = vec4(0.);
+  gLensBand = min(.14, pixel * 7.);
   #define GRAIN(at, wide) ((grainAt(at) - .5) * (1. - smoothstep(.35, .9, pixel / (wide))))
 #ifdef HAIR
   // On the surface, straight across the sheet's height: across the strands; and along its height: from root to end.
@@ -234,6 +240,7 @@ export const SURFACE = glsl`
         gOpen *= 1. - .11 * cover;
       }
     }
+    ${CLEAR}
     ${COMPLEXION}
     gHairy = clamp(tint.r * (1. + 1.5 * GRAIN(vRest * vec3(1100., 420., 1100.), .0012)), 0., 1.);
     c = mix(c, texelFetch(uLooks, ivec2(2, person), 0).rgb, gHairy);
@@ -278,6 +285,7 @@ export const SURFACE = glsl`
     }
   } else {
     c = mix(c, colourB.rgb, tint.r);
+    if (slot == ${SLOT.glass} && vKind.z == 3) gRough = .155;
     if (slot == ${SLOT.prop} && vKind.z == 3) {
       ${PHONE}
     }
@@ -395,6 +403,7 @@ float air = airLeft(place, out_, vKind.w);
 float kept = max(gOpen * air, max(gThin, 1e-3));
 reflectedLight.indirectDiffuse *= pow(vec3(kept), mix(vec3(1.), vec3(.7, .98, 1.08), gFlesh)) / (1. - diffuseColor.rgb * (1. - air));
 reflectedLight.indirectSpecular *= gOpen * gOpen * air;
+${LENS}
 reflectedLight.directSpecular *= smoothstep(0.1, 0.7, gOpen);
 #if NUM_DIR_LIGHTS > 0
   if (reflectedLight.directDiffuse.r + reflectedLight.directSpecular.g > 0.) {
@@ -402,6 +411,16 @@ reflectedLight.directSpecular *= smoothstep(0.1, 0.7, gOpen);
     // A dent that sees less of the sky sees the sun only if it stands high over it: the shade that a fold or a lock throws on itself (after Chan's micro shadowing).
     float dent = clamp(dot(normal, directionalLights[0].direction) + 2. * gOpen * gOpen - 1., 0., 1.);
     float sun = (gThin > 0. ? 1. : smoothstep(.1, .4, gOpen) * dent) * sunLeft(place, toSun, vKind.w, vKind.x == ${SLOT.skin} || vKind.x == ${SLOT.hair}, vKind.x == ${SLOT.hat});
+    // The visible part of the globe has a raised lid in front of it. Follow
+    // the ray towards the sun in the head frame. Allow 3 mm of overhang,
+    // with a soft edge from the lashes. The light of the room is unchanged.
+    if (gWet > .001) {
+      vec3 fromHead = toSun * vTurn;
+      float drop = 3. * max(0., fromHead.y) / max(.19, fromHead.z);
+      float spread = .82 + gDome.z;
+      float blocked = 1. - smoothstep(drop - spread, drop + spread, gBelowLid);
+      sun *= 1. - gWet * (.23 + .69 * blocked);
+    }
     reflectedLight.directDiffuse *= sun;
     reflectedLight.directSpecular *= sun;
   }

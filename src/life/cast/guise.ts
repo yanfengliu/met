@@ -10,14 +10,15 @@ import type { Manner } from '../rig/pose.js';
 import { figureOf } from '../wear/figures.js';
 import { FACES } from './faces.js';
 import type { FaceName } from './faces.js';
+import { rimFit } from '../wear/rims.js';
 import { SHOES } from '../wear/shoes.js';
 import type { ShoeName } from '../wear/shoes.js';
 
 /** Numbers of the stuffs, in the fourth place of a slot's second colour: ../draw/material.ts gives each its own grain. */
 export const STUFF = { cloth: 0, denim: 1, knit: 2, leather: 3, skin: 4, hair: 5, hard: 6 } as const;
 export type Stuff = keyof typeof STUFF;
-/** Texels a person has in the table of looks: two for each slot, then the eyes. */
-export const LOOK = SLOTS * 2 + 2;
+/** Texels a person has in the table of looks: two for each slot, then the eyes and clear lenses. */
+export const LOOK = SLOTS * 2 + 3;
 
 /** First colour, roughness, second colour (stitches, prints, soles) and stuff. */
 export type Dye = readonly [first: string, rough: number, second: string, stuff: Stuff];
@@ -66,6 +67,13 @@ export function writeLook(g: Guise, out: Float32Array, at: number): void {
   const { eyes, scale } = headFrame(figureOf(FACES[g.face].figure).body);
   // Where the pupils are, how far the lids stand over and under them, and the rise of the lip corners.
   out.set([...light(IRISES[g.iris]), (EYE_X * scale) / 1000, ...opening(FACES[g.face].face), eyes[1], (FACES[g.face].face.smile - 1) * 3], at + SLOTS * 8);
+  // A dark pair already has solid lenses. The shader needs only clear ones.
+  const pair = g.parts.includes('glasses.clear.' + g.face) ? 'clear' : g.parts.includes('glasses.round.' + g.face) ? 'round' : undefined;
+  const lens = at + SLOTS * 8 + 8;
+  if (pair) {
+    const { wide, tall, front, power } = rimFit(pair, FACES[g.face].face);
+    out.set([wide, tall, eyes[2] + front * scale / 1000, power], lens);
+  } else out.fill(0, lens, lens + 4);
 }
 
 /** What the walk needs of these legs and shoes. */

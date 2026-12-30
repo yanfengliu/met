@@ -2,7 +2,8 @@
 import { B } from '../rig/skeleton.js';
 import type { V3 } from '../rig/skeleton.js';
 import { rigid } from '../rig/weights.js';
-import { facePoint } from '../body/face.js';
+import { rimFit } from './rims.js';
+import type { GlassesName } from './rims.js';
 import type { Face } from '../body/face.js';
 import { MeshBuilder, SLOT } from '../draw/mesh.js';
 import type { Mesh } from '../draw/mesh.js';
@@ -140,19 +141,13 @@ export function hatPart(name: HatName, face: Face, eyes: V3, scale: number): Mes
   });
 }
 
-export const GLASSES = ['clear', 'dark', 'round'] as const;
-export type GlassesName = (typeof GLASSES)[number];
+export { GLASSES } from './rims.js';
+export type { GlassesName } from './rims.js';
 
 /** Glasses: two rims, a bridge and the sides that go back to the ears; dark ones have lenses that show. */
 export function glassesPart(name: GlassesName, face: Face, eyes: V3, scale: number): Mesh[] {
   const k = scale / 1000, metres = (p: V3): V3 => [p[0] * k + eyes[0], p[1] * k + eyes[1], p[2] * k + eyes[2]];
-  // Row 24 passes 4.5 mm above the pupils, where the back of the bridge rests.
-  const nose = new Float64Array(3);
-  facePoint(24, 0, face, nose);
-  const wide = name === 'round' ? 22 : 25, tall = name === 'round' ? 21 : name === 'dark' ? 22 : 17.5, power = name === 'round' ? 2 : 3.2, thin = name === 'dark' ? 1.9 : 1.5;
-  // Allow room for the nose between the deeper sunglass rims. The rear of
-  // the bridge sits 2.7 mm behind the frame, pressing in about 0.1 mm.
-  const middle = name === 'dark' ? 36.5 : 34.5, front = (nose[2] ?? 70) + 2.6;
+  const { wide, tall, middle, front, power } = rimFit(name, face), thin = name === 'dark' ? 1.9 : 1.5;
   /** The rims lie on a shallow bow round the face. */
   const bow = (x: number, y: number): V3 => [x, y - 2, front - 0.0035 * x * x + 0.06 * (y - 2)];
   const rim = (side: number, grow: number, n: number): V3[] => Array.from({ length: n }, (_, j) => {

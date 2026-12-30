@@ -59,6 +59,7 @@ export const IRIS = glsl`
       gRough = mix(gRough, .14, open);
       gFlesh *= 1. - open;
       gWet = open;
+      gBelowLid = below;
       gEyeScatter = open * (.49 * sclera + .57 * cup);
       // The lower lid reflects a sliver of the overhead skylight. It narrows towards the outer corner.
       float width = .18 + .15 * duct;
