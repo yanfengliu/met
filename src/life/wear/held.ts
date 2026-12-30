@@ -8,6 +8,7 @@ import { handFrame } from '../body/hand.js';
 import { MeshBuilder, SLOT } from '../draw/mesh.js';
 import type { Mesh } from '../draw/mesh.js';
 import { coatOver } from './coat.js';
+import { guide } from './guide.js';
 import { add, dot, pillow, rod, sub } from './strap.js';
 import { ribbon } from './trim.js';
 
@@ -89,12 +90,11 @@ export function heldPart(name: HeldName, body: Body): Mesh[] {
       }
       return mesh;
     } else if (name === 'map') {
-      // A folder half open: two leaves of 100 by 210 mm with a coloured head and pictures.
+      // A folder half open: two leaves of 100 by 210 mm with a coloured head.
       const leaf = (u: number, v: number, lift: number): V3 => at(...page(u, v, lift));
       for (const [from, to, second, lift] of [[-1, 0.55, false, 0], [0.55, 1, true, 0.2]] as const)
         for (const side of [0, 1]) ribbon(out, [from, to].map((v) => [-1, -0.5, -0.04, 0.04, 0.5, 1].map((u) => leaf(u, v, side * 1.2 + (side === 0 ? -lift : lift)))), false, side === 0, { slot: SLOT.prop, sheet: 0, second, hold: () => hold, shade: (_i, j) => (j === 2 || j === 3 ? 0.8 : 1) }, 1);
-      for (const [u, v, w, h] of [[-0.5, 0.1, 0.34, 0.3], [-0.5, -0.6, 0.34, 0.22], [0.5, -0.25, 0.36, 0.62]] as const)
-        ribbon(out, [v - h, v + h].map((y) => [u - w, u + w].map((x) => leaf(x, y, 1.6))), false, false, { slot: SLOT.prop, sheet: 0, second: true, hold: () => hold, shade: () => 0.9 }, 1);
+      guide(out, every, hold, leaf);
     } else {
       const cols = every === 4 ? 6 : 16, cup = (height: number): V3 => at(97, height, 55);
       rod(out, cup(-52), cup(52), 29 * k, 38.5 * k, cols, { slot: SLOT.prop, hold, shut: true });
