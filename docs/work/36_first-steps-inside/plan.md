@@ -412,6 +412,10 @@ The three independent readers in [Review 26](reviews/26_integration.md) recognis
 
 [Review 29](reviews/29_implementation.md) covers the fine leaves that were still counted after they shrank to a point. The avenue checks now pass without changing the triangle or call limits.
 
+### Portraits and gestures
+
+At `cccd292` the five verification commands passed and the same 57 views went to the private gallery. The next review of faces and hands covers the changes through `7ac0481`. [Review 30](reviews/30_implementation.md) gives the independent findings, corrections and repeatable close views.
+
 ## Resuming
 
-The owner approved filling 601 and 602, the one count change in `src/build/sequence.test.ts` and delivery once `npm run verify` passes, with timing misses reported separately. I own integration, the next close portraits, Midtown, performance and delivery. Clasp167's hands and sleeves, Park171's reservoir, Awning171's entrances and the crossings from Distance167 and Clasp167 await visual checks. The next street comparisons cover the cars, carts, signs and tree pits. Temple174 checked silhouettes and Key175 is checking the direction of the indoor light on a face. Gallery165 keeps the local comparisons. Repeat the full checks, `npm run visit`, the final walk and the reserved views on the chosen build. Collect quiet startup and moving frames if the host allows. The local evidence for the next run is under `tmp/delivery/`.
+The owner approved filling 601 and 602, changing the count in `src/build/sequence.test.ts` and pushing once `npm run verify` passes, with timing misses reported separately. I own the close portraits, the final street and light comparisons, timing and delivery. Skin201 is checking the shorter hair, Thumb203 is checking the distant hand and the map, and Gallery201 maintains the local comparisons. Next compare the same heads from a different side, then recheck the canopies, the street vendors, the curb, the windows, the cars and the park. Repeat the full checks, `npm run visit`, the walk and the reserved views on the chosen build. Measure startup and moving frames on a quiet host if available. Local evidence is in `tmp/delivery/`.

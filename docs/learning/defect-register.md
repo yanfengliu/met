@@ -24,6 +24,12 @@ A hand could miss a canvas handle by 3.1 mm. Check the arm the visitor actually 
 
 The owner asked for another pass on the people. In the Great Hall the light falling on the front of the face barely changed with the space between visitors. A hard cut in the shape of the chin also left a line across the throat at grazing angles. Compare `?shot=1&life=1&seed=1&step=10&cam=-1.786534,5.657509,-19.573499,-2.324974,5.715796,-19.984698` with the same visitor seen through a blink. The tests in `life/draw/shade.test.ts` check the directions of clear and obstructed light. Those in `life/body/throat.test.ts` check the continuity of both the surface and the direction it faces on each head.
 
+## Faces still look artificial in close view (2026-12-30)
+
+The owner's next comparison concerned the face itself. A single broad triangle could span a nostril, even though the surface used for colour and light was much more detailed. The eyelid could settle before the eyes turned to a companion. From the side the ear narrowed to a point under the wire. A smiling cheek passed through the bottom of the sunglasses.
+
+The close head now has smaller triangles around the lids, nose and lips. The upper lid takes the final sight line. The ear has a rounded lobe and a single centre in its hollow. The frame pivots at the nose. In `src/life/`, check `body/depth.test.ts` against the continuous surface, `draw/expression.test.ts` and `draw/lids.test.ts` through a glance and a blink, `body/helix.test.ts` in profile and `wear/clearance.test.ts` on the actual head at all three distances. [Review 30](../work/36_first-steps-inside/reviews/30_implementation.md) records the visible limits.
+
 ## The street opposite the steps (2026-12-29)
 
 At 1010 Fifth Avenue the door was 1.535 m off the centre of the canopy. The sill ran through the opening. Other windows narrowed to blank strips when seen down the side street. The two rows of cars lost their tyres from that angle. Over the park the roof above the trees at 86th Street was too low and the two towers of the San Remo reached different heights.
