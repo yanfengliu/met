@@ -135,9 +135,9 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
   const ball: Bone = { a: root, b: joint, ra: 0.0165 * k, rb: 0.0114 * k };
   const thumbChain: Bone[] = [{ a: joint, b: mid, ra: 0.0114 * k, rb: 0.0098 * k }, { a: mid, b: tip, ra: 0.0101 * k, rb: 0.0078 * k }];
   flat.push(ball, { a: at(0.02, -0.022, -0.006), b: at(0.07, -0.026, -0.004), ra: 0.0125 * k, rb: 0.0105 * k }, { a: at(-0.03, 0, 0), b: at(0.012, 0, 0), ra: 0.021 * k, rb: 0.018 * k });
-  // The near palm resolves the gap behind the thumb. Give these hands
-  // a web of skin from the ball of the thumb to the index metacarpal.
-  if ((free || canvas) && every === 1) flat.push({ a: at(0.046, 0.032, -0.014), b: at(0.07, 0.026, -0.005), ra: 0.009 * k, rb: 0.006 * k });
+  // The web joins the ball of the thumb to the index metacarpal.
+  // Follow the ball deeper when the pad comes over the phone.
+  if (every === 1) flat.push({ a: at(0.046, 0.032, grip === PHONE ? -0.024 : -0.014), b: at(0.07, 0.026, -0.005), ra: 0.009 * k, rb: 0.006 * k });
   const all = [...flat, ...chains.flat(), ...thumbChain];
   /** Distance to the skin over the bones of the palm and one finger: neighbours touch but do not web together. */
   const skin = (p: V3, bones: readonly Bone[]): number => {
@@ -184,20 +184,24 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
   const rings = every === 1 ? 3 : 1;
   /** A tube of skin along a line of points, closed at its end. */
   const tube = (line: readonly V3[], cols: number, bones: readonly Bone[], round: boolean, cuff = false, finger = false): void => {
-    const rows = line.length + (round ? 2 : 1);
+    const count = line.length + (round ? 2 : 1);
     // Carry the nail around the bend. Projecting the back of the hand onto a finger flips it past a right angle.
     const close = finger && every === 1;
-    const isThumb = bones[0] === ball;
-    const follow = isThumb ? close && across + fold > Math.PI / 2 : finger && (close || free || grip === PHONE || canvas);
+    const isThumb = !round || bones[0] === ball;
+    const follow = finger && (!isThumb || across + fold > Math.PI / 2);
     // The thumbnail faces out over the side of a resting hand. When the thumb
     // opposes the fingers, it is the pad that touches the screen or handle.
     const oppose = grip === PHONE || grip === FLAT || grip === ROUND || canvas;
-    const roll = close && isThumb ? (oppose ? 0.5 : side === 0 ? 0.25 : 0.75) : 0;
+    const roll = finger && isThumb ? (oppose ? 0.5 : side === 0 ? 0.25 : 0.75) : 0;
     // On the distant fist use two of the six samples at the widest points of each ring.
-    const wide = canvas && every === 4 && round;
-    const axis = follow || (wide && !cuff) ? cross(along, back) : undefined;
+    const wide = round && every === 4 && !cuff;
+    const knuckles = wide && grip !== PHONE && !canvas;
+    const axis = follow || wide ? cross(along, back) : undefined;
     const grid: V3[][] = [];
-    for (let i = 0; i < rows; i++) {
+    for (let i = 0; i < count; i++) {
+      // Aim the oblique rays toward the edges of a coarse palm. At the
+      // knuckles they need to reach the bases of the outer fingers too.
+      const breadth = cuff ? 1 + (every - 1) / 6 : knuckles && i === 0 ? 3.6 : 1;
       const j = Math.min(line.length - 1, i), p = line[j] ?? wrist, a = line[Math.max(0, j - 1)] ?? p, b = line[Math.min(line.length - 1, j + 1)] ?? p;
       // A closed finger can turn right back across its own palm. A ray to the skin
       // could land on a distant bone. Use the local taper and bisect the bend.
@@ -207,13 +211,44 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
       const u = axis ? unit(cross(axis, d)) : unit(sub(back, [d[0] * dot(back, d), d[1] * dot(back, d), d[2] * dot(back, d)])), v = cross(d, u);
       const lift = i < line.length ? 0 : round && i === line.length ? 0.72 : Math.PI / 2;
       grid.push(Array.from({ length: cols }, (_, c) => {
-        const t = (((c + roll * cols) % cols + (wide ? 0.5 : 0)) / cols) * 2 * Math.PI, across2 = add([Math.cos(t) * u[0], Math.cos(t) * u[1], Math.cos(t) * u[2]], v, Math.sin(t));
+        const t = (((c + roll * cols) % cols + (wide ? 0.5 : 0)) / cols) * 2 * Math.PI, across2 = add([Math.cos(t) * u[0], Math.cos(t) * u[1], Math.cos(t) * u[2]], v, breadth * Math.sin(t));
         const way = unit([across2[0] * Math.cos(lift) + d[0] * Math.sin(lift), across2[1] * Math.cos(lift) + d[1] * Math.sin(lift), across2[2] * Math.cos(lift) + d[2] * Math.sin(lift)]);
         if (bone) return add(p, way, radius);
+        // Roll the end of the palm under the knuckles. Following the bones
+        // here would leave a pointed flap between the first two fingers.
+        if (cuff && every === 1 && lift > 0) {
+          const prev = grid[line.length - 1]?.[c] ?? p;
+          return add(mix(p, prev, Math.cos(lift)), d, 0.009 * k * Math.sin(lift));
+        }
         const arm = cuff && lift === 0 ? 1 - smooth(CUFF * k, 0.03 * k, dot(sub(p, wrist), along)) : 0;
         return arm > 0 ? mix(surface(p, way, bones), outline(p, way), arm) : surface(p, way, bones);
       }));
     }
+    // The base must lie inside the actual chords of the palm. Coarser palms
+    // cut deeper into the round bones. Keep the original ring for normals
+    // and shade, since a sample inside the bone may point to the other side.
+    const base = grid[0];
+    let inset: V3[] | undefined;
+    if (!cuff && base) {
+      const tuck = (depth: number, share: number): V3[] => {
+        const centre = at(depth, 0.002, 0);
+        return base.map((p) => mix(p, centre, share));
+      };
+      if (isThumb) {
+        inset = tuck(0.024, every === 4 ? 0.8 : close && grip !== PHONE ? 0.2 : 0.5);
+        // The bent thumb still needs its full width where it emerges.
+        if (!close) grid.unshift(base);
+      } else if (wide) {
+        inset = tuck(0.062, 0.65);
+        // Keep the knuckles broad as they emerge, tucked just below the
+        // back of the hand. The phone and handles need the narrower arc.
+        if (knuckles) {
+          grid[0] = base.map((p) => add(p, back, -0.006 * k));
+          grid.unshift(base);
+        }
+      } else inset = close ? tuck(0.038, 0.1) : tuck(0.047, 0.225);
+    }
+    const rows = grid.length;
     // Three rings per bone in a close view. Round only the joints beyond
     // the palm. Drawing in the first knuckle exposes the palm's edge.
     // Keep the occlusion samples on the original surface of the finger.
@@ -233,7 +268,7 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
       });
     }) : grid;
     addGrid(out, {
-      rows, cols, closed: true, tip: true, flip: true, slot: SLOT.skin, sheet: layer, position: (i, j) => rounded[i]?.[j] ?? wrist,
+      rows, cols, closed: true, tip: true, flip: true, slot: SLOT.skin, sheet: layer, position: (i, j) => (i === 0 && inset ? inset : rounded[i])?.[j] ?? wrist,
       normal: (i, j) => {
         const p = grid[i]?.[j] ?? wrist, n = facing(p, bones), arm = cuff ? 1 - smooth(CUFF * k, 0.03 * k, dot(sub(p, wrist), along)) : 0;
         if (close && i > 4 && i < rows - 1) {
@@ -260,8 +295,9 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
         if (!finger) return [0.12 + (cuff ? 0.5 * smooth(0.075, 0.093, dot(sub(grid[i]?.[j] ?? wrist, wrist), along) / k) * Math.max(0, back2) : 0), 0];
         // Blood stands in the finger tips and over the joints; the nail is the back of the last bone's outer half.
         const t = i / (rows - 1), joint2 = Math.exp(-(((t - 0.43) / 0.07) ** 2)) + Math.exp(-(((t - 0.64) / 0.06) ** 2));
-        // Let the nail's sides draw in at its root and again at the rounded end.
-        const nail = close ? 1.25 * back2 - (i === rows - 3 ? 0.29 : i === rows - 4 ? 0.46 : 0.59) : 1;
+        // The coarser mesh has only two rings on the last bone. Stop the
+        // nail there so its base does not spread over the previous joint.
+        const nail = close ? 1.25 * back2 - (i === rows - 3 ? 0.29 : i === rows - 4 ? 0.46 : 0.59) : i === rows - 3 ? 1 : i === rows - 2 ? 0.77 : 0;
         return [Math.min(0.75, 0.16 + 0.45 * smooth(0.72, 1, t) + 0.35 * joint2 * Math.max(0, back2)), back2 > 0.55 && i >= rows - 4 && i <= rows - 2 ? nail : 0];
       }, shade: (i, j) => {
         const p = grid[i]?.[j] ?? wrist;
@@ -273,7 +309,9 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
   const along2 = (a: V3, b: V3, n: number): V3[] => Array.from({ length: n }, (_, i) => mix(a, b, i / n));
   // Meshes are thinned here, not by the grid, so that the coarse hand keeps its shape.
   const thin = (n: number): number => Math.max(1, Math.round(n / every));
-  tube([at(CUFF, 0, 0), ...along2(at(0.004, 0.002, 0), at(0.094, 0.002, 0), thin(10)), at(0.094, 0.002, 0)], every === 1 ? 20 : every === 2 ? 10 : 6, flat, true, true);
+  const palm = [at(CUFF, 0, 0), ...along2(at(0.004, 0.002, 0), at(0.094, 0.002, 0), thin(10))];
+  if (every > 1) palm.push(at(0.094, 0.002, 0));
+  tube(palm, every === 1 ? 20 : every === 2 ? 10 : 6, flat, true, true);
   if (every < 4) {
     [...chains, thumbChain].forEach((chain, n) => {
       const line = chain.flatMap((b) => along2(b.a, b.b, rings));
@@ -288,11 +326,13 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
   } else {
     // From far off the fingers are one soft shape.
     const a = chains[1]?.[0], b = chains[1]?.[1], c = chains[2]?.[2];
-    if (canvas && a && b) {
-      // Use one broad section across each row of knuckles. The hole for the handles stays open.
-      const line = [a.a, a.b, b.b].map((p) => add(p, thumb, -dot(thumb, sub(p, wrist))));
+    if (a && b && c) {
+      // A broad section at each joint avoids tracing a ray through one
+      // finger into the next. Keep the bend around the handles and phone.
+      const end = canvas ? b.b : grip === PHONE ? c.a : mix(c.a, c.b, 0.5);
+      const line = [a.a, a.b, end].map((p) => add(p, thumb, -dot(thumb, sub(p, wrist))));
       tube(line, 6, line.map((p) => ({ a: add(p, thumb, -0.026 * k), b: add(p, thumb, 0.026 * k), ra: 0.011 * k, rb: 0.011 * k })), true);
-    } else if (a !== undefined && b !== undefined && c !== undefined) tube([a.a, a.b, c.a], 6, all, true);
+    }
     // A four-sided thumb takes one fan at the end, where the closer meshes have a rounded pad.
     // Keep the bend over the rim. Trace just the thumb so a ray through the gap cannot find the palm behind the glass.
     if (grip === PHONE) tube([ball.b, mid, tip], 4, [ball, ...thumbChain], false);
