@@ -38,10 +38,11 @@ const int NEIGHBOURS = ${rods - 2};
 const int PHONE_POWER = ${rods + SHADE - 1};
 uniform mediump sampler2DArray uFacing;
 uniform mediump sampler2DArray uTint;
-varying mat3 vTurn;
+varying vec4 vAcross, vUpright, vForward;
+mat3 vTurn;
 varying vec2 vChart;
 varying vec3 vRest;
-varying vec3 vFace;
+vec3 vFace;
 flat varying ivec4 vKind;
 flat varying vec4 vLive;
 varying float vShade;
@@ -144,6 +145,8 @@ export const IN_THE_AIR = glsl`
 
 export const SURFACE = glsl`
 {
+  vTurn = mat3(vAcross.xyz, vUpright.xyz, vForward.xyz);
+  vFace = vec3(vAcross.w, vUpright.w, vForward.w);
   int slot = vKind.x, person = vKind.w;
   vec4 colourA = texelFetch(uLooks, ivec2(slot * 2, person), 0), colourB = texelFetch(uLooks, ivec2(slot * 2 + 1, person), 0);
   vec4 facing = texture(uFacing, vec3(vChart, float(vKind.y))), tint = texture(uTint, vec3(vChart, float(vKind.y)));
