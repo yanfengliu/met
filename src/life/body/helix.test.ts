@@ -68,3 +68,26 @@ it('closes each bowl without collapsed triangles at any distance', () => {
     expect(least).toBeGreaterThan(0);
   }
 });
+
+it('turns the rim under behind the ear in both portrait meshes', () => {
+  const hit = new Vector3();
+  for (const { face } of Object.values(FACES)) for (const step of [1, 2]) {
+    const { position, index } = pair(face, step);
+    const p = Array.from({ length: position.length / 3 }, (_, i) => new Vector3().fromArray(position, i * 3));
+    // Through the rear edge, 14 mm behind the ear canal. The two surfaces
+    // face in opposite directions and enclose several millimetres of tissue.
+    for (const side of [-1, 1]) for (const y of [-12, -16, -20]) {
+      const ray = new Ray(new Vector3(side * 110, y, -35), new Vector3(-side, 0, 0));
+      let outer = -Infinity, inner = Infinity;
+      for (let i = 0; i < index.length; i += 3) {
+        const a = p[index[i] ?? -1], b = p[index[i + 1] ?? -1], c = p[index[i + 2] ?? -1];
+        if (!a || !b || !c) throw Error('Missing ear vertex');
+        if (side * a.x < 0) continue;
+        if (ray.intersectTriangle(a, b, c, true, hit)) outer = Math.max(outer, side * hit.x);
+        if (ray.intersectTriangle(c, b, a, true, hit)) inner = Math.min(inner, side * hit.x);
+      }
+      expect(outer - inner).toBeGreaterThan(2);
+      expect(outer - inner).toBeLessThan(17);
+    }
+  }
+});
