@@ -168,6 +168,47 @@ export function facePoint(row: number, turn: number, f: Face, into: Float64Array
     // Its cheeks are full down to the mouth.
     x *= 1 + 0.12 * f.young * bell((y + 52) / 24);
   }
+  if (surface === 'skin') {
+    // Carry the neck muscles down to the breastbone. The two narrow fronts of the
+    // sternocleidomastoids come together above the notch, with a broader plane outside.
+    // The skin is subsequently drawn in to the trunk under the collar (head.ts).
+    if (row > 54.5 && row < 62 && cs > 0) {
+      const t = step(54.5, 61.5, row), side = Math.acos(cs);
+      const toward = 0.938 - 0.699 * t + 0.027 * sn * (f.balance ?? 0);
+      const off = side - toward;
+      const strength = step(54.5, 58, row) * step(62, 59.5, row) * (1 - 0.74 * f.young) * (1 - 0.12 * f.fine);
+      const tendon = 3.27 * bell(off / 0.189) - 1.06 * bell((off - 0.342) / 0.305);
+      const notch = 2.45 * bell(side / 0.173) * bell((row - 60.25) / 0.95);
+      const ridge = strength * step(0.04, 0.46, cs) * (tendon - notch);
+      x += sn * ridge;
+      z += cs * ridge;
+    }
+    // Let the vault turn down over the temples. Ease it back into the hair guide sooner above the forehead.
+    if (row < 12) {
+      const front = step(-0.1, 0.75, cs);
+      const arch = (5.6 - 2.2 * c * c) * (1 - front) * step(12, 3, row) + 2 * front * step(7, 2, row);
+      y -= arch * step(10, 56, xS);
+    }
+    // The cheekbone forms the widest part of the mid-face. A broad jaw
+    // holds its width lower down. Both turn in before they reach the ear.
+    if (row > 28 && row < 51 && cs > 0) {
+      const bone = (2.8 * f.cheek - 1.6 * f.young) * bell((row - 31) / 4.04);
+      const lower = (1.74 + 8 * (f.jaw - 1) - 1.04 * f.fine) * step(32, 38, row);
+      const width = (bone + lower) * step(28, 33, row) * step(51, 47.7, row);
+      x += sn * width * step(0.02, 0.4, cs) * step(28, 51, Math.abs(x));
+    }
+    // The jaw descends below the ear before turning in under the chin. Keep the lips, nape and throat in place.
+    // Widen it sideways so its heights and depths, which set the neck's bone weights, stay the same.
+    if (row > 36 && row < 51) {
+      const width = (0.56 + 2.2 * (f.jaw - 1) + 0.04 * sn * (f.balance ?? 0)) * (1 - f.young);
+      const outer = step(33, 62, Math.abs(x));
+      // Ease into a steady slope over three rows to keep a ridge of light off the side of the cheek.
+      const fall = row < 39 ? (row - 36) ** 2 / 6 : row - 37.5;
+      const angle = fall * step(51, 43, row) * step(-0.51, 0.11, cs);
+      const chin = 8.32 * step(45.25, 49, row) * step(51, 46, row) * step(0.1, 0.85, cs);
+      x += width * sn * (outer * angle + (1 - outer) * chin);
+    }
+  }
   into[0] = x;
   into[1] = y;
   into[2] = z;

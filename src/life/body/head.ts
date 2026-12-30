@@ -100,6 +100,48 @@ export function head(body: Body, face: Face, layer: number, roots?: (row: number
   };
   // The collar shades the lowest rows, the jaw the throat.
   const shade = (i: number, j: number): number => 1 - Math.max(0, i - 58) * 0.05 - 0.22 * Math.exp(-(((i - 55) / 3) ** 2)) * Math.max(0, Math.cos((j / FACE_COLS) * 2 * Math.PI));
+  // A strip across both lids, tapering to the nose and lips. On an adult
+  // these loops were as much as 7 mm apart, spanning a nostril in one step.
+  const detail = (i: number, j: number): boolean => {
+    const side = Math.min(j, FACE_COLS - 1 - j);
+    return i >= 21 && i < 46 && side < (i < 29 ? 9 : 6);
+  };
+  function refine(out: MeshBuilder): void {
+    // Split a face cell round its centre, splitting an edge only if the
+    // neighbouring cell also uses its midpoint. Leave the chart seam open.
+    const stride = FACE_COLS * 2 + 1;
+    const ids = new Int32Array(stride * (2 * FACE_ROWS + 1)).fill(-1);
+    const point = (i: number, j: number): number => {
+      const id = 2 * i * stride + 2 * j;
+      if (ids[id] !== -1) return ids[id] ?? 0;
+      const col = j % FACE_COLS;
+      at(i, col, raw);
+      const p: V3 = [raw[0] ?? 0, raw[1] ?? 0, raw[2] ?? 0];
+      // Use the same nearby normals as the surrounding mesh for geometry
+      // passes. The colour pass reads the finer normals on the sheet.
+      const r = Math.floor(i), c = Math.floor(col);
+      const a = slice(normals, r, c), b = slice(normals, Math.ceil(i), Math.ceil(col) % FACE_COLS);
+      const x = a[0] + b[0], y = a[1] + b[1], z = a[2] + b[2], len = Math.hypot(x, y, z);
+      const n: V3 = [x / len, y / len, z / len];
+      return (ids[id] = out.vertex(p, n, weights.head(p), SLOT.skin, layer, chart(RECT, FACE_ROWS, FACE_COLS, i, j), 1, 1));
+    };
+    for (let i = 21; i < 46; i++) for (let j = 0; j < FACE_COLS; j++) {
+      if (!detail(i, j)) continue;
+      const mid = point(i + 0.5, j + 0.5);
+      const a = point(i, j), b = point(i + 1, j), c = point(i + 1, j + 1), d = point(i, j + 1);
+      const edge = (from: number, to: number, split: boolean, r: number, s: number): void => {
+        if (split) {
+          const half = point(r, s);
+          out.triangle(from, half, mid);
+          out.triangle(half, to, mid);
+        } else out.triangle(from, to, mid);
+      };
+      edge(a, b, detail(i, (j + FACE_COLS - 1) % FACE_COLS), i + 0.5, j);
+      edge(b, c, detail(i + 1, j), i + 1, j + 0.5);
+      edge(c, d, detail(i, (j + 1) % FACE_COLS), i + 0.5, j + 1);
+      edge(d, a, detail(i - 1, j), i, j + 0.5);
+    }
+  }
   const meshes = [1, 2, 4].map((every) => {
     const out = new MeshBuilder();
     if (every === 4) {
@@ -120,8 +162,9 @@ export function head(body: Body, face: Face, layer: number, roots?: (row: number
         rows: FACE_ROWS + 1, cols: FACE_COLS, closed: true, flip: false, slot: SLOT.skin, sheet: layer, rect: RECT,
         position: (i, j) => slice(points, i, j), normal: (i, j) => slice(normals, i, j), hold: (i, j) => weights.head(slice(points, i, j)), shade,
         // Beside the neckline clothes cover the chest and lie close on it.
-        skip: (i, j) => i > 60 && Math.abs(slice(points, i, j)[0]) > 0.068 * scale && Math.abs(slice(points, i, (j + every) % FACE_COLS)[0]) > 0.068 * scale,
+        skip: (i, j) => (every === 1 && detail(i, j)) || (i > 60 && Math.abs(slice(points, i, j)[0]) > 0.068 * scale && Math.abs(slice(points, i, (j + every) % FACE_COLS)[0]) > 0.068 * scale),
       }, every);
+      if (every === 1) refine(out);
     }
     ear(out, eyes, k, face, layer, every);
     return out.done();

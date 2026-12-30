@@ -5,11 +5,11 @@ import { FACES } from '../cast/faces.js';
 import { facePoint } from './face.js';
 import { FACE_COLS } from './head.js';
 
-it('keeps the sides of the jaw from turning up into a ledge at mouth height', () => {
+it.each(['guide', 'skin'] as const)('keeps the sides of the jaw from turning up into a ledge at mouth height on the %s', (surface) => {
   const p = new Float64Array(3);
   for (const [name, { face }] of Object.entries(FACES)) {
     const point = (row: number, col: number): Vector3 => {
-      facePoint(row, col / FACE_COLS, face, p);
+      facePoint(row, col / FACE_COLS, face, p, surface);
       return new Vector3().fromArray(p);
     };
     // About one texel on either side, as in the sheet. Check between the cheekbone and ear.
