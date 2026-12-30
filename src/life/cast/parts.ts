@@ -96,12 +96,15 @@ export function makeParts(names: readonly string[], layerOf: (sheet: string) => 
     for (const name of names) {
       // `arms.man.flat.0.1`: skin from 0.1 m below the shoulder, with that grip in the right hand.
       const [, figure = 'man', grip = 'relaxed', ...from] = name.split('.'), { body, weights } = figureOf(figure as 'man' | 'woman'), start = Number(from.join('.'));
-      const left = grip === 'tapLeft' ? GRIPS.tap : grip === 'relaxed' ? RELAXED : SUPPORT;
+      const left = grip === 'tapLeft' ? GRIPS.tap : grip === 'flat' ? GRIPS.flat : grip === 'relaxed' ? RELAXED : SUPPORT;
       made.set(name, {
         meshes: three((out, step) => {
           for (const side of [0, 1] as const) {
             bareArm(out, body, weights, side, start, 0, step);
-            hand(out, body, weights, side, side === 1 ? GRIPS[grip as GripName] : left, 0, step);
+            // The distant fist would stop 3 cm short of the ticket screen.
+            // Keep the reaching index separate, even on a coarse arm.
+            const fingers = side === 1 ? GRIPS[grip as GripName] : left;
+            hand(out, body, weights, side, fingers, 0, fingers === GRIPS.tap ? Math.min(step, 2) : step);
           }
         }),
       });

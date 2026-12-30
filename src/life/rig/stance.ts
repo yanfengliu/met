@@ -4,6 +4,7 @@
  */
 import { ACROSS, INWARD, toteWrist } from './handle.js';
 import { arm } from './limbs.js';
+import { MAP } from './map.js';
 import { fromAxes, multiply, setAxis, within } from './quat.js';
 import { B, RIGHT_ARM } from './skeleton.js';
 import type { Figure, V3 } from './skeleton.js';
@@ -58,7 +59,7 @@ const SPECS = {
   tote: { right: { wrist: 'handles', elbow: [0.485, -0.85, 0.2], fingers: [-ACROSS[0], ACROSS[1], ACROSS[2]], palm: [-INWARD[0], INWARD[1], INWARD[2]] } },
   strap: {},
   hip: { left: { wrist: [0.222, 1.035, -0.005], elbow: [0.8, 0.1, -0.6], fingers: [-0.45, -0.4, 0.75], palm: [-0.75, -0.35, -0.6] } },
-  map: both({ wrist: [0.103, 1.264, 0.414], elbow: [0.5, -0.85, -0.2], fingers: [-0.93, 0.25, 0.25], palm: [0.01, 0.68, -0.73] }),
+  map: both(MAP),
   point: { right: { wrist: [0.27, 1.5, 0.44], elbow: [0.45, -0.85, 0], fingers: [0.15, 0.32, 0.93], palm: [-0.75, -0.6, 0.25] } },
   /** The shoulder leans in. The reach itself is set from the glass in ./pose.ts. */
   touch: { lean: 5 },
@@ -232,7 +233,11 @@ export function armsOf(figure: Figure, build: Build, stance: Stance): Arms {
       const [out, up, ahead] = s.wrist;
       const wider = out > 0.09 ? (build.wide - 1) * WIDER : 0;
       const deeper = Math.sign(ahead) * (build.deep - 1) * DEEPER * Math.min(1, Math.abs(ahead) / 0.12);
-      hand = flip([(out + wider) * k, up * k, (ahead + deeper) * k]);
+      // Keep the wrist spacing tied to the paper, even on broad shoulders.
+      if (stance === 'map') {
+        const half = out * (figure.name === 'man' ? 1 : 0.9) - Math.abs(figure.offsets[B.arm]?.[0] ?? 0) * (build.shoulders - 1);
+        hand = flip([half, up * k, (ahead + deeper) * k]);
+      } else hand = flip([(out + wider) * k, up * k, (ahead + deeper) * k]);
     }
     arm(q, 4, 8, sign, p[0], p[1], p[2], hand[0], hand[1], hand[2], upper, fore, elbow[0], elbow[1], elbow[2]);
     const f = unit(flip(s.fingers)), p0 = flip(s.palm), d = p0[0] * f[0] + p0[1] * f[1] + p0[2] * f[2], palm = unit([p0[0] - f[0] * d, p0[1] - f[1] * d, p0[2] - f[2] * d]);

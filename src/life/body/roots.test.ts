@@ -3,7 +3,7 @@
  * medium detail the phone thumbnail and several curled nails faced the grip.
  * Check the actual Float32 triangles and the skin shader's nail marking.
  */
-import { Box3, BufferGeometry, DoubleSide, Ray, Vector3 } from 'three';
+import { Box3, BufferGeometry, DoubleSide, Line3, Matrix4, Ray, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { MeshBuilder } from '../draw/mesh.js';
@@ -11,11 +11,11 @@ import { figureOf, type FigureName } from '../wear/figures.js';
 import { GRIPS, SUPPORT, hand, handFrame, type Grip } from './hand.js';
 
 // Distinct hands used by cast/parts.ts. A visitor tapping with the left
-// hand holds a phone in the right. Other occupied hands have SUPPORT opposite.
+// hand holds a phone in the right. A map needs two flat hands.
 const hands = [
-  ['left relaxed', 0, GRIPS.relaxed], ['left support', 0, SUPPORT], ['left tap', 0, GRIPS.tap],
+  ['left relaxed', 0, GRIPS.relaxed], ['left support', 0, SUPPORT], ['left tap', 0, GRIPS.tap], ['left flat', 0, GRIPS.flat],
   ['right relaxed', 1, GRIPS.relaxed], ['right tap', 1, GRIPS.tap], ['right phone', 1, GRIPS.phone],
-  ['right round', 1, GRIPS.round], ['right flat', 1, GRIPS.flat], ['right canvas', 1, GRIPS.canvas],
+  ['right round', 1, GRIPS.round], ['right flat', 1, GRIPS.flat], ['right canvas', 1, GRIPS.canvas], ['right cup', 1, GRIPS.cup],
 ] as const;
 
 interface Vertex { p: Vector3; n: Vector3; nail: number }
@@ -171,6 +171,25 @@ for (const name of ['man', 'woman'] as const) for (const [label, side, grip] of 
         expect.soft(worst * 1000, part).toBeLessThan(0);
       }
     });
+
+    if (grip === GRIPS.flat || grip === GRIPS.cup) {
+      it('separates the gripping fingers beyond the knuckles', () => {
+        // Let the web reach a finger width past the longest knuckle.
+        // On the open sheet the fingers used to merge almost to the tips.
+        const limit = 0.116 * (name === 'man' ? 1 : 0.9), cut = new Line3();
+        for (const mesh of [near, medium]) {
+          const fingers = mesh.digits.slice(0, -1).map(digit => new MeshBVH(new BufferGeometry().setFromPoints(digit.flat().map(v => v.p))));
+          for (const [i, finger] of fingers.entries()) {
+            const next = fingers[i + 1];
+            if (!next) continue;
+            const joined = finger.bvhcast(next, new Matrix4(), {
+              intersectsTriangles: (a, b) => a.intersectsTriangle(b, cut) && Math.max(cut.start.x, cut.end.x) > limit,
+            });
+            expect(joined, 'fingers joined beyond the web').toBe(false);
+          }
+        }
+      });
+    }
 
     if (grip === GRIPS.relaxed || grip === GRIPS.round || grip === SUPPORT || grip === GRIPS.tap) {
       it('keeps the distant fingers broad where they leave the palm', () => {

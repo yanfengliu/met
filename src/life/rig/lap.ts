@@ -3,6 +3,7 @@
  * Limits: a thigh is a round bar as thick as the trousers over it, and a hand is three points. The clasp moves together, without testing individual fingers or the belly.
  */
 import { arm } from './limbs.js';
+import { page } from './map.js';
 import { between, fromAxes, multiply, within } from './quat.js';
 import { B, RIGHT_ARM, RIGHT_LEG } from './skeleton.js';
 import type { V3 } from './skeleton.js';
@@ -51,6 +52,10 @@ const KEEP = [0.03, 0.024, 0.012, 0.045] as const, SOFT = 0.014;
 /** Metres over which the lift sets in halfway between leaning back and the lap. */
 const ARC = 0.06;
 
+// The lower and upper edges of the sheet above each thigh, in the
+// frame of its own hand. The open map can extend beyond the knuckles.
+const PAPER = [-1, 1].flatMap(v => [-1, -0.6, 0].map(u => page(u, v, 0)));
+
 const at = (a: Float32Array | Float64Array, i: number): number => a[i] ?? 0;
 
 /** One arm before the trousers lift it. Reused for each sitter. */
@@ -69,7 +74,7 @@ export class Lap {
   private far = 0.066;
 
   /** `world` and `place` are those of the shoulders and hips; the arms' own turns are read from `local` and written there. `cloth` is the trousers' height over the bone at hip and knee. */
-  rest(world: Float32Array, place: Float32Array, local: Float32Array, rig: Rig, d: { readonly yaw: number; readonly sit: number; readonly seat: number; readonly stanceA: Stance | undefined; readonly holdA: number; readonly stanceB: Stance | undefined; readonly holdB: number }, size: number, cloth: readonly [number, number], round: boolean): void {
+  rest(world: Float32Array, place: Float32Array, local: Float32Array, rig: Rig, d: { readonly yaw: number; readonly sit: number; readonly seat: number; readonly stanceA: Stance | undefined; readonly holdA: number; readonly stanceB: Stance | undefined; readonly holdB: number }, size: number, cloth: readonly [number, number], round: boolean, map = false): void {
     const { hip, knee, along, up } = this;
     this.near = cloth[0];
     this.far = cloth[1];
@@ -92,16 +97,17 @@ export class Lap {
     // Slope of the hand over the thigh, measured against the settled cloth. Wide trousers
     // and shorts grow fuller at the knee. The two hand sizes reach different folds.
     const pitch = this.far > this.near ? (small ? 0.11 : 0.01) : (small ? -0.03 : 0.07);
-    if (first !== undefined) this.lay(first, d.holdA * d.sit * (second === undefined ? 1 - d.holdB : 1), world, place, local, d.yaw, first.own ? size : handSize, upper, fore, pitch, round);
-    if (second !== undefined) this.lay(second, d.holdB * d.sit, world, place, local, d.yaw, second.own ? size : handSize, upper, fore, pitch, round);
+    // Both hands keep hold of the paper. Only the common lift applies.
+    if (!map && first !== undefined) this.lay(first, d.holdA * d.sit * (second === undefined ? 1 - d.holdB : 1), world, place, local, d.yaw, first.own ? size : handSize, upper, fore, pitch, round);
+    if (!map && second !== undefined) this.lay(second, d.holdB * d.sit, world, place, local, d.yaw, second.own ? size : handSize, upper, fore, pitch, round);
     // Between the seat behind and the lap a hand goes over the thigh in a wide arc.
     const lean = d.stanceB === 'leanBack' ? d.holdB : d.stanceA === 'leanBack' ? d.holdA * (1 - d.holdB) : 0, arc = 4 * lean * (1 - lean) * ARC * size;
-    for (const k of [0, 1] as const) this.clearance(k, world, place, local, size, upper, fore, d.sit, arc, d.seat, handSize, k === 1 && round);
+    for (const k of [0, 1] as const) this.clearance(k, world, place, local, size, upper, fore, d.sit, arc, d.seat, handSize, k === 1 && round, map);
     // The higher knee lifts clasped hands or a two-handed grip together. Let the hands part as the wearer lets go.
     const connected = (s: Stance | undefined): boolean => s === 'clasped' || s === 'phoneTwo' || s === 'map';
-    const clasp = d.sit * ((connected(d.stanceA) ? d.holdA * (1 - d.holdB) : 0) + (connected(d.stanceB) ? d.holdB : 0));
+    const clasp = map ? 1 : d.sit * ((connected(d.stanceA) ? d.holdA * (1 - d.holdB) : 0) + (connected(d.stanceB) ? d.holdB : 0));
     const high = Math.max(this.arms[0].high, this.arms[1].high);
-    const elbows = d.stanceB === 'elbows' ? d.holdB : d.stanceA === 'elbows' ? d.holdA * (1 - d.holdB) : 0;
+    const elbows = map ? 0 : d.stanceB === 'elbows' ? d.holdB : d.stanceA === 'elbows' ? d.holdA * (1 - d.holdB) : 0;
     for (const k of [0, 1] as const) this.lift(k, world, place, local, upper, fore, this.arms[k].high + clasp * (high - this.arms[k].high), elbows * d.sit, d.yaw);
   }
 
@@ -151,7 +157,7 @@ export class Lap {
   }
 
   /** How much the trousers or the stone would lift a hand on its own. */
-  private clearance(k: 0 | 1, world: Float32Array, place: Float32Array, local: Float32Array, size: number, upper: number, fore: number, share: number, arc: number, seat: number, handSize: number, round: boolean): void {
+  private clearance(k: 0 | 1, world: Float32Array, place: Float32Array, local: Float32Array, size: number, upper: number, fore: number, share: number, arc: number, seat: number, handSize: number, round: boolean, map: boolean): void {
     const sign = k === 0 ? 1 : -1, a = B.arm + k * RIGHT_ARM, p = a * 3, q = (a + 2) * 4;
     for (let j = a; j < a + 3; j++) multiply(world, (j - 1) * 4, local, j * 4, world, j * 4);
     const sx = at(place, p), sy = at(place, p + 1), sz = at(place, p + 2);
@@ -160,11 +166,19 @@ export class Lap {
     // The back of the hand is its Y; bent fingers hang below the line of the hand.
     const qx = at(world, q), qy = at(world, q + 1), qz = at(world, q + 2), qw = at(world, q + 3), nx = 2 * (qx * qy - qw * qz), ny = 1 - 2 * (qx * qx + qz * qz), nz = 2 * (qy * qz + qw * qx);
     const by1 = 0.085 * size, by2 = 0.135 * size, hang = 0.03 * size;
-    const low = Math.max(
+    let low = Math.max(
       this.under(x, y, z, KEEP[0] * size), this.under(x + fx * by1, y + fy * by1, z + fz * by1, KEEP[1] * size),
       this.under(x + fx * by2 - nx * hang, y + fy * by2 - ny * hang, z + fz * by2 - nz * hang, KEEP[2] * size),
       // The forearm turns about the elbow: its middle rises half as much as the wrist.
       1.6 * this.under((ex + x) / 2, (ey + y) / 2, (ez + z) / 2, KEEP[3] * size));
+    if (map) {
+      const tx = 2 * (qx * qz + qw * qy), ty = 2 * (qy * qz - qw * qx), tz = 1 - 2 * (qx * qx + qy * qy);
+      const mm = handSize / 1000;
+      for (const [f, t, p] of PAPER) {
+        const reach = this.under(x + mm * (f * fx + t * tx - p * nx), y + mm * (f * fy + t * ty - p * ny), z + mm * (f * fz + t * tz - p * nz), 0.004);
+        low = Math.max(low, reach);
+      }
+    }
     // The lift sets in little by little: a straight arm that is lifted at once throws its elbow out.
     const soft = SOFT * size + arc, high = share * soft * Math.log1p(Math.exp(low / soft));
     // The hand may hang below the stone while turning over, even when both resting poses are clear.

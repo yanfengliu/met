@@ -135,7 +135,7 @@ export function dress(w: Wearing, dice: Dice, wear?: Dice, ticket = false): Guis
   dyes.shoe = dye(COLOURS[leather], sneaker ? 0.6 : 0.42, !sneaker ? '#1f1916' : leather === 'white' || dice.chance(0.5) ? '#b9b5aa' : '#26262a', 'leather');
   dyes.sock = leather === 'white' ? dye('#bdbab2', 0.95, '#bdbab2', 'knit') : dye('#232427', 0.95, '#232427', 'knit');
   // A hand that often holds a strap or a cup stays half closed.
-  const grip = w.held === 'phone' ? 'phone' : w.held === 'map' ? 'flat' : w.bag?.[0] === 'tote' ? 'canvas' : w.held === 'cup' || w.bag?.[0] === 'backpack' ? 'round' : 'relaxed';
+  const grip = w.held === 'phone' ? 'phone' : w.held === 'map' ? 'flat' : w.bag?.[0] === 'tote' ? 'canvas' : w.held === 'cup' ? 'cup' : w.bag?.[0] === 'backpack' ? 'round' : 'relaxed';
   const reach = w.held === 'phone' ? 'tapLeft' : 'tap';
   parts.push(`arms.${figure}.${ticket ? reach : grip}.${String(SLEEVES[outer])}`);
   if (w.bag !== undefined) {
@@ -175,7 +175,8 @@ export function dress(w: Wearing, dice: Dice, wear?: Dice, ticket = false): Guis
       swing: dice.range(0.8, 1.2) * (old ? 0.75 : 1), sway: (woman ? dice.range(1.1, 1.5) : dice.range(0.75, 1.05)) * (face === 'child' ? 0.8 : 1), stoop: old ? dice.range(5, 12) : dice.range(-1, 7),
       arms: 7 + (outer === 'trenchW' || outer.startsWith('jacket') ? 2.5 : 0) + (wide ? 3.5 : 0) + dice.range(-0.5, 1.5), toeOut: dice.range(5, 10),
       lap: thighsOf(w),
-      roundGrip: !ticket && grip === 'round',
+      ...(!ticket && grip === 'flat' && { map: true }),
+      roundGrip: !ticket && (grip === 'round' || grip === 'cup'),
       ...(ticket && { ticket: w.held === 'phone' ? 'left' : 'right' }),
     },
   };

@@ -44,6 +44,8 @@ export interface Manner {
   readonly lap: readonly [number, number];
   /** The right thumb curls in when the hand is shaped for a strap or a cup. */
   readonly roundGrip?: boolean;
+  /** Both hands carry a map even when lowered. */
+  readonly map?: boolean;
   /** Which hand is free to use the screen. */
   readonly ticket?: 'left' | 'right';
 }
@@ -83,6 +85,8 @@ export interface Doing {
   /** The part of the subject's direction that the head leaves to the eyes. */
   gazeX: number;
   gazeY: number;
+  /** How far a glance at a passing walker has taken over the resting pose. */
+  notice?: number;
   /** A standing photographer can lift the camera in one hand. */
   oneHand?: boolean;
   /** Weight on the left leg (1), the right one (−1) or both (0). */
@@ -176,14 +180,21 @@ export class Poser {
     }
     for (let j = 1; j < B.thigh; j++) normalize(local, j * 4);
     this.back(manner, d);
-    this.arms(manner, d);
+    if (!manner.map) this.arms(manner, d);
     // Let the arms drop past the sides before joining the hands or taking the next pose.
     const around = d.stanceA !== undefined && d.stanceB !== undefined && (joined(d.stanceA) || joined(d.stanceB));
     // The next stance can start in either slot. When the first is new or
     // interrupted, fade in its effect on the other arm with its own weight.
     const first = around ? d.holdA * (1 - d.holdB) ** 2 : d.holdA;
     const second = around ? d.holdB * (1 - d.holdA * (1 - d.holdB)) : d.holdB;
-    if (d.stanceA !== undefined && first > 0) {
+    if (manner.map) {
+      // Lower the map around the common shoulder axis. Blending the two
+      // wrists independently would pass the left hand through the paper.
+      const reading = d.stanceB === 'map' ? d.holdB : d.stanceA === 'map' ? d.holdA * (1 - d.holdB) : 0;
+      this.hold(rig, build, 'map', 1);
+      const drop = (1 - reading) * (36 - 4 * d.sit) * RAD;
+      for (const side of [0, RIGHT_ARM]) this.turn(B.shoulder + side, 1, 0, 0, drop);
+    } else if (d.stanceA !== undefined && first > 0) {
       const remaining = first * (1 - second);
       // If the camera goes up in one hand the old pose must release the free arm.
       // When unfolding, keep the upper forearm raised until the lower one moves away.
@@ -193,7 +204,7 @@ export class Poser {
       const lean = d.stanceA === 'elbows' || d.stanceA === 'leanBack' ? remaining : first;
       this.hold(rig, build, d.stanceA, first, d.oneHand, left, lean);
     }
-    if (d.stanceB !== undefined && second > 0) {
+    if (!manner.map && d.stanceB !== undefined && second > 0) {
       // The left hand leaves first, so it can rise above the other if the arms fold in front.
       const left = joined(d.stanceA) ? leadHand(second, d.holdA) : second;
       this.hold(rig, build, d.stanceB, second, d.oneHand, left);
@@ -252,7 +263,7 @@ export class Poser {
     const phone = d.stanceB === 'phone' ? d.holdB : d.stanceA === 'phone' ? d.holdA * (1 - d.holdB) : 0;
     if (phone * d.sit > 0) this.prop(rig, d, size, build.wide, phone * d.sit, true);
     this.legs(d, thigh, shin);
-    if (d.sit > 0) this.lap.rest(this.world, this.place, local, rig, d, size, manner.lap, manner.roundGrip === true);
+    if (d.sit > 0) this.lap.rest(this.world, this.place, local, rig, d, size, manner.lap, manner.roundGrip === true, manner.map);
   }
 
   /** A vector turned by the local turn at `i`. */
@@ -465,11 +476,12 @@ export class Poser {
       multiply(local, j * 4, t, 8, local, j * 4);
     }
     // The recorded speaker may be facing a different listener. Preserve the small nods and correct the larger drift.
-    const attention = Math.min(1, Math.max(d.talk * 1.22, (Math.abs(yaw) - 0.36) * 2)) * (1 - camera);
-    if (attention > 0) this.attend(d.yaw + yaw, pitch, attention);
+    const notice = d.notice ?? 0;
+    const attention = Math.min(1, Math.max(notice, d.talk * 1.22, (Math.abs(yaw) - 0.36) * 2)) * (1 - camera);
+    if (attention > 0) this.attend(d.yaw + yaw, pitch, attention, notice);
   }
 
-  private attend(yaw: number, pitch: number, share: number): void {
+  private attend(yaw: number, pitch: number, share: number, notice: number): void {
     const { local, world } = this;
     for (let k = 0; k < 4; k++) world[k] = local[k] ?? 0;
     for (let j: number = B.spine; j <= B.head; j++) multiply(world, (j - 1) * 4, local, j * 4, world, j * 4);
@@ -480,7 +492,7 @@ export class Poser {
     const left = x + qw * u - qy * w + qz * v, up = y + qw * v - qz * u + qx * w;
     const amount = Math.hypot(left, up);
     if (amount < 1e-6) return;
-    // At most 15 degrees. The eyes can take the last part.
-    this.turn(B.head, -up / amount, left / amount, 0, Math.min(0.26, 0.74 * amount) * share);
+    // Allow a seated person leaning on their knees to look up at a walker.
+    this.turn(B.head, -up / amount, left / amount, 0, Math.min(0.26 + 0.17 * notice, 0.74 * amount) * share);
   }
 }

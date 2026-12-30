@@ -28,9 +28,10 @@ export const SUPPORT: Grip = { fingers: [[27, 32, 14], [30, 34, 15], [31, 36, 16
 /** Without a prop the fingers curl farther at the outer joints. The right index rests a little more open. */
 export const RELAXED: Grip = { fingers: [[33, 34, 14], [34, 39, 18], [35, 41, 21], [34, 42, 22]], thumb: SUPPORT.thumb };
 const FREE_RIGHT: Grip['fingers'] = [[29, 33, 15], [32, 42, 19], [34, 43, 22], [35, 42, 22]];
-/** Round a cup, and flat behind a folder with the thumb over its edge. */
+/** Curled around the strap of a backpack, flat behind a folder, or gripping a cup. */
 export const ROUND: Grip = { fingers: [[30, 46, 26], [32, 48, 28], [33, 50, 28], [34, 52, 30]], thumb: [62, 14, 30] };
-export const FLAT: Grip = { fingers: [[10, 22, 38], [12, 24, 40], [13, 26, 42], [15, 30, 44]], thumb: [8, -22, 6] };
+export const FLAT: Grip = { fingers: [[7.5, 5.5, 4.5], [8.5, 5, 6], [8.2, 6, 6], [8.2, 5, 6]], thumb: [6.5, -20, -3] };
+const CUP: Grip = { fingers: [[22.5, 43, 35], [32, 42, 35], [26, 43, 32], [21.2, 24, 29]], thumb: [86, -7, -22] };
 /** The index supports the back. The other three fingers curl round the far rim at different heights. */
 const PHONE: Grip = { fingers: [[4.5, 8.5, 20], [1, 34, 66], [1, 38, 57], [6, 23, 52]], thumb: [13, -20, -24] };
 const SMALL_HAND: Grip['fingers'] = [[2, 9, 15], [3, 20, 65], [1, 29, 56], [5, 23, 52]];
@@ -38,7 +39,7 @@ const SMALL_HAND: Grip['fingers'] = [[2, 9, 15], [3, 20, 65], [1, 29, 56], [5, 2
 const TAP: Grip = { fingers: [[9, 17, 10], [36, 51, 23], [40, 52, 25], [42, 55, 27]], thumb: [32, 9, 15] };
 /** The fingers curl farther around two folds of flat canvas than a round cup. */
 const CANVAS: Grip = { fingers: [[48, 94, 60], [49, 94, 58], [48, 92, 58], [39, 84, 50]], thumb: [56, -4, -13] };
-export const GRIPS = { relaxed: RELAXED, canvas: CANVAS, round: ROUND, flat: FLAT, phone: PHONE, tap: TAP, tapLeft: PHONE } as const;
+export const GRIPS = { relaxed: RELAXED, canvas: CANVAS, round: ROUND, cup: CUP, flat: FLAT, phone: PHONE, tap: TAP, tapLeft: PHONE } as const;
 export type GripName = keyof typeof GRIPS;
 
 const add = (a: V3, b: V3, s = 1): V3 => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
@@ -95,7 +96,7 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
   const at = (a: number, t: number, b: number): V3 => add(add(add(wrist, along, a * k), thumb, t * k), back, b * k);
   const flat: Bone[] = [];
   const chains: Bone[][] = [];
-  const free = grip === RELAXED, canvas = grip === CANVAS;
+  const free = grip === RELAXED, canvas = grip === CANVAS, deep = grip === PHONE || grip === CUP;
   const fingers = free && side === 1 ? FREE_RIGHT : grip === PHONE && k < 1 ? SMALL_HAND : grip.fingers;
   FINGERS.forEach((f, i) => {
     // A shorter reach and a gentler arc across the knuckles bring the three long fingers closer to the little one.
@@ -113,7 +114,9 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
       // Spread the little finger down the case. The same case reaches farther across a smaller hand.
       const low = grip === PHONE && i === 3;
       const fan = low ? (k < 1 ? -0.0021 : -0.0004) : -Math.sign(f.across) * 0.0017 * (i === 0 || i === 3 ? 1 : 0.4);
-      const drift = (free ? driftStep : fan) * (n + 1);
+      // Follow the broad page and cup wall in parallel. Curling toward
+      // the middle here would merge the middle and ring fingers.
+      const drift = grip === FLAT || grip === CUP ? 0 : (free ? driftStep : fan) * (n + 1);
       const q = add(add(p, d, l * k * span), thumb, drift * k);
       const r = f.thick * k * (1 - 0.09 * n);
       // The first grows out of the knuckle as thick as that is; the middle joints are the thickest places after it.
@@ -128,8 +131,8 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
     const a = Math.cos(turn) * Math.cos(open), t = Math.sin(open), b = -Math.sin(turn) * Math.cos(open);
     return unit(add(add(add([0, 0, 0], along, a), thumb, t), back, b));
   };
-  // Oppose the thumb at its base to clear the near edge of the phone, then let the pad come down onto the glass.
-  const direction = grip === PHONE ? add(add(add([0, 0, 0], along, 0.75), thumb, 0.4), back, -0.54) : add(add(add([0, 0, 0], along, 0.86), thumb, 0.42), back, -0.32);
+  // Oppose the thumb at its base to clear the near edge of the phone or the wall of a cup.
+  const direction = deep ? add(add(add([0, 0, 0], along, 0.75), thumb, 0.4), back, -0.54) : add(add(add([0, 0, 0], along, 0.86), thumb, 0.42), back, -0.32);
   const joint = add(root, unit(direction), 0.046 * k);
   const mid = add(joint, dir(across), 0.034 * k), tip = add(mid, dir(across + fold), 0.026 * k);
   const ball: Bone = { a: root, b: joint, ra: 0.0165 * k, rb: 0.0114 * k };
@@ -137,7 +140,7 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
   flat.push(ball, { a: at(0.02, -0.022, -0.006), b: at(0.07, -0.026, -0.004), ra: 0.0125 * k, rb: 0.0105 * k }, { a: at(-0.03, 0, 0), b: at(0.012, 0, 0), ra: 0.021 * k, rb: 0.018 * k });
   // The web joins the ball of the thumb to the index metacarpal.
   // Follow the ball deeper when the pad comes over the phone.
-  if (every === 1) flat.push({ a: at(0.046, 0.032, grip === PHONE ? -0.024 : -0.014), b: at(0.07, 0.026, -0.005), ra: 0.009 * k, rb: 0.006 * k });
+  if (every === 1) flat.push({ a: at(0.046, 0.032, deep ? -0.024 : -0.014), b: at(0.07, 0.026, -0.005), ra: 0.009 * k, rb: 0.006 * k });
   const all = [...flat, ...chains.flat(), ...thumbChain];
   /** Distance to the skin over the bones of the palm and one finger: neighbours touch but do not web together. */
   const skin = (p: V3, bones: readonly Bone[]): number => {
@@ -188,10 +191,10 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
     // Carry the nail around the bend. Projecting the back of the hand onto a finger flips it past a right angle.
     const close = finger && every === 1;
     const isThumb = !round || bones[0] === ball;
-    const follow = finger && (!isThumb || across + fold > Math.PI / 2);
+    const follow = (finger && (!isThumb || across + fold > Math.PI / 2)) || (isThumb && grip === CUP);
     // The thumbnail faces out over the side of a resting hand. When the thumb
     // opposes the fingers, it is the pad that touches the screen or handle.
-    const oppose = grip === PHONE || grip === FLAT || grip === ROUND || canvas;
+    const oppose = deep || grip === FLAT || grip === ROUND || canvas;
     const roll = finger && isThumb ? (oppose ? 0.5 : side === 0 ? 0.25 : 0.75) : 0;
     // On the distant fist use two of the six samples at the widest points of each ring.
     const wide = round && every === 4 && !cuff;
@@ -235,7 +238,7 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
         return base.map((p) => mix(p, centre, share));
       };
       if (isThumb) {
-        inset = tuck(0.024, every === 4 ? 0.8 : close && grip !== PHONE ? 0.2 : 0.5);
+        inset = tuck(0.024, every === 4 ? 0.8 : close && !deep ? 0.2 : 0.5);
         // The bent thumb still needs its full width where it emerges.
         if (!close) grid.unshift(base);
       } else if (wide) {
@@ -320,7 +323,8 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
       // Each grows out of its own bone in the palm: it begins well under the palm's skin, so that no ring shows where it comes out.
       // The thumb opposes the palm at a steeper angle. Leave enough room
       // for the inner edge of its first joint to turn without folding over.
-      if (root !== undefined) line.unshift(...(every === 1 ? [0.55, 0.72, n === 4 ? 0.82 : 0.88] : [0.72]).map((t) => mix(root.a, root.b, t)));
+      const start = n === 4 && grip === CUP ? [0.5, 0.61, 0.72] : [0.55, 0.72, n === 4 ? 0.82 : 0.88];
+      if (root !== undefined) line.unshift(...(every === 1 ? start : [0.72]).map((t) => mix(root.a, root.b, t)));
       tube(line, cols, root === undefined ? chain : [root, ...chain], true, false, true);
     });
   } else {
@@ -329,13 +333,14 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
     if (a && b && c) {
       // A broad section at each joint avoids tracing a ray through one
       // finger into the next. Keep the bend around the handles and phone.
-      const end = canvas ? b.b : grip === PHONE ? c.a : mix(c.a, c.b, 0.5);
+      const end = canvas || grip === CUP ? b.b : grip === PHONE ? c.a : mix(c.a, c.b, 0.5);
       const line = [a.a, a.b, end].map((p) => add(p, thumb, -dot(thumb, sub(p, wrist))));
-      tube(line, 6, line.map((p) => ({ a: add(p, thumb, -0.026 * k), b: add(p, thumb, 0.026 * k), ra: 0.011 * k, rb: 0.011 * k })), true);
+      const thick = (grip === FLAT ? 0.0085 : 0.011) * k;
+      tube(line, 6, line.map((p) => ({ a: add(p, thumb, -0.026 * k), b: add(p, thumb, 0.026 * k), ra: thick, rb: thick })), true);
     }
     // A four-sided thumb takes one fan at the end, where the closer meshes have a rounded pad.
     // Keep the bend over the rim. Trace just the thumb so a ray through the gap cannot find the palm behind the glass.
-    if (grip === PHONE) tube([ball.b, mid, tip], 4, [ball, ...thumbChain], false);
+    if (deep || grip === FLAT) tube([ball.b, mid, tip], 4, [ball, ...thumbChain], false);
     else tube([ball.b, tip], 4, canvas ? [ball, ...thumbChain] : [...flat, ...thumbChain], false);
   }
 }
