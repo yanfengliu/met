@@ -1,26 +1,28 @@
-/** A broad plane on the far face reached through the lower inside corner of the sunglasses. */
-import { Ray, Triangle, Vector3 } from 'three';
+/** The bottom of a dark frame went through the cheek of a smiling visitor, farther out than the nose. */
+import { Ray, Vector3 } from 'three';
 import { expect, it } from 'vitest';
-import { SHORT, facePoint } from '../body/face.js';
+import { SHORT } from '../body/face.js';
 import { lipHeight, step } from '../body/features.js';
-import { FACE_COLS, headFrame } from '../body/head.js';
+import { head } from '../body/head.js';
+import type { Head } from '../body/head.js';
 import { FACES } from '../cast/faces.js';
 import type { Portrait } from '../cast/faces.js';
 import { CHEEK, mouthCode } from '../draw/lips.js';
+import type { Mesh } from '../draw/mesh.js';
 import { figureOf } from './figures.js';
 import { glassesPart } from './hats.js';
 
-/** Same rows and diagonals as head.ts, in build millimetres relative to the eyes.
- * The skin and glasses share the head bone, including any skull scaling. */
-function cheekPatch({ face, figure }: Portrait, every: number, smile: number): Triangle[] {
-  const { eyes, scale } = headFrame(figureOf(figure).body);
+function points(mesh: Mesh, origin: Vector3): Vector3[] {
+  return Array.from({ length: mesh.position.length / 3 }, (_, i) => new Vector3().fromArray(mesh.position, 3 * i).sub(origin).multiplyScalar(1000));
+}
+
+/** Use the actual indexed skin. The close face splits its cells again around
+ * the eyes, while the far face spans the whole cheek in a few triangles. */
+function cheekPatch({ face }: Portrait, { eyes, scale }: Head, mesh: Mesh, smile: number) {
   const code = mouthCode(eyes[1] + 0.001 * scale * lipHeight(face) * (1 - SHORT * face.young), face.mouthWide * scale);
   const line = (Math.floor(code / 256) / 32768 - eyes[1]) * 1000;
   // Only these terms of speaking() in draw/material.ts reach the lower rim.
-  const p = new Float64Array(3);
-  function at(row: number, col: number): Vector3 {
-    facePoint(row, col / FACE_COLS, face, p, 'skin');
-    const v = new Vector3().fromArray(p).multiplyScalar(scale);
+  function raised(v: Vector3): Vector3 {
     const x = Math.abs(v.x), y = v.y - line;
     if (smile === 0 || x >= 63) return v;
     const front = step(41, 68, v.z + 1000 * eyes[2]);
@@ -35,40 +37,47 @@ function cheekPatch({ face, figure }: Portrait, every: number, smile: number): T
     v.z += 1.3 * lift - 0.8 * cheek + pad;
     return v;
   }
-  const patch: Triangle[] = [], stride = every === 4 ? 6 : every;
-  for (let row = 24; row < 36; row += every) {
-    let a = at(row, -6), c = at(row + every, -6);
-    for (let col = stride - 6; col <= 6; col += stride) {
-      const b = at(row, col), d = at(row + every, col);
-      patch.push(new Triangle(a, c, b), new Triangle(b, c, d));
-      a = b;
-      c = d;
-    }
+  const vertices = points(mesh, new Vector3().fromArray(eyes)).map(raised);
+  const patch = [];
+  for (let i = 0; i < mesh.index.length; i += 3) {
+    const a = vertices[mesh.index[i] ?? -1], b = vertices[mesh.index[i + 1] ?? -1], c = vertices[mesh.index[i + 2] ?? -1];
+    if (!a || !b || !c) throw Error('Missing face vertex');
+    const x0 = Math.min(a.x, b.x, c.x), x1 = Math.max(a.x, b.x, c.x), y0 = Math.min(a.y, b.y, c.y), y1 = Math.max(a.y, b.y, c.y);
+    if (Math.max(a.z, b.z, c.z) > 15 && x0 <= 48 && x1 >= -48 && y1 >= -30 && y0 <= 27) patch.push({ a, b, c, x0, x1, y0, y1 });
   }
   return patch;
 }
 
-it('keeps the lower sunglasses wire and lens ahead of both cheeks at all three distances', () => {
+it('keeps the sunglasses wire and lenses off the brows and cheeks at all three distances', () => {
   const ray = new Ray(new Vector3(), new Vector3(0, 0, -1)), hit = new Vector3();
   for (const [name, portrait] of Object.entries(FACES)) {
     if (name === 'child') continue; // The cast fits sunglasses only to adults.
-    const { eyes, scale } = headFrame(figureOf(portrait.figure).body);
-    const frames = glassesPart('dark', portrait.face, eyes, scale), origin = new Vector3().fromArray(eyes);
+    const skull = head(figureOf(portrait.figure).body, portrait.face, 0);
+    const frames = glassesPart('dark', portrait.face, skull.eyes, skull.scale);
     for (const [index, mesh] of frames.entries()) for (const smile of [0, 1]) {
-      const every = 2 ** index, patch = cheekPatch(portrait, every, smile);
+      const skin = skull.meshes[index];
+      if (!skin) throw Error('Missing face');
+      const patch = cheekPatch(portrait, skull, skin, smile);
+      const frame = points(mesh, new Vector3().fromArray(skull.eyes));
       let wire = Infinity, lens = Infinity;
-      for (let i = 0; i < mesh.position.length / 3; i++) {
-        ray.origin.fromArray(mesh.position, 3 * i).sub(origin).multiplyScalar(1000);
-        if (Math.abs(ray.origin.x) > 25 || ray.origin.y > -10) continue;
-        const z = ray.origin.z;
-        ray.origin.z = 120;
-        for (const { a, b, c } of patch) {
-          if (!ray.intersectTriangle(a, b, c, false, hit)) continue;
-          if (mesh.kind[4 * i + 3] === 3) lens = Math.min(lens, z - hit.z);
-          else wire = Math.min(wire, z - hit.z);
+      // Include the middle of each chord, where a straight edge can cut into a curved cheek.
+      for (let i = 0; i < mesh.index.length; i++) {
+        const from = mesh.index[i] ?? -1, to = mesh.index[i % 3 === 2 ? i - 2 : i + 1] ?? -1;
+        const u = frame[from], v = frame[to];
+        if (!u || !v) throw Error('Missing frame vertex');
+        if (u.y > -10 && u.y < 8 && v.y > -10 && v.y < 8) continue;
+        for (let s = 0; s < 8; s++) {
+          const { x, y, z } = ray.origin.lerpVectors(u, v, s / 8);
+          if (Math.abs(x) > 48 || (y > -10 && y < 8)) continue;
+          ray.origin.z = 120;
+          for (const { a, b, c, x0, x1, y0, y1 } of patch) {
+            if (x < x0 || x > x1 || y < y0 || y > y1 || !ray.intersectTriangle(a, b, c, false, hit)) continue;
+            if (mesh.kind[4 * from + 3] === 3) lens = Math.min(lens, z - hit.z);
+            else wire = Math.min(wire, z - hit.z);
+          }
         }
       }
-      const where = `${name}, step ${String(every)}, smile ${String(smile)}`;
+      const where = `${name}, step ${String(2 ** index)}, smile ${String(smile)}`;
       for (const gap of [wire, lens]) {
         expect(gap, where).toBeLessThan(Infinity);
         expect(gap, where).toBeGreaterThan(0.15);

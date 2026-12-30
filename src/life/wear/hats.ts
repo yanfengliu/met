@@ -148,14 +148,13 @@ export type { GlassesName } from './rims.js';
 export function glassesPart(name: GlassesName, face: Face, eyes: V3, scale: number): Mesh[] {
   const k = scale / 1000, metres = (p: V3): V3 => [p[0] * k + eyes[0], p[1] * k + eyes[1], p[2] * k + eyes[2]];
   const { wide, tall, middle, front, power } = rimFit(name, face), thin = name === 'dark' ? 1.9 : 1.5;
-  /** The rims lie on a shallow bow round the face. The coarsest nose has
-   * one broad plane from bridge to cheek. Ease the lower inside corner
-   * of each dark lens and its wire forward together to clear that plane.
-   * Keep the smooth lens normals, the bridge contact and the silhouette. */
+  // Tip the deeper dark frames out over the cheek, which rises in a smile.
+  // Pivot at bridge height and carry the tilt through to the reflection.
+  const tilt = name === 'dark' ? -0.031 : 0.06;
   const bow = (x: number, y: number, n = 0): V3 => {
-    const inside = name === 'dark' && Math.abs(x) < middle - wide / 2 && y < -tall / 2;
-    const lift = n === 8 ? 2.54 : 0.32;
-    return [x, y - 2, front - 0.0035 * x * x + 0.06 * (y - 2) + (inside ? lift : 0)];
+    // The coarsest head has one broad plane from bridge to cheek.
+    const lift = name === 'dark' && n === 8 && Math.abs(x) < middle - wide / 2 && y < -tall / 2 ? 1.6 : 0;
+    return [x, y - 2, front - 0.0035 * x * x + tilt * (y - 2) + lift];
   };
   const rim = (side: number, grow: number, n: number): V3[] => Array.from({ length: n }, (_, j) => {
     const t = (j / n) * 2 * Math.PI, c = Math.cos(t), s = Math.sin(t), r = (Math.abs(c) ** power + Math.abs(s) ** power) ** (-1 / power);
@@ -176,7 +175,7 @@ export function glassesPart(name: GlassesName, face: Face, eyes: V3, scale: numb
         if (side < 0) edge.reverse();
         const lens = (x: number, y: number, radius: number): number => {
           const z = bow(x, y, n)[2] + 1.5 * (1 - radius * radius);
-          const normal = unit([0.007 * x + 3 * (x - centre) / (wide * wide), -0.06 + 3 * y / (tall * tall), 1]);
+          const normal = unit([0.007 * x + 3 * (x - centre) / (wide * wide), -tilt + 3 * y / (tall * tall), 1]);
           return out.vertex(metres([x, y - 2, z]), normal, HEAD, SLOT.glass, 0, undefined, 1, 3);
         };
         const mid = lens(centre, 0, 0);
