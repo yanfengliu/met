@@ -14,7 +14,8 @@ const feet = HUNG.flatMap((h) => {
   const [x, z] = run.plan(run.length / 2 + h.at, 0);
   return [`vec3(${x.toFixed(3)}, ${z.toFixed(3)}, ${(h.w / 2).toFixed(3)})`];
 });
-const FEET = String(feet.length);
+export const CARPET_SPOTS = feet.length;
+const FEET = String(CARPET_SPOTS);
 
 /** The wash of `fitWash`: how far from its aim the spot hangs, and the cosines between which its beam fades (as the light tracer has them). */
 const REACH = Math.hypot(WASH.up, WASH.out);
@@ -63,11 +64,12 @@ export const functions = /* glsl */ `${helpers}
     float c = (${glsl(WASH.out)} * v.z - ${glsl(WASH.up)} * v.y) / (d * ${glsl(REACH)});
     return smoothstep(${glsl(RIM)}, ${glsl(RIM + 0.5 * (1 - RIM))}, c) * ${glsl(REACH * REACH)} / (d * d) * smoothstep(1.76, .9, abs(lamp.x));
   }
+  uniform int fitSpots;
   const vec3 FIT_FEET[${FEET}] = vec3[${FEET}](${feet.join(', ')});
   // How much of the ring's picture light falls on the carpet at a place of the plan.
   float fitFeet(vec2 at) {
     float dark = 1.;
-    for (int i = 0; i < ${FEET}; i++) dark *= smoothstep(.12, 1., distance(at, FIT_FEET[i].xy) / (1.45 + .7 * FIT_FEET[i].z));
+    for (int i = 0; i < fitSpots; i++) dark *= smoothstep(.12, 1., distance(at, FIT_FEET[i].xy) / (1.45 + .7 * FIT_FEET[i].z));
     return 1. - dark;
   }
   // Carving in low relief, mirrored about a panel's middle: a rosette there, and round it scrolls that turn one way and the other.
@@ -84,6 +86,7 @@ export const functions = /* glsl */ `${helpers}
   }
   // A bed of ivy: two layers of five-lobed leaves, turned all ways, over the dark between them. x is the light on the leaf at a point, y the leaf's own
   // number, z how far in from its edge that is; lean is how the leaf's face slopes there, along and up: each lies its own way and falls off from its rib.
+  uniform int fitSpread;
   vec3 fitIvy(vec2 q, out vec2 lean) {
     vec3 bed = vec3(.12, .5, 0.);
     lean = vec2(0.);
@@ -94,7 +97,7 @@ export const functions = /* glsl */ `${helpers}
       vec3 one = bed;
       vec2 slope = lean;
       float top = -1., dim = 1.;
-      for (int i = -1; i < 2; i++) for (int j = -1; j < 2; j++) {
+      for (int i = -1; i < fitSpread; i++) for (int j = -1; j < fitSpread; j++) {
         vec2 c = cell + vec2(i, j);
         float h = fitSeed(c + 31. * k), o = fitSeed(c + 31. * k + 7.3), a = 6.2832 * fract(5.3 * h + 3.1 * o);
         vec2 p = u - c - .5 - .5 * (vec2(h, o) - .5);

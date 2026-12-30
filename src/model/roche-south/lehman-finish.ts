@@ -13,7 +13,7 @@ import { FINISH } from './lehman-codes.js';
 import { frontFunctions, frontSurface } from './lehman-front-surface.js';
 import type { Skin } from './lehman-run.js';
 import { pictureFunctions, wovenFunctions } from './lehman-painted.js';
-import { functions, helpers, pictureSurface, surface, wovenSurface } from './lehman-surface.js';
+import { CARPET_SPOTS, functions, helpers, pictureSurface, surface, wovenSurface } from './lehman-surface.js';
 
 /** The same wood with its grain running up. */
 export const standing = (own: Skin): Skin => (own.code === FINISH.wood ? { ...own, seed: (own.seed ?? 0) + 20 } : own);
@@ -62,6 +62,11 @@ function fitted(name: string, needs: string, drawn: string): MeshStandardMateria
   material.customProgramCacheKey = () => `met-${name}`;
   material.onBeforeCompile = (shader) => {
     shader.uniforms['fitGrain'] = { value: grainTile() };
+    if (needs === functions) {
+      // Uniform bounds let the driver keep loops for the carpet lights and each ivy layer's three rows of three leaves.
+      shader.uniforms['fitSpots'] = { value: CARPET_SPOTS };
+      shader.uniforms['fitSpread'] = { value: 2 };
+    }
     shader.vertexShader = attributes + varying + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
   vFinish = make.xw;
   vPlace = make.yz;
