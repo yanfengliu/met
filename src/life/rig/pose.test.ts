@@ -19,6 +19,25 @@ function moved(skin: Float32Array, bone: number, [x, y, z]: V3): V3 {
 }
 
 describe('everyone as they are drawn', () => {
+  it('starts a clasp from the current arm pose even when a fold is still ending', () => {
+    // Visitor 148, seed 31 at tick 2370. A new stance at zero weight
+    // squared the unfinished fold in the other slot and moved a wrist 72 mm.
+    const g = company().members[148]?.guise;
+    if (!g) throw new Error('Missing visitor');
+    const rig = new Rig(figureOf(FACES[g.face].figure).body.figure), poser = new Poser(), shoe = shoeOf(g);
+    type Slot = 'front' | 'behind' | 'folded' | 'hip' | undefined;
+    const turns = (stanceA: Slot, holdA: number, stanceB: Slot, holdB: number): Float32Array => {
+      poser.pose(rig, g.build, shoe, g.manner, { ...blank(), stanceA, holdA, stanceB, holdB, walk: 0.65, amount: 0.7 });
+      return poser.local.slice();
+    };
+    for (const [a, b] of [['front', 'folded'], ['folded', 'front'], ['behind', 'front'], ['front', 'behind'], ['hip', 'behind']] as const) {
+      for (const weight of [0.184695, 0.58, 1]) {
+        expect(turns(a, 0, b, weight), a + ' starts during ' + b).toEqual(turns(undefined, 0, b, weight));
+        expect(turns(a, weight, b, 0), b + ' starts during ' + a).toEqual(turns(a, weight, undefined, 0));
+      }
+    }
+  });
+
   it('keeps the coat on the left forearm as the right hand comes up to a ticket machine', () => {
     const { parties } = company(), crowd = new Crowd(museumPlan(), parties);
     const p = crowd.people.find((person) => person.holds === 'coat');

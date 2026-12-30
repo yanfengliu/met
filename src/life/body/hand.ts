@@ -183,8 +183,8 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
   };
   const rings = every === 1 ? 3 : 1;
   /** A tube of skin along a line of points, closed at its end. */
-  const tube = (line: readonly V3[], cols: number, bones: readonly Bone[], closing: boolean, cuff = false, finger = false): void => {
-    const rows = line.length + (closing ? 2 : 0);
+  const tube = (line: readonly V3[], cols: number, bones: readonly Bone[], round: boolean, cuff = false, finger = false): void => {
+    const rows = line.length + (round ? 2 : 1);
     // Carry the nail around the bend. Projecting the back of the hand onto a finger flips it past a right angle.
     const close = finger && every === 1;
     const isThumb = bones[0] === ball;
@@ -194,7 +194,7 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
     const oppose = grip === PHONE || grip === FLAT || grip === ROUND || canvas;
     const roll = close && isThumb ? (oppose ? 0.5 : side === 0 ? 0.25 : 0.75) : 0;
     // On the distant fist use two of the six samples at the widest points of each ring.
-    const wide = canvas && every === 4 && closing;
+    const wide = canvas && every === 4 && round;
     const axis = follow || (wide && !cuff) ? cross(along, back) : undefined;
     const grid: V3[][] = [];
     for (let i = 0; i < rows; i++) {
@@ -205,7 +205,7 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
       const radius = bone ? bone.ra + (bone.rb - bone.ra) * Math.hypot(...sub(p, bone.a)) / Math.hypot(...sub(bone.b, bone.a)) : 0;
       const d = bone && j > 0 && j < line.length - 1 ? unit(add(unit(sub(p, a)), unit(sub(b, p)))) : unit(sub(b, a));
       const u = axis ? unit(cross(axis, d)) : unit(sub(back, [d[0] * dot(back, d), d[1] * dot(back, d), d[2] * dot(back, d)])), v = cross(d, u);
-      const lift = i < line.length ? 0 : i === line.length ? 0.72 : Math.PI / 2;
+      const lift = i < line.length ? 0 : round && i === line.length ? 0.72 : Math.PI / 2;
       grid.push(Array.from({ length: cols }, (_, c) => {
         const t = (((c + roll * cols) % cols + (wide ? 0.5 : 0)) / cols) * 2 * Math.PI, across2 = add([Math.cos(t) * u[0], Math.cos(t) * u[1], Math.cos(t) * u[2]], v, Math.sin(t));
         const way = unit([across2[0] * Math.cos(lift) + d[0] * Math.sin(lift), across2[1] * Math.cos(lift) + d[1] * Math.sin(lift), across2[2] * Math.cos(lift) + d[2] * Math.sin(lift)]);
@@ -233,7 +233,7 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
       });
     }) : grid;
     addGrid(out, {
-      rows, cols, closed: true, tip: closing, flip: true, slot: SLOT.skin, sheet: layer, position: (i, j) => rounded[i]?.[j] ?? wrist,
+      rows, cols, closed: true, tip: true, flip: true, slot: SLOT.skin, sheet: layer, position: (i, j) => rounded[i]?.[j] ?? wrist,
       normal: (i, j) => {
         const p = grid[i]?.[j] ?? wrist, n = facing(p, bones), arm = cuff ? 1 - smooth(CUFF * k, 0.03 * k, dot(sub(p, wrist), along)) : 0;
         if (close && i > 4 && i < rows - 1) {
@@ -293,6 +293,7 @@ export function hand(out: MeshBuilder, body: Body, weights: Weights, side: 0 | 1
       const line = [a.a, a.b, b.b].map((p) => add(p, thumb, -dot(thumb, sub(p, wrist))));
       tube(line, 6, line.map((p) => ({ a: add(p, thumb, -0.026 * k), b: add(p, thumb, 0.026 * k), ra: 0.011 * k, rb: 0.011 * k })), true);
     } else if (a !== undefined && b !== undefined && c !== undefined) tube([a.a, a.b, c.a], 6, all, true);
+    // A four-sided thumb takes one fan at the end, where the closer meshes have a rounded pad.
     // Keep the bend over the rim. Trace just the thumb so a ray through the gap cannot find the palm behind the glass.
     if (grip === PHONE) tube([ball.b, mid, tip], 4, [ball, ...thumbChain], false);
     else tube([ball.b, tip], 4, canvas ? [ball, ...thumbChain] : [...flat, ...thumbChain], false);

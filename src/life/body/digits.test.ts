@@ -39,7 +39,7 @@ it('closes each fingertip without empty triangles', () => {
   // Weld the seam by position. The open edges should be the cuffs and the
   // buried roots of the fingers only, one ring each.
   const { body, weights } = figureOf('man');
-  for (const stride of [1, 2]) {
+  for (const stride of [1, 2, 4]) {
     for (const grip of [GRIPS.relaxed, GRIPS.canvas, GRIPS.phone]) {
       const out = new MeshBuilder();
       hand(out, body, weights, 1, grip, 0, stride);
@@ -63,7 +63,7 @@ it('closes each fingertip without empty triangles', () => {
         }
       }
       expect(least).toBeGreaterThan(1e-12);
-      expect([...edges.values()].filter((n) => n !== 2)).toHaveLength(stride === 1 ? 20 + 5 * 8 : 10 + 5 * 6);
+      expect([...edges.values()].filter((n) => n !== 2)).toHaveLength(stride === 1 ? 20 + 5 * 8 : stride === 2 ? 10 + 5 * 6 : 6 + 6 + 4);
     }
   }
 });

@@ -15,7 +15,10 @@ import { armsOf } from './stance.js';
 import type { Stance } from './stance-names.js';
 
 const joined = (stance: Stance | undefined): boolean => stance === 'behind' || stance === 'front';
-const leadHand = (amount: number): number => amount + 0.35 * amount * (1 - amount);
+const leadHand = (amount: number, other: number): number => {
+  const t = Math.min(1, 5 * other);
+  return amount + 0.35 * amount * (1 - amount) * t * t * (3 - 2 * t);
+};
 
 const clips = new Map<Motion, Clip>();
 export function clipOf(name: Motion): Clip {
@@ -176,12 +179,15 @@ export class Poser {
     this.arms(manner, d);
     // Let the arms drop past the sides before joining the hands or taking the next pose.
     const around = d.stanceA !== undefined && d.stanceB !== undefined && (joined(d.stanceA) || joined(d.stanceB));
-    const first = around ? d.holdA * (1 - d.holdB) ** 2 : d.holdA, second = around ? d.holdB ** 2 : d.holdB;
+    // The next stance can start in either slot. When the first is new or
+    // interrupted, fade in its effect on the other arm with its own weight.
+    const first = around ? d.holdA * (1 - d.holdB) ** 2 : d.holdA;
+    const second = around ? d.holdB * (1 - d.holdA * (1 - d.holdB)) : d.holdB;
     if (d.stanceA !== undefined && first > 0) {
       const remaining = first * (1 - second);
       // If the camera goes up in one hand the old pose must release the free arm.
       // When unfolding, keep the upper forearm raised until the lower one moves away.
-      const left = d.oneHand && d.stanceB === 'photo' ? remaining : d.stanceA === 'folded' && d.stanceB === 'front' ? leadHand(first) : first;
+      const left = d.oneHand && d.stanceB === 'photo' ? remaining : d.stanceA === 'folded' && d.stanceB === 'front' ? leadHand(first, d.holdB) : first;
       // The second arm pose blends over the first, but turns of the back add up.
       // Let the shoulders come off the knees as the hands return to the lap.
       const lean = d.stanceA === 'elbows' || d.stanceA === 'leanBack' ? remaining : first;
@@ -189,7 +195,7 @@ export class Poser {
     }
     if (d.stanceB !== undefined && second > 0) {
       // The left hand leaves first, so it can rise above the other if the arms fold in front.
-      const left = joined(d.stanceA) ? leadHand(second) : second;
+      const left = joined(d.stanceA) ? leadHand(second, d.holdA) : second;
       this.hold(rig, build, d.stanceB, second, d.oneHand, left);
     }
     // Hips: turned and tipped by the step or the shift of weight, and as high as the feet allow.
@@ -303,7 +309,7 @@ export class Poser {
     // its own clip and contact with the knees. Keep a carried object steady.
     const gesture = (d.lead ?? 0) * (1 - d.sit) * (1 - d.low) * (1 - Math.max(d.holdA, d.holdB));
     // Finish the walking swing before the hands pass each other.
-    const together = joined(d.stanceB) ? d.holdB : joined(d.stanceA) ? d.holdA * (1 - d.holdB) : 0;
+    const together = (joined(d.stanceB) ? d.holdB : 0) + (joined(d.stanceA) ? d.holdA * (1 - d.holdB) : 0);
     const swing = m.swing * d.walk * (0.35 + 0.65 * d.amount) * (1 - together) ** 2;
     const { local, t } = this;
     for (let k = 0; k < 2; k++) {
