@@ -39,6 +39,27 @@ function boneTable(life: Visitors): Float32Array {
 }
 
 describe('visitors in the frame', () => {
+  it('reports a failed visitor order without waiting for a still or stopping live frames', async () => {
+    const error = new Error('visitor order failed'), failed = Promise.reject(error);
+    const report = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const link = vi.fn(() => Promise.resolve()), m = { ...scene(), steps: 1 };
+      const live = new Visitors(1, null, failed, link), still = new Visitors(1, 0, failed, link);
+      await Promise.resolve();
+      expect(() => still.frame(m)).toThrow(error);
+      expect(still.settled).toBe(false);
+      expect(still.facts.ready).toBe(false);
+      for (let k = 0; k < 15; k++) expect(live.frame(m)).toBe('none');
+      expect(live.facts.ready).toBe(false);
+      expect(live.facts.step).toBe(0);
+      expect(link).not.toHaveBeenCalled();
+      expect(report).toHaveBeenCalledOnce();
+      expect(report).toHaveBeenCalledWith(error);
+    } finally {
+      report.mockRestore();
+    }
+  });
+
   it('sends the direction of nearby shoulders to the visitor shader in the hall', async () => {
     const life = new Visitors(1, 0, parts), m = { ...scene(), share: 1 };
     m.camera.position.set(1, 6, -16);

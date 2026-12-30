@@ -4,27 +4,22 @@
  * a batch for all bodies, one for their hair and one for the soft dark under them. Their parts are made in workers while the page loads (./cast/factory.ts); until all are in, nobody shows.
  * The page's first frames are the building's. After them the crowd's start is lived through, the programs are linked and everything is sent to the graphics card, a little with each frame, so that none is held up.
  */
-import { Group, Matrix4, Vector3 } from 'three';
-import type { Camera, DataArrayTexture, Material, Object3D, PerspectiveCamera } from 'three';
+import { Group, Matrix4, Vector3, type Camera, type DataArrayTexture, type Material, type Object3D, type PerspectiveCamera } from 'three';
 import { BAY_X, SCREEN_Z } from '../model/hunt/dims.js';
-import { company } from './cast/company.js';
-import type { Member } from './cast/company.js';
+import { company, type Member } from './cast/company.js';
 import { FACES } from './cast/faces.js';
-import { make } from './cast/factory.js';
-import type { Stock } from './cast/factory.js';
+import { make, type Stock } from './cast/factory.js';
 import { LOOK, shoeOf, writeLook } from './cast/guise.js';
 import { Crowd } from './crowd.js';
 import { blank, doing } from './draw/doing.js';
 import { expression, own, settleLids } from './draw/expression.js';
 import { follow, writeEyes } from './draw/eyes.js';
-import { Ground, Leg } from './draw/ground.js';
-import type { Spread } from './draw/ground.js';
+import { Ground, Leg, type Spread } from './draw/ground.js';
 import { HIDDEN, Levels, reflectedLevel } from './draw/level.js';
 import { LIVE, RODS, ROW } from './draw/material.js';
 import { Cloths, People } from './draw/people.js';
 import { phoneLight } from './draw/phone.js';
-import { girthsOf, writeNeighbours, writeShade } from './draw/shade.js';
-import type { Girths } from './draw/shade.js';
+import { girthsOf, writeNeighbours, writeShade, type Girths } from './draw/shade.js';
 import { showReaches } from './draw/tickets.js';
 import { Meeting } from './meeting.js';
 import { museumPlan } from './plan.js';
@@ -32,8 +27,7 @@ import { Poser } from './rig/pose.js';
 import type { Shoe } from './rig/gait.js';
 import { B, RIGHT_LEG } from './rig/skeleton.js';
 import { Rig } from './rig/skin.js';
-import { F } from './sim/person.js';
-import type { Person } from './sim/person.js';
+import { F, type Person } from './sim/person.js';
 import { figureOf } from './wear/figures.js';
 
 /** What the page tells the visitors in each frame. */
@@ -161,7 +155,7 @@ export class Visitors {
   /** Places in the stock of each person's parts, and triangles of all of them at each level. */
   private parts: readonly (readonly number[])[] = [];
   private weight: Float64Array = new Float64Array(0);
-  private stock: Stock | undefined;
+  private stock: Stock | Error | undefined;
   private people: People | undefined;
   /** On the way to being there: frames seen, the crowd's start as far as it is not lived through, steps the page has taken without it, and whether the programs are linked. */
   private frames = 0;
@@ -215,7 +209,10 @@ export class Visitors {
     this.ground = new Ground(n);
     this.root.name = 'visitors';
     this.materials = [this.cloths.body, this.cloths.hair, this.ground.mesh.material];
-    parts.then((stock) => { this.stock = stock; }, (error: unknown) => { console.error(error); });
+    parts.then((stock) => { this.stock = stock; }, (error: unknown) => {
+      this.stock = error instanceof Error ? error : new Error(String(error));
+      if (still === null) console.error(this.stock);
+    });
   }
 
   /** A still must wait for the frame after upload. That frame poses the crowd and draws the doors it has opened. */
@@ -298,6 +295,10 @@ export class Visitors {
   /** Gets everyone there, a little with each frame; a still picture waits for them and needs no such care. */
   private prepare(steps: number, from: number): 'none' | 'seen' {
     const { crowd, people, root } = this, still = this.still !== null, time = (): boolean => still || performance.now() - from < SLICE;
+    if (this.stock instanceof Error) {
+      if (still) throw this.stock;
+      return 'none';
+    }
     // They live from the page's first frame on, whether or not there is anything yet to draw them with: what the page has stepped they catch up with.
     this.owed += steps;
     if (!still && this.frames++ < ALONE) return 'none';

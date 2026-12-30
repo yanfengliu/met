@@ -1,15 +1,60 @@
 /** The making of the visitors' parts: the work is shared out whole, comes back in order, and is the same every time. */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SHEET_H, SHEET_W } from '../draw/atlas.js';
 import type { Mesh } from '../draw/mesh.js';
 import { company } from './company.js';
-import { jobsFor, shares, stockOf } from './factory.js';
-import type { Goods } from './factory.js';
+import { jobsFor, make, shares, stockOf } from './factory.js';
+import type { Goods, Job } from './factory.js';
 import { HATS } from '../wear/hats.js';
 import { sheetOf } from './names.js';
 import { makeParts } from './parts.js';
 
 const names = [...new Set(company().members.flatMap((m) => m.guise.parts))];
+
+describe('visitor workers', () => {
+  it('finishes an empty order without starting a worker', async () => {
+    await expect(make([], 2)).resolves.toEqual({ names: [], meshes: [], pictures: [] });
+  });
+
+  it.each([
+    { outcome: 'create', reason: 'create failed' },
+    { outcome: 'send', reason: 'send failed' },
+    { outcome: 'error', reason: 'building failed' },
+    { outcome: 'decode', reason: 'decode' },
+    { outcome: 'missing', reason: 'was not made' },
+    { outcome: 'success', reason: null },
+  ])('releases every started worker exactly once on $outcome', async ({ outcome, reason }) => {
+    const workers: Hand[] = [], parts = ['held.map.man', 'held.phone.man'];
+    class Hand {
+      readonly terminate = vi.fn();
+      onerror?: (event: { message: string }) => void;
+      onmessageerror?: () => void;
+      onmessage?: (event: { data: Goods }) => void;
+      constructor() {
+        if (workers.length === 1 && outcome === 'create') throw new Error('create failed');
+        workers.push(this);
+      }
+      postMessage(job: Job): void {
+        if (workers.length === 2 && outcome === 'send') throw new Error('send failed');
+        queueMicrotask(() => {
+          if (this === workers[1] && outcome === 'error') this.onerror?.({ message: 'building failed' });
+          else if (this === workers[1] && outcome === 'decode') this.onmessageerror?.();
+          else this.onmessage?.({ data: outcome === 'missing' ? [] : job.names.map((name) => ({ name, meshes: [] })) });
+        });
+      }
+    }
+    vi.stubGlobal('Worker', Hand);
+    try {
+      const made = make(parts, 2);
+      if (reason === null) await expect(made).resolves.toEqual({ names: parts, meshes: [], pictures: [] });
+      else await expect(made).rejects.toThrow(reason);
+      expect(workers).toHaveLength(outcome === 'create' ? 1 : 2);
+      for (const worker of workers) expect(worker.terminate).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
 
 describe('the work of making the parts', () => {
   it('is shared out whole, about evenly, over any number of hands', () => {

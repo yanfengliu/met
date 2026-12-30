@@ -55,31 +55,28 @@ export function stockOf(names: readonly string[], sheets: readonly string[], goo
 }
 
 /**
- * Makes `names` in up to `most` workers. They are let go when the last part is in.
+ * Makes `names` in up to `most` workers. Release them on completion or failure, including a failure starting the next one.
  * Each gets all of its work at once: the page is busy building the museum meanwhile, and a worker that had to ask for more would wait for it.
  */
-export function make(names: readonly string[], most: number): Promise<Stock> {
+export async function make(names: readonly string[], most: number): Promise<Stock> {
   const { jobs, sheets } = jobsFor(names), goods: Goods[] = [], workers: Worker[] = [];
-  return new Promise<Stock>((resolve, reject) => {
-    const end = (): void => { for (const w of workers) w.terminate(); };
-    for (const lot of shares(jobs, most)) {
-      const worker = new Worker(new URL('./factory-worker.ts', import.meta.url), { type: 'module', name: 'met-visitors' });
-      workers.push(worker);
-      worker.onmessage = ({ data }: MessageEvent<Goods>) => {
-        goods.push(data);
-        if (goods.length < jobs.length) return;
-        end();
-        try {
-          resolve(stockOf(names, sheets, goods));
-        } catch (error) {
-          reject(error instanceof Error ? error : new Error(String(error)));
-        }
-      };
-      worker.onerror = (event) => {
-        end();
-        reject(new Error(`A visitors' worker failed: ${event.message}`));
-      };
-      for (const job of lot) worker.postMessage(job);
-    }
-  });
+  if (jobs.length === 0) return stockOf(names, sheets, goods);
+  try {
+    await new Promise<void>((resolve, reject) => {
+      for (const lot of shares(jobs, most)) {
+        const worker = new Worker(new URL('./factory-worker.ts', import.meta.url), { type: 'module', name: 'met-visitors' });
+        workers.push(worker);
+        worker.onmessage = ({ data }: MessageEvent<Goods>) => {
+          goods.push(data);
+          if (goods.length === jobs.length) resolve();
+        };
+        worker.onerror = (event) => { reject(new Error(`A visitors' worker failed: ${event.message}`)); };
+        worker.onmessageerror = () => { reject(new Error('Could not decode the visitor worker reply.')); };
+        for (const job of lot) worker.postMessage(job);
+      }
+    });
+  } finally {
+    for (const worker of workers) worker.terminate();
+  }
+  return stockOf(names, sheets, goods);
 }
