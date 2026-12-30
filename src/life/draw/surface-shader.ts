@@ -7,7 +7,7 @@ import { STUFF } from '../cast/guise.js';
 import { DOME, IRIS, LASHES } from './cornea.js';
 import { glsl } from './glsl.js';
 import { COMPLEXION } from './complexion.js';
-import { CLEAR, LENS } from './lenses.js';
+import { CLEAR, LENS, WIRE } from './lenses.js';
 import { LIPS } from './lips.js';
 import { PHONE } from './phone.js';
 import { PROFILE } from './profile.js';
@@ -90,7 +90,7 @@ vec3 creaseAlong(vec3 p, vec3 d) {
   vec4 rise = riseAt(p - .86 * d * dot(p, d), 113.);
   return (rise.xyz - .86 * d * dot(rise.xyz, d)) * 3. * rise.w * rise.w;
 }
-${PROFILE}${PARTLY}${shadeShader(rods)}`;
+${WIRE}${PROFILE}${PARTLY}${shadeShader(rods)}`;
 
 /**
  * The page's traced light (src/viewer/light/field-shader.ts) looks for its probes on the side a surface faces, as walls and floors need it: the back of someone who sits on the steps
@@ -158,7 +158,7 @@ export const SURFACE = glsl`
   // Metres a pixel covers here. What is finer than a pixel is left out, whatever the distance.
   float pixel = length(vec2(length(dx), length(dy)));
   gOrigin = vec4(0.);
-  gLens = vec4(0.);
+  gLens = gWire = vec4(0.);
   gLensBand = min(.14, pixel * 7.);
   gFootprint = pixel;
   #define GRAIN(at, wide) ((grainAt(at) - .5) * (1. - smoothstep(.35, .9, pixel / (wide))))
@@ -262,7 +262,7 @@ export const SURFACE = glsl`
     ${COMPLEXION}
     c = mix(c, texelFetch(uLooks, ivec2(2, person), 0).rgb, gHairy);
     // From farther off the wet rim of a lid is narrower than a pixel: spread over one, it would shine like a tear.
-    gRough = mix(mix(.65, .49, smoothstep(.3, .75, tint.a)), .39, max(nail, smoothstep(.8, 1., tint.a) * (1. - smoothstep(.0012, .0035, pixel))));
+    gRough = mix(mix(.62, .409, smoothstep(.3, .75, tint.a)), .347, max(nail, smoothstep(.8, 1., tint.a) * (1. - smoothstep(.0012, .0035, pixel))));
     if (drawn && abs(vRest.x) < .034 && vRest.z > .053) {
       // The pigment follows the skin, including the corners. Between the lips the opening darkens with the jaw's travel.
       vec2 mouth = lipFrame(mood.w);
@@ -276,7 +276,7 @@ export const SURFACE = glsl`
       float lower = 1. - smoothstep(-2., .5, localY);
       float groove = GRAIN(vec3(vRest.x * 840., localY * .17, id), .0014);
       c *= mix(vec3(1.), mix(vec3(.79, .58, .68), vec3(1.07, .72, .86), lower) * (1. + .18 * groove), lips);
-      gFacing.xy += lips * vec2(.07 * groove, .11 * lower);
+      gFacing.xy += lips * vec2(.12 * groove, .135 * lower);
       gOpen *= 1. - .19 * lips * (1. - lower);
       // The jaw also pulls the lower roll down in the mesh, stretching the gap in the original skin.
       float opening = .48 + 2.04 * mood.y * wide;
@@ -297,7 +297,7 @@ export const SURFACE = glsl`
       gFacing = mix(gFacing, normalize(vec3(28. * vRest.x, -.08, 1.)), enamel);
       gOpen = mix(gOpen, vShade * (.76 - .2 * smoothstep(.15, 2.2, localY)), enamel);
       gFlesh *= 1. - enamel;
-      gRough = mix(gRough, .54 - .16 * max(lower, enamel), max(lips, seam));
+      gRough = mix(gRough, .55 - .213 * max(lower, enamel), max(lips, seam));
     }
     if (tint.b > 0.02 && vRest.z > .04) {
       ${IRIS}
@@ -412,6 +412,13 @@ float air = airLeft(place, out_, vKind.w);
     reflectedLight.indirectSpecular += amongPeople(out_) * (.03 * fieldToward(across_(out_, a) * sqrt(1. - va * va) - a * va) + mix(.5, .2, min(1., diffuseColor.g * 2.4)) * diffuseColor.rgb * fieldToward(across_(out_, b) * sqrt(1. - vb * vb) - b * vb));
   }
   #else
+    // The skylight reaches a cheek over a much wider angle than the sun.
+    if (gWire.w > 0.) {
+      vec3 patchLight = normalize(fieldLean[1] + vec3(0., 1e-5, 0.));
+      float patchShade = behindWire(patchLight, .28);
+      float contact = behindWire(normalize(vTurn[2]), .69);
+      gOpen *= 1. - .4 * patchShade - .32 * contact;
+    }
     ${WINDOW_LIGHT}
     // The brightest side of the room, small and sharp in the wet of the eye.
     // Lids and lashes stand before most of the rest: an eye that mirrored the whole sky would be blue.
@@ -443,7 +450,7 @@ reflectedLight.directSpecular *= smoothstep(0.1, 0.7, gOpen);
     }
     #ifndef HAIR
       // Direct light only. Some of the red crosses a fold through the skin.
-      float cover = faceCover(toSun, gFootprint);
+      float cover = max(faceCover(toSun, gFootprint), .91 * behindWire(toSun, .046));
       reflectedLight.directDiffuse *= 1. - cover * (1. - gFlesh * vec3(.14, .044, .025));
       reflectedLight.directSpecular *= 1. - cover;
     #endif

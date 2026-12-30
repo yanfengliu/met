@@ -3,6 +3,34 @@ import { EYE_X } from '../body/features.js';
 import { glsl } from './glsl.js';
 import { SLOT, SLOTS } from './slots.js';
 
+/** A bridge rests against the nose. The rims stand farther out over the
+ * sockets, so their shadows soften faster. Project a ray in the rest
+ * frame onto the same shallow bow as the wire in wear/hats.ts. */
+export const WIRE = glsl`
+vec4 gWire;
+float behindWire(vec3 light, float spread) {
+  if (gWire.w == 0.) return 0.;
+  vec3 p = gWire.xyz, ray = normalize(faceNormal(transpose(vTurn), light));
+  float distance_ = .06 * p.y - .0035 * p.x * p.x - p.z;
+  float cross_ = ray.z + .007 * p.x * ray.x - .06 * ray.y;
+  float t = distance_ / max(.13, cross_);
+  if (cross_ < .05 || t < -1. || t > 47.) return 0.;
+  // Correct once for the horizontal arc of the rim.
+  t = distance_ / max(.13, cross_ + .0035 * t * ray.x * ray.x);
+  vec2 q = p.xy + t * ray.xy;
+  float x = abs(q.x), shift = x - 34.5;
+  vec2 radius = gWire.w > 2.5 ? vec2(25., 17.5) : vec2(22., 21.);
+  vec2 loc = vec2(shift, q.y + 2. - 1.6 * shift / radius.x) / radius;
+  vec2 power = pow(abs(loc), vec2(gWire.w));
+  float wire = abs(pow(power.x + power.y, 1. / gWire.w) - 1.) * radius.y;
+  float bridge = length(vec2(max(0., x - 36. + radius.x), q.y - 4.5 + .012 * x * x));
+  float soft = .58 + gFootprint * 510. + spread * max(0., t);
+  float near = min(bridge, wire);
+  float band = 1. - smoothstep(max(0., 1.43 - soft), 1.43 + soft, near);
+  return band * min(1., 2.1 / soft) * smoothstep(.05, .36, cross_) * (1. - smoothstep(33., 47., t));
+}
+`;
+
 export const CLEAR = glsl`
     if (drawn && vRest.z > .04 && abs(place.y) < 59. && pixel < .009) {
       vec4 lens = texelFetch(uLooks, ivec2(${SLOTS * 2 + 2}, person), 0);
@@ -10,6 +38,7 @@ export const CLEAR = glsl`
         // From the centre between the pupils, relative to the front of the bridge. Same bow as wear/hats.ts.
         float mm = ${EYE_X.toFixed(1)} / eyes.w;
         vec3 q = vec3(vRest.x * mm, place.y, (vRest.z - lens.z) * mm);
+        gWire = vec4(q, lens.w);
         vec3 v = normalize(faceNormal(transpose(vTurn), (vec4(vViewPosition, 0.) * viewMatrix).xyz));
         float side = sign(q.x);
         q.x *= side;
@@ -125,7 +154,7 @@ export const LENS = glsl`
     if (darkGlass) {
       reflectedLight.indirectSpecular = mix(.04, .25, fresnel) * light;
     } else {
-      float mirror = gLens.w * mix(.021, .165, fresnel);
+      float mirror = gLens.w * mix(.031, .18, fresnel);
       reflectedLight.directDiffuse *= 1. - mirror;
       reflectedLight.indirectDiffuse *= 1. - mirror;
       reflectedLight.indirectSpecular = mix(reflectedLight.indirectSpecular, light * vec3(.86, 1., 1.05), mirror);

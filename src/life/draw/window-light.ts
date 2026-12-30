@@ -28,7 +28,7 @@ export const WINDOW_LIGHT = glsl`
         // only the directional part of the probe, retaining the material BRDF.
         vec3 directional = 1. - gFlesh * vec3(.3, .1, .04) - gEyeScatter;
         vec3 change = (light - fieldFacing(out_) * through) * directional;
-        reflectedLight.indirectDiffuse *= 1. + .82 * room * change / max(irradiance * RECIPROCAL_PI, vec3(1e-6));
+        reflectedLight.indirectDiffuse *= 1. + .97 * room * change / max(irradiance * RECIPROCAL_PI, vec3(1e-6));
         #ifdef USE_ENVMAP
           if (skin > 0.) {
             // A dry cheek still sees the room. On oilier skin the brightest
@@ -40,8 +40,15 @@ export const WINDOW_LIGHT = glsl`
             vec3 broad = 1. + min(1.5*q, vec3(.94)) * (5.*u4 - 1.);
             vec3 soft = 1. + min(1.25*q, vec3(1.)) * (9.*u8 - 1.);
             vec3 fine = 1. + min(1.125*q, vec3(1.)) * (17.*u8*u8 - 1.);
-            float oil = 1. - smoothstep(.38, .67, material.roughness);
-            reflectedLight.indirectSpecular *= mix(vec3(1.), mix(soft, fine, oil) / broad, room * (.24 + .51 * oil));
+            float oil = 1. - smoothstep(.365, .62, material.roughness);
+            // A smaller reflection from surface oils breaks into glints as
+            // the skin tilts. Use the p=64 lobe with the same mean.
+            // All three colours reflect the same window. Otherwise the warm
+            // and cool parts of the room split into separate spots on skin.
+            float u16 = u8.g * u8.g, u32 = u16 * u16;
+            vec3 glaze = 1. + min(1.03125*q, vec3(1.)) * (65.*u32*u32 - 1.);
+            vec3 coat = mix(mix(soft, fine, oil), glaze, .39 * oil);
+            reflectedLight.indirectSpecular *= mix(vec3(1.), coat / broad, room * (.48 + .47 * oil));
           }
         #endif
       }
