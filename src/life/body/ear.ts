@@ -74,9 +74,12 @@ export function ear(out: MeshBuilder, eyes: V3, k: number, f: Face, layer: numbe
       const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]] as const, l = Math.hypot(n[0], n[1], n[2]) * -side + 1e-12;
       return i === 0 ? [side, 0, 0] : [n[0] / l, n[1] / l, n[2] / l];
     };
+    // Start at the rim so the grid closes the bowl with a single point.
+    // Reverse the turn too, keeping the diagonals under the cartilage.
     addGrid(out, {
-      rows: ROWS + 1, cols: COLS, closed: true, flip: side > 0, slot: SLOT.skin, sheet: layer, position: point, normal, hold: () => hold,
-      flush: (i, j) => [read(i, j).flush, 0], shade: (i, j) => read(i, j).shade,
+      rows: ROWS + 1, cols: COLS, closed: true, flip: side > 0, tip: true, slot: SLOT.skin, sheet: layer, hold: () => hold,
+      position: (i, j) => point(ROWS - i, COLS - j), normal: (i, j) => normal(ROWS - i, COLS - j),
+      flush: (i, j) => [read(ROWS - i, COLS - j).flush, 0], shade: (i, j) => read(ROWS - i, COLS - j).shade,
     }, step);
   }
 }

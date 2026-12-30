@@ -53,3 +53,18 @@ it('keeps a shaded hollow between the two branches of the antihelix in both port
     }
   }
 });
+
+it('closes each bowl without collapsed triangles at any distance', () => {
+  for (const step of [1, 2, 4]) for (const { face } of Object.values(FACES)) {
+    const { position, index } = pair(face, step);
+    const p = Array.from({ length: position.length / 3 }, (_, i) => new Vector3().fromArray(position, i * 3));
+    let least = Infinity;
+    for (let i = 0; i < index.length; i += 3) {
+      const a = p[index[i] ?? -1], b = p[index[i + 1] ?? -1], c = p[index[i + 2] ?? -1];
+      if (!a || !b || !c) throw Error('Missing ear vertex');
+      least = Math.min(least, new Triangle(a, b, c).getArea());
+    }
+    expect(least).toBeLessThan(Infinity);
+    expect(least).toBeGreaterThan(0);
+  }
+});
