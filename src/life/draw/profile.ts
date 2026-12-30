@@ -16,7 +16,7 @@ float stopped(vec3 p, vec3 light, vec3 radius, float blur) {
 }
 float faceCover(vec3 toSun, float pixel) {
   if (vKind.x != ${SLOT.skin} || vKind.z != 1 || gOrigin.z <= 0. || pixel > .009) return 0.;
-  vec3 p = (vRest - vec3(0., gOrigin.xy)) * gOrigin.z;
+  vec3 p = (vFace - vec3(0., gOrigin.xy)) * gOrigin.z;
   if (p.y > 14. || p.y < -105. || abs(p.x) > 64.) return 0.;
   vec3 ray = normalize(faceNormal(transpose(vTurn), toSun));
   vec4 nose = texelFetch(uLooks, ivec2(${SLOTS * 2 + 4}, vKind.w), 0);

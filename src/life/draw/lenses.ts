@@ -1,11 +1,10 @@
 /** Reflection on glasses. The dark lens has its own geometry. For a clear pair, follow the ray from the face to the curved lens so the eyes and skin need no separate transparency pass. */
-import { EYE_X } from '../body/features.js';
 import { CLEAR_TILT } from '../wear/rims.js';
 import { glsl } from './glsl.js';
 import { SLOT, SLOTS } from './slots.js';
 
 /** A bridge rests against the nose. The rims stand farther out over the
- * sockets, so their shadows soften faster. Project a ray in the rest
+ * sockets, so their shadows soften faster. Project a ray in the head
  * frame onto the same shallow bow as the wire in wear/hats.ts. */
 export const WIRE = glsl`
 vec4 gWire;
@@ -37,8 +36,10 @@ export const CLEAR = glsl`
       vec4 lens = texelFetch(uLooks, ivec2(${SLOTS * 2 + 2}, person), 0);
       if (lens.x > 0.) {
         // From the centre between the pupils, relative to the front of the bridge. Same bow as wear/hats.ts.
-        float mm = ${EYE_X.toFixed(1)} / eyes.w;
-        vec3 q = vec3(vRest.x * mm, place.y, (vRest.z - lens.z) * mm);
+        // The rim stays fixed on the head while a brow or a cheek rises
+        // behind it. Start both rays from the displaced triangle.
+        float mm = gOrigin.z;
+        vec3 q = (vFace - vec3(0., gOrigin.x, lens.z)) * mm;
         gWire = vec4(q, lens.w);
         vec3 v = normalize(faceNormal(transpose(vTurn), (vec4(vViewPosition, 0.) * viewMatrix).xyz));
         float side = sign(q.x);

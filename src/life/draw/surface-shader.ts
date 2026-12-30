@@ -41,6 +41,7 @@ uniform mediump sampler2DArray uTint;
 varying mat3 vTurn;
 varying vec2 vChart;
 varying vec3 vRest;
+varying vec3 vFace;
 flat varying ivec4 vKind;
 flat varying vec4 vLive;
 varying float vShade;

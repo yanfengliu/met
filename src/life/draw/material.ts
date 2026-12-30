@@ -132,18 +132,21 @@ export function visitorMaterial(tables: Tables, hair: boolean): MeshStandardMate
     bend(shader, tables);
     Object.assign(shader.uniforms, { uLooks: tables.looks, uFacing: tables.facing, uTint: tables.tint });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 aChart;\nattribute vec4 aKind;\nvarying mat3 vTurn;\nvarying vec2 vChart;\nvarying vec3 vRest;\nflat varying ivec4 vKind;\nflat varying vec4 vLive;\nvarying float vShade;\n' + FACING)
+      .replace('#include <common>', '#include <common>\nattribute vec2 aChart;\nattribute vec4 aKind;\nvarying mat3 vTurn;\nvarying vec2 vChart;\nvarying vec3 vRest;\nvarying vec3 vFace;\nflat varying ivec4 vKind;\nflat varying vec4 vLive;\nvarying float vShade;\n' + FACING)
       .replace('#include <beginnormal_vertex>', glsl`
         int person = whose();
         mat4 bones = bend(person);
         vTurn = mat3(bones);
         vec3 objectNormal = faceNormal(vTurn, normal);
         vChart = aChart;
+        // Skin markings travel with the face. Light and reflections
+        // have to start where the moving skin is now.
         vRest = position;
+        vFace = speaking(position, person, aKind);
         vShade = aKind.z / 255.;
         vLive = texelFetch(uBones, ivec2(${LIVE}, person), 0);
         vKind = ivec4(int(aKind.x + 0.5), int(aKind.y + 0.5), int(aKind.w + 0.5), person);`)
-      .replace('#include <begin_vertex>', 'vec3 transformed = (bones * vec4(speaking(position, person, aKind), 1.)).xyz;')
+      .replace('#include <begin_vertex>', 'vec3 transformed = (bones * vec4(vFace, 1.)).xyz;')
       .replace('#include <shadowmap_vertex>', `#include <shadowmap_vertex>
         #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
           for (int i = 0; i < NUM_DIR_LIGHT_SHADOWS; i++) {
